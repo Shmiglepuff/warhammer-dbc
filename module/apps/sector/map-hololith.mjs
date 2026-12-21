@@ -3,7 +3,7 @@
 // Обеспечивает плавные 60 FPS, мгновенный откат к классической SVG-карте и живую кастомизацию сектора.
 
 import { fleetList } from "../sector-fleet.mjs";
-import { STAR_COLOR, D, RT, editing, atlasRaw } from "./state-storage.mjs";
+import { STAR_COLOR, D, RT, editing, atlasRaw, isGmView } from "./state-storage.mjs";
 import { normalizeVisual, resolveActiveEra } from "./holo-visual.mjs";
 import { HololithCamera, MAX_PITCH, computeCompassState } from "./map-cam3d.mjs";
 import { HololithWebGL } from "./map-webgl.mjs";
@@ -11,6 +11,7 @@ import { HololithOverlay2D } from "./map-overlay2d.mjs";
 import { installSectorPingSocket, getActiveSectorPings } from "./holo-pings.mjs";
 import { playRelayClick, playAuspexPing } from "./holo-audio.mjs";
 import { canDragAtlasLabel } from "./overlay2d/primitives.mjs";
+import { setGlobesNavPaused } from "./planet-3d.mjs";
 
 const DEG = Math.PI / 180;
 
@@ -51,6 +52,8 @@ const H = {
   bodiesCtxRef: null,
   fleetCache: [],
   fleetCtxRef: null,
+  _ovCtx: null,
+  _navPaused: false,
   auspex: null,        // { ax, ay, t0, dur, color }
   lastSelPulseKey: ""
 };
@@ -214,7 +217,7 @@ function _syncHololithNow(el, mapCtx) {
   }
   H.wasEditing = isEd;
 
-  H.gl.syncSceneData(A, mapCtx?.systems || [], STAR_COLOR, !!game?.user?.isGM);
+  H.gl.syncSceneData(A, mapCtx?.systems || [], STAR_COLOR, isGmView());
   el?.classList?.toggle("is-holo-paused", !!D.holoPaused);
   stage.classList.toggle("tool-draw", isEd && ["sector", "subsector", "zone", "label", "system", "route"].includes(D.tool));
   stage.classList.toggle("tool-erase", isEd && D.tool === "erase");
@@ -325,11 +328,18 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   const sel = D.sel || {};
   const focusSysId = ((H.hover?.k === "system" || H.hover?.k === "world") ? H.hover.id : "")
     || ((sel.kind === "system" || sel.kind === "world") ? sel.id : "");
-  const isGM = !!game?.user?.isGM;
-  if (H.bodiesCtxRef !== H.ctx) {
+  const isGM = isGmView();
+  if (H.bodiesCtxRef !== H.ctx || H.bodiesGmRef !== isGM) {
     H.bodiesCtxRef = H.ctx;
+    H.bodiesGmRef = isGM;
+    const sumRes = res => {
+      if (!res || typeof res !== "object") return 0;
+      let tot = 0;
+      for (const k in res) tot += Number(res[k]) || 0;
+      return tot;
+    };
     H.bodiesCache = [
-      ...(H.ctx.systems || []).filter(s => s.pos).map(s => ({ ...s, nodeKind: "system" })),
+      ...(H.ctx.systems || []).filter(s => s.pos).map(s => ({ ...s, nodeKind: "system", _resTot: sumRes(s.res) })),
       ...(A.worlds || []).filter(w => (isGM || !w.gmOnly) && Number.isFinite(w.x) && Number.isFinite(w.y)).map(w => ({
         ...w,
         id: w.id,
@@ -351,6 +361,7 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
         inhabitants: Array.isArray(w.inhabitants) ? w.inhabitants : [],
         chaos: !!w.chaos,
         res: {},
+        _resTot: 0,
         region: w.sub || "",
         eraStates: w.eraStates || null,
         eraStatus: w.eraStatus || null
@@ -379,9 +390,16 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   const pings = getActiveSectorPings(now, H.ctx?.activeAtlasId || "");
   if (H.stage) H.stage.classList.toggle("is-holo-tac", Boolean(D.holoTacMode));
   if (H.wrap) H.wrap.classList.toggle("is-holo-tac", Boolean(D.holoTacMode));
+  const camActiveNow = moved || Boolean(H.cam.fly) || Boolean(H.drag?.holo)
+    || Math.abs(H.cam.targetDist - H.cam.dist) > 0.5 || Math.hypot(H.cam.vx, H.cam.vz) > 1.0;
+  if (H._navPaused !== camActiveNow) {
+    H._navPaused = camActiveNow;
+    setGlobesNavPaused(camActiveNow);
+  }
   const vis = H.gl.render(H.cam, A, H.animTime, dpr, sectorTitle, {
     eraRift: H.eraRift,
     beaconGain: H.beaconGain,
+    moving: camActiveNow,
     tacMode: Boolean(D.holoTacMode),
     zonesOn: layers.zones !== false,
     subsectorsOn: layers.subsectors !== false,
@@ -425,7 +443,8 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   }
   if (H.auspex && now - H.auspex.t0 >= H.auspex.dur) H.auspex = null;
 
-  H.ov.render(H.cam, { ...H.ctx, A }, vis, H.animTime, dpr, {
+  const ovMapCtx = (A === H.ctx.A) ? H.ctx : (H._ovCtx ? Object.assign(H._ovCtx, H.ctx, { A }) : (H._ovCtx = { ...H.ctx, A }));
+  H.ov.render(H.cam, ovMapCtx, vis, H.animTime, dpr, {
     hover: H.hover,
     drag: H.drag,
     coursePreview: H.coursePreview,
@@ -524,6 +543,7 @@ export function pauseHololith() {
   }
   H.cam.cancelFly();
   H.cam.stopMomentum();
+  if (H._navPaused) { H._navPaused = false; setGlobesNavPaused(false); }
 }
 
 export function disposeHololith() {
@@ -688,7 +708,7 @@ export function holoHitTest(el, clientX, clientY) {
   const r = getCachedStageRect(stage);
   const sx = clientX - r.left, sy = clientY - r.top;
   const A = activeVisualAtlas(H.ctx?.A || atlasRaw());
-  return H.ov.hitTest(sx, sy, H.cam, A, !!game?.user?.isGM);
+  return H.ov.hitTest(sx, sy, H.cam, A, isGmView());
 }
 
 /** Обновляет строку живой телеметрии `COORD X, Y` в правом нижнем углу карты. */
@@ -768,7 +788,7 @@ export function holoInvalidateVisual() {
   H.visualPreview = null;
   if (H.gl && H.ctx) {
     const A = H.ctx.A || atlasRaw();
-    H.gl.syncSceneData(A, H.ctx.systems || [], STAR_COLOR, !!game?.user?.isGM);
+    H.gl.syncSceneData(A, H.ctx.systems || [], STAR_COLOR, isGmView());
   }
   holoWake();
 }

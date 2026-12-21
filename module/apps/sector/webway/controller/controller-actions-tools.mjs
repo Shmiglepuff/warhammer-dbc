@@ -3,6 +3,7 @@
 
 import { esc } from "../../../../helpers/html.mjs";
 import { WhDialog } from "../../../../helpers/dialog.mjs";
+import { isActorVisibleInCurrentView } from "../../state-storage.mjs";
 import { WEBWAY_STABILITY, generateSpecialTerritoryProfile } from "../webway-catalog.mjs";
 import {
   blankWebway, makeWebwayId, canConnectNexusLink, pointInWebwayZone,
@@ -327,7 +328,7 @@ export async function handleWebwayToolsAction(act, el, _host, W, isGM) {
     case "open-pocket-sheet": {
       const n = W.nodes.find(x => x.id === el.dataset.id && x.kind === "pocket");
       const actor = n?.pocketSystemId ? game.actors?.get?.(n.pocketSystemId) : null;
-      if (actor && ((isGM && !ST.asPlayer) || actor.testUserPermission?.(game.user, 2))) {
+      if (actor && ((isGM && !ST.asPlayer) || isActorVisibleInCurrentView(actor, 2))) {
         actor.sheet?.render?.(true);
       }
       return true;

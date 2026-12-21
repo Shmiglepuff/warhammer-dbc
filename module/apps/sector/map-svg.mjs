@@ -5,7 +5,7 @@ import { fleetList } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   STAR_COLOR, ZONE_KINDS, ROUTE_KINDS,
-  D, RT, CB, editing, findShape, atlasRaw, atlasSize, fitViewRect, mergedProtectorateAtlas
+  D, RT, CB, editing, findShape, atlasRaw, atlasSize, fitViewRect, mergedProtectorateAtlas, isGmView
 } from "./state-storage.mjs";
 import { ptsAttr, dist, inPoly, smoothPath, placeArea, bbox, hashStr } from "./geometry.mjs";
 import { computeArcLabelGeometry } from "./overlay2d/primitives.mjs";
@@ -124,7 +124,7 @@ export function renderMap(el, ctx) {
   const k = svgScale(svg, baseView);
   RT.lastSvgK = k;
   svg.style.setProperty("--k", k);
-  const isGM = game.user.isGM, ed = editing();
+  const isGM = isGmView(), ed = editing();
   const sel = D.sel || {};
   const isSel = (kd, id) => sel.kind === kd && sel.id === id;
   const vis = s => isGM || !s.gmOnly;

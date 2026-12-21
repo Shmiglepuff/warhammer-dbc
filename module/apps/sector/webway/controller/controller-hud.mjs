@@ -2,7 +2,7 @@
 // Подсказки сцены, баннеры активного режима, каркас DOM, переходы в Материум и PNG-экспорт.
 
 import { esc } from "../../../../helpers/html.mjs";
-import { D, CB, atlas, activeAtlasId } from "../../state-storage.mjs";
+import { D, CB, atlas, activeAtlasId, isActorVisibleInCurrentView } from "../../state-storage.mjs";
 import { centerOn, enterSystem } from "../../map-camera.mjs";
 import {
   WEBWAY_NODE_KINDS, CORRIDOR_WIDTHS, WEBWAY_STABILITY, WEBWAY_ZONE_KINDS
@@ -55,7 +55,21 @@ export function stageHintText(isGM) {
   }
 }
 
-export function activeDioramaBannerHtml(data, isGM) {
+function webwayPlayerViewBannerHtml(W, isGM) {
+  if (!isGM || !ST.asPlayer) return "";
+  const hiddenTabWarn = W?.enabled === false
+    ? `<span class="ww-pv-warn" data-tooltip="Вкладка «Паутина» сейчас скрыта от игроков (кнопка-глаз выключена)"><i class="fa-solid fa-eye-slash"></i>Вкладка скрыта</span>`
+    : "";
+  return `<div class="ww-stage-banner is-pview" role="status" aria-live="polite">
+    <i class="fa-solid fa-user-check"></i>
+    <span><b>Вид игрока</b> · скрыты нексус-нити, туман, gmOnly и нераскрытые тупики</span>
+    ${hiddenTabWarn}
+    <button type="button" class="ww-banner-exit" data-wwact="toggle-as-player" data-tooltip="Вернуться в обычный режим Мастера"><i class="fa-solid fa-rotate-left"></i> Вид ГМа</button>
+  </div>`;
+}
+
+export function activeDioramaBannerHtml(data, isGM, W = null) {
+  if (isGM && ST.asPlayer) return webwayPlayerViewBannerHtml(W, isGM);
   if (!isGM || ST.asPlayer || !ST.dioramaEditMode || ST.dioramaTool === "select") return "";
   const exitBtn = `<button type="button" class="ww-banner-exit" data-diotool="select" data-tooltip="Вернуться к инструменту «Выбор» (Esc)"><i class="fa-solid fa-xmark"></i> Выбор (Esc)</button>`;
   if (ST.dioramaTool === "place") {
@@ -133,6 +147,7 @@ export function pathBannerHtml(W) {
 
 export function activeModeBannerHtml(W, isGM) {
   if (ST.pathMode) return pathBannerHtml(W);
+  if (isGM && ST.asPlayer) return webwayPlayerViewBannerHtml(W, isGM);
   if (!isGM || ST.asPlayer || ST.tool === "select") return "";
   const exitBtn = `<button type="button" class="ww-banner-exit" data-wwtool="select" data-tooltip="Вернуться к инструменту «Выбор» (Esc)"><i class="fa-solid fa-xmark"></i> Выбор (Esc)</button>`;
   if (ST.tool === "node") {
@@ -301,7 +316,7 @@ export function jumpToMaterium(node) {
   const A = atlas();
   if (node.linkedSystemId) {
     const sysActor = game.actors?.get?.(node.linkedSystemId);
-    if (sysActor && (allowHidden || sysActor.testUserPermission?.(game.user, 2))) {
+    if (sysActor && (allowHidden || isActorVisibleInCurrentView(sysActor, 2))) {
       CTRL_HOOKS.stopWebwayLoop?.();
       D.returnTab = "";
       D.tab = "map";
@@ -334,7 +349,7 @@ export async function openPocket3D(node) {
   const isGM = Boolean(game.user?.isGM);
   const allowHidden = isGM && !ST.asPlayer;
   const actor = game.actors?.get?.(node.pocketSystemId);
-  if (!actor || (!allowHidden && !actor.testUserPermission?.(game.user, 2))) {
+  if (!actor || (!allowHidden && !isActorVisibleInCurrentView(actor, 2))) {
     ui.notifications?.warn("Связанная карманная система не найдена или недоступна.");
     return;
   }

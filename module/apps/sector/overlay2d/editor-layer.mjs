@@ -4,7 +4,7 @@
 import { ZONE_KINDS, ROUTE_KINDS, D, findShape } from "../state-storage.mjs";
 import { hexToRgba } from "../holo-visual.mjs";
 import { strokeToRibbonPoly, ellipseToPoly, polyCentroid, translatePoly } from "../editor-shapes.mjs";
-import { traceProjectedPoly, computeArcLabelGeometry } from "./primitives.mjs";
+import { traceProjectedPoly, computeArcLabelGeometry, clipPathBegin, clipPathAtlas, clipPathEnd, traceClippedScreenSegment } from "./primitives.mjs";
 
 const _pA = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
 const _pB = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
@@ -28,16 +28,13 @@ export function drawEditorLayer(ov, ctx, cam, A, nodes, vis, hover, dragPrev) {
     }
     ctx.setLineDash([]);
     ctx.beginPath();
-    let st = false;
-    for (const pt of dragPrev.pts) {
-      const pr = cam.projectAtlas(pt[0], pt[1], 0, _pA);
-      if (pr.depth <= 10) continue;
-      if (!st) { ctx.moveTo(pr.x, pr.y); st = true; }
-      else ctx.lineTo(pr.x, pr.y);
+    clipPathBegin(ctx, cam);
+    for (const pt of dragPrev.pts) clipPathAtlas(pt[0], pt[1], 0);
+    if (clipPathEnd()) {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
     }
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
     ctx.restore();
   } else if (dragPrev?.mode === "oval" && dragPrev.p0 && dragPrev.p1) {
     const col = dragPrev.color || vis.accentHex || "#9844e8";
@@ -68,17 +65,14 @@ export function drawEditorLayer(ov, ctx, cam, A, nodes, vis, hover, dragPrev) {
       }
     }
     ctx.beginPath();
-    let started = false;
-    for (const pt of pv) {
-      const pr = cam.projectAtlas(pt[0], pt[1], 0, _pA);
-      if (pr.depth <= 10) continue;
-      if (!started) { ctx.moveTo(pr.x, pr.y); started = true; }
-      else ctx.lineTo(pr.x, pr.y);
+    clipPathBegin(ctx, cam);
+    for (const pt of pv) clipPathAtlas(pt[0], pt[1], 0);
+    if (clipPathEnd()) {
+      ctx.strokeStyle = draftCol;
+      ctx.lineWidth = 1.9;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
     }
-    ctx.strokeStyle = draftCol;
-    ctx.lineWidth = 1.9;
-    ctx.setLineDash([6, 4]);
-    ctx.stroke();
     ctx.setLineDash([]);
 
     const pr0 = cam.projectAtlas(D.pts[0][0], D.pts[0][1], 0, _pA);
@@ -113,12 +107,12 @@ export function drawEditorLayer(ov, ctx, cam, A, nodes, vis, hover, dragPrev) {
     const p2 = cam.projectAtlas(D.cursor[0], D.cursor[1], 0, _pB);
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
-    ctx.strokeStyle = rk.color || "#f6dc8a";
-    ctx.lineWidth = 2.2;
-    ctx.setLineDash(D.routeKind === "stable" ? [] : [7, 5]);
-    ctx.stroke();
+    if (p1.depth > 10 && p2.depth > 10 && traceClippedScreenSegment(ctx, p1.x, p1.y, p2.x, p2.y, cam.vw, cam.vh)) {
+      ctx.strokeStyle = rk.color || "#f6dc8a";
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash(D.routeKind === "stable" ? [] : [7, 5]);
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
     if (hover?.k === "system" && hover.id !== D.routeFrom && nodes[hover.id]?.pos) {
       const pt = cam.projectAtlas(nodes[hover.id].pos[0], nodes[hover.id].pos[1], 0, _pA);

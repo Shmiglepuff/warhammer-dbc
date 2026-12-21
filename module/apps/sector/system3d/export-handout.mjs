@@ -7,7 +7,7 @@ import { normalizeRiftPath, sampleRiftSpline, resolveRiftPalette } from "../../.
 import { resolveZoneColors, systemZoneAnchor } from "../../../constants/system-zones.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { WhDialog } from "../../../helpers/dialog.mjs";
-import { D, activeAtlasName } from "../state-storage.mjs";
+import { D, activeAtlasName, isGmView } from "../state-storage.mjs";
 import { fleetList } from "../../sector-fleet.mjs";
 import { layoutSystem } from "../system-layout.mjs";
 import { CX, CY, STAR_TINT, masked, hashStr } from "../system-look.mjs";
@@ -652,7 +652,7 @@ function drawCartographicCartouche(ctx, W, H, mapRect, meta, { is3D = true, vis 
  * В 3D WebGL2 вызывает `renderImmediate()` синхронно прямо перед `drawImage(glCanvas)` (гарантия непустого кадра!).
  */
 export function composeSystemHandoutCanvas(actor, {
-  isGM = Boolean(globalThis.game?.user?.isGM),
+  isGM = isGmView(),
   sectorName = "",
   ships = [],
   captureSource = null,
@@ -722,7 +722,7 @@ async function tryUploadHandoutPng(canvas, fileName) {
  */
 export async function exportSystemMapHandout(actor, {
   mode = "download",
-  isGM = Boolean(globalThis.game?.user?.isGM),
+  isGM = isGmView(),
   sectorName = "",
   ships = [],
   captureSource = null
@@ -782,7 +782,7 @@ export async function exportSystemById(sysId, rtCtx = null, { mode = "download" 
   const ships = (rtCtx?.A ? fleetList(rtCtx.A) : []).filter(f => f.sys === actor.id && !f.inWarp);
   return exportSystemMapHandout(actor, {
     mode,
-    isGM: Boolean(globalThis.game?.user?.isGM),
+    isGM: isGmView(),
     sectorName: rtCtx?.sectorName || "",
     ships
   });
@@ -793,7 +793,7 @@ export async function exportSystemById(sysId, rtCtx = null, { mode = "download" 
  * «Скачать PNG» или «Создать хендаут в Журнале (для игроков)».
  */
 export function openSystemExportDialog(actor, {
-  isGM = Boolean(globalThis.game?.user?.isGM),
+  isGM = isGmView(),
   sectorName = "",
   ships = [],
   captureSource = null

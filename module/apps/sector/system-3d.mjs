@@ -1,7 +1,7 @@
 // module/apps/sector/system-3d.mjs
 // Оркестратор 60 FPS 3D WebGL2-оррерия звёздной системы (фасад модулей ./system3d/*).
 
-import { D } from "./state-storage.mjs";
+import { D, isGmView } from "./state-storage.mjs";
 import { fleetList } from "../sector-fleet.mjs";
 import { layoutSystem } from "./system-layout.mjs";
 import { HololithCamera, MAX_PITCH } from "./map-cam3d.mjs";
@@ -254,7 +254,7 @@ const S3D = {
   beltVbo: null,
   beltCount: 0,
   beltSig: "",
-  glDprCap: 2.0,
+  glDprCap: 1.5,
   _slowFrames: 0,
   _fastFrames: 0,
   _lastDprAt: 0,
@@ -383,17 +383,17 @@ function initHost(host) {
 }
 
 function tuneDprBudget(now, fMs) {
-  const DPR_TIERS = [1.25, 1.5, 2.0];
-  if (fMs > 26) {
+  const DPR_TIERS = [0.75, 1.0, 1.25, 1.5];
+  if (fMs > 24) {
     S3D._slowFrames = (S3D._slowFrames || 0) + 1;
     S3D._fastFrames = 0;
-    if (S3D._slowFrames >= 6) {
+    if (S3D._slowFrames >= 3) {
       S3D._slowFrames = 0;
       const idx = DPR_TIERS.findIndex(t => S3D.glDprCap <= t + 0.01);
       const cur = idx < 0 ? DPR_TIERS.length - 1 : idx;
       if (cur > 0) { S3D.glDprCap = DPR_TIERS[cur - 1]; S3D._lastDprAt = now; }
     }
-  } else if (fMs < 14) {
+  } else if (fMs < 13) {
     S3D._slowFrames = 0;
     S3D._fastFrames = (S3D._fastFrames || 0) + 1;
     if (S3D._fastFrames >= 90 && (!S3D._lastDprAt || now - S3D._lastDprAt >= 2500)) {
@@ -436,7 +436,7 @@ function renderFrame(now, dt) {
   if (ovC.width !== ow || ovC.height !== oh) { ovC.width = ow; ovC.height = oh; }
 
   const lay = S3D.layout;
-  const isGM = !!game?.user?.isGM;
+  const isGM = isGmView();
   const st0 = lay?.groups?.[0]?.stars?.[0]?.system || {};
   const starCls0 = st0.starClass || "";
   const nStars0 = lay?.groups?.[0]?.stars?.length || 0;
@@ -546,7 +546,7 @@ function tick(now) {
   const hasPings = getActiveSystemPings(now, S3D.actorId).length > 0;
   const hasVoidFx = hasActiveVoidFx(now, S3D.actorId);
   if (!D.spin && !camMoving && !S3D._hasFlyingShip && !hasPings && !hasVoidFx && !S3D._dirty) {
-    const idleSig = `${D.body || ""}|${D.sysZoneId || ""}|${D.sel?.kind || ""}:${D.sel?.id || ""}|${S3D.hoverId}|${S3D.hoverWorld?.[0] ?? ""},${S3D.hoverWorld?.[1] ?? ""}|${S3D.riftDraft?.length || 0}|${D.riftBrushWidth || 56}|${D.riftRedrawId || ""}|${S3D._stageEl?.clientWidth || 0}x${S3D._stageEl?.clientHeight || 0}|${D.sysTool || ""}|${getVoidFxStateSig(S3D.actorId)}`;
+    const idleSig = `${D.asPlayer ? 1 : 0}|${D.body || ""}|${D.sysZoneId || ""}|${D.sel?.kind || ""}:${D.sel?.id || ""}|${S3D.hoverId}|${S3D.hoverWorld?.[0] ?? ""},${S3D.hoverWorld?.[1] ?? ""}|${S3D.riftDraft?.length || 0}|${D.riftBrushWidth || 56}|${D.riftRedrawId || ""}|${S3D._stageEl?.clientWidth || 0}x${S3D._stageEl?.clientHeight || 0}|${D.sysTool || ""}|${getVoidFxStateSig(S3D.actorId)}`;
     if (idleSig === S3D._lastIdleSig) {
       S3D.raf = requestAnimationFrame(tick);
       return;
@@ -568,8 +568,8 @@ function tick(now) {
 
 export function mountSystem3D(host, actor, ctx) {
   if (!host || !actor) return false;
-  if (S3D.host !== host || !host.querySelector(".sv3d-stage")) {
-    stopSystem3D();
+  if (S3D.host !== host || !host.querySelector(".sv3d-stage") || (S3D._contextLost && !S3D.gl)) {
+    stopSystem3D(true);
     initHost(host);
   }
   const spinBtn = host.querySelector('[data-act="sv-spin"]');
@@ -581,7 +581,7 @@ export function mountSystem3D(host, actor, ctx) {
   S3D.ctx = ctx;
   const isNewActor = S3D.actorId !== actor.id;
   S3D.actorId = actor.id;
-  const lay = layoutSystem(actor, !!game?.user?.isGM);
+  const lay = layoutSystem(actor, isGmView());
   lay.actor = actor;
   lay.actorId = actor.id;
   S3D.layout = lay;
@@ -615,6 +615,9 @@ export function mountSystem3D(host, actor, ctx) {
     const ext = Math.max(420, lay.ext || 640);
     S3D.focusBodyId = "";
     S3D.lastSyncedBodyId = "";
+    S3D.hoverId = "";
+    S3D.hoverWorld = null;
+    S3D.riftDraft = null;
     S3D.shipTrack.clear();
     S3D.cam.configure({ width: 1400, height: 1400 }, host.clientWidth || 1100, host.clientHeight || 660);
     S3D.cam.minDist = 105;
@@ -677,7 +680,13 @@ export function system3DArrive(ms = 640) {
   S3D.cam.animateTo({ tx: 0, tz: 0, dist: ext * 1.56, pitch: 42 * DEG, yaw: -16 * DEG }, ms);
 }
 
-export function stopSystem3D() {
+/**
+ * Останавливает цикл 3D-оррерия системы.
+ * По умолчанию (`release = false`) сохраняет WebGL2-контекст, скомпилированные шейдеры и кэш 3D-моделей `.glb`
+ * тёплыми в памяти, чтобы повторный вход в любую систему был мгновенным (< 5 мс).
+ * Передайте `release = true` при закрытии шторки сектора или переключении в классический 2D-режим.
+ */
+export function stopSystem3D(release = false) {
   if (S3D.raf) {
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(S3D.raf);
     S3D.raf = 0;
@@ -687,8 +696,17 @@ export function stopSystem3D() {
   S3D.actorId = "";
   S3D.focusBodyId = "";
   S3D.lastSyncedBodyId = "";
+  S3D.hoverId = "";
+  S3D.hoverWorld = null;
+  S3D.drag = null;
+  S3D.riftDraft = null;
   S3D.shipTrack.clear();
-  disposeSystem3DResources();
+  S3D.host?.querySelector?.(".sv-hover")?.classList?.remove("on");
+  S3D._quickbarEl?.classList?.remove("on");
+  setSystemPingListener("system3d", null);
+  setVoidFxListener("system3d", null);
+  registerSystem3DCaptureProvider(null);
+  if (release) disposeSystem3DResources();
 }
 
 export function system3DFocusBody(bodyId, ms = 520) {

@@ -2043,3 +2043,38 @@
     grid-template-columns: 204px minmax(0, 1fr) 268px;
   }
 }
+
+/* ── Режим «Вид игрока» на Паутине и в 3D-диораме ── */
+#wh-sector .ww-btn.is-pview-on {
+  border-color: #f4cc6a;
+  background: linear-gradient(180deg, #f3cd72, #c99636);
+  color: #161006;
+  box-shadow: 0 0 12px rgba(243, 205, 114, 0.35);
+}
+#wh-sector .ww-btn.is-pview-on i {
+  color: #161006;
+}
+#wh-sector .ww-stage-banner.is-pview {
+  border-color: rgba(243, 205, 114, 0.8);
+  border-left: 3px solid #f3cd72;
+  background: rgba(14, 11, 7, 0.94);
+  color: #f6ead0;
+}
+#wh-sector .ww-stage-banner.is-pview > i {
+  color: #f3cd72;
+}
+#wh-sector .ww-stage-banner.is-pview b {
+  color: #f7d989;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+#wh-sector .ww-pv-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid rgba(224, 96, 86, 0.65);
+  background: rgba(110, 22, 22, 0.55);
+  color: #ffb8b2;
+  font-size: 0.88em;
+}

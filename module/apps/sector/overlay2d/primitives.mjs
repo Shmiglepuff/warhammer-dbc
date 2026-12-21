@@ -3,6 +3,17 @@
 
 import { bbox } from "../geometry.mjs";
 import { hexToRgba } from "../holo-visual.mjs";
+import {
+  clipSegmentToRect, clipPathBegin, clipPathBreak, clipPathWorld, clipPathAtlas,
+  clipPathClose, clipPathEnd, clipPathAllFront,
+  traceClippedScreenSegment, traceClippedScreenPolyline, traceClippedPolygon
+} from "./clip-2d.mjs";
+
+export {
+  clipSegmentToRect, clipPathBegin, clipPathBreak, clipPathWorld, clipPathAtlas,
+  clipPathClose, clipPathEnd, clipPathAllFront,
+  traceClippedScreenSegment, traceClippedScreenPolyline, traceClippedPolygon
+};
 
 export const FONT_DISPLAY = '"WH Cormorant SC", "WH Forum", Georgia, serif';
 export const FONT_UI = '"WH Oswald", "IBM Plex Sans", system-ui, sans-serif';
@@ -132,19 +143,11 @@ export function getSmoothPoly(poly, stepsPerSeg = 5) {
   return cached.pts;
 }
 
-/** Проецирует полигон атласа на экран и строит путь Canvas2D. */
+/** Проецирует полигон атласа на экран с 3D near-plane + 2D viewport отсечением и строит путь Canvas2D. */
 export function traceProjectedPoly(ctx, cam, poly, smooth = true) {
   const pts = smooth ? getSmoothPoly(poly, 5) : poly;
   if (!pts.length) return false;
-  let started = false;
-  for (let i = 0; i < pts.length; i++) {
-    const p = cam.projectAtlas(pts[i][0], pts[i][1], 0, _polyScratch);
-    if (p.depth <= 10) continue;
-    if (!started) { ctx.moveTo(p.x, p.y); started = true; }
-    else ctx.lineTo(p.x, p.y);
-  }
-  if (started) ctx.closePath();
-  return started;
+  return traceClippedPolygon(ctx, cam, pts, { isWorld: false, wy: 0 });
 }
 
 /** Поднимает светлоту hex-цвета к светлой слоновой кости (или холодному серебру в ночных темах). */
@@ -796,8 +799,11 @@ export function drawCourseLegs(ov, ctx, cam, legs, nodes, routeByPair, { direct,
     const yA = nodeYFn ? nodeYFn(nodes[l.a]) : 0;
     const yB = nodeYFn ? nodeYFn(nodes[l.b]) : 0;
     const hitR = !direct ? routeByPair.get(`${l.a}|${l.b}`) : null;
-    const pts = [];
     const steps = hitR ? 16 : 6;
+    ctx.beginPath();
+    clipPathBegin(ctx, cam);
+    let midPr = null;
+    const midIdx = steps >> 1;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, mt = 1 - t;
       const ax = hitR ? (mt * mt * pa[0] + 2 * mt * t * hitR.cx + t * t * pb[0]) : (pa[0] + (pb[0] - pa[0]) * t);
@@ -805,15 +811,17 @@ export function drawCourseLegs(ov, ctx, cam, legs, nodes, routeByPair, { direct,
       const wy = hitR
         ? (mt * mt * yA + 2 * mt * t * (Math.max(yA, yB) + 28) + t * t * yB)
         : (yA + (yB - yA) * t);
-      const pr = cam.projectAtlas(ax, ay, wy);
-      if (pr.depth > 10) pts.push(pr);
+      clipPathAtlas(ax, ay, wy);
+      if (i === midIdx) {
+        const mp = cam.projectAtlas(ax, ay, wy);
+        if (mp.visible && mp.depth > 10) midPr = mp;
+      } else if (i === steps) {
+        const ep = cam.projectAtlas(ax, ay, wy);
+        if (ep.visible && ep.depth > 10) endPr = ep;
+      }
     }
-    if (pts.length < 2) continue;
-    endPr = pts[pts.length - 1];
+    if (!clipPathEnd()) continue;
 
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.strokeStyle = hexToRgba(color, preview ? 0.22 : 0.28);
     ctx.lineWidth = 6.5;
     ctx.setLineDash([]);
@@ -825,10 +833,9 @@ export function drawCourseLegs(ov, ctx, cam, legs, nodes, routeByPair, { direct,
     ctx.lineDashOffset = dashShift;
     ctx.stroke();
 
-    if (showTags && l.formula) {
-      const mid = pts[Math.floor(pts.length * 0.5)];
+    if (showTags && l.formula && midPr) {
       const txt = `${l.formula} сут.${l.hazards?.length ? " ⚠" : ""}`;
-      drawPill(ov, ctx, txt, mid.x, mid.y - 13, color, "rgba(6, 10, 18, 0.92)");
+      drawPill(ov, ctx, txt, midPr.x, midPr.y - 13, color, "rgba(6, 10, 18, 0.92)");
     }
   }
   if (endPr && !preview) {

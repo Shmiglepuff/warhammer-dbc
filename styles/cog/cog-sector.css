@@ -360,7 +360,7 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
    ═══════════════════════════════════════════════════════════════════════ */
 @keyframes svRot { from { rotate: 0deg; } to { rotate: 360deg; } }
 @keyframes svPulse { 50% { opacity: .4; } }
-@keyframes svIn { from { opacity: 0; transform: scale(.82); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes svIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 /* Вращение поверхности: полоса текстуры шириной в два периода едет transform-ом
    (композитор, без перерисовки), шар её обрезает. Период текстуры = 2 × диаметр. */
 @keyframes plSpin { from { transform: translateX(0); } to { transform: translateX(calc(var(--sz) * -2)); } }
@@ -1368,4 +1368,108 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 #wh-sector .sx-star-rng-row a.on {
   border-color: var(--brass-hi);
   color: #ffffff;
+}
+
+/* ── Режим «Вид игрока» (только ГМ: кнопка в шапке/оверлее + баннер поверх карты) ── */
+#wh-sector .sx-pview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  cursor: pointer;
+  text-decoration: none;
+  font: 700 calc(10.5px + var(--wfz, 0px)) var(--f-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bone);
+  border: 1px solid rgba(var(--cr-a8843f), 0.55);
+  background: linear-gradient(180deg, rgba(var(--cr-d9bd7a), 0.1), rgba(0, 0, 0, 0.5)), var(--c-100c07);
+}
+#wh-sector .sx-pview-btn:hover {
+  color: #ffffff;
+  border-color: var(--brass-hi);
+}
+#wh-sector .sx-pview-btn.on,
+#wh-sector .sx-ov-btn.sx-pview-ov.on {
+  color: #161006;
+  border-color: #f4cc6a;
+  background: linear-gradient(180deg, #f3cd72, #c99636);
+  box-shadow: 0 0 12px rgba(243, 205, 114, 0.35);
+}
+#wh-sector .sx-pview-btn.on i,
+#wh-sector .sx-ov-btn.sx-pview-ov.on i {
+  color: #161006;
+}
+#wh-sector.is-player-view .sx-mapwrap {
+  box-shadow: inset 0 0 0 2px rgba(243, 205, 114, 0.45);
+}
+#wh-sector .sx-pview-slot {
+  position: absolute;
+  left: 50%;
+  top: 52px;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  max-width: calc(100% - 28px);
+}
+#wh-sector .sx-pview-slot:empty {
+  display: none;
+}
+#wh-sector .sx-pview-banner {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border: 1px solid rgba(243, 205, 114, 0.78);
+  border-left: 3px solid #f3cd72;
+  background: rgba(14, 11, 7, 0.94);
+  color: #f6ead0;
+  font: 600 calc(11.5px + var(--wfz, 0px)) var(--f-label);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+}
+#wh-sector .sx-pview-banner > i {
+  color: #f3cd72;
+}
+#wh-sector .sx-pview-banner b {
+  color: #f7d989;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#wh-sector .sx-pv-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid rgba(224, 96, 86, 0.65);
+  background: rgba(110, 22, 22, 0.55);
+  color: #ffb8b2;
+  font-size: 0.9em;
+}
+#wh-sector .sx-pv-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  margin-left: 2px;
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid rgba(243, 205, 114, 0.75);
+  background: rgba(243, 205, 114, 0.16);
+  color: #fff6dc;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.9em;
+  letter-spacing: 0.05em;
+}
+#wh-sector .sx-pv-exit:hover {
+  background: #f3cd72;
+  color: #161006;
+}
+@media (max-width: 1366px) {
+  #wh-sector .sx-pview-btn { padding: 0 8px; }
+  #wh-sector .sx-pview-banner { font-size: 11px; gap: 7px; padding: 5px 9px; }
 }

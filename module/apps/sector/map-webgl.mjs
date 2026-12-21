@@ -9,6 +9,7 @@ import { SectorBodiesGL } from "./sector-bodies-gl.mjs";
 import { SectorShipsGL } from "./sector-ships-gl.mjs";
 import { ZONE_SDF_SIZE } from "./zone-sdf.mjs";
 import { MAX_ZONES, MAX_LIGHTS, createHololithPrograms } from "./webgl/shaders.mjs";
+import { createNoise2DTexture } from "./webgl/noise-textures-gl.mjs";
 import { SubsectorWallsGL } from "./webgl/subsector-walls-gl.mjs";
 import { makeRng, buildStarFieldData, bakeStarZoneAtten, packSceneUniforms } from "./webgl/scene-packing.mjs";
 import { destroyBloomFbos, allocateBloomFbos, runScenePasses, runBloomAndComposite } from "./webgl/bloom-pipeline.mjs";
@@ -54,10 +55,14 @@ export class HololithWebGL {
     this.fallback2d = false;
     this.disposed = false;
     this._glAttempted = false;
-    this.dprCap = 2.0;
+    this.dprCap = 1.5;
+    this.renderScale = 1.0;
+    this._renderW = 0;
+    this._renderH = 0;
     this._slowFrames = 0;
     this._fastFrames = 0;
     this._lastDprChangeAt = 0;
+    this._ctxLostTimer = 0;
     this.width = 0;
     this.height = 0;
     this.starKey = "";
@@ -80,6 +85,10 @@ export class HololithWebGL {
     this._zonePosRad = new Float32Array(MAX_ZONES * 4);
     this._zoneMeta = new Float32Array(MAX_ZONES * 4);
     this._zoneCol = new Float32Array(MAX_ZONES * 3);
+    this._visZonePosRad = new Float32Array(MAX_ZONES * 4);
+    this._visZoneMeta = new Float32Array(MAX_ZONES * 4);
+    this._visZoneCol = new Float32Array(MAX_ZONES * 3);
+    this._visZoneLayer = new Float32Array(MAX_ZONES);
     this._zoneIds = [];
     this._zoneCount = 0;
     this._zoneSdfBuf = new Uint8Array(ZONE_SDF_SIZE * ZONE_SDF_SIZE * MAX_ZONES);
@@ -87,8 +96,11 @@ export class HololithWebGL {
     this._zoneSdfKey = "";
     this._zoneSdfDirty = true;
     this.zoneMaskTex = null;
+    this.noise2DTex = null;
     this._lightPos = new Float32Array(MAX_LIGHTS * 4);
     this._lightCol = new Float32Array(MAX_LIGHTS * 3);
+    this._visLightPos = new Float32Array(MAX_LIGHTS * 4);
+    this._visLightCol = new Float32Array(MAX_LIGHTS * 3);
     this._lightCount = 0;
     this._beaconPos = new Float32Array([0, 0, 0]);
     this.warpRoutes = null;
@@ -113,8 +125,18 @@ export class HololithWebGL {
       this.starVbo = null;
       this.zoneMaskTex = null;
       this.gl = null;
+      clearTimeout(this._ctxLostTimer);
+      this._ctxLostTimer = setTimeout(() => {
+        this._ctxLostTimer = 0;
+        if (!this.disposed && !this.gl && !this.fallback2d) {
+          this._enableFallback2D();
+          this.onAssetReady?.();
+        }
+      }, 900);
     };
     this._onContextRestored = () => {
+      clearTimeout(this._ctxLostTimer);
+      this._ctxLostTimer = 0;
       if (this.disposed) return;
       this._initGL();
       this.onAssetReady?.();
@@ -140,6 +162,7 @@ export class HololithWebGL {
       if (this.starVao) gl.deleteVertexArray(this.starVao);
       if (this.starVbo) gl.deleteBuffer(this.starVbo);
       if (this.zoneMaskTex) gl.deleteTexture(this.zoneMaskTex);
+      if (this.noise2DTex) gl.deleteTexture(this.noise2DTex);
       if (releaseContext && !gl.isContextLost?.()) {
         gl.getExtension?.("WEBGL_lose_context")?.loseContext?.();
       }
@@ -153,6 +176,7 @@ export class HololithWebGL {
     this.starVao = null;
     this.starVbo = null;
     this.zoneMaskTex = null;
+    this.noise2DTex = null;
     this.gl = null;
   }
 
@@ -205,6 +229,7 @@ export class HololithWebGL {
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R8, ZONE_SDF_SIZE, ZONE_SDF_SIZE, MAX_ZONES, 0, gl.RED, gl.UNSIGNED_BYTE, this._zoneSdfBuf);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      this.noise2DTex = createNoise2DTexture(gl);
       this._zoneSdfDirty = true;
       this.warpRoutes = new WarpRoutesGL(gl);
       this.subsectorWalls = new SubsectorWallsGL(gl);
@@ -333,10 +358,16 @@ export class HololithWebGL {
       this._zoneSdfDirty = false;
     }
 
+    // Динамический внутренний масштаб рендера внутри готового FBO (0 перевыделений FBO при зуме!)
+    const moving = Boolean(opts.moving);
+    const wantScale = (moving && (this.width * this.height > 900 * 600 || this.dprCap > 1.0)) ? 0.72 : 1.0;
+    this.renderScale = wantScale;
+
     // 1a–1c. Туманность, зоны, сетка и звёздное поле в HDR FBO
     runScenePasses(this, cam, vis, {
       cw, ch, diskScale, aspect, effDpr, timeSec, eraRift, beaconMult, zonesOn, gridOn,
-      isGalactic: Boolean(A?.visual?.galacticOverlay)
+      isGalactic: Boolean(A?.visual?.galacticOverlay),
+      moving
     });
 
     // 1c2. 3D голографические стены субсекторов и внутренние туманности
@@ -379,7 +410,8 @@ export class HololithWebGL {
 
     // 2 & 3. Bloom + ACES композитинг
     runBloomAndComposite(this, cam, vis, { tacMode: opts.tacMode ? 1.0 : 0.0, timeSec });
-    return { ...vis, gpuShipIds: this.sectorShips?.renderedIds || null };
+    vis.gpuShipIds = this.sectorShips?.renderedIds || null;
+    return vis;
   }
 
   _renderFallback2D(cam, vis) {
@@ -407,19 +439,19 @@ export class HololithWebGL {
   }
 
   reportFrameMs(ms, isIdleAmbient = false) {
-    const TIERS = [1.0, 1.5, 2.0];
+    const TIERS = [0.75, 1.0, 1.25, 1.5];
     const now = performance.now();
-    if (ms > 26) {
+    if (ms > 24) {
       this._slowFrames = (this._slowFrames || 0) + 1;
       this._fastFrames = 0;
-      this.starBudgetScale = Math.max(0.45, this.starBudgetScale - 0.10);
-      if (this._slowFrames >= 6) {
+      this.starBudgetScale = Math.max(0.45, this.starBudgetScale - 0.12);
+      if (this._slowFrames >= 3) {
         this._slowFrames = 0;
         const curIdx = TIERS.findIndex(t => this.dprCap <= t + 0.01);
         const idx = curIdx < 0 ? TIERS.length - 1 : curIdx;
         if (idx > 0) { this.dprCap = TIERS[idx - 1]; this._lastDprChangeAt = now; }
       }
-    } else if (!isIdleAmbient && ms < 14) {
+    } else if (!isIdleAmbient && ms < 13) {
       this._slowFrames = 0;
       this._fastFrames = (this._fastFrames || 0) + 1;
       if (this.starBudgetScale < 1.0) this.starBudgetScale = Math.min(1.0, this.starBudgetScale + 0.03);
@@ -437,6 +469,8 @@ export class HololithWebGL {
 
   dispose() {
     this.disposed = true;
+    clearTimeout(this._ctxLostTimer);
+    this._ctxLostTimer = 0;
     this.canvas?.removeEventListener("webglcontextlost", this._onContextLost);
     this.canvas?.removeEventListener("webglcontextrestored", this._onContextRestored);
     this._cleanupGLObjects(false);

@@ -8,6 +8,89 @@ import { DAEMON_SIGILS, daemonSigilMeta } from "../constants/demon-core.mjs";
 import { actorChangesAffectItemSkin } from "../constants/item-skins.mjs";
 
 const DAEMON_INFAMY_RANKS = new Set(["herald", "greater", "prince", "lord"]);
+
+/** Типы актёров, которые не могут выбираться персонажем игрока в UserConfig (User.character). */
+export const NON_PLAYER_CHARACTER_TYPES = Object.freeze(new Set(["starSystem", "ship", "vehicle", "horde"]));
+
+/** Можно ли назначить актёра персонажем игрока (character, daemon, demonPrince и т.п.). */
+export function isSelectablePlayerCharacterActor(actor) {
+  if (!actor) return false;
+  const type = String(actor.type || "").trim();
+  return Boolean(type) && !NON_PLAYER_CHARACTER_TYPES.has(type);
+}
+
+function _lookupActor(actors, id) {
+  if (!id || !actors) return null;
+  if (typeof actors.get === "function") return actors.get(id) || null;
+  if (Array.isArray(actors)) return actors.find(a => (a?.id ?? a?._id) === id) || null;
+  return null;
+}
+
+/**
+ * Убирает неподходящие типы актёров (звёздные системы, корабли, технику, орды)
+ * из выбора персонажа в окне настроек пользователя (UserConfig) и очищает пустые optgroup.
+ */
+export function filterUserConfigCharacterOptions(html, actors = globalThis.game?.actors) {
+  const root = (typeof globalThis.HTMLElement === "function" && html instanceof globalThis.HTMLElement)
+    ? html
+    : (html?.[0] ?? html);
+  if (!root || typeof root.querySelectorAll !== "function") return 0;
+
+  let removed = 0;
+  for (const sel of Array.from(root.querySelectorAll('select[name="character"]'))) {
+    const prevVal = String(sel.value || "").trim();
+    for (const opt of Array.from(sel.querySelectorAll("option"))) {
+      const val = String(opt.value || "").trim();
+      if (!val) continue;
+      const actor = _lookupActor(actors, val);
+      if (actor && !isSelectablePlayerCharacterActor(actor)) {
+        opt.remove();
+        removed++;
+      }
+    }
+    for (const grp of Array.from(sel.querySelectorAll("optgroup"))) {
+      if (!grp.querySelector("option")) grp.remove();
+    }
+    if (prevVal) {
+      const prevActor = _lookupActor(actors, prevVal);
+      if (prevActor && !isSelectablePlayerCharacterActor(prevActor)) {
+        sel.value = "";
+      }
+    }
+  }
+
+  for (const radio of Array.from(root.querySelectorAll('input[name="character"]'))) {
+    const val = String(radio.value || "").trim();
+    if (!val) continue;
+    const actor = _lookupActor(actors, val);
+    if (actor && !isSelectablePlayerCharacterActor(actor)) {
+      const row = radio.closest?.("li, .actor, .character, label") || radio;
+      row.remove();
+      removed++;
+    }
+  }
+
+  return removed;
+}
+
+/**
+ * Защита preUpdateUser: запрещает сохранять звёздную систему, корабль, технику или орду
+ * в качестве User.character. Возвращает false, если в изменении был только character.
+ */
+export function guardUserCharacterUpdate(
+  changes,
+  actors = globalThis.game?.actors,
+  notify = (msg) => globalThis.ui?.notifications?.warn?.(msg)
+) {
+  const charId = changes?.character;
+  if (!charId) return;
+  const actor = _lookupActor(actors, charId);
+  if (!actor || isSelectablePlayerCharacterActor(actor)) return;
+  notify?.(`Актёр «${actor.name || charId}» не может быть выбран персонажем игрока.`);
+  const keys = Object.keys(changes).filter(k => k !== "_id");
+  if (keys.length === 1 && keys[0] === "character") return false;
+  delete changes.character;
+}
 let _daemonMechCache = null;
 async function _loadDaemonMechanics() {
   if (_daemonMechCache) return _daemonMechCache;
@@ -284,5 +367,13 @@ export function registerDocumentLifecycleHooks() {
     if (data?.system?.weapon?.wType === "torpedo" && (data?.system?.weapon?.damage || "") !== "") {
       item.updateSource({ "system.weapon.damage": "" });
     }
+  });
+
+  // Скрываем звёздные системы (и не-персонажные типы) из выбора персонажа в UserConfig и блокируем их назначение.
+  Hooks.on("renderUserConfig", (_app, html) => {
+    filterUserConfigCharacterOptions(html, globalThis.game?.actors);
+  });
+  Hooks.on("preUpdateUser", (_user, changes) => {
+    return guardUserCharacterUpdate(changes, globalThis.game?.actors);
   });
 }

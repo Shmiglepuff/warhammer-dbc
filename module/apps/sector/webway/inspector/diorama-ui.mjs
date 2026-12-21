@@ -80,15 +80,15 @@ export function renderDioramaTopbar({ data, isGM = false, uiState = {}, undoLen 
       <button type="button" class="ww-btn ${editOn ? "is-edit-on" : ""}" data-wwact="diorama-toggle-edit" data-tooltip="${editOn ? "Свернуть Строитель измерения" : "Открыть Строитель этого измерения (штампы кварталов, 3D-объекты, мосты)"}">
         <i class="fa-solid ${editOn ? "fa-check" : "fa-pen-ruler"}"></i><span>${editOn ? "Готово" : "Строитель"}</span>
       </button>` : ""}
-      <button type="button" class="ww-btn ${uiState.asPlayer ? "is-on" : ""}" data-wwact="toggle-as-player" data-tooltip="Посмотреть измерение глазами игрока (скрывает объекты «Только ГМ»)">
-        <i class="fa-solid ${uiState.asPlayer ? "fa-user-check" : "fa-user-secret"}"></i><span>Игрок</span>
+      <button type="button" class="ww-btn ww-pview-btn ${uiState.asPlayer ? "is-on is-pview-on" : ""}" data-wwact="toggle-as-player" data-tooltip="${uiState.asPlayer ? "Режим «Вид игрока» включён — нажмите, чтобы вернуться в вид Мастера" : "Посмотреть измерение глазами игрока (скрывает объекты «Только ГМ»)"}">
+        <i class="fa-solid ${uiState.asPlayer ? "fa-user-check" : "fa-eye"}"></i><span>${uiState.asPlayer ? "Вид игрока" : "Как игрок"}</span>
       </button>
-      <button type="button" class="ww-btn is-sm" data-wwact="undo" ${undoLen ? "" : "disabled"} data-tooltip="Отменить (${undoLen}) · Ctrl+Z">
+      ${!uiState.asPlayer ? `<button type="button" class="ww-btn is-sm" data-wwact="undo" ${undoLen ? "" : "disabled"} data-tooltip="Отменить (${undoLen}) · Ctrl+Z">
         <i class="fa-solid fa-rotate-left"></i>
       </button>
       <button type="button" class="ww-btn is-sm" data-wwact="redo" ${redoLen ? "" : "disabled"} data-tooltip="Повторить (${redoLen}) · Ctrl+Y">
         <i class="fa-solid fa-rotate-right"></i>
-      </button>` : "";
+      </button>` : ""}` : "";
 
   return `<header class="ww-topbar is-diorama">
     <div class="ww-brand">

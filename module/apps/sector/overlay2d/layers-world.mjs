@@ -9,8 +9,11 @@ import { systemWorldY } from "../sector-bodies-gl.mjs";
 import { hexToRgba } from "../holo-visual.mjs";
 import { routeCurve, XENOS_VARIANTS, TERRITORY_VARIANTS } from "../map-backdrop.mjs";
 import {
-  FONT_MONO, clamp, smoothstep, cachedPolyBbox, traceProjectedPoly, drawTrackedText, drawPill, drawCourseLegs
+  FONT_MONO, clamp, smoothstep, cachedPolyBbox, traceProjectedPoly, drawTrackedText, drawPill, drawCourseLegs,
+  clipPathBegin, clipPathAtlas, clipPathEnd, traceClippedPolygon, traceClippedScreenSegment
 } from "./primitives.mjs";
+
+const _facRingPts = Array.from({ length: 24 }, () => [0, 0]);
 
 const _pA = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
 const _pB = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
@@ -52,14 +55,12 @@ export function renderWorldLayers(ov, ctx, frame) {
       ctx.strokeStyle = hexToRgba(vis.accentHex, astAlpha * 0.65);
       ctx.lineWidth = 1.0;
       ctx.beginPath();
-      let started = false;
+      clipPathBegin(ctx, cam);
       for (let i = 0; i <= 72; i++) {
         const a = (i / 72) * Math.PI * 2;
-        const pr = cam.projectAtlas(cx0 + Math.cos(a) * rx, cy0 + Math.sin(a) * ry, 0, _pA);
-        if (pr.depth <= 10) { started = false; continue; }
-        if (!started) { ctx.moveTo(pr.x, pr.y); started = true; } else ctx.lineTo(pr.x, pr.y);
+        clipPathAtlas(cx0 + Math.cos(a) * rx, cy0 + Math.sin(a) * ry, 0);
       }
-      ctx.stroke();
+      if (clipPathEnd()) ctx.stroke();
       for (let i = 0; i < 72; i++) {
         const a = (i / 72) * Math.PI * 2;
         const isMaj = (i % 6) === 0;
@@ -128,21 +129,20 @@ export function renderWorldLayers(ov, ctx, frame) {
       const pCen = cam.projectAtlas(s.pos[0], s.pos[1], wy, _pA);
       if (!pCen.visible) continue;
       const radW = (s.key || s.capital) ? 145 : 102;
-      ctx.beginPath();
-      let started = false;
-      for (let i = 0; i <= 24; i++) {
+      for (let i = 0; i < 24; i++) {
         const a = (i / 24) * Math.PI * 2;
-        const rp = cam.projectAtlas(s.pos[0] + Math.cos(a) * radW, s.pos[1] + Math.sin(a) * radW, wy * 0.4, _pB);
-        if (rp.depth <= 10) { started = false; continue; }
-        if (!started) { ctx.moveTo(rp.x, rp.y); started = true; } else ctx.lineTo(rp.x, rp.y);
+        _facRingPts[i][0] = s.pos[0] + Math.cos(a) * radW;
+        _facRingPts[i][1] = s.pos[1] + Math.sin(a) * radW;
       }
-      ctx.closePath();
-      ctx.fillStyle = hexToRgba(fCol, 0.14);
-      ctx.fill();
-      ctx.strokeStyle = hexToRgba(fCol, 0.62);
-      ctx.lineWidth = 1.35;
-      ctx.setLineDash([5, 4]);
-      ctx.stroke();
+      ctx.beginPath();
+      if (traceClippedPolygon(ctx, cam, _facRingPts, { isWorld: false, wy: wy * 0.4 })) {
+        ctx.fillStyle = hexToRgba(fCol, 0.14);
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(fCol, 0.62);
+        ctx.lineWidth = 1.35;
+        ctx.setLineDash([5, 4]);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -353,8 +353,15 @@ export function renderWorldLayers(ov, ctx, frame) {
 
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(pts2d[0][0], pts2d[0][1]);
-    for (let i = 1; i < pts2d.length; i++) ctx.lineTo(pts2d[i][0], pts2d[i][1]);
+    clipPathBegin(ctx, cam);
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs, mt = 1 - t;
+      const ax = mt * mt * pa[0] + 2 * mt * t * curve.cx + t * t * pb[0];
+      const ay = mt * mt * pa[1] + 2 * mt * t * curve.cy + t * t * pb[1];
+      const wy = gpuRoutes ? (mt * mt * yA + 2 * mt * t * archY + t * t * yB) : 0;
+      clipPathAtlas(ax, ay, wy);
+    }
+    if (!clipPathEnd()) { ctx.restore(); continue; }
 
     if (active) {
       const hiCol = directSel ? "#fff2cc" : (isCorr ? "#7ef0b4" : (kind === "stable" ? vis.accentHex : kd.color));
@@ -482,30 +489,24 @@ export function renderWorldLayers(ov, ctx, frame) {
       ctx.save();
       ctx.beginPath();
       const segs = 48;
-      let started = false;
+      clipPathBegin(ctx, cam);
       for (let i = 0; i <= segs; i++) {
         const a = (i / segs) * Math.PI * 2;
-        const pr = cam.projectAtlas(auspex.ax + Math.cos(a) * radW, auspex.ay + Math.sin(a) * radW, 3, _pA);
-        if (pr.depth <= 10) continue;
-        if (!started) { ctx.moveTo(pr.x, pr.y); started = true; } else ctx.lineTo(pr.x, pr.y);
+        clipPathAtlas(auspex.ax + Math.cos(a) * radW, auspex.ay + Math.sin(a) * radW, 3);
       }
-      if (started) {
-        ctx.closePath();
+      if (clipPathEnd()) {
         ctx.strokeStyle = hexToRgba(vis.accentHex, 0.72 * fade);
         ctx.lineWidth = 1.65;
         ctx.stroke();
       }
       const radInner = Math.max(12, radW * 0.76);
       ctx.beginPath();
-      started = false;
+      clipPathBegin(ctx, cam);
       for (let i = 0; i <= 36; i++) {
         const a = (i / 36) * Math.PI * 2;
-        const pr = cam.projectAtlas(auspex.ax + Math.cos(a) * radInner, auspex.ay + Math.sin(a) * radInner, 3, _pA);
-        if (pr.depth <= 10) continue;
-        if (!started) { ctx.moveTo(pr.x, pr.y); started = true; } else ctx.lineTo(pr.x, pr.y);
+        clipPathAtlas(auspex.ax + Math.cos(a) * radInner, auspex.ay + Math.sin(a) * radInner, 3);
       }
-      if (started) {
-        ctx.closePath();
+      if (clipPathEnd()) {
         ctx.strokeStyle = hexToRgba(vis.frostHex, 0.34 * fade);
         ctx.lineWidth = 0.9;
         ctx.setLineDash([4, 6]);
@@ -540,18 +541,17 @@ export function renderWorldLayers(ov, ctx, frame) {
       const radW = 16 + ringWave * 110;
       ctx.save();
       ctx.beginPath();
-      let pingStarted = false;
-      let pingAllFront = true;
+      clipPathBegin(ctx, cam);
       for (let i = 0; i <= 32; i++) {
         const a = (i / 32) * Math.PI * 2;
-        const pr = cam.projectAtlas(pg.ax + Math.cos(a) * radW, pg.ay + Math.sin(a) * radW, 4, _pB);
-        if (pr.depth <= 10) { pingStarted = false; pingAllFront = false; continue; }
-        if (!pingStarted) { ctx.moveTo(pr.x, pr.y); pingStarted = true; } else ctx.lineTo(pr.x, pr.y);
+        clipPathAtlas(pg.ax + Math.cos(a) * radW, pg.ay + Math.sin(a) * radW, 4);
       }
-      if (pingAllFront && pingStarted) ctx.closePath();
-      ctx.strokeStyle = hexToRgba(pg.color || "#f0c86e", 0.85 * fade * (1 - ringWave * 0.65));
-      ctx.lineWidth = 2.0;
-      ctx.stroke();
+      const pingStarted = clipPathEnd();
+      if (pingStarted) {
+        ctx.strokeStyle = hexToRgba(pg.color || "#f0c86e", 0.85 * fade * (1 - ringWave * 0.65));
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      }
 
       const sz = 11;
       ctx.strokeStyle = hexToRgba(pg.color || "#f0c86e", 0.94 * fade);
@@ -585,21 +585,22 @@ export function renderWorldLayers(ov, ctx, frame) {
         const span = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
         const archY = gpuRoutes ? (Math.max(yA, yB) + warpRouteArchHeight(span, cw) * 1.15) : 0;
         ctx.beginPath();
-        let wakeStarted = false;
+        clipPathBegin(ctx, cam);
         for (let s = 0; s <= 16; s++) {
           const t = s / 16, mt = 1 - t;
           const ax = hitR ? (mt * mt * pa[0] + 2 * mt * t * hitR.cx + t * t * pb[0]) : (pa[0] + (pb[0] - pa[0]) * t);
           const ay = hitR ? (mt * mt * pa[1] + 2 * mt * t * hitR.cy + t * t * pb[1]) : (pa[1] + (pb[1] - pa[1]) * t);
           const wy = gpuRoutes ? (mt * mt * yA + 2 * mt * t * archY + t * t * yB) : 0;
-          const pr = cam.projectAtlas(ax, ay, wy, _pA);
-          if (pr.depth <= 10) { wakeStarted = false; continue; }
-          if (!wakeStarted) { ctx.moveTo(pr.x, pr.y); wakeStarted = true; } else ctx.lineTo(pr.x, pr.y);
+          clipPathAtlas(ax, ay, wy);
         }
-        ctx.strokeStyle = hexToRgba(wakeShip.color || "#c278ff", 0.62);
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash([6, 5]);
-        ctx.lineDashOffset = dashShift * 0.85;
-        ctx.stroke();
+        const wakeStarted = clipPathEnd();
+        if (wakeStarted) {
+          ctx.strokeStyle = hexToRgba(wakeShip.color || "#c278ff", 0.62);
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([6, 5]);
+          ctx.lineDashOffset = dashShift * 0.85;
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -629,12 +630,12 @@ export function renderWorldLayers(ov, ctx, frame) {
       const dPx = Math.round(dist(ra, rb));
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.strokeStyle = "#f2d68a";
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([6, 4]);
-      ctx.stroke();
+      if (traceClippedScreenSegment(ctx, p1.x, p1.y, p2.x, p2.y, cam.vw, cam.vh)) {
+        ctx.strokeStyle = "#f2d68a";
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+      }
       const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5 - 12;
       drawPill(ov, ctx, `${dPx} ед.`, mx, my, "#f4dd9c", "rgba(7, 10, 18, 0.92)");
       ctx.restore();

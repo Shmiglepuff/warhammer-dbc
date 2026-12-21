@@ -34,6 +34,7 @@ uniform vec3 uColA;    // основной цвет поверхности / м�
 uniform vec3 uColB;    // цвет континентов / полос / коры
 uniform vec3 uAtmoCol; // цвет атмосферы / короны / огней
 uniform float uSizeScale; // визуальный масштаб сферы/сингулярности в 3D-превью (0.60..1.26)
+uniform highp sampler3D uNoise3D;
 
 float hash31(vec3 p) {
   p = fract(p * 0.1031);
@@ -45,19 +46,7 @@ float noise3(vec3 p) {
   vec3 i = floor(p);
   vec3 f = fract(p);
   vec3 u = f * f * (3.0 - 2.0 * f);
-  float n000 = hash31(i + vec3(0,0,0));
-  float n100 = hash31(i + vec3(1,0,0));
-  float n010 = hash31(i + vec3(0,1,0));
-  float n110 = hash31(i + vec3(1,1,0));
-  float n001 = hash31(i + vec3(0,0,1));
-  float n101 = hash31(i + vec3(1,0,1));
-  float n011 = hash31(i + vec3(0,1,1));
-  float n111 = hash31(i + vec3(1,1,1));
-  return mix(
-    mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
-    mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y),
-    u.z
-  );
+  return texture(uNoise3D, (i + u + 0.5) * (1.0 / 32.0)).r;
 }
 
 float fbm3(vec3 p) {
@@ -98,37 +87,15 @@ vec3 aces(vec3 x) {
 }
 
 float voronoiCrater3(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  float md = 1.0;
-  for (int x = 0; x <= 1; x++) {
-    for (int y = 0; y <= 1; y++) {
-      for (int z = 0; z <= 1; z++) {
-        vec3 g = vec3(float(x), float(y), float(z));
-        vec3 c = i + g;
-        vec3 o = vec3(
-          hash31(c + vec3(1.7, 3.1, 5.3)),
-          hash31(c + vec3(7.3, 2.9, 1.1)),
-          hash31(c + vec3(4.1, 8.7, 6.2))
-        );
-        vec3 d = g + o * 0.82 - f;
-        md = min(md, dot(d, d));
-      }
-    }
-  }
-  return sqrt(md);
+  return texture(uNoise3D, p * (1.0 / 8.0)).b;
 }
 
 float planetoidRadius(vec3 dir, vec3 sv) {
-  vec3 tri = dir * vec3(1.0, 1.14, 0.94);
+  vec3 tri = dir * vec3(1.0, 1.16, 0.92);
   float baseLump = 0.88 / max(0.75, length(tri));
-  float rocks = (noise3(dir * 1.95 + sv) - 0.5) * 0.22
-    + (noise3(dir * 4.2 + sv * 1.35) - 0.5) * 0.095
-    + (ridged3(dir * 2.8 + sv * 0.7) - 0.45) * 0.065;
-  float cr = voronoiCrater3(dir * 3.05 + sv * 0.55);
-  float bowl = (1.0 - smoothstep(0.02, 0.31, cr)) * 0.088;
-  float rim = exp(-pow((cr - 0.34) * 10.5, 2.0)) * 0.032;
-  return clamp(baseLump + rocks - bowl + rim, 0.62, 1.08);
+  float rocks = (noise3(dir * 2.1 + sv) - 0.5) * 0.24
+    + (noise3(dir * 4.6 + sv * 1.35) - 0.5) * 0.11;
+  return clamp(baseLump + rocks, 0.64, 1.06);
 }
 
 void main() {
@@ -336,44 +303,23 @@ void main() {
     float hB = b * b - cB;
     h = -1.0;
     if (hB >= 0.0) {
-      float sq = sqrt(hB);
-      float t0 = max(0.0, -b - sq);
-      float t1 = min(t0 + 1.65, -b + sq);
-      float dt = (t1 - t0) / 16.0;
-      float tCur = t0, prevT = t0;
-      for (int st = 0; st < 17; st++) {
-        vec3 q = ro + rd * tCur;
-        float ql = length(q);
-        vec3 qd = rotY(rotX(q / max(ql, 1e-4), uTilt), bodySpin);
-        if (ql - planetoidRadius(qd, seedVec) <= 0.0) {
-          float lo = prevT, hi = tCur;
-          for (int r = 0; r < 5; r++) {
-            float mid = 0.5 * (lo + hi);
-            vec3 qm = ro + rd * mid;
-            float qml = length(qm);
-            vec3 qmd = rotY(rotX(qm / max(qml, 1e-4), uTilt), bodySpin);
-            if (qml - planetoidRadius(qmd, seedVec) <= 0.0) hi = mid;
-            else lo = mid;
-          }
-          tSphere = hi;
-          plHitP = ro + rd * hi;
+      float tApprox = max(0.0, -b - sqrt(hB));
+      vec3 p0 = ro + rd * tApprox;
+      float r1 = planetoidRadius(rotY(rotX(normalize(p0), uTilt), bodySpin), seedVec);
+      float h1 = b * b - (dot(ro, ro) - r1 * r1);
+      if (h1 >= -0.08) {
+        vec3 p1 = ro + rd * (-b - sqrt(max(0.0, h1)));
+        float r2 = planetoidRadius(rotY(rotX(normalize(p1), uTilt), bodySpin), seedVec);
+        h = b * b - (dot(ro, ro) - r2 * r2);
+        if (h >= 0.0) {
+          tSphere = -b - sqrt(h);
+          plHitP = ro + rd * tSphere;
+          float eps = 0.035;
+          float rx = planetoidRadius(rotY(rotX(normalize(plHitP + vec3(eps, 0.0, 0.0)), uTilt), bodySpin), seedVec) - r2;
+          float ry = planetoidRadius(rotY(rotX(normalize(plHitP + vec3(0.0, eps, 0.0)), uTilt), bodySpin), seedVec) - r2;
+          plN = normalize(normalize(plHitP) - vec3(rx, ry, 0.0) * 6.5);
           plHit = true;
-          h = 1.0;
-          break;
         }
-        prevT = tCur;
-        tCur += dt;
-      }
-      if (plHit) {
-        float eps = 0.018;
-        vec3 qx = plHitP + vec3(eps, 0.0, 0.0);
-        vec3 qy = plHitP + vec3(0.0, eps, 0.0);
-        vec3 qz = plHitP + vec3(0.0, 0.0, eps);
-        float fc = length(plHitP) - planetoidRadius(rotY(rotX(normalize(plHitP), uTilt), bodySpin), seedVec);
-        float gx = (length(qx) - planetoidRadius(rotY(rotX(normalize(qx), uTilt), bodySpin), seedVec)) - fc;
-        float gy = (length(qy) - planetoidRadius(rotY(rotX(normalize(qy), uTilt), bodySpin), seedVec)) - fc;
-        float gz = (length(qz) - planetoidRadius(rotY(rotX(normalize(qz), uTilt), bodySpin), seedVec)) - fc;
-        plN = normalize(vec3(gx, gy, gz));
       }
     }
   }
@@ -594,6 +540,7 @@ void main() {
         surf = mix(uColA * 0.68, uColB * 1.06, smoothstep(0.22, 0.80, f0 * 0.58 + fDetail * 0.42));
         surf = mix(surf, uColA * 0.40, crFloor * 0.58);
         surf = mix(surf, mix(uColB * 1.28, vec3(0.76, 0.74, 0.70), 0.36), crRim * 0.62);
+        bDiff = clamp(bDiff * (1.0 - crFloor * 0.42) + crRim * 0.24, 0.0, 1.35);
         specMask = 0.03;
         cloudAmt = 0.0;
       }

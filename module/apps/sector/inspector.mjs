@@ -27,7 +27,7 @@ import { esc } from "../../helpers/html.mjs";
 import {
   STAR_COLOR, FACTION, PALETTE, ZONE_PALETTE, ZONE_KINDS, ROUTE_KINDS,
   CANVAS_PRESETS, MIN_W, MAX_W, MIN_H, MAX_H,
-  D, editing, plural, atlasSize, distScale, rawEnvelope, activeAtlasId, findAtlasIdForShip, isProtectorateEnabled, getActiveCampaignTabMeta
+  D, editing, plural, atlasSize, distScale, rawEnvelope, activeAtlasId, findAtlasIdForShip, isProtectorateEnabled, getActiveCampaignTabMeta, isGmView
 } from "./state-storage.mjs";
 import { inPoly, dist, bbox } from "./geometry.mjs";
 import { travelEstimate, regionList, activeCommandShip } from "./systems-ctx.mjs";
@@ -119,7 +119,7 @@ export function renderInspector(ctx) {
     const actor = game.actors.get(D.sysId), b = D.body && actor?.items.get(D.body);
     const sysEdHtml = editing() ? renderSystemEditorPanel(actor, b || null) : "";
     if (b) {
-      const maskedBody = !game.user.isGM && !b.system?.scouted && !!b.system?.signal;
+      const maskedBody = !isGmView() && !b.system?.scouted && !!b.system?.signal;
       const bt = b.system?.bodyType || "planet";
       const hasSphereHero = !maskedBody && ["planet", "planetoid", "moon", "gasGiant", "star", "warpRift"].includes(bt);
       const bodyModelId = (!maskedBody && !hasSphereHero) ? resolveBodySectorModelId(b) : null;
@@ -149,15 +149,15 @@ export function renderInspector(ctx) {
         : "";
       const heroHtml = heroInnerHtml ? `<div class="dx-body-hero">${heroInnerHtml}</div>` : "";
       return sysEdHtml + heroHtml + bodyDossierHTML(b, {
-        isGM: game.user.isGM, actor, ships: fleetList(A),
+        isGM: isGmView(), actor, ships: fleetList(A),
         sectorName: ctx.sectorName, tab: tabOf("body"), region: byId[D.sysId].region
       });
     }
     if (D.sysZoneId && actor) {
-      const z = visibleSystemZones(actor, game.user.isGM).find(item => item.id === D.sysZoneId);
+      const z = visibleSystemZones(actor, isGmView()).find(item => item.id === D.sysZoneId);
       if (z) {
         return sysEdHtml + systemZoneDossierHTML(z, {
-          isGM: game.user.isGM, actor, sectorName: ctx.sectorName,
+          isGM: isGmView(), actor, sectorName: ctx.sectorName,
           inlineEditorHtml: editing() ? renderSystemZoneEditorHTML(z) : ""
         });
       }
@@ -167,7 +167,7 @@ export function renderInspector(ctx) {
   if (s?.kind === "system" && byId[s.id]) return inspSystem(byId[s.id], ctx);
   const list = { subsector: A.subsectors, sector: A.sectors, zone: A.zones, route: A.routes, label: A.labels, world: A.worlds }[s?.kind];
   const obj = list?.find(x => x.id === s.id);
-  if (obj && (game.user.isGM || !obj.gmOnly)) {
+  if (obj && (isGmView() || !obj.gmOnly)) {
     if (s.kind === "subsector" || s.kind === "sector") return inspRegion(obj, s.kind, ctx);
     if (s.kind === "zone") return inspZone(obj, ctx);
     if (s.kind === "route") return inspRoute(obj, ctx);
@@ -180,7 +180,7 @@ export function renderInspector(ctx) {
 // ── Сектор (ничего не выбрано) ───────────────────────────────────────────
 function inspOverview(ctx) {
   const { A, systems, sectorName } = ctx;
-  const isGM = game.user.isGM, ed = editing();
+  const isGM = isGmView(), ed = editing();
   const sec = A.sectors.find(x => isGM || !x.gmOnly);
   const placed = systems.filter(s => s.pos);
   const fleet = fleetList(A);
@@ -356,7 +356,7 @@ function inspOverview(ctx) {
 // ── Звёздная система ─────────────────────────────────────────────────────
 function inspSystem(s, ctx) {
   const { A } = ctx;
-  const isGM = game.user.isGM, ed = editing();
+  const isGM = isGmView(), ed = editing();
   const counts = Object.entries(s.counts || {}).filter(([kk, n]) => n > 0 && kk !== "star")
     .map(([kk, n]) => `<span data-tooltip="${BODY_TYPES[kk]?.label || kk}"><i>${BODY_TYPES[kk]?.icon || "•"}</i>${n}</span>`).join("");
   const inh = (s.inhabitants || []).filter(kk => isGM || kk !== "heretics");
@@ -555,7 +555,7 @@ function shipPlaceHTML(A) {
 
 // ── Корабль ──────────────────────────────────────────────────────────────
 function inspShip(f, ctx) {
-  const isGM = game.user.isGM, a = f.actor, sys = a.system;
+  const isGM = isGmView(), a = f.actor, sys = a.system;
   const where = f.inWarp ? "В Имматериуме" : ctx.byId[f.sys]?.name || "—";
   const bodyDoc = f.body && ctx.byId[f.sys] ? ctx.byId[f.sys].actor.items.get(f.body) : null;
   const bodyName = bodyDoc
@@ -652,7 +652,7 @@ function inspShip(f, ctx) {
 // ── Субсектор / сектор ───────────────────────────────────────────────────
 function inspRegion(r, kind, ctx) {
   const { systems } = ctx;
-  const isGM = game.user.isGM, ed = editing();
+  const isGM = isGmView(), ed = editing();
   const inside = (kind === "subsector" ? systems.filter(s => s.region === r.name) : systems.filter(s => s.pos && inPoly(s.pos, r.poly))).filter(s => s.pos);
   const res = {};
   for (const s of inside) for (const [k, v] of Object.entries(s.res)) res[k] = (res[k] || 0) + v;
@@ -723,7 +723,7 @@ function inspRegion(r, kind, ctx) {
 
 // ── Зона (шторм, туманность, скверна…) ───────────────────────────────────
 function inspZone(z, ctx) {
-  const ed = editing(), isGM = game.user.isGM;
+  const ed = editing(), isGM = isGmView();
   const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
   const inside = ctx.systems.filter(s => s.pos && inPoly(s.pos, z.poly));
   const RULE = {
@@ -838,7 +838,7 @@ function inspRoute(r, ctx) {
 
 // ── Подпись на карте (регион без контура: «Необследованные системы»…) ────
 function inspLabel(l, ctx) {
-  const isGM = game.user.isGM, ed = editing();
+  const isGM = isGmView(), ed = editing();
   const nearR = 260 * distScale(ctx.A);
   const near = ctx.systems.filter(s => s.pos && dist(s.pos, [l.x, l.y]) < nearR)
     .sort((a, b) => dist(a.pos, [l.x, l.y]) - dist(b.pos, [l.x, l.y])).slice(0, 6);
@@ -878,7 +878,7 @@ function inspLabel(l, ctx) {
 
 function inspWorld(w, ctx) {
   const { A } = ctx;
-  const isGM = !!game?.user?.isGM, ed = editing();
+  const isGM = isGmView(), ed = editing();
   const activeEra = resolveActiveEra(A, D.eraId);
   const eraSt = resolveEraNodeState(activeEra, w);
   const eraMeta = ERA_STATUS_META[eraSt.status] || ERA_STATUS_META.intact;

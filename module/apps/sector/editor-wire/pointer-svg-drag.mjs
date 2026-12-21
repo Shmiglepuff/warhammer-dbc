@@ -3,7 +3,7 @@
 
 import { esc } from "../../../helpers/html.mjs";
 import { moveShipFree } from "../../sector-fleet.mjs";
-import { D, RT, CB, editing, atlas, atlasRaw, saveAtlas, findShape } from "../state-storage.mjs";
+import { D, RT, CB, editing, atlas, atlasRaw, saveAtlas, findShape, isGmView } from "../state-storage.mjs";
 import { ptsAttr, dist, smoothPath } from "../geometry.mjs";
 import { assignRegions, fleetRequest } from "../systems-ctx.mjs";
 import { svgScale, svgPoint, setView, scheduleMap, applyCam, wakeSystem2DPings, drawDraft } from "../map-render.mjs";
@@ -120,7 +120,7 @@ export function startSvgPointerDown(el, svg, ev) {
     shipBaseAttr: tgt?.dataset.k === "ship" ? (tgt.getAttribute("transform") || "") : ""
   };
   const canDragShip = tgt?.dataset.k === "ship" && (!editing() || D.tool === "select")
-    && (game.user.isGM || !!RT.ctx?.fleetById?.[tgt.dataset.id]?.canMove);
+    && (isGmView() || !!RT.ctx?.fleetById?.[tgt.dataset.id]?.canMove);
   if (canDragShip) {
     D.drag.mode = "ship";
   } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-curve" && canDragAtlasLabel(rawA, D.sel, svgLabelMeta?.kind, svgLabelMeta?.id)) {
@@ -348,7 +348,7 @@ export async function commitSysViewPointerUp(ev, st) {
         const bodyEl = d.tgt?.closest?.("[data-body]");
         const hitBody = bodyEl ? (actor.items.get(bodyEl.dataset.body) || null) : null;
         const zoneEl = !hitBody ? d.tgt?.closest?.("[data-syszone]") : null;
-        const lay = layoutSystem(actor, !!game.user?.isGM);
+        const lay = layoutSystem(actor, isGmView());
         const hitZone = zoneEl ? (lay.systemZones || []).find(z => z.id === zoneEl.dataset.syszone) || null : null;
         await handleSystemCanvasClick(actor, lay, { hitBody, hitZone, worldX: wx, worldZ: wz });
         RT.svMoved = false;

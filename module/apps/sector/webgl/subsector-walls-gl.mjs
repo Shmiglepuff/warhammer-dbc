@@ -112,14 +112,41 @@ export class SubsectorWallsGL {
 
     this._wallVerts = 0;
     this._sig = "";
+    this._fastRef = null;
+    this._fastHash = 0;
+    this._fastState = "";
   }
 
   sync(A, { isGM = false, selSubId = "", hovSubId = "" } = {}) {
-    const subs = (A?.subsectors || []).filter(sb => (isGM || !sb?.gmOnly) && sb?.poly?.length >= 3);
+    const rawSubs = A?.subsectors;
     const { w: cw, h: ch } = atlasSize(A);
+    // O(1) безаллокационная проверка хэша полигонов на 60 FPS (без склейки сотен строк каждый кадр)
+    let h = (cw * 73856093) ^ (ch * 19349663) ^ (isGM ? 1 : 0);
+    let visCount = 0;
+    if (Array.isArray(rawSubs)) {
+      for (let i = 0; i < rawSubs.length; i++) {
+        const sb = rawSubs[i];
+        const poly = sb?.poly;
+        if (!poly || poly.length < 3 || (!isGM && sb.gmOnly)) continue;
+        visCount++;
+        const n = poly.length;
+        const p0 = poly[0], pm = poly[n >> 1], pn = poly[n - 1];
+        const col = sb.color || "";
+        h = Math.imul(h ^ n ^ (col.length << 8) ^ (col.charCodeAt(1) || 0), 2654435761)
+          ^ (Math.round(p0[0]) * 31 + Math.round(p0[1]) * 17)
+          ^ (Math.round(pm[0]) * 13 + Math.round(pm[1]) * 7)
+          ^ (Math.round(pn[0]) * 5 + Math.round(pn[1]) * 3);
+      }
+    }
+    const fastState = `${visCount}|${selSubId}|${hovSubId}`;
+    if (rawSubs === this._fastRef && h === this._fastHash && fastState === this._fastState) return;
+    const subs = Array.isArray(rawSubs) ? rawSubs.filter(sb => (isGM || !sb?.gmOnly) && sb?.poly?.length >= 3) : [];
     const sig = `${cw}x${ch}|${selSubId}|${hovSubId}|` + subs.map(sb =>
       `${sb.id}:${sb.color || ""}:${sb.poly.map(p => `${Math.round(p[0])},${Math.round(p[1])}`).join(",")}`
     ).join(";");
+    this._fastRef = rawSubs;
+    this._fastHash = h;
+    this._fastState = fastState;
     if (sig === this._sig) return;
     this._sig = sig;
 

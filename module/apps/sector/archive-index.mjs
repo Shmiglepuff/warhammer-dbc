@@ -5,7 +5,7 @@
 
 import { BODY_TYPES, WORLD_CLASSES, ZONES } from "../../constants/star-system.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { ZONE_KINDS, D, editing } from "./state-storage.mjs";
+import { ZONE_KINDS, D, editing, isGmView } from "./state-storage.mjs";
 import { resolveActiveEra, resolveEraNodeState } from "./holo-visual.mjs";
 
 const ROLE_LABELS = {
@@ -228,7 +228,7 @@ function renderSystemLocalArchive(ctx, isGM) {
 /** Собирает и рендерит левую сворачиваемую шторку «Архивный индекс». */
 export function renderArchiveIndex(ctx) {
   if (!ctx?.A || editing() || D.tab !== "map") return "";
-  const isGM = !!game?.user?.isGM;
+  const isGM = isGmView();
   if (D.layer === "system") return renderSystemLocalArchive(ctx, isGM);
   if (D.layer !== "sector") return "";
 

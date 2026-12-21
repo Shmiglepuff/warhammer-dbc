@@ -6,6 +6,8 @@
 import { esc, SOCK } from "../../../helpers/html.mjs";
 import { hexToRgba } from "../holo-visual.mjs";
 import { playAuspexPing, playRelayClick } from "../holo-audio.mjs";
+import { isGmView } from "../state-storage.mjs";
+import { clipPathBegin, clipPathWorld, clipPathEnd, traceClippedPolygon, traceClippedScreenSegment } from "../overlay2d/clip-2d.mjs";
 
 const DEG = Math.PI / 180;
 const FONT_MONO = '"IBM Plex Mono", ui-monospace, monospace';
@@ -438,15 +440,7 @@ function drawProjectedPolygon(ctx, cam, pts, fillStyle, strokeStyle, lineWidth =
   if (!pts || pts.length < 3) return;
   ctx.save();
   ctx.beginPath();
-  let pen = false, visibleCount = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const p = cam.projectWorld(pts[i][0], pts[i][1], pts[i][2], _vA);
-    if (p.depth <= 10) { pen = false; continue; }
-    visibleCount++;
-    if (!pen) { ctx.moveTo(p.x, p.y); pen = true; } else ctx.lineTo(p.x, p.y);
-  }
-  if (visibleCount < 3) { ctx.restore(); return; }
-  ctx.closePath();
+  if (!traceClippedPolygon(ctx, cam, pts, { isWorld: true })) { ctx.restore(); return; }
   if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
   if (strokeStyle) {
     ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth;
@@ -459,15 +453,14 @@ function drawProjectedPolygon(ctx, cam, pts, fillStyle, strokeStyle, lineWidth =
 function drawProjectedRing(ctx, cam, center, radW, strokeStyle, lineWidth = 1.5) {
   ctx.save();
   ctx.beginPath();
-  let pen = false, allFront = true;
+  clipPathBegin(ctx, cam);
   for (let k = 0; k <= 28; k++) {
     const a = (k / 28) * Math.PI * 2;
-    const p = cam.projectWorld(center[0] + Math.cos(a) * radW, center[1], center[2] + Math.sin(a) * radW, _vA);
-    if (p.depth <= 10) { pen = false; allFront = false; continue; }
-    if (!pen) { ctx.moveTo(p.x, p.y); pen = true; } else ctx.lineTo(p.x, p.y);
+    clipPathWorld(center[0] + Math.cos(a) * radW, center[1], center[2] + Math.sin(a) * radW);
   }
-  if (allFront && pen) ctx.closePath();
-  ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth; ctx.stroke();
+  if (clipPathEnd()) {
+    ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth; ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -530,16 +523,20 @@ function drawManeuverVector(ctx, cam, fromPos, toPos, color, label = "", dashPha
   const ctrl = [(fromPos[0] + toPos[0]) * 0.5 + nx * Math.min(44, len * 0.14), (fromPos[1] + toPos[1]) * 0.5 + Math.min(18, len * 0.05), (fromPos[2] + toPos[2]) * 0.5 + nz * Math.min(44, len * 0.14)];
   ctx.save();
   ctx.beginPath();
-  let pen = false, lastP = null, prevP = null;
+  clipPathBegin(ctx, cam);
+  let lastP = null, prevP = null;
   for (let i = 0; i <= 18; i++) {
     const w = evalQuadraticBezier3D(fromPos, ctrl, toPos, i / 18);
-    const p = cam.projectWorld(w[0], w[1], w[2], i === 18 ? _vB : _vA);
-    if (p.depth <= 10) { pen = false; continue; }
-    if (!pen) { ctx.moveTo(p.x, p.y); pen = true; } else ctx.lineTo(p.x, p.y);
-    if (i === 17) prevP = { x: p.x, y: p.y };
-    if (i === 18) lastP = { x: p.x, y: p.y };
+    clipPathWorld(w[0], w[1], w[2]);
+    if (i === 17) {
+      const p = cam.projectWorld(w[0], w[1], w[2], _vA);
+      if (p.depth > 10) prevP = { x: p.x, y: p.y };
+    } else if (i === 18) {
+      const p = cam.projectWorld(w[0], w[1], w[2], _vB);
+      if (p.depth > 10) lastP = { x: p.x, y: p.y };
+    }
   }
-  if (pen) {
+  if (clipPathEnd()) {
     ctx.strokeStyle = hexToRgba(color, 0.82); ctx.lineWidth = 1.65;
     ctx.setLineDash([6, 5]); ctx.lineDashOffset = -dashPhase * 24; ctx.stroke(); ctx.setLineDash([]);
   }
@@ -577,7 +574,8 @@ function drawLanceFx(ctx, cam, fx, u, fromPos, toPos) {
     ctx.strokeStyle = hexToRgba(beamCol, 0.85); ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(p0.x, p0.y, 4 + (1 - u / 0.12) * 14, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = hexToRgba(pal.core, 0.42); ctx.setLineDash([4, 4]);
-    ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+    ctx.beginPath();
+    if (traceClippedScreenSegment(ctx, p0.x, p0.y, p1.x, p1.y, cam.vw, cam.vh)) ctx.stroke();
     ctx.restore(); return;
   }
   const a = sample.beamAlpha, pulse = 1 + Math.sin(u * 48) * 0.14;
@@ -679,13 +677,11 @@ function drawBoardingFx(ctx, cam, fx, u, fromPos, toPos) {
     if (st.phase === "flight") {
       if (st.trail.length >= 2) {
         ctx.beginPath();
-        let pen = false;
-        for (let k = 0; k < st.trail.length; k++) {
-          const pt = cam.projectWorld(st.trail[k][0], st.trail[k][1], st.trail[k][2], _vA);
-          if (pt.depth <= 10) { pen = false; continue; }
-          if (!pen) { ctx.moveTo(pt.x, pt.y); pen = true; } else ctx.lineTo(pt.x, pt.y);
+        clipPathBegin(ctx, cam);
+        for (let k = 0; k < st.trail.length; k++) clipPathWorld(st.trail[k][0], st.trail[k][1], st.trail[k][2]);
+        if (clipPathEnd()) {
+          ctx.strokeStyle = hexToRgba(fx.color, 0.36); ctx.lineWidth = 1.1; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
         }
-        ctx.strokeStyle = hexToRgba(fx.color, 0.36); ctx.lineWidth = 1.1; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
       }
       drawOrientedChevron(ctx, cam, st.pos, st.prev, 5.2, 3.4, fx.color, "#e8fff2");
     } else if (st.phase === "impact") {
@@ -859,7 +855,7 @@ function renderVoidFxPopoverElement(pop, ctx) {
   const ships = (ctx?.getShips?.() || []).map(s => ({ id: s.id, name: s.name }));
   const bodies = (ctx?.getBodies?.() || []).map(b => ({ id: b.id, name: b.name }));
   const html = buildVoidFxPopoverHtml({
-    isGM: Boolean(globalThis.game?.user?.isGM),
+    isGM: isGmView(),
     state: getVoidFxSystemState(sysId),
     ships,
     bodies

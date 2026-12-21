@@ -5,7 +5,7 @@ import { D, RT, editing, atlasRaw, maxZoomW, setProtZoom } from "./state-storage
 import { dist } from "./geometry.mjs";
 import { applyProtectorateZoom } from "./protectorate-tab.mjs";
 import {
-  svgScale, setView, cancelViewAnim, applyCam, svZoom, enterSystem, isHololithMode
+  svgScale, setView, cancelViewAnim, applyCam, svZoom, enterSystem, isHololithMode, isLayerTransitioning
 } from "./map-render.mjs";
 import {
   holoCamera, holoWake, holoScreenToAtlas, holoHitTest, holoAlignNorth, holoResetPose, holoSetDragPreview
@@ -20,6 +20,7 @@ import { wireCanvasHoverAndMenus } from "./editor-wire/pointer-hover.mjs";
 
 export function wireCanvasPointers(el) {
   let _holoDragRaf = 0, _holoDragPending = null;
+  let _holoWheelRaf = 0, _holoWheelDy = 0, _holoWheelMode = 0, _holoWheelCx = 0, _holoWheelCy = 0, _holoWheelStage = null;
   let _wheelRaf = 0, _wheelFactor = 1, _wheelClientX = 0, _wheelClientY = 0, _wheelSvg = null, _wheelRect = null, _wheelRectAt = 0;
 
   const st = {
@@ -109,6 +110,7 @@ export function wireCanvasPointers(el) {
     if (stage && isHololithMode()) {
       ev.preventDefault();
       ev.stopPropagation();
+      if (isLayerTransitioning()) return;
       cancelViewAnim();
       const nowWheel = performance.now();
       RT._lastWheelAt = nowWheel;
@@ -117,40 +119,59 @@ export function wireCanvasPointers(el) {
         st.holoRect = stage.getBoundingClientRect();
         st.holoRectAt = nowWheel;
       }
-      const r = st.holoRect;
-      const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
-      const cam = holoCamera();
-      const atFloor = cam.dist <= cam.minDist * 1.06;
-      cam.impulseZoom(ev.deltaY, sx, sy, ev.deltaMode);
-      holoWake();
-      // При сильном приближении (3 щелчка в упор к системе) — мягкий «скачок в варп» и переход к 3D-системе
-      if (ev.deltaY < 0 && !editing() && !D.course && atFloor && RT.ctx) {
-        RT._inEdgeTicks = (RT._inEdgeTicks || 0) + 1;
-        if (RT._inEdgeTicks >= 3) {
-          const hit = holoHitTest(el, ev.clientX, ev.clientY);
-          let targetId = hit?.k === "system" ? hit.id : "";
-          if (!targetId) {
-            let bestD = 165;
-            for (const sys of (RT.ctx.systems || [])) {
-              if (!sys.pos) continue;
-              const pr = cam.projectAtlas(sys.pos[0], sys.pos[1], 0);
-              if (!pr.visible) continue;
-              const dCur = Math.hypot(pr.x - sx, pr.y - sy);
-              if (dCur < bestD) { bestD = dCur; targetId = sys.id; }
+      // Коалесцируем быструю очередь wheel-событий в 1 импульс на кадр RAF
+      let dyNorm = Number(ev.deltaY) || 0;
+      if (ev.deltaMode === 1) dyNorm *= 28;
+      else if (ev.deltaMode === 2) dyNorm *= 160;
+      _holoWheelDy = Math.max(-240, Math.min(240, _holoWheelDy + dyNorm));
+      _holoWheelMode = 0;
+      _holoWheelCx = ev.clientX;
+      _holoWheelCy = ev.clientY;
+      _holoWheelStage = stage;
+      if (_holoWheelRaf) return;
+      const flushHoloWheel = () => {
+        _holoWheelRaf = 0;
+        const dy = _holoWheelDy;
+        const cx = _holoWheelCx, cy = _holoWheelCy;
+        _holoWheelDy = 0;
+        if (!dy || isLayerTransitioning() || !D.open || D.layer !== "sector" || !_holoWheelStage?.isConnected) return;
+        const r = st.holoRect || _holoWheelStage.getBoundingClientRect();
+        const sx = cx - r.left, sy = cy - r.top;
+        const cam = holoCamera();
+        const atFloor = cam.dist <= cam.minDist * 1.06;
+        cam.impulseZoom(dy, sx, sy, _holoWheelMode);
+        holoWake();
+        // При сильном приближении (3 щелчка в упор к системе) — мягкий «скачок в варп» и переход к 3D-системе
+        if (dy < 0 && !editing() && !D.course && atFloor && RT.ctx) {
+          RT._inEdgeTicks = (RT._inEdgeTicks || 0) + 1;
+          if (RT._inEdgeTicks >= 3) {
+            const hit = holoHitTest(el, cx, cy);
+            let targetId = hit?.k === "system" ? hit.id : "";
+            if (!targetId) {
+              let bestD = 165;
+              for (const sys of (RT.ctx.systems || [])) {
+                if (!sys.pos) continue;
+                const pr = cam.projectAtlas(sys.pos[0], sys.pos[1], 0);
+                if (!pr.visible) continue;
+                const dCur = Math.hypot(pr.x - sx, pr.y - sy);
+                if (dCur < bestD) { bestD = dCur; targetId = sys.id; }
+              }
+            }
+            if (targetId) {
+              const nowAt = performance.now();
+              if (nowAt - (RT._lastZoomEnterAt || 0) > 900) {
+                RT._lastZoomEnterAt = nowAt;
+                RT._inEdgeTicks = 0;
+                enterSystem(targetId, { animate: true });
+              }
             }
           }
-          if (targetId) {
-            const nowAt = performance.now();
-            if (nowAt - (RT._lastZoomEnterAt || 0) > 900) {
-              RT._lastZoomEnterAt = nowAt;
-              RT._inEdgeTicks = 0;
-              enterSystem(targetId, { animate: true });
-            }
-          }
+        } else {
+          RT._inEdgeTicks = 0;
         }
-      } else {
-        RT._inEdgeTicks = 0;
-      }
+      };
+      if (typeof requestAnimationFrame === "function") _holoWheelRaf = requestAnimationFrame(flushHoloWheel);
+      else flushHoloWheel();
       return;
     }
     const svg = ev.target.closest(".sx-map");

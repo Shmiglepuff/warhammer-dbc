@@ -218,6 +218,7 @@ export function stopWebwayLoop() {
 export function renderChromeAndCanvas(host, ctx) {
   ST.renderEpoch += 1;
   const isGM = Boolean(game.user?.isGM);
+  ST.asPlayer = Boolean(isGM && D.asPlayer);
   const aid = activeAtlasId();
   if (ST.atlasId !== aid) {
     ST.atlasId = aid;
@@ -243,11 +244,19 @@ export function renderChromeAndCanvas(host, ctx) {
   ensureScaffold(host);
   const W = currentWebway(ctx?.A);
   const view = getProjectedView(W, isGM, ST.asPlayer);
+  if (ST.asPlayer && ST.sel) {
+    if (ST.sel.kind === "node" && !view.nodes.some(n => n.id === ST.sel.id)) ST.sel = null;
+    else if (ST.sel.kind === "edge" && !view.edges.some(e => e.id === ST.sel.id)) ST.sel = null;
+    else if (ST.sel.kind === "zone" && !view.zones.some(z => z.id === ST.sel.id)) ST.sel = null;
+  }
 
   const isPlayerView = !isGM || ST.asPlayer;
   const isDio = ST.level === 2;
   if (isDio) {
     syncActiveDioramaFromWebway(W, isGM);
+    if (ST.asPlayer && ST.dioramaSelId && !ST.dioramaData?.nodes?.some(n => n.id === ST.dioramaSelId)) {
+      ST.dioramaSelId = "";
+    }
   }
   const dioIsCustom = Boolean(isDio && ST.dioramaKey && W.dioramas && W.dioramas[ST.dioramaKey]);
   const dioEditOpen = Boolean(isDio && !isPlayerView && ST.dioramaEditMode);
@@ -318,7 +327,7 @@ export function renderChromeAndCanvas(host, ctx) {
   if (hintEl) hintEl.textContent = stageHintText(isGM);
 
   const bannerSlot = host.querySelector(".ww-banner-slot");
-  if (bannerSlot) bannerSlot.innerHTML = isDio ? activeDioramaBannerHtml(ST.dioramaData, isGM) : activeModeBannerHtml(W, isGM);
+  if (bannerSlot) bannerSlot.innerHTML = isDio ? activeDioramaBannerHtml(ST.dioramaData, isGM, W) : activeModeBannerHtml(W, isGM);
 
   const emptySlot = host.querySelector(".ww-empty-slot");
   if (emptySlot) {

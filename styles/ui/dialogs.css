@@ -1849,3 +1849,192 @@ html.wh-theme-harlequin .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover {
   font-style: normal; font-size: calc(10px + var(--wfz, 0px)); padding: 1px 6px;
   border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34)); background: var(--cs-well, rgba(4, 7, 7, 0.72)); color: var(--cs-rim-hi, #f0d48a);
 }
+
+/* ══ Встроенный предпросмотр и экспорт PDF-досье персонажа ════════════════ */
+.wh-pdf-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2050;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.wh-pdf-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 5, 7, 0.78);
+}
+.wh-pdf-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(940px, 94vw);
+  height: min(90vh, 1020px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--cs-rim, #c9a66b);
+  background: #12100d;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(240, 212, 138, 0.18);
+  overflow: hidden;
+}
+.wh-pdf-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #1d1812, #120f0b);
+  border-bottom: 2px solid var(--cs-rim, #c9a66b);
+}
+.wh-pdf-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font: 700 calc(14px + var(--wfz, 0px)) var(--cs-f-ui, "Segoe UI", sans-serif);
+  letter-spacing: 0.04em;
+  color: var(--cs-rim-hi, #f0dcad);
+}
+.wh-pdf-title i {
+  color: #e05252;
+  font-size: 16px;
+}
+.wh-pdf-title span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wh-pdf-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.wh-pdf-seg {
+  display: inline-flex;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.55));
+  background: #14100c;
+  margin-right: 4px;
+}
+.wh-pdf-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  margin: 0;
+  width: auto;
+  border: 0;
+  background: transparent;
+  color: var(--cs-ink-2, #cbbca0);
+  font: 700 calc(11.5px + var(--wfz, 0px)) var(--cs-f-ui, "Segoe UI", sans-serif);
+  cursor: pointer;
+}
+.wh-pdf-seg-btn.is-on {
+  background: linear-gradient(180deg, #e7c26f, #b58832);
+  color: #151007;
+}
+.wh-pdf-seg-btn:hover:not(.is-on) {
+  color: #ffffff;
+  background: rgba(240, 212, 138, 0.12);
+}
+.wh-pdf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  margin: 0;
+  width: auto;
+  cursor: pointer;
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.55));
+  background: #231c15;
+  color: var(--cs-ink-hi, #f6edd6);
+  font: 700 calc(12px + var(--wfz, 0px)) var(--cs-f-ui, "Segoe UI", sans-serif);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.wh-pdf-btn:hover:not(:disabled) {
+  border-color: var(--cs-rim-hi, #f0dcad);
+  background: #30261b;
+  color: #ffffff;
+}
+.wh-pdf-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.wh-pdf-btn.is-primary {
+  background: linear-gradient(180deg, #9d2424, #6f1515);
+  border-color: #f0d48a;
+  color: #ffffff;
+}
+.wh-pdf-btn.is-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #b82b2b, #821919);
+}
+.wh-pdf-btn.is-close {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+.wh-pdf-page-count {
+  font-style: normal;
+  font-size: calc(11px + var(--wfz, 0px));
+  font-weight: 700;
+  color: #e6d5b1;
+  background: rgba(94, 28, 27, 0.72);
+  border: 1px solid rgba(217, 186, 115, 0.45);
+  padding: 2px 8px;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+.wh-pdf-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: radial-gradient(circle at 50% 0%, #2a231c 0%, #16120e 100%);
+  padding: 18px 20px 26px;
+}
+.wh-pdf-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.wh-pdf-page-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.wh-pdf-page-img {
+  display: block;
+  width: min(760px, 100%);
+  height: auto;
+  border: 1px solid rgba(217, 186, 115, 0.35);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+  background: #f3e7c6;
+}
+.wh-pdf-page-card figcaption {
+  font: 700 11px var(--cs-f-ui, "Segoe UI", sans-serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a99b82;
+}
+.wh-pdf-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 48px 24px;
+  font: 700 14px var(--cs-f-ui, "Segoe UI", sans-serif);
+  color: #e6d5b1;
+}
+.wh-pdf-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #231e19;
+}

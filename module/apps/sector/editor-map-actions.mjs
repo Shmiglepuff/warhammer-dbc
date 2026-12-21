@@ -4,7 +4,8 @@
 import { canCommand, planCourse } from "../sector-fleet.mjs";
 import {
   NS, EL_ID, PALETTE, ZONE_KINDS, D, RT, CB, editing, atlas, atlasRaw, rawEnvelope, saveAtlas, rid,
-  findShape, activeAtlasId, activeAtlasMeta, activeAtlasName, setActiveAtlas, findAtlasIdForSystem
+  findShape, activeAtlasId, activeAtlasMeta, activeAtlasName, setActiveAtlas, findAtlasIdForSystem,
+  isGmView, isActorVisibleInCurrentView
 } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
 import { assignRegions, pruneRegionsIfUnused } from "./systems-ctx.mjs";
@@ -437,8 +438,8 @@ export async function doSearch(q) {
   D.search = q || "";
   const lq = D.search.trim().toLowerCase();
   if (!lq) { CB.refresh(); return; }
-  const isGM = !!game.user.isGM;
-  const canSee = a => isGM || a.testUserPermission(game.user, "OBSERVER");
+  const isGM = isGmView();
+  const canSee = a => isActorVisibleInCurrentView(a, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER);
   const candidates = game.actors.filter(a => a.type === "starSystem" && canSee(a));
   const curRaw = atlasRaw();
   const env = rawEnvelope();

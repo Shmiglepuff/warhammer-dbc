@@ -3,7 +3,7 @@
 // интерактивная орбитальная схема связей, лента Хронологии кампании и редактор Эпох.
 
 import { esc } from "../../helpers/html.mjs";
-import { ROUTE_KINDS, D } from "./state-storage.mjs";
+import { ROUTE_KINDS, D, isGmView } from "./state-storage.mjs";
 import {
   DEFAULT_ERAS_M41_M42, ERA_STATUS_META,
   detectActiveThemePreset, sectorEras, resolveActiveEra, resolveEraNodeState
@@ -77,7 +77,7 @@ export function renderConstellationTab(nodeId, ctx) {
   const { A, nodes = {} } = ctx;
   const center = nodes[nodeId];
   if (!center) return ixNote("Нет данных о связях.");
-  const isGM = !!game?.user?.isGM;
+  const isGM = isGmView();
   const links = (A.routes || [])
     .filter(r => (r.a === nodeId || r.b === nodeId) && (isGM || !r.gmOnly))
     .map(r => {

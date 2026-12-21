@@ -13,8 +13,16 @@ import { D, editing } from "../state-storage.mjs";
 import { CX, CY, masked, hashStr } from "../system-look.mjs";
 import { hexToRgba } from "../holo-visual.mjs";
 import { drawShipGlyph, resolveShipFactionKind } from "../map-overlay2d.mjs";
+import {
+  clipPathBegin, clipPathBreak, clipPathWorld, clipPathEnd, clipPathAllFront,
+  traceClippedPolygon, traceClippedScreenSegment
+} from "../overlay2d/clip-2d.mjs";
 import { canHostSatellite, computeOrbitPlacement } from "../system-editor.mjs";
 import { renderVoidFxOverlay2D } from "./void-fx.mjs";
+
+const _bioOuterPts = Array.from({ length: 64 }, () => [0, 0, 0]);
+const _bioInnerPts = Array.from({ length: 64 }, () => [0, 0, 0]);
+const _sysZonePrevPts = Array.from({ length: 40 }, () => [0, 0, 0]);
 
 const FONT_MONO = '"IBM Plex Mono", ui-monospace, monospace';
 const FONT_UI = '"WH Oswald", "IBM Plex Sans", system-ui, sans-serif';
@@ -201,33 +209,40 @@ export function renderSystemOverlay2D(S3D, {
     const gcx = gr.c[0] - CX, gcz = gr.c[1] - CY;
     if (gr.bioIn > 0 && gr.bioOut > gr.bioIn + 15) {
       const segs = 64;
-      let allFront = true;
       ctx.save();
       ctx.beginPath();
-      let penOut = false;
+      clipPathBegin(ctx, cam);
       for (let i = 0; i <= segs; i++) {
         const a = (i / segs) * Math.PI * 2;
-        const p = cam.projectWorld(gcx + Math.cos(a) * gr.bioOut, 0, gcz + Math.sin(a) * gr.bioOut, _pA);
-        if (p.depth <= 10) { allFront = false; penOut = false; continue; }
-        if (!penOut) { ctx.moveTo(p.x, p.y); penOut = true; } else ctx.lineTo(p.x, p.y);
+        const wx = gcx + Math.cos(a) * gr.bioOut, wz = gcz + Math.sin(a) * gr.bioOut;
+        clipPathWorld(wx, 0, wz);
+        if (i < segs) { _bioOuterPts[i][0] = wx; _bioOuterPts[i][1] = 0; _bioOuterPts[i][2] = wz; }
       }
-      let penIn = false;
+      clipPathBreak();
       for (let i = segs; i >= 0; i--) {
         const a = (i / segs) * Math.PI * 2;
-        const p = cam.projectWorld(gcx + Math.cos(a) * gr.bioIn, 0, gcz + Math.sin(a) * gr.bioIn, _pA);
-        if (p.depth <= 10) { allFront = false; penIn = false; continue; }
-        if (!penIn) { ctx.moveTo(p.x, p.y); penIn = true; } else ctx.lineTo(p.x, p.y);
+        const wx = gcx + Math.cos(a) * gr.bioIn, wz = gcz + Math.sin(a) * gr.bioIn;
+        clipPathWorld(wx, 0, wz);
+        if (i < segs) { _bioInnerPts[i][0] = wx; _bioInnerPts[i][1] = 0; _bioInnerPts[i][2] = wz; }
+      }
+      const drewBio = clipPathEnd();
+      const allFront = clipPathAllFront();
+      if (drewBio) {
+        ctx.strokeStyle = "rgba(92, 224, 168, 0.22)";
+        ctx.lineWidth = 0.85;
+        ctx.setLineDash([3, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
       if (allFront) {
-        ctx.closePath();
-        ctx.fillStyle = "rgba(74, 214, 154, 0.012)";
-        ctx.fill();
+        ctx.beginPath();
+        const hasOut = traceClippedPolygon(ctx, cam, _bioOuterPts, { isWorld: true });
+        if (hasOut) {
+          traceClippedPolygon(ctx, cam, _bioInnerPts, { isWorld: true });
+          ctx.fillStyle = "rgba(74, 214, 154, 0.012)";
+          ctx.fill("evenodd");
+        }
       }
-      ctx.strokeStyle = "rgba(92, 224, 168, 0.22)";
-      ctx.lineWidth = 0.85;
-      ctx.setLineDash([3, 8]);
-      ctx.stroke();
-      ctx.setLineDash([]);
       ctx.restore();
     }
 
@@ -240,23 +255,19 @@ export function renderSystemOverlay2D(S3D, {
       ctx.save();
       ctx.beginPath();
       const segs = 72;
-      let penDown = false;
+      clipPathBegin(ctx, cam);
       for (let i = 0; i <= segs; i++) {
         const a = (i / segs) * Math.PI * 2;
-        const wx = gcx + Math.sin(a) * o.r;
-        const wz = gcz - Math.cos(a) * o.r;
-        const wy = Math.sin(a + oi) * o.r * incl;
-        const p = cam.projectWorld(wx, wy, wz, _pA);
-        if (p.depth <= 10) { penDown = false; continue; }
-        if (!penDown) { ctx.moveTo(p.x, p.y); penDown = true; }
-        else ctx.lineTo(p.x, p.y);
+        clipPathWorld(gcx + Math.sin(a) * o.r, Math.sin(a + oi) * o.r * incl, gcz - Math.cos(a) * o.r);
       }
-      ctx.strokeStyle = selO
-        ? hexToRgba(vis.accentHex, focusedHere ? 0.56 : 0.85)
-        : hovO ? "rgba(255,244,214,0.56)" : o.main ? hexToRgba(vis.accentHex, 0.34) : "rgba(182, 206, 232, 0.17)";
-      ctx.lineWidth = selO ? (focusedHere ? 1.25 : 1.55) : o.main ? 1.1 : 0.85;
-      if (!selO && !o.main) ctx.setLineDash([4, 6]);
-      ctx.stroke();
+      if (clipPathEnd()) {
+        ctx.strokeStyle = selO
+          ? hexToRgba(vis.accentHex, focusedHere ? 0.56 : 0.85)
+          : hovO ? "rgba(255,244,214,0.56)" : o.main ? hexToRgba(vis.accentHex, 0.34) : "rgba(182, 206, 232, 0.17)";
+        ctx.lineWidth = selO ? (focusedHere ? 1.25 : 1.55) : o.main ? 1.1 : 0.85;
+        if (!selO && !o.main) ctx.setLineDash([4, 6]);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -270,22 +281,21 @@ export function renderSystemOverlay2D(S3D, {
     ctx.save();
     ctx.beginPath();
     const mSeg = 40;
-    let pen = false;
+    clipPathBegin(ctx, cam);
     for (let i = 0; i <= mSeg; i++) {
       const a = (i / mSeg) * Math.PI * 2;
-      const mp = cam.projectWorld(
+      clipPathWorld(
         it.parentPos[0] + Math.sin(a) * it.moonOrbR,
         it.parentPos[1] + Math.sin(a + mTiltPhase) * mTiltY,
-        it.parentPos[2] - Math.cos(a) * it.moonOrbR,
-        _pA
+        it.parentPos[2] - Math.cos(a) * it.moonOrbR
       );
-      if (mp.depth <= 10) { pen = false; continue; }
-      if (!pen) { ctx.moveTo(mp.x, mp.y); pen = true; } else ctx.lineTo(mp.x, mp.y);
     }
-    ctx.strokeStyle = D.body === it.id ? hexToRgba(vis.accentHex, 0.72) : "rgba(182, 212, 240, 0.24)";
-    ctx.lineWidth = D.body === it.id ? 1.15 : 0.75;
-    ctx.setLineDash([2, 4]);
-    ctx.stroke();
+    if (clipPathEnd()) {
+      ctx.strokeStyle = D.body === it.id ? hexToRgba(vis.accentHex, 0.72) : "rgba(182, 212, 240, 0.24)";
+      ctx.lineWidth = D.body === it.id ? 1.15 : 0.75;
+      ctx.setLineDash([2, 4]);
+      ctx.stroke();
+    }
     ctx.restore();
   }
   ctx.restore();
@@ -309,28 +319,24 @@ export function renderSystemOverlay2D(S3D, {
         const drawWorldRing = (r, a0Deg, a1Deg, closed) => {
           const steps = closed ? 56 : 36;
           ctx.beginPath();
-          let pen = false;
+          clipPathBegin(ctx, cam);
           for (let i = 0; i <= steps; i++) {
             const a = (a0Deg + (a1Deg - a0Deg) * (i / steps)) * DEG;
-            const p = cam.projectWorld(Math.cos(a) * r, z.yOff || -3, Math.sin(a) * r, _pA);
-            if (p.depth <= 10) { pen = false; continue; }
-            if (!pen) { ctx.moveTo(p.x, p.y); pen = true; } else ctx.lineTo(p.x, p.y);
+            clipPathWorld(Math.cos(a) * r, z.yOff || -3, Math.sin(a) * r);
           }
-          ctx.stroke();
+          if (clipPathEnd()) ctx.stroke();
         };
         if (z.shape === "cloud") {
           const rot = (z.rot || 0) * DEG;
           const cr = Math.cos(rot), sr = Math.sin(rot);
           ctx.beginPath();
-          let pen = false;
+          clipPathBegin(ctx, cam);
           for (let i = 0; i <= 48; i++) {
             const a = (i / 48) * Math.PI * 2;
             const lx = Math.cos(a) * z.rx, lz = Math.sin(a) * z.rz;
-            const p = cam.projectWorld(z.x + lx * cr - lz * sr, z.yOff || -3, z.z + lx * sr + lz * cr, _pA);
-            if (p.depth <= 10) { pen = false; continue; }
-            if (!pen) { ctx.moveTo(p.x, p.y); pen = true; } else ctx.lineTo(p.x, p.y);
+            clipPathWorld(z.x + lx * cr - lz * sr, z.yOff || -3, z.z + lx * sr + lz * cr);
           }
-          ctx.stroke();
+          if (clipPathEnd()) ctx.stroke();
         } else if (z.shape === "belt") {
           drawWorldRing(z.rIn, 0, 360, true);
           drawWorldRing(z.rOut, 0, 360, true);
@@ -432,22 +438,22 @@ export function renderSystemOverlay2D(S3D, {
       // Предпросмотр области новой пространственной зоны под курсором
       const wx = S3D.hoverWorld[0], wz = S3D.hoverWorld[1];
       const rx = 155, rz = 115;
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2;
+        _sysZonePrevPts[i][0] = wx + Math.cos(a) * rx;
+        _sysZonePrevPts[i][1] = -3;
+        _sysZonePrevPts[i][2] = wz + Math.sin(a) * rz;
+      }
       ctx.save();
       ctx.beginPath();
-      let pen = false;
-      for (let i = 0; i <= 40; i++) {
-        const a = (i / 40) * Math.PI * 2;
-        const p = cam.projectWorld(wx + Math.cos(a) * rx, -3, wz + Math.sin(a) * rz, _pA);
-        if (p.depth <= 10) { pen = false; continue; }
-        if (!pen) { ctx.moveTo(p.x, p.y); pen = true; } else ctx.lineTo(p.x, p.y);
+      if (traceClippedPolygon(ctx, cam, _sysZonePrevPts, { isWorld: true })) {
+        ctx.fillStyle = "rgba(74, 217, 232, 0.10)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(110, 238, 250, 0.85)";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([6, 5]);
+        ctx.stroke();
       }
-      ctx.closePath();
-      ctx.fillStyle = "rgba(74, 217, 232, 0.10)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(110, 238, 250, 0.85)";
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([6, 5]);
-      ctx.stroke();
       ctx.restore();
     } else if (D.sysTool === "warpRift") {
       drawRiftCursorPreview(ctx, cam, S3D.hoverWorld, D.riftBrushWidth, _pA);
@@ -474,17 +480,17 @@ export function renderSystemOverlay2D(S3D, {
         ctx.save();
         ctx.beginPath();
         const segs = 72;
-        let started = false;
+        clipPathBegin(ctx, cam);
         for (let i = 0; i <= segs; i++) {
           const a = (i / segs) * Math.PI * 2;
-          const p = cam.projectWorld(pl.gcx + Math.cos(a) * pl.rClick, 0, pl.gcz + Math.sin(a) * pl.rClick, _pA);
-          if (p.depth <= 10) { started = false; continue; }
-          if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y);
+          clipPathWorld(pl.gcx + Math.cos(a) * pl.rClick, 0, pl.gcz + Math.sin(a) * pl.rClick);
         }
-        ctx.strokeStyle = hexToRgba(vis.accentHex, 0.62);
-        ctx.lineWidth = D.sysTool === "asteroidBelt" ? 5 : 1.4;
-        ctx.setLineDash(D.sysTool === "asteroidBelt" ? [3, 6] : [6, 5]);
-        ctx.stroke();
+        if (clipPathEnd()) {
+          ctx.strokeStyle = hexToRgba(vis.accentHex, 0.62);
+          ctx.lineWidth = D.sysTool === "asteroidBelt" ? 5 : 1.4;
+          ctx.setLineDash(D.sysTool === "asteroidBelt" ? [3, 6] : [6, 5]);
+          ctx.stroke();
+        }
         ctx.restore();
       }
       const cp = cam.projectWorld(S3D.hoverWorld[0], 0, S3D.hoverWorld[1], _pA);
@@ -520,15 +526,12 @@ export function renderSystemOverlay2D(S3D, {
   ctx.save();
   ctx.beginPath();
   const mSegs = 80;
-  let mStarted = false;
+  clipPathBegin(ctx, cam);
   for (let i = 0; i <= mSegs; i++) {
     const a = (i / mSegs) * Math.PI * 2;
-    const pm = cam.projectWorld(Math.cos(a) * mandR, 0, Math.sin(a) * mandR, _pA);
-    if (pm.depth <= 10) continue;
-    if (!mStarted) { ctx.moveTo(pm.x, pm.y); mStarted = true; } else ctx.lineTo(pm.x, pm.y);
+    clipPathWorld(Math.cos(a) * mandR, 0, Math.sin(a) * mandR);
   }
-  if (mStarted) {
-    ctx.closePath();
+  if (clipPathEnd()) {
     ctx.strokeStyle = hexToRgba(vis.accentHex, 0.24);
     ctx.lineWidth = 1.15;
     ctx.setLineDash([8, 8]);
@@ -556,15 +559,12 @@ export function renderSystemOverlay2D(S3D, {
   ctx.lineWidth = 1.1;
   ctx.setLineDash([5, 5]);
   ctx.beginPath();
-  let mandArcStarted = false;
+  clipPathBegin(ctx, cam);
   for (let i = 0; i <= 10; i++) {
     const a = mandAng - 0.18 + (i / 10) * 0.36;
-    const pArc = cam.projectWorld(Math.cos(a) * mandR, 0, Math.sin(a) * mandR, _pA);
-    if (!pArc.visible) { mandArcStarted = false; continue; }
-    if (!mandArcStarted) { ctx.moveTo(pArc.x, pArc.y); mandArcStarted = true; }
-    else ctx.lineTo(pArc.x, pArc.y);
+    clipPathWorld(Math.cos(a) * mandR, 0, Math.sin(a) * mandR);
   }
-  ctx.stroke();
+  if (clipPathEnd()) ctx.stroke();
   ctx.setLineDash([]);
   const pMand = cam.projectWorld(mandWorldPos[0], 0, mandWorldPos[2], _pA);
   if (pMand.visible) {
@@ -750,13 +750,12 @@ export function renderSystemOverlay2D(S3D, {
     if (flyU < 1 && arcPts?.length) {
       ctx.save();
       ctx.beginPath();
-      let penArc = false;
+      clipPathBegin(ctx, cam);
       for (let s = 0; s < arcPts.length; s++) {
         const pt = arcPts[s];
-        const pp = cam.projectWorld(pt[0], pt[1], pt[2], _pA);
-        if (pp.depth <= 10) { penArc = false; continue; }
-        if (!penArc) { ctx.moveTo(pp.x, pp.y); penArc = true; } else ctx.lineTo(pp.x, pp.y);
+        clipPathWorld(pt[0], pt[1], pt[2]);
       }
+      const penArc = clipPathEnd();
       if (penArc) {
         ctx.strokeStyle = hexToRgba(sCol, 0.48 * (1 - flyU * 0.4));
         ctx.lineWidth = 1.6;
@@ -793,9 +792,9 @@ export function renderSystemOverlay2D(S3D, {
         ctx.strokeStyle = hexToRgba(sCol, frac * frac * (flyU < 1 ? 0.80 : 0.66));
         ctx.lineWidth = (flyU < 1 ? 1.1 : 0.8) + frac * (flyU < 1 ? 2.1 : 1.6);
         ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.stroke();
+        if (traceClippedScreenSegment(ctx, p0.x, p0.y, p1.x, p1.y, vw, vh)) {
+          ctx.stroke();
+        }
       }
     } else if (hasPrev) {
       const gTail = ctx.createLinearGradient(sx, sy, pPrev.x, pPrev.y);
@@ -894,18 +893,16 @@ export function renderSystemOverlay2D(S3D, {
         const wave = (u * 3.0 + wi * 0.5) % 1;
         const radW = baseR + wave * spanR;
         ctx.beginPath();
-        let pen = false;
-        let allFront = true;
+        clipPathBegin(ctx, cam);
         for (let k = 0; k <= 36; k++) {
           const a = (k / 36) * Math.PI * 2;
-          const pr = cam.projectWorld(pxW + Math.cos(a) * radW, pyW, pzW + Math.sin(a) * radW, _pB);
-          if (pr.depth <= 10) { pen = false; allFront = false; continue; }
-          if (!pen) { ctx.moveTo(pr.x, pr.y); pen = true; } else ctx.lineTo(pr.x, pr.y);
+          clipPathWorld(pxW + Math.cos(a) * radW, pyW, pzW + Math.sin(a) * radW);
         }
-        if (allFront && pen) ctx.closePath();
-        ctx.strokeStyle = hexToRgba(pCol, (wi === 0 ? 0.88 : 0.52) * fade * (1 - wave * 0.72));
-        ctx.lineWidth = wi === 0 ? 2.1 : 1.3;
-        ctx.stroke();
+        if (clipPathEnd()) {
+          ctx.strokeStyle = hexToRgba(pCol, (wi === 0 ? 0.88 : 0.52) * fade * (1 - wave * 0.72));
+          ctx.lineWidth = wi === 0 ? 2.1 : 1.3;
+          ctx.stroke();
+        }
       }
 
       const sz = 12;

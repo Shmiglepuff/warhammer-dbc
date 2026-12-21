@@ -5,8 +5,12 @@
   <div class="wh-rig-scroll">
 
     {{#unless hasRigs}}
-    <div class="wr-empty">Нет разгрузок. Добавьте предмет-разгрузку (Снаряжение → категория «Разгрузка») из библиотеки.</div>
+    <div class="wr-empty">Нет разгрузок. Добавьте предмет-разгрузку (Снаряжение → категория «Разгрузка») из библиотеки или наденьте силовую броню.</div>
     {{/unless}}
+
+    {{#if hasUnequippedPowerArmor}}
+    <div class="wr-info-hint">В инвентаре есть силовая броня, но она не надета — наденьте её в листе персонажа, чтобы открыть встроенную разгрузку (12 магнитных замков + пояс).</div>
+    {{/if}}
 
     {{#if backConflict}}
     <div class="wr-warn">Внимание: несколько разгрузок занимают спину — обычно можно носить только одну заплечную разгрузку.</div>
@@ -20,10 +24,13 @@
     {{/if}}
 
     {{#each rigs as |rig|}}
-    <div class="wr-rig wr-q-{{rig.qualityKey}}">
+    <div class="wr-rig wr-q-{{rig.qualityKey}} {{#if rig.isPowerArmorRig}}wr-rig-pa{{/if}}">
       <div class="wr-rig-head">
         <span class="wr-rig-name">{{rig.name}}</span>
-        {{#if ../editable}}
+        {{#if rig.isPowerArmorRig}}
+        <span class="wr-badge pa">силовая броня</span>
+        <span class="wr-badge wr-qbadge-{{rig.qualityKey}}">{{rig.qualityAbbr}}</span>
+        {{else if ../editable}}
         <select class="wr-q-sel" data-rig-quality="{{rig.id}}" data-tooltip="Качество разгрузки (меняет слоты, замки, удобство и вес)">
           {{#each rig.qualityOptions as |qo|}}
           <option value="{{qo.key}}" {{#if qo.selected}}selected{{/if}}>{{qo.label}} ({{qo.abbr}})</option>
@@ -35,9 +42,9 @@
         {{#if rig.backSlot}}<span class="wr-badge">спина</span>{{/if}}
         {{#if rig.container}}<span class="wr-badge bp">рюкзак</span>{{/if}}
         <span class="wr-rig-meta">
-          {{#if rig.container}}{{rig.bpCount}} в рюкзаке{{#if rig.hasSlots}} · {{rig.slotCount}}/{{rig.slotTotal}} замк.{{/if}}{{else if rig.hasSlots}}{{rig.slotCount}} / {{rig.slotTotal}}{{else}}заплечный{{/if}}
+          {{#if rig.isPowerArmorRig}}{{rig.magCount}}/{{rig.magTotal}} замк. · {{rig.beltCount}}/{{rig.beltTotal}} пояс{{else if rig.container}}{{rig.bpCount}} в рюкзаке{{#if rig.hasSlots}} · {{rig.slotCount}}/{{rig.slotTotal}} замк.{{/if}}{{else if rig.hasSlots}}{{rig.slotCount}} / {{rig.slotTotal}}{{else}}заплечный{{/if}}
           · {{rig.weight}} кг{{#if rig.bpDiscount}} <span class="wr-qd yes">(−{{rig.bpDiscount}} кг)</span>{{/if}}{{#if rig.weightIgnored}} <span class="wr-qd yes">(0 кг)</span>{{/if}}
-          {{#unless rig.backOnly}}· {{#if rig.canQuickDraw}}<span class="wr-qd yes">Quick Draw ✓</span>{{else}}<span class="wr-qd no">без Quick Draw</span>{{/if}}{{/unless}}
+          {{#unless rig.backOnly}}{{#unless rig.isPowerArmorRig}}· {{#if rig.canQuickDraw}}<span class="wr-qd yes">Quick Draw ✓</span>{{else}}<span class="wr-qd no">без Quick Draw</span>{{/if}}{{/unless}}{{/unless}}
         </span>
       </div>
 
@@ -82,15 +89,94 @@
       </div>
       {{/if}}
 
-      {{#if rig.hasSlots}}
+      {{#if rig.isPowerArmorRig}}
+      {{!-- Секция 1: 12 встроенных магнитных замков силовой брони --}}
+      <div class="wr-pa-section">
+        <div class="wr-pa-sec-head">
+          <span class="wr-pa-sec-title">Магнитные замки ({{rig.magCount}} / {{rig.magTotal}})</span>
+          <span class="wr-pa-sec-sub">удобные: Quick Draw ✓ · неуд.: без Quick Draw · оч. неуд.: без движения</span>
+        </div>
+        <div class="wr-slots">
+          {{#each rig.magSlots as |sl|}}
+          <div class="wr-slot mag wr-cmf-{{sl.comfort}} {{#if sl.item}}filled{{/if}}">
+            <div class="wr-slot-top">
+              <span class="wr-slot-size">{{sl.displaySize}}</span>
+              <span class="wr-slot-tags">
+                {{#if sl.slotComfortTag}}<span class="wr-slot-cmf wr-cmf-tag-{{sl.comfort}}">{{sl.slotComfortTag}}</span>{{/if}}
+                <span class="wr-badge mag">МАГ</span>
+              </span>
+            </div>
+            {{#if sl.note}}<div class="wr-slot-note">{{sl.note}}</div>{{/if}}
+            {{#if sl.item}}
+            <div class="wr-slot-item"><span class="wr-it-name">{{sl.item.name}}</span>
+              <button type="button" class="wr-x" data-slot-clear="{{sl.id}}" data-tooltip="Убрать">✕</button></div>
+            {{else}}
+            <select class="wr-add" data-slot-assign="{{sl.id}}" {{#unless @root.editable}}disabled{{/unless}}>
+              <option value="">— пусто —</option>
+              {{#each sl.opts as |o|}}<option value="{{o.id}}">{{o.name}} ({{o.size}})</option>{{/each}}
+            </select>
+            {{/if}}
+          </div>
+          {{/each}}
+        </div>
+      </div>
+
+      {{!-- Секция 2: Пояс спереди (8 карманов 1×1, крайние пары заменяются на кобуры 2×1) --}}
+      <div class="wr-pa-section">
+        <div class="wr-pa-sec-head">
+          <span class="wr-pa-sec-title">Пояс спереди ({{rig.beltCount}} / {{rig.beltTotal}})</span>
+          <span class="wr-pa-sec-sub">карманы и кобуры · Quick Draw ✓ · не магнитные</span>
+        </div>
+        {{#if rig.paBeltSides}}
+        <div class="wr-pa-belt-controls">
+          <label class="wr-pa-belt-ctrl">
+            <span>Слева:</span>
+            <select data-pa-armor="{{rig.paBeltSides.armorId}}" data-pa-belt-side="left" {{#unless @root.editable}}disabled{{/unless}}>
+              {{#each rig.paBeltSides.leftOptions as |opt|}}
+              <option value="{{opt.key}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="wr-pa-belt-ctrl">
+            <span>Справа:</span>
+            <select data-pa-armor="{{rig.paBeltSides.armorId}}" data-pa-belt-side="right" {{#unless @root.editable}}disabled{{/unless}}>
+              {{#each rig.paBeltSides.rightOptions as |opt|}}
+              <option value="{{opt.key}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+        {{/if}}
+        <div class="wr-slots">
+          {{#each rig.beltSlots as |sl|}}
+          <div class="wr-slot wr-slot-belt {{#if sl.item}}filled{{/if}}">
+            <div class="wr-slot-top">
+              <span class="wr-slot-size">{{sl.displaySize}}</span>
+            </div>
+            {{#if sl.note}}<div class="wr-slot-note">{{sl.note}}</div>{{/if}}
+            {{#if sl.item}}
+            <div class="wr-slot-item"><span class="wr-it-name">{{sl.item.name}}</span>
+              <button type="button" class="wr-x" data-slot-clear="{{sl.id}}" data-tooltip="Убрать">✕</button></div>
+            {{else}}
+            <select class="wr-add" data-slot-assign="{{sl.id}}" {{#unless @root.editable}}disabled{{/unless}}>
+              <option value="">— пусто —</option>
+              {{#each sl.opts as |o|}}<option value="{{o.id}}">{{o.name}} ({{o.size}})</option>{{/each}}
+            </select>
+            {{/if}}
+          </div>
+          {{/each}}
+        </div>
+      </div>
+      <div class="wr-magnote">Магнитные замки: предмет нельзя забрать в Борьбе, телекинезом или магнитным притяжением (но можно вынуть чеку/боеприпасы); сорвать — полудействие, тест S−30. С карманами и кобурами пояса — наоборот.</div>
+      {{else if rig.hasSlots}}
       {{!-- Слоты и магнитные замки --}}
       <div class="wr-slots {{#if rig.container}}wr-slots-under-bp{{/if}}">
         {{#each rig.slots as |sl|}}
-        <div class="wr-slot {{#if sl.isMag}}mag{{/if}} {{#if sl.beltMountMode}}wr-mount-{{sl.beltMountMode}}{{/if}} {{#if sl.item}}filled{{/if}}">
+        <div class="wr-slot {{#if sl.isMag}}mag{{/if}} wr-cmf-{{sl.comfort}} {{#if sl.beltMountMode}}wr-mount-{{sl.beltMountMode}}{{/if}} {{#if sl.item}}filled{{/if}}">
           <div class="wr-slot-top">
             <span class="wr-slot-size">{{sl.displaySize}}</span>
             <span class="wr-slot-tags">
-              {{#if sl.slotComfortTag}}<span class="wr-slot-cmf">{{sl.slotComfortTag}}</span>{{/if}}
+              {{#if sl.slotComfortTag}}<span class="wr-slot-cmf wr-cmf-tag-{{sl.comfort}}">{{sl.slotComfortTag}}</span>{{/if}}
               {{#if sl.isMag}}<span class="wr-badge mag">МАГ</span>{{/if}}
             </span>
           </div>

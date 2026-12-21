@@ -9,10 +9,30 @@ import {
 import { buildModelMatrix, buildAxialModelMatrix, buildShipModelMatrix } from "../glb-mesh-gl.mjs";
 import { normalizeRiftPath, sampleRiftSpline } from "../../../constants/star-system-extended.mjs";
 import { createSystem3DPrograms } from "./shaders.mjs";
+import { createNoise2DTexture, createNoise3DTexture } from "../webgl/noise-textures-gl.mjs";
 import { buildRiftRibbonGeometry } from "./rift-ribbon.mjs";
 import { resolveGlbModelUrl } from "./specs.mjs";
 
 const _projTmp = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
+const _zoneColorCache = new WeakMap();
+
+function getCachedZoneColors(z) {
+  if (!z || typeof z !== "object") return resolveZoneColors(z);
+  const sig = `${z.kind || ""}|${z.color || ""}`;
+  let entry = _zoneColorCache.get(z);
+  if (!entry || entry.sig !== sig) {
+    entry = { sig, cols: resolveZoneColors(z) };
+    _zoneColorCache.set(z, entry);
+  }
+  return entry.cols;
+}
+
+function riftPathFastSig(path, width, seed) {
+  const n = Array.isArray(path) ? path.length : 0;
+  if (!n) return `${width}:${seed}:0`;
+  const p0 = path[0], pm = path[n >> 1], pn = path[n - 1];
+  return `${width}:${seed}:${n}:${Math.round(p0[0])},${Math.round(p0[1])}:${Math.round(pm[0])},${Math.round(pm[1])}:${Math.round(pn[0])},${Math.round(pn[1])}`;
+}
 
 export function buildBeltBuffer(layout) {
   const pts = [];
@@ -156,6 +176,9 @@ function _setupGLObjects(S3D, gl, createGlbRenderer) {
   S3D.binaryStreamProg = progs.binaryStreamProg;
   S3D.riftRibbonProg = progs.riftRibbonProg;
   S3D.bodyProg = progs.bodyProg;
+  S3D.bodyFxProg = progs.bodyFxProg;
+  S3D.noise2DTex = createNoise2DTexture(gl);
+  S3D.noise3DTex = createNoise3DTexture(gl);
   S3D._riftMeshes = new Map();
 
   S3D.emptyVao = gl.createVertexArray();
@@ -193,6 +216,9 @@ function _deleteGLObjects(S3D, releaseContext = false) {
       if (S3D.binaryStreamProg?.prog) gl.deleteProgram(S3D.binaryStreamProg.prog);
       if (S3D.riftRibbonProg?.prog) gl.deleteProgram(S3D.riftRibbonProg.prog);
       if (S3D.bodyProg?.prog) gl.deleteProgram(S3D.bodyProg.prog);
+      if (S3D.bodyFxProg?.prog) gl.deleteProgram(S3D.bodyFxProg.prog);
+      if (S3D.noise2DTex) gl.deleteTexture(S3D.noise2DTex);
+      if (S3D.noise3DTex) gl.deleteTexture(S3D.noise3DTex);
       if (S3D._riftMeshes) {
         for (const rm of S3D._riftMeshes.values()) {
           if (rm.vao) gl.deleteVertexArray(rm.vao);
@@ -217,6 +243,9 @@ function _deleteGLObjects(S3D, releaseContext = false) {
   S3D.binaryStreamProg = null;
   S3D.riftRibbonProg = null;
   S3D.bodyProg = null;
+  S3D.bodyFxProg = null;
+  S3D.noise2DTex = null;
+  S3D.noise3DTex = null;
   S3D._riftMeshes = null;
   S3D.emptyVao = null;
   S3D.quadVao = null;
@@ -291,9 +320,20 @@ export function renderSystemSceneGL(S3D, {
 
   const shaderTime = (S3D.time || 0) % 86400;
 
+  // Привязываем аппаратные 2D/3D шумовые текстуры в выделенные слоты 4 и 5 (не конфликтуют с GLB 0..2)
+  if (S3D.noise2DTex) {
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, S3D.noise2DTex);
+  }
+  if (S3D.noise3DTex) {
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_3D, S3D.noise3DTex);
+  }
+
   // 1a. Космический фон в настроении системы + зодиакальная пыль + корона звезды
   const ps = S3D.skyProg;
   gl.useProgram(ps.prog);
+  if (ps.u.uNoise2D !== null && ps.u.uNoise2D !== undefined) gl.uniform1i(ps.u.uNoise2D, 4);
   gl.bindVertexArray(S3D.emptyVao);
   gl.uniform3fv(ps.u.uCamEye, S3D.cam.eye);
   gl.uniform3fv(ps.u.uCamFwd, S3D.cam.forward);
@@ -352,6 +392,7 @@ export function renderSystemSceneGL(S3D, {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(pz.prog);
+    if (pz.u.uNoise2D !== null && pz.u.uNoise2D !== undefined) gl.uniform1i(pz.u.uNoise2D, 4);
     gl.bindVertexArray(S3D.quadVao);
     gl.uniformMatrix4fv(pz.u.uViewProj, false, S3D.cam.viewProj);
     gl.uniform1f(pz.u.uTime, shaderTime);
@@ -359,7 +400,7 @@ export function renderSystemSceneGL(S3D, {
     const DEG = Math.PI / 180;
     for (let zi = 0; zi < sysZones.length; zi++) {
       const z = sysZones[zi];
-      const cols = resolveZoneColors(z);
+      const cols = getCachedZoneColors(z);
       const shapeIdx = SYSTEM_ZONE_SHAPE_INDEX[z.shape] ?? 0;
       const kindIdx = SYSTEM_ZONE_KIND_INDEX[z.kind] ?? 1;
       const hi = (D.sysZoneId === z.id) ? 1.0 : (S3D.hoverId === z.id ? 0.55 : 0.0);
@@ -409,6 +450,7 @@ export function renderSystemSceneGL(S3D, {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(pbin.prog);
+    if (pbin.u.uNoise2D !== null && pbin.u.uNoise2D !== undefined) gl.uniform1i(pbin.u.uNoise2D, 4);
     gl.bindVertexArray(S3D.quadVao);
     gl.uniformMatrix4fv(pbin.u.uViewProj, false, S3D.cam.viewProj);
     gl.uniform2f(pbin.u.uMidXZ, midX, midZ);
@@ -436,15 +478,16 @@ export function renderSystemSceneGL(S3D, {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(prf.prog);
+      if (prf.u.uNoise2D !== null && prf.u.uNoise2D !== undefined) gl.uniform1i(prf.u.uNoise2D, 4);
       gl.uniformMatrix4fv(prf.u.uViewProj, false, S3D.cam.viewProj);
       gl.uniform3fv(prf.u.uCamEye, S3D.cam.eye);
       gl.uniform1f(prf.u.uTime, shaderTime);
       for (let ri = 0; ri < drawnRifts.length; ri++) {
         const it = drawnRifts[ri];
         activeIds.add(it.id);
-        const rSig = `${it.riftWidth}:${it.spec?.seed || 17}:${JSON.stringify(it.riftPath)}`;
+        const rSig = riftPathFastSig(it.riftPath, it.riftWidth, it.spec?.seed || 17);
         let mesh = S3D._riftMeshes.get(it.id);
-        if (!mesh || mesh.sig !== rSig) {
+        if (!mesh || mesh.pathRef !== it.riftPath || mesh.sig !== rSig) {
           if (mesh) {
             if (mesh.vao) gl.deleteVertexArray(mesh.vao);
             if (mesh.vbo) gl.deleteBuffer(mesh.vbo);
@@ -462,7 +505,7 @@ export function renderSystemSceneGL(S3D, {
           gl.enableVertexAttribArray(2);
           gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 36, 24);
           gl.bindVertexArray(null);
-          mesh = { sig: rSig, vao, vbo, count: built.vertexCount, totalArc: built.totalArc };
+          mesh = { sig: rSig, pathRef: it.riftPath, vao, vbo, count: built.vertexCount, totalArc: built.totalArc };
           S3D._riftMeshes.set(it.id, mesh);
         }
         if (mesh.count <= 0) continue;
@@ -501,8 +544,7 @@ export function renderSystemSceneGL(S3D, {
   }
   draw3D.sort((a, b) => b.depth - a.depth);
 
-  const pbd = S3D.bodyProg;
-  let bodyProgBound = false;
+  let activeBodyProg = null;
   let glbBatched = false;
   const endGlbBatch = () => {
     if (glbBatched && S3D.glb) {
@@ -510,21 +552,24 @@ export function renderSystemSceneGL(S3D, {
       glbBatched = false;
     }
   };
-  const bindBodyProg = () => {
+  const bindBodyProg = (isFx = false) => {
     endGlbBatch();
-    if (bodyProgBound) return;
+    const target = (isFx && S3D.bodyFxProg) ? S3D.bodyFxProg : S3D.bodyProg;
+    if (activeBodyProg === target) return target;
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    gl.useProgram(pbd.prog);
+    gl.useProgram(target.prog);
+    if (target.u.uNoise3D !== null && target.u.uNoise3D !== undefined) gl.uniform1i(target.u.uNoise3D, 5);
     gl.bindVertexArray(S3D.quadVao);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniformMatrix4fv(pbd.u.uViewProj, false, S3D.cam.viewProj);
-    gl.uniform3fv(pbd.u.uCamRight, S3D.cam.right);
-    gl.uniform3fv(pbd.u.uCamUp, S3D.cam.up);
-    gl.uniform1f(pbd.u.uTime, shaderTime);
-    gl.uniform3fv(pbd.u.uStarCol, mainStarCol);
-    bodyProgBound = true;
+    gl.uniformMatrix4fv(target.u.uViewProj, false, S3D.cam.viewProj);
+    gl.uniform3fv(target.u.uCamRight, S3D.cam.right);
+    gl.uniform3fv(target.u.uCamUp, S3D.cam.up);
+    gl.uniform1f(target.u.uTime, shaderTime);
+    if (target.u.uStarCol !== null && target.u.uStarCol !== undefined) gl.uniform3fv(target.u.uStarCol, mainStarCol);
+    activeBodyProg = target;
+    return target;
   };
 
   const cR = S3D.cam.right, cU = S3D.cam.up, cF = S3D.cam.forward;
@@ -562,23 +607,23 @@ export function renderSystemSceneGL(S3D, {
 
     // Массовое Поле битвы / Кладбище флотов: мягкая боевая дымка (uKind=18) + один батч-проход по 3–80 фракционным 3D PBR-остовам!
     if (it.isGraveyard && !it.isMasked && S3D.glb && Array.isArray(it.graveyardInstances) && it.graveyardInstances.length) {
-      bindBodyProg();
+      const pbd = bindBodyProg(true);
       gl.uniform3fv(pbd.u.uCenter, it.pos);
       gl.uniform1f(pbd.u.uWorldRadius, Math.max(36, it.r * 1.18));
       gl.uniform1f(pbd.u.uQuadScale, 1.65);
       gl.uniform1i(pbd.u.uKind, 18);
-      gl.uniform1i(pbd.u.uVariant, 0);
-      gl.uniform1i(pbd.u.uHasRing, 0);
-      gl.uniform1i(pbd.u.uShattered, 0);
-      gl.uniform1i(pbd.u.uIsPulsar, 0);
+      if (pbd.u.uVariant) gl.uniform1i(pbd.u.uVariant, 0);
+      if (pbd.u.uHasRing) gl.uniform1i(pbd.u.uHasRing, 0);
+      if (pbd.u.uShattered) gl.uniform1i(pbd.u.uShattered, 0);
+      if (pbd.u.uIsPulsar) gl.uniform1i(pbd.u.uIsPulsar, 0);
       if (pbd.u.uIsPlanetoid) gl.uniform1i(pbd.u.uIsPlanetoid, 0);
       if (pbd.u.uWriteDepth) gl.uniform1f(pbd.u.uWriteDepth, 0.0);
       gl.uniform1f(pbd.u.uSeed, sp.seed);
       gl.uniform1f(pbd.u.uHighlight, hi);
-      gl.uniform3fv(pbd.u.uColA, sp.colA);
-      gl.uniform3fv(pbd.u.uColB, sp.colB);
+      if (pbd.u.uColA) gl.uniform3fv(pbd.u.uColA, sp.colA);
+      if (pbd.u.uColB) gl.uniform3fv(pbd.u.uColB, sp.colB);
       gl.uniform3fv(pbd.u.uAtmoCol, sp.atmo);
-      gl.uniform3fv(pbd.u.uLightDir, lLocal);
+      if (pbd.u.uLightDir) gl.uniform3fv(pbd.u.uLightDir, lLocal);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
       for (let wi = 0; wi < it.graveyardInstances.length; wi++) {
@@ -588,7 +633,7 @@ export function renderSystemSceneGL(S3D, {
           if (!glbBatched) {
             S3D.glb.beginBatch(S3D.cam.viewProj, S3D.cam.eye, shaderTime);
             glbBatched = true;
-            bodyProgBound = false;
+            activeBodyProg = null;
           }
           const wScale = 13.8 * inst.scale * (1 + hi * 0.08);
           buildModelMatrix(
@@ -626,8 +671,8 @@ export function renderSystemSceneGL(S3D, {
     if (shardsUrl && !drawShatteredShards) S3D.glb.ensureLoaded(shardsUrl, { priority: true });
 
     if (needBillboard) {
-      bindBodyProg();
       const bbKind = it.isMasked ? 12 : sp.kind;
+      const pbd = bindBodyProg(bbKind >= 11);
       const bbRing = it.isMasked ? 0 : (sp.ring ? 1 : 0);
       const bbShattered = it.isMasked ? 0 : (sp.shattered ? 1 : 0);
       const bbPulsar = it.isMasked ? 0 : (it.isPulsar ? 1 : 0);
@@ -652,18 +697,18 @@ export function renderSystemSceneGL(S3D, {
       gl.uniform1f(pbd.u.uWorldRadius, bbRad);
       gl.uniform1f(pbd.u.uQuadScale, quadScale);
       gl.uniform1i(pbd.u.uKind, bbKind);
-      gl.uniform1i(pbd.u.uVariant, it.isMasked ? 0 : (Number(sp.variantIdx) || 0));
-      gl.uniform1i(pbd.u.uHasRing, bbRing);
-      gl.uniform1i(pbd.u.uShattered, bbShattered);
-      gl.uniform1i(pbd.u.uIsPulsar, bbPulsar);
+      if (pbd.u.uVariant) gl.uniform1i(pbd.u.uVariant, it.isMasked ? 0 : (Number(sp.variantIdx) || 0));
+      if (pbd.u.uHasRing) gl.uniform1i(pbd.u.uHasRing, bbRing);
+      if (pbd.u.uShattered) gl.uniform1i(pbd.u.uShattered, bbShattered);
+      if (pbd.u.uIsPulsar) gl.uniform1i(pbd.u.uIsPulsar, bbPulsar);
       if (pbd.u.uIsPlanetoid) gl.uniform1i(pbd.u.uIsPlanetoid, bbPlanetoid);
       if (pbd.u.uWriteDepth) gl.uniform1f(pbd.u.uWriteDepth, drawShatteredShards ? 1.0 : 0.0);
       gl.uniform1f(pbd.u.uSeed, sp.seed);
       gl.uniform1f(pbd.u.uHighlight, hi);
-      gl.uniform3fv(pbd.u.uColA, bbColA);
-      gl.uniform3fv(pbd.u.uColB, bbColB);
+      if (pbd.u.uColA) gl.uniform3fv(pbd.u.uColA, bbColA);
+      if (pbd.u.uColB) gl.uniform3fv(pbd.u.uColB, bbColB);
       gl.uniform3fv(pbd.u.uAtmoCol, bbAtmo);
-      gl.uniform3fv(pbd.u.uLightDir, lLocal);
+      if (pbd.u.uLightDir) gl.uniform3fv(pbd.u.uLightDir, lLocal);
       const isGatePlane = bbKind === 13;
       if (isGatePlane) {
         const gYaw = (sp.seed || 17) * 0.017;
@@ -688,7 +733,7 @@ export function renderSystemSceneGL(S3D, {
           highlight: hi,
           time: shaderTime
         });
-        bodyProgBound = false;
+        activeBodyProg = null;
         gl.disable(gl.DEPTH_TEST);
         gl.depthMask(false);
       }
@@ -744,7 +789,7 @@ export function renderSystemSceneGL(S3D, {
         if (!glbBatched) {
           S3D.glb.beginBatch(S3D.cam.viewProj, S3D.cam.eye, shaderTime);
           glbBatched = true;
-          bodyProgBound = false;
+          activeBodyProg = null;
         }
         S3D.glb.draw(glbUrl, S3D.cam.viewProj, S3D._modelMat, {
           camEye: S3D.cam.eye,

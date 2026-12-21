@@ -51,6 +51,7 @@ uniform float uNebulaGain;
 uniform float uSpiralGain;
 uniform float uEraRift;
 uniform float uZonesOn;
+uniform float uMoveLod;
 uniform vec3 uBeaconPos; // xy = world pos, z = gain
 uniform vec3 uBgColor;
 uniform vec3 uCoreColor;
@@ -61,7 +62,9 @@ uniform int uZoneCount;
 uniform vec4 uZonePosRad[${MAX_ZONES}];
 uniform vec4 uZoneMeta[${MAX_ZONES}];
 uniform vec3 uZoneCol[${MAX_ZONES}];
+uniform float uZoneLayer[${MAX_ZONES}];
 uniform highp sampler2DArray uZoneMask;
+uniform sampler2D uNoise2D;
 
 uniform int uLightCount;
 uniform vec4 uLightPos[${MAX_LIGHTS}];
@@ -77,11 +80,7 @@ float vnoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  return texture(uNoise2D, (i + u + 0.5) * (1.0 / 256.0)).r;
 }
 
 float fbm(vec2 p) {
@@ -227,7 +226,7 @@ void main() {
           vec2 q = lp / rad;
           if (abs(q.x) > 1.0 || abs(q.y) > 1.0) continue;
 
-          float sdf = (0.5 - texture(uZoneMask, vec3(q * 0.5 + 0.5, float(z))).r) * 2.0;
+          float sdf = (0.5 - texture(uZoneMask, vec3(q * 0.5 + 0.5, uZoneLayer[z])).r) * 2.0;
           if (sdf > 0.65) continue;
 
           int kind = int(mt.x + 0.5);${territoryBranch}
@@ -259,7 +258,7 @@ void main() {
             vec2 flowUv = wq * vec2(1.65, 2.05) + vec2(uTime * 0.055, -uTime * 0.024);
             vec2 swUv = mix(flowUv, vortexUv, swirlMix) + zDom * 1.15 + vec2(mt.w * 5.1, uTime * 0.036);
             float fil = ridgedFbm(swUv * 1.42);
-            float arc = ridgedFbm(swUv * 3.05 - vec2(uTime * 0.09, -uTime * 0.07));
+            float arc = ridgedFbm2(swUv * 3.05 - vec2(uTime * 0.09, -uTime * 0.07));
             float crack = pow(max(1e-4, clamp(fil, 0.0, 1.0)), 2.8) + pow(max(1e-4, clamp(arc, 0.0, 1.0)), 4.4) * 0.65;
             float veinLo = mix(0.48, 0.14, clamp(zDens * 0.52, 0.0, 1.0));
             float vein = smoothstep(veinLo, 0.82, fil);
@@ -368,16 +367,17 @@ void main() {
           float zDensA = clamp(abs(mt.z), 0.15, 2.20);
           float sizeH = clamp(zMinor / (uDiskScale * 0.115), 0.36, 1.0);
           float hScale = ((kind == 4) ? 0.72 : 1.0) * sizeH * clamp(0.68 + zDensA * 0.30, 0.70, 1.32);
-          float ds = spanU * (1.45 / 5.0) * zDensA * grazing * auroraFade;
+          float ds = spanU * (1.45 / 5.0) * (uMoveLod > 0.5 ? 1.6667 : 1.0) * zDensA * grazing * auroraFade;
           float ribLo = mix(0.42, 0.18, clamp(zDensA * 0.50, 0.0, 1.0));
           float riftScale = (kind == 1) ? clamp(uEraRift, 0.16, 1.65) : 1.0;
           vec2 zSeed = vec2(mt.w * 7.3, mt.w * 11.7);
 
           for (int s = 0; s < 5; s++) {
+            if (uMoveLod > 0.5 && (s == 1 || s == 3)) continue;
             float u = mix(u0, u1, (float(s) + subJit) / 5.0);
             float yFrac = clamp(mix(yTop, yBot, u) / auroraH, 0.0, 1.0);
             vec2 q = mix(qTop, qBot, u);
-            float sdfA = (0.5 - texture(uZoneMask, vec3(q * 0.5 + 0.5, float(z))).r) * 2.0;
+            float sdfA = (0.5 - texture(uZoneMask, vec3(q * 0.5 + 0.5, uZoneLayer[z])).r) * 2.0;
             if (sdfA > 0.45) continue;
 
             vec2 wq = (q * rad) / isoRad;
@@ -644,11 +644,12 @@ precision highp float;
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uScene;
+uniform vec2 uSceneUvScale;
 uniform float uThreshold;
 uniform float uKnee;
 
 void main() {
-  vec3 c = texture(uScene, vUv).rgb;
+  vec3 c = texture(uScene, vUv * uSceneUvScale).rgb;
   float br = max(max(c.r, c.g), c.b);
   float soft = clamp(br - uThreshold + uKnee, 0.0, 2.0 * uKnee);
   soft = (soft * soft) / max(4.0 * uKnee, 1e-4);
@@ -682,6 +683,7 @@ uniform sampler2D uScene;
 uniform sampler2D uBloom;
 uniform float uBloomGain;
 uniform vec2 uTexelSize;
+uniform vec2 uSceneUvScale;
 uniform float uTacMode;
 uniform float uTime;
 
@@ -699,11 +701,13 @@ float ditherHash(vec2 p) {
 }
 
 void main() {
-  vec3 c = texture(uScene, vUv).rgb;
-  vec3 n = texture(uScene, vUv + vec2(0.0, uTexelSize.y)).rgb;
-  vec3 s = texture(uScene, vUv - vec2(0.0, uTexelSize.y)).rgb;
-  vec3 e = texture(uScene, vUv + vec2(uTexelSize.x, 0.0)).rgb;
-  vec3 w = texture(uScene, vUv - vec2(uTexelSize.x, 0.0)).rgb;
+  vec2 maxUv = max(vec2(0.0), uSceneUvScale - uTexelSize * 0.5);
+  vec2 suv = clamp(vUv * uSceneUvScale, vec2(0.0), maxUv);
+  vec3 c = texture(uScene, suv).rgb;
+  vec3 n = texture(uScene, min(suv + vec2(0.0, uTexelSize.y), maxUv)).rgb;
+  vec3 s = texture(uScene, max(suv - vec2(0.0, uTexelSize.y), vec2(0.0))).rgb;
+  vec3 e = texture(uScene, min(suv + vec2(uTexelSize.x, 0.0), maxUv)).rgb;
+  vec3 w = texture(uScene, max(suv - vec2(uTexelSize.x, 0.0), vec2(0.0))).rgb;
   vec3 mn = min(c, min(min(n, s), min(e, w)));
   vec3 mx = max(c, max(max(n, s), max(e, w)));
   float sharpW = clamp(min(mn.g, 1.0 - min(mx.g, 1.0)) / max(mx.g, 0.04), 0.0, 1.0) * 0.34;
@@ -817,9 +821,9 @@ export function createHololithPrograms(gl, galaxyOpts = {}) {
     ["galaxy", FULLSCREEN_VS, galaxyFs, [
       "uCamEye", "uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY",
       "uDiskScale", "uTime", "uSeed", "uNebulaGain", "uSpiralGain",
-      "uEraRift", "uZonesOn", "uBeaconPos",
+      "uEraRift", "uZonesOn", "uMoveLod", "uBeaconPos",
       "uBgColor", "uCoreColor", "uArmColor", "uRiftColor",
-      "uZoneCount", "uZonePosRad", "uZoneMeta", "uZoneCol", "uZoneMask",
+      "uZoneCount", "uZonePosRad", "uZoneMeta", "uZoneCol", "uZoneLayer", "uZoneMask", "uNoise2D",
       "uLightCount", "uLightPos", "uLightCol"
     ]],
     ["grid", FULLSCREEN_VS, GRID_FS, [
@@ -829,8 +833,8 @@ export function createHololithPrograms(gl, galaxyOpts = {}) {
     ["star", STAR_VS, STAR_FS, [
       "uViewProj", "uDpr", "uTime", "uStarTint"
     ]],
-    ["bright", FULLSCREEN_VS, BRIGHT_FS, ["uScene", "uThreshold", "uKnee"]],
+    ["bright", FULLSCREEN_VS, BRIGHT_FS, ["uScene", "uSceneUvScale", "uThreshold", "uKnee"]],
     ["blur", FULLSCREEN_VS, BLUR_FS, ["uTex", "uDir"]],
-    ["composite", FULLSCREEN_VS, COMPOSITE_FS, ["uScene", "uBloom", "uBloomGain", "uTexelSize", "uTacMode", "uTime"]]
+    ["composite", FULLSCREEN_VS, COMPOSITE_FS, ["uScene", "uBloom", "uBloomGain", "uTexelSize", "uSceneUvScale", "uTacMode", "uTime"]]
   ]);
 }

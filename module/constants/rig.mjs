@@ -28,6 +28,54 @@ export const RIG_COMFORT_HINT = {
 
 const COMFORT_ORDER = ["normal", "awkward", "veryAwkward"];
 
+/** Типы брони со встроенной разгрузкой силовой брони (12 магнитных замков + пояс спереди). */
+export const POWER_ARMOR_RIG_TYPES = Object.freeze(new Set(["power", "terminator", "exosuit"]));
+const RE_POWER_HARNESS = /силов[а-яё]*\s+сбру|power\s+harness/i;
+
+/** Конфигурация боковых пар переднего пояса силовой брони (2 кармана 1×1 ↔ кобура 2×1). */
+export const PA_BELT_SIDE_MODES = Object.freeze({
+  pockets: { key: "pockets", label: "2 кармана (1×1)" },
+  holster: { key: "holster", label: "Кобура (2×1)" }
+});
+
+/** 12 встроенных магнитных замков стандартной силовой брони (DoomBC Core — «Разгрузка»). */
+export const POWER_ARMOR_MAG_LOCKS = Object.freeze([
+  { size: "4x1", count: 2, comfort: "normal",      idSuffix: "thigh",     note: "на бёдрах",                    zone: "mag" },
+  { size: "3x1", count: 2, comfort: "normal",      idSuffix: "cuirass",   note: "на боках кирасы",              zone: "mag" },
+  { size: "1x1", count: 2, comfort: "normal",      idSuffix: "forearm",   note: "на предплечьях · 1×1 или щит", zone: "mag", accept: "forearmShield" },
+  { size: "4x1", count: 1, comfort: "awkward",     idSuffix: "backbelt",  note: "пояс сзади · неудобный",       zone: "mag" },
+  { size: "2x1", count: 2, comfort: "awkward",     idSuffix: "shinfront", note: "голень спереди · неудобный",   zone: "mag" },
+  { size: "2x1", count: 2, comfort: "veryAwkward", idSuffix: "shinback",  note: "голень сзади · оч. неудобный", zone: "mag" },
+  { size: "5x3", count: 1, comfort: "veryAwkward", idSuffix: "packback",  note: "сзади ранца · оч. неудобный",  zone: "mag" }
+]);
+
+/** Является ли предмет силовой бронёй со встроенной разгрузкой (исключая «Силовую Сбрую»). */
+export function isPowerArmorForRig(item) {
+  if (!item || item.type !== "armor") return false;
+  const at = String(item.system?.armorType || "").toLowerCase();
+  if (!POWER_ARMOR_RIG_TYPES.has(at)) return false;
+  if (RE_POWER_HARNESS.test(String(item.name || ""))) return false;
+  return true;
+}
+
+/** Нормализует выбор боковых пар переднего пояса силовой брони. */
+export function normalizePaBeltConfig(raw) {
+  const src = (raw && typeof raw === "object") ? raw : {};
+  return {
+    left:  src.left  === "holster" ? "holster" : "pockets",
+    right: src.right === "holster" ? "holster" : "pockets"
+  };
+}
+
+function readPaBeltConfig(armorItem, actor) {
+  const armorId = armorItem?.id ?? armorItem?._id;
+  if (!armorId || !actor) return normalizePaBeltConfig(null);
+  const all = typeof actor.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "paBeltConfig")
+    : actor.flags?.["warhammer-dbc"]?.paBeltConfig;
+  return normalizePaBeltConfig(all?.[armorId]);
+}
+
 // Размер по классу оружия (первоисточник, таблица размеров).
 const WEAPON_SIZE = {
   pistol: "2x1", basic: "4x1", heavy: "5x2", launcher: "5x2",
@@ -141,6 +189,19 @@ function inferAmmoSize(item) {
   return "1x1";
 }
 
+const RE_AMMO_PACK = /ранец\s+с\s+боеприпас|ранцев[а-яё]*\s+питани|ammo\s*pack|backpack\s+ammo/i;
+const RE_PACK_4X3 = /jump\s*pack|прыжков[а-яё]*\s+ранец|\bbackpack\b|рюкзак|vox\s*caster|вокс[- ]?кастер|missile\s*rack|ракетн[а-яё]*\s+ранец|gravchute|гравишют/i;
+const RE_KIT_3X1 = /аптечк|medikit|набор\s+инструмент|tool\s*kit|multikey|комби[- ]?тул|ремонтн[а-яё]*\s+набор/i;
+
+function inferGearOrToolSize(item) {
+  const s = item?.system || {};
+  const nm = String(item?.name || "");
+  if (RE_AMMO_PACK.test(nm)) return "5x3";
+  if (RE_PACK_4X3.test(nm)) return "4x3";
+  if ((item?.type === "tool" && s.toolCategory === "kits") || RE_KIT_3X1.test(nm)) return "3x1";
+  return "1x1";
+}
+
 // «Отпечаток» предмета "WxH". У снаряжения/инструментов — своё поле itemSize;
 // иначе выводим по каноничной таблице размеров DoomBC.
 export function itemSizeStr(item) {
@@ -150,7 +211,9 @@ export function itemSizeStr(item) {
     case "weapon":     return inferWeaponSize(item);
     case "ammo":       return inferAmmoSize(item);
     case "forcefield": return "3x3";
-    default:           return "1x1"; // gear/tool/drug без явного размера
+    case "gear":
+    case "tool":       return inferGearOrToolSize(item);
+    default:           return "1x1"; // drug без явного размера
   }
 }
 
@@ -190,6 +253,12 @@ export function itemFitsSlot(item, slot) {
     // Good.Q / Best.Q Ремень: магнитный замок 2×1, одноручное рукопашное или длинный меч.
     return info.kind === "melee" && (!info.isTwoHanded || info.isLongsword) && (!info.isShield || info.isBuckler);
   }
+  if (accept === "forearmShield") {
+    if (fits(itemSizeStr(item), slot.size || "1x1")) return true;
+    if (item.type === "weapon") return classifyWeaponForRig(item).isShield;
+    if (item.type === "gear" && RE_SHIELD_WEAPON.test(String(item.name || ""))) return true;
+    return false;
+  }
   return fits(itemSizeStr(item), slot.size);
 }
 
@@ -225,8 +294,10 @@ function cloneSlotList(arr = [], fallbackComfort = "") {
 
 /** Определяет каноничный тип разгрузки DoomBC по имени предмета. */
 export function detectRigKind(rigItem) {
+  if (isPowerArmorForRig(rigItem)) return "powerArmor";
   const name = String(rigItem?.name || "");
   if (!name) return "custom";
+  if (RE_AMMO_PACK.test(name)) return "ammoPack";
   if (/frostfather|пояс\s+морозного\s+отца/i.test(name)) return "frostfatherBelt";
   if (/missile\s*rack|ракетн[а-яё]*\s+ранец/i.test(name)) return "missileRack";
   if (/back\s*sheath|заплечн[а-яё]*\s+ножн/i.test(name)) return "backSheath";
@@ -287,11 +358,56 @@ export function resolveRigProfile(rigItem, actor = null) {
   let qualityIgnored = false;
   let qualitySummary = "";
   const qualityBadges = [];
+  let isPowerArmorRig = false;
+  let paBeltConfig = null;
 
   const isLegion = actor?.system?.race === "astartes"
     || /легион|legion|астартес|astartes/i.test(String(rigItem?.name || ""));
 
   switch (kind) {
+    case "powerArmor": {
+      isPowerArmorRig = true;
+      qualityIgnored = true;
+      comfort = "normal";
+      paBeltConfig = readPaBeltConfig(rigItem, actor);
+      const beltSlots = [];
+      if (paBeltConfig.left === "holster") {
+        beltSlots.push({ size: "2x1", count: 1, comfort: "normal", idPrefix: "flh", note: "пояс спереди · лево (кобура)", zone: "belt", paBeltSide: "left" });
+      } else {
+        beltSlots.push({ size: "1x1", count: 2, comfort: "normal", idPrefix: "fl", note: "пояс спереди · лево (карман)", zone: "belt", paBeltSide: "left" });
+      }
+      beltSlots.push({ size: "1x1", count: 4, comfort: "normal", idPrefix: "fc", note: "пояс спереди · карман", zone: "belt" });
+      if (paBeltConfig.right === "holster") {
+        beltSlots.push({ size: "2x1", count: 1, comfort: "normal", idPrefix: "frh", note: "пояс спереди · право (кобура)", zone: "belt", paBeltSide: "right" });
+      } else {
+        beltSlots.push({ size: "1x1", count: 2, comfort: "normal", idPrefix: "fr", note: "пояс спереди · право (карман)", zone: "belt", paBeltSide: "right" });
+      }
+      slots = beltSlots;
+      magLocks = POWER_ARMOR_MAG_LOCKS.map(e => ({ ...e, idPrefix: e.idSuffix }));
+      const pocketsCount = (paBeltConfig.left === "pockets" ? 2 : 0) + 4 + (paBeltConfig.right === "pockets" ? 2 : 0);
+      const holstersCount = (paBeltConfig.left === "holster" ? 1 : 0) + (paBeltConfig.right === "holster" ? 1 : 0);
+      const beltLabel = holstersCount > 0
+        ? `Пояс: ${pocketsCount} карм. + ${holstersCount} коб. 2×1`
+        : "Пояс: 8 карманов 1×1";
+      qualitySummary = "Встроенная разгрузка силовой брони: 12 магнитных замков (предплечья держат щит 3×3) + пояс спереди (крайние пары карманов заменяются на кобуры 2×1).";
+      qualityBadges.push(
+        { label: "12 маг. замков", tone: "mag" },
+        { label: beltLabel, tone: "ok" },
+        { label: "Предплечья: 1×1 или щит", tone: "info" }
+      );
+      break;
+    }
+
+    case "ammoPack": {
+      comfort = "normal";
+      slots = baseSlots;
+      magLocks = baseMagLocks.length
+        ? baseMagLocks
+        : [{ size: "5x2", count: 1, comfort: "normal", note: "собственный маг. замок ранца (тяж. оружие)" }];
+      qualityBadges.push({ label: "Собств. маг. замок 5×2", tone: "mag" });
+      break;
+    }
+
     case "backpack": {
       container = true;
       comfort = "normal";
@@ -668,22 +784,30 @@ export function resolveRigProfile(rigItem, actor = null) {
     stealthMod,
     qualityIgnored,
     qualitySummary,
-    qualityBadges
+    qualityBadges,
+    isPowerArmorRig,
+    paBeltConfig
   };
 }
 
 // Разворачивает конфиг разгрузки (с учётом Качества) в плоский список слотов с уникальными id.
 export function expandSlots(rigItem, actor = null) {
   const prof = resolveRigProfile(rigItem, actor);
+  const rigKey = prof.isPowerArmorRig ? `pa:${rigItem.id}` : rigItem.id;
   const out = [];
   (prof.slots || []).forEach((e, ei) => {
     const slComfort = e.comfort || prof.comfort;
     for (let c = 0; c < (e.count || 1); c++) {
+      const id = e.idPrefix
+        ? `${rigKey}:s:${e.idPrefix}:${c}`
+        : (e.idSuffix ? `${rigKey}:s:${e.idSuffix}` : `${rigKey}:s:${ei}:${c}`);
       out.push({
-        id: e.idSuffix ? `${rigItem.id}:s:${e.idSuffix}` : `${rigItem.id}:s:${ei}:${c}`,
+        id,
         size: e.size,
         note: e.note || "",
         accept: e.accept || "",
+        zone: e.zone || "slot",
+        paBeltSide: e.paBeltSide || "",
         beltMountIndex: Number.isInteger(e.beltMountIndex) ? e.beltMountIndex : null,
         beltMountMode: e.beltMountMode || "",
         isMag: false,
@@ -695,11 +819,16 @@ export function expandSlots(rigItem, actor = null) {
   (prof.magLocks || []).forEach((e, ei) => {
     const slComfort = e.comfort || prof.comfort;
     for (let c = 0; c < (e.count || 1); c++) {
+      const id = e.idPrefix
+        ? `${rigKey}:m:${e.idPrefix}:${c}`
+        : (e.idSuffix ? `${rigKey}:m:${e.idSuffix}` : `${rigKey}:m:${ei}:${c}`);
       out.push({
-        id: e.idSuffix ? `${rigItem.id}:m:${e.idSuffix}` : `${rigItem.id}:m:${ei}:${c}`,
+        id,
         size: e.size,
         note: e.note || "",
         accept: e.accept || "",
+        zone: e.zone || "mag",
+        paBeltSide: "",
         beltMountIndex: null,
         beltMountMode: "",
         isMag: true,
@@ -752,7 +881,8 @@ export function computeRigEncumbranceAndMove(actor, items = [], stow = null) {
     const rawQty = (rig.system?.quantity === undefined || rig.system?.quantity === null || rig.system?.quantity === "") ? 1 : Number(rig.system.quantity);
     if (Number.isFinite(rawQty) && rawQty <= 0) continue;
     // Если сама разгрузка спрятана внутри другой разгрузки — не применяем её активные эффекты ношения.
-    if (stowMap[rig.id]) continue;
+    // Исключение: внешнее крепление на магнитном замке ранца силовой брони (pa:*).
+    if (stowMap[rig.id] && !String(stowMap[rig.id]).startsWith("pa:")) continue;
 
     const prof = resolveRigProfile(rig, actor);
 

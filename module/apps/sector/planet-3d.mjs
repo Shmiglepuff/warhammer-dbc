@@ -5,6 +5,7 @@
 
 import { GlbMeshRenderer, buildAxialModelMatrix } from "./glb-mesh-gl.mjs";
 import { FULLSCREEN_VS, PLANET_FS } from "./webgl/planet-3d-shaders.mjs";
+import { createNoise3DTexture } from "./webgl/noise-textures-gl.mjs";
 import { PLANET_PRESETS, PLANET_VARIANT_BANKS, resolvePlanet3DSpec } from "./webgl/planet-presets.mjs";
 import { resolveShatteredShardsGlbUrl } from "../../constants/star-system-extended.mjs";
 
@@ -32,7 +33,8 @@ const SHARED_PLANET_GL = {
   glb: null,
   prog: null,
   u: null,
-  vao: null
+  vao: null,
+  noise3DTex: null
 };
 
 function buildPerspectiveViewProj(aspect, eyeZ = 3.15, fovRad = 0.66, near = 0.1, far = 20.0, out = null) {
@@ -72,7 +74,8 @@ function getSharedPlanetGL() {
       return null;
     }
     const vao = gl.createVertexArray();
-    const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPlanetoid", "uWriteDepth", "uCenterDepth", "uColA", "uColB", "uAtmoCol", "uSizeScale"];
+    const noise3DTex = createNoise3DTexture(gl);
+    const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPlanetoid", "uWriteDepth", "uCenterDepth", "uColA", "uColB", "uAtmoCol", "uSizeScale", "uNoise3D"];
     const u = Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
     off.addEventListener("webglcontextlost", ev => {
       ev.preventDefault();
@@ -83,6 +86,7 @@ function getSharedPlanetGL() {
       SHARED_PLANET_GL.prog = null;
       SHARED_PLANET_GL.u = null;
       SHARED_PLANET_GL.vao = null;
+      SHARED_PLANET_GL.noise3DTex = null;
     });
     off.addEventListener("webglcontextrestored", () => {
       SHARED_PLANET_GL.failed = false;
@@ -108,6 +112,7 @@ function getSharedPlanetGL() {
     SHARED_PLANET_GL.prog = prog;
     SHARED_PLANET_GL.u = u;
     SHARED_PLANET_GL.vao = vao;
+    SHARED_PLANET_GL.noise3DTex = noise3DTex;
     SHARED_PLANET_GL.ready = true;
     return SHARED_PLANET_GL;
   } catch (err) {
@@ -276,6 +281,11 @@ export class DossierPlanet3D {
     }
     gl.viewport(0, 0, cssW, cssH);
     gl.useProgram(prog);
+    if (shared.noise3DTex && u.uNoise3D !== null && u.uNoise3D !== undefined) {
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_3D, shared.noise3DTex);
+      gl.uniform1i(u.uNoise3D, 3);
+    }
     gl.bindVertexArray(vao);
     gl.uniform2f(u.uRes, cssW, cssH);
     gl.uniform1f(u.uTime, this.time);
@@ -358,7 +368,7 @@ export class DossierPlanet3D {
       if (inSectorDrawer && (!inSectorDrawer.classList.contains("open") || inSectorDrawer.querySelector(".sx-body")?.dataset?.tab !== "map")) return;
       // Пауза при свёрнутом досье (display: none → offsetParent === null)
       if (this.canvas.offsetParent === null) return;
-      if (inSectorDrawer?.classList?.contains("is-holo-paused")) {
+      if (inSectorDrawer?.classList?.contains("is-holo-paused") || _globesNavPaused) {
         if (now - this.lastDrawAt >= 250) {
           this.lastDrawAt = now;
           this.lastNow = now;
@@ -397,6 +407,12 @@ export class DossierPlanet3D {
 const _activeGlobes = new WeakMap();
 const _liveGlobes = new Set();
 let _planetVisWired = false;
+let _globesNavPaused = false;
+
+/** Временно ставит фоновую отрисовку 3D-глобусов в досье на паузу при зуме/перелёте основной карты (0 конкуренции за GPU). */
+export function setGlobesNavPaused(paused) {
+  _globesNavPaused = Boolean(paused);
+}
 function _ensurePlanetVisHook() {
   if (_planetVisWired || typeof document === "undefined") return;
   _planetVisWired = true;

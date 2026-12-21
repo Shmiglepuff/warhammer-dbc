@@ -1,6 +1,7 @@
 // module/apps/sector/webway/controller/controller-actions-view.mjs
 // Операции Уровня 1 Паутины: редактирование полей Досье, создание коридоров, камера, инструменты и Undo/Redo.
 
+import { D, CB, setPlayerViewMode } from "../../state-storage.mjs";
 import { MAX_PITCH } from "../../map-cam3d.mjs";
 import {
   WEBWAY_NODE_KINDS, CORRIDOR_WIDTHS, WEBWAY_STABILITY, WEBWAY_OWNERS, WEBWAY_ZONE_KINDS,
@@ -8,7 +9,8 @@ import {
 } from "../webway-catalog.mjs";
 import {
   makeWebwayId, canConnectNexusLink, findWebwayPath, duplicateWebwayNode,
-  relaxWebwayLayout, distributeWebwayInSphere, isVaultOfThousandPaths, VAULT_OF_THOUSAND_PATHS_NAME
+  relaxWebwayLayout, distributeWebwayInSphere, isVaultOfThousandPaths, VAULT_OF_THOUSAND_PATHS_NAME,
+  projectWebwayView
 } from "../webway-model.mjs";
 import { nodeWorldY, zoneWorldY } from "../webway-meshes-gl.mjs";
 import { fitWebwayCamera } from "../webway-canvas.mjs";
@@ -483,17 +485,29 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
       ST.corridorNexus = Boolean(el.checked);
       CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
       return true;
-    case "toggle-as-player":
+    case "toggle-as-player": {
       if (!isGM) return true;
-      ST.asPlayer = !ST.asPlayer;
+      const nextOn = setPlayerViewMode(!D.asPlayer);
+      ST.asPlayer = nextOn;
       ST.corridorFrom = null;
+      ST.dioramaLinkFrom = "";
+      if (nextOn) {
+        const pv = projectWebwayView(W, { isGM, asPlayer: true });
+        if (ST.sel?.kind === "node" && !pv.nodes.some(n => n.id === ST.sel.id)) ST.sel = null;
+        else if (ST.sel?.kind === "edge" && !pv.edges.some(e => e.id === ST.sel.id)) ST.sel = null;
+        else if (ST.sel?.kind === "zone" && !pv.zones.some(z => z.id === ST.sel.id)) ST.sel = null;
+        if (ST.dioramaSelId && ST.dioramaData?.nodes?.find(n => n.id === ST.dioramaSelId)?.gmOnly) {
+          ST.dioramaSelId = "";
+        }
+      }
       if (ST.pathFrom && ST.pathTo) {
         ST.pathResult = findWebwayPath(W, ST.pathFrom, ST.pathTo, {
           minWidth: ST.pathWidth, isGM, asPlayer: ST.asPlayer
         });
       }
-      CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
+      CB.refresh();
       return true;
+    }
     case "toggle-enabled":
       if (!isGM) return true;
       W.enabled = W.enabled === false;

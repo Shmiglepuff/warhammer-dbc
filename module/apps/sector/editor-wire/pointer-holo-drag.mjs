@@ -3,7 +3,7 @@
 
 import { esc } from "../../../helpers/html.mjs";
 import { moveShipFree } from "../../sector-fleet.mjs";
-import { ZONE_KINDS, D, RT, CB, editing, atlas, atlasRaw, saveAtlas, findShape } from "../state-storage.mjs";
+import { ZONE_KINDS, D, RT, CB, editing, atlas, atlasRaw, saveAtlas, findShape, isGmView } from "../state-storage.mjs";
 import { assignRegions, fleetRequest } from "../systems-ctx.mjs";
 import { cancelViewAnim } from "../map-render.mjs";
 import {
@@ -42,7 +42,7 @@ export function startHoloPointerDown(el, stage, ev, st) {
     mode = "holo-orbit";
   } else {
     const canDragShip = hit?.k === "ship" && (!editing() || D.tool === "select")
-      && (game.user.isGM || !!RT.ctx?.fleetById?.[hit.id]?.canMove);
+      && (isGmView() || !!RT.ctx?.fleetById?.[hit.id]?.canMove);
     if (canDragShip) mode = "holo-ship";
     else if (editing() && D.tool === "select" && hit?.k === "label-curve" && canDragAtlasLabel(rawA, D.sel, hit.targetKind, hit.id)) mode = "holo-label-curve";
     else if (editing() && D.tool === "select" && hit?.k === "label-rot" && canDragAtlasLabel(rawA, D.sel, hit.targetKind, hit.id)) mode = "holo-label-rot";

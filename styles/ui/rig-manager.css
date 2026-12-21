@@ -122,6 +122,81 @@
   font-size: calc(12px + var(--wfz, 0px));
   padding: 0;
 }
+.wr-badge.pa {
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 20%, var(--cs-bg-0, #080b0e));
+  border-color: color-mix(in srgb, var(--cs-acc, #5bf0a8) 65%, transparent);
+  color: color-mix(in srgb, var(--cs-acc, #5bf0a8) 85%, #ffffff);
+}
+.wr-info-hint {
+  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 45%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 10%, var(--cs-bg-0, #060908));
+  color: var(--cs-ink-hi, #f6edd6);
+  padding: 7px 10px;
+  font-size: calc(11.5px + var(--wfz, 0px));
+}
+.wr-pa-section {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wr-pa-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--wr-line) 75%, transparent);
+}
+.wr-pa-sec-title {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+.wr-pa-sec-sub {
+  font-size: calc(10.5px + var(--wfz, 0px));
+  font-style: italic;
+  color: var(--cs-muted, #92a99c);
+}
+.wr-pa-belt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.wr-pa-belt-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--cs-muted, #92a99c);
+}
+.wr-slot.wr-cmf-awkward {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wh-warn, #f2b84b) 45%, transparent);
+}
+.wr-slot.wr-cmf-awkward.filled {
+  box-shadow: inset 2px 0 0 var(--wh-warn, #f2b84b);
+}
+.wr-slot.wr-cmf-veryAwkward {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wh-fail, #ff6b6b) 50%, transparent);
+}
+.wr-slot.wr-cmf-veryAwkward.filled {
+  box-shadow: inset 2px 0 0 var(--wh-fail, #ff6b6b);
+}
+.wr-slot.wr-slot-belt {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wh-ok, #5ee39a) 32%, transparent);
+}
+.wr-slot.wr-slot-belt.filled {
+  box-shadow: inset 2px 0 0 var(--wh-ok, #5ee39a);
+}
+.wr-cmf-tag-veryAwkward {
+  color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 88%, #ffffff) !important;
+}
 .wr-hint {
   font-size: calc(11px + var(--wfz, 0px));
   font-style: italic;

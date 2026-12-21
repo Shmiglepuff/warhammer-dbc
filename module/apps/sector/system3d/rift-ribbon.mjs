@@ -4,6 +4,7 @@
 // глубоким параллакс-окном в Имматериум, выжженной зубчатой кромкой и поперечными разрядами варп-молний!
 
 import { sampleRiftSpline } from "../../../constants/star-system-extended.mjs";
+import { clipPathBegin, clipPathWorld, clipPathEnd } from "../overlay2d/clip-2d.mjs";
 
 function _rng(seed) {
   let s = (Number(seed) >>> 0) || 17;
@@ -196,6 +197,7 @@ uniform vec3 uAbyssCol;
 uniform vec3 uEdgeCol;
 uniform vec3 uCoreCol;
 uniform vec3 uBoltCol;
+uniform sampler2D uNoise2D;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(234.34, 435.345));
@@ -207,11 +209,7 @@ float noise2(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
+  return texture(uNoise2D, (i + u + 0.5) * (1.0 / 256.0)).r;
 }
 
 float fbm2(vec2 p) {
@@ -394,19 +392,21 @@ export function drawRiftDraftOverlay(ctx, cam, draftPts, { brushWidth = 56, isRe
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.beginPath();
-  ctx.moveTo(scrPts[0][0], scrPts[0][1]);
-  for (let i = 1; i < scrPts.length; i++) ctx.lineTo(scrPts[i][0], scrPts[i][1]);
-  ctx.strokeStyle = "rgba(218, 34, 124, 0.28)";
-  ctx.lineWidth = Math.max(12, avgW * 1.45);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(18, 4, 34, 0.72)";
-  ctx.lineWidth = Math.max(5, avgW * 0.56);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(255, 168, 224, 0.96)";
-  ctx.lineWidth = 2.0;
-  ctx.setLineDash([8, 4]);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  clipPathBegin(ctx, cam);
+  for (let i = 0; i < draftPts.length; i++) clipPathWorld(draftPts[i][0], 1, draftPts[i][1]);
+  if (clipPathEnd()) {
+    ctx.strokeStyle = "rgba(218, 34, 124, 0.28)";
+    ctx.lineWidth = Math.max(12, avgW * 1.45);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(18, 4, 34, 0.72)";
+    ctx.lineWidth = Math.max(5, avgW * 0.56);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 168, 224, 0.96)";
+    ctx.lineWidth = 2.0;
+    ctx.setLineDash([8, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   const last = scrPts[scrPts.length - 1];
   const tag = `${isRedraw ? "ПЕРЕРИСОВКА" : "ВАРП-РАЗЛОМ"} · ШИРИНА ${bw}`;
   ctx.font = `600 9.5px ${fontMono}`;
@@ -431,23 +431,21 @@ export function drawDrawnRiftOverlay(ctx, cam, it, { selB, hovB, hasGl, scaleAtM
   if (selB || hovB || !hasGl) {
     ctx.save();
     ctx.beginPath();
-    let pen = false;
-    for (let k = 0; k < spPts.length; k++) {
-      const rp = cam.projectWorld(spPts[k].x, 1, spPts[k].z, tmpPt);
-      if (rp.depth <= 10) { pen = false; continue; }
-      if (!pen) { ctx.moveTo(rp.x, rp.y); pen = true; } else ctx.lineTo(rp.x, rp.y);
-    }
-    if (!hasGl) {
-      ctx.strokeStyle = hexToRgba(it.riftPalette?.hex || "#e8388a", 0.52);
-      ctx.lineWidth = Math.max(6, (it.riftWidth || 56) * scaleAtMid * 0.55);
-      ctx.lineCap = "round";
-      ctx.stroke();
-    }
-    if (selB || hovB) {
-      ctx.strokeStyle = selB ? "#fff4d2" : hexToRgba(it.riftPalette?.hex || "#f258a8", 0.90);
-      ctx.lineWidth = selB ? 1.85 : 1.3;
-      ctx.setLineDash([6, 5]);
-      ctx.stroke();
+    clipPathBegin(ctx, cam);
+    for (let k = 0; k < spPts.length; k++) clipPathWorld(spPts[k].x, 1, spPts[k].z);
+    if (clipPathEnd()) {
+      if (!hasGl) {
+        ctx.strokeStyle = hexToRgba(it.riftPalette?.hex || "#e8388a", 0.52);
+        ctx.lineWidth = Math.max(6, (it.riftWidth || 56) * scaleAtMid * 0.55);
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+      if (selB || hovB) {
+        ctx.strokeStyle = selB ? "#fff4d2" : hexToRgba(it.riftPalette?.hex || "#f258a8", 0.90);
+        ctx.lineWidth = selB ? 1.85 : 1.3;
+        ctx.setLineDash([6, 5]);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }

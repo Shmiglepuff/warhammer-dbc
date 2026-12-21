@@ -9,6 +9,7 @@
 import { atlasSize } from "./atlas-geometry.mjs";
 import { resolveActiveEra, resolveEraNodeState } from "./holo-visual.mjs";
 import { GlbMeshRenderer } from "./glb-mesh-gl.mjs";
+import { createNoise3DTexture } from "./webgl/noise-textures-gl.mjs";
 import {
   SECTOR_ORRERY_HIDE_DIST,
   SECTOR_ORRERY_FULL_DIST,
@@ -76,6 +77,7 @@ uniform vec3 uColA;
 uniform vec3 uColB;
 uniform vec3 uAtmoCol;
 uniform vec3 uLightDir;
+uniform highp sampler3D uNoise3D;
 
 float hash31(vec3 p) {
   p = fract(p * 0.1031);
@@ -87,11 +89,7 @@ float noise3(vec3 p) {
   vec3 i = floor(p);
   vec3 f = fract(p);
   vec3 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(hash31(i), hash31(i + vec3(1,0,0)), u.x), mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), u.x), u.y),
-    mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), u.x), mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), u.x), u.y),
-    u.z
-  );
+  return texture(uNoise3D, (i + u + 0.5) * (1.0 / 32.0)).r;
 }
 
 float fbm3(vec3 p) {
@@ -525,8 +523,9 @@ export class SectorBodiesGL {
     this.prog = link(gl, BODY_VS, BODY_FS, [
       "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
       "uTime", "uKind", "uVariant", "uStarStyle", "uHasRing", "uShattered", "uSeed", "uAlpha", "uHighlight",
-      "uColA", "uColB", "uAtmoCol", "uLightDir"
+      "uColA", "uColB", "uAtmoCol", "uLightDir", "uNoise3D"
     ]);
+    this.noise3DTex = createNoise3DTexture(gl);
     this.vao = gl.createVertexArray();
     this.vbo = gl.createBuffer();
     gl.bindVertexArray(this.vao);
@@ -540,6 +539,8 @@ export class SectorBodiesGL {
     gl.bindVertexArray(null);
 
     this._specCache = new Map();
+    this._itemsMetaCache = new WeakMap();
+    this._drawList = [];
     this.glb = new GlbMeshRenderer(gl);
     this.glb.maxTexSize = 1024;
     if (typeof opts?.onAssetReady === "function") this.glb.onAssetReady = opts.onAssetReady;
@@ -548,12 +549,26 @@ export class SectorBodiesGL {
 
   _getSpec(s, lost, mode = "planet") {
     const itemsList = s.actor?.items?.contents;
-    const starCnt = Array.isArray(itemsList)
-      ? itemsList.filter(i => i?.type === "celestialBody" && i.system?.bodyType === "star").length
-      : "";
-    const riftCnt = Array.isArray(itemsList)
-      ? itemsList.filter(i => i?.type === "celestialBody" && i.system?.bodyType === "warpRift").length
-      : "";
+    let starCnt = "";
+    let riftCnt = "";
+    if (Array.isArray(itemsList)) {
+      let meta = this._itemsMetaCache.get(itemsList);
+      if (!meta || meta.len !== itemsList.length) {
+        let sc = 0, rc = 0;
+        for (let i = 0; i < itemsList.length; i++) {
+          const it = itemsList[i];
+          if (it?.type === "celestialBody") {
+            const bt = it.system?.bodyType;
+            if (bt === "star") sc++;
+            else if (bt === "warpRift") rc++;
+          }
+        }
+        meta = { len: itemsList.length, sc, rc };
+        this._itemsMetaCache.set(itemsList, meta);
+      }
+      starCnt = meta.sc;
+      riftCnt = meta.rc;
+    }
     const cfg = s.actor?.system?.starConfig || s.starConfig || "";
     const key = `${mode}:${s.id}:${s.role || ""}:${cfg}:${starCnt}:${riftCnt}:${s.starClass || ""}:${s.starColorPreset || ""}:${s.starCustomColor || ""}:${s.starSize || 0}:${lost ? 1 : 0}:${itemsList?.length ?? ""}`;
     let spec = this._specCache.get(key);
@@ -577,7 +592,8 @@ export class SectorBodiesGL {
     const isGM = !!opts.isGM;
 
     // Сортируем системы по глубине от камеры (дальние сначала, ближние поверх)
-    const drawList = [];
+    const drawList = this._drawList;
+    drawList.length = 0;
     for (const s of items) {
       if (!Array.isArray(s.pos)) continue;
       const eraSt = resolveEraNodeState(activeEra, s);
@@ -593,7 +609,7 @@ export class SectorBodiesGL {
       const pxR = sectorBodyScreenRadius(s, cam, { isLost, isGalactic }) * (1 + hi * 0.14);
       const worldR = pxR / pr.scale;
       const alpha = (!s.discovered && isGM && s.nodeKind !== "world") ? 0.68 : 1.0;
-      drawList.push({ s, wx, wy, wz, depth: pr.depth, worldR, isLost, hi, alpha });
+      drawList.push({ s, wx, wy, wz, depth: pr.depth, scale: pr.scale, worldR, isLost, hi, alpha });
     }
     if (!drawList.length) return;
     drawList.sort((a, b) => b.depth - a.depth);
@@ -612,6 +628,11 @@ export class SectorBodiesGL {
       gl.uniform3fv(p.u.uCamRight, cam.right);
       gl.uniform3fv(p.u.uCamUp, cam.up);
       gl.uniform1f(p.u.uTime, timeSec);
+      if (this.noise3DTex && p.u.uNoise3D !== undefined && p.u.uNoise3D !== null) {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_3D, this.noise3DTex);
+        gl.uniform1i(p.u.uNoise3D, 2);
+      }
       bodyProgBound = true;
     };
 
@@ -655,7 +676,8 @@ export class SectorBodiesGL {
       const isKey = !!(d.s.key || d.s.capital);
       const isBH = d.s.starClass === "blackHole" || d.s.starClass === "whiteHole" || d.s.starClass === "redHole";
       const minStarR = (Number(d.s.starSize) > 0 && Number(d.s.starSize) <= 3) ? 7.5 : 11.0;
-      const starBaseR = Math.max(minStarR, Math.min(maxStarR, d.worldR * (isBH ? 1.32 : isKey ? 0.68 : 0.58))) * 1.20;
+      const maxScreenWorldR = (isBH ? 92 : 76) / Math.max(1e-4, d.scale);
+      const starBaseR = Math.min(maxScreenWorldR, Math.max(minStarR, Math.min(maxStarR, d.worldR * (isBH ? 1.32 : isKey ? 0.68 : 0.58))) * 1.20);
       const sCls = d.s.starClass || "";
       const starStyle = (sCls === "pulsar" || sCls === "neutronStar" || sCls === "magnetar") ? 2 : (isKey || ["blueGiant", "redGiant", "supergiant", "whiteStar", "prismaticStar", "wolfRayet"].includes(sCls)) ? 1 : 0;
       const starSpec = this._getSpec(d.s, d.isLost, "star");
@@ -669,9 +691,11 @@ export class SectorBodiesGL {
     const gl = this.gl;
     if (!gl) return;
     if (this.prog) gl.deleteProgram(this.prog.prog);
+    if (this.noise3DTex) gl.deleteTexture(this.noise3DTex);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.vbo) gl.deleteBuffer(this.vbo);
     this.prog = null;
+    this.noise3DTex = null;
     this.vao = null;
     this.vbo = null;
     this.gl = null;

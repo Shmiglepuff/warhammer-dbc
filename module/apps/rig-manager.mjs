@@ -10,6 +10,7 @@
 import {
   STOWABLE_TYPES, itemSizeStr, itemFitsSlot, expandSlots, resolveRigProfile,
   BELT_MOUNT_MODES, normalizeBeltMounts,
+  isPowerArmorForRig, PA_BELT_SIDE_MODES, normalizePaBeltConfig,
   RIG_COMFORT_HINT, RIG_COMFORT_LABEL, computeRigEncumbranceAndMove
 } from "../constants/rig.mjs";
 import { ITEM_QUALITY, qualityListFor, normQuality } from "../constants/quality.mjs";
@@ -26,6 +27,7 @@ const _canEditActor = (actor) => !!(actor && (game.user?.isGM || actor.isOwner))
 function _rigIdOfLoc(loc) {
   if (typeof loc !== "string" || !loc) return "";
   if (loc.startsWith("bp:")) return loc.slice(3);
+  if (loc.startsWith("pa:")) return loc.split(":")[1] || "";
   return loc.split(":")[0] || "";
 }
 
@@ -155,6 +157,31 @@ export class RigManager extends WhAppBase {
     if (Object.keys(clearUpd).length) await actor.update(clearUpd);
     if (this.rendered) this.render(false);
   }
+  async _setPaBeltSide(armorId, side, mode) {
+    const actor = this.actor;
+    if (!_canEditActor(actor) || !armorId) return;
+    if (side !== "left" && side !== "right") return;
+    if (!PA_BELT_SIDE_MODES[mode]) return;
+    const armor = actor.items?.get(armorId);
+    if (!armor || !isPowerArmorForRig(armor)) return;
+    const allCfg = actor.getFlag(NS, "paBeltConfig") || {};
+    const cur = normalizePaBeltConfig(allCfg[armorId]);
+    if (cur[side] === mode) return;
+    const replacedLocs = side === "left"
+      ? (mode === "holster"
+        ? new Set([`pa:${armorId}:s:fl:0`, `pa:${armorId}:s:fl:1`])
+        : new Set([`pa:${armorId}:s:flh:0`]))
+      : (mode === "holster"
+        ? new Set([`pa:${armorId}:s:fr:0`, `pa:${armorId}:s:fr:1`])
+        : new Set([`pa:${armorId}:s:frh:0`]));
+    const upd = { [`flags.${NS}.paBeltConfig.${armorId}.${side}`]: mode };
+    const stow = actor.getFlag(NS, FLAG) || {};
+    for (const [iid, loc] of Object.entries(stow)) {
+      if (replacedLocs.has(loc)) upd[`flags.${NS}.${FLAG}.-=${iid}`] = null;
+    }
+    await actor.update(upd);
+    if (this.rendered) this.render(false);
+  }
 
   getData() {
     const actor = this.actor;
@@ -164,7 +191,11 @@ export class RigManager extends WhAppBase {
     const editable = _canEditActor(actor);
 
     const stowable = items.filter(i => STOWABLE_TYPES.includes(i.type));
-    const rigs = items.filter(i => i.type === "gear" && i.system?.isRig);
+    const powerArmors = items.filter(i => i.type === "armor" && i.system?.equipped && isPowerArmorForRig(i));
+    const hasUnequippedPowerArmor = !powerArmors.length
+      && items.some(i => i.type === "armor" && !i.system?.equipped && isPowerArmorForRig(i));
+    const gearRigs = items.filter(i => i.type === "gear" && i.system?.isRig);
+    const rigs = [...powerArmors, ...gearRigs];
 
     // Первый проход: собираем все валидные слоты/контейнеры (с учётом Качества!)
     // и реально занятые предметы, чтобы исчезнувшие при понижении качества слоты
@@ -252,8 +283,9 @@ export class RigManager extends WhAppBase {
           .map(i => ({ id: i.id, name: i.name, size: itemSizeStr(i) }));
       }
 
+      const isPowerArmorRig = Boolean(prof.isPowerArmorRig);
       const inSlots = [];
-      const mixedComfort = expanded.some(s => s.comfort !== prof.comfort);
+      const mixedComfort = isPowerArmorRig || expanded.some(s => s.comfort !== prof.comfort);
       const beltMountOpts = Object.values(BELT_MOUNT_MODES);
       const slots = expanded.map(sl => {
         const occ = slotOccupant.get(sl.id) || null;
@@ -278,9 +310,13 @@ export class RigManager extends WhAppBase {
             ? "Петля"
             : sl.accept === "beltMag"
               ? "2×1 / меч"
-              : sl.size;
+              : sl.accept === "forearmShield"
+                ? "1×1 / щит"
+                : sl.size;
         return {
           id: sl.id, size: sl.size, displaySize, note: sl.note, isMag: sl.isMag,
+          comfort: sl.comfort || "normal",
+          zone: sl.zone || (sl.isMag ? "mag" : "slot"),
           beltMount,
           beltMountMode: sl.beltMountMode || "",
           slotComfortTag,
@@ -288,6 +324,14 @@ export class RigManager extends WhAppBase {
           opts
         };
       });
+
+      const magSlots = isPowerArmorRig ? slots.filter(s => s.isMag) : [];
+      const beltSlots = isPowerArmorRig ? slots.filter(s => !s.isMag) : [];
+      const paBeltSides = isPowerArmorRig ? {
+        armorId: rig.id,
+        leftOptions: Object.values(PA_BELT_SIDE_MODES).map(m => ({ ...m, selected: m.key === prof.paBeltConfig?.left })),
+        rightOptions: Object.values(PA_BELT_SIDE_MODES).map(m => ({ ...m, selected: m.key === prof.paBeltConfig?.right }))
+      } : null;
 
       const slotsWeight = wsum(inSlots);
       const totalWeight = Math.round((bpWeight + slotsWeight) * 100) / 100;
@@ -298,6 +342,7 @@ export class RigManager extends WhAppBase {
       return {
         id: rig.id,
         name: rig.name,
+        isPowerArmorRig,
         qualityKey: qKey,
         qualityAbbr: qInfo.abbr,
         qualityLabel: qInfo.label,
@@ -305,6 +350,7 @@ export class RigManager extends WhAppBase {
         qualitySummary: prof.qualitySummary,
         qualityBadges: prof.qualityBadges,
         variants,
+        paBeltSides,
         container: hasContainer,
         hasSlots,
         backOnly,
@@ -319,6 +365,12 @@ export class RigManager extends WhAppBase {
         bpWeight,
         bpDiscount,
         slots,
+        magSlots,
+        beltSlots,
+        magCount: magSlots.filter(s => s.item).length,
+        magTotal: magSlots.length,
+        beltCount: beltSlots.filter(s => s.item).length,
+        beltTotal: beltSlots.length,
         slotCount: inSlots.length,
         slotTotal: slots.length,
         count: contents.length + inSlots.length,
@@ -343,6 +395,7 @@ export class RigManager extends WhAppBase {
       actorName: actor.name,
       editable,
       hasRigs: rigViews.length > 0,
+      hasUnequippedPowerArmor,
       rigs: rigViews,
       unassigned,
       backConflict: backCount > 1,
@@ -365,6 +418,10 @@ export class RigManager extends WhAppBase {
     // Смена бокового крепления Ремня (кобура / ножны под меч / неудобная петля)
     el.querySelectorAll("[data-belt-mount]").forEach(sel => sel.addEventListener("change", e => {
       this._setBeltMount(sel.dataset.beltRig, sel.dataset.beltMount, e.target.value);
+    }));
+    // Смена крайних пар переднего пояса силовой брони (2 кармана 1×1 ↔ кобура 2×1)
+    el.querySelectorAll("[data-pa-belt-side]").forEach(sel => sel.addEventListener("change", e => {
+      this._setPaBeltSide(sel.dataset.paArmor, sel.dataset.paBeltSide, e.target.value);
     }));
     // Назначить предмет в слот
     el.querySelectorAll("[data-slot-assign]").forEach(sel => sel.addEventListener("change", e => {

@@ -4,15 +4,14 @@
 import { captureScroll } from "../helpers/scroll-keeper.mjs";
 import { esc } from "../helpers/html.mjs";
 import {
-  EL_ID, ZONE_KINDS, ROUTE_KINDS,
-  D, RT, editing, setOpenFlag, registerSectorSettings, registerSectorCallbacks,
-  atlas, atlasRaw, rawEnvelope, inspObjKey, fitViewRect,
-  activeAtlasName, setActiveAtlas, purgeDeletedActor, findAtlasIdForSystem, isProtectorateEnabled, syncFoundryCanvasThrottle
+  EL_ID, ZONE_KINDS, ROUTE_KINDS, D, RT, editing, setOpenFlag, registerSectorSettings, registerSectorCallbacks,
+  atlas, atlasRaw, rawEnvelope, inspObjKey, fitViewRect, activeAtlasName, setActiveAtlas, purgeDeletedActor,
+  findAtlasIdForSystem, isProtectorateEnabled, syncFoundryCanvasThrottle, isRealGM, isActorVisibleInCurrentView
 } from "./sector/state-storage.mjs";
 import { buildCtx, handleSectorFleetSocket } from "./sector/systems-ctx.mjs";
 import {
-  renderHead, renderTools, toolHint, renderCartouche, renderFleetHelm, renderLegend,
-  renderOverlays, renderEraBar, renderRulerBanner, renderMap, renderSystemLayer, renderArchiveIndex,
+  renderHead, renderTools, toolHint, renderCartouche, renderFleetHelm, renderLegend, renderOverlays,
+  renderPlayerViewBanner, renderEraBar, renderRulerBanner, renderMap, renderSystemLayer, renderArchiveIndex,
   scheduleMap, setView, enterSystem, applyCam, pauseHololith, stopSystem3D, hydrateDossierPlanets3D, disposeDossierPlanets3D,
   COMPASS_TICKS_PATH
 } from "./sector/map-render.mjs";
@@ -62,7 +61,7 @@ export function initSectorDrawer() {
             <text class="cmp-lbl is-north" data-dir="N" x="0" y="-52.5" dominant-baseline="central">С</text><text class="cmp-lbl" data-dir="E" x="52.5" y="0" dominant-baseline="central">В</text><text class="cmp-lbl" data-dir="S" x="0" y="52.5" dominant-baseline="central">Ю</text><text class="cmp-lbl" data-dir="W" x="-52.5" y="0" dominant-baseline="central">З</text>
           </svg>
           <div class="sx-scalebar" aria-hidden="true"></div><div class="sx-coords" aria-hidden="true">COORD ---, ---</div>
-          <div class="sx-top-hud"><div class="sx-top-left"><div class="sx-cartouche"></div><div class="sx-erabar"></div></div><div class="sx-overlays"></div></div><div class="sx-ruler-slot"></div><div class="sx-helm-slot"></div><div class="sx-mapctl"><a class="sx-holo-only sx-cam-preset" data-act="holo-view" data-view="cinematic" data-tooltip="Низкий 3D-облёт (Battlefleet)"><i class="fa-solid fa-jet-fighter-up"></i></a><a class="sx-holo-only sx-cam-preset" data-act="holo-view" data-view="overview" data-tooltip="3D Гололит — общий обзор"><i class="fa-solid fa-cube"></i></a><a class="sx-holo-only sx-cam-preset" data-act="holo-view" data-view="top" data-tooltip="Вид строго сверху (2D)"><i class="fa-solid fa-border-all"></i></a><a class="sx-holo-only" data-act="holo-tilt" data-tooltip="Переключить 3D-наклон / плоский вид сверху"><i class="fa-solid fa-layer-group"></i></a><a class="sx-holo-only" data-act="holo-pause" data-tooltip="Пауза / пуск анимации гололита"><i class="fa-solid fa-pause"></i></a><a class="sx-holo-only" data-act="holo-export" data-tooltip="Сохранить снимок карты (PNG)"><i class="fa-solid fa-camera"></i></a><a data-act="map-zoom" data-z="0.78" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a><a data-act="map-zoom" data-z="1.28" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a><a data-act="map-fit" data-tooltip="Показать весь сектор"><i class="fa-solid fa-expand"></i></a></div><div class="sx-legend"></div><div class="sx-hint"></div>
+          <div class="sx-top-hud"><div class="sx-top-left"><div class="sx-cartouche"></div><div class="sx-erabar"></div></div><div class="sx-overlays"></div></div><div class="sx-pview-slot"></div><div class="sx-ruler-slot"></div><div class="sx-helm-slot"></div><div class="sx-mapctl"><a class="sx-holo-only sx-cam-preset" data-act="holo-view" data-view="cinematic" data-tooltip="Низкий 3D-облёт (Battlefleet)"><i class="fa-solid fa-jet-fighter-up"></i></a><a class="sx-holo-only sx-cam-preset" data-act="holo-view" data-view="overview" data-tooltip="3D Гололит — общий обзор"><i class="fa-solid fa-cube"></i></a><a class="sx-holo-only sx-cam-preset" data-act="holo-view" data-view="top" data-tooltip="Вид строго сверху (2D)"><i class="fa-solid fa-border-all"></i></a><a class="sx-holo-only" data-act="holo-tilt" data-tooltip="Переключить 3D-наклон / плоский вид сверху"><i class="fa-solid fa-layer-group"></i></a><a class="sx-holo-only" data-act="holo-pause" data-tooltip="Пауза / пуск анимации гололита"><i class="fa-solid fa-pause"></i></a><a class="sx-holo-only" data-act="holo-export" data-tooltip="Сохранить снимок карты (PNG)"><i class="fa-solid fa-camera"></i></a><a data-act="map-zoom" data-z="0.78" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a><a data-act="map-zoom" data-z="1.28" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a><a data-act="map-fit" data-tooltip="Показать весь сектор"><i class="fa-solid fa-expand"></i></a></div><div class="sx-legend"></div><div class="sx-hint"></div>
         </div>
         <aside class="sx-insp"></aside>
         <div class="sx-prot"></div>
@@ -142,8 +141,9 @@ export function refreshSectorDrawer() {
     el.classList.toggle("open", D.open); document.body?.classList?.toggle("wh-sector-open", Boolean(D.open));
     syncFoundryCanvasThrottle(Boolean(D.open));
     el.classList.toggle("is-edit", editing());
+    el.classList.toggle("is-player-view", isRealGM() && Boolean(D.asPlayer));
     el.querySelector(".sx-handle-name").textContent = activeAtlasName();
-    if (!D.open) { pauseHololith(); stopSystem3D(); stopWebwayTab(); disposeDossierPlanets3D(el); return; }
+    if (!D.open) { pauseHololith(); stopSystem3D(true); stopWebwayTab(); disposeDossierPlanets3D(el); return; }
     if (!isProtectorateEnabled()) {
       if (D.tab === "prot") D.tab = "map";
       if (D.overlay === "protectorate") D.overlay = "normal";
@@ -163,7 +163,11 @@ export function refreshSectorDrawer() {
       archEl.classList.toggle("is-open", !!arHtml && D.archiveOpen !== false);
       archEl.classList.toggle("is-rail", !!arHtml && D.archiveOpen === false);
     }
-    if (D.layer === "system" && !game.actors.get(D.sysId)) { D.layer = "sector"; D.body = null; }
+    const sysDoc = D.layer === "system" ? game.actors.get(D.sysId) : null;
+    if (D.layer === "system" && (!sysDoc || !isActorVisibleInCurrentView(sysDoc))) {
+      if (D.sel?.kind === "system" && D.sel.id === D.sysId) D.sel = null;
+      D.layer = "sector"; D.sysId = null; D.body = null; D.sysZoneId = null; stopSystem3D();
+    }
     el.querySelector(".sx-mapwrap").classList.toggle("in-sys", D.layer === "system" && D.tab === "map");
     el.querySelector(".sx-mapwrap").classList.toggle("coursing", !!D.course);
     if (D.tab === "map") {
@@ -191,6 +195,7 @@ export function refreshSectorDrawer() {
       el.querySelector(".sx-cartouche").innerHTML = renderCartouche(RT.ctx);
       el.querySelector(".sx-erabar").innerHTML = renderEraBar(RT.ctx);
       el.querySelector(".sx-overlays").innerHTML = renderOverlays();
+      const pvSlot = el.querySelector(".sx-pview-slot"); if (pvSlot) pvSlot.innerHTML = renderPlayerViewBanner(RT.ctx);
       el.querySelector(".sx-ruler-slot").innerHTML = D.layer === "sector" ? renderRulerBanner(RT.ctx) : "";
       el.querySelector(".sx-helm-slot").innerHTML = D.layer === "sector" && !editing() ? renderFleetHelm(RT.ctx) : "";
       el.querySelector(".sx-legend").innerHTML = renderLegend();

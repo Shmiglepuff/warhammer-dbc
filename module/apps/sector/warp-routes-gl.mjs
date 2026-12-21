@@ -210,35 +210,44 @@ void main() {
 }
 `;
 
-function compile(gl, type, src) {
-  const sh = gl.createShader(type);
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(sh) || "warp route shader compile error";
-    gl.deleteShader(sh);
-    throw new Error(log);
+function linkBatch(gl, specs) {
+  const pending = specs.map(([vsSrc, fsSrc, uniformNames]) => {
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, vsSrc);
+    gl.compileShader(vs);
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(fs, fsSrc);
+    gl.compileShader(fs);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    return { vs, fs, prog, uniformNames };
+  });
+  const out = [];
+  try {
+    for (const it of pending) {
+      if (!gl.getProgramParameter(it.prog, gl.LINK_STATUS)) {
+        const log = (!gl.getShaderParameter(it.vs, gl.COMPILE_STATUS) && gl.getShaderInfoLog(it.vs))
+          || (!gl.getShaderParameter(it.fs, gl.COMPILE_STATUS) && gl.getShaderInfoLog(it.fs))
+          || gl.getProgramInfoLog(it.prog) || "warp route program link error";
+        throw new Error(log);
+      }
+      gl.deleteShader(it.vs); gl.deleteShader(it.fs);
+      it.vs = null; it.fs = null;
+      const u = {};
+      for (const k of it.uniformNames) u[k] = gl.getUniformLocation(it.prog, k);
+      out.push({ prog: it.prog, u });
+    }
+    return out;
+  } catch (err) {
+    for (const it of pending) {
+      if (it.vs) gl.deleteShader(it.vs);
+      if (it.fs) gl.deleteShader(it.fs);
+      if (it.prog) gl.deleteProgram(it.prog);
+    }
+    throw err;
   }
-  return sh;
-}
-
-function link(gl, vsSrc, fsSrc, uniformNames) {
-  const vs = compile(gl, gl.VERTEX_SHADER, vsSrc);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, fsSrc);
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    const log = gl.getProgramInfoLog(prog) || "warp route program link error";
-    gl.deleteProgram(prog);
-    throw new Error(log);
-  }
-  const u = {};
-  for (const k of uniformNames) u[k] = gl.getUniformLocation(prog, k);
-  return { prog, u };
 }
 
 function makeBuilder() {
@@ -318,11 +327,19 @@ export function warpRouteArchHeight(span, cw = 2000) {
 export class WarpRoutesGL {
   constructor(gl) {
     this.gl = gl;
-    this.stableProg = link(gl, STABLE_VS, STABLE_FS, ["uViewProj", "uTime", "uOpacity", "uWidthScale"]);
-    this.perilousProg = link(gl, PERILOUS_VS, PERILOUS_FS, ["uViewProj", "uTime", "uOpacity", "uWidthScale", "uJitterScale"]);
+    const [stableProg, perilousProg] = linkBatch(gl, [
+      [STABLE_VS, STABLE_FS, ["uViewProj", "uTime", "uOpacity", "uWidthScale"]],
+      [PERILOUS_VS, PERILOUS_FS, ["uViewProj", "uTime", "uOpacity", "uWidthScale", "uJitterScale"]]
+    ]);
+    this.stableProg = stableProg;
+    this.perilousProg = perilousProg;
     this.stableMesh = makeMesh(gl);
     this.perilousMesh = makeMesh(gl);
     this._sig = "";
+    this._fastRoutesRef = null;
+    this._fastNodesRef = null;
+    this._fastHash = 0;
+    this._fastState = "";
     this._cw = 2000;
   }
 
@@ -330,12 +347,36 @@ export class WarpRoutesGL {
   sync(A, nodes, { isGM = false, focusSysId = "", selRouteId = "", hovRouteId = "" } = {}) {
     const { w: cw, h: ch } = atlasSize(A);
     this._cw = cw;
-    const routes = (A?.routes || []).filter(r => nodes?.[r.a]?.pos && nodes?.[r.b]?.pos && (isGM || !r.gmOnly));
+    const rawRoutes = A?.routes;
+    // O(1) безаллокационный fast-path на 60 FPS (без создания сотен строк и массивов каждый кадр)
+    let h = (cw * 73856093) ^ (ch * 19349663) ^ (isGM ? 1 : 0);
+    let visCount = 0;
+    if (Array.isArray(rawRoutes) && nodes) {
+      for (let i = 0; i < rawRoutes.length; i++) {
+        const r = rawRoutes[i];
+        const pa = nodes[r.a]?.pos, pb = nodes[r.b]?.pos;
+        if (!pa || !pb || (!isGM && r.gmOnly)) continue;
+        visCount++;
+        const kch = (r.kind || "s").charCodeAt(0) || 115;
+        h = Math.imul(h ^ kch, 2654435761)
+          ^ (Math.round(pa[0]) * 31 + Math.round(pa[1]) * 17)
+          ^ (Math.round(pb[0]) * 13 + Math.round(pb[1]) * 7);
+      }
+    }
+    const fastState = `${visCount}|${focusSysId}|${selRouteId}|${hovRouteId}`;
+    if (rawRoutes === this._fastRoutesRef && nodes === this._fastNodesRef && h === this._fastHash && fastState === this._fastState) {
+      return;
+    }
+    const routes = Array.isArray(rawRoutes) ? rawRoutes.filter(r => nodes?.[r.a]?.pos && nodes?.[r.b]?.pos && (isGM || !r.gmOnly)) : [];
     const sig = `${cw}x${ch}|${focusSysId}|${selRouteId}|${hovRouteId}|`
       + routes.map(r => {
         const pa = nodes[r.a].pos, pb = nodes[r.b].pos;
         return `${r.id}:${r.kind || "stable"}:${Math.round(pa[0])},${Math.round(pa[1])}-${Math.round(pb[0])},${Math.round(pb[1])}`;
       }).join(";");
+    this._fastRoutesRef = rawRoutes;
+    this._fastNodesRef = nodes;
+    this._fastHash = h;
+    this._fastState = fastState;
     if (sig === this._sig) return;
     this._sig = sig;
 

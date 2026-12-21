@@ -115,7 +115,7 @@ export const TOOLS = [
 
 // ── Состояние шторки (клиентское) ────────────────────────────────────────
 export const D = {
-  open: false, tab: "map", returnTab: "", edit: false, tool: "select", sel: null,
+  open: false, tab: "map", returnTab: "", edit: false, asPlayer: false, tool: "select", sel: null,
   atlasId: "", zoneKind: "warpstorm", routeKind: "stable",
   drawMode: "brush", brushWidth: 56, zoneDensity: 1.0,
   view: fitViewRect({ width: W, height: H }), pts: [], routeFrom: null,
@@ -194,7 +194,80 @@ export function registerSectorCallbacks(fns) {
   Object.assign(CB, fns);
 }
 
-export const editing = () => game.user.isGM && D.edit;
+/** Реальный ли пользователь Мастер (без учёта режима предпросмотра игрока). */
+export function isRealGM() {
+  return Boolean(globalThis.game?.user?.isGM);
+}
+
+/**
+ * Активен ли «вид Мастера»: true только для ГМа вне режима «Вид игрока».
+ * Все фильтры видимости карты сектора, систем и Паутины опираются на эту функцию.
+ */
+export function isGmView() {
+  return isRealGM() && !D.asPlayer;
+}
+
+/**
+ * Проверяет видимость актёра (системы / корабля) в текущем режиме просмотра.
+ * При включённом «Виде игрока» у ГМа НЕ срабатывает short-circuit Foundry `testUserPermission(gm) === true` —
+ * проверяются реальные права не-ГМ игроков (`ownership.default` или права любого игрока).
+ */
+export function isActorVisibleInCurrentView(actor, minLevel = (globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OBSERVER ?? 2)) {
+  if (!actor) return false;
+  if (isGmView()) return true;
+  if (!isRealGM()) {
+    return typeof actor.testUserPermission === "function"
+      ? Boolean(actor.testUserPermission(globalThis.game?.user, minLevel))
+      : ((actor.ownership?.default ?? 0) >= minLevel);
+  }
+  const own = actor.ownership || {};
+  if ((own.default ?? 0) >= minLevel) return true;
+  const users = globalThis.game?.users;
+  if (users) {
+    for (const u of users) {
+      if (!u?.isGM && (own[u.id] ?? 0) >= minLevel) return true;
+    }
+  }
+  return false;
+}
+
+/** Владеет ли игрок кораблём в текущем режиме просмотра (для скрытых кораблей и прав управления). */
+export function isShipOwnedInCurrentView(actor) {
+  if (!actor) return false;
+  if (isGmView()) return true;
+  if (!isRealGM()) return Boolean(actor.isOwner || actor.testUserPermission?.(globalThis.game?.user, "OWNER"));
+  const ownerLvl = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+  if (actor.hasPlayerOwner) return true;
+  return isActorVisibleInCurrentView(actor, ownerLvl);
+}
+
+/** Переключить режим «Вид игрока» (только для ГМа). Сбрасывает редактирование и кэши. */
+export function setPlayerViewMode(next) {
+  if (!isRealGM()) {
+    D.asPlayer = false;
+    return false;
+  }
+  const on = Boolean(next);
+  D.asPlayer = on;
+  if (on) {
+    D.edit = false;
+    D.tool = "select";
+    D.sysTool = "select";
+    D.pts = [];
+    D.routeFrom = null;
+    D.placing = null;
+    D.editShape = null;
+    D.course = null;
+    for (const k of ["sector", "system", "region", "zone", "route", "label"]) {
+      if (D.itab[k] === "edit" || D.itab[k] === "gm") D.itab[k] = "main";
+    }
+  }
+  RT.inspKey = "";
+  RT.svSig = "";
+  return D.asPlayer;
+}
+
+export const editing = () => isGmView() && D.edit;
 
 /** Включён ли Протекторат в текущем мире (по умолчанию true; можно скрыть/удалить в «Протекторат → ГМ»). */
 export function isProtectorateEnabled() {
@@ -276,18 +349,18 @@ export function rawEnvelope() {
 }
 
 /** Видимый пользователю список секторов в мире. */
-export function atlasEntries({ isGM = !!game.user?.isGM } = {}) {
+export function atlasEntries({ isGM = isGmView() } = {}) {
   return listAtlasEntries(rawEnvelope(), { isGM, defaultName: defaultSectorName() });
 }
 
-/** Разрешённый id активного сектора для текущего пользователя. */
+/** Разрешённый id активного сектора для текущего пользователя (ГМ в «Виде игрока» остаётся в текущем секторе с предупреждением). */
 export function activeAtlasId() {
-  return resolveActiveAtlasId(rawEnvelope(), D.atlasId, { isGM: !!game.user?.isGM });
+  return resolveActiveAtlasId(rawEnvelope(), D.atlasId, { isGM: isRealGM() });
 }
 
 /** Метаданные активного сектора. */
 export function activeAtlasMeta() {
-  const entries = atlasEntries();
+  const entries = atlasEntries({ isGM: isRealGM() });
   const id = activeAtlasId();
   return entries.find(e => e.id === id) || entries[0] || {
     id: PRIMARY_ID, name: defaultSectorName(), gmOnly: false, primary: true,

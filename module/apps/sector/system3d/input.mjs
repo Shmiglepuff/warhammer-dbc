@@ -49,6 +49,10 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
   let pendingEv = null;
   let dragRaf = 0;
   let dragPending = null;
+  let wheelRaf = 0;
+  let wheelDy = 0;
+  let wheelCx = 0;
+  let wheelCy = 0;
   let stageRect = null;
   let stageRectAt = 0;
   let lastCardKey = "";
@@ -125,16 +129,18 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     card.style.top = `${Math.min(sy + 14, rectH - cardH - 8)}px`;
   };
 
-  const onWheel = ev => {
-    if (ev.target.closest(".sv-ctl, .sv3d-quickbar")) return;
-    ev.preventDefault();
-    ev.stopPropagation();
+  const flushWheel = () => {
+    wheelRaf = 0;
+    const dy = wheelDy;
+    const cx = wheelCx, cy = wheelCy;
+    wheelDy = 0;
+    if (!dy || !stage.isConnected) return;
     const r = getStageRect(performance.now());
-    if (S3D.focusBodyId && ev.deltaY > 0) {
+    if (S3D.focusBodyId && dy > 0) {
       S3D.focusBodyId = "";
     }
-    const atOuterEdge = !S3D.focusBodyId && ev.deltaY > 0 && S3D.cam.dist >= S3D.cam.maxDist * 0.96;
-    S3D.cam.impulseZoom(ev.deltaY, ev.clientX - r.left, ev.clientY - r.top, ev.deltaMode);
+    const atOuterEdge = !S3D.focusBodyId && dy > 0 && S3D.cam.dist >= S3D.cam.maxDist * 0.96;
+    S3D.cam.impulseZoom(dy, cx - r.left, cy - r.top, 0);
     S3D._dirty = true;
     if (atOuterEdge) {
       outEdgeTicks++;
@@ -147,6 +153,22 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
       }
     } else {
       outEdgeTicks = 0;
+    }
+  };
+
+  const onWheel = ev => {
+    if (ev.target.closest(".sv-ctl, .sv3d-quickbar")) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    let dyNorm = Number(ev.deltaY) || 0;
+    if (ev.deltaMode === 1) dyNorm *= 28;
+    else if (ev.deltaMode === 2) dyNorm *= 160;
+    wheelDy = Math.max(-240, Math.min(240, wheelDy + dyNorm));
+    wheelCx = ev.clientX;
+    wheelCy = ev.clientY;
+    if (!wheelRaf) {
+      if (typeof requestAnimationFrame === "function") wheelRaf = requestAnimationFrame(flushWheel);
+      else flushWheel();
     }
   };
 
@@ -461,8 +483,10 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
   return () => {
     if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
     if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+    if (wheelRaf) { cancelAnimationFrame(wheelRaf); wheelRaf = 0; }
     dragPending = null;
     pendingEv = null;
+    wheelDy = 0;
     stage.removeEventListener("wheel", onWheel);
     stage.removeEventListener("pointerdown", onPointerDown);
     stage.removeEventListener("pointermove", onPointerMove);

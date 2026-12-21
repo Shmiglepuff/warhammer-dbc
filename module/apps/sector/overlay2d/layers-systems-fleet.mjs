@@ -7,7 +7,8 @@ import { computeShipWorldPose } from "../sector-ships-gl.mjs";
 import { hexToRgba, resolveEraNodeState } from "../holo-visual.mjs";
 import {
   clamp, smoothstep, liftReadableHex, drawRoleGlyph,
-  resolveShipFactionKind, drawShipGlyph, drawWarpTearFx, drawPill, drawShipTag
+  resolveShipFactionKind, drawShipGlyph, drawWarpTearFx, drawPill, drawShipTag,
+  clipPathBegin, clipPathAtlas, clipPathEnd
 } from "./primitives.mjs";
 
 const _pA = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
@@ -52,7 +53,12 @@ export function renderSystemsLayer(ov, ctx, frame) {
     const sup = supBySys?.[s.id];
     const feats = s.features || [];
     const isThreat = hasCrisis || eraSt.besieged || (isGM && s.chaos) || feats.includes("pirateDen") || feats.includes("warpTurbulence") || feats.includes("illOmened");
-    const resTot = Object.values(s.res || {}).reduce((acc, val) => acc + (Number(val) || 0), 0);
+    let resTot = s._resTot;
+    if (resTot === undefined) {
+      resTot = 0;
+      const rObj = s.res;
+      if (rObj) for (const rk in rObj) resTot += Number(rObj[rk]) || 0;
+    }
     const dimOv = (ovMode === "protectorate" && !s.prot) || (ovMode === "threats" && !isThreat) || (ovMode === "resources" && resTot <= 0);
     dimById[s.id] = dimOv;
 
@@ -78,15 +84,12 @@ export function renderSystemsLayer(ov, ctx, frame) {
           ctx.strokeStyle = hexToRgba(padCol, al);
           ctx.lineWidth = lw;
           ctx.beginPath();
-          let started = false;
+          clipPathBegin(ctx, cam);
           for (let k = 0; k <= 28; k++) {
             const ang = (k / 28) * Math.PI * 2;
-            const ep = cam.projectAtlas(ax + Math.cos(ang) * ringR, ay + Math.sin(ang) * ringR, 0, _pB);
-            if (!ep.visible) continue;
-            if (!started) { ctx.moveTo(ep.x, ep.y); started = true; }
-            else ctx.lineTo(ep.x, ep.y);
+            clipPathAtlas(ax + Math.cos(ang) * ringR, ay + Math.sin(ang) * ringR, 0);
           }
-          ctx.stroke();
+          if (clipPathEnd()) ctx.stroke();
         };
         ctx.save();
         drawPadRing(groundR, isKey || selNow ? 0.58 : 0.40, selNow ? 1.5 : 1.1);

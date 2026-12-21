@@ -51,6 +51,7 @@ uniform vec3 uColB;
 uniform vec3 uAtmoCol;
 uniform vec3 uLightDir;   // Направление на звезду в пространстве камеры-квада!
 uniform vec3 uStarCol;
+uniform highp sampler3D uNoise3D;
 
 float hash31(vec3 p) {
   p = fract(p * 0.1031);
@@ -62,11 +63,7 @@ float noise3(vec3 p) {
   vec3 i = floor(p);
   vec3 f = fract(p);
   vec3 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(hash31(i), hash31(i + vec3(1,0,0)), u.x), mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), u.x), u.y),
-    mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), u.x), mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), u.x), u.y),
-    u.z
-  );
+  return texture(uNoise3D, (i + u + 0.5) * (1.0 / 32.0)).r;
 }
 
 float fbm3(vec3 p) {
@@ -104,50 +101,31 @@ vec3 aces(vec3 x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
-// Быстрый 3D-Вороной F1 (2×2×2) для чётких ударных кратеров на планетоидах
+// Аппаратный предвычисленный 3D-Вороной F1 (канал B текстуры uNoise3D — 0 циклов, мгновенный FXC!)
 float voronoiCrater3(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  float md = 1.0;
-  for (int x = 0; x <= 1; x++) {
-    for (int y = 0; y <= 1; y++) {
-      for (int z = 0; z <= 1; z++) {
-        vec3 g = vec3(float(x), float(y), float(z));
-        vec3 c = i + g;
-        vec3 o = vec3(
-          hash31(c + vec3(1.7, 3.1, 5.3)),
-          hash31(c + vec3(7.3, 2.9, 1.1)),
-          hash31(c + vec3(4.1, 8.7, 6.2))
-        );
-        vec3 d = g + o * 0.82 - f;
-        md = min(md, dot(d, d));
-      }
-    }
-  }
-  return sqrt(md);
+  return texture(uNoise3D, p * (1.0 / 8.0)).b;
 }
 
 float planetoidRadius(vec3 dir, vec3 sv) {
-  // Трёхосная угловатая форма карликового планетоида + кратерные чаши и приподнятые валы выброса
-  vec3 tri = dir * vec3(1.0, 1.14, 0.94);
+  // Трёхосная угловатая форма карликового планетоида (компактный SDF без циклов для мгновенной компиляции D3D11/ANGLE)
+  vec3 tri = dir * vec3(1.0, 1.16, 0.92);
   float baseLump = 0.88 / max(0.75, length(tri));
-  float rocks = (noise3(dir * 1.95 + sv) - 0.5) * 0.22
-    + (noise3(dir * 4.2 + sv * 1.35) - 0.5) * 0.095
-    + (ridged3(dir * 2.8 + sv * 0.7) - 0.45) * 0.065;
-  float cr = voronoiCrater3(dir * 3.05 + sv * 0.55);
-  float bowl = (1.0 - smoothstep(0.02, 0.31, cr)) * 0.088;
-  float rim = exp(-pow((cr - 0.34) * 10.5, 2.0)) * 0.032;
-  return clamp(baseLump + rocks - bowl + rim, 0.62, 1.08);
+  float rocks = (noise3(dir * 2.1 + sv) - 0.5) * 0.24
+    + (noise3(dir * 4.6 + sv * 1.35) - 0.5) * 0.11;
+  return clamp(baseLump + rocks, 0.64, 1.06);
 }
 
 void main() {
+#ifndef BODY_PASS_FX
   gl_FragDepth = gl_FragCoord.z;
+#endif
   vec3 ro = vec3(vLocal, 3.6);
   vec3 rd = normalize(vec3(vLocal * 0.08, -1.0));
   vec3 L = normalize(uLightDir);
   vec3 seedVec = vec3(fract(uSeed * 0.013) * 19.0, fract(uSeed * 0.029) * 23.0, fract(uSeed * 0.047) * 17.0);
   float dist2d = length(vLocal);
 
+#ifndef BODY_PASS_SPHERE
   // ── 11. Сингулярности: 0 = Чёрная дыра, 1 = Белая дыра, 2 = Красная дыра (Гадекс) ──
   if (uKind == 11) {
     vec3 ringN = normalize(vec3(0.14, 0.92, 0.36));
@@ -496,7 +474,11 @@ void main() {
     outColor = vec4(aces(col), alpha);
     return;
   }
+#endif
 
+#ifdef BODY_PASS_FX
+  discard;
+#else
   float b = dot(ro, rd);
   float c = dot(ro, ro) - 1.0;
   float h = b * b - c;
@@ -509,63 +491,31 @@ void main() {
   float axTilt = 0.16 + fract(uSeed * 0.23) * 0.24;
   float bodySpin = uTime * (uKind == 10 ? 0.045 : 0.055) + uSeed;
 
-  // Скульптурный неровный кратерированный силуэт карликового планетоида (raymarch SDF!)
+  // Скульптурный неровный силуэт карликового планетоида (2-шаговая аналитическая деформация без тяжёлых циклов FXC!)
   if (uIsPlanetoid == 1 && uKind != 10) {
     float cB = dot(ro, ro) - 1.12 * 1.12;
     float hB = b * b - cB;
     h = -1.0;
     sphereEdge = 0.0;
     if (hB >= 0.0) {
-      float sq = sqrt(hB);
-      float t0 = max(0.0, -b - sq);
-      float t1 = min(t0 + 1.65, -b + sq);
-      float dt = (t1 - t0) / 14.0;
-      float tCur = t0;
-      float prevT = t0;
-      float minSd = 10.0;
-      for (int st = 0; st < 15; st++) {
-        vec3 q = ro + rd * tCur;
-        float ql = length(q);
-        vec3 qDir = rotY(rotX(q / max(ql, 1e-4), axTilt), bodySpin);
-        float sd = ql - planetoidRadius(qDir, seedVec);
-        minSd = min(minSd, sd);
-        if (sd <= 0.0) {
-          float lo = prevT, hi = tCur;
-          for (int r = 0; r < 4; r++) {
-            float mid = 0.5 * (lo + hi);
-            vec3 qm = ro + rd * mid;
-            float qml = length(qm);
-            vec3 qmd = rotY(rotX(qm / max(qml, 1e-4), axTilt), bodySpin);
-            if (qml - planetoidRadius(qmd, seedVec) <= 0.0) hi = mid;
-            else lo = mid;
-          }
-          tSphere = hi;
-          plHitP = ro + rd * hi;
+      float tApprox = max(0.0, -b - sqrt(hB));
+      vec3 p0 = ro + rd * tApprox;
+      float r1 = planetoidRadius(rotY(rotX(normalize(p0), axTilt), bodySpin), seedVec);
+      float h1 = b * b - (dot(ro, ro) - r1 * r1);
+      if (h1 >= -0.08) {
+        vec3 p1 = ro + rd * (-b - sqrt(max(0.0, h1)));
+        float r2 = planetoidRadius(rotY(rotX(normalize(p1), axTilt), bodySpin), seedVec);
+        h = b * b - (dot(ro, ro) - r2 * r2);
+        if (h >= 0.0) {
+          tSphere = -b - sqrt(h);
+          plHitP = ro + rd * tSphere;
+          float eps = 0.035;
+          float rx = planetoidRadius(rotY(rotX(normalize(plHitP + vec3(eps, 0.0, 0.0)), axTilt), bodySpin), seedVec) - r2;
+          float ry = planetoidRadius(rotY(rotX(normalize(plHitP + vec3(0.0, eps, 0.0)), axTilt), bodySpin), seedVec) - r2;
+          plN = normalize(normalize(plHitP) - vec3(rx, ry, 0.0) * 6.5);
           plHit = true;
-          break;
+          sphereEdge = smoothstep(0.0, 0.022, h);
         }
-        prevT = tCur;
-        tCur += dt;
-      }
-      if (plHit) {
-        h = 1.0;
-        sphereEdge = 1.0;
-        float eps = 0.020;
-        vec3 qx = plHitP + vec3(eps, 0.0, 0.0);
-        vec3 qy = plHitP + vec3(0.0, eps, 0.0);
-        vec3 qz = plHitP + vec3(0.0, 0.0, eps);
-        vec3 qc = plHitP;
-        float fc = length(qc) - planetoidRadius(rotY(rotX(normalize(qc), axTilt), bodySpin), seedVec);
-        float gx = (length(qx) - planetoidRadius(rotY(rotX(normalize(qx), axTilt), bodySpin), seedVec)) - fc;
-        float gy = (length(qy) - planetoidRadius(rotY(rotX(normalize(qy), axTilt), bodySpin), seedVec)) - fc;
-        float gz = (length(qz) - planetoidRadius(rotY(rotX(normalize(qz), axTilt), bodySpin), bodySpin * 0.0 + seedVec)) - fc;
-        plN = normalize(vec3(gx, gy, gz));
-      } else if (minSd < 0.022) {
-        h = 0.01;
-        tSphere = 0.5 * (t0 + t1);
-        plHitP = ro + rd * tSphere;
-        plN = normalize(plHitP);
-        sphereEdge = 1.0 - smoothstep(0.0, 0.022, minSd);
       }
     }
   }
@@ -778,6 +728,7 @@ void main() {
         surf = mix(uColA * 0.68, uColB * 1.05, smoothstep(0.22, 0.80, regolith));
         surf = mix(surf, uColA * 0.42, crFloor * 0.55);
         surf = mix(surf, mix(uColB * 1.28, vec3(0.76, 0.74, 0.70), 0.35), crRim * 0.60);
+        bDiff = clamp(bDiff * (1.0 - crFloor * 0.42) + crRim * 0.24, 0.0, 1.35);
         specMask = 0.04;
         cloudAmt = 0.0;
       }
@@ -834,6 +785,7 @@ void main() {
     gl_FragDepth = (sphereEdge > 0.35) ? gl_FragCoord.z : 0.99999;
   }
   outColor = vec4(aces(col), clamp(a, 0.0, 1.0));
+#endif
 }
 `;
 
@@ -868,35 +820,82 @@ export function linkProg(gl, vsSrc, fsSrc, uniforms) {
   return { prog, u };
 }
 
+function finalizeSystem3DBatch(gl, specs) {
+  // Параллельная пакетная компиляция и линковка всех 6 шейдеров системы (ANGLE / KHR_parallel_shader_compile)
+  const pending = specs.map(([key, vsSrc, fsSrc, uniforms]) => {
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, vsSrc);
+    gl.compileShader(vs);
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(fs, fsSrc);
+    gl.compileShader(fs);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    return { key, vs, fs, prog, uniforms };
+  });
+  const out = {};
+  try {
+    for (const it of pending) {
+      if (!gl.getProgramParameter(it.prog, gl.LINK_STATUS)) {
+        const log = (!gl.getShaderParameter(it.vs, gl.COMPILE_STATUS) && gl.getShaderInfoLog(it.vs))
+          || (!gl.getShaderParameter(it.fs, gl.COMPILE_STATUS) && gl.getShaderInfoLog(it.fs))
+          || gl.getProgramInfoLog(it.prog) || `system3d link error (${it.key})`;
+        throw new Error(log);
+      }
+      gl.deleteShader(it.vs);
+      gl.deleteShader(it.fs);
+      it.vs = null;
+      it.fs = null;
+      const u = {};
+      for (const k of it.uniforms) u[k] = gl.getUniformLocation(it.prog, k);
+      out[it.key] = { prog: it.prog, u };
+    }
+    return out;
+  } catch (err) {
+    for (const it of pending) {
+      if (it.vs) gl.deleteShader(it.vs);
+      if (it.fs) gl.deleteShader(it.fs);
+      if (it.prog) gl.deleteProgram(it.prog);
+    }
+    throw err;
+  }
+}
+
 export function createSystem3DPrograms(gl) {
-  return {
-    skyProg: linkProg(gl, FULLSCREEN_VS, SKY_FS, [
+  const bodyUniforms = [
+    "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
+    "uTime", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPulsar", "uIsPlanetoid", "uWriteDepth",
+    "uSeed", "uHighlight",
+    "uColA", "uColB", "uAtmoCol", "uLightDir", "uStarCol", "uNoise3D"
+  ];
+  const bodySphereFs = BODY_FS.replace("#version 300 es", "#version 300 es\n#define BODY_PASS_SPHERE 1");
+  const bodyFxFs = BODY_FS.replace("#version 300 es", "#version 300 es\n#define BODY_PASS_FX 1");
+  return finalizeSystem3DBatch(gl, [
+    ["skyProg", FULLSCREEN_VS, SKY_FS, [
       "uCamEye", "uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY", "uTime", "uSeed",
-      "uBgColor", "uMoodA", "uMoodB", "uStarPos", "uStarCol", "uStarIsBH", "uStarScale", "uHasStar"
-    ]),
-    beltProg: linkProg(gl, BELT_VS, BELT_FS, [
+      "uBgColor", "uMoodA", "uMoodB", "uStarPos", "uStarCol", "uStarIsBH", "uStarScale", "uHasStar", "uNoise2D"
+    ]],
+    ["beltProg", BELT_VS, BELT_FS, [
       "uViewProj", "uTime", "uDpr", "uCamEye", "uStarPos", "uStarIsBH", "uStarScale", "uStarCol",
       "uBinA", "uBinB", "uBinMode"
-    ]),
-    zoneProg: linkProg(gl, ZONE_VS, ZONE_FS, [
+    ]],
+    ["zoneProg", ZONE_VS, ZONE_FS, [
       "uViewProj", "uQuadCenter", "uQuadHalf", "uYOff",
       "uTime", "uZoneKind", "uShape", "uShapeA", "uRotRad", "uSeed",
       "uDensity", "uIntensity", "uHighlight", "uOpacity",
-      "uColA", "uColB", "uRimCol", "uStarXZ"
-    ]),
-    binaryStreamProg: linkProg(gl, BINARY_STREAM_VS, BINARY_STREAM_FS, [
+      "uColA", "uColB", "uRimCol", "uStarXZ", "uNoise2D"
+    ]],
+    ["binaryStreamProg", BINARY_STREAM_VS, BINARY_STREAM_FS, [
       "uViewProj", "uMidXZ", "uHalfExtent", "uYOff",
-      "uStarAXZ", "uStarBXZ", "uRadA", "uRadB", "uColA", "uColB", "uTime", "uMode"
-    ]),
-    riftRibbonProg: linkProg(gl, RIFT_RIBBON_VS, RIFT_RIBBON_FS, [
+      "uStarAXZ", "uStarBXZ", "uRadA", "uRadB", "uColA", "uColB", "uTime", "uMode", "uNoise2D"
+    ]],
+    ["riftRibbonProg", RIFT_RIBBON_VS, RIFT_RIBBON_FS, [
       "uViewProj", "uTime", "uSeed", "uCamEye", "uArcLen", "uTier", "uHighlight",
-      "uAbyssCol", "uEdgeCol", "uCoreCol", "uBoltCol"
-    ]),
-    bodyProg: linkProg(gl, BODY_VS, BODY_FS, [
-      "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
-      "uTime", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPulsar", "uIsPlanetoid", "uWriteDepth",
-      "uSeed", "uHighlight",
-      "uColA", "uColB", "uAtmoCol", "uLightDir", "uStarCol"
-    ])
-  };
+      "uAbyssCol", "uEdgeCol", "uCoreCol", "uBoltCol", "uNoise2D"
+    ]],
+    ["bodyProg", BODY_VS, bodySphereFs, bodyUniforms],
+    ["bodyFxProg", BODY_VS, bodyFxFs, bodyUniforms]
+  ]);
 }

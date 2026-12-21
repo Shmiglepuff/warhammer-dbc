@@ -24,6 +24,7 @@ import { resolveVeilContainer } from "../constants/scene-nexus.mjs";
 import { esc } from "../helpers/html.mjs";
 import { sendGmRequest } from "../helpers/socket-auth.mjs";
 import { distScale } from "./sector/atlas-store.mjs";
+import { D, isGmView, isShipOwnedInCurrentView } from "./sector/state-storage.mjs";
 
 const NS = "warhammer-dbc";
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -61,21 +62,23 @@ function formulaRange(f) {
 //  Корабли
 // ════════════════════════════════════════════════════════════════════════
 /** Может ли пользователь управлять кораблём (прокладывать курс, двигать). */
-export function canCommand(actor, user = game.user) {
-  return !!actor && (user.isGM || actor.testUserPermission(user, "OWNER"));
+export function canCommand(actor, user = game.user, { asPlayer = D.asPlayer } = {}) {
+  if (!actor) return false;
+  if (user?.isGM && !asPlayer) return true;
+  if (user?.isGM && asPlayer) return isShipOwnedInCurrentView(actor);
+  return actor.testUserPermission(user, "OWNER");
 }
 
 /** Корабли на карте, видимые пользователю. */
-export function fleetList(A) {
-  const isGM = game.user.isGM;
+export function fleetList(A, { isGM = isGmView() } = {}) {
   const out = [];
   for (const [id, e] of Object.entries(A.ships || {})) {
     const a = game.actors.get(id);
     if (!a || a.type !== "ship") continue;
-    if (!isGM && e.hidden && !a.isOwner) continue;
+    if (!isGM && e.hidden && !isShipOwnedInCurrentView(a)) continue;
     const rel = a.system.shipRelation || "neutral";
     out.push({ id, actor: a, name: a.name, img: a.img, rel, color: SHIP_TINT[rel] || SHIP_TINT.neutral,
-               sys: e.sys || "", body: e.body || "", hidden: !!e.hidden, inWarp: !!e.inWarp, canMove: canCommand(a) });
+               sys: e.sys || "", body: e.body || "", hidden: !!e.hidden, inWarp: !!e.inWarp, canMove: canCommand(a, game.user, { asPlayer: !isGM }) });
   }
   return out.sort((x, y) => (y.rel === "player") - (x.rel === "player") || x.name.localeCompare(y.name, "ru"));
 }
@@ -118,7 +121,7 @@ function crosses(a, b, poly, inPoly) {
  * либо — если связи нет или выбран прямой прыжок — одним «неизведанным» отрезком.
  * ctx: { A, nodes, inPoly }
  */
-export function planCourse(ctx, from, to, { direct = false, isGM = game.user.isGM } = {}) {
+export function planCourse(ctx, from, to, { direct = false, isGM = isGmView() } = {}) {
   const { A, nodes, inPoly } = ctx;
   if (!nodes[from] || !nodes[to] || from === to) return null;
   const routes = A.routes.filter(r => nodes[r.a] && nodes[r.b] && (isGM || !r.gmOnly));

@@ -2,6 +2,7 @@
 // Правое Досье Уровня 1: сводка Паутины, поиск/фильтры и инспекторы узла, коридора и зоны.
 
 import { esc } from "../../../../helpers/html.mjs";
+import { isActorVisibleInCurrentView } from "../../state-storage.mjs";
 import {
   WEBWAY_NODE_KINDS, CORRIDOR_WIDTHS, WEBWAY_STABILITY, WEBWAY_OWNERS, WEBWAY_ZONE_KINDS
 } from "../webway-catalog.mjs";
@@ -136,8 +137,8 @@ export function renderOverview({ W, view, isGM, showAll, ctx, uiState = {} }) {
         <span class="ww-pill">Особые: ${byKind.special || 0}</span>
         ${showAll ? `<span class="ww-pill is-bad">Тупики: ${W.nodes.filter(n => n.deadEnd).length}</span>` : ""}
       </div>
-      ${isGM && !W.nodes.length ? `<button type="button" class="ww-btn is-primary" data-wwact="open-generator"><i class="fa-solid fa-wand-magic-sparkles"></i>Сгенерировать Паутину сектора</button>` : ""}
-      ${isGM ? `<div class="ww-row">
+      ${showAll && !W.nodes.length ? `<button type="button" class="ww-btn is-primary" data-wwact="open-generator"><i class="fa-solid fa-wand-magic-sparkles"></i>Сгенерировать Паутину сектора</button>` : ""}
+      ${showAll ? `<div class="ww-row">
         <button type="button" class="ww-btn is-sm" data-wwact="export-json" data-tooltip="Выгрузить Паутину (с 3D-диорамами и вратами) в JSON-файл"><i class="fa-solid fa-file-export"></i>Экспорт</button>
         <button type="button" class="ww-btn is-sm" data-wwact="import-json" data-tooltip="Загрузить Паутину из JSON-файла другого мира"><i class="fa-solid fa-file-import"></i>Импорт</button>
       </div>` : ""}
@@ -211,7 +212,7 @@ export function renderNodeInspector({ W, view, node, rawNode, showAll, ctx }) {
   // Блок Врат ↔ Материум
   let gateBlock = "";
   if (kd.isGate) {
-    const canSeeLinkedSys = Boolean(linkedSys && (showAll || linkedSys.testUserPermission?.(game.user, 2)));
+    const canSeeLinkedSys = Boolean(linkedSys && (showAll || isActorVisibleInCurrentView(linkedSys, 2)));
     const canSeeLinkedWorld = Boolean(linkedWorld && (showAll || !linkedWorld.gmOnly));
     const canJumpMat = canSeeLinkedSys || canSeeLinkedWorld;
     gateBlock = `<div class="ww-card">
@@ -301,7 +302,7 @@ export function renderNodeInspector({ W, view, node, rawNode, showAll, ctx }) {
   // Блок Карманного измерения (интеграция с Генератором Звёздных Систем!)
   let pocketBlock = "";
   if (n.kind === "pocket") {
-    const canEnterPocket = Boolean(pocketSys && (showAll || pocketSys.testUserPermission?.(game.user, 2)));
+    const canEnterPocket = Boolean(pocketSys && (showAll || isActorVisibleInCurrentView(pocketSys, 2)));
     const pBodies = canEnterPocket ? (pocketSys?.items?.filter?.(i => i.type === "celestialBody")?.length || 0) : 0;
     pocketBlock = `<div class="ww-card">
       <div class="ww-sec-hd"><span>Карманная звёздная система</span></div>

@@ -3,7 +3,7 @@
 // LRU-кэши спрайтов/текста, делегирование мировых/сущностных/редакторских слоёв, хит-тест и dispose().
 
 import { fleetList } from "../sector-fleet.mjs";
-import { D, editing, atlasSize } from "./state-storage.mjs";
+import { D, editing, atlasSize, isGmView } from "./state-storage.mjs";
 import { hexToRgba, resolveActiveEra } from "./holo-visual.mjs";
 import { TERRITORY_VARIANTS } from "./map-backdrop.mjs";
 import { getProtEng } from "./protectorate-tab.mjs";
@@ -164,7 +164,7 @@ export class HololithOverlay2D {
     ctx.clearRect(0, 0, cam.vw, cam.vh);
 
     const { A, systems = [], nodes = {} } = mapCtx;
-    const isGM = !!game?.user?.isGM;
+    const isGM = isGmView();
     const ed = editing();
     const sel = D.sel || {};
     const hover = state.hover || null;

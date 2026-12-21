@@ -5,7 +5,7 @@ import { INHABITANTS, STAR_CLASSES } from "../../../constants/star-system.mjs";
 import { SHIP_RELATIONS } from "../../../constants/ship-tokens.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { planCourse } from "../../sector-fleet.mjs";
-import { ROUTE_KINDS, ZONE_KINDS, D, RT, CB, editing, atlas, atlasRaw, saveAtlas, findShape } from "../state-storage.mjs";
+import { ROUTE_KINDS, ZONE_KINDS, D, RT, CB, editing, atlas, atlasRaw, saveAtlas, findShape, isGmView } from "../state-storage.mjs";
 import { dist, inPoly } from "../geometry.mjs";
 import { travelEstimate, activeCommandShip } from "../systems-ctx.mjs";
 import { handleProtContextMenu } from "../protectorate-tab.mjs";
@@ -221,7 +221,8 @@ export function wireCanvasHoverAndMenus(el, st) {
           card.className = "sv-hover sx-hovercard on own-imperial";
           card.innerHTML = `<b>${w.capital || w.key ? "✦ " : ""}${esc(w.name)}</b><small>${esc(w.type || "Мир")}${w.sub ? ` · ${esc(w.sub)}` : ""}</small>${w.loyalty ? `<em>${esc(w.loyalty)}${w.population ? ` · ${esc(w.population)}` : ""}</em>` : ""}<i class="hc-hint">клик — открыть 3D-досье мира</i>`;
         } else if (s) {
-          const inh = s.inhabitants.filter(kk => game.user.isGM || kk !== "heretics").map(kk => INHABITANTS[kk]).join(", ");
+          const gmView = isGmView();
+          const inh = s.inhabitants.filter(kk => gmView || kk !== "heretics").map(kk => INHABITANTS[kk]).join(", ");
           const cmdShip = !editing() && !D.ruler ? activeCommandShip(RT.ctx) : null;
           let hintText = D.ruler
             ? "клик — точка дальномера"
@@ -253,14 +254,14 @@ export function wireCanvasHoverAndMenus(el, st) {
             clearCoursePreview(st.svgOf());
             holoSetCoursePreview(null);
           }
-          card.className = `sv-hover sx-hovercard on own-${s.chaos && game.user.isGM ? "chaos" : s.inhabitants.includes("mechanicus") ? "mechanicus" : s.inhabitants.includes("astartes") ? "astartes" : s.lost ? "abandoned" : "imperial"}`;
+          card.className = `sv-hover sx-hovercard on own-${s.chaos && gmView ? "chaos" : s.inhabitants.includes("mechanicus") ? "mechanicus" : s.inhabitants.includes("astartes") ? "astartes" : s.lost ? "abandoned" : "imperial"}`;
           card.innerHTML = `<b>${s.key || s.capital ? "✦ " : ""}${esc(s.name)}</b><small>${esc(STAR_CLASSES[s.starClass] || "")}${s.region ? ` · ${esc(s.region)}` : ""}</small>
             <em>${s.lost ? "Потерянный мир · " : ""}тел ${s.total || 0} · обитаемых ${s.habitable || 0}${inh ? ` · ${esc(inh)}` : ""}</em>
             <i class="hc-hint">${hintText}</i>`;
         } else if (f) {
           clearCoursePreview(st.svgOf());
           card.className = "sv-hover sx-hovercard on";
-          card.innerHTML = `<b>${esc(f.name)}</b><small>${esc(SHIP_RELATIONS[f.rel]?.label || "Корабль")}</small><em>${esc(RT.ctx?.byId?.[f.sys]?.name || "")}</em>${(game.user.isGM || f.canMove) ? `<i class="hc-hint">перетащите на звезду — переместить · клик — досье</i>` : ""}`;
+          card.innerHTML = `<b>${esc(f.name)}</b><small>${esc(SHIP_RELATIONS[f.rel]?.label || "Корабль")}</small><em>${esc(RT.ctx?.byId?.[f.sys]?.name || "")}</em>${(isGmView() || f.canMove) ? `<i class="hc-hint">перетащите на звезду — переместить · клик — досье</i>` : ""}`;
         } else if (rt) {
           clearCoursePreview(st.svgOf());
           const nodes = RT.ctx?.nodes;

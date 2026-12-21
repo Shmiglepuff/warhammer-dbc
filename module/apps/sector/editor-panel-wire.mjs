@@ -5,7 +5,8 @@ import {
   NS, D, RT, CB, atlas, atlasRaw, saveAtlas, rid, findShape,
   atlasSize, fitViewRect, maxZoomW, activeAtlasId, activeAtlasName,
   createSectorAtlas, deleteSectorAtlas, setPrimarySectorAtlas,
-  resizeAtlasData, setSectorEngine, setProtZoom
+  resizeAtlasData, setSectorEngine, setProtZoom,
+  isRealGM, isGmView, isActorVisibleInCurrentView, isShipOwnedInCurrentView, setPlayerViewMode
 } from "./state-storage.mjs";
 import { bbox } from "./geometry.mjs";
 import { activeCommandShip } from "./systems-ctx.mjs";
@@ -131,7 +132,44 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       || null;
     switch (t.dataset.act) {
       case "toggle": cancelViewAnim(); CB.toggle(); break;
+      case "toggle-player-view": {
+        if (!isRealGM()) break;
+        cancelViewAnim();
+        const nextOn = setPlayerViewMode(!D.asPlayer);
+        if (nextOn) {
+          const curA = atlasRaw();
+          if (D.sel) {
+            const { kind, id } = D.sel;
+            if (kind === "system" && !isActorVisibleInCurrentView(game.actors.get(id))) D.sel = null;
+            else if (kind === "world" && (curA?.worlds || []).find(w => w.id === id)?.gmOnly) D.sel = null;
+            else if (kind === "route" && (curA?.routes || []).find(r => r.id === id)?.gmOnly) D.sel = null;
+            else if (kind === "zone" && (curA?.zones || []).find(z => z.id === id)?.gmOnly) D.sel = null;
+            else if (kind === "subsector" && (curA?.subsectors || []).find(s => s.id === id)?.gmOnly) D.sel = null;
+            else if (kind === "sector" && (curA?.sectors || []).find(s => s.id === id)?.gmOnly) D.sel = null;
+            else if (kind === "label" && (curA?.labels || []).find(l => l.id === id)?.gmOnly) D.sel = null;
+            else if (kind === "ship") {
+              const sEntry = curA?.ships?.[id];
+              const sAct = game.actors.get(id);
+              if (sEntry?.hidden && !isShipOwnedInCurrentView(sAct)) D.sel = null;
+            }
+          }
+          if (D.layer === "system" && D.sysId) {
+            const sysDoc = game.actors.get(D.sysId);
+            if (!isActorVisibleInCurrentView(sysDoc)) {
+              ui.notifications?.info?.("Эта звёздная система скрыта от игроков — возврат на карту сектора.");
+            } else if (D.sysZoneId) {
+              const z = (sysDoc?.system?.systemZones || []).find(item => item?.id === D.sysZoneId);
+              if (z?.hidden) D.sysZoneId = null;
+            }
+          }
+        }
+        playRelayClick();
+        holoInvalidateVisual();
+        CB.refresh();
+        break;
+      }
       case "edit-mode":
+        if (!isGmView()) break;
         cancelViewAnim();
         D.edit = !D.edit; D.tool = "select"; D.sysTool = "select"; D.pts = []; D.routeFrom = null; D.placing = null; D.editShape = null; D.course = null;
         if (D.edit) {

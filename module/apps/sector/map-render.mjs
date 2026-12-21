@@ -6,7 +6,7 @@ export { COMPASS_TICKS_PATH } from "./map-cam3d.mjs";
 
 export {
   cancelViewAnim, setView, centerOn, animateView, scheduleMap,
-  enterSystem, exitSystem, svFit, applyCam, renderSystemLayer, svZoom, wakeSystem2DPings,
+  enterSystem, exitSystem, isLayerTransitioning, svFit, applyCam, renderSystemLayer, svZoom, wakeSystem2DPings,
   renderActiveMap as renderMap, drawActiveDraft as drawDraft,
   stopSystem3D, system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody
 } from "./map-camera.mjs";
@@ -20,6 +20,6 @@ export { hydrateDossierPlanets3D, disposeDossierPlanets3D } from "./planet-3d.mj
 export { renderArchiveIndex } from "./archive-index.mjs";
 
 export {
-  renderOverlays, renderEraBar, renderRulerBanner, renderHead,
+  renderOverlays, renderPlayerViewBanner, renderEraBar, renderRulerBanner, renderHead,
   renderTools, toolHint, renderCartouche, renderFleetHelm, renderLegend
 } from "./map-chrome.mjs";

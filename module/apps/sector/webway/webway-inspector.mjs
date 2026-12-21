@@ -33,16 +33,16 @@ export function renderWebwayTopbar({ W, view, isGM, uiState, undoLen, redoLen })
 
   const gmBtns = isGM ? `
     <span class="ww-top-sep" aria-hidden="true"></span>
-    <button type="button" class="ww-btn is-primary" data-wwact="open-generator" data-tooltip="Процедурно сгенерировать сеть Паутины (врата, коридоры, лабиринт, зоны, особые территории)">
+    ${!uiState.asPlayer ? `<button type="button" class="ww-btn is-primary" data-wwact="open-generator" data-tooltip="Процедурно сгенерировать сеть Паутины (врата, коридоры, лабиринт, зоны, особые территории)">
       <i class="fa-solid fa-wand-magic-sparkles"></i><span>Генератор</span>
     </button>
-    ${!uiState.asPlayer ? `<button type="button" class="ww-btn ww-edit-toggle ${editOn ? "is-edit-on" : ""}" data-wwact="toggle-edit-mode" data-tooltip="${editOn ? "Свернуть левую панель Редактора Паутины" : "Открыть левую панель Редактора Паутины (узлы, коридоры, зоны, туман)"}">
+    <button type="button" class="ww-btn ww-edit-toggle ${editOn ? "is-edit-on" : ""}" data-wwact="toggle-edit-mode" data-tooltip="${editOn ? "Свернуть левую панель Редактора Паутины" : "Открыть левую панель Редактора Паутины (узлы, коридоры, зоны, туман)"}">
       <i class="fa-solid ${editOn ? "fa-check" : "fa-pen-ruler"}"></i><span>${editOn ? "Готово" : "Редактор"}</span>
     </button>` : ""}
-    <button type="button" class="ww-btn ${uiState.asPlayer ? "is-on" : ""}" data-wwact="toggle-as-player" data-tooltip="Посмотреть карту глазами игрока (скрывает нексус-линии, туман и нераскрытые тупики)">
-      <i class="fa-solid ${uiState.asPlayer ? "fa-user-check" : "fa-user-secret"}"></i><span>Игрок</span>
+    <button type="button" class="ww-btn ww-pview-btn ${uiState.asPlayer ? "is-on is-pview-on" : ""}" data-wwact="toggle-as-player" data-tooltip="${uiState.asPlayer ? "Режим «Вид игрока» включён — нажмите, чтобы вернуться в вид Мастера" : "Посмотреть карту Паутины и сектора глазами игрока (скрывает нексус-линии, туман, gmOnly и нераскрытые тупики)"}">
+      <i class="fa-solid ${uiState.asPlayer ? "fa-user-check" : "fa-eye"}"></i><span>${uiState.asPlayer ? "Вид игрока" : "Как игрок"}</span>
     </button>
-    <button type="button" class="ww-btn is-sm ${W.enabled !== false ? "" : "is-danger"}" data-wwact="toggle-enabled" data-tooltip="${W.enabled !== false ? "Вкладка «Паутина» открыта для игроков (нажмите, чтобы скрыть)" : "Вкладка «Паутина» скрыта от игроков (нажмите, чтобы открыть)"}">
+    ${!uiState.asPlayer ? `<button type="button" class="ww-btn is-sm ${W.enabled !== false ? "" : "is-danger"}" data-wwact="toggle-enabled" data-tooltip="${W.enabled !== false ? "Вкладка «Паутина» открыта для игроков (нажмите, чтобы скрыть)" : "Вкладка «Паутина» скрыта от игроков (нажмите, чтобы открыть)"}">
       <i class="fa-solid ${W.enabled !== false ? "fa-eye" : "fa-eye-slash"}"></i>
     </button>
     <span class="ww-top-sep" aria-hidden="true"></span>
@@ -58,7 +58,7 @@ export function renderWebwayTopbar({ W, view, isGM, uiState, undoLen, redoLen })
     </button>
     <button type="button" class="ww-btn is-sm" data-wwact="import-json" data-tooltip="Импортировать Паутину (JSON) из другого мира Foundry">
       <i class="fa-solid fa-file-import"></i>
-    </button>` : "";
+    </button>` : ""}` : "";
 
   const pathOn = Boolean(uiState.pathMode);
   const wDef = CORRIDOR_WIDTHS[uiState.pathWidth] || CORRIDOR_WIDTHS.narrow;

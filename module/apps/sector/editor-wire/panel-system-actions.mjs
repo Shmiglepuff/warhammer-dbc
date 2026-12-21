@@ -3,7 +3,7 @@
 
 import { completeSystem } from "../../sector-system.mjs";
 import { orbitShip, auspexScanBody, fleetList } from "../../sector-fleet.mjs";
-import { D, RT, CB, atlasRaw, saveAtlas } from "../state-storage.mjs";
+import { D, RT, CB, atlasRaw, saveAtlas, isGmView } from "../state-storage.mjs";
 import { fleetRequest } from "../systems-ctx.mjs";
 import { worldToSystem, completeAll } from "../journal-import.mjs";
 import {
@@ -231,7 +231,7 @@ export async function handleSystemPanelAction(act, { el, t, getA, sysA }) {
       if (!targetActor || targetActor.type !== "starSystem") return true;
       const sysShips = fleetList(RT.ctx?.A || getA()).filter(f => f.sys === targetActor.id && !f.inWarp);
       openSystemExportDialog(targetActor, {
-        isGM: Boolean(game.user?.isGM),
+        isGM: isGmView(),
         sectorName: RT.ctx?.sectorName || "",
         ships: sysShips
       });
@@ -272,7 +272,7 @@ export async function handleSystemPanelAction(act, { el, t, getA, sysA }) {
       return true;
     case "body-sheet": {
       const b = game.actors.get(D.sysId)?.items.get(D.body);
-      if (b && !game.user.isGM && b.system?.signal && !b.system?.scouted) {
+      if (b && !isGmView() && b.system?.signal && !b.system?.scouted) {
         ui.notifications?.info?.("Неопознанный сигнал — сначала проведите разведку ауспексом.");
         return true;
       }

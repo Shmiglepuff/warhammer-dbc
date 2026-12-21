@@ -10,7 +10,8 @@ import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 import {
   NS, ROUTE_KINDS, PRIMARY_ID, D, atlas, rawEnvelope, atlasEntries,
   activeAtlasId, activeAtlasMeta, activeAtlasName, saveAtlasById,
-  placedElsewhereSet, findAtlasIdForShip, listAtlasEntries, readAtlasFromEnvelope
+  placedElsewhereSet, findAtlasIdForShip, listAtlasEntries, readAtlasFromEnvelope,
+  isGmView, isActorVisibleInCurrentView
 } from "./state-storage.mjs";
 import { inPoly } from "./geometry.mjs";
 
@@ -85,7 +86,7 @@ function mapSystemActor(a, A, isGM, capital, L) {
     region: (s.region || "").trim(), sector: (s.sector || "").trim(),
     discovered: (a.ownership?.default ?? 0) >= L.OBSERVER,
     prot: !!s.inProtectorate, capital: capital === a.id, key: !!fl.key, lost: !!fl.lost, journal: fl.journal || s.journalUuid || "",
-    canOpen: a.testUserPermission(game.user, L.OBSERVER),
+    canOpen: isActorVisibleInCurrentView(a, L.OBSERVER),
     starClass: primaryClass, starClasses, starsMeta, nStars: stars.length,
     starless: isStarless,
     hasWarpRift,
@@ -115,7 +116,7 @@ function mapSystemActor(a, A, isGM, capital, L) {
 
 function collectSystemsPartition(A, { raw = rawEnvelope(), atlasId = activeAtlasId(), sectorName = activeAtlasName() } = {}) {
   const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
-  const isGM = game.user.isGM;
+  const isGM = isGmView();
   const capital = (game.settings.get(NS, "protectorateCapital") || "").split(".")[0];
   const elsewhere = placedElsewhereSet(raw, atlasId);
   const allEntries = listAtlasEntries(raw, { isGM: true });
@@ -128,7 +129,7 @@ function collectSystemsPartition(A, { raw = rawEnvelope(), atlasId = activeAtlas
   const pocketSystems = [];
   const otherSectorUnplaced = [];
   for (const a of game.actors.filter(x => x.type === "starSystem")) {
-    if (!isGM && !a.testUserPermission(game.user, L.OBSERVER)) continue;
+    if (!isGM && !isActorVisibleInCurrentView(a, L.OBSERVER)) continue;
     const placedHere = !!A.pos?.[a.id];
     if (!placedHere) {
       if (a.getFlag?.(NS, "webwayPocket")) {
@@ -189,10 +190,11 @@ export function buildCtx() {
   const A = atlas();
   const sectorName = activeMeta?.name || game.settings.get(NS, "defaultSector") || "Сектор";
   const { systems, pocketSystems, otherSectorUnplaced } = collectSystemsPartition(A, { raw, atlasId: activeId, sectorName });
+  const isGM = isGmView();
   const nodes = {};
   for (const s of systems) if (s.pos) nodes[s.id] = { id: s.id, kind: "system", name: s.name, pos: s.pos, region: s.region };
-  for (const w of A.worlds) if (game.user.isGM || !w.gmOnly) nodes[w.id] = { id: w.id, kind: "world", name: w.name, pos: [w.x, w.y], region: w.sub || "" };
-  const fleet = fleetList(A);
+  for (const w of A.worlds) if (isGM || !w.gmOnly) nodes[w.id] = { id: w.id, kind: "world", name: w.name, pos: [w.x, w.y], region: w.sub || "" };
+  const fleet = fleetList(A, { isGM });
   return {
     A, systems, pocketSystems, otherSectorUnplaced,
     byId: Object.fromEntries([...pocketSystems, ...systems].map(s => [s.id, s])),

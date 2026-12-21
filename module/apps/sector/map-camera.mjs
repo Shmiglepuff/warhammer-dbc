@@ -4,7 +4,7 @@
 import { systemLayerHTML, systemBackdrop } from "../sector-system.mjs";
 import { fleetList } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { EL_ID, D, RT, CB, atlasRaw, atlasSize, fitViewRect, maxZoomW } from "./state-storage.mjs";
+import { EL_ID, D, RT, CB, atlasRaw, atlasSize, fitViewRect, maxZoomW, isGmView, isActorVisibleInCurrentView } from "./state-storage.mjs";
 import { CX, CY, masked } from "./system-look.mjs";
 import { applyMapParallax, updateScaleBar } from "./map-backdrop.mjs";
 import { renderMap as renderSvgMap, drawDraft as drawSvgDraft } from "./map-svg.mjs";
@@ -14,10 +14,12 @@ import {
 } from "./map-hololith.mjs";
 import { playWarpCue, playAuspexPing } from "./holo-audio.mjs";
 import { setSystemPingListener, getActiveSystemPings } from "./holo-pings.mjs";
+import { setGlobesNavPaused } from "./planet-3d.mjs";
 
-// Ленивая подгрузка 3D-оррерия звёздной системы (0 нагрузки при старте Foundry и на карте сектора).
+// Ленивая подгрузка 3D-оррерия звёздной системы (0 нагрузки при старте Foundry; фоновый idle-прогрев после открытия карты).
 let _sys3dMod = null;
 let _sys3dLoading = null;
+let _sys3dPrefetchScheduled = false;
 function loadSystem3D() {
   if (_sys3dMod) return Promise.resolve(_sys3dMod);
   if (!_sys3dLoading) {
@@ -28,8 +30,16 @@ function loadSystem3D() {
   return _sys3dLoading;
 }
 
-export function stopSystem3D() {
-  _sys3dMod?.stopSystem3D?.();
+function prefetchSystem3D() {
+  if (_sys3dMod || _sys3dLoading || _sys3dPrefetchScheduled || typeof setTimeout !== "function") return;
+  _sys3dPrefetchScheduled = true;
+  const run = () => { if (D.open && isHololithMode()) loadSystem3D(); };
+  if (typeof globalThis.requestIdleCallback === "function") globalThis.requestIdleCallback(run, { timeout: 1200 });
+  else setTimeout(run, 450);
+}
+
+export function stopSystem3D(release = false) {
+  _sys3dMod?.stopSystem3D?.(release);
 }
 
 export function disposeSystem3DResources() {
@@ -82,7 +92,10 @@ export function renderActiveMap(el, ctx) {
   const svg = el?.querySelector?.(".sx-map");
   const stage = el?.querySelector?.(".sx-holo-stage");
   if (isHololithMode()) {
-    if (syncHololith(el, ctx)) return;
+    if (syncHololith(el, ctx)) {
+      prefetchSystem3D();
+      return;
+    }
   }
   pauseHololith();
   wrap?.classList.remove("is-hololith");
@@ -183,7 +196,14 @@ let _enterSeq = 0;
 let _warpVeilTimer = 0;
 let _layerTransition = false;
 
+export function isLayerTransitioning() {
+  return _layerTransition;
+}
+
 const waitMs = ms => new Promise(r => setTimeout(r, ms));
+const nextFrame = () => (typeof requestAnimationFrame === "function"
+  ? new Promise(r => requestAnimationFrame(() => r()))
+  : waitMs(16));
 
 /** Создаёт или возвращает кинематографическую завесу «скачка в варп» поверх окна карты. */
 function ensureWarpVeil() {
@@ -221,24 +241,39 @@ export async function enterSystem(id, { animate = true } = {}) {
   if (_layerTransition) return;
   const rawA = atlasRaw();
   const a = game.actors.get(id), p = rawA?.pos?.[id];
-  if (!a || (!game.user.isGM && !a.testUserPermission(game.user, "OBSERVER"))) return;
+  if (!a || !isActorVisibleInCurrentView(a, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER)) return;
   const { w: cw, h: ch } = atlasSize(rawA);
   const seq = ++_enterSeq;
   if (D.layer !== "system") D.prevView = { ...D.view };
 
   const shouldFade = animate && !!p && D.layer !== "system" && typeof document !== "undefined";
   _layerTransition = true;
+  setGlobesNavPaused(true);
+  let veilShown = false;
+  let veilCleared = false;
+  const clearVeilOnce = (dive = false) => {
+    if (!veilShown || veilCleared) return;
+    veilCleared = true;
+    setWarpVeil("out", { dive });
+  };
   try {
-    const sys3dPromise = isHololithMode() ? loadSystem3D() : null;
+    const sys3dPromise = isHololithMode()
+      ? Promise.race([loadSystem3D(), waitMs(4000).then(() => _sys3dMod)])
+      : null;
     if (shouldFade) {
-      // Фаза 1: плавное приближение на звезду + мягкое затемнение до 100% темноты
+      // Фаза 1: быстрый плавный нырок к звезде + гарантированный потолок ожидания (никогда не зависнет на завесе!)
+      veilShown = true;
       setWarpVeil("in", { dive: isHololithMode() });
       playWarpCue("in");
       const w = 240;
-      const flyP = animateView({ x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w }, 360);
-      await Promise.all([flyP, waitMs(370), sys3dPromise]);
+      const flyP = animateView({ x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w }, 220);
+      await Promise.all([
+        Promise.race([flyP, waitMs(320)]),
+        waitMs(230),
+        sys3dPromise
+      ]);
       if (seq !== _enterSeq || !D.open || D.tab !== "map" || D.edit) {
-        setWarpVeil("out");
+        clearVeilOnce(false);
         return;
       }
     } else if (sys3dPromise) {
@@ -249,19 +284,19 @@ export async function enterSystem(id, { animate = true } = {}) {
     D.layer = "system"; D.sysId = id; D.body = null; D.sysZoneId = null; D.sel = { kind: "system", id };
     RT.svCam = null; RT.svSig = "";
     CB.refresh();
-    // Фаза 2: даём GPU/DOM спокойно отрендерить первый кадр за тёмной завесой, затем синхронно проявляем + плавный подлёт!
+    // Фаза 2: проявляем сцену сразу после первого отрисованного кадра 3D-оррерия (без лишней искусственной задержки)
     if (shouldFade) {
-      await waitMs(75);
+      await Promise.race([nextFrame(), waitMs(60)]);
       if (seq === _enterSeq && D.layer === "system") {
-        _sys3dMod?.system3DArrive?.(620);
-        requestAnimationFrame(() => {
-          if (seq === _enterSeq) setWarpVeil("out", { dive: isHololithMode() });
-        });
+        _sys3dMod?.system3DArrive?.(460);
+        clearVeilOnce(isHololithMode());
       }
     } else if (isHololithMode()) {
-      _sys3dMod?.system3DArrive?.(320);
+      _sys3dMod?.system3DArrive?.(280);
     }
   } finally {
+    if (veilShown && !veilCleared) clearVeilOnce(false);
+    setGlobesNavPaused(false);
     if (seq === _enterSeq) _layerTransition = false;
   }
 }
@@ -273,22 +308,31 @@ export async function exitSystem({ animate = true } = {}) {
   const returningToWebway = D.returnTab === "webway";
   const shouldFade = !returningToWebway && animate && isHololithMode() && typeof document !== "undefined";
   _layerTransition = true;
+  setGlobesNavPaused(true);
+  let veilShown = false;
+  let veilCleared = false;
+  const clearVeilOnce = (dive = false) => {
+    if (!veilShown || veilCleared) return;
+    veilCleared = true;
+    setWarpVeil("out", { dive });
+  };
   try {
     if (shouldFade) {
-      // Фаза 1: плавный отлёт камеры 3D-системы + мягкое затемнение
+      // Фаза 1: быстрый отлёт камеры 3D-системы + затемнение
+      veilShown = true;
       setWarpVeil("in", { dive: true });
       playWarpCue("out");
-      _sys3dMod?.system3DPullOut?.(320);
-      await waitMs(360);
+      _sys3dMod?.system3DPullOut?.(200);
+      await waitMs(220);
       if (seq !== _enterSeq || D.layer !== "system") {
-        setWarpVeil("out");
+        clearVeilOnce(false);
         return;
       }
     }
     stopSystemOrbitLoop();
     setSystemPingListener("system2d", null);
-    stopSystem3D();
-    disposeSystem3DResources();
+    // Ставим 3D-систему на паузу БЕЗ уничтожения WebGL2-контекста и кэша .glb -> повторный вход < 5 мс!
+    stopSystem3D(false);
     cancelViewAnim();
     if (returningToWebway) {
       D.returnTab = "";
@@ -311,20 +355,20 @@ export async function exitSystem({ animate = true } = {}) {
     if (isHololithMode()) {
       if (p) holoCenterOn(p, Math.max(520, cw * 0.28), false);
       if (shouldFade) {
-        await waitMs(65);
+        await Promise.race([nextFrame(), waitMs(60)]);
         if (seq === _enterSeq && D.layer === "sector") {
-          holoFit(true, 580);
-          requestAnimationFrame(() => {
-            if (seq === _enterSeq) setWarpVeil("out", { dive: true });
-          });
+          holoFit(true, 440);
+          clearVeilOnce(true);
         }
       } else {
-        holoFit(true, 420);
+        holoFit(true, 360);
       }
     } else {
-      animateView(back, 360).then(ok => { if (ok) scheduleMap(); });
+      animateView(back, 320).then(ok => { if (ok) scheduleMap(); });
     }
   } finally {
+    if (veilShown && !veilCleared) clearVeilOnce(false);
+    setGlobesNavPaused(false);
     if (seq === _enterSeq) _layerTransition = false;
   }
 }
@@ -527,7 +571,7 @@ function renderSystem2DPings(host, now = performance.now()) {
   }
   const hostRect = host.getBoundingClientRect();
   const actor = game.actors?.get?.(D.sysId);
-  const isGM = !!game.user?.isGM;
+  const isGM = isGmView();
   const liveIds = new Set();
   for (let i = 0; i < pings.length; i++) {
     const pg = pings[i];
@@ -683,11 +727,10 @@ export function renderSystemLayer(el, ctx) {
       return;
     }
   }
-  stopSystem3D();
-  disposeSystem3DResources();
+  stopSystem3D(true);
   const ships = fleetList(ctx.A).filter(f => f.sys === D.sysId)
     .map(f => ({ id: f.id, name: f.name, color: f.color, body: f.body, sel: D.sel?.kind === "ship" && D.sel.id === f.id }));
-  const { html, sig } = systemLayerHTML(actor, { isGM: game.user.isGM, sel: D.body || "", selZone: D.sysZoneId || "", ships });
+  const { html, sig } = systemLayerHTML(actor, { isGM: isGmView(), sel: D.body || "", selZone: D.sysZoneId || "", ships });
   host.classList.toggle("paused", !D.spin);
   if (sig !== RT.svSig || !host.querySelector(".sv-cam")) {
     _orbitPausedMs = 0;

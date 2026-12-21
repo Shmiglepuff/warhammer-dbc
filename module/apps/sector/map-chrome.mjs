@@ -6,7 +6,8 @@ import { planCourse } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural,
-  isProtectorateEnabled, getActiveCampaignTabMeta, activeAtlasId, PROT_ZOOM_MIN, PROT_ZOOM_MAX, clampProtZoom
+  isProtectorateEnabled, getActiveCampaignTabMeta, activeAtlasId, PROT_ZOOM_MIN, PROT_ZOOM_MAX, clampProtZoom,
+  isRealGM, isGmView
 } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
 import { activeCommandShip } from "./systems-ctx.mjs";
@@ -40,18 +41,22 @@ export function renderEraBar(ctx) {
 }
 
 export function renderOverlays() {
-  const isGM = Boolean(game.user?.isGM);
+  const realGM = isRealGM();
+  const gmView = isGmView();
   const audioOn = isHoloAudioEnabled();
   const audioBtn = `<a class="sx-ov-btn sx-audio-btn ${audioOn ? "on" : ""}" data-act="holo-audio-toggle" data-tooltip="${audioOn ? "Выключить фоновый звук мостика" : "Включить атмосферный звук Когитатора мостика"}"><i class="fa-solid ${audioOn ? "fa-volume-high" : "fa-volume-xmark"}"></i></a>`;
+  const pviewBtn = realGM
+    ? `<a class="sx-ov-btn sx-pview-ov ${D.asPlayer ? "on" : ""}" data-act="toggle-player-view" data-tooltip="${D.asPlayer ? "Режим «Вид игрока» включён — нажмите, чтобы вернуться в вид Мастера" : "Посмотреть карту сектора, систем и Паутины глазами игрока (скрывает туман, gmOnly-зоны, маршруты и тайны ГМа)"}"><i class="fa-solid ${D.asPlayer ? "fa-user-check" : "fa-eye"}"></i><span>${D.asPlayer ? "Вид игрока" : "Как игрок"}</span></a>`
+    : "";
   if (D.layer === "system") {
     const wwBack = D.returnTab === "webway"
       ? `<a class="sx-ov-btn sx-tab-webway active" data-act="sys-exit" data-tooltip="Вернуться из Карманного измерения в Атлас Паутины (Esc)"><i class="fa-solid fa-dharmachakra"></i><span>← В Паутину</span></a>`
       : "";
-    const baseBtns = isGM
+    const baseBtns = gmView
       ? `<a class="sx-ov-btn" data-act="sys-open-generator" data-tooltip="Открыть Астрокартографический конструктор (плотность, точное число планет, газовые гиганты, миры)"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Конструктор</span></a>`
         + `<a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование системы" : "Открыть панель редактора системы справа (планеты, звёзды, спутники по ЛКМ)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор системы"}</span></a>`
       : "";
-    return wwBack + baseBtns + audioBtn;
+    return wwBack + baseBtns + pviewBtn + audioBtn;
   }
   const protOn = isProtectorateEnabled();
   const OVS = [
@@ -68,16 +73,32 @@ export function renderOverlays() {
     <div class="sx-lp-h"><span>СЛОИ КАРТЫ</span><a data-act="layers-reset" data-tooltip="Показать все слои">Сброс</a></div>
     ${LAYER_OPTS.map(([k, lbl, ic]) => `<label class="sx-lp-row"><input type="checkbox" data-act="layer-opt" data-layer="${k}" ${lay[k] !== false ? "checked" : ""}/><i class="fa-solid ${ic}"></i><span>${lbl}</span></label>`).join("")}
   </div>` : "";
-  const editPill = isGM && D.layer === "sector"
-    ? `<span class="sx-ov-sep" aria-hidden="true"></span><a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование карты" : "Открыть студию редактирования карты (кисть, зоны, маршруты, звёзды)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор"}</span></a>`
+  const editPill = gmView && D.layer === "sector"
+    ? `<a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование карты" : "Открыть студию редактирования карты (кисть, зоны, маршруты, звёзды)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор"}</span></a>`
     : "";
+  const gmBar = realGM ? `<span class="sx-ov-sep" aria-hidden="true"></span>${pviewBtn}${editPill}` : "";
   return OVS.map(o => `<a class="sx-ov-btn ${D.overlay === o.k ? "on" : ""}" data-ov="${o.k}" data-tooltip="Тактический слой: ${o.label}"><i class="fa-solid ${o.icon}"></i><span>${o.label}</span></a>`).join("")
     + `<a class="sx-ov-btn ${D.ruler ? "on" : ""}" data-act="ruler-toggle" data-tooltip="Дальномер: выберите две системы для расчёта дистанции и перелёта"><i class="fa-solid fa-ruler"></i></a>`
     + `<span class="sx-layers-wrap"><a class="sx-ov-btn ${D.layersOpen ? "on" : ""}" data-act="layers-toggle" data-tooltip="Видимость слоёв карты (маршруты, подписи, зоны, сетка)"><i class="fa-solid fa-layer-group"></i><span>Слои</span></a>${layPop}</span>`
     + (isHolo ? `<a class="sx-ov-btn sx-tac-btn ${tacOn ? "on" : ""}" data-act="holo-tac-toggle" data-tooltip="Тактический режим проектора мостика (золотой/изумрудный гололит со сканлайнами)"><i class="fa-solid fa-tower-broadcast"></i><span>Мостик</span></a>` : "")
     + audioBtn
     + `<a class="sx-ov-btn sx-engine-btn ${isHolo ? "on" : ""}" data-act="engine-toggle" data-tooltip="Переключить движок карты: 3D Гололит (WebGL2 + 2D) / Классическая карта (SVG). Все данные сектора сохраняются."><i class="fa-solid ${isHolo ? "fa-cube" : "fa-scroll"}"></i><span>${isHolo ? "3D Гололит" : "SVG Классика"}</span></a>`
-    + editPill;
+    + gmBar;
+}
+
+/** Баннер активного режима «Вид игрока» поверх карты сектора / системы. */
+export function renderPlayerViewBanner(ctx = null) {
+  if (!isRealGM() || !D.asPlayer) return "";
+  const gmOnlySector = Boolean(ctx?.activeMeta?.gmOnly);
+  const warn = gmOnlySector
+    ? `<span class="sx-pv-warn" data-tooltip="У самого этого сектора включён флаг «Только ГМ» — игроки не увидят его в списке секторов"><i class="fa-solid fa-eye-slash"></i>Сектор скрыт от игроков</span>`
+    : "";
+  return `<div class="sx-pview-banner" role="status" aria-live="polite">
+    <i class="fa-solid fa-user-check"></i>
+    <span><b>Вид игрока</b> · показаны только открытые системы, маршруты, зоны и разведанные объекты</span>
+    ${warn}
+    <a class="sx-pv-exit" data-act="toggle-player-view" data-tooltip="Вернуться в обычный режим Мастера"><i class="fa-solid fa-rotate-left"></i>Вид ГМа</a>
+  </div>`;
 }
 
 export function renderRulerBanner(ctx) {
@@ -94,18 +115,23 @@ export function renderRulerBanner(ctx) {
 
 export function renderHead(ctx) {
   const { systems, A, sectorName, atlases = [], activeAtlasId = "" } = ctx;
+  const realGM = isRealGM();
+  const isGM = isGmView();
   const protOn = isProtectorateEnabled();
   const prot = protOn ? systems.filter(s => s.prot).length : 0;
   const hab = systems.reduce((n, s) => n + (s.habitable || 0), 0);
-  const hidden = game.user.isGM ? systems.filter(s => !s.discovered).length : 0;
+  const hidden = isGM ? systems.filter(s => !s.discovered).length : 0;
   const crest = game.settings.get(NS, "dynastyCrest") || "";
-  const showPicker = atlases.length > 1 || (game.user.isGM && atlases.length >= 1);
+  const pickerEntries = (!isGM && ctx.activeMeta?.gmOnly && !atlases.some(e => e.id === activeAtlasId))
+    ? [ctx.activeMeta, ...atlases]
+    : atlases;
+  const showPicker = pickerEntries.length > 1 || (isGM && pickerEntries.length >= 1);
   const titleSlot = showPicker
     ? `<div class="sx-sec-bar">
         <select class="sx-sec-pick" data-act="atlas-switch" data-tooltip="Переключить сектор">
-          ${atlases.map(e => `<option value="${esc(e.id)}" ${e.id === activeAtlasId ? "selected" : ""}>${esc(e.name)}${e.gmOnly ? " [ГМ]" : ""}</option>`).join("")}
+          ${pickerEntries.map(e => `<option value="${esc(e.id)}" ${e.id === activeAtlasId ? "selected" : ""}>${esc(e.name)}${e.gmOnly ? " [ГМ]" : ""}</option>`).join("")}
         </select>
-        ${game.user.isGM ? `<a class="sx-sec-add" data-act="atlas-new" data-tooltip="Создать новый сектор"><i class="fa-solid fa-plus"></i></a>` : ""}
+        ${isGM ? `<a class="sx-sec-add" data-act="atlas-new" data-tooltip="Создать новый сектор"><i class="fa-solid fa-plus"></i></a>` : ""}
       </div>`
     : `<b>${esc(sectorName)}</b>`;
   return `
@@ -115,13 +141,13 @@ export function renderHead(ctx) {
     </div>
     <div class="sx-stats">
       <span data-tooltip="Звёздных систем"><b>${systems.length}</b><small>${plural(systems.length, "система", "системы", "систем")}</small></span>
-      <span data-tooltip="Субсекторов"><b>${A.subsectors.filter(s => game.user.isGM || !s.gmOnly).length}</b><small>субсект.</small></span>
+      <span data-tooltip="Субсекторов"><b>${A.subsectors.filter(s => isGM || !s.gmOnly).length}</b><small>субсект.</small></span>
       <span data-tooltip="Обитаемых миров"><b>${hab}</b><small>${plural(hab, "мир", "мира", "миров")}</small></span>
       ${prot ? `<span class="gold" data-tooltip="Систем в протекторате"><b>${prot}</b><small>протект.</small></span>` : ""}
       ${hidden ? `<span class="dim" data-tooltip="Скрыто от игроков"><b>${hidden}</b><small>скрыто</small></span>` : ""}
     </div>
     <div class="sx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-f="search" placeholder="Поиск системы, объекта…" value="${esc(D.search)}" list="sx-sys-list"/>
-      <datalist id="sx-sys-list">${systems.map(s => `<option value="${esc(s.name)}">`).join("")}${collectLocalObjectEntries(systems, { isGM: !!game.user?.isGM }).map(b => `<option value="${esc(b.name)}" label="${esc(b.roleLabel)}">`).join("")}</datalist></div>
+      <datalist id="sx-sys-list">${systems.map(s => `<option value="${esc(s.name)}">`).join("")}${collectLocalObjectEntries(systems, { isGM }).map(b => `<option value="${esc(b.name)}" label="${esc(b.roleLabel)}">`).join("")}</datalist></div>
     <nav class="sx-tabs">
       <a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>
       ${isWebwayTabVisible(A) ? `<a class="sx-tab-webway ${D.tab === "webway" ? "active" : ""}" data-tab="webway" data-tooltip="Атлас и Генератор Паутины Древних"><i class="fa-solid fa-dharmachakra"></i>Паутина</a>` : ""}
@@ -136,7 +162,8 @@ export function renderHead(ctx) {
         <a class="sx-pz-btn ${pz >= PROT_ZOOM_MAX - 0.001 ? "is-limit" : ""}" data-act="prot-zoom" data-d="0.1" data-tooltip="Приблизить (+10%, Ctrl + колесо вверх)"><i class="fa-solid fa-magnifying-glass-plus"></i></a>
       </div>`;
     })() : ""}
-    ${game.user.isGM && D.tab === "map" ? `<a class="sx-editbtn ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.layer === "system" ? (D.edit ? "Закончить правку системы" : "Открыть редактор системы справа: добавление планет, звёзд, спутников по ЛКМ") : (D.edit ? "Закончить правку карты" : "Рисовать сектора, субсекторы, зоны, маршруты; расставлять системы")}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i>${D.edit ? "Готово" : (D.layer === "system" ? "Редактор системы" : "Редактор карты")}</a>` : ""}
+    ${realGM && (D.tab === "map" || D.tab === "webway") ? `<a class="sx-pview-btn ${D.asPlayer ? "on" : ""}" data-act="toggle-player-view" data-tooltip="${D.asPlayer ? "Режим «Вид игрока» включён — нажмите, чтобы вернуться в вид Мастера" : "Посмотреть карту сектора, систем и Паутины глазами игрока (скрывает туман, gmOnly-зоны, маршруты и тайны ГМа)"}"><i class="fa-solid ${D.asPlayer ? "fa-user-check" : "fa-eye"}"></i><span>${D.asPlayer ? "Вид игрока" : "Как игрок"}</span></a>` : ""}
+    ${isGM && D.tab === "map" ? `<a class="sx-editbtn ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.layer === "system" ? (D.edit ? "Закончить правку системы" : "Открыть редактор системы справа: добавление планет, звёзд, спутников по ЛКМ") : (D.edit ? "Закончить правку карты" : "Рисовать сектора, субсекторы, зоны, маршруты; расставлять системы")}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i>${D.edit ? "Готово" : (D.layer === "system" ? "Редактор системы" : "Редактор карты")}</a>` : ""}
     <a class="sx-close-btn" data-act="toggle" data-tooltip="Свернуть полноэкранную панель (Esc)"><i class="fa-solid fa-chevron-up"></i><span>Свернуть</span></a>
 `;
 }
@@ -397,7 +424,7 @@ export function renderLegend() {
     ["shipyard", "Верфь / Порт"],
     ["pirate",   "Пираты"],
     ["xenos",    "Ксеносы"],
-    ...(game.user?.isGM ? [["chaos", "Скверна (ГМ)"]] : [])
+    ...(isGmView() ? [["chaos", "Скверна (ГМ)"]] : [])
   ].map(([k, l]) => `<span><img class="lg-role-art" src="${esc(ROLE_ART[k])}" alt=""/>${l}</span>`).join("");
   const zones = Object.entries(ZONE_KINDS).map(([k, z]) => {
     const cls = k === "void" ? " lg-void" : (k === "hazard" ? " lg-hazard" : (k === "territory" ? " lg-territory" : ""));
@@ -412,7 +439,7 @@ export function renderLegend() {
         <span><i class="lg-ring"></i>Протекторат</span>
         <span><i class="lg-x">✕</i>Потерянный мир</span>
         <span><i class="lg-ship"></i>Корабль</span>
-        ${game.user.isGM ? `<span><i class="lg-chaos"></i>Скверна (Мастер)</span><span><i class="lg-hidden"></i>Скрыта от игроков</span>` : ""}
+        ${isGmView() ? `<span><i class="lg-chaos"></i>Скверна (Мастер)</span><span><i class="lg-hidden"></i>Скрыта от игроков</span>` : ""}
       </div>
       <div class="sx-leg-sec"><b>Варп-маршруты</b>${routes}</div>
       <div class="sx-leg-sec"><b>Космические зоны</b>${zones}</div>
