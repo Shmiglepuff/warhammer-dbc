@@ -176,7 +176,7 @@ function createDoomBookPaginator(pal, art, charName) {
     }
   };
 
-  const finalizePages = () => {
+  const finalizePages = (jpegQuality = 0.80) => {
     pages.forEach((p, idx) => {
       const c = p.ctx;
       // Центральная книжная линейка между колонками на страницах 2+
@@ -214,9 +214,11 @@ function createDoomBookPaginator(pal, art, charName) {
       c.textAlign = "left";
       c.textBaseline = "alphabetic";
     });
-    return pages.map(p => {
-      const dataUrl = p.canvas.toDataURL("image/jpeg", 0.92);
+
+    const encodeAt = (q) => pages.map(p => {
+      const dataUrl = p.canvas.toDataURL("image/jpeg", q);
       return {
+        canvas: p.canvas,
         dataUrl,
         jpegBytes: base64ToBytes(dataUrl),
         widthPx: PAGE_W,
@@ -225,6 +227,16 @@ function createDoomBookPaginator(pal, art, charName) {
         pageHpt: 841.89
       };
     });
+
+    // Адаптивно удерживаем итоговый PDF ≤ 1.32 МБ (для гарантированной работы data: URI в любых браузерах
+    // ниже лимита Chromium 2 МБ, при сохранении высокой чёткости 150 DPI!).
+    let encoded = encodeAt(jpegQuality);
+    const sumBytes = (arr) => arr.reduce((acc, it) => acc + it.jpegBytes.length, 0);
+    for (const q of [0.72, 0.62, 0.52]) {
+      if (sumBytes(encoded) <= 1_320_000) break;
+      encoded = encodeAt(q);
+    }
+    return encoded;
   };
 
   return {

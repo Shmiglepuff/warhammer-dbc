@@ -188,11 +188,59 @@ export function encodeJpegPagesToPdf(pages) {
   return merged;
 }
 
+const MAX_DATA_URL_BYTES = 1_400_000; // ~1.87 MB в base64 — строго ниже лимита Chromium kMaxURLChars (2 МБ)
+
 /**
- * Скачивает бинарный или текстовый файл напрямую через `data:` URI (0% `blob:` URL!).
- * Полностью совместим с Foundry VTT Desktop (Electron) и всеми браузерами:
- * не вызывает системное окно Windows «Выберите приложение для ссылки blob»
- * и никогда не протухает при открытом диалоге «Сохранить как».
+ * Сохраняет бинарный или текстовый файл БЕЗ `blob:` URL:
+ *  1. В первую очередь (если доступно и передан user-gesture) открывает нативный
+ *     диалог ОС «Сохранить как…» через File System Access API (`showSaveFilePicker`) —
+ *     без лимита размера 2 МБ и с явным выбором папки пользователем.
+ *  2. Фолбэк (Firefox / среды без FilePicker): прямое скачивание через `data:` URI
+ *     в папку «Загрузки» браузера (если размер ≤ 1.4 МБ).
+ * Возвращает `{ ok, method, filename, cancelled? }` (в синхронном вызове `saveFileWithoutBlob` — boolean).
+ */
+export async function saveFileDialogOrData(data, mimeType, filename) {
+  if (typeof document === "undefined") return { ok: false, method: "none", filename: "" };
+  const bytes = data instanceof Uint8Array ? data : utf8ToBytes(String(data ?? ""));
+  const safeMime = String(mimeType || "application/octet-stream").split(";")[0].trim();
+  const safeName = String(filename || "download.bin");
+
+  // 1. Нативный диалог ОС «Сохранить как…» (работает в Chrome/Edge/Electron, без blob: и без лимита 2 МБ)
+  if (typeof globalThis.showSaveFilePicker === "function") {
+    try {
+      const ext = safeName.includes(".") ? `.${safeName.split(".").pop().toLowerCase()}` : ".bin";
+      const desc = safeMime === "application/pdf"
+        ? "Документ PDF (DoomBC)"
+        : safeMime === "text/html"
+          ? "Веб-страница HTML (DoomBC)"
+          : "Файл";
+      const handle = await globalThis.showSaveFilePicker({
+        suggestedName: safeName,
+        types: [{ description: desc, accept: { [safeMime]: [ext] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(bytes);
+      await writable.close();
+      return { ok: true, method: "picker", filename: handle?.name || safeName };
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        return { ok: false, cancelled: true, method: "picker", filename: safeName };
+      }
+      // В остальных случаях (например, UserActivation истёк после долгого async-рендера) падаем на data: URI
+    }
+  }
+
+  // 2. Фолбэк: прямое скачивание в «Загрузки» через data: URI (строго проверяем лимит 2 МБ Chromium!)
+  if (bytes.length > MAX_DATA_URL_BYTES) {
+    return { ok: false, tooLargeForDataUrl: true, method: "data", filename: safeName, bytes: bytes.length };
+  }
+  const ok = saveFileWithoutBlob(bytes, safeMime, safeName);
+  return { ok, method: "data", filename: safeName, bytes: bytes.length };
+}
+
+/**
+ * Синхронное скачивание файла напрямую через `data:` URI (0% `blob:` URL!).
+ * Полностью совместимо с браузерами и Foundry VTT Desktop (для файлов ≤ 1.4 МБ).
  */
 export function saveFileWithoutBlob(data, mimeType, filename) {
   if (typeof document === "undefined") return false;

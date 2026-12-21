@@ -19,7 +19,7 @@ import { PSY_NATURES, PSY_ACTIONS } from "../constants/psyker.mjs";
 import { isPowerArmorForRig } from "../constants/rig.mjs";
 import { esc } from "../helpers/html.mjs";
 import { actorItemsArray, fateTerm } from "../helpers/utils.mjs";
-import { encodeJpegPagesToPdf, saveFileWithoutBlob } from "./pdf-writer.mjs";
+import { encodeJpegPagesToPdf, saveFileDialogOrData, saveFileWithoutBlob } from "./pdf-writer.mjs";
 import { renderCharacterPdfPages, partitionInventoryItems } from "./character-pdf-canvas.mjs";
 import { groupWeaponsForSheet } from "./character-pdf-sheet-p1.mjs";
 import {
@@ -515,9 +515,22 @@ export async function downloadCharacterPdf(actor, { mode = "doombc", cachedPages
   try {
     const pages = cachedPages || (await renderCharacterPdfPages(target, resolveDossierTheme, { mode: cleanMode })).pages;
     const pdfBytes = encodeJpegPagesToPdf(pages);
-    if (saveFileWithoutBlob(pdfBytes, "application/pdf", pdfFilename)) {
-      globalThis.ui?.notifications?.info(`PDF-лист «${target.name}» сохранён как ${pdfFilename} (${pages.length} стр. A4).`);
-      return { ok: true, mode: "pdf", filename: pdfFilename, bytes: pdfBytes.length };
+    const saved = await saveFileDialogOrData(pdfBytes, "application/pdf", pdfFilename);
+    if (saved.cancelled) {
+      return { ok: false, mode: "cancelled", filename: pdfFilename };
+    }
+    if (saved.ok) {
+      const where = saved.method === "picker"
+        ? `в выбранную папку (${saved.filename})`
+        : `в папку «Загрузки» (${saved.filename})`;
+      globalThis.ui?.notifications?.info(`PDF-лист «${target.name}» сохранён ${where} — ${pages.length} стр. A4.`);
+      return { ok: true, mode: "pdf", method: saved.method, filename: saved.filename, bytes: pdfBytes.length };
+    }
+    if (saved.tooLargeForDataUrl) {
+      // Если страниц очень много (>1.4 МБ даже сжатыми) и нет showSaveFilePicker — открываем нативную печать A4 → «Сохранить как PDF»
+      _printPagesViaHiddenIframe(pages, target.name);
+      globalThis.ui?.notifications?.info(`Лист «${target.name}» (${pages.length} стр.) открыт в окне печати — выберите «Сохранить как PDF».`);
+      return { ok: true, mode: "print", filename: pdfFilename, bytes: pdfBytes.length };
     }
   } catch (err) {
     console.warn("warhammer-dbc | downloadCharacterPdf failed, falling back to HTML:", err);
@@ -525,11 +538,13 @@ export async function downloadCharacterPdf(actor, { mode = "doombc", cachedPages
 
   const htmlFilename = _safeFilename(target.name);
   const html = buildCharacterPrintHtml(target, { mode: cleanMode });
-  if (saveFileWithoutBlob(html, "text/html", htmlFilename)) {
-    globalThis.ui?.notifications?.info(`Лист «${target.name}» сохранён как ${htmlFilename}.`);
-    return { ok: true, mode: "html", filename: htmlFilename };
+  const savedHtml = await saveFileDialogOrData(html, "text/html", htmlFilename);
+  if (savedHtml.ok) {
+    const where = savedHtml.method === "picker" ? `в выбранную папку (${savedHtml.filename})` : `в папку «Загрузки» (${savedHtml.filename})`;
+    globalThis.ui?.notifications?.info(`HTML-лист «${target.name}» сохранён ${where}.`);
+    return { ok: true, mode: "html", filename: savedHtml.filename };
   }
-  globalThis.ui?.notifications?.warn("Не удалось сохранить лист персонажа.");
+  if (!savedHtml.cancelled) globalThis.ui?.notifications?.warn("Не удалось сохранить лист персонажа.");
   return { ok: false, mode: "none", filename: "" };
 }
 
@@ -675,8 +690,11 @@ export function exportCharacterPdf(actor, { mode: initMode = "doombc" } = {}) {
         else globalThis.ui?.notifications?.warn("Сначала дождитесь сборки страниц или нажмите «Скачать PDF».");
       } else if (act === "download-html") {
         const html = buildCharacterPrintHtml(target, { mode: curMode });
-        saveFileWithoutBlob(html, "text/html", htmlFilename);
-        globalThis.ui?.notifications?.info(`HTML-лист «${target.name}» сохранён как ${htmlFilename}.`);
+        const savedHtml = await saveFileDialogOrData(html, "text/html", htmlFilename);
+        if (savedHtml.ok) {
+          const where = savedHtml.method === "picker" ? `в выбранную папку (${savedHtml.filename})` : `в папку «Загрузки» (${savedHtml.filename})`;
+          globalThis.ui?.notifications?.info(`HTML-лист «${target.name}» сохранён ${where}.`);
+        }
       }
     });
 

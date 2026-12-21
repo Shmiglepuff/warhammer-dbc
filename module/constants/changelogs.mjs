@@ -5,6 +5,23 @@ export const GITHUB_RELEASES_URL = "https://github.com/Shmiglepuff/warhammer-dbc
 
 export const CHANGELOG_RELEASES = Object.freeze([
   {
+    version: "0.9.2",
+    date: "2026-12-21",
+    major: false,
+    codename: "Хотфикс сохранения PDF (нативный диалог «Сохранить как…» и обход лимита Chromium 2 МБ)",
+    summary: "Устранён баг Chromium/Electron, при котором многостраничный PDF-лист персонажа (>1,5 МБ в бинарном виде / >2 МБ в base64 `data:` URI) молча не сохранялся при клике «Скачать PDF». Теперь сохранение в первую очередь открывает нативный диалог ОС **«Сохранить как…»** (`showSaveFilePicker` без лимита размера и без `blob:` URL), а для сред без FilePicker адаптивно удерживает размер PDF ниже 1,32 МБ (с автоматическим переходом на печать A4 для сверхдлинных листов).",
+    sections: [
+      {
+        kind: "fixed",
+        title: "Исправления — Надёжное сохранение PDF и HTML-листов персонажа",
+        items: [
+          "**Нативный диалог «Сохранить как…» (`pdf-writer.mjs`, `character-pdf-export.mjs`)**: `saveFileDialogOrData` использует File System Access API (`showSaveFilePicker`) для прямого выбора папки пользователем (Chrome / Edge / Foundry Desktop Electron), корректно обрабатывает «Отмена» (`AbortError`) и сообщает в уведомлении, куда именно сохранён файл.",
+          "**Обход лимита 2 МБ Chromium на `data:` URI (`character-pdf-canvas.mjs`)**: адаптивное JPEG-кодирование страниц удерживает размер итогового PDF в пределах `≤ 1,32 МБ` (~1,15 МБ для 3-страничного листа DoomBC при сохранении высокой чёткости 150 DPI), а при превышении лимита на сверхбольших листах открывает окно печати A4 («Сохранить как PDF»)."
+        ]
+      }
+    ]
+  },
+  {
     version: "0.9.1",
     date: "2026-12-21",
     major: false,

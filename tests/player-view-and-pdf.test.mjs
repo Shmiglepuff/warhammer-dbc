@@ -12,7 +12,7 @@ import { renderWebwayTopbar, renderDioramaTopbar } from "../module/apps/sector/w
 import { renderOverview } from "../module/apps/sector/webway/inspector/webway-entities.mjs";
 import { projectWebwayView } from "../module/apps/sector/webway/webway-model.mjs";
 import {
-  bytesToBase64, base64ToBytes, encodeJpegPagesToPdf, saveFileWithoutBlob
+  bytesToBase64, base64ToBytes, encodeJpegPagesToPdf, saveFileDialogOrData, saveFileWithoutBlob
 } from "../module/apps/pdf-writer.mjs";
 import { buildCharacterPrintHtml } from "../module/apps/character-pdf-export.mjs";
 
@@ -289,4 +289,52 @@ test("4. Pure-JS PDF 1.4 writer encodes valid multi-page binary with exact xref 
   const htmlOut = buildCharacterPrintHtml({ name: "Адепт", type: "character", system: {}, items: [] });
   assert.doesNotMatch(htmlOut, /createObjectURL/, "Generated print HTML must NOT use URL.createObjectURL");
   assert.match(htmlOut, /data:text\/html;charset=utf-8,/);
+});
+
+test("5. saveFileDialogOrData uses native showSaveFilePicker first, handles cancel, and guards Chromium 2MB data: URL cap", async () => {
+  const sample = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+  let writtenBytes = null;
+  let closed = false;
+
+  // 1. showSaveFilePicker happy path
+  const prevDoc = globalThis.document;
+  const prevPicker = globalThis.showSaveFilePicker;
+  const prevMouse = globalThis.MouseEvent;
+  try {
+    globalThis.document = { body: { appendChild: () => {} }, createElement: () => ({ style: {}, dispatchEvent: () => {}, click: () => {}, remove: () => {} }) };
+    globalThis.MouseEvent = class { constructor(t) { this.type = t; } };
+    globalThis.showSaveFilePicker = async (opts) => ({
+      name: opts.suggestedName,
+      createWritable: async () => ({
+        write: async (b) => { writtenBytes = b; },
+        close: async () => { closed = true; }
+      })
+    });
+    const resOk = await saveFileDialogOrData(sample, "application/pdf", "test-doombc.pdf");
+    assert.equal(resOk.ok, true);
+    assert.equal(resOk.method, "picker");
+    assert.deepEqual(writtenBytes, sample);
+    assert.equal(closed, true);
+
+    // 2. User cancelled Save dialog -> cancelled=true, ok=false
+    globalThis.showSaveFilePicker = async () => { const e = new Error("abort"); e.name = "AbortError"; throw e; };
+    const resCancel = await saveFileDialogOrData(sample, "application/pdf", "test-doombc.pdf");
+    assert.equal(resCancel.ok, false);
+    assert.equal(resCancel.cancelled, true);
+
+    // 3. No picker -> data: URL works under 1.4 MB and flags tooLargeForDataUrl above 1.4 MB
+    delete globalThis.showSaveFilePicker;
+    const resSmall = await saveFileDialogOrData(sample, "application/pdf", "small.pdf");
+    assert.equal(resSmall.ok, true);
+    assert.equal(resSmall.method, "data");
+
+    const huge = new Uint8Array(1_500_000);
+    const resHuge = await saveFileDialogOrData(huge, "application/pdf", "huge.pdf");
+    assert.equal(resHuge.ok, false);
+    assert.equal(resHuge.tooLargeForDataUrl, true);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+    if (prevPicker === undefined) delete globalThis.showSaveFilePicker; else globalThis.showSaveFilePicker = prevPicker;
+    if (prevMouse === undefined) delete globalThis.MouseEvent; else globalThis.MouseEvent = prevMouse;
+  }
 });
