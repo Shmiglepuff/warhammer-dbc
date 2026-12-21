@@ -5,6 +5,7 @@ import { packIndex } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { KIND_LABELS, isNodeDown } from "./constants.mjs";
 import { openContextMenu } from "../v2/dom-compat.mjs";
+import { executeCompartmentDamageControl } from "./damage-control.mjs";
 
 const SHIPYARD_INDEX_FIELDS = [
   "system.kind", "system.power", "system.space", "system.sp", "system.hulls",
@@ -16,23 +17,39 @@ export const ShipyardMixin = {
   _wireShipyard(html) {
     const root = html[0]?.querySelector?.(".yd") ?? html.find(".yd")[0];
     if (!root) return;
+    const scope = root.closest?.('.tab[data-tab="components"]') ?? root;
     const sel = (v) => { this._bpSel = v; this.render(false); };
-    const hl = (id, on) => root.querySelectorAll(`[data-node="${id}"]`).forEach(e => e.classList.toggle("hl", on));
-    root.querySelectorAll("[data-node]").forEach(el => {
+    const hl = (id, on) => scope.querySelectorAll(`[data-node="${id}"]`).forEach(e => e.classList.toggle("hl", on));
+    scope.querySelectorAll("[data-node]").forEach(el => {
       el.addEventListener("mouseenter", () => hl(el.dataset.node, true));
       el.addEventListener("mouseleave", () => hl(el.dataset.node, false));
     });
-    root.querySelectorAll("[data-yd-node]").forEach(el => el.addEventListener("click", ev => { ev.preventDefault(); sel({ t: "node", id: el.dataset.ydNode }); }));
-    root.querySelectorAll("[data-yd-node]").forEach(el => el.addEventListener("dblclick", ev => { ev.preventDefault(); this.actor.items.get(el.dataset.ydNode)?.sheet.render(true); }));
-    root.querySelectorAll("[data-yd-slot]").forEach(el => el.addEventListener("click", ev => { ev.preventDefault(); sel({ t: "slot", kind: el.dataset.ydSlot, arc: el.dataset.arc || "" }); }));
+    scope.querySelectorAll("[data-yd-node]").forEach(el => el.addEventListener("click", ev => { ev.preventDefault(); sel({ t: "node", id: el.dataset.ydNode }); }));
+    scope.querySelectorAll("[data-yd-node]").forEach(el => el.addEventListener("dblclick", ev => { ev.preventDefault(); this.actor.items.get(el.dataset.ydNode)?.sheet.render(true); }));
+    scope.querySelectorAll("[data-yd-slot]").forEach(el => el.addEventListener("click", ev => { ev.preventDefault(); sel({ t: "slot", kind: el.dataset.ydSlot, arc: el.dataset.arc || "" }); }));
     const cur = () => (this._bpSel?.t === "node" ? this.actor.items.get(this._bpSel.id) : null);
+    scope.querySelectorAll("[data-bp-dc]").forEach(btn => btn.addEventListener("click", async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!this.isEditable || btn.disabled) return;
+      const actionKey = btn.dataset.bpDc;
+      const compId = btn.dataset.compId || cur()?.id || "";
+      if (!actionKey || !compId) return;
+      btn.disabled = true;
+      try {
+        await executeCompartmentDamageControl(this.actor, compId, actionKey);
+      } finally {
+        btn.disabled = false;
+      }
+    }));
     root.querySelectorAll("[data-yd-arc]").forEach(el => el.addEventListener("click", () => { if (this.isEditable) cur()?.update({ "system.weapon.arc": el.dataset.ydArc }); }));
     root.querySelectorAll("[data-yd-set]").forEach(el => el.addEventListener("click", () => {
       const it = cur(); if (!it || !this.isEditable) return;
       const f = el.dataset.ydSet, v = el.dataset.v === "1";
       if (f === "damaged") {
-        // Синхронизируем оба поля состояния узла: damaged (bool) и status (enum).
-        if (isNodeDown(it.system) !== v) {
+        // Синхронизируем оба поля состояния узла: damaged (bool) и status (enum), в т.ч. сброс разгерметизации.
+        const hasAnyHazard = Boolean(it.system.damaged || (it.system.status && it.system.status !== "intact"));
+        if ((!v && hasAnyHazard) || isNodeDown(it.system) !== v) {
           it.update({ "system.damaged": v, "system.status": v ? "damaged" : "intact" });
         }
         return;

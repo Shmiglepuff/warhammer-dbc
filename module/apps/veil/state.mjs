@@ -8,6 +8,7 @@ import { clamp } from "../../helpers/utils.mjs";
 export function _newJourney() {
   return {
     shipId: "", gellar: "ok", occulum: "ok", warpEngineDmg: false, emergency: false,
+    ignoreRiftHazard: false,
     entryLoc: "mandeville", stability: "", stabilityMult: 1, psyMod: 0, beaconHidden: false,
     baseDuration: null, beaconMod: 0, days: 0,
     senseSkill: "", navSkill: "", helmSkill: ""   // Навыки Проводника (Psyniscience/Navigation/Operate)

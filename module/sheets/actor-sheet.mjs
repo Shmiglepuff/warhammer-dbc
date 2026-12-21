@@ -292,6 +292,35 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     }
   }
 
+  /** Точечная перерисовка одной открытой вкладки персонажа без пересоздания шапки и всего листа. */
+  async refreshTabPart(tab = this._legacyTabs?.primary || "stats") {
+    if (!this.rendered || !this.element || this.actor.type !== "character") return false;
+    const pane = this.element.querySelector(`.sheet-body > .tab[data-tab="${tab}"]`);
+    if (!pane) return false;
+    const prevTop = pane.scrollTop;
+    const tpl = `systems/warhammer-dbc/templates/actor/parts/tab-${tab}.hbs`;
+    await Promise.all([ensureCharacterCoreTemplates(), ensureActorTabTemplate(tab), ensureActorTabStyle(tab)]);
+    const ctx = await this.getData({ onlyTab: tab });
+    const htmlStr = await foundry.applications.handlebars.renderTemplate(tpl, ctx);
+    if (!pane.isConnected) return false;
+    const tmp = document.createElement("template");
+    tmp.innerHTML = htmlStr.trim();
+    const next = tmp.content.firstElementChild;
+    if (!next) return false;
+    if (this._legacyTabs?.primary === tab) next.classList.add("active");
+    pane.replaceWith(next);
+    next.scrollTop = prevTop;
+    this._bindTabListeners(wrapLegacyDom(next), tab);
+    if (!this.isEditable) {
+      next.querySelectorAll("input, select, textarea, button").forEach(el => {
+        if (el.matches(SAFE_VIEW_SELECTOR)) return;
+        el.disabled = true;
+      });
+      this._unlockSafeViewControls(next);
+    }
+    return true;
+  }
+
   _mountNightTab(root) {
     const nlRoot = (root instanceof HTMLElement ? root : root?.[0])?.querySelector?.(".nlt-root");
     if (!nlRoot || nlRoot.dataset.nlMounted) return;

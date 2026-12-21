@@ -106,7 +106,30 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
   const bodyType = String(src.bodyType || "").toLowerCase();
   const climate = String(src.climate || "").toLowerCase();
   const worldEnv = String(src.worldEnv || "").toLowerCase();
-  const shattered = !!(opts.lost || src.lost);
+  const shattered = Boolean(opts.lost || src.lost || src.shattered || role === "shattered");
+  const isPlanetoid = Boolean(src.isPlanetoid || bodyType === "planetoid" || String(src.bodySize || "").toLowerCase() === "planetoid");
+
+  if (bodyType === "warprift") {
+    const tier = Math.max(1, Math.min(3, Math.round(Number(src.riftTier) || 2)));
+    const hR = hashStr(String(src.id || src.name || "rift"));
+    const riftPals = {
+      1: { colA: [0.34, 0.08, 0.44], colB: [0.84, 0.24, 0.62], atmo: [0.76, 0.44, 1.0] },
+      2: { colA: [0.46, 0.06, 0.32], colB: [0.96, 0.18, 0.48], atmo: [0.90, 0.34, 0.96] },
+      3: { colA: [0.54, 0.04, 0.20], colB: [1.00, 0.16, 0.38], atmo: [1.00, 0.42, 0.78] }
+    };
+    return {
+      kind: 17,
+      variantIdx: tier,
+      variant: tier,
+      ...riftPals[tier],
+      key: "warpRift",
+      seed: (hR % 9973) + 17,
+      ring: 0,
+      hasRing: 0,
+      shattered: 0,
+      isPlanetoid: 0
+    };
+  }
 
   let key = "";
   if (bodyType === "star" || opts.asStar || ["blackhole", "whitehole", "redhole"].includes(starClass)) {
@@ -149,8 +172,8 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     key = "desert";
   } else if (worldEnv === "temperate" || worldEnv === "jungle" || role === "civilised" || role === "frontier" || role === "feral") {
     key = "terra";
-  } else if (role === "mining" || role === "quarry" || role === "dead" || role === "penal" || role === "tomb" || role === "shipyard" || role === "beacon" || bodyType === "moon" || /луна|гидрафур|бакка|верф|маяк|сепулькр|гробниц|кандал/i.test(nameTxt)) {
-    key = "barren";
+  } else if (role === "mining" || role === "quarry" || role === "dead" || role === "penal" || role === "tomb" || role === "shipyard" || role === "beacon" || bodyType === "moon" || bodyType === "planetoid" || /луна|планетоид|гидрафур|бакка|верф|маяк|сепулькр|гробниц|кандал/i.test(nameTxt)) {
+    key = (climate === "ice" || worldEnv === "ice") ? "ice" : "barren";
   } else if (shattered) {
     key = "lava";
   } else {
@@ -180,7 +203,8 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     seed,
     ring: hasRing,
     hasRing,
-    shattered: shattered ? 1 : 0
+    shattered: shattered ? 1 : 0,
+    isPlanetoid: (!isStarSpec && isPlanetoid) ? 1 : 0
   };
   if (isStarSpec) {
     const app = resolveStarAppearance({

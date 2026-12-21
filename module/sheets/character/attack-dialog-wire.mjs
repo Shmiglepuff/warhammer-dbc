@@ -5,7 +5,17 @@ import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { decorateCogFrame } from "../v2/legacy-sheet.mjs";
-import { classifyRangeDistance, computeAimBonus } from "./attack-calc.mjs";
+import { computeAimBonus } from "./attack-calc.mjs";
+import {
+  computeTokenDistanceMeters,
+  resolveDoomBCRangeBand,
+  evaluateTacticalFlankAndOutnumber,
+  evaluateTokenCover,
+  resolveCanvasTemplateTargets,
+  executeSuppressiveFire,
+  formatTacticalTelemetryText,
+  detectWeaponTemplateSpec
+} from "../../combat/tactical-geometry.mjs";
 
 const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
 const RZ = {
@@ -322,31 +332,132 @@ export function wireAttackDialog(dialog, sheet, m, state) {
   }));
   qAll(".atk-mod-cb, #atk-pointblank").forEach(el => el.addEventListener("change", () => syncRz(true)));
 
-  // Автоподбор зоны по расстоянию между токенами (единая классификация с computeRangeZones).
-  const autoZone = (() => {
-    if (!atkRange || !canvas?.ready) return null;
-    const tgt = game.user.targets.size === 1 ? [...game.user.targets][0] : null;
-    const me = actor.getActiveTokens?.()[0];
-    if (!tgt || !me) return null;
-    let d;
-    try { d = canvas.grid.measurePath([me.center, tgt.center]).distance; } catch (e) { return null; }
-    return { k: classifyRangeDistance(d, atkRange, pbRange), d: Math.round(d * 10) / 10 };
-  })();
-  if (autoZone) {
-    const ZN = { pb: "в упор", sh: "короткая", cb: "боевая", lg: "дальняя", ex: "экстремальная", out: "вне дальности" };
-    const dEl = root.querySelector("#a3-tgt-dist");
-    if (dEl) {
-      dEl.textContent = `${autoZone.d} м · ${ZN[autoZone.k]}`;
-      dEl.classList.remove("hidden");
-      dEl.classList.toggle("bad", autoZone.k === "out" || autoZone.k === "ex");
+  // Автоподбор зоны дистанции, окружения/фланга, укрытия и шаблонных целей DoomBC.
+  const attackerTok = actor.getActiveTokens?.()?.[0] || null;
+  const primaryTgt = game.user?.targets?.size >= 1 ? [...game.user.targets][0] : null;
+  const gridCtx = canvas?.ready ? {
+    gridSize: Number(canvas.dimensions?.size ?? canvas.grid?.size) || 100,
+    gridDistance: Number(canvas.dimensions?.distance ?? canvas.scene?.grid?.distance) || 2,
+    units: String(canvas.scene?.grid?.units ?? "м").trim() || "м"
+  } : null;
+
+  if (canvas?.ready && attackerTok && primaryTgt && gridCtx) {
+    const distMeters = computeTokenDistanceMeters(attackerTok.center, primaryTgt.center, gridCtx);
+    const pbOverride = Number(m.modFx?.pointBlankRange) > 0 ? Number(m.modFx.pointBlankRange) : 2;
+    const rangeBand = (distMeters !== null)
+      ? resolveDoomBCRangeBand(distMeters, atkRange, {
+          isMelee,
+          isThrown,
+          isSpray: !!wp?.spray,
+          pointBlankMeters: pbOverride,
+          gyroStabilized: !!wp?.gyroStabilized
+        })
+      : null;
+
+    const flank = evaluateTacticalFlankAndOutnumber(
+      attackerTok,
+      primaryTgt,
+      canvas.tokens?.placeables || [],
+      { isMelee, grid: gridCtx }
+    );
+    const cover = !isMelee
+      ? evaluateTokenCover(attackerTok.center, primaryTgt.center, {
+          walls: canvas.walls?.placeables || [],
+          targetToken: primaryTgt
+        })
+      : { hasCover: false, coverAP: 0, label: "" };
+
+    // Авто-предустановка полосы дальности
+    if (!isMelee && atkRange > 0 && rangeBand) {
+      const dEl = root.querySelector("#a3-tgt-dist");
+      if (dEl) {
+        dEl.textContent = `${Math.round(distMeters * 10) / 10} м · ${rangeBand.label.toLowerCase()}`;
+        dEl.classList.remove("hidden");
+        dEl.classList.toggle("bad", rangeBand.band === "outOfRange" || rangeBand.band === "extreme");
+      }
+      const bar = root.querySelector(".a3-range");
+      if (rangeBand.band === "outOfRange") {
+        bar?.insertAdjacentHTML("afterend", `<div class="a3-note a3-out">${rollIcon("warn","#ffb84d")}Цель в ${Math.round(distMeters * 10) / 10} м — дальше Rng×3 (${atkRange * 3} м): выстрел невозможен (стр. 35).</div>`);
+      } else if (rangeBand.rzKey && !Object.keys(RZ).some(k => rzCb(k)?.checked)) {
+        root.querySelector(`.a3-rz[data-rz="${rangeBand.rzKey}"]`)?.click();
+        bar?.setAttribute("data-tooltip", `${bar.dataset.tooltip || ""} До цели ${Math.round(distMeters * 10) / 10} м — зона выбрана автоматически.`);
+      }
     }
-    const bar = root.querySelector(".a3-range");
-    if (autoZone.k === "out") {
-      bar?.insertAdjacentHTML("afterend", `<div class="a3-note a3-out">${rollIcon("warn","#ffb84d")}Цель в ${autoZone.d} м — дальше Rng×3 (${atkRange * 3} м): выстрел невозможен (стр. 35).</div>`);
-    } else if (!Object.keys(RZ).some(k => rzCb(k)?.checked)) {
-      root.querySelector(`.a3-rz[data-rz="${autoZone.k}"]`)?.click();
-      bar?.setAttribute("data-tooltip", `${bar.dataset.tooltip || ""} До цели ${autoZone.d} м — зона выбрана автоматически.`);
+
+    // Авто-отметка окружения в ближнем бою (2:1 / 3:1)
+    if (isMelee && flank.modCheckboxLabel) {
+      const hasAnyOutnum = Boolean(q('.atk-mod-cb[data-label="Числ. перевес 2к1"]')?.checked)
+        || Boolean(q('.atk-mod-cb[data-label="Числ. перевес 3к1"]')?.checked);
+      if (!hasAnyOutnum) {
+        const cb = q(`.atk-mod-cb[data-label="${flank.modCheckboxLabel}"]`);
+        if (cb) cb.checked = true;
+      }
     }
+
+    // Авто-подстановка AP укрытия (если поле ещё 0)
+    if (!isMelee && cover.hasCover && cover.coverAP > 0) {
+      const covInp = q("#atk-cover");
+      if (covInp && (parseInt(covInp.value, 10) || 0) === 0) {
+        covInp.value = String(cover.coverAP);
+      }
+    }
+
+    // Компактный тактический телеметрический бейдж
+    const teleEl = q("#a3-tactical-telemetry");
+    const teleTxt = formatTacticalTelemetryText({ rangeBand, distMeters, flank, cover, isMelee });
+    if (teleEl && teleTxt) {
+      teleEl.innerHTML = `${rollIcon("target", "#8fd0ff")}<span>${esc(teleTxt)}</span>`;
+      teleEl.style.display = "";
+    }
+  }
+
+  // Шаблонные цели (Blast / Spray / Flame / Barrage)
+  const tplBtn = q(".a3-tpl-targets-btn");
+  if (tplBtn) {
+    const baseSpec = detectWeaponTemplateSpec(item, m.wProps, wp, atkRange);
+    const computeTpl = (applyTargets = false) => {
+      const maxOn = Boolean(q("#atk-maximal")?.checked);
+      const effBlast = maxOn ? Math.max(baseSpec.blastMeters, 2) : baseSpec.blastMeters;
+      return resolveCanvasTemplateTargets({
+        actor,
+        attackerToken: attackerTok,
+        weapon: item,
+        rangeMeters: baseSpec.rangeMeters || atkRange || sys.range || 30,
+        blastMeters: effBlast,
+        isSpray: baseSpec.isSpray,
+        applyTargets
+      });
+    };
+    const refreshTplCount = () => {
+      const res = computeTpl(false);
+      const lbl = q("#a3-tpl-btn-lbl");
+      if (lbl) lbl.textContent = `Цели в шаблоне (${res.count})`;
+    };
+    refreshTplCount();
+    q("#atk-maximal")?.addEventListener("change", refreshTplCount);
+    tplBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      const res = computeTpl(true);
+      const lbl = q("#a3-tpl-btn-lbl");
+      if (lbl) lbl.textContent = `Цели в шаблоне (${res.count})${res.count ? " ✓" : ""}`;
+      if (res.count > 0) {
+        ui.notifications?.info?.(`Отмечено целей в шаблоне: ${res.count} (${res.matches.map(x => x.name).join(", ")})`);
+      } else {
+        ui.notifications?.warn?.("В зоне шаблона не найдено ни одной цели (разместите MeasuredTemplate или выберите основную цель).");
+      }
+    });
+  }
+
+  // Быстрая кнопка «Подавляющий огонь (BS −20)»
+  const supBtn = q(".a3-suppressive-btn");
+  if (supBtn) {
+    supBtn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const extraMod = parseInt(q("#atk-modifier")?.value, 10) || 0;
+      const targets = [...(game.user?.targets ?? [])];
+      dialog.close?.();
+      await executeSuppressiveFire(actor, item, { attackerToken: attackerTok, targetTokens: targets, extraMod });
+    });
   }
   syncRz(false);
 

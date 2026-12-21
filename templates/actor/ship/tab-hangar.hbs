@@ -1,11 +1,12 @@
     {{!-- ═════════════ АНГАР ═════════════ --}}
     {{#if hasHangar}}
     <div class="tab ship-tab" data-tab="hangar" data-group="primary">
-      <div class="shx-deck four">
+      <div class="shx-deck">
         <button type="button" class="ship-turret-roll shx-act"><i class="fa-solid fa-shield-halved"></i><b>Турели</b><small>BS + 5×TR</small></button>
         <button type="button" class="ship-bomber-roll shx-act craft"><i class="fa-solid fa-bomb"></i><b>Бомбардировщики</b><small>Command + CR</small></button>
         <button type="button" class="ship-assault-roll shx-act craft"><i class="fa-solid fa-anchor"></i><b>Штурм. лодки</b><small>Command + CR</small></button>
         <button type="button" class="ship-fighter-roll shx-act craft"><i class="fa-solid fa-jet-fighter"></i><b>Истребители</b><small>встречный</small></button>
+        <button type="button" class="ship-drop-assault shx-act craft" data-tooltip="1-клик орбитальная высадка десанта или абордаж на текущую сцену"><i class="fa-solid fa-meteor"></i><b>Высадка десанта</b><small>Капсула / Бот</small></button>
       </div>
 
       <section class="shx-panel">

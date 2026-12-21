@@ -19,7 +19,6 @@ import {
 } from "../../combat/tech-effects.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { HIT_LOCATIONS } from "../../constants/combat.mjs";
-import { getCriticalEffect } from "../../constants/critical-tables.mjs";
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
@@ -306,6 +305,7 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
           const ex = await new Roll("1d5").evaluate();
           allRolls.push(ex);
           exTotal = ex.total;
+          const { getCriticalEffect } = await import("../../constants/critical-tables.mjs");
           const crit = getCriticalEffect(atk.damageType, loc, ex.total);
           exLine = `<div class="roll-crit-effect">Экстремальный урон ${ex.total}${crit ? `: ${esc(crit)}` : ""}</div>`;
         }

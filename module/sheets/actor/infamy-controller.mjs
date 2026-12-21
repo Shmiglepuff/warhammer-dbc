@@ -2,9 +2,11 @@
 // Контроллер полосы Очков Бесчестия / Судьбы / Боли / Мёртвого Могущества.
 // Подмешивается в WarhammerCharacterSheet; Демон и Демон-Принц переопределяют геттеры.
 
-import { changeInfamy, restoreInfamy, spendInfamy, spendPain, spendDeadMight, spendStandardFate, VIRTUE_MIRROR } from "../../apps/infamy-points.mjs";
+import { VIRTUE_MIRROR } from "../../loyalists/shared.mjs";
 import { chaosPatronMeta } from "../../constants/chaos-patron.mjs";
 import { loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
+
+const _loadInfamyPoints = () => import("../../apps/infamy-points.mjs");
 
 export const AELDARI_NO_VIRTUE = new Set(["azuriane", "drukhari", "harlequin", "exodite", "ynnari", "corsair"]);
 
@@ -36,7 +38,8 @@ export class InfamyControllerMixin {
     return { gc: p.color, gc2: p.gc2, sigil: p.sigil };
   }
 
-  _ipChange(delta, poolKind = "") {
+  async _ipChange(delta, poolKind = "") {
+    const { changeInfamy } = await _loadInfamyPoints();
     if (poolKind === "fate") {
       return changeInfamy(this.actor, "system.fate.value", Math.max(0, Number(this.actor.system.fate?.max) || 0), delta);
     }
@@ -47,6 +50,7 @@ export class InfamyControllerMixin {
   }
 
   async _ipRestore(poolKind = "") {
+    const { restoreInfamy } = await _loadInfamyPoints();
     if (this.actor.getFlag("warhammer-dbc", "saintFreeMiracles")) {
       await this.actor.unsetFlag("warhammer-dbc", "saintFreeMiracles");
     }
@@ -65,8 +69,9 @@ export class InfamyControllerMixin {
     return restoreInfamy(this.actor, this._infamyPath, this._infamyMax, this._infamyMeta(), { loyal: this._infamyLoyal });
   }
 
-  _ipSpend(abilityKey, poolKind = "") {
+  async _ipSpend(abilityKey, poolKind = "") {
     if (!abilityKey) return;
+    const { spendInfamy, spendPain, spendDeadMight, spendStandardFate } = await _loadInfamyPoints();
     if (poolKind === "fate") return spendStandardFate(this.actor, abilityKey);
     if (poolKind === "pain" || (this.actor.type === "character" && this.actor.system.race === "drukhari")) {
       return spendPain(this.actor, abilityKey);

@@ -62,8 +62,12 @@ function mapSystemActor(a, A, isGM, capital, L) {
   const inh = (s.inhabitants || []).filter(k => INHABITANTS[k]);
   const features = (s.systemFeatures || []).filter(k => SYSTEM_FEATURES[k]);
   const primaryStar = stars[0] || null;
-  const primaryClass = starClasses[0] || "yellowDwarf";
-  const starApp = resolveStarAppearance(primaryStar || { system: { bodyType: "star", starClass: primaryClass } });
+  const isStarless = stars.length === 0;
+  const primaryClass = isStarless ? "starless" : (starClasses[0] || "yellowDwarf");
+  const hasWarpRift = bodies.some(b => b.system.bodyType === "warpRift");
+  const starApp = isStarless
+    ? { starClass: "starless", starColorPreset: "", starCustomColor: "", hasCustomColor: false, hex: hasWarpRift ? "#d84688" : "#5a769e", customCssFilter: "", starSize: 0, sizeTier: 0, hasExplicitSize: false, sectorScale: 0.72 }
+    : resolveStarAppearance(primaryStar || { system: { bodyType: "star", starClass: primaryClass } });
   const starsMeta = stars.map(st => {
     const a2 = resolveStarAppearance(st);
     return {
@@ -82,10 +86,13 @@ function mapSystemActor(a, A, isGM, capital, L) {
     discovered: (a.ownership?.default ?? 0) >= L.OBSERVER,
     prot: !!s.inProtectorate, capital: capital === a.id, key: !!fl.key, lost: !!fl.lost, journal: fl.journal || s.journalUuid || "",
     canOpen: a.testUserPermission(game.user, L.OBSERVER),
-    starClass: primaryClass, starClasses, starsMeta, nStars: Math.max(1, stars.length || der.stars || 1),
+    starClass: primaryClass, starClasses, starsMeta, nStars: stars.length,
+    starless: isStarless,
+    hasWarpRift,
+    binaryInteraction: s.binaryInteraction || "none",
     starColorPreset: starApp.starColorPreset,
     starCustomColor: starApp.starCustomColor,
-    starColor: starApp.hasCustomColor ? starApp.hex : "",
+    starColor: starApp.hasCustomColor ? starApp.hex : (isStarless ? starApp.hex : ""),
     starFilter: starApp.customCssFilter || "",
     starSize: starApp.starSize,
     starSizeTier: starApp.sizeTier,

@@ -28,8 +28,10 @@ import { summonWraithbone, CRAFT_MATERIALS } from "../module/constants/craft.mjs
 import { resolveImplantEffects } from "../module/constants/implant-mechanics.mjs";
 import { IMPLANT_LIBRARY } from "../module/constants/implants.mjs";
 import { failQuality, vatPlan } from "../module/constants/bio-lab.mjs";
+import { ARCHETYPES } from "../module/constants/archetypes.mjs";
 import { ELITE_ARCHETYPES } from "../module/constants/elite-archetypes.mjs";
-import { eliteRaceMatch, countEscalatingElites, calcEliteXpCost } from "../module/helpers/elites.mjs";
+import { eliteRaceMatch, countEscalatingElites, calcEliteXpCost, hasAllWychBaseTalents } from "../module/helpers/elites.mjs";
+import { parseGearLayoutFromSources, resolveGearEntriesWithSources, extractGearRequests } from "../module/sheets/character/creation/gear-grant/plan.mjs";
 import { eliteTalents, indexEliteTalents } from "../module/sheets/character/elite-view.mjs";
 import { BESTIARY_LIBRARY } from "../module/constants/bestiary-library.mjs";
 import { bestiaryArtKey } from "../module/constants/bestiary-portraits.mjs";
@@ -175,4 +177,70 @@ test("v0.8.36 Арсенал, щиты, крафт, биолаборатория
   assert.equal(treeman.system.isPsyker, true);
   assert.equal(treeman.system.psyker.rating, 7);
   assert.equal(treeman.system.wounds.max, 60);
+});
+
+test("Обновлённые архетипы Друкхари (Вольный Стрелок, Убийца, Придворный, Кабалит + Ведьма/Гемункул/Бичеватель)", () => {
+  // 1. Вольный Стрелок: 6 модификаций для оружия (до R2) вместо 2 Hekatrii Blade + парсинг плана снаряжения
+  assert.match(ARCHETYPES.drFreebooter.gear, /6 модификаций для оружия \(до R2\)/i);
+  assert.doesNotMatch(ARCHETYPES.drFreebooter.gear, /Hekatrii Blade/i);
+  const splitTop = (s) => {
+    const out = []; let d = 0, cur = "";
+    for (const ch of String(s || "")) {
+      if (ch === "(") d++; else if (ch === ")") d = Math.max(0, d - 1);
+      if (d === 0 && ch === ",") { if (cur.trim()) out.push(cur.trim()); cur = ""; }
+      else cur += ch;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  };
+  const { layout, choiceDefs } = parseGearLayoutFromSources([{ src: "arch", text: ARCHETYPES.drFreebooter.gear }], splitTop);
+  const { resolved } = resolveGearEntriesWithSources(layout, choiceDefs, [], true);
+  const reqs = extractGearRequests(resolved);
+  assert.ok(reqs.some(r => r.kind === "weaponMod" && r.qty === 6 && r.rarity === 2), "drFreebooter 6 weapon mods ≤ R2 should parse as weaponMod request");
+
+  // 2. Убийца: +1d10 Dmg врасплох + Tearing при попадании в Шею или Глаза
+  assert.match(ARCHETYPES.drAssassin.trait.benefit, /\+1d10 Dmg/);
+  assert.match(ARCHETYPES.drAssassin.trait.benefit, /Шею или Глаза.*Tearing/i);
+
+  // 3. Придворный: не более 1 раза за сессию против одной цели, 6 Очков Боли против Архонтов/Суккубов
+  assert.match(ARCHETYPES.drCourtier.trait.benefit, /не более 1 раза за сессию/i);
+  assert.match(ARCHETYPES.drCourtier.trait.benefit, /6 Очков Боли/i);
+  assert.doesNotMatch(ARCHETYPES.drCourtier.trait.benefit, /×2 против Архонта/i);
+
+  // 4. Кабалит: смена типа оружия в конце каждой сессии
+  assert.match(ARCHETYPES.drKabalite.trait.benefit, /В конце каждой сессии.*выбрать другой тип оружия/i);
+
+  // 5. Элитки: Гемункул и Бичеватель — race "Друкхари" (покрывает Развалину, исключает Мандрагору)
+  const haem = ELITE_ARCHETYPES.find(e => e.name === "Гемункул");
+  const scourge = ELITE_ARCHETYPES.find(e => e.name === "Бичеватель");
+  assert.equal(haem.race, "Друкхари");
+  assert.equal(scourge.race, "Друкхари");
+  const wrack = { system: { race: "drukhari", subrace: "wrack" } };
+  const mandrake = { system: { race: "drukhari", subrace: "mandrake" } };
+  assert.equal(eliteRaceMatch(haem, wrack), true);
+  assert.equal(eliteRaceMatch(scourge, wrack), true);
+  assert.equal(eliteRaceMatch(haem, mandrake), false);
+  assert.equal(eliteRaceMatch(scourge, mandrake), false);
+
+  // 6. Ведьма: Гладиатор стоит 500 XP и не удваивает цену других элиток; все 5 базовых талантов Ведьмы снимают удвоение
+  const gladEntry = { name: "Гладиатор", req: "2000 xp" };
+  const succEntry = ELITE_ARCHETYPES.find(e => e.name === "Суккуб");
+  const wychBasic = { system: { race: "drukhari", eliteArchetypes: [{ name: "Ведьма", xp: 2000 }] }, items: [] };
+  assert.equal(calcEliteXpCost(gladEntry, wychBasic), 500);
+  assert.equal(countEscalatingElites({ system: { race: "drukhari", eliteArchetypes: [{ name: "Ведьма" }, { name: "Гладиатор" }] }, items: [] }), 1);
+  assert.equal(calcEliteXpCost(succEntry, wychBasic), 6000);
+
+  const wychFull = {
+    system: { race: "drukhari", eliteArchetypes: [{ name: "Ведьма", xp: 2000 }] },
+    items: [
+      { type: "talent", name: "Shaving Dance / Бритвенный Танец" },
+      { type: "talent", name: "Agonizing Dance / Агонизирующий Танец" },
+      { type: "talent", name: "Power Dance / Силовой Танец" },
+      { type: "talent", name: "Yraqnae / Иракнае" },
+      { type: "talent", name: "Hydrae / Гидрае" }
+    ]
+  };
+  assert.equal(hasAllWychBaseTalents(wychFull), true);
+  assert.equal(countEscalatingElites(wychFull), 0);
+  assert.equal(calcEliteXpCost(succEntry, wychFull), 3000);
 });

@@ -73,6 +73,7 @@ export async function launchGmApp(app) {
     case "batchTokens":       return (await import("./combat-enhancements.mjs")).openBatchTokensDialog();
     case "chaseStealth":      return (await import("./chase-stealth-40k.mjs")).openChaseStealth();
     case "encounterDirector": return (await import("./encounter-director.mjs")).openEncounterDirector();
+    case "encounterBuilder":  return (await import("./encounter-builder.mjs")).openEncounterBuilder();
     case "gmGenerators":      return (await import("./gm-generators-40k.mjs")).openGmGenerators();
     case "downtime":          return (await import("./downtime-40k.mjs")).openDowntime40k();
     case "enrichersHelp":     return (await import("./enrichers.mjs")).openEnrichersGuideDialog();
@@ -103,6 +104,8 @@ export async function launchGmApp(app) {
     case "surgeon":           return api.openSurgeon?.(globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]);
     case "rigManager":        return api.openRigManager?.(globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]);
     case "systemSettings":    return api.openSettings?.();
+    case "sessionRecap":      return api.openSessionRecap?.() ?? (await import("../session-recap.mjs")).openSessionRecapDialog?.();
+    case "worldSetupWizard":  return api.openWorldSetupWizard?.() ?? (await import("../world-setup-wizard.mjs")).openWorldSetupWizard?.();
     case "changelog":         return (await import("../changelog.mjs")).openChangelog?.();
     case "syncWorld":         return api.syncWorldActors?.({ reason: "manual" });
     case "catalogGrant": {

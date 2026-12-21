@@ -107,6 +107,16 @@ export function renderSettingsHubHTML({
           <span>Изменённые</span>
           <span class="whs-nav-count">${totalMod}</span>
         </button>
+        <button type="button" class="whs-foundry-btn" data-act="open-homebrew-studio"
+          title="Открыть Студию Хоумрулов мира (архетипы, элиты, таланты, черты, происхождения, предметы)">
+          <i class="fa-solid fa-flask" aria-hidden="true"></i>
+          <span>Редактор Хоумрулов</span>
+        </button>
+        <button type="button" class="whs-foundry-btn" data-act="open-quick-reference"
+          title="Открыть интерактивную шпаргалку правил 40k с калькулятором модификаторов">
+          <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+          <span>Шпаргалка правил 40k</span>
+        </button>
         <button type="button" class="whs-foundry-btn" data-act="open-foundry-settings"
           title="Открыть стандартное окно настроек Foundry и сторонних модулей">
           <i class="fa-solid fa-cubes" aria-hidden="true"></i>

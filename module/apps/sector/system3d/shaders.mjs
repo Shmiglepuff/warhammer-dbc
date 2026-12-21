@@ -1,9 +1,10 @@
 // module/apps/sector/system3d/shaders.mjs
 // GLSL ES 3.00 шейдеры 3D-оррерия звёздной системы (биллбордные 3D-тела + компиляция программ и ре-экспорт шейдеров окружения).
 
-import { FULLSCREEN_VS, SKY_FS, BELT_VS, BELT_FS, ZONE_VS, ZONE_FS } from "./shaders-env.mjs";
+import { FULLSCREEN_VS, SKY_FS, BELT_VS, BELT_FS, ZONE_VS, ZONE_FS, BINARY_STREAM_VS, BINARY_STREAM_FS } from "./shaders-env.mjs";
+import { RIFT_RIBBON_VS, RIFT_RIBBON_FS } from "./rift-ribbon.mjs";
 
-export { FULLSCREEN_VS, SKY_FS, BELT_VS, BELT_FS, ZONE_VS, ZONE_FS };
+export { FULLSCREEN_VS, SKY_FS, BELT_VS, BELT_FS, ZONE_VS, ZONE_FS, BINARY_STREAM_VS, BINARY_STREAM_FS, RIFT_RIBBON_VS, RIFT_RIBBON_FS };
 
 // Биллбордный 3D-квад для каждого тела системы (реальный свет от звезды + кольца с тенью + джеты пульсара + облака)
 export const BODY_VS = `#version 300 es
@@ -36,11 +37,13 @@ in vec2 vLocal;
 out vec4 outColor;
 
 uniform float uTime;
-uniform int uKind;        // 0..9 планеты, 10 звезда, 11 чёрная дыра, 12 станция, 13 варп-врата, 14 скиталец, 15 аномалия, 16 поле/облако
-uniform int uVariant;     // 0..4 подмодель 3D-архитектуры для станций, врат, скитальцев, аномалий и полей
+uniform int uKind;        // 0..9 планеты, 10 звезда, 11 чёрная дыра, 12 станция, 13 варп-врата, 14 скиталец, 15 аномалия, 16 поле/облако, 17 варп-разлом, 18 дымка поля битвы
+uniform int uVariant;     // 0..4 подмодель 3D-архитектуры / уровень разлома (1..3)
 uniform int uHasRing;
 uniform int uShattered;
 uniform int uIsPulsar;
+uniform int uIsPlanetoid;
+uniform float uWriteDepth;
 uniform float uSeed;
 uniform float uHighlight;
 uniform vec3 uColA;
@@ -101,7 +104,44 @@ vec3 aces(vec3 x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
+// Быстрый 3D-Вороной F1 (2×2×2) для чётких ударных кратеров на планетоидах
+float voronoiCrater3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  float md = 1.0;
+  for (int x = 0; x <= 1; x++) {
+    for (int y = 0; y <= 1; y++) {
+      for (int z = 0; z <= 1; z++) {
+        vec3 g = vec3(float(x), float(y), float(z));
+        vec3 c = i + g;
+        vec3 o = vec3(
+          hash31(c + vec3(1.7, 3.1, 5.3)),
+          hash31(c + vec3(7.3, 2.9, 1.1)),
+          hash31(c + vec3(4.1, 8.7, 6.2))
+        );
+        vec3 d = g + o * 0.82 - f;
+        md = min(md, dot(d, d));
+      }
+    }
+  }
+  return sqrt(md);
+}
+
+float planetoidRadius(vec3 dir, vec3 sv) {
+  // Трёхосная угловатая форма карликового планетоида + кратерные чаши и приподнятые валы выброса
+  vec3 tri = dir * vec3(1.0, 1.14, 0.94);
+  float baseLump = 0.88 / max(0.75, length(tri));
+  float rocks = (noise3(dir * 1.95 + sv) - 0.5) * 0.22
+    + (noise3(dir * 4.2 + sv * 1.35) - 0.5) * 0.095
+    + (ridged3(dir * 2.8 + sv * 0.7) - 0.45) * 0.065;
+  float cr = voronoiCrater3(dir * 3.05 + sv * 0.55);
+  float bowl = (1.0 - smoothstep(0.02, 0.31, cr)) * 0.088;
+  float rim = exp(-pow((cr - 0.34) * 10.5, 2.0)) * 0.032;
+  return clamp(baseLump + rocks - bowl + rim, 0.62, 1.08);
+}
+
 void main() {
+  gl_FragDepth = gl_FragCoord.z;
   vec3 ro = vec3(vLocal, 3.6);
   vec3 rd = normalize(vec3(vLocal * 0.08, -1.0));
   vec3 L = normalize(uLightDir);
@@ -367,12 +407,168 @@ void main() {
     return;
   }
 
+  // ── 17. Внутрисистемный Варп-разлом (Цикатрикс: многоветвистый пространственный разрыв с бездной Имматериума) ──
+  if (uKind == 17) {
+    float tier = clamp(float(uVariant), 1.0, 3.0);
+    float tSc = 0.76 + tier * 0.14;
+    float tiltA = 0.48 + fract(uSeed * 0.13) * 0.72;
+    float cs = cos(tiltA), sn = sin(tiltA);
+    vec2 rp = vec2(vLocal.x * cs - vLocal.y * sn, vLocal.x * sn + vLocal.y * cs) / tSc;
+
+    // Главная рваная пространственная прореха с живой деформацией
+    float jagMain = (ridged3(vec3(rp.x * 3.2, rp.y * 1.8, uTime * 0.36 + uSeed)) - 0.5) * 0.32
+      + (noise3(vec3(rp.x * 7.5, rp.y * 3.5, -uTime * 0.44 + uSeed)) - 0.5) * 0.10;
+    float lenEnv = 1.0 - smoothstep(0.76, 1.38, abs(rp.x));
+    float dMain = abs(rp.y + jagMain * (0.38 + 0.62 * smoothstep(0.0, 0.85, abs(rp.x))));
+    float wMain = (0.095 + 0.165 * pow(max(0.0, 1.0 - clamp(abs(rp.x) / 1.24, 0.0, 1.0)), 1.35))
+      * (0.88 + 0.12 * sin(uTime * 1.9 + rp.x * 3.6));
+
+    // Две боковые ветвящиеся трещины реальности (Цикатрикс-силуэт вместо плоского овала!)
+    vec2 b1p = vec2(rp.x - 0.18, rp.y - 0.06);
+    float b1Line = abs(b1p.y - b1p.x * 0.62 + (noise3(vec3(b1p * 5.2, uTime * 0.4 + uSeed)) - 0.5) * 0.14);
+    float b1Env = smoothstep(-0.04, 0.12, b1p.x) * (1.0 - smoothstep(0.42, 0.82, b1p.x));
+    float b1W = 0.052 * (1.0 - clamp(b1p.x / 0.82, 0.0, 1.0));
+
+    vec2 b2p = vec2(-rp.x - 0.14, -rp.y - 0.04);
+    float b2Line = abs(b2p.y - b2p.x * 0.54 + (noise3(vec3(b2p * 5.6 + 7.1, uTime * 0.38 + uSeed)) - 0.5) * 0.13);
+    float b2Env = smoothstep(-0.04, 0.12, b2p.x) * (1.0 - smoothstep(0.36, 0.72, b2p.x));
+    float b2W = 0.046 * (1.0 - clamp(b2p.x / 0.72, 0.0, 1.0));
+
+    // Единое поле бездны и обожжённых краёв разрыва
+    float abyssMain = (1.0 - smoothstep(wMain * 0.42, wMain * 0.96, dMain)) * lenEnv;
+    float abyssB1 = (1.0 - smoothstep(b1W * 0.35, b1W * 0.95, b1Line)) * b1Env * smoothstep(1.2, 2.0, tier + 0.6);
+    float abyssB2 = (1.0 - smoothstep(b2W * 0.35, b2W * 0.95, b2Line)) * b2Env * smoothstep(1.5, 2.5, tier + 0.5);
+    float abyss = clamp(max(abyssMain, max(abyssB1, abyssB2)), 0.0, 1.0);
+
+    float rimMain = exp(-pow(max(0.0, dMain - wMain * 0.78) / 0.055, 2.0)) * lenEnv;
+    float rimWide = exp(-pow(max(0.0, dMain - wMain * 0.65) / 0.22, 2.0)) * lenEnv;
+    float rimB = (exp(-pow(max(0.0, b1Line - b1W * 0.7) / 0.048, 2.0)) * b1Env
+      + exp(-pow(max(0.0, b2Line - b2W * 0.7) / 0.046, 2.0)) * b2Env) * 0.85;
+    float hotRim = clamp(rimMain + rimB, 0.0, 1.6);
+
+    // Внутренний параллакс-Имматериум: глубокая обсидианово-фиолетовая бездна с редкими вихревыми жилами и далёкими звёздами варпа
+    float swAng = atan(rp.y, rp.x) + (1.6 / (length(rp) + 0.35)) - uTime * 0.32;
+    float warpNeb = fbm3(vec3(cos(swAng) * 2.4 + rp.x * 2.2, sin(swAng) * 2.4 + rp.y * 3.1, uTime * 0.26 + uSeed));
+    float warpFil = pow(max(1e-4, ridged3(vec3(rp * 5.2 + vec2(uTime * 0.22, -uTime * 0.16), uSeed * 0.7))), 4.2);
+    float wStar = pow(max(1e-4, noise3(vec3(rp * 28.0 + vec2(uTime * 0.08, 0.0), uSeed))), 15.0) * 4.5;
+    float edgeGlowIn = smoothstep(wMain * 0.32, wMain * 0.94, dMain);
+    vec3 abyssCol = vec3(0.012, 0.002, 0.032)
+      + uColA * (warpNeb * 0.26 + edgeGlowIn * 0.34)
+      + uColB * (warpFil * 0.95 + edgeGlowIn * 0.28)
+      + mix(uAtmoCol, vec3(1.0, 0.88, 0.98), 0.55) * wStar;
+
+    // Острые ветвящиеся разряды варп-молний по кромке
+    float bolts = pow(max(1e-4, ridged3(vec3(rp * 6.8, uTime * 0.95 + uSeed))), 5.4)
+      * (exp(-dMain * 3.4) * lenEnv + exp(-b1Line * 4.6) * b1Env * 0.65);
+
+    // Внешний дымчатый шлейф искажения, плавно затухающий задолго до края квада (0 квадратных границ!)
+    float quadFade = 1.0 - smoothstep(1.32, 2.08, dist2d);
+    float smokeN = fbm3(vec3(rp * 2.4 - vec2(uTime * 0.12, 0.0), uTime * 0.18 + uSeed));
+    float smoke = exp(-dist2d * 1.55) * (0.30 + 0.70 * smokeN) * quadFade;
+
+    vec3 smokeCol = mix(uColA * 0.46, uColB * 0.74, smokeN);
+    vec3 rimSeared = mix(uColB * 1.48, vec3(1.0, 0.86, 0.96), clamp(hotRim * 0.72, 0.0, 1.0));
+    vec3 col = smokeCol * smoke * 0.88
+      + mix(uColA, uColB, 0.62) * rimWide * 0.86
+      + rimSeared * hotRim * 1.72
+      + vec3(1.0, 0.90, 0.98) * bolts * 2.5;
+    col = mix(col, abyssCol, abyss * 0.97);
+    col += uAtmoCol * (uHighlight * (smoke * 0.55 + rimWide * 0.35));
+
+    float alpha = clamp(max(abyss * 0.99, max(hotRim * 0.94, max(rimWide * 0.66, max(smoke * 0.64, bolts * 0.92)))), 0.0, 1.0) * (1.0 - smoothstep(1.88, 2.18, dist2d));
+    if (alpha < 0.008) discard;
+    outColor = vec4(aces(col), alpha);
+    return;
+  }
+
+  // ── 18. Локальная мягкая дымка пустоты за массовым Кладбищем флотов (без пиксельных пятен) ──
+  if (uKind == 18) {
+    float r = dist2d;
+    float fade = (1.0 - smoothstep(0.32, 1.48, r));
+    if (fade < 0.004) discard;
+    float n1 = fbm3(vec3(vLocal * 1.85, uTime * 0.025 + uSeed));
+    float n2 = fbm3(vec3(vLocal * 3.4 - vec2(uTime * 0.02, 0.0), uSeed * 0.6));
+    float mist = smoothstep(0.28, 0.84, n1 * 0.65 + n2 * 0.35) * fade * fade;
+    vec3 col = mix(vec3(0.06, 0.09, 0.14), vec3(0.16, 0.14, 0.12), n2) * (0.48 + n1 * 0.52)
+      + uAtmoCol * (uHighlight * fade * 0.24);
+    float alpha = clamp(mist * 0.28 + uHighlight * fade * 0.12, 0.0, 0.36);
+    if (alpha < 0.008) discard;
+    outColor = vec4(aces(col), alpha);
+    return;
+  }
+
   float b = dot(ro, rd);
   float c = dot(ro, ro) - 1.0;
   float h = b * b - c;
   float tSphere = (h >= 0.0) ? (-b - sqrt(h)) : 1e5;
   // Острое аналитическое сглаживание края сферы (~1.5px без мыльного ореола)
   float sphereEdge = smoothstep(0.0, 0.014, h);
+  bool plHit = false;
+  vec3 plHitP = vec3(0.0);
+  vec3 plN = vec3(0.0, 0.0, 1.0);
+  float axTilt = 0.16 + fract(uSeed * 0.23) * 0.24;
+  float bodySpin = uTime * (uKind == 10 ? 0.045 : 0.055) + uSeed;
+
+  // Скульптурный неровный кратерированный силуэт карликового планетоида (raymarch SDF!)
+  if (uIsPlanetoid == 1 && uKind != 10) {
+    float cB = dot(ro, ro) - 1.12 * 1.12;
+    float hB = b * b - cB;
+    h = -1.0;
+    sphereEdge = 0.0;
+    if (hB >= 0.0) {
+      float sq = sqrt(hB);
+      float t0 = max(0.0, -b - sq);
+      float t1 = min(t0 + 1.65, -b + sq);
+      float dt = (t1 - t0) / 14.0;
+      float tCur = t0;
+      float prevT = t0;
+      float minSd = 10.0;
+      for (int st = 0; st < 15; st++) {
+        vec3 q = ro + rd * tCur;
+        float ql = length(q);
+        vec3 qDir = rotY(rotX(q / max(ql, 1e-4), axTilt), bodySpin);
+        float sd = ql - planetoidRadius(qDir, seedVec);
+        minSd = min(minSd, sd);
+        if (sd <= 0.0) {
+          float lo = prevT, hi = tCur;
+          for (int r = 0; r < 4; r++) {
+            float mid = 0.5 * (lo + hi);
+            vec3 qm = ro + rd * mid;
+            float qml = length(qm);
+            vec3 qmd = rotY(rotX(qm / max(qml, 1e-4), axTilt), bodySpin);
+            if (qml - planetoidRadius(qmd, seedVec) <= 0.0) hi = mid;
+            else lo = mid;
+          }
+          tSphere = hi;
+          plHitP = ro + rd * hi;
+          plHit = true;
+          break;
+        }
+        prevT = tCur;
+        tCur += dt;
+      }
+      if (plHit) {
+        h = 1.0;
+        sphereEdge = 1.0;
+        float eps = 0.020;
+        vec3 qx = plHitP + vec3(eps, 0.0, 0.0);
+        vec3 qy = plHitP + vec3(0.0, eps, 0.0);
+        vec3 qz = plHitP + vec3(0.0, 0.0, eps);
+        vec3 qc = plHitP;
+        float fc = length(qc) - planetoidRadius(rotY(rotX(normalize(qc), axTilt), bodySpin), seedVec);
+        float gx = (length(qx) - planetoidRadius(rotY(rotX(normalize(qx), axTilt), bodySpin), seedVec)) - fc;
+        float gy = (length(qy) - planetoidRadius(rotY(rotX(normalize(qy), axTilt), bodySpin), seedVec)) - fc;
+        float gz = (length(qz) - planetoidRadius(rotY(rotX(normalize(qz), axTilt), bodySpin), bodySpin * 0.0 + seedVec)) - fc;
+        plN = normalize(vec3(gx, gy, gz));
+      } else if (minSd < 0.022) {
+        h = 0.01;
+        tSphere = 0.5 * (t0 + t1);
+        plHitP = ro + rd * tSphere;
+        plN = normalize(plHitP);
+        sphereEdge = 1.0 - smoothstep(0.0, 0.022, minSd);
+      }
+    }
+  }
 
   // 3D наклонные кольца с щелью Кассини и реальной тенью планеты (от звезды!)
   vec4 ringBack = vec4(0.0), ringFront = vec4(0.0);
@@ -449,17 +645,29 @@ void main() {
     haloA = max(haloA, clamp(corona * 0.72 + flare * 0.70 + jet * 0.85, 0.0, 0.92));
   } else {
     float atmGlow = exp(-max(0.0, dist2d - limbR) * 7.2) * (0.34 + uHighlight * 0.26);
-    haloCol = uAtmoCol * atmGlow * 1.08;
-    haloA = clamp(atmGlow * 0.72, 0.0, 0.76);
+    if (uShattered == 1) {
+      // Расколотый мир: тонкая дымчато-багровая кромка раскалённого пепла (реальные 3D-осколки рисуются из shattered-shards.glb!)
+      vec3 shCol = mix(vec3(0.96, 0.26, 0.06), uAtmoCol, 0.14);
+      float emberGlow = exp(-max(0.0, dist2d - limbR) * 8.2);
+      haloCol = shCol * emberGlow * (0.38 + uHighlight * 0.26);
+      haloA = clamp(emberGlow * 0.42, 0.0, 0.56);
+    } else if (uIsPlanetoid == 1) {
+      // Карликовый планетоид: почти без атмосферы, лишь тончайший селективный ореол при наведении
+      float rimDust = exp(-max(0.0, dist2d - 0.72) * 9.5) * (0.06 + uHighlight * 0.34);
+      haloCol = uAtmoCol * rimDust;
+      haloA = clamp(rimDust * 0.65, 0.0, 0.50);
+    } else {
+      haloCol = uAtmoCol * atmGlow * 1.08;
+      haloA = clamp(atmGlow * 0.72, 0.0, 0.76);
+    }
   }
 
   vec3 sphereCol = vec3(0.0);
   if (h >= 0.0 && sphereEdge > 0.002) {
-    vec3 hitP = ro + rd * tSphere;
-    vec3 N = normalize(hitP);
+    vec3 hitP = (uIsPlanetoid == 1 && uKind != 10) ? plHitP : (ro + rd * tSphere);
+    vec3 N = (uIsPlanetoid == 1 && uKind != 10) ? plN : normalize(hitP);
     vec3 V = -rd;
-    float axTilt = 0.16 + fract(uSeed * 0.23) * 0.24;
-    vec3 P = rotY(rotX(N, axTilt), uTime * (uKind == 10 ? 0.045 : 0.055) + uSeed);
+    vec3 P = rotY(rotX(normalize(hitP), axTilt), bodySpin);
     float ndl = dot(N, L);
     float diff = smoothstep(-0.15, 0.94, ndl);
     float night = 1.0 - smoothstep(-0.24, 0.16, ndl);
@@ -561,14 +769,47 @@ void main() {
         surf = mix(uColA * 0.74, uColB * 1.08, smoothstep(0.25, 0.80, f0 * 0.6 + crat * 0.4));
       }
 
+      if (uIsPlanetoid == 1) {
+        // Реголит карликового планетоида: сухой кратерированный камень/железная руда/иней, без плотной атмосферы
+        float cr = voronoiCrater3(P * 3.05 + seedVec * 0.55);
+        float crFloor = 1.0 - smoothstep(0.04, 0.28, cr);
+        float crRim = exp(-pow((cr - 0.34) * 11.0, 2.0));
+        float regolith = f0 * 0.58 + f1 * 0.42;
+        surf = mix(uColA * 0.68, uColB * 1.05, smoothstep(0.22, 0.80, regolith));
+        surf = mix(surf, uColA * 0.42, crFloor * 0.55);
+        surf = mix(surf, mix(uColB * 1.28, vec3(0.76, 0.74, 0.70), 0.35), crRim * 0.60);
+        specMask = 0.04;
+        cloudAmt = 0.0;
+      }
+
       if (uShattered == 1) {
-        float crack = pow(max(1e-4, clamp(ridged3(P * 5.0 + seedVec * 0.7), 0.0, 1.0)), 4.4);
-        surf *= 0.66;
-        emis += vec3(1.0, 0.28, 0.16) * crack * 2.5;
+        // Скульптурный тектонический раскол: тёмная обожжённая базальтовая кора + глубокие узкие каньоны с магмой только на дне
+        float faultBig = ridged3(P * 3.4 + seedVec * 0.7);
+        float faultFine = ridged3(P * 8.6 + seedVec * 1.3);
+        float warpCoord = P.x * 0.76 + P.y * 0.65 + (f0 - 0.5) * 0.30 + (f1 - 0.5) * 0.10;
+        float canyonDist = abs(warpCoord);
+        float diagRim = 1.0 - smoothstep(0.05, 0.15, canyonDist);
+        float diagCore = 1.0 - smoothstep(0.012, 0.068, canyonDist);
+        float chasmShelf = max(smoothstep(0.62, 0.82, faultBig), diagRim * 0.94);
+        float deepCrack = max(smoothstep(0.80, 0.93, faultBig), diagCore);
+        float fineCrack = pow(max(1e-4, clamp(faultFine, 0.0, 1.0)), 6.2) * (0.45 + 0.55 * chasmShelf);
+        // Затемняем обугленные базальтовые стены каньона для мощного 3D-контраста
+        surf = mix(surf * 0.54, vec3(0.06, 0.045, 0.045), chasmShelf * 0.76);
+        cloudAmt = 0.0;
+        specMask = 0.05;
+        vec3 deepMagma = mix(vec3(0.86, 0.15, 0.02), vec3(1.0, 0.58, 0.14), smoothstep(0.35, 0.92, deepCrack));
+        vec3 hotCore = vec3(1.0, 0.86, 0.46) * pow(max(0.0, deepCrack), 3.0) * 0.95;
+        emis += deepMagma * (deepCrack * 1.75 + fineCrack * 0.95) + hotCore;
+        // Острый тектонический скол у лимба, откуда оторваны 3D-осколки shattered-shards.glb
+        float rimBreak = max(smoothstep(0.82, 0.94, faultBig), smoothstep(0.45, 0.88, diagCore))
+          * smoothstep(0.30, 0.74, 1.0 - ndv);
+        sphereEdge *= (1.0 - rimBreak * 0.94);
       }
 
       vec3 starTint = mix(vec3(1.0), uStarCol, 0.34);
-      vec3 lit = surf * (0.065 + bDiff * 1.15) * starTint + vec3(1.0, 0.96, 0.90) * spec * specMask * diff + emis;
+      float ambFill = (uIsPlanetoid == 1) ? 0.15 : 0.065;
+      float diffGain = (uIsPlanetoid == 1) ? 1.32 : 1.15;
+      vec3 lit = surf * (ambFill + bDiff * diffGain) * starTint + vec3(1.0, 0.96, 0.90) * spec * specMask * diff + emis;
       if (cloudAmt > 0.01) {
         vec3 Pc = rotY(P, uTime * 0.018);
         float cl = smoothstep(0.48, 0.80, fbm3(Pc * 4.5 + seedVec * 1.9));
@@ -576,7 +817,9 @@ void main() {
         lit *= (1.0 - clSh * cloudAmt * 0.30 * diff);
         lit = mix(lit, vec3(0.95, 0.97, 1.0) * (0.07 + diff * 1.05) * starTint, cl * cloudAmt);
       }
-      lit += uAtmoCol * fres * (0.26 + diff * 0.84 + uHighlight * 0.30);
+      float atmoMul = (uIsPlanetoid == 1) ? 0.16 : ((uShattered == 1) ? 0.42 : 1.0);
+      vec3 rimCol = (uShattered == 1) ? vec3(0.92, 0.28, 0.08) : uAtmoCol;
+      lit += rimCol * fres * (0.26 + diff * 0.84 + uHighlight * 0.30) * atmoMul;
       sphereCol = lit;
     }
   }
@@ -587,6 +830,9 @@ void main() {
   if (sphereEdge > 0.005) { col = mix(col, sphereCol, sphereEdge); a = max(a, sphereEdge); }
   if (ringFront.a > 0.005) { col = mix(col, ringFront.rgb, ringFront.a); a = max(a, ringFront.a); }
   if (a < 0.008) discard;
+  if (uWriteDepth > 0.5) {
+    gl_FragDepth = (sphereEdge > 0.35) ? gl_FragCoord.z : 0.99999;
+  }
   outColor = vec4(aces(col), clamp(a, 0.0, 1.0));
 }
 `;
@@ -626,18 +872,30 @@ export function createSystem3DPrograms(gl) {
   return {
     skyProg: linkProg(gl, FULLSCREEN_VS, SKY_FS, [
       "uCamEye", "uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY", "uTime", "uSeed",
-      "uBgColor", "uMoodA", "uMoodB", "uStarPos", "uStarCol", "uStarIsBH", "uStarScale"
+      "uBgColor", "uMoodA", "uMoodB", "uStarPos", "uStarCol", "uStarIsBH", "uStarScale", "uHasStar"
     ]),
-    beltProg: linkProg(gl, BELT_VS, BELT_FS, ["uViewProj", "uTime", "uDpr", "uCamEye", "uStarPos", "uStarIsBH", "uStarScale", "uStarCol"]),
+    beltProg: linkProg(gl, BELT_VS, BELT_FS, [
+      "uViewProj", "uTime", "uDpr", "uCamEye", "uStarPos", "uStarIsBH", "uStarScale", "uStarCol",
+      "uBinA", "uBinB", "uBinMode"
+    ]),
     zoneProg: linkProg(gl, ZONE_VS, ZONE_FS, [
       "uViewProj", "uQuadCenter", "uQuadHalf", "uYOff",
       "uTime", "uZoneKind", "uShape", "uShapeA", "uRotRad", "uSeed",
       "uDensity", "uIntensity", "uHighlight", "uOpacity",
       "uColA", "uColB", "uRimCol", "uStarXZ"
     ]),
+    binaryStreamProg: linkProg(gl, BINARY_STREAM_VS, BINARY_STREAM_FS, [
+      "uViewProj", "uMidXZ", "uHalfExtent", "uYOff",
+      "uStarAXZ", "uStarBXZ", "uRadA", "uRadB", "uColA", "uColB", "uTime", "uMode"
+    ]),
+    riftRibbonProg: linkProg(gl, RIFT_RIBBON_VS, RIFT_RIBBON_FS, [
+      "uViewProj", "uTime", "uSeed", "uCamEye", "uArcLen", "uTier", "uHighlight",
+      "uAbyssCol", "uEdgeCol", "uCoreCol", "uBoltCol"
+    ]),
     bodyProg: linkProg(gl, BODY_VS, BODY_FS, [
       "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
-      "uTime", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPulsar", "uSeed", "uHighlight",
+      "uTime", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPulsar", "uIsPlanetoid", "uWriteDepth",
+      "uSeed", "uHighlight",
       "uColA", "uColB", "uAtmoCol", "uLightDir", "uStarCol"
     ])
   };

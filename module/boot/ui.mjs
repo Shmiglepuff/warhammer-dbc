@@ -10,7 +10,7 @@ import { registerCogitatorAudioSettings, initCogitatorAudio } from "../ui/cogita
 import { veilShift } from "../helpers/veil-state.mjs";
 import { initVeilBoot, openTarotReader, openVeilMystic } from "../apps/veil/boot.mjs";
 import { initHackingBoot, openHackHub, openHackMinigame } from "../apps/hacking/boot.mjs";
-import { initGmConsoleBoot, openGmScreenLazy, openCommandPaletteLazy } from "../apps/gm-console/boot.mjs";
+import { initGmConsoleBoot, openGmScreenLazy, openCommandPaletteLazy, openEncounterBuilderLazy } from "../apps/gm-console/boot.mjs";
 import { mountSceneDock, refreshSceneDock, scheduleSceneDock, registerSceneDockSettings } from "../apps/scene-dock.mjs";
 import { registerSystemSettingsUI } from "../apps/settings/boot.mjs";
 import { addSceneControlTools } from "../automation/apps/hotbar-macros.mjs";
@@ -20,8 +20,11 @@ import { initSidebarRail, applySidebarRail } from "../ui/sidebar-rail.mjs";
 import { initDirectoryIcons } from "../ui/directory-icons.mjs";
 import { registerCraftSync, migrateLegacyCraftProjects, notifyCraftRefresh } from "../apps/craft/store.mjs";
 import { registerTradeSync, notifyTradeRefresh } from "../apps/trade/store.mjs";
+import { registerDowntimeSync } from "../apps/downtime/store.mjs";
 import { registerRelationsSync, syncKnownNpcActorSnapshotLazy as syncKnownNpcActorSnapshot } from "../apps/relations/boot.mjs";
 import { initLanguagesChat, setChatLanguage, createLanguageChatMessage } from "../chat/languages-ui.mjs";
+import { registerSessionRecapHooks, openSessionRecapDialog } from "../apps/session-recap.mjs";
+import { registerWorldSetupSetting, maybeAutoOpenWorldSetup, openWorldSetupWizard } from "../apps/world-setup-wizard.mjs";
 
 registerSystemSettingsUI();
 initVeilBoot();
@@ -30,6 +33,7 @@ initGmConsoleBoot();
 initSidebarRail();
 initDirectoryIcons();
 initLanguagesChat();
+registerSessionRecapHooks();
 
 // Тяжёлые окна и разовые миграции грузятся лениво по первому обращению —
 // чтобы не тащить при старте ~1.5+ МБ библиотек бестиария, био-лаборатории, когитатора и т.п.
@@ -47,6 +51,10 @@ const openSurgeon       = (...a) => import("../apps/surgeon.mjs").then(m => m.op
 const openBattleHQ      = (...a) => import("../apps/battle-hq.mjs").then(m => m.openBattleHQ(...a));
 const openCommandConsole = (...a) => import("../apps/command-console.mjs").then(m => m.openCommandConsole(...a));
 const openTradeExchange  = (...a) => import("../apps/trade-exchange.mjs").then(m => m.openTradeExchange(...a));
+const openDowntimeHub    = (...a) => import("../apps/downtime-hub.mjs").then(m => m.openDowntimeHub(...a));
+const openHomebrewStudio = (...a) => import("../apps/homebrew-studio.mjs").then(m => m.openHomebrewStudio(...a));
+const openQuickReference = (...a) => import("../apps/quick-reference.mjs").then(m => m.openQuickReference(...a));
+const exportCharacterPdf = (...a) => import("../apps/character-pdf-export.mjs").then(m => m.exportCharacterPdf(...a));
 const migrateWeaponGrips = (...a) => import("../migrations/weapon-grips.mjs").then(m => m.migrateWeaponGrips(...a));
 
 let _nexusMod = null;
@@ -58,7 +66,7 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openGearModExchange, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openGearModExchange, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, openDowntimeHub, openEncounterBuilder: openEncounterBuilderLazy, openHomebrewStudio, openQuickReference, exportCharacterPdf, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, openSessionRecap: openSessionRecapDialog, openWorldSetupWizard, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.
@@ -159,7 +167,21 @@ Hooks.once("ready", () => _deferReady(() => initSmoothThumbs(), 600));
 Hooks.once("init", () => registerCogitatorAudioSettings());
 Hooks.once("init", () => registerCraftSync());
 Hooks.once("init", () => registerTradeSync());
+Hooks.once("init", () => registerDowntimeSync());
 Hooks.once("init", () => registerRelationsSync());
+Hooks.once("init", () => registerWorldSetupSetting());
+Hooks.once("ready", () => _deferReady(() => maybeAutoOpenWorldSetup(), 1100));
+Hooks.once("init", () => {
+  if (!game.settings || game.settings.settings?.has?.("warhammer-dbc.homebrewRegistry")) return;
+  game.settings.register("warhammer-dbc", "homebrewRegistry", {
+    name: "Реестр хоумрулов мира",
+    hint: "Пользовательские архетипы, элиты, таланты, черты, происхождения и предметы мира.",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: { version: 1, archetype: [], elite: [], talent: [], trait: [], origin: [], item: [] }
+  });
+});
 Hooks.once("ready", () => _deferReady(() => initCogitatorAudio(), 900));
 Hooks.once("ready", () => {
   setTimeout(() => {

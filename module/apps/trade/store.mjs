@@ -2,20 +2,58 @@
 // ════════════════════════════════════════════════════════════════════════════
 //  ОБЩЕЕ ХРАНИЛИЩЕ БИРЖИ И ОБМЕНА (Warhammer DBC · Мультиплеерная синхронизация).
 //  Хранит в мировых настройках и синхронизирует между ГМом и всеми игроками
-//  через серверно-аутентифицированный GM-релей (`whTradeOp`):
-//   • `tradeDeals`     — вкладки активных сделок (по аналогии с проектами Мастерской);
-//   • `tradeContracts` — действующие контракты обмена («ты мне работу → я тебе предмет»);
-//   • `tradeHistory`   — общий журнал проведённых сделок кампании;
-//   • `tradeBroadcast` — мгновенный показ нужной сделки/контракта всем игрокам.
+//  через синхронный request/response ACK по сокету (`whTradeAck`) с фоллбэком
+//  на серверно-аутентифицированный GM-релей (`whTradeOp`).
 // ════════════════════════════════════════════════════════════════════════════
 
+import { SOCK } from "../../helpers/html.mjs";
 import {
   isPlainObject,
-  hasOwnerPerm,
   registerGmRequestHandler,
   installGmRelay,
   sendGmRequest
 } from "../../helpers/socket-auth.mjs";
+import {
+  MAX_TRADE_DEALS,
+  MAX_TRADE_CONTRACTS,
+  MAX_TRADE_HISTORY,
+  MAX_LOTS_PER_SIDE,
+  MAX_MILESTONES,
+  safeStr,
+  safeId,
+  genId,
+  sanitizeTradeLot,
+  createTradeDealTemplate,
+  sanitizeTradeDeal,
+  dealTermsChanged,
+  applyTradeDealPatch,
+  createTradeContractTemplate,
+  sanitizeTradeContract,
+  applyTradeContractPatch,
+  sanitizeTradeHistoryEntry
+} from "./store-sanitize.mjs";
+import {
+  execTransferWalletAsGM,
+  execCommitDealAsGM,
+  execFulfillContractAsGM
+} from "./store-gm-exec.mjs";
+
+export {
+  MAX_TRADE_DEALS,
+  MAX_TRADE_CONTRACTS,
+  MAX_TRADE_HISTORY,
+  MAX_LOTS_PER_SIDE,
+  MAX_MILESTONES,
+  sanitizeTradeLot,
+  createTradeDealTemplate,
+  sanitizeTradeDeal,
+  dealTermsChanged,
+  applyTradeDealPatch,
+  createTradeContractTemplate,
+  sanitizeTradeContract,
+  applyTradeContractPatch,
+  sanitizeTradeHistoryEntry
+};
 
 export const NS = "warhammer-dbc";
 export const TRADE_DEALS_SETTING = "tradeDeals";
@@ -23,6 +61,8 @@ export const TRADE_CONTRACTS_SETTING = "tradeContracts";
 export const TRADE_HISTORY_SETTING = "tradeHistory";
 export const TRADE_BROADCAST_SETTING = "tradeBroadcast";
 export const LOCK_PLAYER_WALLETS_SETTING = "lockPlayerWallets";
+export const TRADE_ACK_CHANNEL = "whTradeAck";
+export const TRADE_ACK_TIMEOUT_MS = 4500;
 
 /** Включена ли защита ручного редактирования балансов кошельков (только ГМ). */
 export function isPlayerWalletLocked() {
@@ -33,349 +73,21 @@ export function isPlayerWalletLocked() {
   }
 }
 
-export const MAX_TRADE_DEALS = 30;
-export const MAX_TRADE_CONTRACTS = 60;
-export const MAX_TRADE_HISTORY = 60;
-export const MAX_LOTS_PER_SIDE = 40;
-export const MAX_MILESTONES = 20;
-
-const VALID_QUALITIES = new Set(["poor", "common", "good", "best", "artisan"]);
-const VALID_SCALES = new Set(["single", "pair", "squad", "platoon", "company", "cargo"]);
-const VALID_TACTICS = new Set(["commerce", "charm", "deceive", "intimidate"]);
-const VALID_DEAL_STATUS = new Set(["draft", "haggling", "agreed", "closed"]);
-const VALID_CONTRACT_STATUS = new Set(["active", "ready", "completed", "failed"]);
-const VALID_CHOICE_KINDS = new Set(["weaponProp", "shipPicks", "rigVariant", "itemVariant"]);
-const PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-
 const _refreshers = new Set();
 const _broadcastListeners = new Set();
+const _pendingAcks = new Map();
+const _processedReqIds = new Map();
+const _boundSockets = new WeakSet();
 let _writeQueue = Promise.resolve();
 let _systemRegistered = false;
 
-function _clampInt(v, min, max, fallback = 0) {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(min, Math.min(max, Math.round(n)));
-}
-
-function _safeStr(v, maxLen = 160, fallback = "") {
-  if (typeof v !== "string") return fallback;
-  return v.slice(0, maxLen);
-}
-
-function _safeId(v) {
-  const s = _safeStr(String(v ?? "").trim(), 36, "");
-  return /^[a-zA-Z0-9_-]{1,36}$/.test(s) ? s : "";
-}
-
-function _genId(prefix = "tr") {
-  const rnd = globalThis.foundry?.utils?.randomID?.(8) || Math.random().toString(36).slice(2, 10);
-  return `${prefix}-${rnd}`;
-}
-
-function _sanitizeQualityChoice(raw) {
-  if (!isPlainObject(raw)) return undefined;
-  const kind = VALID_CHOICE_KINDS.has(raw.kind) ? raw.kind : "";
-  const keys = Array.isArray(raw.keys)
-    ? [...new Set(raw.keys.map(k => _safeStr(String(k || "").trim(), 48, "")).filter(Boolean))].slice(0, 6)
-    : [];
-  if (!kind || !keys.length) return undefined;
-  return {
-    kind,
-    field: _safeStr(String(raw.field || ""), 32, ""),
-    keys,
-    label: _safeStr(String(raw.label || ""), 140, "")
-  };
-}
-
-export function sanitizeTradeLot(raw) {
-  if (!isPlainObject(raw)) return null;
-  const name = _safeStr(String(raw.name || "").trim(), 160, "");
-  if (!name) return null;
-  const customRaw = raw.customUnitValue;
-  const customUnitValue = (customRaw != null && customRaw !== "" && Number.isFinite(Number(customRaw)) && Number(customRaw) > 0)
-    ? _clampInt(customRaw, 1, 5000000, 1)
-    : undefined;
-
-  const isCurrency = raw.kind === "currency";
-  const lot = {
-    id: _safeId(raw.id) || _genId("lot"),
-    name,
-    kind: raw.kind === "service" ? "service" : (raw.kind === "contract" ? "contract" : (isCurrency ? "currency" : undefined)),
-    serviceKey: raw.serviceKey ? _safeStr(String(raw.serviceKey), 48, "") : undefined,
-    contractId: raw.contractId ? _safeId(raw.contractId) || undefined : undefined,
-    currencyKey: isCurrency ? _safeId(raw.currencyKey) || _safeStr(String(raw.currencyKey || ""), 48, "") : undefined,
-    ocPerUnit: isCurrency && Number.isFinite(Number(raw.ocPerUnit)) && Number(raw.ocPerUnit) > 0
-      ? Math.max(0.01, Math.min(10000, Math.round(Number(raw.ocPerUnit) * 1000) / 1000))
-      : undefined,
-    symbol: isCurrency && raw.symbol ? _safeStr(String(raw.symbol), 6, "") : undefined,
-    currencyTier: isCurrency ? (raw.currencyTier === "bullion" ? "bullion" : "retail") : undefined,
-    walletSource: isCurrency && ["actor", "ship", "payout"].includes(raw.walletSource) ? raw.walletSource : undefined,
-    unitValue: raw.unitValue != null && Number.isFinite(Number(raw.unitValue))
-      ? _clampInt(raw.unitValue, 1, 5000000, 50)
-      : undefined,
-    itemUuid: raw.itemUuid ? _safeStr(String(raw.itemUuid), 160, "") : undefined,
-    itemType: raw.itemType ? _safeStr(String(raw.itemType), 32, "") : undefined,
-    itemClass: raw.itemClass ? _safeStr(String(raw.itemClass), 32, "") : undefined,
-    classMult: (raw.classMult != null && Number.isFinite(Number(raw.classMult)) && Number(raw.classMult) > 0)
-      ? Math.max(0.05, Math.min(200, Math.round(Number(raw.classMult) * 100) / 100))
-      : undefined,
-    classLabel: raw.classLabel ? _safeStr(String(raw.classLabel), 64, "") : undefined,
-    img: raw.img ? _safeStr(String(raw.img), 240, "") : undefined,
-    shipItemId: raw.shipItemId ? _safeStr(String(raw.shipItemId), 48, "") : undefined,
-    actorItemId: raw.actorItemId ? _safeStr(String(raw.actorItemId), 48, "") : undefined,
-    presetIdx: (raw.presetIdx != null && Number.isInteger(Number(raw.presetIdx)) && Number(raw.presetIdx) >= 0)
-      ? Number(raw.presetIdx)
-      : undefined,
-    description: raw.description ? _safeStr(String(raw.description), 400, "") : undefined,
-    category: raw.category ? _safeStr(String(raw.category), 40, "") : undefined,
-    cargoType: raw.cargoType ? _safeStr(String(raw.cargoType), 40, "") : undefined,
-    isCargo: Boolean(raw.isCargo),
-    isShipComponent: Boolean(raw.isShipComponent),
-    shipKind: raw.shipKind ? _safeStr(String(raw.shipKind), 32, "") : undefined,
-    shipSp: raw.shipSp != null ? _clampInt(raw.shipSp, 0, 500, 0) : undefined,
-    shipSpace: raw.shipSpace != null ? _clampInt(raw.shipSpace, 0, 500, 0) : undefined,
-    shipPower: raw.shipPower != null ? _clampInt(raw.shipPower, -500, 500, 0) : undefined,
-    shipWeaponType: raw.shipWeaponType ? _safeStr(String(raw.shipWeaponType), 32, "") : undefined,
-    lc: raw.isCargo ? _clampInt(raw.lc, 1, 999, 1) : undefined,
-    scale: VALID_SCALES.has(raw.scale) ? raw.scale : (raw.isCargo ? "cargo" : "single"),
-    qty: _clampInt(raw.qty, 1, isCurrency ? 5000000 : 999, 1),
-    maxQty: (raw.maxQty != null && Number.isFinite(Number(raw.maxQty)) && Number(raw.maxQty) > 0)
-      ? _clampInt(raw.maxQty, 1, isCurrency ? 5000000 : 999, 1)
-      : undefined,
-    rarity: _clampInt(raw.rarity, -5, 5, 0),
-    rawRarity: raw.rawRarity != null ? _clampInt(raw.rawRarity, -5, 10, 0) : undefined,
-    galacticNormalized: Boolean(raw.galacticNormalized),
-    rarityManual: raw.rarityManual !== false,
-    quality: VALID_QUALITIES.has(raw.quality) ? raw.quality : "common",
-    qualityChoice: _sanitizeQualityChoice(raw.qualityChoice),
-    xenos: Boolean(raw.xenos),
-    astartes: Boolean(raw.astartes),
-    archeotech: Boolean(raw.archeotech),
-    heretical: Boolean(raw.heretical),
-    contraband: Boolean(raw.contraband)
-  };
-  if (customUnitValue !== undefined) lot.customUnitValue = customUnitValue;
-  for (const k of Object.keys(lot)) {
-    if (lot[k] === undefined) delete lot[k];
+function _rememberReqResult(reqId, result) {
+  if (!reqId) return;
+  _processedReqIds.set(reqId, result);
+  if (_processedReqIds.size > 120) {
+    const oldest = _processedReqIds.keys().next().value;
+    if (oldest !== undefined) _processedReqIds.delete(oldest);
   }
-  return lot;
-}
-
-function _sanitizeLotList(raw) {
-  if (!Array.isArray(raw)) return [];
-  const out = [];
-  for (const item of raw) {
-    const clean = sanitizeTradeLot(item);
-    if (clean) out.push(clean);
-    if (out.length >= MAX_LOTS_PER_SIDE) break;
-  }
-  return out;
-}
-
-function _sanitizeOutcome(raw) {
-  if (!isPlainObject(raw)) return null;
-  return {
-    verdict: _safeStr(String(raw.verdict || ""), 32, "counterOffer"),
-    verdictLabel: _safeStr(String(raw.verdictLabel || ""), 120, ""),
-    note: _safeStr(String(raw.note || ""), 300, ""),
-    playerRoll: _clampInt(raw.playerRoll, 1, 100, 50),
-    playerTarget: _clampInt(raw.playerTarget, -200, 300, 50),
-    brokerRoll: _clampInt(raw.brokerRoll, 1, 100, 50),
-    brokerTarget: _clampInt(raw.brokerTarget, -200, 300, 50),
-    repDelta: _clampInt(raw.repDelta, -5, 5, 0),
-    shiftPct: _clampInt(raw.shiftPct, -100, 100, 0),
-    remainingShortfall: _clampInt(raw.remainingShortfall, 0, 50000000, 0)
-  };
-}
-
-/** Создаёт чистый шаблон новой вкладки сделки. */
-export function createTradeDealTemplate({
-  title = "",
-  marketKey = "frontier_port",
-  shipId = "",
-  negotiatorId = "",
-  recipientId = "",
-  createdBy = ""
-} = {}) {
-  const now = Date.now();
-  return {
-    id: _genId("deal"),
-    title: _safeStr(title, 120, ""),
-    marketKey: _safeStr(marketKey, 64, "frontier_port"),
-    shipId: _safeStr(shipId, 64, ""),
-    negotiatorId: _safeStr(negotiatorId, 64, ""),
-    recipientId: _safeStr(recipientId, 64, ""),
-    relation: 0,
-    tactic: "commerce",
-    burnInf: 0,
-    extraMod: 0,
-    brokerMod: 0,
-    offerBonusOc: 0,
-    wantBonusOc: 0,
-    bonusNote: "",
-    offerLots: [],
-    wantLots: [],
-    lastOutcome: null,
-    status: "draft",
-    gmHidden: false,
-    allowPlayerEdit: true,
-    createdBy: _safeStr(createdBy, 64, ""),
-    updatedAt: now
-  };
-}
-
-export function sanitizeTradeDeal(raw, { existing = null, fallbackOwnerId = "" } = {}) {
-  if (!isPlainObject(raw)) return null;
-  const tpl = existing ? { ...createTradeDealTemplate(), ...existing } : createTradeDealTemplate();
-  const id = _safeId(raw.id) || _safeId(existing?.id) || _genId("deal");
-  return {
-    id,
-    title: "title" in raw ? _safeStr(String(raw.title ?? ""), 120, "") : _safeStr(tpl.title, 120, ""),
-    marketKey: "marketKey" in raw ? _safeStr(String(raw.marketKey || ""), 64, "frontier_port") : _safeStr(tpl.marketKey, 64, "frontier_port"),
-    shipId: "shipId" in raw ? _safeStr(String(raw.shipId ?? ""), 64, "") : _safeStr(tpl.shipId, 64, ""),
-    negotiatorId: "negotiatorId" in raw ? _safeStr(String(raw.negotiatorId ?? ""), 64, "") : _safeStr(tpl.negotiatorId, 64, ""),
-    recipientId: "recipientId" in raw ? _safeStr(String(raw.recipientId ?? ""), 64, "") : _safeStr(tpl.recipientId, 64, ""),
-    relation: "relation" in raw ? _clampInt(raw.relation, -2, 2, 0) : _clampInt(tpl.relation, -2, 2, 0),
-    tactic: VALID_TACTICS.has(raw.tactic) ? raw.tactic : (VALID_TACTICS.has(tpl.tactic) ? tpl.tactic : "commerce"),
-    burnInf: "burnInf" in raw ? _clampInt(raw.burnInf, 0, 3, 0) : _clampInt(tpl.burnInf, 0, 3, 0),
-    extraMod: "extraMod" in raw ? _clampInt(raw.extraMod, -100, 100, 0) : _clampInt(tpl.extraMod, -100, 100, 0),
-    brokerMod: "brokerMod" in raw ? _clampInt(raw.brokerMod, -100, 100, 0) : _clampInt(tpl.brokerMod, -100, 100, 0),
-    offerBonusOc: "offerBonusOc" in raw ? _clampInt(raw.offerBonusOc, -5000000, 5000000, 0) : _clampInt(tpl.offerBonusOc, -5000000, 5000000, 0),
-    wantBonusOc: "wantBonusOc" in raw ? _clampInt(raw.wantBonusOc, -5000000, 5000000, 0) : _clampInt(tpl.wantBonusOc, -5000000, 5000000, 0),
-    bonusNote: "bonusNote" in raw ? _safeStr(String(raw.bonusNote ?? ""), 140, "") : _safeStr(tpl.bonusNote, 140, ""),
-    offerLots: "offerLots" in raw ? _sanitizeLotList(raw.offerLots) : _sanitizeLotList(tpl.offerLots),
-    wantLots: "wantLots" in raw ? _sanitizeLotList(raw.wantLots) : _sanitizeLotList(tpl.wantLots),
-    lastOutcome: "lastOutcome" in raw ? _sanitizeOutcome(raw.lastOutcome) : _sanitizeOutcome(tpl.lastOutcome),
-    status: VALID_DEAL_STATUS.has(raw.status) ? raw.status : (VALID_DEAL_STATUS.has(tpl.status) ? tpl.status : "draft"),
-    gmHidden: "gmHidden" in raw ? Boolean(raw.gmHidden) : Boolean(tpl.gmHidden),
-    allowPlayerEdit: "allowPlayerEdit" in raw ? Boolean(raw.allowPlayerEdit) : (tpl.allowPlayerEdit !== false),
-    createdBy: _safeStr(existing?.createdBy || raw.createdBy || fallbackOwnerId, 64, ""),
-    updatedAt: Date.now()
-  };
-}
-
-export function applyTradeDealPatch(existing, patch) {
-  if (!isPlainObject(existing) || !isPlainObject(patch)) return null;
-  const merged = { ...existing };
-  for (const [k, v] of Object.entries(patch)) {
-    if (PROTO_KEYS.has(k) || k === "id" || k === "createdBy") continue;
-    merged[k] = v;
-  }
-  return sanitizeTradeDeal(merged, { existing });
-}
-
-function _sanitizeMilestones(raw) {
-  if (!Array.isArray(raw)) return [];
-  const out = [];
-  for (const m of raw) {
-    if (!isPlainObject(m)) continue;
-    const text = _safeStr(String(m.text || "").trim(), 200, "");
-    if (!text) continue;
-    out.push({
-      id: _safeId(m.id) || _genId("ms"),
-      text,
-      done: Boolean(m.done)
-    });
-    if (out.length >= MAX_MILESTONES) break;
-  }
-  return out;
-}
-
-/** Создаёт чистый шаблон Контракта обмена («Ты мне работу → я тебе предмет»). */
-export function createTradeContractTemplate({
-  title = "",
-  counterparty = "",
-  marketKey = "",
-  taskSummary = "",
-  workValueOc = 0,
-  recipientId = "",
-  shipId = "",
-  rewardItems = [],
-  createdBy = ""
-} = {}) {
-  const now = Date.now();
-  return {
-    id: _genId("ctr"),
-    title: _safeStr(title, 140, "") || "Новый контракт",
-    counterparty: _safeStr(counterparty, 120, ""),
-    marketKey: _safeStr(marketKey, 64, ""),
-    status: "active",
-    taskSummary: _safeStr(taskSummary, 1600, ""),
-    deadline: "",
-    workValueOc: _clampInt(workValueOc, 0, 5000000, 0),
-    advanceOc: 0,
-    advanceNote: "",
-    recipientId: _safeStr(recipientId, 64, ""),
-    shipId: _safeStr(shipId, 64, ""),
-    milestones: [],
-    rewardItems: _sanitizeLotList(rewardItems),
-    allowPlayerMilestones: false,
-    gmHidden: false,
-    gmNote: "",
-    createdBy: _safeStr(createdBy, 64, ""),
-    createdAt: now,
-    updatedAt: now,
-    completedAt: 0
-  };
-}
-
-export function sanitizeTradeContract(raw, { existing = null, fallbackOwnerId = "" } = {}) {
-  if (!isPlainObject(raw)) return null;
-  const tpl = existing ? { ...createTradeContractTemplate(), ...existing } : createTradeContractTemplate();
-  const id = _safeId(raw.id) || _safeId(existing?.id) || _genId("ctr");
-  const title = "title" in raw ? _safeStr(String(raw.title ?? "").trim(), 140, "") : _safeStr(tpl.title, 140, "");
-  const status = VALID_CONTRACT_STATUS.has(raw.status) ? raw.status : (VALID_CONTRACT_STATUS.has(tpl.status) ? tpl.status : "active");
-  return {
-    id,
-    title: title || "Контракт обмена",
-    counterparty: "counterparty" in raw ? _safeStr(String(raw.counterparty ?? ""), 120, "") : _safeStr(tpl.counterparty, 120, ""),
-    marketKey: "marketKey" in raw ? _safeStr(String(raw.marketKey ?? ""), 64, "") : _safeStr(tpl.marketKey, 64, ""),
-    status,
-    taskSummary: "taskSummary" in raw ? _safeStr(String(raw.taskSummary ?? ""), 1600, "") : _safeStr(tpl.taskSummary, 1600, ""),
-    deadline: "deadline" in raw ? _safeStr(String(raw.deadline ?? ""), 120, "") : _safeStr(tpl.deadline, 120, ""),
-    workValueOc: "workValueOc" in raw ? _clampInt(raw.workValueOc, 0, 5000000, 0) : _clampInt(tpl.workValueOc, 0, 5000000, 0),
-    advanceOc: "advanceOc" in raw ? _clampInt(raw.advanceOc, 0, 5000000, 0) : _clampInt(tpl.advanceOc, 0, 5000000, 0),
-    advanceNote: "advanceNote" in raw ? _safeStr(String(raw.advanceNote ?? ""), 180, "") : _safeStr(tpl.advanceNote, 180, ""),
-    recipientId: "recipientId" in raw ? _safeStr(String(raw.recipientId ?? ""), 64, "") : _safeStr(tpl.recipientId, 64, ""),
-    shipId: "shipId" in raw ? _safeStr(String(raw.shipId ?? ""), 64, "") : _safeStr(tpl.shipId, 64, ""),
-    milestones: "milestones" in raw ? _sanitizeMilestones(raw.milestones) : _sanitizeMilestones(tpl.milestones),
-    rewardItems: "rewardItems" in raw ? _sanitizeLotList(raw.rewardItems) : _sanitizeLotList(tpl.rewardItems),
-    allowPlayerMilestones: "allowPlayerMilestones" in raw ? Boolean(raw.allowPlayerMilestones) : Boolean(tpl.allowPlayerMilestones),
-    gmHidden: "gmHidden" in raw ? Boolean(raw.gmHidden) : Boolean(tpl.gmHidden),
-    gmNote: "gmNote" in raw ? _safeStr(String(raw.gmNote ?? ""), 800, "") : _safeStr(tpl.gmNote, 800, ""),
-    createdBy: _safeStr(existing?.createdBy || raw.createdBy || fallbackOwnerId, 64, ""),
-    createdAt: Number(existing?.createdAt || raw.createdAt) || Date.now(),
-    updatedAt: Date.now(),
-    completedAt: status === "completed"
-      ? (Number(existing?.completedAt || raw.completedAt) || Date.now())
-      : 0
-  };
-}
-
-export function applyTradeContractPatch(existing, patch) {
-  if (!isPlainObject(existing) || !isPlainObject(patch)) return null;
-  const merged = { ...existing };
-  for (const [k, v] of Object.entries(patch)) {
-    if (PROTO_KEYS.has(k) || k === "id" || k === "createdBy" || k === "createdAt") continue;
-    merged[k] = v;
-  }
-  return sanitizeTradeContract(merged, { existing });
-}
-
-export function sanitizeTradeHistoryEntry(raw) {
-  if (!isPlainObject(raw)) return null;
-  return {
-    id: _safeId(raw.id) || _genId("hst"),
-    time: _safeStr(String(raw.time || ""), 24, ""),
-    date: _safeStr(String(raw.date || ""), 24, ""),
-    kind: raw.kind === "contract" ? "contract" : "deal",
-    market: _safeStr(String(raw.market || ""), 80, ""),
-    summary: _safeStr(String(raw.summary || ""), 360, ""),
-    offer: _clampInt(raw.offer, 0, 50000000, 0),
-    want: _clampInt(raw.want, 0, 50000000, 0),
-    actorName: _safeStr(String(raw.actorName || ""), 80, "")
-  };
 }
 
 // ── Права доступа (видимость для всех, редактирование с защитой ГМ) ──────────
@@ -484,23 +196,36 @@ export function loadTradeHistory() {
   return raw.map(sanitizeTradeHistoryEntry).filter(Boolean).slice(0, MAX_TRADE_HISTORY);
 }
 
-// ── Применение операций на стороне активного ГМа (GM Relay) ──────────────────
-export async function applyTradeOpAsGM(req, requester) {
+// ── Применение операций на стороне активного ГМа (детальный результат + bool) ─
+export async function applyTradeOpWithDetail(req, requester) {
   const g = globalThis.game;
   const isAuthGM = Boolean(g?.user?.isGM && (!g.users?.activeGM || g.user === g.users.activeGM));
-  if (!isPlainObject(req) || !requester || !isAuthGM) return false;
+  if (!isPlainObject(req) || !requester || !isAuthGM) {
+    return { ok: false, error: "Запрос отклонён: требуется активный ГМ." };
+  }
   const op = String(req.op || "");
   const isReqGM = Boolean(requester.isGM);
+  const reqId = safeId(req.reqId);
 
   return _enqueueTradeWrite(async () => {
+    if (reqId && _processedReqIds.has(reqId)) {
+      return _processedReqIds.get(reqId);
+    }
+
+    const done = (ok, error = "") => {
+      const res = { ok: Boolean(ok), error: String(error || "") };
+      if (reqId) _rememberReqResult(reqId, res);
+      return res;
+    };
+
     if (op === "upsertDeal") {
-      if (!isPlainObject(req.deal)) return false;
+      if (!isPlainObject(req.deal)) return done(false, "Некорректные данные сделки.");
       const list = loadTradeDeals({ includeHidden: true });
-      const reqId = _safeId(req.deal.id);
-      const idx = reqId ? list.findIndex(d => d.id === reqId) : -1;
+      const dealId = safeId(req.deal.id);
+      const idx = dealId ? list.findIndex(d => d.id === dealId) : -1;
       const existing = idx >= 0 ? list[idx] : null;
-      if (existing && !canEditTradeDeal(existing, requester)) return false;
-      if (!existing && list.length >= MAX_TRADE_DEALS) return false;
+      if (existing && !canEditTradeDeal(existing, requester)) return done(false, "Сделка заблокирована ГМом для редактирования.");
+      if (!existing && list.length >= MAX_TRADE_DEALS) return done(false, "Достигнут лимит вкладок сделок.");
       const payload = { ...req.deal };
       if (!isReqGM) {
         payload.gmHidden = existing ? existing.gmHidden : false;
@@ -508,24 +233,29 @@ export async function applyTradeOpAsGM(req, requester) {
         payload.offerBonusOc = existing ? existing.offerBonusOc : 0;
         payload.wantBonusOc = existing ? existing.wantBonusOc : 0;
         payload.bonusNote = existing ? existing.bonusNote : "";
+        payload.gmApproved = existing ? existing.gmApproved : false;
       }
       const clean = sanitizeTradeDeal(payload, { existing, fallbackOwnerId: requester.id });
-      if (!clean) return false;
+      if (!clean) return done(false, "Не удалось сохранить сделку.");
+      if (existing && dealTermsChanged(existing, clean)) {
+        clean.playerReady = false;
+        clean.gmApproved = false;
+      }
       if (idx >= 0) list[idx] = clean;
       else list.push(clean);
       await g.settings.set(NS, TRADE_DEALS_SETTING, list);
       notifyTradeRefresh();
-      return true;
+      return done(true);
     }
 
     if (op === "patchDeal") {
-      const did = _safeId(req.dealId);
-      if (!did || !isPlainObject(req.patch)) return false;
+      const did = safeId(req.dealId);
+      if (!did || !isPlainObject(req.patch)) return done(false, "Некорректный патч сделки.");
       const list = loadTradeDeals({ includeHidden: true });
       const idx = list.findIndex(d => d.id === did);
-      if (idx < 0) return false;
+      if (idx < 0) return done(false, "Сделка не найдена.");
       const existing = list[idx];
-      if (!canEditTradeDeal(existing, requester)) return false;
+      if (!canEditTradeDeal(existing, requester)) return done(false, "Сделка заблокирована ГМом для редактирования.");
       const patch = { ...req.patch };
       if (!isReqGM) {
         delete patch.gmHidden;
@@ -533,60 +263,81 @@ export async function applyTradeOpAsGM(req, requester) {
         delete patch.offerBonusOc;
         delete patch.wantBonusOc;
         delete patch.bonusNote;
+        delete patch.gmApproved;
       }
       const next = applyTradeDealPatch(existing, patch);
-      if (!next) return false;
+      if (!next) return done(false, "Не удалось обновить сделку.");
       list[idx] = next;
       await g.settings.set(NS, TRADE_DEALS_SETTING, list);
       notifyTradeRefresh();
-      return true;
+      return done(true);
+    }
+
+    if (op === "setDealReadiness") {
+      const did = safeId(req.dealId);
+      const side = req.side === "gm" ? "gm" : (req.side === "player" ? "player" : "");
+      if (!did || !side) return done(false, "Некорректные параметры готовности сделки.");
+      const list = loadTradeDeals({ includeHidden: true });
+      const idx = list.findIndex(d => d.id === did);
+      if (idx < 0) return done(false, "Сделка не найдена.");
+      const existing = list[idx];
+      if (side === "gm" && !isReqGM) return done(false, "Одобрение сделки доступно только Ведущему.");
+      if (side === "player" && !canEditTradeDeal(existing, requester)) {
+        return done(false, "Нет прав на изменение готовности по этой сделке.");
+      }
+      const patch = side === "gm" ? { gmApproved: Boolean(req.ready) } : { playerReady: Boolean(req.ready) };
+      const next = applyTradeDealPatch(existing, patch);
+      if (!next) return done(false, "Не удалось обновить статус готовности.");
+      list[idx] = next;
+      await g.settings.set(NS, TRADE_DEALS_SETTING, list);
+      notifyTradeRefresh();
+      return done(true);
     }
 
     if (op === "deleteDeal") {
-      const did = _safeId(req.dealId);
-      if (!did) return false;
+      const did = safeId(req.dealId);
+      if (!did) return done(false, "Не указан идентификатор сделки.");
       const list = loadTradeDeals({ includeHidden: true });
       const existing = list.find(d => d.id === did);
-      if (!existing || !canDeleteTradeDeal(existing, requester)) return false;
+      if (!existing || !canDeleteTradeDeal(existing, requester)) return done(false, "Нет прав на удаление сделки.");
       const next = list.filter(d => d.id !== did);
       await g.settings.set(NS, TRADE_DEALS_SETTING, next);
       notifyTradeRefresh();
-      return true;
+      return done(true);
     }
 
     if (op === "upsertContract") {
-      if (!isReqGM || !isPlainObject(req.contract)) return false;
+      if (!isReqGM || !isPlainObject(req.contract)) return done(false, "Редактировать контракты может только Ведущий.");
       const list = loadTradeContracts({ includeHidden: true });
-      const reqId = _safeId(req.contract.id);
-      const idx = reqId ? list.findIndex(c => c.id === reqId) : -1;
+      const cid = safeId(req.contract.id);
+      const idx = cid ? list.findIndex(c => c.id === cid) : -1;
       const existing = idx >= 0 ? list[idx] : null;
-      if (!existing && list.length >= MAX_TRADE_CONTRACTS) return false;
+      if (!existing && list.length >= MAX_TRADE_CONTRACTS) return done(false, "Достигнут лимит контрактов.");
       const clean = sanitizeTradeContract({ ...req.contract }, { existing, fallbackOwnerId: requester.id });
-      if (!clean) return false;
+      if (!clean) return done(false, "Не удалось сохранить контракт.");
       if (idx >= 0) list[idx] = clean;
       else list.unshift(clean);
       await g.settings.set(NS, TRADE_CONTRACTS_SETTING, list);
       notifyTradeRefresh();
-      return true;
+      return done(true);
     }
 
     if (op === "patchContract") {
-      const cid = _safeId(req.contractId);
-      if (!cid || !isPlainObject(req.patch)) return false;
+      const cid = safeId(req.contractId);
+      if (!cid || !isPlainObject(req.patch)) return done(false, "Некорректный патч контракта.");
       const list = loadTradeContracts({ includeHidden: true });
       const idx = list.findIndex(c => c.id === cid);
-      if (idx < 0) return false;
+      if (idx < 0) return done(false, "Контракт не найден.");
       const existing = list[idx];
       let patch;
       if (isReqGM) {
         patch = { ...req.patch };
       } else {
-        // Игрок может отмечать ТОЛЬКО галочки существующих этапов, если ГМ открыл замок
-        if (!canToggleContractMilestones(existing, requester)) return false;
-        if (!Array.isArray(req.patch.milestones)) return false;
+        if (!canToggleContractMilestones(existing, requester)) return done(false, "Отмечать этапы контракта запрещено.");
+        if (!Array.isArray(req.patch.milestones)) return done(false, "Некорректный список этапов.");
         const doneById = new Map();
         for (const m of req.patch.milestones) {
-          if (isPlainObject(m) && _safeId(m.id)) doneById.set(_safeId(m.id), Boolean(m.done));
+          if (isPlainObject(m) && safeId(m.id)) doneById.set(safeId(m.id), Boolean(m.done));
         }
         const nextMs = (existing.milestones || []).map(m => ({
           ...m,
@@ -598,249 +349,182 @@ export async function applyTradeOpAsGM(req, requester) {
         }
       }
       const next = applyTradeContractPatch(existing, patch);
-      if (!next) return false;
+      if (!next) return done(false, "Не удалось обновить контракт.");
       list[idx] = next;
       await g.settings.set(NS, TRADE_CONTRACTS_SETTING, list);
       notifyTradeRefresh();
-      return true;
+      return done(true);
     }
 
     if (op === "deleteContract") {
-      const cid = _safeId(req.contractId);
-      if (!cid) return false;
+      const cid = safeId(req.contractId);
+      if (!cid) return done(false, "Не указан контракт.");
       const list = loadTradeContracts({ includeHidden: true });
       const existing = list.find(c => c.id === cid);
-      if (!existing || !canDeleteTradeContract(existing, requester)) return false;
+      if (!existing || !canDeleteTradeContract(existing, requester)) return done(false, "Удалять контракты может только Ведущий.");
       const next = list.filter(c => c.id !== cid);
       await g.settings.set(NS, TRADE_CONTRACTS_SETTING, next);
       notifyTradeRefresh();
-      return true;
+      return done(true);
     }
 
     if (op === "appendHistory") {
       const entry = sanitizeTradeHistoryEntry(req.entry);
-      if (!entry) return false;
+      if (!entry) return done(false, "Некорректная запись журнала.");
       const list = loadTradeHistory();
       list.unshift(entry);
       if (list.length > MAX_TRADE_HISTORY) list.length = MAX_TRADE_HISTORY;
       await g.settings.set(NS, TRADE_HISTORY_SETTING, list);
       notifyTradeRefresh();
-      return true;
+      return done(true);
     }
 
-    if (op === "broadcast" && isReqGM) {
+    if (op === "broadcast") {
+      if (!isReqGM) return done(false, "Транслировать окно Биржи может только Ведущий.");
       const payload = {
-        tab: _safeStr(String(req.tab || "deal"), 24, "deal"),
-        dealId: _safeId(req.dealId) || "",
-        contractId: _safeId(req.contractId) || "",
-        from: _safeStr(String(requester.name || "ГМ"), 60, "ГМ"),
+        tab: safeStr(String(req.tab || "deal"), 24, "deal"),
+        dealId: safeId(req.dealId) || "",
+        contractId: safeId(req.contractId) || "",
+        from: safeStr(String(requester.name || "ГМ"), 60, "ГМ"),
         ts: Date.now()
       };
       await g.settings.set(NS, TRADE_BROADCAST_SETTING, payload);
-      return true;
+      return done(true);
     }
 
     if (op === "transferWallet") {
-      const fromId = _safeId(req.fromActorId);
-      const toId = _safeId(req.toActorId);
-      const curKey = _safeId(req.currencyKey);
-      const amount = _clampInt(req.amount, 1, 5000000, 0);
-      if (!fromId || !toId || fromId === toId || !curKey || amount <= 0) return false;
-      const fromActor = g.actors?.get?.(fromId);
-      const toActor = g.actors?.get?.(toId);
-      if (!fromActor || !toActor) return false;
-      if (!["character", "ship"].includes(fromActor.type) || !["character", "ship"].includes(toActor.type)) return false;
-      if (!isReqGM && !hasOwnerPerm(fromActor, requester)) return false;
-      const curFrom = Math.max(0, Math.floor(Number(fromActor.system?.wallet?.[curKey]) || 0));
-      if (curFrom < amount) return false;
-      const curTo = Math.max(0, Math.floor(Number(toActor.system?.wallet?.[curKey]) || 0));
-      await fromActor.update({ [`system.wallet.${curKey}`]: curFrom - amount });
-      await toActor.update({ [`system.wallet.${curKey}`]: curTo + amount });
-      if (req.postChat) {
-        try {
-          const [
-            { resolveCurrency, formatCurrencyChatHtml },
-            { getActiveTradeCurrencies },
-            { esc },
-            { chatMode, applyChatMode }
-          ] = await Promise.all([
-            import("../../constants/trade-currencies.mjs"),
-            import("../trade-currency-editor.mjs"),
-            import("../../helpers/html.mjs"),
-            import("../../helpers/utils.mjs")
-          ]);
-          const cur = resolveCurrency(curKey, getActiveTradeCurrencies());
-          const note = _safeStr(String(req.note || "").trim(), 200, "");
-          await globalThis.ChatMessage?.create?.(applyChatMode({
-            speaker: globalThis.ChatMessage.getSpeaker({ actor: fromActor }),
-            content: `<div class="wh-roll-result">
-              <div class="roll-header">⇄ Передача валюты</div>
-              <div class="roll-threshold"><b>${esc(fromActor.name)}</b> → <b>${esc(toActor.name)}</b>: ${formatCurrencyChatHtml(cur, amount)}</div>
-              ${note ? `<div class="roll-threshold" style="font-size:.86em;">${esc(note)}</div>` : ""}
-            </div>`
-          }, chatMode()));
-        } catch (err) {
-          console.warn("warhammer-dbc | transferWallet chat:", err);
-        }
-      }
-      notifyTradeRefresh();
-      return true;
+      const r = await execTransferWalletAsGM({ g, req, requester, isReqGM, notifyTradeRefresh });
+      return done(r.ok, r.error);
     }
 
     if (op === "commitDeal") {
-      const did = _safeId(req.dealId);
-      if (!did) return false;
-      const list = loadTradeDeals({ includeHidden: true });
-      const idx = list.findIndex(d => d.id === did);
-      if (idx < 0) return false;
-      const existing = list[idx];
-      if (!canEditTradeDeal(existing, requester)) return false;
-      if (!(existing.offerLots?.length) && !(existing.wantLots?.length) && !existing.offerBonusOc && !existing.wantBonusOc) {
-        return false;
-      }
-      const ship = existing.shipId ? (g.actors?.get?.(existing.shipId) || null) : null;
-      const pc = existing.negotiatorId ? (g.actors?.get?.(existing.negotiatorId) || null) : null;
-      const recip = (existing.recipientId ? g.actors?.get?.(existing.recipientId) : null) || pc;
-      const [
-        { computeBarterDeal },
-        { getActiveTradeMarkets },
-        { getActiveTradeCurrencies },
-        { preferredMarketCurrency, ocToCurrencyUnits },
-        { assessDealCommitAccess, executeDealCommit }
-      ] = await Promise.all([
-        import("../../constants/trade-barter.mjs"),
-        import("../trade-market-editor.mjs"),
-        import("../trade-currency-editor.mjs"),
-        import("../../constants/trade-currencies.mjs"),
-        import("./deal-commit.mjs")
-      ]);
-      const activeMarkets = getActiveTradeMarkets();
-      const activeCurrencies = getActiveTradeCurrencies();
-      const computedDeal = computeBarterDeal({
-        marketKey: existing.marketKey,
-        markets: activeMarkets,
-        currencies: activeCurrencies,
-        offerLots: existing.offerLots || [],
-        wantLots: existing.wantLots || [],
-        relation: existing.relation ?? 0,
-        offerBonusOc: existing.offerBonusOc || 0,
-        wantBonusOc: existing.wantBonusOc || 0
+      const r = await execCommitDealAsGM({
+        g, NS, TRADE_DEALS_SETTING, TRADE_HISTORY_SETTING,
+        req, requester, isReqGM, loadTradeDeals, loadTradeHistory, canEditTradeDeal, notifyTradeRefresh
       });
-      if (!isReqGM && computedDeal.balance < 0) return false;
-      const takeChange = Boolean(req.takeChange && computedDeal.surplus > 0);
-      const changeCur = takeChange
-        ? preferredMarketCurrency(computedDeal.market, activeCurrencies, { preferTier: computedDeal.surplus >= 60 ? "bullion" : "retail" })
-        : null;
-      const changeUnits = (takeChange && changeCur)
-        ? ocToCurrencyUnits(changeCur, computedDeal.surplus, computedDeal.market, { roundMode: "floor", currencies: activeCurrencies })
-        : 0;
-      const changeTargetIsShip = Boolean(changeCur?.tier === "bullion" && ship && (!recip || computedDeal.surplus >= 100));
-      if (!isReqGM) {
-        const reqAccess = assessDealCommitAccess({
-          dealRecord: existing, ship, pc, recip, user: requester, takeChange, changeTargetIsShip
-        });
-        const pcAllowed = !reqAccess.needsPc || Boolean(pc && hasOwnerPerm(pc, requester));
-        const recipAllowed = !reqAccess.needsRecip || Boolean(recip && hasOwnerPerm(recip, requester));
-        const shipAllowed = !reqAccess.needsShip || Boolean(ship && (hasOwnerPerm(ship, requester) || ship.system?.shipRelation === "player"));
-        if (!reqAccess.hasAnyPartyPerm || !pcAllowed || !recipAllowed || !shipAllowed) return false;
-      }
-      const res = await executeDealCommit({
-        dealRecord: existing,
-        computedDeal,
-        ship,
-        pc,
-        recip,
-        activeCurrencies,
-        takeChange,
-        changeCur,
-        changeUnits,
-        changeTargetIsShip,
-        requester: g.user
-      });
-      if (!res.ok) return false;
-      const now = new Date();
-      const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      const hist = loadTradeHistory();
-      const entry = sanitizeTradeHistoryEntry({
-        time: stamp, kind: "deal", market: computedDeal.market.short,
-        offer: computedDeal.offerEffective, want: computedDeal.wantEffective,
-        summary: res.summary, actorName: pc?.name || ""
-      });
-      if (entry) {
-        hist.unshift(entry);
-        if (hist.length > MAX_TRADE_HISTORY) hist.length = MAX_TRADE_HISTORY;
-        await g.settings.set(NS, TRADE_HISTORY_SETTING, hist);
-      }
-      const cleared = applyTradeDealPatch(existing, {
-        offerLots: [], wantLots: [], offerBonusOc: 0, wantBonusOc: 0, lastOutcome: null, status: "draft"
-      });
-      if (cleared) {
-        list[idx] = cleared;
-        await g.settings.set(NS, TRADE_DEALS_SETTING, list);
-      }
-      notifyTradeRefresh();
-      return true;
+      return done(r.ok, r.error);
     }
 
     if (op === "fulfillContract") {
-      if (!isReqGM) return false;
-      const cid = _safeId(req.contractId);
-      if (!cid) return false;
-      const list = loadTradeContracts({ includeHidden: true });
-      const idx = list.findIndex(c => c.id === cid);
-      if (idx < 0) return false;
-      const existing = list[idx];
-      if (existing.status === "completed") return false;
-      const ship = existing.shipId ? (g.actors?.get?.(existing.shipId) || null) : null;
-      const recip = existing.recipientId ? (g.actors?.get?.(existing.recipientId) || null) : null;
-      const [{ executeContractFulfill }, { computeContractTotals, postContractToChat }] = await Promise.all([
-        import("./deal-commit.mjs"),
-        import("./contracts-ui.mjs")
-      ]);
-      const res = await executeContractFulfill({ contract: existing, ship, recip, requester });
-      if (!res.ok) return false;
-      const next = applyTradeContractPatch(existing, { status: "completed", milestones: res.doneMilestones, completedAt: Date.now() });
-      if (next) {
-        list[idx] = next;
-        await g.settings.set(NS, TRADE_CONTRACTS_SETTING, list);
-      }
-      const t = computeContractTotals(existing);
-      const now = new Date();
-      const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      const hist = loadTradeHistory();
-      const entry = sanitizeTradeHistoryEntry({
-        time: stamp, kind: "contract", market: existing.counterparty || "Контракт",
-        offer: t.workTotal, want: t.rewardTotal,
-        summary: `Контракт «${existing.title}» ⇄ ${(existing.rewardItems || []).map(r => `${r.name}×${r.qty}`).join(", ") || "награда"}`,
-        actorName: recip?.name || ""
+      const r = await execFulfillContractAsGM({
+        g, NS, TRADE_CONTRACTS_SETTING, TRADE_HISTORY_SETTING,
+        req, requester, isReqGM, loadTradeContracts, loadTradeHistory, notifyTradeRefresh
       });
-      if (entry) {
-        hist.unshift(entry);
-        if (hist.length > MAX_TRADE_HISTORY) hist.length = MAX_TRADE_HISTORY;
-        await g.settings.set(NS, TRADE_HISTORY_SETTING, hist);
-      }
-      if (globalThis.ChatMessage?.create) {
-        await postContractToChat(next || existing, { speakerActor: recip || ship, heading: "🏆 Контракт обмена исполнен" });
-      }
-      notifyTradeRefresh();
-      return true;
+      return done(r.ok, r.error);
     }
 
-    return false;
+    return done(false, `Неизвестная операция Биржи: ${op}`);
   });
 }
 
-async function _dispatchTradeOp(payload) {
+/** Обратно-совместимая булева обёртка над applyTradeOpWithDetail. */
+export async function applyTradeOpAsGM(req, requester) {
+  const res = await applyTradeOpWithDetail(req, requester);
+  return Boolean(res.ok);
+}
+
+/** Идемпотентная установка сокет-канала `whTradeAck` на текущем `game.socket`. */
+export function installTradeSocketListener(sock = globalThis.game?.socket) {
+  if (!sock || typeof sock.on !== "function" || _boundSockets.has(sock)) return false;
+  _boundSockets.add(sock);
+  sock.on(SOCK, async (msg, senderId) => {
+    if (!isPlainObject(msg)) return;
+    const g = globalThis.game;
+
+    if (isPlainObject(msg.whTradeRes)) {
+      if (msg.targetUserId && msg.targetUserId !== g?.user?.id) return;
+      if (senderId && g?.users?.get && !g.users.get(senderId)?.isGM) return;
+      const rid = safeId(msg.whTradeRes.reqId);
+      const pending = rid ? _pendingAcks.get(rid) : null;
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      _pendingAcks.delete(rid);
+      pending.resolve({
+        ok: Boolean(msg.whTradeRes.ok),
+        error: String(msg.whTradeRes.error || "")
+      });
+      return;
+    }
+
+    if (isPlainObject(msg.whTradeReq)) {
+      const isAuthGM = Boolean(g?.user?.isGM && (!g.users?.activeGM || g.user === g.users.activeGM));
+      if (!isAuthGM) return;
+      const rid = safeId(msg.whTradeReq.reqId);
+      if (!rid) return;
+      const requester = g.users?.get?.(senderId) || null;
+      let res;
+      if (!requester) {
+        res = { ok: false, error: "Не удалось проверить отправителя запроса." };
+      } else {
+        try {
+          const reqPayload = isPlainObject(msg.whTradeReq.payload)
+            ? { ...msg.whTradeReq.payload, reqId: rid }
+            : null;
+          res = await applyTradeOpWithDetail(reqPayload, requester);
+        } catch (err) {
+          console.error("Warhammer DBC | Биржа whTradeReq:", err);
+          res = { ok: false, error: err?.message || "Внутренняя ошибка при обработке сделки ГМом." };
+        }
+      }
+      sock.emit?.(SOCK, {
+        channel: TRADE_ACK_CHANNEL,
+        targetUserId: senderId,
+        whTradeRes: { reqId: rid, ok: Boolean(res.ok), error: String(res.error || "") }
+      });
+    }
+  });
+  return true;
+}
+
+async function _dispatchTradeOpDetailed(payload) {
   const g = globalThis.game;
-  if (!g?.user) return false;
+  if (!g?.user) return { ok: false, error: "Пользователь не найден." };
   if (g.user.isGM && (!g.users?.activeGM || g.user === g.users.activeGM)) {
-    return applyTradeOpAsGM(payload, g.user);
+    return applyTradeOpWithDetail(payload, g.user);
   }
   if (!g.users?.activeGM) {
-    globalThis.ui?.notifications?.warn("Для синхронизации Биржи с остальными игроками нужен активный ГМ в сети.");
-    return false;
+    globalThis.ui?.notifications?.warn?.("Для синхронизации Биржи с остальными игроками нужен активный ГМ в сети.");
+    return { ok: false, error: "Для синхронизации Биржи нужен активный ГМ в сети." };
   }
-  return Boolean(await sendGmRequest("whTradeOp", { ...payload, ts: Date.now() }));
+
+  const reqId = genId("treq");
+  const stampedPayload = { ...payload, reqId, ts: Date.now() };
+
+  if (typeof g.socket?.emit === "function") {
+    installTradeSocketListener(g.socket);
+    const ackRes = await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        _pendingAcks.delete(reqId);
+        resolve(null);
+      }, TRADE_ACK_TIMEOUT_MS);
+      timer?.unref?.();
+      _pendingAcks.set(reqId, { resolve, timer });
+      g.socket.emit(SOCK, {
+        channel: TRADE_ACK_CHANNEL,
+        whTradeReq: { reqId, payload: stampedPayload }
+      });
+    });
+    if (ackRes) return ackRes;
+    try {
+      const sent = await sendGmRequest("whTradeOp", stampedPayload);
+      if (sent) return { ok: true, error: "", fallback: true };
+    } catch { /* fall through to timeout error */ }
+    return { ok: false, error: "Истекло время ожидания ответа от ГМа (4.5 с)." };
+  }
+
+  try {
+    const sent = await sendGmRequest("whTradeOp", stampedPayload);
+    return sent
+      ? { ok: true, error: "", fallback: true }
+      : { ok: false, error: "Не удалось отправить запрос ГМу." };
+  } catch {
+    return { ok: false, error: "Не удалось отправить запрос ГМу." };
+  }
+}
+
+async function _dispatchTradeOp(payload) {
+  const res = await _dispatchTradeOpDetailed(payload);
+  return Boolean(res.ok);
 }
 
 export async function upsertTradeDeal(deal) {
@@ -850,13 +534,19 @@ export async function upsertTradeDeal(deal) {
 }
 
 export async function patchTradeDeal(dealId, patch) {
-  const did = _safeId(dealId);
+  const did = safeId(dealId);
   if (!did || !isPlainObject(patch)) return false;
   return _dispatchTradeOp({ op: "patchDeal", dealId: did, patch });
 }
 
+export async function setTradeDealReadiness(dealId, side, ready) {
+  const did = safeId(dealId);
+  if (!did || (side !== "player" && side !== "gm")) return false;
+  return _dispatchTradeOp({ op: "setDealReadiness", dealId: did, side, ready: Boolean(ready) });
+}
+
 export async function deleteTradeDeal(dealId) {
-  const did = _safeId(dealId);
+  const did = safeId(dealId);
   if (!did) return false;
   return _dispatchTradeOp({ op: "deleteDeal", dealId: did });
 }
@@ -868,13 +558,13 @@ export async function upsertTradeContract(contract) {
 }
 
 export async function patchTradeContract(contractId, patch) {
-  const cid = _safeId(contractId);
+  const cid = safeId(contractId);
   if (!cid || !isPlainObject(patch)) return false;
   return _dispatchTradeOp({ op: "patchContract", contractId: cid, patch });
 }
 
 export async function deleteTradeContract(contractId) {
-  const cid = _safeId(contractId);
+  const cid = safeId(contractId);
   if (!cid) return false;
   return _dispatchTradeOp({ op: "deleteContract", contractId: cid });
 }
@@ -890,23 +580,24 @@ export async function broadcastTradeView({ tab = "deal", dealId = "", contractId
 }
 
 export async function transferActorWallet({ fromActorId, toActorId, currencyKey, amount, note = "", postChat = false } = {}) {
-  return _dispatchTradeOp({ op: "transferWallet", fromActorId, toActorId, currencyKey, amount, note, postChat: Boolean(postChat) });
+  return _dispatchTradeOpDetailed({ op: "transferWallet", fromActorId, toActorId, currencyKey, amount, note, postChat: Boolean(postChat) });
 }
 
 export async function commitTradeDealViaGM({ dealId, takeChange = false } = {}) {
-  const did = _safeId(dealId);
-  if (!did) return false;
-  return _dispatchTradeOp({ op: "commitDeal", dealId: did, takeChange: Boolean(takeChange) });
+  const did = safeId(dealId);
+  if (!did) return { ok: false, error: "Не указана сделка." };
+  return _dispatchTradeOpDetailed({ op: "commitDeal", dealId: did, takeChange: Boolean(takeChange) });
 }
 
 export async function fulfillTradeContractViaGM(contractId) {
-  const cid = _safeId(contractId);
+  const cid = safeId(contractId);
   if (!cid) return false;
   return _dispatchTradeOp({ op: "fulfillContract", contractId: cid });
 }
 
-/** Идемпотентная регистрация настроек мира и GM-релея Биржи (вызывается на init). */
+/** Идемпотентная регистрация настроек мира, сокета ACK и GM-релея Биржи (вызывается на init). */
 export function registerTradeSync() {
+  installTradeSocketListener();
   if (_systemRegistered) return;
   _systemRegistered = true;
   const g = globalThis.game;
@@ -944,7 +635,6 @@ export function registerTradeSync() {
           for (const fn of [..._broadcastListeners]) {
             try { fn(val); } catch (e) { console.warn("warhammer-dbc | trade broadcast:", e); }
           }
-          // Автоматически открываем окно Биржи на нужной сделке/контракте у всех игроков
           import("../trade-exchange.mjs")
             .then(m => m.openTradeExchange({
               tab: val.tab || "deal",
@@ -958,7 +648,7 @@ export function registerTradeSync() {
   }
   installGmRelay();
   registerGmRequestHandler("whTradeOp", async (req, user) => {
-    try { await applyTradeOpAsGM(req, user); }
+    try { await applyTradeOpWithDetail(req, user); }
     catch (e) { console.error("Warhammer DBC | Биржа whTradeOp:", e); }
   });
 }

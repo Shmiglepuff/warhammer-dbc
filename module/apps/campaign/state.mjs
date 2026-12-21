@@ -134,6 +134,7 @@ export function normalizeCampaignState(raw = null) {
           strength: clamp(Math.round(Number(u.strength ?? maxStr) || 0), 0, maxStr),
           maxStrength: maxStr,
           readiness: clamp(Math.round(Number(u.readiness ?? 85) || 0), 0, 100),
+          morale: clamp(Math.round(Number(u.morale ?? u.readiness ?? 85) || 0), 0, 100),
           status: UNIT_STATUSES[u.status] ? u.status : "ready",
           note: text(u.note, 1400)
         };
@@ -182,6 +183,27 @@ export function normalizeCampaignState(raw = null) {
       }))
     : [];
 
+  const EVIDENCE_KIND_SET = new Set(["clue", "suspect", "location", "doc"]);
+  const EVIDENCE_STATUS_SET = new Set(["lead", "verified", "compromised"]);
+  const normalizeEvidence = (rawList) => Array.isArray(rawList)
+    ? rawList.filter(e => e && typeof e === "object").slice(0, 60).map(e => {
+        const eid = str(e.id, 48) || rid();
+        const linked = Array.isArray(e.linkedIds)
+          ? [...new Set(e.linkedIds.map(x => str(x, 48)).filter(x => x && x !== eid))].slice(0, 20)
+          : [];
+        return {
+          id: eid,
+          title: str(e.title, 160) || "Улика",
+          kind: EVIDENCE_KIND_SET.has(e.kind) ? e.kind : "clue",
+          linkUuid: str(e.linkUuid, 160),
+          linkLabel: str(e.linkLabel, 140),
+          status: EVIDENCE_STATUS_SET.has(e.status) ? e.status : "lead",
+          linkedIds: linked,
+          note: text(e.note, 1600)
+        };
+      })
+    : [];
+
   const cases = Array.isArray(ri.cases)
     ? ri.cases.filter(c => c && typeof c === "object").slice(0, 50).map(c => ({
         id: str(c.id, 48) || rid(),
@@ -194,6 +216,7 @@ export function normalizeCampaignState(raw = null) {
         leadAgentId: str(c.leadAgentId, 48),
         summary: text(c.summary, 2400),
         clues: text(c.clues, 2000),
+        evidence: normalizeEvidence(c.evidence),
         gmNote: text(c.gmNote, 1600)
       }))
     : [];

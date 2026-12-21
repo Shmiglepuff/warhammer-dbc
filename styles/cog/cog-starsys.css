@@ -1431,6 +1431,72 @@ html.wh-theme-chaos.wh-accent-undivided {
 .ssx-builder-dlg .ss-place-desc {
   margin-top: 2px;
 }
+.ssx-builder-dlg .ss-gy-mix-box {
+  margin-top: 4px;
+  padding: 7px 9px;
+  border: 1px solid var(--ssx-hud-border);
+  border-left: 2px solid var(--ssx-accent);
+  background: linear-gradient(180deg, rgba(12, 14, 18, 0.72), rgba(4, 7, 11, 0.88));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ssx-builder-dlg .ss-gy-bar {
+  display: flex;
+  height: 6px;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 80%, transparent);
+  background: rgba(0, 0, 0, 0.65);
+  gap: 1px;
+  margin-bottom: 2px;
+}
+.ssx-builder-dlg .ss-gy-bar i {
+  display: block;
+  min-width: 0;
+  background: var(--c, var(--ssx-accent));
+  transition: flex 0.16s ease;
+}
+.ssx-builder-dlg .ss-gy-mix-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 10px/1.2 var(--cog-font-data);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ssx-accent);
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ssx-hud-border) 55%, transparent);
+}
+.ssx-builder-dlg .ss-gy-frow {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+  font: 600 11px/1.2 var(--cog-font-data);
+  color: var(--ssx-title);
+}
+.ssx-builder-dlg .ss-gy-flbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ssx-builder-dlg .ss-gy-flbl i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.ssx-builder-dlg .ss-gy-frow input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--ssx-accent);
+}
+.ssx-builder-dlg .ss-gy-frow b {
+  text-align: right;
+  color: var(--ssx-title-hi);
+}
 
 /* ── Крупные внутренние зоны на карте и листе звёздной системы ── */
 .ssx-rt-syszones .ssx-rt-zone {

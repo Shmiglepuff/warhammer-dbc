@@ -547,7 +547,15 @@ export class SectorBodiesGL {
   }
 
   _getSpec(s, lost, mode = "planet") {
-    const key = `${mode}:${s.id}:${s.role || ""}:${s.starClass || ""}:${s.starColorPreset || ""}:${s.starCustomColor || ""}:${s.starSize || 0}:${lost ? 1 : 0}:${s.actor?.items?.contents?.length ?? ""}`;
+    const itemsList = s.actor?.items?.contents;
+    const starCnt = Array.isArray(itemsList)
+      ? itemsList.filter(i => i?.type === "celestialBody" && i.system?.bodyType === "star").length
+      : "";
+    const riftCnt = Array.isArray(itemsList)
+      ? itemsList.filter(i => i?.type === "celestialBody" && i.system?.bodyType === "warpRift").length
+      : "";
+    const cfg = s.actor?.system?.starConfig || s.starConfig || "";
+    const key = `${mode}:${s.id}:${s.role || ""}:${cfg}:${starCnt}:${riftCnt}:${s.starClass || ""}:${s.starColorPreset || ""}:${s.starCustomColor || ""}:${s.starSize || 0}:${lost ? 1 : 0}:${itemsList?.length ?? ""}`;
     let spec = this._specCache.get(key);
     if (!spec) {
       spec = mode === "star" ? resolveSectorStarSpec(s, { lost }) : resolveSectorBodySpec(s, { lost });

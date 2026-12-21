@@ -191,13 +191,33 @@ export function actorEliteList(actor) {
   return actorEliteEntries(actor).map(e => e.name);
 }
 
+/** 5 базовых талантов Ведьмы (все, кроме Кровавой Невесты), снимающие удвоение цены других элитных архетипов. */
+const WYCH_BASE_TALENT_PATTERNS = [
+  /Shaving Dance|Бритвенный Танец/i,
+  /Agonizing Dance|Агонизирующий Танец/i,
+  /Power Dance|Силовой Танец/i,
+  /Yraqnae|Иракнае/i,
+  /Hydrae|Гидрае/i
+];
+
+/** Есть ли у персонажа все 5 базовых талантов Ведьмы (кроме Кровавой Невесты). */
+export function hasAllWychBaseTalents(actor) {
+  const items = Array.isArray(actor?.items) ? actor.items : [...(actor?.items || [])];
+  const talents = items.filter(i => i?.type === "talent");
+  if (talents.length < WYCH_BASE_TALENT_PATTERNS.length) return false;
+  return WYCH_BASE_TALENT_PATTERNS.every(re => talents.some(t => re.test(String(t?.name || ""))));
+}
+
 /**
  * Число имеющихся элитных архетипов, которые повышают цену следующих (×2^n):
  * - Сибарит («Ответвления»): не увеличивает цену других элитных архетипов.
- * - Гладиатор у Бойца Ямы Друкхари (drPitFighter): не увеличивает цену других элитных архетипов.
+ * - Гладиатор у Бойца Ямы Друкхари (drPitFighter) или Ведьмы: не увеличивает цену других элитных архетипов.
+ * - Ведьма со всеми 5 базовыми талантами (кроме Кровавой Невесты): не увеличивает цену остальных элитных архетипов.
  */
 export function countEscalatingElites(actor, { excludeName = "" } = {}) {
   const pitFighter = isPitFighterActor(actor);
+  const isWych = hasElite(actor, /^Ведьма$/i);
+  const wychAllTalents = isWych && hasAllWychBaseTalents(actor);
   const excl = String(excludeName || "").trim().toLowerCase();
   let count = 0;
   for (const name of actorEliteList(actor)) {
@@ -205,7 +225,8 @@ export function countEscalatingElites(actor, { excludeName = "" } = {}) {
     if (excl && low === excl) continue;
     if (/^сибарит$/i.test(name)) continue;
     if (/^феларх$/i.test(name)) continue;
-    if (pitFighter && /^гладиатор$/i.test(name)) continue;
+    if ((pitFighter || isWych) && /^гладиатор$/i.test(name)) continue;
+    if (wychAllTalents && /^ведьма$/i.test(name)) continue;
     count++;
   }
   return count;
@@ -278,9 +299,12 @@ export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = f
     base = Math.floor(base / 2);
   }
 
-  // Боец Ямы Друкхари (drPitFighter): Гладиатор −1000 XP и без удвоения слота.
+  // Боец Ямы Друкхари (drPitFighter) и Ведьма (Gladiators of Commoragh): Гладиатор со скидкой и без удвоения слота.
+  const isWychGladiator = hasElite(actor, /^Ведьма$/i) && /^Гладиатор$/i.test(entryName);
   const isPitGladiator = isPitFighterActor(actor) && /^Гладиатор$/i.test(entryName);
-  if (isPitGladiator) {
+  if (isWychGladiator) {
+    base = 500;
+  } else if (isPitGladiator) {
     base = Math.max(0, base - 1000);
   }
 
@@ -314,7 +338,7 @@ export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = f
     || (chosenEliteSlotLimit(actor) > 0 && Array.isArray(sys.chosenElites)
       && sys.chosenElites.some(n => String(n || "").trim().toLowerCase() === entryName.toLowerCase()));
 
-  const idx = (isPitGladiator || isChosenFrozen)
+  const idx = (isWychGladiator || isPitGladiator || isChosenFrozen)
     ? 0
     : (slotIndex != null ? slotIndex : countEscalatingElites(actor));
 

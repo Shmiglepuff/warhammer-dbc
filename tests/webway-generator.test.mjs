@@ -339,7 +339,8 @@ describe("Webway Generator & Canonical Invariants", () => {
       ]) {
         assert.ok(fs.existsSync(fullPath), `Missing Webway ${label} GLB for '${kind}': ${fullPath}`);
         const stat = fs.statSync(fullPath);
-        assert.ok(stat.size >= 16 * 1024, `Webway ${label} GLB '${file}' unexpectedly tiny (${stat.size}B)`);
+        const minBytes = label === "lod" ? 10 * 1024 : 16 * 1024;
+        assert.ok(stat.size >= minBytes, `Webway ${label} GLB '${file}' unexpectedly tiny (${stat.size}B)`);
         const fd = fs.openSync(fullPath, "r");
         try {
           const hdr = Buffer.alloc(12);

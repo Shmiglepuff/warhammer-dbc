@@ -1,7 +1,7 @@
 // module/apps/sector/map-chrome.mjs
 // Шапка картографа, панель инструментов, подсказки, картуш, тактические слои, дальномер и легенда.
 
-import { STAR_CLASSES } from "../../constants/star-system.mjs";
+import { STAR_CLASSES, STAR_CONFIGS } from "../../constants/star-system.mjs";
 import { planCourse } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
@@ -126,6 +126,7 @@ export function renderHead(ctx) {
       <a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>
       ${isWebwayTabVisible(A) ? `<a class="sx-tab-webway ${D.tab === "webway" ? "active" : ""}" data-tab="webway" data-tooltip="Атлас и Генератор Паутины Древних"><i class="fa-solid fa-dharmachakra"></i>Паутина</a>` : ""}
       ${protOn ? (() => { const cm = getActiveCampaignTabMeta(); return `<a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot" data-tooltip="${esc(cm.label)}"><i class="fa-solid ${cm.icon}"></i>${esc(cm.tabLabel)}</a>`; })() : ""}
+      <a data-act="open-downtime" data-tooltip="Хаб Межсессионки и Варп-перелёта отряда"><i class="fa-solid fa-hourglass-half"></i>Перелёт</a>
     </nav>
     ${D.tab === "prot" ? (() => {
       const pz = clampProtZoom(D.protZoom);
@@ -280,10 +281,14 @@ export function renderCartouche(ctx) {
   const sec = ctx.A.sectors.find(x => game.user.isGM || !x.gmOnly);
   if (D.layer === "system") {
     const s = ctx.byId[D.sysId];
+    const cfgLbl = STAR_CONFIGS[s?.starConfig] || s?.starConfig || "";
+    const sysSub = s?.starless
+      ? (s?.hasWarpRift ? "Варп-разлом в пустоте" : "Бесзвёздная система")
+      : `${STAR_CLASSES[s?.starClass] || ""}${cfgLbl ? ` · ${cfgLbl}` : ""}`;
     return `<div class="sx-cart-in sys">
         <small>✠ ${esc(sec?.name || ctx.sectorName)}${s?.region ? ` › ${esc(s.region)}` : ""} ✠</small>
         <b>${esc(s?.name || "")}</b>
-        <em>${esc(STAR_CLASSES[s?.starClass] || "")}${s?.starConfig ? ` · ${esc(s.starConfig)}` : ""}</em>
+        <em>${esc(sysSub)}</em>
       </div>
       <a class="sx-back" data-act="sys-exit" data-tooltip="Esc · колесо назад"><i class="fa-solid fa-arrow-left-long"></i>К карте сектора</a>`;
   }

@@ -23,10 +23,13 @@ uniform float uTime;
 uniform float uSeed;
 uniform float uSpin;
 uniform float uTilt;
-uniform int uKind;     // 0:terra/agri, 1:hive/throne, 2:forge/mars, 3:ice, 4:lava/death, 5:desert, 6:gas, 7:ocean, 8:shrine/fortress, 9:barren/dead, 10:star, 11:singularity
-uniform int uVariant;  // подтип звезды/сингулярности (11: 0=ЧД, 1=БД, 2=КД; 10: 1=зелёная, 2=варп, 3=тёмная, 4=магнетар, 5=призма, 6=Вольф-Райе)
+uniform int uKind;     // 0..9 планеты, 10:star, 11:singularity, 17:warpRift
+uniform int uVariant;  // подтип звезды/сингулярности (11: 0=ЧД, 1=БД, 2=КД; 10: 1..6; 17: уровень разлома 1..3)
 uniform int uHasRing;  // 0 | 1
 uniform int uShattered;// 0 | 1 (расколотый / Экстерминатус мир)
+uniform int uIsPlanetoid; // 0 | 1 (карликовый угловатый кратерированный планетоид)
+uniform float uWriteDepth; // 1.0 -> записывает gl_FragDepth сферы для 3D-осколков shattered-shards.glb
+uniform float uCenterDepth;// глубина центра сферы в NDC [0..1]
 uniform vec3 uColA;    // основной цвет поверхности / моря / ядра
 uniform vec3 uColB;    // цвет континентов / полос / коры
 uniform vec3 uAtmoCol; // цвет атмосферы / короны / огней
@@ -94,7 +97,42 @@ vec3 aces(vec3 x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
+float voronoiCrater3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  float md = 1.0;
+  for (int x = 0; x <= 1; x++) {
+    for (int y = 0; y <= 1; y++) {
+      for (int z = 0; z <= 1; z++) {
+        vec3 g = vec3(float(x), float(y), float(z));
+        vec3 c = i + g;
+        vec3 o = vec3(
+          hash31(c + vec3(1.7, 3.1, 5.3)),
+          hash31(c + vec3(7.3, 2.9, 1.1)),
+          hash31(c + vec3(4.1, 8.7, 6.2))
+        );
+        vec3 d = g + o * 0.82 - f;
+        md = min(md, dot(d, d));
+      }
+    }
+  }
+  return sqrt(md);
+}
+
+float planetoidRadius(vec3 dir, vec3 sv) {
+  vec3 tri = dir * vec3(1.0, 1.14, 0.94);
+  float baseLump = 0.88 / max(0.75, length(tri));
+  float rocks = (noise3(dir * 1.95 + sv) - 0.5) * 0.22
+    + (noise3(dir * 4.2 + sv * 1.35) - 0.5) * 0.095
+    + (ridged3(dir * 2.8 + sv * 0.7) - 0.45) * 0.065;
+  float cr = voronoiCrater3(dir * 3.05 + sv * 0.55);
+  float bowl = (1.0 - smoothstep(0.02, 0.31, cr)) * 0.088;
+  float rim = exp(-pow((cr - 0.34) * 10.5, 2.0)) * 0.032;
+  return clamp(baseLump + rocks - bowl + rim, 0.62, 1.08);
+}
+
 void main() {
+  gl_FragDepth = 0.99999;
   vec2 aspect = vec2(uRes.x / max(uRes.y, 1.0), 1.0);
   // Слегка приподнимаем сферу в баннере досье, если экран широкий (эффект Cartographia40K)
   vec2 uv = (vUv * 2.0 - 1.0) * aspect;
@@ -123,6 +161,67 @@ void main() {
 
   vec3 lightDir = normalize(vec3(0.68, 0.42, 0.60));
   vec3 seedVec = vec3(fract(uSeed * 0.013) * 19.0, fract(uSeed * 0.029) * 23.0, fract(uSeed * 0.047) * 17.0);
+
+  // Внутрисистемный Варп-разлом (Цикатрикс: многоветвистый пространственный разрыв Имматериума в 3D-досье)
+  if (uKind == 17) {
+    float tier = clamp(float(uVariant), 1.0, 3.0);
+    float tSc = 0.72 + tier * 0.12;
+    float tiltA = 0.42 + uSpin * 0.45 + fract(uSeed * 0.13) * 0.45;
+    float cs = cos(tiltA), sn = sin(tiltA);
+    vec2 rp = vec2(uv.x * cs - uv.y * sn, uv.x * sn + uv.y * cs) / tSc;
+    float dist2d = length(uv);
+
+    float jagMain = (ridged3(vec3(rp.x * 3.0, rp.y * 1.8, uTime * 0.36 + uSeed)) - 0.5) * 0.32
+      + (noise3(vec3(rp.x * 7.2, rp.y * 3.4, -uTime * 0.42 + uSeed)) - 0.5) * 0.10;
+    float lenEnv = 1.0 - smoothstep(0.76, 1.42, abs(rp.x));
+    float dMain = abs(rp.y + jagMain * (0.38 + 0.62 * smoothstep(0.0, 0.85, abs(rp.x))));
+    float wMain = (0.095 + 0.17 * pow(max(0.0, 1.0 - clamp(abs(rp.x) / 1.26, 0.0, 1.0)), 1.35))
+      * (0.88 + 0.12 * sin(uTime * 1.8 + rp.x * 3.5));
+
+    vec2 b1p = vec2(rp.x - 0.16, rp.y - 0.06);
+    float b1Line = abs(b1p.y - b1p.x * 0.58 + (noise3(vec3(b1p * 5.0, uTime * 0.4 + uSeed)) - 0.5) * 0.13);
+    float b1Env = smoothstep(-0.04, 0.12, b1p.x) * (1.0 - smoothstep(0.42, 0.84, b1p.x));
+    float b1W = 0.052 * (1.0 - clamp(b1p.x / 0.84, 0.0, 1.0));
+
+    vec2 b2p = vec2(-rp.x - 0.14, -rp.y - 0.04);
+    float b2Line = abs(b2p.y - b2p.x * 0.52 + (noise3(vec3(b2p * 5.4 + 7.1, uTime * 0.38 + uSeed)) - 0.5) * 0.12);
+    float b2Env = smoothstep(-0.04, 0.12, b2p.x) * (1.0 - smoothstep(0.36, 0.74, b2p.x));
+    float b2W = 0.046 * (1.0 - clamp(b2p.x / 0.74, 0.0, 1.0));
+
+    float abyssMain = (1.0 - smoothstep(wMain * 0.42, wMain * 0.96, dMain)) * lenEnv;
+    float abyssB1 = (1.0 - smoothstep(b1W * 0.35, b1W * 0.95, b1Line)) * b1Env * smoothstep(1.2, 2.0, tier + 0.6);
+    float abyssB2 = (1.0 - smoothstep(b2W * 0.35, b2W * 0.95, b2Line)) * b2Env * smoothstep(1.5, 2.5, tier + 0.5);
+    float abyss = clamp(max(abyssMain, max(abyssB1, abyssB2)), 0.0, 1.0);
+
+    float rimMain = exp(-pow(max(0.0, dMain - wMain * 0.78) / 0.052, 2.0)) * lenEnv;
+    float rimWide = exp(-pow(max(0.0, dMain - wMain * 0.65) / 0.24, 2.0)) * lenEnv;
+    float rimB = (exp(-pow(max(0.0, b1Line - b1W * 0.7) / 0.048, 2.0)) * b1Env
+      + exp(-pow(max(0.0, b2Line - b2W * 0.7) / 0.046, 2.0)) * b2Env) * 0.85;
+    float hotRim = clamp(rimMain + rimB, 0.0, 1.6);
+
+    float swAng = atan(rp.y, rp.x) + (1.6 / (length(rp) + 0.35)) - uTime * 0.34;
+    float warpNeb = fbm3(vec3(cos(swAng) * 2.4 + rp.x * 2.2, sin(swAng) * 2.4 + rp.y * 3.1, uTime * 0.26 + uSeed));
+    float warpFil = pow(max(1e-4, ridged3(vec3(rp * 4.8 + vec2(uTime * 0.22, -uTime * 0.16), uSeed * 0.7))), 3.0);
+    float wStar = pow(max(1e-4, noise3(vec3(rp * 26.0 + vec2(uTime * 0.08, 0.0), uSeed))), 14.0) * 3.8;
+    vec3 abyssCol = vec3(0.018, 0.004, 0.042)
+      + uColA * (warpNeb * 0.44)
+      + uColB * (warpFil * 1.18)
+      + mix(uAtmoCol, vec3(1.0, 0.88, 0.96), 0.5) * wStar;
+
+    float bolts = pow(max(1e-4, ridged3(vec3(rp * 6.4, uTime * 0.95 + uSeed))), 5.0)
+      * (exp(-dMain * 3.0) * lenEnv + exp(-b1Line * 4.4) * b1Env * 0.65);
+
+    float smokeN = fbm3(vec3(rp * 2.2 - vec2(uTime * 0.12, 0.0), uTime * 0.18 + uSeed));
+    float smoke = exp(-dist2d * 1.45) * (0.35 + 0.65 * smokeN);
+    vec3 rimSeared = mix(uColB * 1.45, vec3(1.0, 0.84, 0.95), clamp(hotRim * 0.65, 0.0, 1.0));
+    vec3 col = bg + mix(uColA * 0.56, uColB * 0.82, smokeN) * smoke * 0.88
+      + mix(uColA, uColB, 0.65) * rimWide * 0.92
+      + rimSeared * hotRim * 1.60
+      + vec3(1.0, 0.88, 0.98) * bolts * 2.2;
+    col = mix(col, abyssCol, abyss * 0.96);
+    outColor = vec4(aces(col), 1.0);
+    return;
+  }
 
   // Сингулярности: 0 = Чёрная дыра, 1 = Белая дыра, 2 = Красная дыра (Гадекс)
   if (uKind == 11) {
@@ -228,6 +327,56 @@ void main() {
   // Пересечение с кольцами (для газовых гигантов и окольцованных миров)
   vec3 ringN = normalize(vec3(0.18, 0.91, 0.37));
   float tSphere = (h >= 0.0) ? (-b - sqrt(h)) : 1e9;
+  bool plHit = false;
+  vec3 plHitP = vec3(0.0);
+  vec3 plN = vec3(0.0, 0.0, 1.0);
+  float bodySpin = uSpin + uTime * 0.065;
+  if (uIsPlanetoid == 1 && uKind != 10) {
+    float cB = dot(ro, ro) - 1.12 * 1.12;
+    float hB = b * b - cB;
+    h = -1.0;
+    if (hB >= 0.0) {
+      float sq = sqrt(hB);
+      float t0 = max(0.0, -b - sq);
+      float t1 = min(t0 + 1.65, -b + sq);
+      float dt = (t1 - t0) / 16.0;
+      float tCur = t0, prevT = t0;
+      for (int st = 0; st < 17; st++) {
+        vec3 q = ro + rd * tCur;
+        float ql = length(q);
+        vec3 qd = rotY(rotX(q / max(ql, 1e-4), uTilt), bodySpin);
+        if (ql - planetoidRadius(qd, seedVec) <= 0.0) {
+          float lo = prevT, hi = tCur;
+          for (int r = 0; r < 5; r++) {
+            float mid = 0.5 * (lo + hi);
+            vec3 qm = ro + rd * mid;
+            float qml = length(qm);
+            vec3 qmd = rotY(rotX(qm / max(qml, 1e-4), uTilt), bodySpin);
+            if (qml - planetoidRadius(qmd, seedVec) <= 0.0) hi = mid;
+            else lo = mid;
+          }
+          tSphere = hi;
+          plHitP = ro + rd * hi;
+          plHit = true;
+          h = 1.0;
+          break;
+        }
+        prevT = tCur;
+        tCur += dt;
+      }
+      if (plHit) {
+        float eps = 0.018;
+        vec3 qx = plHitP + vec3(eps, 0.0, 0.0);
+        vec3 qy = plHitP + vec3(0.0, eps, 0.0);
+        vec3 qz = plHitP + vec3(0.0, 0.0, eps);
+        float fc = length(plHitP) - planetoidRadius(rotY(rotX(normalize(plHitP), uTilt), bodySpin), seedVec);
+        float gx = (length(qx) - planetoidRadius(rotY(rotX(normalize(qx), uTilt), bodySpin), seedVec)) - fc;
+        float gy = (length(qy) - planetoidRadius(rotY(rotX(normalize(qy), uTilt), bodySpin), seedVec)) - fc;
+        float gz = (length(qz) - planetoidRadius(rotY(rotX(normalize(qz), uTilt), bodySpin), seedVec)) - fc;
+        plN = normalize(vec3(gx, gy, gz));
+      }
+    }
+  }
   vec4 ringBack = vec4(0.0);
   vec4 ringFront = vec4(0.0);
   if (uHasRing == 1) {
@@ -286,16 +435,21 @@ void main() {
     } else {
       col += corCol * corona * rays;
     }
-  } else {
-    float halo = exp(-max(0.0, dRim - 0.98) * 9.5) * 0.42;
+  } else if (uIsPlanetoid == 1) {
+    float halo = exp(-max(0.0, dRim - 0.96) * 14.0) * 0.08;
     col += uAtmoCol * halo;
+  } else {
+    float halo = exp(-max(0.0, dRim - 0.98) * 9.5) * (uShattered == 1 ? 0.30 : 0.42);
+    col += (uShattered == 1 ? vec3(0.95, 0.28, 0.08) : uAtmoCol) * halo;
   }
 
+  float sphereMaskOut = 0.0;
   if (h >= 0.0) {
-    vec3 hitP = ro + rd * tSphere;
-    vec3 N = normalize(hitP);
+    vec3 hitP = (uIsPlanetoid == 1 && uKind != 10) ? plHitP : (ro + rd * tSphere);
+    vec3 N = (uIsPlanetoid == 1 && uKind != 10) ? plN : normalize(hitP);
     vec3 V = -rd;
-    vec3 P = rotY(rotX(N, uTilt), uSpin + uTime * 0.065);
+    vec3 P = rotY(rotX(normalize(hitP), uTilt), bodySpin);
+    sphereMaskOut = 1.0;
     float ndl = dot(N, lightDir);
     float diff = smoothstep(-0.14, 0.92, ndl);
     float night = 1.0 - smoothstep(-0.22, 0.16, ndl);
@@ -433,11 +587,37 @@ void main() {
         cloudAmt = 0.0;
       }
 
-      // Расколотый мир (Экстерминатус / Кадия M42): пылающие багровые трещины сквозь кору!
+      if (uIsPlanetoid == 1) {
+        float cr = voronoiCrater3(P * 3.05 + seedVec * 0.55);
+        float crFloor = 1.0 - smoothstep(0.04, 0.28, cr);
+        float crRim = exp(-pow((cr - 0.34) * 11.0, 2.0));
+        surf = mix(uColA * 0.68, uColB * 1.06, smoothstep(0.22, 0.80, f0 * 0.58 + fDetail * 0.42));
+        surf = mix(surf, uColA * 0.40, crFloor * 0.58);
+        surf = mix(surf, mix(uColB * 1.28, vec3(0.76, 0.74, 0.70), 0.36), crRim * 0.62);
+        specMask = 0.03;
+        cloudAmt = 0.0;
+      }
+
+      // Расколотый мир (уничтоженная планета / Кадия M42): тёмная обугленная базальтовая кора + глубокие тектонические каньоны!
+      float shatterVoid = 0.0;
       if (uShattered == 1) {
-        float crack = pow(max(1e-4, clamp(ridged3(P * 5.2 + seedVec * 0.7), 0.0, 1.0)), 5.0);
-        surf *= 0.68;
-        emissive += vec3(1.0, 0.28, 0.16) * crack * 2.4;
+        float faultBig = ridged3(P * 3.4 + seedVec * 0.7);
+        float faultFine = ridged3(P * 8.6 + seedVec * 1.3);
+        float canyonDist = abs(P.x * 0.76 + P.y * 0.65 + (f0 - 0.5) * 0.30 + (fDetail - 0.5) * 0.10);
+        float diagRim = 1.0 - smoothstep(0.05, 0.15, canyonDist);
+        float diagCore = 1.0 - smoothstep(0.012, 0.068, canyonDist);
+        float chasmShelf = max(smoothstep(0.62, 0.82, faultBig), diagRim * 0.94);
+        float deepCrack = max(smoothstep(0.80, 0.93, faultBig), diagCore);
+        float fineCrack = pow(max(1e-4, clamp(faultFine, 0.0, 1.0)), 6.2) * (0.45 + 0.55 * chasmShelf);
+        surf = mix(surf * 0.54, vec3(0.06, 0.045, 0.045), chasmShelf * 0.76);
+        cloudAmt = 0.0;
+        specMask = 0.05;
+        vec3 deepMagma = mix(vec3(0.86, 0.15, 0.02), vec3(1.0, 0.58, 0.14), smoothstep(0.35, 0.92, deepCrack));
+        vec3 hotCore = vec3(1.0, 0.86, 0.46) * pow(max(0.0, deepCrack), 3.0) * 0.95;
+        emissive += deepMagma * (deepCrack * 1.75 + fineCrack * 0.95) + hotCore;
+        shatterVoid = max(smoothstep(0.82, 0.94, faultBig), smoothstep(0.45, 0.88, diagCore))
+          * smoothstep(0.34, 0.78, 1.0 - ndv);
+        sphereMaskOut *= (1.0 - shatterVoid * 0.92);
       }
 
       vec3 lit = surf * (0.045 + bDiff * 1.06) + vec3(1.0, 0.96, 0.90) * spec * specMask * diff + emissive;
@@ -452,13 +632,18 @@ void main() {
       }
 
       // Френель-атмосфера по краю диска (усилена на освещённой стороне)
-      lit += uAtmoCol * fres * (0.20 + diff * 0.78);
-      col = lit;
+      float atmoMul = (uIsPlanetoid == 1) ? 0.15 : ((uShattered == 1) ? 0.40 : 1.0);
+      vec3 rimC = (uShattered == 1) ? vec3(0.95, 0.30, 0.08) : uAtmoCol;
+      lit += rimC * fres * (0.20 + diff * 0.78) * atmoMul;
+      col = mix(lit, bg, shatterVoid * 0.92);
     }
   }
 
   // Передняя половина колец поверх сферы
   col = mix(col, ringFront.rgb, ringFront.a);
+  if (uWriteDepth > 0.5 && sphereMaskOut > 0.35) {
+    gl_FragDepth = uCenterDepth;
+  }
   outColor = vec4(aces(col), 1.0);
 }
 `;

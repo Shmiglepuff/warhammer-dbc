@@ -16,7 +16,6 @@ import {
   resolvePsyDurationRounds,
   buildPsyActionButtonsHtml
 } from "../../combat/psy-effects.mjs";
-import { getCriticalEffect } from "../../constants/critical-tables.mjs";
 import { HIT_LOCATIONS } from "../../constants/combat.mjs";
 import { reverseRoll } from "../../constants/vehicle.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
@@ -132,6 +131,7 @@ export async function buildPsyDamageAndEffectsSections({
           const ex = await new Roll("1d5").evaluate();
           extraRolls.push(ex);
           exTotal = ex.total;
+          const { getCriticalEffect } = await import("../../constants/critical-tables.mjs");
           const crit = getCriticalEffect(atk.damageType, loc, ex.total);
           exLine = `<div class="roll-crit-effect">Экстремальный урон ${ex.total}${crit ? `: ${crit}` : ""}</div>`;
         }

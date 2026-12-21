@@ -146,14 +146,26 @@ export async function handleEditorKeydown(ev, svgOf) {
   if (D.layer === "system") {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
     if (key === "Escape") {
+      if (D.riftRedrawId) { D.riftRedrawId = ""; CB.refresh(); ev.stopPropagation(); return true; }
       if (D.sysTool && D.sysTool !== "select") { D.sysTool = "select"; CB.refresh(); ev.stopPropagation(); return true; }
       if (D.body || D.sysZoneId) { D.body = null; D.sysZoneId = null; CB.refresh(); ev.stopPropagation(); return true; }
       return false;
+    }
+    if (D.sysTool === "warpRift" && (key === "[" || key === "х" || key === "Х")) {
+      D.riftBrushWidth = Math.max(22, (D.riftBrushWidth || 56) - 8);
+      CB.refresh();
+      return true;
+    }
+    if (D.sysTool === "warpRift" && (key === "]" || key === "ъ" || key === "Ъ")) {
+      D.riftBrushWidth = Math.min(160, (D.riftBrushWidth || 56) + 8);
+      CB.refresh();
+      return true;
     }
     const mappedSys = SYS_TOOL_HOTKEYS[low];
     if (mappedSys) {
       ev.preventDefault();
       D.sysTool = mappedSys;
+      if (mappedSys !== "warpRift") D.riftRedrawId = "";
       CB.refresh();
       return true;
     }

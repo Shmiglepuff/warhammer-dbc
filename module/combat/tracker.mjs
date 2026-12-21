@@ -19,6 +19,8 @@ import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { isAutoInitiativeOn, isAutoSkipDefeatedOn, addSelectedTokensToCombat } from "./initiative.mjs";
 import { registerTurnDock, scheduleTurnDock } from "./turn-dock.mjs";
+import { computeShipArcAndRange, buildShipTacticalBarHtml, resolveShipTurnStart } from "./void-combat.mjs";
+import { buildVehicleTacticalBarHtml } from "./vehicle-combat-auto.mjs";
 
 const SYS = "warhammer-dbc";
 
@@ -308,7 +310,17 @@ function turnPanel(combat) {
   const autoOn = isAutoCombatResolveOn();
   const aimState = actor?.system?.aiming || "none";
   const acts = [];
+  let tacBar = "";
+  const myTok = cb.token?.object ?? actor?.getActiveTokens?.()?.[0] ?? null;
+  const tgtTok = [...(game.user?.targets ?? [])].find(t => (t.actor ?? t.document?.actor)?.id !== actor?.id) || null;
+  let shipGeo = null;
   if (own && actor) {
+    if (actor.type === "ship") {
+      tacBar = buildShipTacticalBarHtml(actor, myTok, tgtTok);
+      if (tgtTok) shipGeo = computeShipArcAndRange(actor, myTok, tgtTok);
+    } else if (actor.type === "vehicle") {
+      tacBar = buildVehicleTacticalBarHtml(actor, myTok, tgtTok);
+    }
     for (const w of quickWeapons(actor).slice(0, 4)) {
       const s = w.system || {};
       const isShipWpn = actor.type === "ship";
@@ -318,9 +330,37 @@ function turnPanel(combat) {
       const label = w.name.split(" / ").pop().replace(/\s*\(.*\)\s*$/, "");
       if (dry) {
         acts.push(`<button type="button" class="whc-act" data-whc="reload" data-item="${w.id}" data-tooltip="Перезарядить: ${esc(w.name)}">${gi("reload-gun-barrel", { cls: "gi-sm" })}${esc(label)}</button>`);
+      } else if (isShipWpn) {
+        const wg = shipGeo?.evaluateWeapon?.(w) || null;
+        const oob = Boolean(wg && (wg.arcOk === false || wg.outOfRange));
+        const tagBits = [];
+        if (wg?.arcAbbr) tagBits.push(wg.arcAbbr);
+        if (wg?.outOfRange) tagBits.push("вне дальн.");
+        else if (wg?.arcOk === false) tagBits.push("вне дуги");
+        else if (wg?.band != null) tagBits.push(wg.band > 0 ? `+${wg.band}` : `${wg.band}`);
+        const tagHtml = tagBits.length ? `<em class="whc-act-tag">${esc(tagBits.join("·"))}</em>` : "";
+        const tip = `Огонь из батареи: ${w.name}${wg?.arcOk === false ? " (цель вне дуги)" : wg?.outOfRange ? " (вне 2× дальности)" : ""}`;
+        acts.push(`<button type="button" class="whc-act${oob ? " whc-oob" : ""}" data-whc="attack" data-item="${w.id}" data-tooltip="${esc(tip)}">${gi("crosshair", { cls: "gi-sm" })}${esc(label)}${tagHtml}</button>`);
       } else {
-        acts.push(`<button type="button" class="whc-act" data-whc="attack" data-item="${w.id}" data-tooltip="${isShipWpn ? `Огонь из батареи: ${esc(w.name)}` : "ЛКМ — выбрать цель и диалог атаки · Shift+ЛКМ — ⚡ Быстрая атака по текущей цели"}">${gi(ranged ? "crosshair" : "crossed-swords", { cls: "gi-sm" })}${esc(label)}</button>`);
+        acts.push(`<button type="button" class="whc-act" data-whc="attack" data-item="${w.id}" data-tooltip="ЛКМ — выбрать цель и диалог атаки · Shift+ЛКМ — ⚡ Быстрая атака по текущей цели">${gi(ranged ? "crosshair" : "crossed-swords", { cls: "gi-sm" })}${esc(label)}</button>`);
       }
+    }
+    if (actor.type === "ship") {
+      const readyMacros = actor.items.filter(i => i.type === "component" && i.system?.kind === "weapon" && i.system?.weapon?.wType === "macrobattery" && !isShipNodeDown(i.system));
+      if (readyMacros.length >= 2) {
+        acts.push(`<button type="button" class="whc-act" data-whc="ship-salvo" data-tooltip="Объединённый залп макробатарей">${gi("bright-explosion", { cls: "gi-sm" })}Залп</button>`);
+      }
+      acts.push(`<button type="button" class="whc-act" data-whc="ship-ram" data-tooltip="Таран корабля">${gi("rocket", { cls: "gi-sm" })}Таран</button>`);
+      acts.push(`<button type="button" class="whc-act" data-whc="ship-boarding" data-tooltip="Абордаж (встречный Command)">${gi("two-shadows", { cls: "gi-sm" })}Абордаж</button>`);
+      acts.push(`<button type="button" class="whc-act" data-whc="ship-turrets" data-tooltip="Огонь турелей против торпед и МЛА">${gi("checked-shield", { cls: "gi-sm" })}Турели</button>`);
+      if (actor.system?.voidShieldsDown) {
+        acts.push(`<button type="button" class="whc-act whc-on" data-whc="ship-shields-up" data-tooltip="Восстановить Пустотные Щиты корабля">${gi("shield", { cls: "gi-sm" })}Щиты ↺</button>`);
+      }
+    } else if (actor.type === "vehicle") {
+      if (!actor.system?.derived?.swerveDisabled) {
+        acts.push(`<button type="button" class="whc-act" data-whc="veh-swerve" data-tooltip="Вираж — реакция уклонения техникой">${gi("steering-wheel", { cls: "gi-sm" })}Вираж</button>`);
+      }
+      acts.push(`<button type="button" class="whc-act" data-whc="veh-ram" data-tooltip="Таран техникой">${gi("battle-tank", { cls: "gi-sm" })}Таран</button>`);
     }
     if (["character", "daemon", "demonPrince"].includes(actor.type)) {
       const aimLbl = aimState === "half" ? "Прицел +10" : aimState === "full" ? "Прицел +20" : "Прицел";
@@ -350,6 +390,7 @@ function turnPanel(combat) {
         ${actor ? vitalsHtml(actor, cb, true) : ""}</div>
     </div>
     ${budgetBar}
+    ${tacBar}
     ${actor ? `<div class="whc-chips">${conditionChips(actor)}</div>` : ""}
     ${rem.length ? `<ul class="whc-rem">${rem.map(r => `<li class="${r.bad ? "bad" : ""}">${esc(r.t)}</li>`).join("")}</ul>` : ""}
     ${acts.length ? `<div class="whc-acts">${acts.join("")}</div>` : ""}
@@ -418,6 +459,23 @@ async function _runTrackerAction(btn, actor, combat, ev = null) {
       content: `<div class="wh-roll-result"><div class="roll-header">Потушить себя — ${esc(actor.name)}</div>
         <div class="roll-threshold">A−20${fat ? ` ${fat >= 0 ? "+" : "−"}${Math.abs(fat)} (уст.)` : ""}: порог <b>${thr}</b>, бросок <b>${r.total}</b></div>
         <div class="roll-outcome">${res.success ? `<span class="roll-success">Пламя сбито (персонаж лежит)</span>` : `<span class="roll-failure">Всё ещё горит (персонаж лежит)</span>`}</div></div>` }, chatMode()));
+  }
+  if (kind === "ship-salvo") return actor.sheet?._showSalvoDialog?.();
+  if (kind === "ship-ram") return actor.sheet?._showRamDialog?.();
+  if (kind === "ship-boarding") return actor.sheet?._showBoardingDialog?.();
+  if (kind === "ship-turrets") return actor.sheet?._showTurretDialog?.();
+  if (kind === "ship-shields-up") {
+    await actor.update({ "system.voidShieldsDown": false });
+    ui.notifications?.info?.(`${actor.name}: Пустотные щиты восстановлены.`);
+    return rerender();
+  }
+  if (kind === "veh-swerve") {
+    const { _performSwerve } = await import("./vehicle/swerve.mjs");
+    return _performSwerve(actor);
+  }
+  if (kind === "veh-ram") {
+    const { showRamDialog } = await import("./vehicle/ram.mjs");
+    return showRamDialog(actor);
   }
   if (kind === "reload") {
     const item = actor.items.get(btn.dataset.item); if (!item) return;
@@ -550,6 +608,11 @@ export function registerTracker() {
   Hooks.on("updateCombatant", () => rerender());
   for (const h of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) Hooks.on(h, (eff) => { if (inCombat(eff.parent)) rerender(); });
   Hooks.on("updateItem", (item) => { if ((item.type === "weapon" || item.type === "component") && inCombat(item.parent)) rerender(); });
+  Hooks.on("targetToken", (user) => {
+    if (user?.id !== game.user?.id) return;
+    const actType = game.combat?.started ? game.combat?.combatant?.actor?.type : "";
+    if (actType === "ship" || actType === "vehicle") rerender();
+  });
 
   // Подзарядка (стр. 170): выстрел → следующий Ход оружие заряжается → потом снова готово (только при движении боя вперёд).
   Hooks.on("combatTurnChange", async (combat, prior, current) => {
@@ -567,8 +630,11 @@ export function registerTracker() {
       if (next) {
         const arm = next.items.filter(i => i.type === "weapon" && i.system.needsRecharge && !i.getFlag(SYS, "rechargeArmed"));
         if (arm.length) await next.updateEmbeddedDocuments("Item", arm.map(i => ({ _id: i.id, [`flags.${SYS}.rechargeArmed`]: true })));
+        if (next.type === "ship") {
+          await resolveShipTurnStart(next);
+        }
       }
-    } catch (e) { console.error("Warhammer DBC | Подзарядка:", e); }
+    } catch (e) { console.error("Warhammer DBC | Подзарядка/ход корабля:", e); }
   });
 }
 

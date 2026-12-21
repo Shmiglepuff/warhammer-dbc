@@ -158,7 +158,7 @@ export class VeilMystic extends WhAppBase {
       navName: navActor?.name || "",
       navHouse: navActor?.system?.navigatorHouse || "",
       navSkillTotal: navSkillTot,
-      navMod: veilNavMod(total),
+      navMod: veilNavMod(total) + (journeyData?.riftActive ? (journeyData.riftHazard?.navPenalty || 0) : 0),
       navPowers,
       navPowerCount: navPowers.length
     };

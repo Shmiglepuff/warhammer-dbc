@@ -2,10 +2,19 @@
 // Каталог .glb-моделей, палитра настроения системы, подбор 3D-спецификаций тел и кэши.
 
 import { BODY_TYPES, STAR_CLASSES } from "../../../constants/star-system.mjs";
+import {
+  WARP_RIFT_TIERS, resolveRiftPalette, normalizeRiftPath, measureRiftPath,
+  normalizeGraveyardConfig, generateGraveyardInstances, formatGraveyardMixSummary,
+  resolveShatteredShardsGlbUrl
+} from "../../../constants/star-system-extended.mjs";
 import { resolveStarAppearance } from "../../../constants/star-appearance.mjs";
 import { CX, CY, masked, bodySize, STAR_SIZE, hashStr, BODY_3D_MODELS } from "../system-look.mjs";
 import { resolvePlanet3DSpec, PLANET_VARIANT_BANKS } from "../planet-3d.mjs";
 import { resolveBodySectorModelId, sectorModelUrl, SPHERICAL_BODY_TYPES, isPlanetarySectorModel } from "../sector-models.mjs";
+
+const _routeRel = rel => (typeof globalThis.foundry?.utils?.getRoute === "function"
+  ? globalThis.foundry.utils.getRoute(rel)
+  : `/${String(rel || "").replace(/^\/+/, "")}`);
 
 function attachBodySectorModel(spec, b) {
   const bt = b?.system?.bodyType || b?.bodyType || "";
@@ -50,47 +59,55 @@ export function resolveGlbModelUrl(kind, variantIdx = 0) {
 /** Палитра космического настроения системы (уникальная для каждого типа звезды и характера системы). */
 export function resolveSystemMood(lay, vis) {
   const mainStar = lay?.groups?.[0]?.stars?.[0];
-  const cls = mainStar?.system?.starClass || "yellowDwarf";
+  if (!mainStar) {
+    const hasWarpRift = (lay?.statics || []).some(st => st.b?.system?.bodyType === "warpRift")
+      || (lay?.bodies || []).some(b => b?.system?.bodyType === "warpRift");
+    if (hasWarpRift) {
+      return { moodA: [0.18, 0.04, 0.22], moodB: [0.62, 0.12, 0.34], isBH: 0, hasStar: false, hasWarpRift: true };
+    }
+    return { moodA: [0.04, 0.07, 0.14], moodB: [0.14, 0.22, 0.38], isBH: 0, hasStar: false, hasWarpRift: false };
+  }
+  const cls = mainStar.system?.starClass || "yellowDwarf";
   const feats = lay?.actor?.system?.systemFeatures || [];
   const isBH = cls === "redHole" ? 3 : cls === "whiteHole" ? 2 : cls === "blackHole" ? 1 : 0;
-  const app = mainStar ? resolveStarAppearance(mainStar) : null;
+  const app = resolveStarAppearance(mainStar);
   if (app?.hasCustomColor && app.moodA && app.moodB) {
-    return { moodA: app.moodA, moodB: app.moodB, isBH };
+    return { moodA: app.moodA, moodB: app.moodB, isBH, hasStar: true };
   }
   if (cls === "redHole") {
-    return { moodA: [0.28, 0.04, 0.08], moodB: [0.76, 0.14, 0.22], isBH: 3 };
+    return { moodA: [0.28, 0.04, 0.08], moodB: [0.76, 0.14, 0.22], isBH: 3, hasStar: true };
   }
   if (cls === "whiteHole") {
-    return { moodA: [0.10, 0.24, 0.36], moodB: [0.68, 0.86, 0.96], isBH: 2 };
+    return { moodA: [0.10, 0.24, 0.36], moodB: [0.68, 0.86, 0.96], isBH: 2, hasStar: true };
   }
   if (cls === "greenStar") {
-    return { moodA: [0.04, 0.22, 0.15], moodB: [0.16, 0.68, 0.42], isBH: 0 };
+    return { moodA: [0.04, 0.22, 0.15], moodB: [0.16, 0.68, 0.42], isBH: 0, hasStar: true };
   }
   if (cls === "violetStar") {
-    return { moodA: [0.18, 0.06, 0.30], moodB: [0.62, 0.24, 0.82], isBH: 0 };
+    return { moodA: [0.18, 0.06, 0.30], moodB: [0.62, 0.24, 0.82], isBH: 0, hasStar: true };
   }
   if (cls === "darkStar") {
-    return { moodA: [0.06, 0.07, 0.14], moodB: [0.24, 0.28, 0.48], isBH: 0 };
+    return { moodA: [0.06, 0.07, 0.14], moodB: [0.24, 0.28, 0.48], isBH: 0, hasStar: true };
   }
   if (cls === "magnetar") {
-    return { moodA: [0.06, 0.12, 0.34], moodB: [0.28, 0.48, 0.96], isBH: 0 };
+    return { moodA: [0.06, 0.12, 0.34], moodB: [0.28, 0.48, 0.96], isBH: 0, hasStar: true };
   }
   if (cls === "prismaticStar") {
-    return { moodA: [0.12, 0.22, 0.30], moodB: [0.66, 0.44, 0.78], isBH: 0 };
+    return { moodA: [0.12, 0.22, 0.30], moodB: [0.66, 0.44, 0.78], isBH: 0, hasStar: true };
   }
   if (cls === "wolfRayet") {
-    return { moodA: [0.05, 0.22, 0.28], moodB: [0.26, 0.74, 0.78], isBH: 0 };
+    return { moodA: [0.05, 0.22, 0.28], moodB: [0.26, 0.74, 0.78], isBH: 0, hasStar: true };
   }
   if (cls === "blackHole" || feats.includes("warpTurbulence") || feats.includes("illOmened")) {
-    return { moodA: [0.16, 0.07, 0.24], moodB: [0.56, 0.16, 0.34], isBH: cls === "blackHole" ? 1 : 0 };
+    return { moodA: [0.16, 0.07, 0.24], moodB: [0.56, 0.16, 0.34], isBH: cls === "blackHole" ? 1 : 0, hasStar: true };
   }
   if (cls === "blueGiant" || cls === "whiteStar" || cls === "pulsar") {
-    return { moodA: [0.06, 0.18, 0.38], moodB: [0.24, 0.56, 0.86], isBH: 0 };
+    return { moodA: [0.06, 0.18, 0.38], moodB: [0.24, 0.56, 0.86], isBH: 0, hasStar: true };
   }
   if (cls === "redGiant" || cls === "redDwarf" || cls === "protostar") {
-    return { moodA: [0.22, 0.07, 0.06], moodB: [0.64, 0.24, 0.12], isBH: 0 };
+    return { moodA: [0.22, 0.07, 0.06], moodB: [0.64, 0.24, 0.12], isBH: 0, hasStar: true };
   }
-  return { moodA: vis.armRgb, moodB: vis.coreRgb, isBH: 0 };
+  return { moodA: vis.armRgb, moodB: vis.coreRgb, isBH: 0, hasStar: true };
 }
 
 /** Подбирает подмодель `0..count-1` с учётом явного выбора ГМа, ключевых слов, фракции и анти-дубликации. */
@@ -191,6 +208,41 @@ export function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4, usedFinge
     ];
     return attachBodySectorModel({ kind: 15, variantIdx, ...pals[variantIdx], ring: 0, shattered: 0, seed, key: BODY_3D_MODELS.anomaly[variantIdx].key }, b);
   }
+  if (bt === "warpRift") {
+    const tier = Math.max(1, Math.min(3, Math.round(Number(s.riftTier) || 2)));
+    const pal = resolveRiftPalette(s.riftPalette);
+    const riftPath = normalizeRiftPath(s.riftPath);
+    const riftWidth = Math.max(22, Math.min(160, Math.round(Number(s.riftWidth) || 56)));
+    return {
+      kind: 17,
+      variantIdx: tier,
+      colA: pal.edgeRgb.map(v => v * 0.56),
+      colB: pal.edgeRgb,
+      atmo: pal.coreRgb,
+      riftPalette: pal,
+      riftPath,
+      riftWidth,
+      ring: 0,
+      shattered: 0,
+      seed,
+      key: "warpRift"
+    };
+  }
+  if (bt === "shipGraveyard") {
+    const graveyardCfg = normalizeGraveyardConfig(s.graveyard, seed);
+    return {
+      kind: 18,
+      variantIdx: 0,
+      colA: [0.30, 0.27, 0.24],
+      colB: [0.74, 0.58, 0.36],
+      atmo: [0.94, 0.58, 0.26],
+      graveyardCfg,
+      ring: 0,
+      shattered: 0,
+      seed,
+      key: "shipGraveyard"
+    };
+  }
   if (["dustCloud", "asteroidField", "asteroidCluster", "radiationField", "gravityRiptide", "other"].includes(bt)) {
     const pref = bt === "asteroidCluster" || bt === "asteroidField" ? 0
       : bt === "dustCloud" ? 1
@@ -207,16 +259,22 @@ export function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4, usedFinge
     return attachBodySectorModel({ kind: 16, variantIdx, ...pals[variantIdx], ring: 0, shattered: 0, seed, key: BODY_3D_MODELS.field[variantIdx].key }, b);
   }
 
+  const isShatteredFlag = Boolean(s.shattered || s.worldClass === "shattered");
+  const isPlanetoidFlag = Boolean(bt === "planetoid" || s.bodySize === "planetoid");
   let base = resolvePlanet3DSpec({
-    id: b.id, name: b.name, bodyType: s.bodyType, starClass: s.starClass,
+    id: b.id, name: b.name, bodyType: s.bodyType, bodySize: s.bodySize, starClass: s.starClass,
     starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize,
     worldClass: s.worldClass, worldEnv: s.worldEnv, climate: s.climate,
+    shattered: isShatteredFlag,
+    isPlanetoid: isPlanetoidFlag,
     description: s.description, orbitalFeatures: s.orbitalFeatures
   }, { asStar: bt === "star" });
 
-  if (bt === "planet" && !s.worldClass) {
+  if ((bt === "planet" || bt === "planetoid") && !s.worldClass) {
     const zKey = s.zone || (orbIndex === 0 ? "innerCauldron" : orbIndex >= totalOrbs - 1 ? "outerReaches" : "primaryBiosphere");
-    const zoneKinds = zKey === "innerCauldron" ? [4, 5, 9, 2]
+    const zoneKinds = bt === "planetoid"
+      ? [9, 3, 5]
+      : zKey === "innerCauldron" ? [4, 5, 9, 2]
       : zKey === "outerReaches" ? [3, 9, 7, 8]
       : [0, 7, 5, 8, 3];
     let pickedKind = zoneKinds[(h + orbIndex) % zoneKinds.length];
@@ -226,7 +284,7 @@ export function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4, usedFinge
     const bank = PLANET_VARIANT_BANKS[pickedKind];
     if (bank) {
       const vIdx = (h + orbIndex) % bank.length;
-      const ringAuto = (zKey === "outerReaches" && pickedKind === 3 && (h % 3 === 0)) ? 1 : base.ring;
+      const ringAuto = (bt === "planet" && zKey === "outerReaches" && pickedKind === 3 && (h % 3 === 0)) ? 1 : base.ring;
       base = { ...base, ...bank[vIdx], kind: pickedKind, variantIdx: vIdx, ring: ringAuto, hasRing: ringAuto };
     }
   }
@@ -250,6 +308,12 @@ export function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4, usedFinge
       base = { ...base, ...v, variantIdx: chosenIdx, ring: ringVal, hasRing: ringVal };
     }
     usedFingerprints.add(`${base.kind}:${base.variantIdx ?? 0}`);
+  }
+  if (isShatteredFlag && bt !== "star") {
+    base = { ...base, shattered: 1, shatteredShardsUrl: resolveShatteredShardsGlbUrl() };
+  }
+  if (isPlanetoidFlag && bt !== "star") {
+    base = { ...base, isPlanetoid: 1 };
   }
   return attachBodySectorModel(base, b);
 }
@@ -283,7 +347,9 @@ export function rebuildSystemSpecs(S3D, lay) {
 export function getCachedSpec(S3D, b, orbIdx, totalOrbs) {
   const pre = S3D._systemSpecs.get(b.id);
   if (pre) return pre;
-  const k = `${b.id}:${b.system.bodyType}:${b.system.modelVariant ?? ""}:${b.system.allegiance || ""}:${b.system.starClass || ""}:${b.system.starColorPreset || ""}:${b.system.starCustomColor || ""}:${b.system.starSize ?? 0}:${b.system.worldClass || ""}:${b.system.climate || ""}:${b.system.exotic ? 1 : 0}:${resolveBodySectorModelId(b) || ""}:${orbIdx}`;
+  const gSig = b.system.graveyard ? JSON.stringify(b.system.graveyard) : "";
+  const rSig = b.system.bodyType === "warpRift" ? `${b.system.riftWidth || 56}:${b.system.riftPalette || "cicatrix"}:${JSON.stringify(b.system.riftPath || [])}` : "";
+  const k = `${b.id}:${b.system.bodyType}:${b.system.bodySize || ""}:${b.system.modelVariant ?? ""}:${b.system.allegiance || ""}:${b.system.starClass || ""}:${b.system.starColorPreset || ""}:${b.system.starCustomColor || ""}:${b.system.starSize ?? 0}:${b.system.worldClass || ""}:${b.system.shattered ? 1 : 0}:${b.system.riftTier || 0}:${rSig}:${b.system.climate || ""}:${b.system.exotic ? 1 : 0}:${gSig}:${resolveBodySectorModelId(b) || ""}:${orbIdx}`;
   let sp = S3D._specCache.get(k);
   if (!sp) {
     sp = resolveDiverseBodySpec(b, orbIdx, totalOrbs);
@@ -307,22 +373,36 @@ export function orbitDur3D(r) {
 
 export function collectBodies3D(S3D, lay, isGM) {
   const bodies3D = [];
-  let mainStarPos = [0, 0, 0];
-  let mainStarCol = [1.0, 0.88, 0.62];
-  let mainStarRad = 75;
+  const hasStar = Boolean(lay?.groups?.[0]?.stars?.length > 0);
+  let mainStarPos = hasStar ? [0, 0, 0] : [220, 420, 260];
+  let mainStarCol = hasStar ? [1.0, 0.88, 0.62] : [0.64, 0.78, 0.98];
+  let mainStarRad = hasStar ? 75 : 50;
+  let binaryPair = null;
+  const binMode = String(lay?.actor?.system?.binaryInteraction || "none");
 
   for (const gr of lay.groups) {
     const gcx = gr.c[0] - CX, gcz = gr.c[1] - CY;
-    const maxStarRad = gr.stars.length
-      ? Math.max(...gr.stars.map(starWorldRadius3D))
-      : 75;
-    const offR = gr.stars.length > 1 ? Math.max(48, maxStarRad * (maxStarRad > 85 ? 1.06 : 0.78)) : 0;
+    const starRads = gr.stars.map(starWorldRadius3D);
+    const maxStarRad = starRads.length ? Math.max(...starRads) : 75;
+    const isInteractingPair = gr.gi === 0 && gr.stars.length >= 2 && binMode !== "none";
+    const pairSum = gr.stars.length >= 2 ? (starRads[0] + starRads[1]) : maxStarRad * 2;
+    const baseOffR = gr.stars.length > 1 ? Math.max(54, maxStarRad * (maxStarRad > 85 ? 1.08 : 0.84)) : 0;
+    const offR = isInteractingPair
+      ? (binMode === "contactStorm"
+        ? Math.max(54, pairSum * 0.59)
+        : Math.max(66, pairSum * 0.76))
+      : baseOffR;
+    const binOmega = isInteractingPair
+      ? (binMode === "contactStorm" ? 0.036 : 0.026)
+      : 0.022;
+    const pairRecs = [];
     gr.stars.forEach((st, si) => {
-      const binAng = S3D.time * 0.024 + si * ((2 * Math.PI) / Math.max(1, gr.stars.length));
+      const binAng = S3D.time * binOmega + si * ((2 * Math.PI) / Math.max(1, gr.stars.length));
       const spec = getCachedSpec(S3D, st, si, gr.stars.length);
-      const rad = starWorldRadius3D(st);
+      const rad = starRads[si];
       const pos = [gcx + Math.cos(binAng) * offR, 0, gcz + Math.sin(binAng) * offR];
       if (gr.gi === 0 && si === 0) { mainStarPos = pos; mainStarCol = spec.colA; mainStarRad = rad; }
+      if (isInteractingPair && si < 2) pairRecs.push({ pos, r: rad, col: spec.colA, atmo: spec.atmo || spec.colA });
       bodies3D.push({
         id: st.id, name: st.name, sub: STAR_CLASSES[st.system.starClass] || "Звезда",
         pos, r: rad, spec, isStar: true, is3D: true,
@@ -330,6 +410,15 @@ export function collectBodies3D(S3D, lay, isGM) {
         body: st
       });
     });
+    if (isInteractingPair && pairRecs.length >= 2) {
+      const [s0, s1] = pairRecs[0].r >= pairRecs[1].r ? [pairRecs[0], pairRecs[1]] : [pairRecs[1], pairRecs[0]];
+      binaryPair = {
+        mode: binMode,
+        starA: s0,
+        starB: s1,
+        mid: [(s0.pos[0] + s1.pos[0]) * 0.5, 0, (s0.pos[2] + s1.pos[2]) * 0.5]
+      };
+    }
 
     const totalOrbs = Math.max(1, gr.orbits.length);
     gr.orbits.forEach((o, oi) => {
@@ -343,15 +432,20 @@ export function collectBodies3D(S3D, lay, isGM) {
       const wx = gcx + Math.sin(ang) * o.r;
       const wz = gcz - Math.cos(ang) * o.r;
       const wy = Math.sin(ang + oi) * o.r * incl;
-      const isSphere = b.system.bodyType === "planet" || b.system.bodyType === "gasGiant";
-      const rad = isSphere ? Math.max(15, Math.min(34, (bodySize(b.system, false) || 24) * 0.72)) : 19.5;
+      const isPlanetoid = b.system.bodyType === "planetoid" || b.system.bodySize === "planetoid";
+      const isSphere = b.system.bodyType === "planet" || b.system.bodyType === "gasGiant" || isPlanetoid;
+      const rad = isPlanetoid
+        ? Math.max(9.4, Math.min(12.6, (bodySize(b.system, false) || 16) * 0.68))
+        : isSphere
+          ? Math.max(15, Math.min(34, (bodySize(b.system, false) || 24) * 0.72))
+          : 19.5;
       const spec = getCachedSpec(S3D, b, oi, totalOrbs);
       const msk = masked(b, isGM);
       const hasRing = Boolean(!msk && (spec?.ring || spec?.hasRing || spec?.sectorModelId === "gasgiant-ringed"));
       bodies3D.push({
         id: b.id, name: msk ? "Неизвестный объект" : b.name,
         sub: msk ? "Не разведано" : (BODY_TYPES[b.system.bodyType]?.label || "Тело"),
-        pos: [wx, wy, wz], r: rad, spec, is3D: true, isSphere, isStar: false, isMasked: msk, hasRing, main: !!o.main, body: b, o
+        pos: [wx, wy, wz], r: rad, spec, is3D: true, isSphere, isPlanetoid, isStar: false, isMasked: msk, hasRing, main: !!o.main, body: b, o
       });
 
       for (const m of (o.moons || [])) {
@@ -369,7 +463,7 @@ export function collectBodies3D(S3D, lay, isGM) {
           wy + Math.sin(mAng + mTiltPhase) * mTiltY,
           wz - Math.cos(mAng) * mRadOrb
         ];
-        const mIsSphere = m.b.system.bodyType === "moon" || m.b.system.bodyType === "planet";
+        const mIsSphere = m.b.system.bodyType === "moon" || m.b.system.bodyType === "planet" || m.b.system.bodyType === "planetoid";
         const mMsk = masked(m.b, isGM);
         bodies3D.push({
           id: m.b.id, name: mMsk ? "Спутник" : m.b.name,
@@ -383,19 +477,60 @@ export function collectBodies3D(S3D, lay, isGM) {
     });
   }
 
+  let riftLightPos = null;
   for (let si = 0; si < (lay.statics || []).length; si++) {
     const st = lay.statics[si];
     const b = st.b;
     const msk = masked(b, isGM);
     const bt = b.system.bodyType;
+    const spec = getCachedSpec(S3D, b, si, lay.statics.length);
+    const pos = [st.x - CX, 0, st.y - CY];
+    if (bt === "warpRift") {
+      const tier = Math.max(1, Math.min(3, Math.round(Number(b.system.riftTier) || 2)));
+      const tMeta = WARP_RIFT_TIERS[tier] || WARP_RIFT_TIERS[2];
+      const riftPath = normalizeRiftPath(b.system.riftPath);
+      const hasRiftPath = riftPath.length >= 2;
+      const riftWidth = Math.max(22, Math.min(160, Math.round(Number(b.system.riftWidth) || 56)));
+      const riftPal = resolveRiftPalette(b.system.riftPalette);
+      const rMeasure = hasRiftPath ? measureRiftPath(riftPath) : null;
+      const riftPos = hasRiftPath ? [rMeasure.centroid[0], 0, rMeasure.centroid[1]] : pos;
+      const riftRad = hasRiftPath
+        ? Math.max(28, Math.min(180, Math.round((rMeasure.radius * 0.55 + riftWidth * 0.48) * 10) / 10))
+        : Math.round(24 * tMeta.scale * 10) / 10;
+      if (!riftLightPos) riftLightPos = riftPos;
+      bodies3D.push({
+        id: b.id, name: msk ? "Аномальный сигнал" : b.name,
+        sub: msk ? "Не разведано" : `Варп-разлом · ${tMeta.label}`,
+        pos: riftPos, r: riftRad,
+        spec, is3D: true, isSphere: false, isStar: false, isMasked: msk, isStatic: true,
+        isWarpRift: true, hasRiftPath, riftPath, riftWidth, riftTier: tier, riftPalette: riftPal, body: b
+      });
+      continue;
+    }
+    if (bt === "shipGraveyard") {
+      const gCfg = spec.graveyardCfg || normalizeGraveyardConfig(b.system.graveyard, spec.seed);
+      const graveyardInstances = generateGraveyardInstances(gCfg, pos, Math.hypot(pos[0], pos[2]));
+      bodies3D.push({
+        id: b.id, name: msk ? "Облако обломков" : b.name,
+        sub: msk ? "Не разведано" : formatGraveyardMixSummary(gCfg),
+        pos, r: Math.max(26, Math.min(78, gCfg.spread * 0.58)),
+        spec, is3D: true, isSphere: false, isStar: false, isMasked: msk, isStatic: true,
+        isGraveyard: true, graveyardInstances, body: b
+      });
+      continue;
+    }
     const isField = ["dustCloud", "asteroidField", "asteroidCluster", "radiationField", "gravityRiptide"].includes(bt);
     bodies3D.push({
       id: b.id, name: msk ? "Неизвестный сигнал" : b.name,
       sub: msk ? "Не разведано" : (BODY_TYPES[bt]?.label || "Объект"),
-      pos: [st.x - CX, 0, st.y - CY], r: isField ? 25 : 18.5,
-      spec: getCachedSpec(S3D, b, si, lay.statics.length),
+      pos, r: isField ? 25 : 18.5,
+      spec,
       is3D: true, isSphere: false, isStar: false, isMasked: msk, isStatic: true, body: b
     });
   }
-  return { bodies3D, mainStarPos, mainStarCol, mainStarRad };
+  if (!hasStar && riftLightPos) {
+    mainStarPos = [riftLightPos[0], 26, riftLightPos[2]];
+    mainStarCol = [0.92, 0.34, 0.68];
+  }
+  return { bodies3D, mainStarPos, mainStarCol, mainStarRad, hasStar, binaryPair };
 }

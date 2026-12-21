@@ -102,12 +102,16 @@ export function layoutSystem(actor, isGM) {
     const app = resolveStarAppearance(st);
     return app.hasExplicitSize ? app.clearanceR : (STAR_SIZE[st.system.starClass] || 94) * 0.74;
   };
-  const starR = Math.max(...g0.stars.map(starClearance), 44) * (g0.stars.length > 1 ? 1.52 : 1);
+  const starR = g0.stars.length
+    ? Math.max(...g0.stars.map(starClearance), 44) * (g0.stars.length > 1 ? 1.52 : 1)
+    : 22;
   const anySmallExplicit = g0.stars.length > 0 && g0.stars.every(s0 => {
     const app = resolveStarAppearance(s0);
     return app.hasExplicitSize && app.sizeTier <= 3;
   });
-  let cur = Math.max(anySmallExplicit ? 104 : 134, Math.round(starR + 60));
+  let cur = g0.stars.length === 0
+    ? 86
+    : Math.max(anySmallExplicit ? 104 : 134, Math.round(starR + 60));
   const zoneR = {};
   for (const z of ZONE_ORDER) {
     const z0 = cur;
@@ -183,7 +187,7 @@ export function layoutSystem(actor, isGM) {
   const mandeville = { x: CX + Math.cos(ma) * mvR, y: CY + Math.sin(ma) * mvR };
   const ext = Math.max(mvR + 60, ...groups.slice(1).map(g => g.ext || 0));
   const systemZones = visibleSystemZones(actor, isGM);
-  return { groups, statics, belts, mandeville, byId, bodies, mainId, zoneR, ext, systemZones };
+  return { groups, statics, belts, mandeville, byId, bodies, mainId, zoneR, ext, systemZones, hasStar: stars.length > 0 };
 }
 
 /** Главные миры системы: заселённые тела (для досье системы и карты). */

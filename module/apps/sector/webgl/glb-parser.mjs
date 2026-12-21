@@ -219,17 +219,61 @@ function readAccessorFloats(gltf, binBytes, accIdx, targetComps = null) {
   const baseOff = (bv.byteOffset || 0) + (acc.byteOffset || 0);
   const absOff = binBytes.byteOffset + baseOff;
 
-  // Быстрый SIMD-путь (в ~15× быстрее DataView): плотный Float32 массив без переупаковки
+  // Быстрый SIMD-путь (в ~15× быстрее DataView): плотный Float32 или квантованные INT16/UINT16/INT8/UINT8 буферы
   if (_IS_LITTLE_ENDIAN && acc.componentType === 5126 && stride === nComp * 4 && outComps === nComp && (absOff & 3) === 0) {
     const total = count * nComp;
     if (baseOff + total * 4 <= binBytes.byteLength) {
       return new Float32Array(binBytes.buffer, absOff, total).slice();
     }
   }
+  const norm = !!acc.normalized;
+  if (_IS_LITTLE_ENDIAN && norm && count > 0) {
+    if (acc.componentType === 5122 && nComp === 3 && outComps === 3 && stride === 8 && (absOff & 1) === 0 && baseOff + count * 8 <= binBytes.byteLength) {
+      const src = new Int16Array(binBytes.buffer, absOff, count * 4);
+      const out = new Float32Array(count * 3);
+      const inv = 1 / 32767;
+      for (let i = 0, si = 0, di = 0; i < count; i++, si += 4, di += 3) {
+        const x = src[si] * inv, y = src[si + 1] * inv, z = src[si + 2] * inv;
+        out[di] = x < -1 ? -1 : x;
+        out[di + 1] = y < -1 ? -1 : y;
+        out[di + 2] = z < -1 ? -1 : z;
+      }
+      return out;
+    }
+    if (acc.componentType === 5120 && nComp === 3 && outComps === 3 && stride === 4 && baseOff + count * 4 <= binBytes.byteLength) {
+      const src = new Int8Array(binBytes.buffer, absOff, count * 4);
+      const out = new Float32Array(count * 3);
+      const inv = 1 / 127;
+      for (let i = 0, si = 0, di = 0; i < count; i++, si += 4, di += 3) {
+        const x = src[si] * inv, y = src[si + 1] * inv, z = src[si + 2] * inv;
+        out[di] = x < -1 ? -1 : x;
+        out[di + 1] = y < -1 ? -1 : y;
+        out[di + 2] = z < -1 ? -1 : z;
+      }
+      return out;
+    }
+    if (acc.componentType === 5123 && nComp === 2 && outComps === 2 && stride === 4 && (absOff & 1) === 0 && baseOff + count * 4 <= binBytes.byteLength) {
+      const src = new Uint16Array(binBytes.buffer, absOff, count * 2);
+      const out = new Float32Array(count * 2);
+      const inv = 1 / 65535;
+      for (let i = 0; i < src.length; i++) out[i] = src[i] * inv;
+      return out;
+    }
+    if (acc.componentType === 5121 && nComp === 4 && outComps === 3 && stride === 4 && baseOff + count * 4 <= binBytes.byteLength) {
+      const src = new Uint8Array(binBytes.buffer, absOff, count * 4);
+      const out = new Float32Array(count * 3);
+      const inv = 1 / 255;
+      for (let i = 0, si = 0, di = 0; i < count; i++, si += 4, di += 3) {
+        out[di] = src[si] * inv;
+        out[di + 1] = src[si + 1] * inv;
+        out[di + 2] = src[si + 2] * inv;
+      }
+      return out;
+    }
+  }
 
   const dv = new DataView(binBytes.buffer, binBytes.byteOffset, binBytes.byteLength);
   const out = new Float32Array(count * outComps);
-  const norm = !!acc.normalized;
 
   for (let i = 0; i < count; i++) {
     const rowOff = baseOff + i * stride;

@@ -6,6 +6,8 @@ import { currentTheme } from "../../ui/themes.mjs";
 import { playSfx } from "../../ui/sfx.mjs";
 import { playCue } from "../../ui/cogitator-audio.mjs";
 import { wireWorldActions } from "./actions-world.mjs";
+import { openHomebrewStudio } from "../homebrew-studio.mjs";
+import { openQuickReference } from "../quick-reference.mjs";
 
 const VALID_SECTIONS = new Set(SETTINGS_SECTIONS.map(s => s.id));
 
@@ -245,6 +247,20 @@ export function wireSettingsListeners(app, el, { readAllValues, nowTimeStr }) {
   // ── Перезагрузка мира (только при смене bootstrap-модулей) ──
   el.querySelector('[data-act="reload-world"]')?.addEventListener("click", () => {
     foundry.utils.debouncedReload?.() ?? window.location.reload();
+  });
+
+  // ── Студия Хоумрулов и Шпаргалка правил 40k ──
+  el.querySelectorAll('[data-act="open-homebrew-studio"]').forEach(btn => {
+    btn.addEventListener("click", () => openHomebrewStudio());
+  });
+  el.querySelectorAll('[data-act="open-quick-reference"]').forEach(btn => {
+    btn.addEventListener("click", () => openQuickReference());
+  });
+  el.querySelectorAll('[data-act="open-world-setup-wizard"]').forEach(btn => {
+    btn.addEventListener("click", () => import("../world-setup-wizard.mjs").then(m => m.openWorldSetupWizard?.()));
+  });
+  el.querySelectorAll('[data-act="open-session-recap"]').forEach(btn => {
+    btn.addEventListener("click", () => import("../session-recap.mjs").then(m => m.openSessionRecapDialog?.()));
   });
 
   // ── Стандартное окно настроек Foundry и сторонних модулей ──

@@ -1,0 +1,638 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   СТУДИЯ ХОУМРУЛОВ WARHAMMER DBC (.wh-homebrew-studio)
+   7-темная интеграция Реликвария (--cs-* / --rt-* с конкретными фоллбэками).
+   Строго: 0 backdrop-filter, tabular-nums, внутренняя прокрутка с min-height: 0.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#wh-homebrew-studio.wh-homebrew-studio {
+  --hb-bg-0:    var(--cs-bg-0, var(--rt-shell-0, #070b0a));
+  --hb-bg-1:    var(--cs-bg-1, var(--rt-shell-1, #0f1614));
+  --hb-well:    var(--cs-well, var(--rt-well, #050807));
+  --hb-rim:     var(--cs-rim, var(--rt-rim, #b89448));
+  --hb-rim-hi:  var(--cs-rim-hi, var(--rt-rim-hi, #f0d48a));
+  --hb-line:    var(--cs-line, var(--rt-line, rgba(196, 156, 78, 0.34)));
+  --hb-acc:     var(--cs-acc, var(--rt-acc, #5bf0a8));
+  --hb-acc-hi:  var(--cs-acc-hi, var(--rt-acc-hi, #b8ffdc));
+  --hb-glow:    var(--cs-glow, rgba(91, 240, 168, 0.35));
+  --hb-ink:     var(--cs-ink, var(--rt-bone, #e2d7be));
+  --hb-ink-hi:  var(--cs-ink-hi, var(--rt-title, #f6edd6));
+  --hb-muted:   var(--cs-muted, var(--rt-muted, #92a99c));
+  --hb-danger:  #e05a52;
+  --hb-f-title: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif));
+  --hb-f-ui:    var(--cs-f-ui, var(--wf-label, "WH PT Sans Narrow", sans-serif));
+  --hb-f-body:  var(--cs-f-body, var(--wf-body, "WH PT Serif", Georgia, serif));
+  --hb-f-num:   var(--cs-f-num, var(--wf-data, "WH Jura", sans-serif));
+
+  border: 12px solid transparent !important;
+  border-radius: 3px !important;
+  border-image: var(--cs-panel-url) 76 fill / 12px stretch !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.90), 0 0 0 1px rgba(0, 0, 0, 0.95) !important;
+  background: var(--hb-bg-0) !important;
+  color: var(--hb-ink);
+  font-variant-numeric: tabular-nums;
+  overflow: visible;
+}
+#wh-homebrew-studio.wh-homebrew-studio.minimized {
+  border-width: 0 !important;
+  border-image: none !important;
+}
+#wh-homebrew-studio.wh-homebrew-studio > .window-header {
+  margin: -12px -12px 0 -12px !important;
+}
+#wh-homebrew-studio.wh-homebrew-studio.minimized > .window-header {
+  margin: 0 !important;
+}
+#wh-homebrew-studio.wh-homebrew-studio:not(.minimizing):not(.minimized):not(.maximizing) {
+  min-width: min(620px, calc(100dvw - 24px));
+  min-height: min(400px, calc(100dvh - 24px));
+}
+
+#wh-homebrew-studio .window-content {
+  position: relative;
+  min-height: 0;
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  background: var(--hb-bg-0);
+}
+#wh-homebrew-studio .window-content button {
+  height: auto !important;
+  line-height: 1.25 !important;
+  box-shadow: none;
+  margin: 0;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* ── Корневой каркас с фиксированными шапкой/вкладками и внутренним скроллом ── */
+.wh-homebrew-studio .whhb-shell {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+  background:
+    radial-gradient(85% 55% at 85% 0%, color-mix(in srgb, var(--hb-acc) 10%, transparent), transparent 65%),
+    linear-gradient(180deg, color-mix(in srgb, var(--hb-bg-0) 64%, transparent), color-mix(in srgb, var(--hb-bg-0) 90%, transparent)),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg.webp")) center / cover no-repeat;
+  font-family: var(--hb-f-ui);
+}
+
+/* ── Шапка ── */
+.wh-homebrew-studio .whhb-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--hb-bg-0) 92%, transparent);
+  border-bottom: 1px solid var(--hb-line);
+}
+.wh-homebrew-studio .whhb-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.wh-homebrew-studio .whhb-brand > i {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--hb-rim-hi) 58%, transparent);
+  background: var(--hb-well);
+  color: var(--hb-rim-hi);
+  font-size: 15px;
+}
+.wh-homebrew-studio .whhb-brand h2 {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  font-family: var(--hb-f-title);
+  font-size: calc(18px + var(--wfz2, 0px));
+  font-weight: 700;
+  color: var(--hb-ink-hi);
+  letter-spacing: 0.04em;
+}
+.wh-homebrew-studio .whhb-brand span {
+  display: block;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--hb-muted);
+}
+.wh-homebrew-studio .whhb-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Вкладки 6 категорий ── */
+.wh-homebrew-studio .whhb-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--hb-bg-1) 86%, #000);
+  border-bottom: 1px solid var(--hb-line);
+}
+#wh-homebrew-studio .whhb-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border: 1px solid var(--hb-line) !important;
+  border-radius: 3px;
+  background: var(--hb-well) !important;
+  color: var(--hb-ink) !important;
+  font-family: var(--hb-f-ui);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+#wh-homebrew-studio .whhb-tab:hover {
+  border-color: var(--hb-rim-hi) !important;
+  color: var(--hb-ink-hi) !important;
+}
+#wh-homebrew-studio .whhb-tab.is-active {
+  background: color-mix(in srgb, var(--hb-acc) 18%, var(--hb-bg-1)) !important;
+  border-color: var(--hb-acc) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 8px -3px var(--hb-glow);
+}
+#wh-homebrew-studio .whhb-tab i {
+  color: var(--hb-rim);
+}
+#wh-homebrew-studio .whhb-tab.is-active i {
+  color: var(--hb-acc-hi);
+}
+.wh-homebrew-studio .whhb-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid color-mix(in srgb, var(--hb-line) 75%, transparent);
+  font-family: var(--hb-f-num);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  color: var(--hb-rim-hi);
+}
+
+/* ── Двухколоночное тело ── */
+.wh-homebrew-studio .whhb-body {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.wh-homebrew-studio .whhb-list-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--hb-line);
+  background: color-mix(in srgb, var(--hb-bg-0) 86%, transparent);
+}
+.wh-homebrew-studio .whhb-list-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hb-line) 70%, transparent);
+}
+.wh-homebrew-studio .whhb-search-box {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.wh-homebrew-studio .whhb-search-box i {
+  position: absolute;
+  left: 9px;
+  color: var(--hb-muted);
+  font-size: 11.5px;
+  pointer-events: none;
+}
+.wh-homebrew-studio .whhb-search {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px 0 28px !important;
+  border: 1px solid var(--hb-line) !important;
+  border-radius: 3px;
+  background: var(--hb-well) !important;
+  color: var(--hb-ink-hi) !important;
+  font-family: var(--hb-f-ui);
+  font-size: calc(12.5px + var(--wfz, 0px));
+}
+.wh-homebrew-studio .whhb-search:focus,
+.wh-homebrew-studio .whhb-input:focus,
+.wh-homebrew-studio .whhb-textarea:focus {
+  outline: none;
+  border-color: var(--hb-acc) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hb-acc) 45%, transparent);
+}
+
+.wh-homebrew-studio .whhb-list-scroll,
+.wh-homebrew-studio .whhb-detail-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--hb-rim) 55%, transparent) rgba(0, 0, 0, 0.3);
+}
+.wh-homebrew-studio .whhb-list-scroll {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.wh-homebrew-studio .whhb-detail-pane {
+  padding: 16px 20px 22px;
+}
+
+/* ── Строка списка ── */
+.wh-homebrew-studio .whhb-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--hb-line) 65%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hb-bg-1) 82%, transparent);
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.wh-homebrew-studio .whhb-item:hover {
+  border-color: var(--hb-rim-hi);
+  background: color-mix(in srgb, var(--hb-bg-1) 96%, var(--hb-rim) 6%);
+}
+.wh-homebrew-studio .whhb-item.is-selected {
+  border-color: var(--hb-acc);
+  background: color-mix(in srgb, var(--hb-acc) 14%, var(--hb-bg-1));
+}
+.wh-homebrew-studio .whhb-item.is-disabled {
+  opacity: 0.6;
+}
+.wh-homebrew-studio .whhb-item-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wh-homebrew-studio .whhb-item-name {
+  color: var(--hb-ink-hi);
+  font-size: calc(13px + var(--wfz, 0px));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wh-homebrew-studio .whhb-item-sub {
+  color: var(--hb-muted);
+  font-size: calc(11px + var(--wfz, 0px));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wh-homebrew-studio .whhb-item-meta {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wh-homebrew-studio .whhb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.wh-homebrew-studio .whhb-dot.is-on {
+  background: var(--hb-acc);
+  box-shadow: 0 0 6px var(--hb-glow);
+}
+.wh-homebrew-studio .whhb-dot.is-off {
+  background: var(--hb-muted);
+  opacity: 0.55;
+}
+#wh-homebrew-studio .whhb-ico-btn {
+  padding: 2px 5px;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--hb-muted) !important;
+  cursor: pointer;
+}
+#wh-homebrew-studio .whhb-ico-btn:hover {
+  color: var(--hb-ink-hi) !important;
+}
+.wh-homebrew-studio .whhb-list-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--hb-muted);
+  font-size: calc(12.5px + var(--wfz, 0px));
+}
+
+/* ── Кнопки и бейджи ── */
+#wh-homebrew-studio .whhb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--hb-line) !important;
+  border-radius: 3px;
+  background: var(--hb-bg-1) !important;
+  color: var(--hb-ink) !important;
+  font-family: var(--hb-f-ui);
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+#wh-homebrew-studio .whhb-btn:hover:not(:disabled) {
+  border-color: var(--hb-rim-hi) !important;
+  color: var(--hb-ink-hi) !important;
+}
+#wh-homebrew-studio .whhb-btn.is-primary {
+  background: color-mix(in srgb, var(--hb-rim) 24%, var(--hb-bg-1)) !important;
+  border-color: var(--hb-rim-hi) !important;
+  color: var(--hb-ink-hi) !important;
+}
+#wh-homebrew-studio .whhb-btn.is-accent {
+  background: color-mix(in srgb, var(--hb-acc) 20%, var(--hb-bg-1)) !important;
+  border-color: var(--hb-acc) !important;
+  color: var(--hb-acc-hi) !important;
+}
+#wh-homebrew-studio .whhb-btn.is-danger {
+  border-color: color-mix(in srgb, var(--hb-danger) 55%, transparent) !important;
+  color: #ffb0aa !important;
+}
+#wh-homebrew-studio .whhb-btn.is-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--hb-danger) 24%, var(--hb-bg-1)) !important;
+}
+#wh-homebrew-studio .whhb-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.wh-homebrew-studio .whhb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 2px;
+  font-size: calc(11px + var(--wfz, 0px));
+  font-weight: 700;
+  border: 1px solid var(--hb-line);
+  background: var(--hb-well);
+  color: var(--hb-muted);
+}
+.wh-homebrew-studio .whhb-pill.is-on {
+  border-color: color-mix(in srgb, var(--hb-acc) 55%, transparent);
+  color: var(--hb-acc-hi);
+}
+.wh-homebrew-studio .whhb-pill.is-ro {
+  color: var(--hb-rim-hi);
+}
+
+/* ── Просмотр досье записи ── */
+.wh-homebrew-studio .whhb-empty-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  min-height: 260px;
+  padding: 28px;
+  border: 1px dashed var(--hb-line);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--hb-well) 65%, transparent);
+}
+.wh-homebrew-studio .whhb-empty-stage > i {
+  font-size: 28px;
+  color: var(--hb-rim);
+}
+.wh-homebrew-studio .whhb-empty-stage h3 {
+  margin: 0;
+  border: 0;
+  font-family: var(--hb-f-title);
+  font-size: 20px;
+  color: var(--hb-ink-hi);
+}
+.wh-homebrew-studio .whhb-empty-stage p {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--hb-muted);
+  font-family: var(--hb-f-body);
+}
+
+.wh-homebrew-studio .whhb-dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wh-homebrew-studio .whhb-dossier-head,
+.wh-homebrew-studio .whhb-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hb-line);
+}
+.wh-homebrew-studio .whhb-dossier-title h3,
+.wh-homebrew-studio .whhb-editor-head h3 {
+  margin: 4px 0 3px;
+  border: 0;
+  padding: 0;
+  font-family: var(--hb-f-title);
+  font-size: calc(21px + var(--wfz2, 0px));
+  color: var(--hb-ink-hi);
+}
+.wh-homebrew-studio .whhb-dossier-meta {
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--hb-muted);
+}
+.wh-homebrew-studio .whhb-head-actions,
+.wh-homebrew-studio .whhb-inst-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wh-homebrew-studio .whhb-inst-bar {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--hb-acc) 35%, var(--hb-line));
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hb-acc) 7%, var(--hb-well));
+}
+.wh-homebrew-studio .whhb-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wh-homebrew-studio .whhb-kv {
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--hb-line) 65%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hb-bg-1) 82%, transparent);
+}
+.wh-homebrew-studio .whhb-k {
+  display: block;
+  margin-bottom: 3px;
+  font-size: calc(11px + var(--wfz, 0px));
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--hb-rim-hi);
+}
+.wh-homebrew-studio .whhb-v {
+  font-family: var(--hb-f-body);
+  font-size: calc(13.5px + var(--wfz2, 0px));
+  line-height: 1.45;
+  color: var(--hb-ink);
+  word-break: break-word;
+}
+
+/* ── Форма редактора и панель импорта ── */
+.wh-homebrew-studio .whhb-editor,
+.wh-homebrew-studio .whhb-import {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wh-homebrew-studio .whhb-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.wh-homebrew-studio .whhb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.wh-homebrew-studio .whhb-field.is-wide {
+  grid-column: 1 / -1;
+}
+.wh-homebrew-studio .whhb-field-lbl {
+  font-size: calc(11.5px + var(--wfz, 0px));
+  font-weight: 700;
+  color: var(--hb-rim-hi);
+}
+.wh-homebrew-studio .whhb-req {
+  color: var(--hb-danger);
+  margin-left: 3px;
+}
+.wh-homebrew-studio .whhb-input,
+.wh-homebrew-studio .whhb-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--hb-line) !important;
+  border-radius: 3px;
+  background: var(--hb-well) !important;
+  color: var(--hb-ink-hi) !important;
+  font-family: var(--hb-f-body);
+  font-size: calc(13px + var(--wfz, 0px));
+  padding: 6px 9px;
+}
+.wh-homebrew-studio .whhb-input {
+  height: 32px;
+}
+.wh-homebrew-studio .whhb-textarea {
+  resize: vertical;
+  line-height: 1.4;
+}
+.wh-homebrew-studio .whhb-check-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.wh-homebrew-studio .whhb-import-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.wh-homebrew-studio .whhb-seg {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--hb-line);
+  border-radius: 3px;
+  background: var(--hb-well);
+}
+#wh-homebrew-studio .whhb-seg-btn {
+  padding: 5px 10px;
+  border: 1px solid transparent !important;
+  border-radius: 2px;
+  background: transparent !important;
+  color: var(--hb-muted) !important;
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 600;
+  cursor: pointer;
+}
+#wh-homebrew-studio .whhb-seg-btn.is-on {
+  background: color-mix(in srgb, var(--hb-acc) 20%, var(--hb-bg-1)) !important;
+  border-color: var(--hb-acc) !important;
+  color: var(--hb-ink-hi) !important;
+}
+.wh-homebrew-studio .whhb-json-box {
+  font-family: monospace;
+  font-size: 12px;
+}
+.wh-homebrew-studio .whhb-import-hint {
+  padding: 8px 10px;
+  border: 1px dashed var(--hb-line);
+  border-radius: 3px;
+  color: var(--hb-muted);
+  font-size: 12.5px;
+}
+.wh-homebrew-studio .whhb-import-ok {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--hb-acc) 55%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hb-acc) 10%, var(--hb-well));
+  color: var(--hb-acc-hi);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wh-homebrew-studio .whhb-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wh-homebrew-studio .whhb-import-err {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--hb-danger) 60%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hb-danger) 12%, var(--hb-well));
+  color: #ffb8b2;
+}
+.wh-homebrew-studio .whhb-import-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 780px) {
+  .wh-homebrew-studio .whhb-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 220px minmax(0, 1fr);
+  }
+  .wh-homebrew-studio .whhb-list-pane {
+    border-right: 0;
+    border-bottom: 1px solid var(--hb-line);
+  }
+  .wh-homebrew-studio .whhb-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

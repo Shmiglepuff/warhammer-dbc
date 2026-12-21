@@ -4,8 +4,11 @@
 
 import {
   BODY_TYPES, SYSTEM_FEATURES, INHABITANTS, RESOURCE_TYPES, RESOURCE_ICONS,
-  STAR_CLASSES, SINGULARITY_STARS, EXOTIC_STARS
+  STAR_CLASSES, STAR_CONFIGS, SINGULARITY_STARS, EXOTIC_STARS
 } from "../../constants/star-system.mjs";
+import {
+  BINARY_INTERACTION_MODES, WRECK_FACTION_ORDER, resolveWreckGlbUrl, normalizeGraveyardConfig
+} from "../../constants/star-system-extended.mjs";
 import {
   STAR_SIZE_MIN, STAR_SIZE_MAX, resolveStarAppearance
 } from "../../constants/star-appearance.mjs";
@@ -78,9 +81,14 @@ function labelPoseEditorHTML({ curveField = "labelCurve", angleField = "labelAng
   </div>`;
 }
 
-/** Иконка звезды для строк и шапок (реальный вращающийся спектральный RGBA WebP). */
+/** Иконка звезды для строк и шапок (реальный вращающийся спектральный RGBA WebP или пустотный маркер). */
 export const starIco = (cls, big = false, starOpts = null) => {
   const sc = cls || "yellowDwarf";
+  if (sc === "starless") {
+    const rift = !!starOpts?.hasWarpRift;
+    const col = rift ? "#e84a94" : "#6a88b4";
+    return `<span class="ix-star ix-star-void ${rift ? "is-rift" : ""} ${big ? "big" : ""}" style="--c:${col}"><i class="fa-solid ${rift ? "fa-hurricane" : "fa-circle-half-stroke"}"></i></span>`;
+  }
   const col = starOpts?.starColor || STAR_COLOR[sc] || "#e9c46a";
   const rawFlt = (starOpts && "starFilter" in starOpts) ? starOpts.starFilter : STAR_FILTER[sc];
   const flt = rawFlt && rawFlt !== "none" ? ` style="filter:${rawFlt}"` : "";
@@ -113,20 +121,28 @@ export function renderInspector(ctx) {
     if (b) {
       const maskedBody = !game.user.isGM && !b.system?.scouted && !!b.system?.signal;
       const bt = b.system?.bodyType || "planet";
-      const hasSphereHero = !maskedBody && ["planet", "moon", "gasGiant", "star"].includes(bt);
+      const hasSphereHero = !maskedBody && ["planet", "planetoid", "moon", "gasGiant", "star", "warpRift"].includes(bt);
       const bodyModelId = (!maskedBody && !hasSphereHero) ? resolveBodySectorModelId(b) : null;
       let heroGlbUrl = bodyModelId ? sectorModelUrl(bodyModelId) : "";
-      const heroGlbLodUrl = bodyModelId ? sectorModelUrl(bodyModelId, { lod: true }) : "";
+      let heroGlbLodUrl = bodyModelId ? sectorModelUrl(bodyModelId, { lod: true }) : "";
       const heroPreviewUrl = bodyModelId ? sectorModelPreviewUrl(bodyModelId) : "";
-      if (!maskedBody && !heroGlbUrl && !hasSphereHero && ["station", "derelict", "warpGate", "anomaly", "asteroidCluster"].includes(bt)) {
-        const divSpec = resolveDiverseBodySpec(b, 0, 1);
-        heroGlbUrl = resolveGlbModelUrl(divSpec.kind, divSpec.variantIdx) || "";
+      if (!maskedBody && !heroGlbUrl && !hasSphereHero) {
+        if (bt === "shipGraveyard") {
+          const gCfg = normalizeGraveyardConfig(b.system?.graveyard, 1001);
+          const topFac = WRECK_FACTION_ORDER.slice().sort((a, c) => (gCfg.pcts[c] || 0) - (gCfg.pcts[a] || 0))[0] || "imperial";
+          heroGlbUrl = resolveWreckGlbUrl(topFac);
+        } else if (["station", "derelict", "warpGate", "anomaly", "asteroidCluster"].includes(bt)) {
+          const divSpec = resolveDiverseBodySpec(b, 0, 1);
+          heroGlbUrl = resolveGlbModelUrl(divSpec.kind, divSpec.variantIdx) || "";
+        }
       }
       const heroInnerHtml = (hasSphereHero || heroGlbUrl)
         ? renderPlanetHero3D({
           id: b.id, name: b.name, bodyType: bt, starClass: b.system.starClass,
           starColorPreset: b.system.starColorPreset, starCustomColor: b.system.starCustomColor, starSize: b.system.starSize,
           worldClass: b.system.worldClass, worldEnv: b.system.worldEnv, climate: b.system.climate,
+          bodySize: b.system.bodySize, riftTier: b.system.riftTier,
+          shattered: Boolean(b.system.shattered || b.system.worldClass === "shattered"),
           atmosphereType: b.system.atmosphereType, habitability: b.system.habitability,
           description: b.system.description, orbitalFeatures: b.system.orbitalFeatures
         }, { asStar: bt === "star", previewSize: bt === "star", glbUrl: heroGlbUrl, glbLodUrl: heroGlbLodUrl, previewUrl: heroPreviewUrl })
@@ -354,7 +370,7 @@ function inspSystem(s, ctx) {
   const heroBody = worlds[0];
   const heroIsStar = !heroBody && (SINGULARITY_STARS.has(s.starClass) || EXOTIC_STARS.has(s.starClass));
   const heroSrc = heroBody
-    ? { id: heroBody.id, name: heroBody.name, bodyType: heroBody.system.bodyType, worldClass: heroBody.system.worldClass, worldEnv: heroBody.system.worldEnv, climate: heroBody.system.climate, atmosphereType: heroBody.system.atmosphereType, habitability: heroBody.system.habitability, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, description: heroBody.system.description, orbitalFeatures: heroBody.system.orbitalFeatures }
+    ? { id: heroBody.id, name: heroBody.name, bodyType: heroBody.system.bodyType, worldClass: heroBody.system.worldClass, worldEnv: heroBody.system.worldEnv, climate: heroBody.system.climate, shattered: Boolean(heroBody.system.shattered || heroBody.system.worldClass === "shattered"), atmosphereType: heroBody.system.atmosphereType, habitability: heroBody.system.habitability, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, description: heroBody.system.description, orbitalFeatures: heroBody.system.orbitalFeatures }
     : { id: s.id, name: s.name, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, bodyType: heroIsStar ? "star" : "" };
   const sysModelId = resolveSectorModelId(s, A) || (heroBody ? resolveBodySectorModelId(heroBody) : null);
   const heroHtml = renderPlanetHero3D(heroSrc, {
@@ -460,6 +476,7 @@ function inspSystem(s, ctx) {
         </div>
       </label>
     </div>
+    ${s.nStars >= 2 ? `<label class="sx-fld"><span>Взаимодействие тесной пары</span><select data-sys-f="binaryInteraction">${Object.entries(BINARY_INTERACTION_MODES).map(([k, v]) => `<option value="${esc(k)}" ${k === (s.binaryInteraction || "none") ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : ""}
     <div class="sx-btns" style="margin-bottom:4px">
       <button type="button" data-act="sys-star-gen" data-tooltip="Открыть 3D-генератор звезды / сингулярности"><i class="fa-solid fa-sun"></i>3D Генератор звезды</button>
     </div>
@@ -488,8 +505,16 @@ function inspSystem(s, ctx) {
     hero: heroHtml,
     crumbs: [crumbSector(ctx), s.region ? { label: s.region, data: sub ? { pick: "subsector", id: sub.id } : null } : null],
     icon: starIco(s.starClass, true, s), title: `${s.key || s.capital ? "✠ " : ""}${s.name}`,
-    sub: `${STAR_CLASSES[s.starClass] || ""}${s.starSize ? ` · Размер ${s.starSize}/10` : ""}${s.starConfig ? ` · ${s.starConfig}` : ""}`,
-    badges: [eraSt.lost ? ixBadge("Потерянный мир", "bad", "fa-skull") : "",
+    sub: (() => {
+      const cfgLbl = STAR_CONFIGS[s.starConfig] || s.starConfig || "";
+      if (s.starless) {
+        const baseLbl = s.hasWarpRift ? "Варп-разлом в пустоте" : "Бесзвёздная система";
+        return (cfgLbl && cfgLbl !== baseLbl && cfgLbl !== "Бесзвёздная (пустота / разлом)") ? `${baseLbl} · ${cfgLbl}` : baseLbl;
+      }
+      return `${STAR_CLASSES[s.starClass] || ""}${s.starSize ? ` · Размер ${s.starSize}/10` : ""}${cfgLbl ? ` · ${cfgLbl}` : ""}`;
+    })(),
+    badges: [s.starless ? ixBadge("Бесзвёздная", "dim", "fa-circle-half-stroke") : "",
+      eraSt.lost ? ixBadge("Потерянный мир", "bad", "fa-skull") : "",
       eraSt.besieged ? ixBadge("В осаде", "gold", "fa-fire") : "",
       s.capital ? ixBadge("Столица протектората", "gold", "fa-crown") : s.prot ? ixBadge("Протекторат", "gold", "fa-crown") : "",
       wwGate ? ixBadge("Врата Паутины", "gold", "fa-dharmachakra") : "",

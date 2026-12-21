@@ -1,0 +1,120 @@
+{{!-- Конструктор Столкновений ГМа (Баланс угрозы, Бестиарий + Мир, Орды, Высадка на сцену) --}}
+<section class="gmc-hub gmc-eb">
+  <div class="gmc-pane gmc-eb-pane">
+    <div class="gmc-card-box gmc-eb-meter">
+      <div class="gmc-row-flex">
+        <span class="gmc-cap"><i class="fa-solid fa-swords"></i> Баланс столкновения ({{balance.enemyCount}})</span>
+        <span class="gmc-pill is-{{balance.tone}}">{{balance.label}} · ×{{ratioText}}</span>
+      </div>
+      <div class="gmc-eb-bar" role="progressbar" aria-valuenow="{{balance.barPct}}" aria-valuemin="0" aria-valuemax="100">
+        <span class="gmc-eb-fill is-{{balance.tone}}" style="width:{{balance.barPct}}%"></span>
+      </div>
+      <div class="gmc-row-flex gmc-eb-stats">
+        <small class="gmc-muted">{{partySummary}}</small>
+        <small class="gmc-eb-scores">Отряд <b>{{balance.partyScore}}</b> vs Враги <b>{{balance.enemyScore}}</b></small>
+      </div>
+      <div class="gmc-eb-tip">{{balance.tip}}</div>
+    </div>
+
+    <div class="gmc-card-box">
+      <div class="gmc-row-flex">
+        <input type="text" name="ebPresetName" value="{{presetName}}" style="flex:1" placeholder="Название столкновения / засады…">
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="savePreset" data-tooltip="Сохранить пресет в мир (gmcEncounterPresets)">
+          <i class="fa-solid fa-floppy-disk"></i> Сохранить
+        </button>
+        <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="deployScene" {{#if busy}}disabled{{/if}}>
+          <i class="fa-solid fa-chess-pawn"></i> Высадить на сцену
+        </button>
+      </div>
+      <div class="gmc-row-flex gmc-eb-opts">
+        <label class="gmc-eb-chk">
+          <input type="checkbox" name="ebCombat" {{#if addToCombat}}checked{{/if}}>
+          <span>Добавить высаженных в бой и бросить инициативу НПС</span>
+        </label>
+        {{#if entries.length}}
+        <button type="button" class="gmc-link" data-action="clearEntries">Очистить состав</button>
+        {{/if}}
+      </div>
+
+      <div class="gmc-eb-roster">
+        {{#each entries}}
+        <div class="gmc-list-row">
+          <img src="{{img}}" alt="" width="26" height="26" class="gmc-eb-ava" loading="lazy" decoding="async">
+          <span class="gmc-eb-name">
+            <b>{{name}}</b>
+            <small class="gmc-muted">
+              {{#if isHorde}}Орда · Магн. {{magnitude}}{{else}}Т{{tier}} · Раны {{wounds}} · AP {{ap}}{{/if}}
+            </small>
+          </span>
+          <button type="button" class="gmc-btn gmc-btn-sm {{#if isHorde}}is-on{{/if}}" data-action="toggleHorde" data-idx="{{idx}}" data-tooltip="Переключить режим: одиночный НПС / Орда">
+            <i class="fa-solid fa-people-group"></i> {{#if isHorde}}Орда{{else}}НПС{{/if}}
+          </button>
+          {{#if isHorde}}
+          <span class="gmc-eb-ctrl" data-tooltip="Магнитуда Орды">
+            <button type="button" class="gmc-ico-btn" data-action="magDelta" data-idx="{{idx}}" data-delta="-10">−</button>
+            <b class="gmc-eb-num">{{magnitude}}</b>
+            <button type="button" class="gmc-ico-btn" data-action="magDelta" data-idx="{{idx}}" data-delta="10">+</button>
+          </span>
+          {{/if}}
+          <span class="gmc-eb-ctrl" data-tooltip="Количество">
+            <button type="button" class="gmc-ico-btn" data-action="countDelta" data-idx="{{idx}}" data-delta="-1">−</button>
+            <b class="gmc-eb-num">×{{count}}</b>
+            <button type="button" class="gmc-ico-btn" data-action="countDelta" data-idx="{{idx}}" data-delta="1">+</button>
+          </span>
+          <button type="button" class="gmc-ico-btn" data-action="removeEntry" data-idx="{{idx}}" title="Убрать"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        {{else}}
+        <p class="gmc-muted">Выберите врагов из каталога Бестиария или актёров мира ниже.</p>
+        {{/each}}
+      </div>
+    </div>
+
+    {{#if presets.length}}
+    <details class="gmc-card-box gmc-ref-acc">
+      <summary class="gmc-acc-sum"><span>Сохранённые засады ({{presets.length}})</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+      <div class="gmc-eb-presets">
+        {{#each presets}}
+        <div class="gmc-list-row">
+          <span><b>{{name}}</b> <small class="gmc-muted">({{total}} ед.)</small></span>
+          <div class="gmc-row-flex" style="gap:4px">
+            <button type="button" class="gmc-btn gmc-btn-sm" data-action="loadPreset" data-id="{{id}}"><i class="fa-solid fa-folder-open"></i> Загрузить</button>
+            <button type="button" class="gmc-ico-btn" data-action="deletePreset" data-id="{{id}}" title="Удалить"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    </details>
+    {{/if}}
+
+    <div class="gmc-card-box gmc-eb-catbox">
+      <div class="gmc-row-flex">
+        <input type="search" name="ebFind" value="{{query}}" style="flex:1" placeholder="Поиск по Бестиарию и актёрам мира…">
+        <div class="gmc-eb-src">
+          <button type="button" class="gmc-btn gmc-btn-sm {{#if isSrcAll}}is-on{{/if}}" data-action="setSource" data-src="all">Все</button>
+          <button type="button" class="gmc-btn gmc-btn-sm {{#if isSrcLibrary}}is-on{{/if}}" data-action="setSource" data-src="library">Бестиарий</button>
+          <button type="button" class="gmc-btn gmc-btn-sm {{#if isSrcWorld}}is-on{{/if}}" data-action="setSource" data-src="world">Мир</button>
+          <button type="button" class="gmc-btn gmc-btn-sm {{#if isSrcHorde}}is-on{{/if}}" data-action="setSource" data-src="horde">Орды</button>
+        </div>
+      </div>
+      <div class="gmc-eb-catalog gmc-scroll">
+        {{#each catalog}}
+        <div class="gmc-list-row">
+          <img src="{{img}}" alt="" width="24" height="24" class="gmc-eb-ava" loading="lazy" decoding="async">
+          <span class="gmc-eb-name">
+            <b>{{name}}</b>
+            <small class="gmc-muted">{{faction}} · Т{{tier}} · Р:{{wounds}} · AP:{{ap}}</small>
+          </span>
+          <button type="button" class="gmc-btn gmc-btn-sm" data-action="addEnemy" data-key="{{key}}" data-tooltip="Добавить бойца">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          <button type="button" class="gmc-btn gmc-btn-sm" data-action="addHorde" data-key="{{key}}" data-tooltip="Добавить как Орду (Магнитуда 30)">
+            <i class="fa-solid fa-people-group"></i> Орда
+          </button>
+        </div>
+        {{else}}
+        <p class="gmc-muted">Совпадений не найдено.</p>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+</section>

@@ -9,6 +9,7 @@ import {
 import { esc, ixSec, ixKpis, ixNote } from "../sector-ix.mjs";
 import { computeStealthSummary, resolveRetinueMemberDisplay } from "./state.mjs";
 import { renderRetinuePanel } from "./radial-retinue.mjs";
+import { renderEvidenceBoard } from "./evidence-board.mjs";
 import {
   renderModeSwitcher, renderModeGmSection, renderSystemPill,
   renderEnemiesTab, renderCampaignFleetTab, renderSectorQuickSystems
@@ -36,10 +37,11 @@ function renderStealthGauge({ label, icon, value, band, scope, memberId = "", is
   </div>`;
 }
 
-function renderCaseCard(c, membersById, isGM, { isMainCard = false, showSeal = false } = {}) {
+function renderCaseCard(c, membersById, isGM, { isMainCard = false, showSeal = false, showEvidence = false } = {}) {
   const st = CASE_STATUSES[c.status] || CASE_STATUSES.active;
   const pr = CASE_PRIORITIES[c.priority] || CASE_PRIORITIES.normal;
   const lead = c.leadAgentId ? membersById.get(c.leadAgentId) : null;
+  const evCount = Array.isArray(c.evidence) ? c.evidence.length : 0;
   return `<article class="cm-case-card ${isMainCard ? "is-main" : ""}" style="--cc:${st.color}">
     <header class="cm-case-h">
       ${isMainCard && showSeal ? `<img class="cm-case-seal" src="${PURITY_SEAL_IMG}" alt="" aria-hidden="true"/>` : ""}
@@ -48,6 +50,7 @@ function renderCaseCard(c, membersById, isGM, { isMainCard = false, showSeal = f
         <div class="cm-case-badges">
           <span class="cm-pill" style="--pc:${st.color}"><i class="fa-solid ${st.icon}"></i>${esc(st.label)}</span>
           <span class="cm-pill" style="--pc:${pr.color}">${esc(pr.label)}</span>
+          ${evCount ? `<span class="cm-pill is-muted"><i class="fa-solid fa-thumbtack"></i>${evCount} ул.</span>` : ""}
           ${renderSystemPill(c.systemId, c.planetName)}
           ${lead ? `<span class="cm-pill is-muted"><i class="fa-solid fa-user"></i>${esc(lead.name)}</span>` : ""}
         </div>
@@ -62,6 +65,7 @@ function renderCaseCard(c, membersById, isGM, { isMainCard = false, showSeal = f
     </header>
     ${c.summary ? `<p class="cm-camp-sum">${esc(c.summary)}</p>` : ""}
     ${c.clues ? `<div class="cm-ec-kv is-good"><span><i class="fa-solid fa-fingerprint"></i> Ключевые зацепки:</span> ${esc(c.clues)}</div>` : ""}
+    ${showEvidence ? renderEvidenceBoard(c, { isGM }) : ""}
     ${isGM && c.gmNote ? `<div class="px-dip-gmnote"><i class="fa-solid fa-eye-slash"></i> ${esc(c.gmNote)}</div>` : ""}
   </article>`;
 }
@@ -157,7 +161,10 @@ export function renderInquisitionView({ D, snap, isGM }) {
         <i class="fa-solid fa-triangle-exclamation"></i>
         <span>Слабое звено: <b>${esc(stSum.weakestAgent.member.name)}</b> (${stSum.weakestAgent.value}% · ${esc(stSum.weakestAgent.band.label)})</span>
       </div>` : ""}
-      ${isGM ? `<div class="sx-btns"><button type="button" data-pact="cm-stealth-incident"><i class="fa-solid fa-file-circle-exclamation"></i>Записать инцидент</button></div>` : ""}
+      ${isGM ? `<div class="sx-btns">
+        <button type="button" data-pact="cm-stealth-incident"><i class="fa-solid fa-file-circle-exclamation"></i>Записать инцидент</button>
+        <button type="button" data-pact="cm-stealth-combat" data-tooltip="Рассчитать падение скрытности от громкого боя с тревогой в чат"><i class="fa-solid fa-explosion"></i>Засвет в бою</button>
+      </div>` : ""}
     `)}
 
     ${ixKpis([
@@ -174,7 +181,7 @@ export function renderInquisitionView({ D, snap, isGM }) {
   const caseStageHtml = `
     <div class="cm-case-board">
       ${mainCase
-        ? ixSec("Текущее основное дело", renderCaseCard(mainCase, membersById, isGM, { isMainCard: true, showSeal: cm.mode === "inquisition" }))
+        ? ixSec("Текущее основное дело", renderCaseCard(mainCase, membersById, isGM, { isMainCard: true, showSeal: cm.mode === "inquisition", showEvidence: true }))
         : ixNote("Основное дело ещё не заведено. Создайте дело или загрузите шаблон фракции.", "call")}
       ${ixSec(def.terms.notesTitle || "Заметки и улики по делу", `
         ${renderNotesBoard(inq.notes, inq.cases, D, isGM)}
@@ -233,7 +240,7 @@ export function renderInquisitionView({ D, snap, isGM }) {
     ${ixSec("Журнал засветов и прикрытия", stealthLogHtml, String(inq.stealthLog.length))}`;
 
   const tabCases = `
-    ${mainCase ? ixSec("Основное дело", renderCaseCard(mainCase, membersById, isGM, { isMainCard: true, showSeal: cm.mode === "inquisition" })) : ""}
+    ${mainCase ? ixSec("Основное дело", renderCaseCard(mainCase, membersById, isGM, { isMainCard: true, showSeal: cm.mode === "inquisition", showEvidence: true })) : ""}
     ${ixSec("Параллельные дела и нити", `
       ${parallelCases.length
         ? parallelCases.map(c => renderCaseCard(c, membersById, isGM)).join("")

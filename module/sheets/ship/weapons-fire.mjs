@@ -308,6 +308,7 @@ export const ShipWeaponsFireMixin = {
       // Критическое попадание (только если хотя бы одно попадание прошло сквозь щиты)
       let critSection = "";
       let critRollVal = 0;
+      const critTgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
       const critHappens = hitsAfter > 0 && (wt !== "nova" && wt !== "torpedo" && critN && deg >= critN);
       if (critHappens || critByNova > 0) {
         const cr = await (new Roll("1d5")).evaluate();
@@ -315,7 +316,7 @@ export const ShipWeaponsFireMixin = {
         critRollVal = cr.total;
         const ce = getShipCrit(critRollVal);
         const extra = critByNova > 1 ? ` (×${critByNova} крит. — для нова/торпед бросьте отдельно)` : "";
-        critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 = <b>${critRollVal}</b> — ${esc(ce?.name || "")}${extra}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div></div>`;
+        critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 = <b>${critRollVal}</b> — ${esc(ce?.name || "")}${extra}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div><button class="wh-ship-crit-apply-btn" type="button" data-crit-roll="${critRollVal}"${critTgtAttr}>⚡ Применить крит к узлу → ${esc(o.tgt?.name || "отмеченной цели")}</button></div>`;
       }
       // Крит без урона Прочности всё равно наносит 1 очко Прочности.
       if ((critHappens || critByNova > 0) && totalHI === 0) totalHI = 1;
@@ -462,15 +463,15 @@ export const ShipWeaponsFireMixin = {
     const passed = hits.slice(shieldsUsed);
     const sumDmg = passed.reduce((a, b) => a + b, 0);
     let totalHI = Math.max(0, sumDmg - o.armour);
+    const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
     let critSection = "";
     const doCrit = critEligible && passed.length > 0;
     if (doCrit) {
       const cr = await new Roll("1d5").evaluate(); allRolls.push(cr);
       const ce = getShipCrit(cr.total);
       if (totalHI === 0) totalHI = 1;
-      critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 = <b>${cr.total}</b> — ${esc(ce?.name || "")}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div></div>`;
+      critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 = <b>${cr.total}</b> — ${esc(ce?.name || "")}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div><button class="wh-ship-crit-apply-btn" type="button" data-crit-roll="${cr.total}"${tgtAttr}>⚡ Применить крит к узлу → ${esc(o.tgt?.name || "отмеченной цели")}</button></div>`;
     }
-    const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
     const overloaded = o.shields > 0 && hits.length >= o.shields;
     const vsNote = overloaded ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--wh-warn, #f2b84b);">Щиты перегружены (${hits.length} ≥ ${o.shields}) — схлопнулись.${o.tgt ? ` <button class="wh-ship-vs-btn" type="button"${tgtAttr}>Отметить щиты цели схлопнутыми</button>` : ""}</div>` : "";
     await ChatMessage.create(applyChatMode({

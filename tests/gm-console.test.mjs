@@ -26,6 +26,9 @@ import { buildClockSvg } from "../module/apps/gm-console/clocks-timers.mjs";
 import { parseEnricherTag } from "../module/apps/gm-console/enrichers.mjs";
 import { computeAlarmStage } from "../module/apps/gm-console/chase-stealth-40k.mjs";
 import { evaluateEncounterThreat } from "../module/apps/gm-console/encounter-director.mjs";
+import {
+  evaluateEncounterBalance, buildEncounterSpawnCoords, EncounterBuilderApp
+} from "../module/apps/gm-console/encounter-builder.mjs";
 import { generateMissionBlueprint } from "../module/apps/gm-console/gm-generators-40k.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -331,4 +334,60 @@ test("Repository invariants: socket:true, HBS < 300 LOC, zero backdrop-filter, p
 
   const palSrc = fs.readFileSync(path.join(ROOT, "module", "apps", "gm-console", "command-palette.mjs"), "utf8");
   assert.doesNotMatch(palSrc, /7 мини-игр|13 inline-тегов/, "Command Palette copy must reflect 18 hacking minigames and 14 inline tags");
+});
+
+test("GM Encounter Builder: evaluateEncounterBalance, buildEncounterSpawnCoords, and GM Screen wiring", () => {
+  const party = [
+    { system: { wounds: { max: 14 }, characteristics: { ws: { total: 40 }, bs: { total: 35 } }, armor: { body: 4 } } },
+    { system: { wounds: { max: 15 }, characteristics: { ws: { total: 35 }, bs: { total: 45 } }, armor: { body: 4 } } },
+    { system: { wounds: { max: 12 }, characteristics: { ws: { total: 30 }, bs: { total: 38 } }, armor: { body: 3 } } },
+    { system: { wounds: { max: 16 }, characteristics: { ws: { total: 48 }, bs: { total: 32 } }, armor: { body: 5 } } }
+  ];
+
+  const easy = evaluateEncounterBalance(party, [
+    { count: 2, wounds: 10, ws: 30, bs: 30, ap: 2, tier: 1 }
+  ]);
+  assert.equal(easy.label, "Лёгкая стычка");
+  assert.equal(easy.enemyCount, 2);
+  assert.ok(easy.partyScore > 0 && easy.enemyScore > 0 && easy.ratio < 0.65 && easy.tip);
+
+  const even = evaluateEncounterBalance(party, [
+    { count: 6, wounds: 10, ws: 30, bs: 30, ap: 2, tier: 1 },
+    { count: 1, wounds: 14, ws: 35, bs: 35, ap: 3, tier: 2 }
+  ]);
+  assert.equal(even.label, "Равный бой");
+
+  const ambush = evaluateEncounterBalance(party, [
+    { count: 1, isHorde: true, magnitude: 45, ws: 32, bs: 30, ap: 4 },
+    { count: 2, wounds: 18, ws: 44, bs: 40, ap: 5, tier: 3 }
+  ]);
+  assert.equal(ambush.label, "Опасная засада");
+  assert.equal(ambush.tone, "warn");
+
+  const deadly = evaluateEncounterBalance(party, [
+    { count: 4, wounds: 25, ws: 48, bs: 47, ap: 8, tier: 4 }
+  ]);
+  assert.equal(deadly.label, "Смертельная угроза");
+  assert.equal(deadly.tone, "danger");
+
+  const exterminatus = evaluateEncounterBalance(party, [
+    { count: 8, wounds: 30, ws: 55, bs: 50, ap: 10, tier: 5 }
+  ]);
+  assert.equal(exterminatus.label, "Экстерминатус");
+  assert.equal(exterminatus.tone, "critical");
+
+  // Non-stacking formation grid coordinates
+  const coords = buildEncounterSpawnCoords(1000, 1000, 100, 7);
+  assert.equal(coords.length, 7);
+  const uniq = new Set(coords.map(p => `${p.x},${p.y}`));
+  assert.equal(uniq.size, 7, "Every spawned token must occupy a distinct tile");
+  assert.deepEqual(buildEncounterSpawnCoords(500, 500, 100, 0), []);
+
+  // EncounterBuilderApp class & GM Screen pill invariants
+  assert.ok(!EncounterBuilderApp.DEFAULT_OPTIONS.classes.includes("wh-cog"));
+  assert.ok(!EncounterBuilderApp.DEFAULT_OPTIONS.classes.includes("wh-holo"));
+  const headHbs = fs.readFileSync(path.join(ROOT, "templates", "apps", "gm-console", "screen-head.hbs"), "utf8");
+  assert.match(headHbs, /data-action="launch"\s+data-app="encounterBuilder"/);
+  const actionsJs = fs.readFileSync(path.join(ROOT, "module", "apps", "gm-console", "gm-screen-actions.mjs"), "utf8");
+  assert.match(actionsJs, /case\s+"encounterBuilder":/);
 });

@@ -17,6 +17,12 @@ import {
   syncLockSyncChrome
 } from "./cog-chrome.mjs";
 import { activateLegacyTabs, activateLegacyTab } from "./legacy-tabs.mjs";
+import {
+  isSafeSurgicalChange,
+  applySurgicalDomPatch,
+  captureSheetUiState,
+  restoreSheetUiState
+} from "./surgical-patch.mjs";
 
 export { wrapLegacyDom, randomLitany, decorateCogFrame, themedCant, binaryCant };
 
@@ -86,6 +92,15 @@ export function LegacySheetMixin(Base) {
             ? `«${doc.name}»: защита от авто-синхронизации снята.`
             : `«${doc.name}»: защищено от синхронизации с библиотеками.`);
           this._syncLockSyncChrome?.();
+        },
+        openQuickReference: async function () {
+          const m = await import("../../apps/quick-reference.mjs");
+          await m.openQuickReference?.();
+        },
+        exportPdfSheet: async function () {
+          if (this.document?.documentName !== "Actor" || this.document?.type !== "character") return;
+          const m = await import("../../apps/character-pdf-export.mjs");
+          await m.exportCharacterPdf?.(this.document);
         }
       }
     };
@@ -93,6 +108,18 @@ export function LegacySheetMixin(Base) {
     _getHeaderControls() {
       const controls = super._getHeaderControls ? [...super._getHeaderControls()] : [];
       const doc = this.document;
+      if (doc?.documentName === "Actor" && doc?.type === "character") {
+        controls.push({
+          icon: "fa-solid fa-file-pdf",
+          label: "Печать / PDF-чарник",
+          action: "exportPdfSheet"
+        });
+      }
+      controls.push({
+        icon: "fa-solid fa-book-open",
+        label: "Шпаргалка правил 40k",
+        action: "openQuickReference"
+      });
       if (doc?.documentName === "Actor" && this.isEditable) {
         controls.push({
           icon: "fa-solid fa-rotate",
@@ -169,13 +196,30 @@ export function LegacySheetMixin(Base) {
       return resolved;
     }
 
-    /** Склейка частых перерисовок от пачек обновлений документа (окно 40 мс). */
+    /** Попытка хирургического обновления DOM при точечных скалярных правках без полного перерендера. */
+    _trySurgicalPatch(changes) {
+      if (!this.rendered || !this.element || !changes) return false;
+      if (!isSafeSurgicalChange(this.document, changes)) return false;
+      const part = this.element.querySelector('[data-application-part="sheet"]') ?? this.element;
+      return applySurgicalDomPatch(part, this.document, changes);
+    }
+
+    /** Склейка частых перерисовок от пачек обновлений документа (окно 40 мс) + сохранение фокуса и скролла. */
     render(options = {}, _options = {}) {
       const normOpts = typeof options === "boolean"
         ? { ...(_options && typeof _options === "object" ? _options : {}), force: options }
         : (options && typeof options === "object" ? options : {});
       const normExtra = _options && typeof _options === "object" ? _options : {};
+      // Хирургический fast-path при обновлении скалярных виталов из Foundry (без перерисовки всего листа)
+      if (this.rendered && !normOpts.force && normOpts.renderContext && normOpts.renderData && !this._whBatch) {
+        if (this._trySurgicalPatch(normOpts.renderData)) {
+          return Promise.resolve(this);
+        }
+      }
       if (!this.rendered || normOpts.force) {
+        if (this.rendered && this.element) {
+          this._whUiState = captureSheetUiState(this.element);
+        }
         if (this._whBatch) {
           clearTimeout(this._whBatch.t);
           const b = this._whBatch;
@@ -196,6 +240,7 @@ export function LegacySheetMixin(Base) {
           if (this._whBatch !== b) return;
           this._whBatch = null;
           if (!this.rendered) { b.done.forEach(f => f(this)); return; }
+          if (this.element) this._whUiState = captureSheetUiState(this.element);
           super.render(b.opts, b.extra).then(r => b.done.forEach(f => f(r)), () => b.done.forEach(f => f(this)));
         }, 40);
       });
@@ -432,6 +477,13 @@ export function LegacySheetMixin(Base) {
       const wrapped = wrapLegacyDom(part);
       this.activateListeners(wrapped);
       if (!this.isEditable) this._unlockSafeViewControls(part);
+      if (this._whUiState) {
+        const snap = this._whUiState;
+        this._whUiState = null;
+        restoreSheetUiState(this.element, snap);
+        const raf = globalThis.requestAnimationFrame;
+        if (typeof raf === "function") raf(() => { if (this.rendered && this.element) restoreSheetUiState(this.element, snap); });
+      }
     }
 
     _activateLegacyTabs(root) {

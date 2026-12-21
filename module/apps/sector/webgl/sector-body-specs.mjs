@@ -8,8 +8,9 @@ import { resolvePlanet3DSpec } from "../planet-3d.mjs";
 import { resolveBodySectorModelId } from "../sector-models.mjs";
 import { masked } from "../system-look.mjs";
 import { resolveStarAppearance } from "../../../constants/star-appearance.mjs";
+import { STAR_CONFIGS } from "../../../constants/star-system.mjs";
 
-const ORBITER_TYPES = new Set(["planet", "gasGiant", "station", "derelict", "warpGate"]);
+const ORBITER_TYPES = new Set(["planet", "planetoid", "gasGiant", "station", "derelict", "warpGate"]);
 const MAIN_WORLD_CLASSES = new Set(["hive", "forge", "shrine", "cardinal", "fortress", "agri", "ocean", "plague", "penal", "tomb"]);
 const ZONE_ORDER_RANK = { innerCauldron: 0, primaryBiosphere: 1, outerReaches: 2 };
 
@@ -73,7 +74,11 @@ export function collectSectorSystemOrbiters(s, { isGM = false } = {}) {
       starSize: st.system?.starSize || 0
     }
   ));
-  if (!stars.length) {
+  const hasActorItems = Boolean(s?.actor || s?.actorData);
+  const starConfig = s?.actor?.system?.starConfig || s?.actorData?.system?.starConfig || s?.starConfig || "";
+  const isStarless = starConfig === "starless" || starConfig === STAR_CONFIGS.starless || s?.starClass === "starless" || (hasActorItems && starItems.length === 0);
+  const hasWarpRift = rawItems.some(i => i?.type === "celestialBody" && i.system?.bodyType === "warpRift");
+  if (!stars.length && !isStarless) {
     const fallbackClasses = Array.isArray(s?.starClasses) && s.starClasses.length
       ? s.starClasses
       : [s?.starClass || "yellowDwarf"];
@@ -153,6 +158,7 @@ export function collectSectorSystemOrbiters(s, { isGM = false } = {}) {
       worldClass: b.system?.worldClass,
       worldEnv: b.system?.worldEnv,
       climate: b.system?.climate,
+      shattered: Boolean(b.system?.shattered || b.system?.worldClass === "shattered"),
       description: b.system?.description,
       orbitalFeatures: b.system?.orbitalFeatures,
       role: isMain ? s?.role : ""
@@ -228,14 +234,35 @@ export function collectSectorSystemOrbiters(s, { isGM = false } = {}) {
     }
   }
 
-  return { stars, orbiters, hasBelt };
+  return { stars, orbiters, hasBelt, starless: isStarless, hasWarpRift };
 }
 
-/** Возвращает 3D-визуал главного светила системы (звезда или чёрная дыра) для отдалённого обзора сектора. */
+/** Возвращает 3D-визуал главного светила системы (звезда, чёрная дыра или маркер бесзвёздной/разломной системы) для отдалённого обзора сектора. */
 export function resolveSectorStarSpec(s, { lost = false } = {}) {
-  const actorStar = s.actor?.items && typeof s.actor.items.find === "function"
-    ? s.actor.items.find(i => i?.type === "celestialBody" && i.system?.bodyType === "star")
-    : null;
+  const rawItems = s?.actor?.items?.contents
+    || (Array.isArray(s?.actor?.items) ? s.actor.items : null)
+    || (Array.isArray(s?.actorData?.items) ? s.actorData.items : null);
+  const actorStar = rawItems
+    ? rawItems.find(i => i?.type === "celestialBody" && i.system?.bodyType === "star")
+    : (s.actor?.items && typeof s.actor.items.find === "function"
+      ? s.actor.items.find(i => i?.type === "celestialBody" && i.system?.bodyType === "star")
+      : null);
+  const starConfig = s?.actor?.system?.starConfig || s?.actorData?.system?.starConfig || s?.starConfig || "";
+  const isStarless = starConfig === "starless" || starConfig === STAR_CONFIGS.starless || s?.starClass === "starless" || (Boolean(rawItems) && !actorStar);
+  if (isStarless) {
+    const hasWarpRift = Boolean(rawItems?.some(i => i?.type === "celestialBody" && i.system?.bodyType === "warpRift"));
+    const seed = (hashStr(s?.id || s?.name || "void") % 9973) + 17;
+    if (hasWarpRift) {
+      return {
+        kind: 11, variantIdx: 1, ring: 0, shattered: 0, seed, starless: true, hasWarpRift: true,
+        colA: [0.92, 0.22, 0.58], colB: [0.24, 0.04, 0.26], atmo: [0.98, 0.36, 0.74]
+      };
+    }
+    return {
+      kind: 10, variantIdx: 3, ring: 0, shattered: 0, seed, starless: true, hasWarpRift: false,
+      colA: [0.30, 0.44, 0.68], colB: [0.05, 0.08, 0.16], atmo: [0.46, 0.66, 0.90]
+    };
+  }
   const starCls = actorStar?.system?.starClass || s.starClass || "yellowDwarf";
   const starColorPreset = actorStar?.system?.starColorPreset ?? s.starColorPreset ?? "";
   const starCustomColor = actorStar?.system?.starCustomColor ?? s.starCustomColor ?? "";

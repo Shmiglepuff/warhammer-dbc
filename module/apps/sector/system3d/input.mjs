@@ -6,7 +6,7 @@ import { pointInSystemZone, systemZoneAnchor } from "../../../constants/system-z
 import { esc } from "../../../helpers/html.mjs";
 import { D, CB, editing } from "../state-storage.mjs";
 import {
-  SYS_TOOL_BY_KEY, canHostSatellite, computeOrbitPlacement, handleSystemCanvasClick
+  SYS_TOOL_BY_KEY, canHostSatellite, computeOrbitPlacement, handleSystemCanvasClick, commitDrawnWarpRift
 } from "../system-editor.mjs";
 import { emitSystemPing } from "../holo-pings.mjs";
 import { playAuspexPing } from "../holo-audio.mjs";
@@ -71,7 +71,16 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     if (!pend || !S3D.drag) return;
     const now = performance.now();
     const dt = Math.max(0.008, (now - S3D.drag.lastAt) / 1000);
-    if (S3D.drag.mode === "moveZone") {
+    if (S3D.drag.mode === "drawRift") {
+      const wp = S3D.cam.screenToWorld(pend.clientX - S3D.drag.rectLeft, pend.clientY - S3D.drag.rectTop);
+      if (wp && Number.isFinite(wp[0]) && Number.isFinite(wp[1])) {
+        const draft = S3D.riftDraft || (S3D.riftDraft = []);
+        const prev = draft[draft.length - 1];
+        if (!prev || Math.hypot(wp[0] - prev[0], wp[1] - prev[1]) >= 12) {
+          draft.push([wp[0], wp[1]]);
+        }
+      }
+    } else if (S3D.drag.mode === "moveZone") {
       const wp = S3D.cam.screenToWorld(pend.clientX - S3D.drag.rectLeft, pend.clientY - S3D.drag.rectTop);
       if (wp && S3D.drag.zoneObj) {
         S3D.drag.zoneObj.x = Math.round(wp[0]);
@@ -153,7 +162,12 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
     let dragMode = (ev.button === 2 || ev.shiftKey) ? "orbit" : "pan";
     let zoneObj = null;
-    if (ev.button === 0 && !ev.shiftKey && editing() && (!D.sysTool || D.sysTool === "select") && D.sysZoneId) {
+    if (ev.button === 0 && !ev.shiftKey && editing() && D.sysTool === "warpRift") {
+      dragMode = "drawRift";
+      const wp0 = S3D.cam.screenToWorld(sx, sy);
+      S3D.riftDraft = (wp0 && Number.isFinite(wp0[0]) && Number.isFinite(wp0[1])) ? [[wp0[0], wp0[1]]] : [];
+      S3D._dirty = true;
+    } else if (ev.button === 0 && !ev.shiftKey && editing() && (!D.sysTool || D.sysTool === "select") && D.sysZoneId) {
       const hit = hitTestSystem3D(S3D, sx, sy);
       if (hit?.kind === "syszone" && hit.id === D.sysZoneId) {
         const z = (S3D.layout?.systemZones || []).find(item => item.id === D.sysZoneId);
@@ -209,6 +223,10 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
         }
       } else if (D.sysTool === "sysZone") {
         updateCard(`ed:sysZone`, `<b>+ Зона / Туманность</b><i>ЛКМ — разместить в этой области</i>`, sx, sy, r.width, r.height);
+      } else if (D.sysTool === "warpRift") {
+        const bw = D.riftBrushWidth || 56;
+        const ttl = D.riftRedrawId ? "Перерисовать Варп-разлом" : "Кисть Варп-разлома";
+        updateCard(`ed:warpRift:${bw}:${D.riftRedrawId || ""}`, `<b>${ttl} (ширина ${bw})</b><i>Зажмите ЛКМ и ведите · Клик — локальный · [ / ] ширина</i>`, sx, sy, r.width, r.height);
       } else if (hitBody && canHostSatellite(hitBody) && D.sysTool !== "star" && D.sysTool !== "asteroidBelt") {
         const satLbl = (D.sysTool === "planet" || D.sysTool === "gasGiant" || D.sysTool === "moon")
           ? "Спутник"
@@ -268,6 +286,7 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     dragPending = null;
     pendingEv = null;
     S3D.drag = null;
+    S3D.riftDraft = null;
     S3D.hoverWorld = null;
     S3D.hoverId = "";
     hideCard();
@@ -283,6 +302,26 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     dragPending = null;
     const dr = S3D.drag;
     S3D.drag = null;
+    if (dr.mode === "drawRift") {
+      const draft = S3D.riftDraft;
+      S3D.riftDraft = null;
+      S3D._dirty = true;
+      if (dr.moved && Array.isArray(draft) && draft.length >= 2) {
+        let strokeLen = 0;
+        for (let i = 1; i < draft.length; i++) {
+          strokeLen += Math.hypot(draft[i][0] - draft[i - 1][0], draft[i][1] - draft[i - 1][1]);
+        }
+        if (strokeLen >= 28 && S3D.layout?.actor) {
+          commitDrawnWarpRift(S3D.layout.actor, S3D.layout, draft, {
+            width: D.riftBrushWidth || 56,
+            redrawId: D.riftRedrawId || ""
+          });
+          return;
+        }
+      }
+      D.riftRedrawId = "";
+      if (dr.moved) return;
+    }
     if (dr.moved) {
       if (dr.mode === "moveZone" && dr.zoneMoved && dr.zoneObj && S3D.layout?.actor) {
         const actor = S3D.layout.actor;

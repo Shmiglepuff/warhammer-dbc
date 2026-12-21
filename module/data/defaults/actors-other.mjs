@@ -162,6 +162,7 @@ export const OTHER_ACTOR_DEFAULTS = {
     "warpRoutes": "",
     "dominantStar": "",
     "starConfig": "",
+    "binaryInteraction": "none",
     "systemFeatures": [],
     "systemZones": [],
     "inhabitants": [],

@@ -7,7 +7,6 @@ import { saintContext } from "../../loyalists/saint.mjs";
 import { loyalEnginesPanelContext } from "../../loyalists/engine.mjs";
 import { coreEnginesPanelContext, hasChaosPactElite } from "../../automation/apps/elite-hub/sheet-panel.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, godOwner, claimOf, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
-import { infamyContext, painContext, deadMightContext, standardFateContext } from "../../apps/infamy-points.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, buildExoditeWorldOptions, getExoditeWorld } from "../../constants/aeldari-branches.mjs";
 import { BODY_TYPES } from "../../constants/body-map.mjs";
 import { CHAOS_PATRONS, chaosPatronMeta } from "../../constants/chaos-patron.mjs";
@@ -186,6 +185,7 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   }
 
   // ── Бесчестие / Очки Судьбы / Очки Боли / Мёртвое Могущество ────────────
+  const { infamyContext, painContext, deadMightContext, standardFateContext } = await import("../../apps/infamy-points.mjs");
   context.isDaemonActor = actor.type === "daemon";
   context.isHeretic = !context.isAeldariBranch && system.alignment === "heretic";
   context.hasChaosPactElite = actor.type === "character" && hasChaosPactElite(actor);

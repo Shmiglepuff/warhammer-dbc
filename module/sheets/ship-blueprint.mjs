@@ -11,6 +11,13 @@ import { shipModelFor } from "../constants/ship-tokens.mjs";
 import { effectiveWeapon, shipQualityMods, clampQuality, QUALITY_LABELS } from "../constants/ship-quality.mjs";
 import { isShipNodeDown } from "../constants/ship.mjs";
 import { SHIP_PROPERTIES } from "../constants/ship-properties.mjs";
+import {
+  COMPARTMENT_HAZARDS,
+  normalizeCompartmentStatus,
+  summarizeShipHazards,
+  getCompartmentFixActions,
+  readShipDamageLog
+} from "./ship/damage-control.mjs";
 
 const SPOT = {
   augur: [0.5, 0.07], bridge: [0.5, 0.3], voidShield: [0.5, 0.42], gellar: [0.5, 0.52],
@@ -44,14 +51,31 @@ export function blueprintModel(actor) { return shipModelFor(actor); }
  */
 export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
   const model = shipModelFor(actor);
-  const comps = actor.items.filter(i => i.type === "component");
+  const itemsArr = Array.isArray(actor.items) ? actor.items : [...(actor.items?.values?.() ?? actor.items ?? [])];
+  const comps = itemsArr.filter(i => i?.type === "component");
   const hull = comps.find(i => i.system.kind === "hull") || null;
-  const node = (it, extra = {}) => ({
-    id: it.id, name: it.name, kind: it.system.kind, kindLabel: KIND_LABELS[it.system.kind] || it.system.kind,
-    gi: it.system.kind === "weapon" ? (WT_GI[it.system.weapon?.wType] || "crosshair") : (GI[it.system.kind] || "cog"),
-    down: down(it.system), external: !!it.system.external, quality: it.system.quality || "common",
-    sel: sel?.t === "node" && sel.id === it.id, ...extra
-  });
+  const node = (it, extra = {}) => {
+    const status = normalizeCompartmentStatus(it.system);
+    const hz = COMPARTMENT_HAZARDS[status] || COMPARTMENT_HAZARDS.intact;
+    const fixActions = it.system.kind === "hull" ? [] : getCompartmentFixActions(status);
+    return {
+      id: it.id, name: it.name, kind: it.system.kind, kindLabel: KIND_LABELS[it.system.kind] || it.system.kind,
+      gi: it.system.kind === "weapon" ? (WT_GI[it.system.weapon?.wType] || "crosshair") : (GI[it.system.kind] || "cog"),
+      down: down(it.system), external: !!it.system.external, quality: it.system.quality || "common",
+      status,
+      hazardClass: hz.cssClass,
+      hazardLabel: hz.label,
+      hazardBadge: hz.badge,
+      hazardIcon: hz.icon,
+      hazardGi: hz.gi,
+      hazardHint: hz.hint,
+      hazardTestHint: hz.testHint,
+      hasHazard: status !== "intact" && it.system.kind !== "hull",
+      isDestroyed: status === "destroyed",
+      fixActions,
+      sel: sel?.t === "node" && sel.id === it.id, ...extra
+    };
+  };
 
   // ── маркеры на корпусе ──
   const pins = [], used = {};
@@ -101,17 +125,18 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
   // ── инспектор ──
   let insp = null;
   if (sel?.t === "node") {
-    const it = actor.items.get(sel.id);
+    const it = typeof actor.items?.get === "function" ? actor.items.get(sel.id) : itemsArr.find(i => i?.id === sel.id);
     if (it) {
       const s = it.system, qm = shipQualityMods(s), isW = s.kind === "weapon", w = isW ? effectiveWeapon(s) : null;
       const pw = clampQuality(s.power, qm.power);
       const spc = clampQuality(s.space, qm.space);
+      const nData = withN(it);
       insp = {
-        t: "node", ...withN(it), img: it.img, isHull: s.kind === "hull", isWeapon: isW,
+        t: "node", ...nData, img: it.img, isHull: s.kind === "hull", isWeapon: isW,
         qualityLabel: QUALITY_LABELS[s.quality || "common"] || "Common",
         power: pw, powerMode: pw > 0 ? "потребляет" : pw < 0 ? "вырабатывает" : "—",
         space: spc, sp: (Number(s.sp) || 0) + (qm.sp || 0),
-        status: s.status || "intact", damaged: isShipNodeDown(s), essentialKind: ESSENTIAL.includes(s.kind),
+        status: nData.status, damaged: isShipNodeDown(s), essentialKind: ESSENTIAL.includes(s.kind),
         props: (s.shipProps || []).map(propText).filter(Boolean), aspects: s.aspects || "",
         weapon: w ? { wType: w.wType, s: w.strength ?? 0, dmg: w.damage || "—", crit: w.crit ?? 0, rng: w.range ?? 0, arc: s.weapon?.arc || "" } : null,
         arcs: Object.entries(ARC_ABBR).map(([k, ab]) => ({ key: k, abbr: ab, label: ARC_LABEL[k], on: s.weapon?.arc === k })),
@@ -127,11 +152,14 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
 
   const emptyPins = essential.filter(e => e.empty).map(e => ({ kind: e.kind, label: e.label, gi: e.gi, x: SPOT[e.kind][0] * 100, y: SPOT[e.kind][1] * 100, sel: e.sel }));
   spreadPins([...pins, ...emptyPins], model ? model.w / model.h : 1 / 3);
+  const hazards = summarizeShipHazards(actor);
+  const recentDamageLog = readShipDamageLog(actor);
 
   return {
     model, hasModel: !!model, aspect: model ? `${model.w} / ${model.h}` : "1 / 3",
     hull: hull ? withN(hull, { sel: sel?.t === "node" && sel.id === hull.id }) : null,
     pins, essential, weapons, loose, extras, insp, emptyPins,
+    hazards, recentDamageLog,
     models: Object.entries(SHIP_MODELS).filter(([, m]) => m.cls !== "craft").map(([k, m]) => ({ key: k, label: m.label, faction: m.faction })),
     modelGroups: (() => {
       const FAC = { nightlords: "Повелители Ночи (VIII легион)", imperial: "Имперский флот", mechanicus: "Адептус Механикус", astartes: "Адептус Астартес", chaos: "Хаос",

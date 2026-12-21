@@ -253,6 +253,12 @@
             <div class="tx-hist-list">{{#each worldHistory as |h|}}<div class="tx-hist-row"><b>{{h.time}}</b> <em>{{h.market}}</em> <span>{{h.summary}}</span> <strong>{{h.offerFmt}} ⇄ {{h.wantFmt}} ОЦ</strong></div>{{/each}}</div>
           </details>
           {{/if}}
+          <div class="tx-ready-bar" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:3px 0 2px;border-top:1px solid color-mix(in srgb,var(--cs-rim,#c49c4e) 22%,transparent);">
+            <span class="tx-lbl">Стол сделки:</span>
+            <button type="button" class="cg-raw tx-mini-act {{#if playerReady}}is-auto{{/if}}" data-tx-act="toggle-player-ready" {{#unless canTogglePlayerReady}}disabled{{/unless}} data-tooltip="Готовность игрока к обмену (сбрасывается при изменении чаш)"><i class="fa-solid {{#if playerReady}}fa-circle-check{{else}}fa-circle{{/if}}"></i> Игрок готов{{#if playerReady}} ✓{{/if}}</button>
+            <button type="button" class="cg-raw tx-mini-act {{#if gmApproved}}is-auto{{/if}}" data-tx-act="toggle-gm-approve" {{#unless canToggleGmApprove}}disabled{{/unless}} data-tooltip="Одобрение Ведущего (только ГМ; сбрасывается при изменении чаш)"><i class="fa-solid fa-shield-halved"></i> ГМ одобрил{{#if gmApproved}} ✓{{/if}}</button>
+            {{#if bothReady}}<span class="tx-juris-pill is-ok"><i class="fa-solid fa-handshake"></i> Согласовано</span>{{else if playerReady}}<span class="tx-stat-chip">Ждём одобрения ГМ</span>{{else if gmApproved}}<span class="tx-stat-chip">Одобрено ГМ · ждём игрока</span>{{/if}}
+          </div>
           <div class="tx-actions">
             <button type="button" class="cg-raw tx-cta" data-tx-act="haggle"><i class="fa-solid fa-dice-d20"></i> Торг (1d100)</button>
             <button type="button" class="cg-raw tx-btn-commit" data-tx-act="commit" {{#unless canCommit}}disabled{{/unless}}><i class="fa-solid fa-handshake"></i> Закрыть сделку</button>

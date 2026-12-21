@@ -1,7 +1,6 @@
 // module/sheets/character/shared.mjs — общие хелперы листа персонажа (рефакторинг 2026-10-26)
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-branches.mjs";
-import { resolveCultureFx } from "../../constants/legions.mjs";
 import { POSSESSION_GIFTS } from "../../constants/possession.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF, SKILL_SPECIALTY_RU, ruSpecialty } from "../../constants/skills.mjs";

@@ -216,8 +216,8 @@ test("computeOrbitPlacement maps click coords to exact zone, orbitOrder, angle, 
   assert.ok(plStarWide.starGroup >= 1);
 });
 
-test("System Editor UI helpers render 13 tools, hotkeys, hints, and inline selected body controls", () => {
-  assert.equal(SYS_TOOLS.length, 13);
+test("System Editor UI helpers render 16 tools, hotkeys, hints, and inline selected body controls", () => {
+  assert.equal(SYS_TOOLS.length, 16);
   for (const t of SYS_TOOLS) {
     assert.ok(SYS_TOOL_HOTKEYS[t.keycap.toLowerCase()] === t.key, `Missing hotkey for ${t.key}`);
     const hint = sysToolHint(t.key);
@@ -235,11 +235,15 @@ test("System Editor UI helpers render 13 tools, hotkeys, hints, and inline selec
     const html = renderSystemEditorPanel(actor, actor.items.get(plId));
     assert.ok(html.includes('data-act="sys-open-generator"'));
     assert.ok(html.includes('data-systool="planet"'));
+    assert.ok(html.includes('data-systool="planetoid"'));
     assert.ok(html.includes('data-systool="gasGiant"'));
     assert.ok(html.includes('data-systool="moon"'));
+    assert.ok(html.includes('data-systool="warpRift"'));
+    assert.ok(html.includes('data-systool="shipGraveyard"'));
     assert.ok(html.includes('data-systool="sysZone"'));
     assert.ok(html.includes('data-act="sys-add-moon"'));
     assert.ok(html.includes('data-body-f="worldClass"'));
+    assert.ok(html.includes('data-body-f="shattered"'));
     assert.ok(html.includes('data-act="sys-body-del"'));
   } finally {
     globalThis.game = prevGame;

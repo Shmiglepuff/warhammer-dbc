@@ -3,6 +3,7 @@
 // Zero-allocation scratch projection (без 2000+ аллокаций на кадр) и одиночный measureText на тело.
 
 import { BODY_TYPES } from "../../../constants/star-system.mjs";
+import { drawRiftCursorPreview, drawRiftDraftOverlay, drawDrawnRiftOverlay } from "./rift-ribbon.mjs";
 import {
   SYSTEM_ZONE_KINDS, resolveZoneColors, systemZoneAnchor
 } from "../../../constants/system-zones.mjs";
@@ -13,6 +14,7 @@ import { CX, CY, masked, hashStr } from "../system-look.mjs";
 import { hexToRgba } from "../holo-visual.mjs";
 import { drawShipGlyph, resolveShipFactionKind } from "../map-overlay2d.mjs";
 import { canHostSatellite, computeOrbitPlacement } from "../system-editor.mjs";
+import { renderVoidFxOverlay2D } from "./void-fx.mjs";
 
 const FONT_MONO = '"IBM Plex Mono", ui-monospace, monospace';
 const FONT_UI = '"WH Oswald", "IBM Plex Sans", system-ui, sans-serif';
@@ -75,6 +77,27 @@ export function drawOrbitalStructure(ctx, bt, x, y, r, timeSec, col, sel) {
     const sos = (Math.sin(timeSec * 5.2) > 0.35) ? 1 : 0.18;
     ctx.fillStyle = `rgba(255, 168, 72, ${sos.toFixed(2)})`;
     ctx.beginPath(); ctx.arc(r * 0.22, -r * 0.05, 2.2, 0, Math.PI * 2); ctx.fill();
+  } else if (bt === "warpRift") {
+    ctx.rotate(-0.45);
+    ctx.strokeStyle = sel ? "#fff4d2" : "#f258a8";
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.25, 0); ctx.lineTo(-r * 0.35, -r * 0.38); ctx.lineTo(r * 0.25, r * 0.26); ctx.lineTo(r * 1.25, 0);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(182, 34, 128, ${(0.45 + pulse * 0.4).toFixed(2)})`;
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 0.95, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (bt === "shipGraveyard") {
+    ctx.strokeStyle = sel ? "#fff4d2" : "rgba(218, 178, 108, 0.72)";
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.26 + 0.3;
+      const d = r * (0.28 + (k % 3) * 0.24);
+      ctx.fillStyle = k % 2 === 0 ? "#d4ae60" : "#e85a70";
+      ctx.fillRect(Math.cos(a) * d - 2.2, Math.sin(a) * d - 1.2, 4.4, 2.4);
+    }
   } else if (bt === "anomaly") {
     ctx.strokeStyle = sel ? "#fff4d2" : "#ff6a78";
     ctx.lineWidth = 1.3;
@@ -426,6 +449,8 @@ export function renderSystemOverlay2D(S3D, {
       ctx.setLineDash([6, 5]);
       ctx.stroke();
       ctx.restore();
+    } else if (D.sysTool === "warpRift") {
+      drawRiftCursorPreview(ctx, cam, S3D.hoverWorld, D.riftBrushWidth, _pA);
     } else if (hitBody && canHostSatellite(hitBody) && D.sysTool !== "star" && D.sysTool !== "asteroidBelt") {
       const bInfo = S3D.bodyPosMap.get(hitBody.id);
       if (bInfo) {
@@ -444,7 +469,7 @@ export function renderSystemOverlay2D(S3D, {
       }
     } else if (D.sysTool !== "erase") {
       const pl = computeOrbitPlacement(lay, S3D.hoverWorld[0], S3D.hoverWorld[1], null, D.sysTool);
-      const isOrbTool = ["planet", "gasGiant", "asteroidBelt", "station"].includes(D.sysTool);
+      const isOrbTool = ["planet", "planetoid", "gasGiant", "asteroidBelt", "station"].includes(D.sysTool);
       if (isOrbTool && pl.rClick > 24) {
         ctx.save();
         ctx.beginPath();
@@ -477,6 +502,17 @@ export function renderSystemOverlay2D(S3D, {
         ctx.restore();
       }
     }
+  }
+
+  // 2a-riftdraft. Живой предпросмотр рисуемого кистью внутрисистемного Варп-разлома
+  if (editing() && Array.isArray(S3D.riftDraft) && S3D.riftDraft.length >= 2) {
+    drawRiftDraftOverlay(ctx, cam, S3D.riftDraft, {
+      brushWidth: D.riftBrushWidth,
+      isRedraw: Boolean(D.riftRedrawId),
+      fontMono: FONT_MONO,
+      measureText: t => measureTextCached(S3D, ctx, t),
+      tmpPt: _pA
+    });
   }
 
   // 2b. Светящийся периметр Точки Мандевилля
@@ -570,18 +606,26 @@ export function renderSystemOverlay2D(S3D, {
     const p = cam.projectWorld(it.pos[0], it.pos[1], it.pos[2], _pA);
     if (!p.visible) continue;
     const px = p.x, py = p.y;
-    const sr = Math.max(it.isMoon ? 7 : 12, it.r * p.scale);
+    const sr = it.isWarpRift && it.hasRiftPath
+      ? Math.max(14, Math.min(34, (it.riftWidth || 56) * p.scale * 0.36))
+      : Math.max(it.isMoon ? 7 : 12, it.r * p.scale);
     byBodyScreen.set(it.id, { x: px, y: py, sr, worldPos: it.pos, worldR: it.r });
     const selB = D.body === it.id;
     const hovB = S3D.hoverId === it.id;
 
-    if (!S3D.gl && !it.isStar && !it.isSphere) {
+    if (it.isWarpRift && it.hasRiftPath && !it.isMasked) {
+      drawDrawnRiftOverlay(ctx, cam, it, {
+        selB, hovB, hasGl: Boolean(S3D.gl), scaleAtMid: p.scale, hits: S3D.hits, hexToRgba, tmpPt: _pB
+      });
+    }
+
+    if (!S3D.gl && !it.isStar && !it.isSphere && !(it.isWarpRift && it.hasRiftPath)) {
       const bt = it.isMasked ? "signal" : it.body.system.bodyType;
-      const col = it.isMasked ? "#82d8ff" : (bt === "warpGate" ? "#d48cff" : bt === "anomaly" ? "#f06870" : bt === "derelict" ? "#a6b4c4" : "#82d8ff");
+      const col = it.isMasked ? "#82d8ff" : (bt === "warpGate" ? "#d48cff" : bt === "warpRift" ? "#f258a8" : bt === "shipGraveyard" ? "#d4ae60" : bt === "anomaly" ? "#f06870" : bt === "derelict" ? "#a6b4c4" : "#82d8ff");
       drawOrbitalStructure(ctx, bt, px, py, Math.max(10.5, Math.min(18, sr * 0.95)), S3D.time, col, selB);
     }
 
-    if (selB || hovB) {
+    if ((selB || hovB) && !(it.isWarpRift && it.hasRiftPath)) {
       const retR = sr + 6.5;
       ctx.save();
       ctx.strokeStyle = selB ? vis.accentHex : "rgba(255,244,214,0.74)";
@@ -792,6 +836,9 @@ export function renderSystemOverlay2D(S3D, {
     ctx.restore();
     S3D.hits.push({ kind: "ship", id: f.id, name: f.name, sub: "Корабль в системе", x: sx, y: sy, r: 20 });
   }
+
+  // 2d-fx. Пустотная тактика: секторы огня, векторы манёвров и боевые VFX
+  renderVoidFxOverlay2D(S3D, ctx, { now, lay, bodies3D, ships3D: shipEntries, vis });
 
   // 2e. Сетевые тактические пинги (Shift + ЛКМ)
   const activePings = Array.isArray(pings) ? pings : [];

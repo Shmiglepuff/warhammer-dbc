@@ -2,7 +2,10 @@
 // Выполнение броска атаки из диалога, запуск атаки с приёмом и безоружная атака.
 
 import { _executeAttackRoll } from "../../combat/attack.mjs";
+import { wireSuppressiveChatActions } from "../../combat/tactical-geometry.mjs";
 import { computeAimBonus, computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
+
+wireSuppressiveChatActions();
 import { MELEE_STANCES, MELEE_TECHNIQUES } from "../../constants/combat.mjs";
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";

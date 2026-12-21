@@ -51,10 +51,22 @@ async function syncActorStarConfig(actor) {
   if (!actor) return;
   const stars = actor.items.filter(i => i.type === "celestialBody" && i.system?.bodyType === "star");
   const groups = new Set(stars.map(s => Number(s.system?.starGroup) || 0));
-  let cfg = STAR_CONFIGS.single;
-  if (stars.length === 2) cfg = groups.size > 1 ? STAR_CONFIGS.wideBinary : STAR_CONFIGS.closeBinary;
-  else if (stars.length >= 3) cfg = groups.size >= 3 ? STAR_CONFIGS.wideTrinary : STAR_CONFIGS.trinary;
   const patch = {};
+  let cfg = STAR_CONFIGS.single;
+  if (stars.length === 0) {
+    cfg = STAR_CONFIGS.starless;
+    if (actor.system?.dominantStar) patch["system.dominantStar"] = "";
+    if (actor.system?.binaryInteraction && actor.system.binaryInteraction !== "none") {
+      patch["system.binaryInteraction"] = "none";
+    }
+  } else if (stars.length === 2) {
+    const binMode = actor.system?.binaryInteraction || "none";
+    cfg = groups.size > 1
+      ? STAR_CONFIGS.wideBinary
+      : (binMode !== "none" ? STAR_CONFIGS.mergingBinary : STAR_CONFIGS.closeBinary);
+  } else if (stars.length >= 3) {
+    cfg = groups.size >= 3 ? STAR_CONFIGS.wideTrinary : STAR_CONFIGS.trinary;
+  }
   if (actor.system?.starConfig !== cfg) patch["system.starConfig"] = cfg;
   if (stars[0]?.name && actor.system?.dominantStar !== stars[0].name) patch["system.dominantStar"] = stars[0].name;
   if (Object.keys(patch).length) await actor.update(patch);

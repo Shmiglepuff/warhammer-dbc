@@ -8,6 +8,7 @@ import { HololithCamera, MAX_PITCH } from "./map-cam3d.mjs";
 import { resolveVisualPalette, hexToRgb01 } from "./holo-visual.mjs";
 import { GlbMeshRenderer } from "./glb-mesh-gl.mjs";
 import { resolveShipModelId, sectorModelUrl } from "./sector-models.mjs";
+import { WRECK_FACTION_ORDER, resolveWreckGlbUrl } from "../../constants/star-system-extended.mjs";
 import {
   GLB_MODEL_FILES, resolveGlbModelUrl, resolveSystemMood,
   resolveDiverseBodySpec, rebuildSystemSpecs, collectBodies3D
@@ -19,6 +20,11 @@ import { renderSystemOverlay2D } from "./system3d/overlay-2d.mjs";
 import { wireSystem3DInput } from "./system3d/input.mjs";
 import { setSystemPingListener, getActiveSystemPings } from "./holo-pings.mjs";
 import { playAuspexPing } from "./holo-audio.mjs";
+import {
+  setVoidFxListener, hasActiveVoidFx, getVoidFxStateSig,
+  isVoidFxOverlayActive, syncVoidFxUiContext, disposeVoidFxPopover
+} from "./system3d/void-fx.mjs";
+import { registerSystem3DCaptureProvider } from "./system3d/export-handout.mjs";
 
 export { GLB_MODEL_FILES, resolveGlbModelUrl, resolveDiverseBodySpec };
 
@@ -235,7 +241,11 @@ const S3D = {
   skyProg: null,
   beltProg: null,
   zoneProg: null,
+  binaryStreamProg: null,
+  riftRibbonProg: null,
   bodyProg: null,
+  _riftMeshes: null,
+  riftDraft: null,
   _modelMat: new Float32Array(16),
   emptyVao: null,
   quadVao: null,
@@ -299,6 +309,9 @@ export function disposeSystem3DResources() {
     S3D._cleanupInput = null;
   }
   setSystemPingListener("system3d", null);
+  setVoidFxListener("system3d", null);
+  disposeVoidFxPopover(S3D._stageEl);
+  registerSystem3DCaptureProvider(null);
   disposeSystem3DGL(S3D);
   S3D.host = null;
   S3D._stageEl = null;
@@ -314,6 +327,7 @@ export function disposeSystem3DResources() {
   S3D.shipsCtxRef = null;
   S3D.hits = [];
   S3D.drag = null;
+  S3D.riftDraft = null;
   S3D.hoverId = "";
   S3D.hoverWorld = null;
   S3D.bodyPosMap.clear();
@@ -335,6 +349,8 @@ function initHost(host) {
       <a data-act="sv-fit" data-tooltip="Показать всю систему"><i class="fa-solid fa-expand"></i></a>
       <a data-act="sv-zoom" data-z="1.25" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a>
       <a data-act="sv-zoom" data-z="0.8" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a>
+      <a data-act="sv3d-void-fx" class="${isVoidFxOverlayActive(S3D.actorId) ? "on" : ""}" data-tooltip="Пустотная тактика (секторы огня и боевые VFX)"><i class="fa-solid fa-crosshairs"></i></a>
+      <a data-act="sv3d-export" data-tooltip="Экспорт карты системы (PNG / Хендаут, E)"><i class="fa-solid fa-camera"></i></a>
     </div>
     <div class="sv-hover"></div>
     <div class="sv3d-quickbar" aria-label="Действия с небесным телом"></div>
@@ -423,7 +439,10 @@ function renderFrame(now, dt) {
   const isGM = !!game?.user?.isGM;
   const st0 = lay?.groups?.[0]?.stars?.[0]?.system || {};
   const starCls0 = st0.starClass || "";
-  const vKey = `${lay.actorId}:${starCls0}:${st0.starColorPreset || ""}:${st0.starCustomColor || ""}:${st0.starSize || 0}:${S3D.ctx.sectorName || ""}:${S3D.ctx.A?.visual?.preset || ""}:${S3D.ctx.A?.visual?.seed || 0}`;
+  const nStars0 = lay?.groups?.[0]?.stars?.length || 0;
+  const binMode = String(lay?.actor?.system?.binaryInteraction || "none");
+  const hasRift = (lay?.statics || []).some(st => st?.b?.system?.bodyType === "warpRift");
+  const vKey = `${lay.actorId}:${nStars0}:${binMode}:${hasRift ? 1 : 0}:${starCls0}:${st0.starColorPreset || ""}:${st0.starCustomColor || ""}:${st0.starSize || 0}:${S3D.ctx.sectorName || ""}:${S3D.ctx.A?.visual?.preset || ""}:${S3D.ctx.A?.visual?.seed || 0}`;
   if (!S3D.visCache || S3D.visKey !== vKey) {
     S3D.visKey = vKey;
     S3D.visCache = resolveVisualPalette(S3D.ctx.A?.visual, S3D.ctx.sectorName || "system");
@@ -431,7 +450,7 @@ function renderFrame(now, dt) {
   }
   const vis = S3D.visCache;
   const mood = S3D.moodCache;
-  const { bodies3D, mainStarPos, mainStarCol, mainStarRad } = collectBodies3D(S3D, lay, isGM);
+  const { bodies3D, mainStarPos, mainStarCol, mainStarRad, hasStar, binaryPair } = collectBodies3D(S3D, lay, isGM);
 
   S3D.bodyPosMap.clear();
   for (const it of bodies3D) S3D.bodyPosMap.set(it.id, { pos: it.pos, r: it.r, isStar: it.isStar, hasRing: !!it.hasRing });
@@ -494,7 +513,8 @@ function renderFrame(now, dt) {
   const pings = getActiveSystemPings(now, S3D.actorId);
 
   const gpuShipIds = renderSystemSceneGL(S3D, {
-    pw, ph, vw, vh, dpr: glDpr, lay, vis, mood, bodies3D, mainStarPos, mainStarCol, mainStarRad, activeBodyId: D.body, ships3D
+    pw, ph, vw, vh, dpr: glDpr, lay, vis, mood, bodies3D, mainStarPos, mainStarCol, mainStarRad,
+    hasStar, binaryPair, activeBodyId: D.body, ships3D
   });
   renderSystemOverlay2D(S3D, {
     now, vw, vh, ovDpr, lay, vis, bodies3D, mainStarPos, isGM, applySphereClipMask, ships3D, gpuShipIds, pings
@@ -524,8 +544,9 @@ function tick(now) {
     || Math.abs(S3D.cam.zoomVel) > 1e-4 || Math.abs(S3D.cam.targetDist - S3D.cam.dist) > 0.35
     || Math.abs(S3D.cam.yawVel) > 1e-4 || Math.abs(S3D.cam.pitchVel) > 1e-4);
   const hasPings = getActiveSystemPings(now, S3D.actorId).length > 0;
-  if (!D.spin && !camMoving && !S3D._hasFlyingShip && !hasPings && !S3D._dirty) {
-    const idleSig = `${D.body || ""}|${D.sysZoneId || ""}|${D.sel?.kind || ""}:${D.sel?.id || ""}|${S3D.hoverId}|${S3D.hoverWorld?.[0] ?? ""},${S3D.hoverWorld?.[1] ?? ""}|${S3D._stageEl?.clientWidth || 0}x${S3D._stageEl?.clientHeight || 0}|${D.sysTool || ""}`;
+  const hasVoidFx = hasActiveVoidFx(now, S3D.actorId);
+  if (!D.spin && !camMoving && !S3D._hasFlyingShip && !hasPings && !hasVoidFx && !S3D._dirty) {
+    const idleSig = `${D.body || ""}|${D.sysZoneId || ""}|${D.sel?.kind || ""}:${D.sel?.id || ""}|${S3D.hoverId}|${S3D.hoverWorld?.[0] ?? ""},${S3D.hoverWorld?.[1] ?? ""}|${S3D.riftDraft?.length || 0}|${D.riftBrushWidth || 56}|${D.riftRedrawId || ""}|${S3D._stageEl?.clientWidth || 0}x${S3D._stageEl?.clientHeight || 0}|${D.sysTool || ""}|${getVoidFxStateSig(S3D.actorId)}`;
     if (idleSig === S3D._lastIdleSig) {
       S3D.raf = requestAnimationFrame(tick);
       return;
@@ -568,6 +589,17 @@ export function mountSystem3D(host, actor, ctx) {
   rebuildSystemSpecs(S3D, lay);
   if (S3D.glb) {
     for (const sp of S3D._systemSpecs.values()) {
+      if (sp?.kind === 18 && sp.graveyardCfg) {
+        for (const fk of WRECK_FACTION_ORDER) {
+          if ((sp.graveyardCfg.mix?.[fk] || 0) > 0 || (fk === "hulk" && sp.graveyardCfg.includeHulks)) {
+            S3D.glb.ensureLoaded(resolveWreckGlbUrl(fk), { priority: true });
+          }
+        }
+        continue;
+      }
+      if (sp?.shattered && sp.shatteredShardsUrl) {
+        S3D.glb.ensureLoaded(sp.shatteredShardsUrl, { priority: true });
+      }
       const url = sp?.customGlbUrl || resolveGlbModelUrl(sp?.kind, sp?.variantIdx);
       if (url) S3D.glb.ensureLoaded(url);
     }
@@ -600,8 +632,37 @@ export function mountSystem3D(host, actor, ctx) {
       S3D.raf = requestAnimationFrame(tick);
     }
   });
+  setVoidFxListener("system3d", ev => {
+    if (!D.open || D.tab !== "map" || D.layer !== "system" || D.engine === "classic" || !S3D.host) return;
+    if (ev?.sysId && S3D.actorId && ev.sysId !== S3D.actorId) return;
+    S3D._dirty = true;
+    const fxBtn = S3D.host?.querySelector?.('[data-act="sv3d-void-fx"]');
+    if (fxBtn) fxBtn.classList.toggle("on", isVoidFxOverlayActive(S3D.actorId));
+    if (!S3D.raf && typeof requestAnimationFrame === "function" && !(typeof document !== "undefined" && document.hidden)) {
+      S3D.lastNow = performance.now();
+      S3D.raf = requestAnimationFrame(tick);
+    }
+  });
+  registerSystem3DCaptureProvider(() => (
+    S3D.host && S3D._glCanvas && S3D._ovCanvas
+      ? {
+          actorId: S3D.actorId,
+          glCanvas: S3D._glCanvas,
+          ovCanvas: S3D._ovCanvas,
+          renderImmediate: () => renderFrame(performance.now(), 0.001),
+          layout: S3D.layout,
+          vis: S3D.visCache
+        }
+      : null
+  ));
   S3D._dirty = true;
   renderFrame(performance.now(), 0.016);
+  syncVoidFxUiContext({
+    sysId: actor.id,
+    stageEl: S3D._stageEl,
+    getShips: () => S3D.shipsCache || [],
+    getBodies: () => (S3D.layout?.bodies || []).filter(b => b.system?.bodyType !== "star")
+  });
   if (!S3D.raf && typeof requestAnimationFrame === "function" && !(typeof document !== "undefined" && document.hidden)) {
     S3D.lastNow = performance.now();
     S3D.raf = requestAnimationFrame(tick);

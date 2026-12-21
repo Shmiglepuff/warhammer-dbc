@@ -94,9 +94,12 @@ export const openCheckPromptLazy = (...a) => loadQuick().then(m => m.openCheckPr
 export const openTableLootLazy = (...a) => loadQuick().then(m => m.openTableLootDialog(...a));
 export const openChaseStealthLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./chase-stealth-40k.mjs")]).then(([, m]) => m.openChaseStealth(...a));
 export const openEncounterDirectorLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./encounter-director.mjs")]).then(([, m]) => m.openEncounterDirector(...a));
+export const openEncounterBuilderLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./encounter-builder.mjs")]).then(([, m]) => m.openEncounterBuilder(...a));
 export const triggerEncounterWaveLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./encounter-director.mjs")]).then(([, m]) => m.triggerEncounterWave(...a));
 export const openGmGeneratorsLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./gm-generators-40k.mjs")]).then(([, m]) => m.openGmGenerators(...a));
 export const openDowntime40kLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./downtime-40k.mjs")]).then(([, m]) => m.openDowntime40k(...a));
+export const openSessionRecapLazy = (...a) => import("../session-recap.mjs").then(m => m.openSessionRecapDialog(...a));
+export const openWorldSetupWizardLazy = (...a) => import("../world-setup-wizard.mjs").then(m => m.openWorldSetupWizard(...a));
 
 const LAUNCHER_ID = "wh-gmc-launcher";
 const LAUNCHER_POS_KEY = "wh-gmc-launcher-pos";
@@ -351,9 +354,12 @@ export function initGmConsoleBoot() {
       openTableLoot: openTableLootLazy,
       openChaseStealth: openChaseStealthLazy,
       openEncounterDirector: openEncounterDirectorLazy,
+      openEncounterBuilder: openEncounterBuilderLazy,
       triggerEncounterWave: triggerEncounterWaveLazy,
       openGmGenerators: openGmGeneratorsLazy,
-      openDowntime40k: openDowntime40kLazy
+      openDowntime40k: openDowntime40kLazy,
+      openSessionRecap: openSessionRecapLazy,
+      openWorldSetupWizard: openWorldSetupWizardLazy
     });
 
     // Убираем плавающую кнопку с канваса — Пульт Ведущего открывается из «Ауспекса мира» и по Shift+G

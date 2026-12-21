@@ -16,6 +16,10 @@ import { editSel, doSearch } from "../editor-map-actions.mjs";
 import { updateSystemZoneField } from "../system-editor.mjs";
 import { isAtlasLabelLocked } from "../overlay2d/primitives.mjs";
 import { normalizeStarHex, normalizeStarSize, starSizeLabel } from "../../../constants/star-appearance.mjs";
+import { STAR_CONFIGS } from "../../../constants/star-system.mjs";
+import {
+  GRAVEYARD_PRESETS, WRECK_FACTION_ORDER, normalizeGraveyardConfig
+} from "../../../constants/star-system-extended.mjs";
 import { findPrimaryStar } from "./panel-system-actions.mjs";
 
 export function wirePanelFormEvents(el) {
@@ -103,6 +107,73 @@ export function wirePanelFormEvents(el) {
       }
       return;
     }
+    const sysActorF = ev.target.dataset.sysActorF;
+    if (sysActorF && game.user.isGM && D.layer === "system") {
+      const actor = game.actors.get(D.sysId);
+      if (actor && sysActorF === "binaryInteraction") {
+        const mode = String(ev.target.value || "none");
+        const g0Stars = actor.items.filter(i => i.type === "celestialBody" && i.system?.bodyType === "star" && (Number(i.system?.starGroup) || 0) === 0);
+        const patch = { "system.binaryInteraction": mode };
+        if (g0Stars.length === 2 && actor.items.filter(i => i.type === "celestialBody" && i.system?.bodyType === "star").length === 2) {
+          patch["system.starConfig"] = mode !== "none" ? STAR_CONFIGS.mergingBinary : STAR_CONFIGS.closeBinary;
+        }
+        await actor.update(patch);
+        holoWake();
+        CB.refresh();
+      }
+      return;
+    }
+    if (ev.target.dataset.gyPreset !== undefined && game.user.isGM && D.layer === "system") {
+      const preset = GRAVEYARD_PRESETS[ev.target.value];
+      const actor = game.actors.get(D.sysId);
+      const bid = ev.target.closest("[data-edit-body]")?.dataset.editBody || D.body;
+      const b = actor?.items.get(bid);
+      if (preset && b) {
+        const curSeed = Number(b.system?.graveyard?.seed) || Math.floor(1000 + Math.random() * 8999);
+        await b.update({
+          "system.graveyard": {
+            count: preset.count,
+            spread: preset.spread,
+            shape: preset.shape,
+            seed: curSeed,
+            includeHulks: !!preset.includeHulks,
+            mix: { ...preset.mix }
+          }
+        });
+        holoWake();
+        CB.refresh();
+      }
+      return;
+    }
+    const gyF = ev.target.dataset.gyF;
+    const gyMixK = ev.target.dataset.gyMix;
+    if ((gyF || gyMixK) && game.user.isGM && D.layer === "system") {
+      const actor = game.actors.get(D.sysId);
+      const bid = ev.target.closest("[data-edit-body]")?.dataset.editBody || D.body;
+      const b = actor?.items.get(bid);
+      if (b) {
+        const cur = normalizeGraveyardConfig(b.system?.graveyard, 1001);
+        const next = {
+          count: cur.count,
+          spread: cur.spread,
+          shape: cur.shape,
+          seed: cur.seed,
+          includeHulks: cur.includeHulks,
+          mix: { ...cur.mix }
+        };
+        if (gyF === "count") next.count = Math.max(3, Math.min(80, Math.round(Number(ev.target.value) || 18)));
+        else if (gyF === "spread") next.spread = Math.max(24, Math.min(240, Math.round(Number(ev.target.value) || 72)));
+        else if (gyF === "shape") next.shape = String(ev.target.value || "cluster");
+        else if (gyF === "includeHulks") next.includeHulks = !!ev.target.checked;
+        else if (gyMixK && WRECK_FACTION_ORDER.includes(gyMixK)) {
+          next.mix[gyMixK] = Math.max(0, Math.min(100, Math.round(Number(ev.target.value) || 0)));
+        }
+        await b.update({ "system.graveyard": next });
+        holoWake();
+        CB.refresh();
+      }
+      return;
+    }
     const bodyF = ev.target.dataset.bodyF;
     if (bodyF && game.user.isGM && D.layer === "system") {
       const actor = game.actors.get(D.sysId);
@@ -132,6 +203,29 @@ export function wirePanelFormEvents(el) {
           }
         } else if (bodyF === "starClass") {
           await b.update({ "system.starClass": ev.target.value });
+          holoWake();
+        } else if (bodyF === "riftTier") {
+          await b.update({ "system.riftTier": Math.max(1, Math.min(3, Math.round(Number(ev.target.value) || 2))) });
+          holoWake();
+        } else if (bodyF === "riftWidth") {
+          const w = Math.max(22, Math.min(160, Math.round(Number(ev.target.value) || 56)));
+          D.riftBrushWidth = w;
+          await b.update({ "system.riftWidth": w });
+          holoWake();
+        } else if (bodyF === "riftPalette") {
+          await b.update({ "system.riftPalette": String(ev.target.value || "cicatrix") });
+          holoWake();
+        } else if (bodyF === "worldClass") {
+          const val = String(ev.target.value || "");
+          await b.update(val === "shattered"
+            ? { "system.worldClass": val, "system.shattered": true }
+            : { "system.worldClass": val });
+          holoWake();
+        } else if (bodyF === "shattered") {
+          await b.update({ "system.shattered": !!ev.target.checked });
+          holoWake();
+        } else if (bodyF === "bodySize") {
+          await b.update({ "system.bodySize": String(ev.target.value || "") });
           holoWake();
         } else if (bodyF === "sectorModel") {
           await b.update({ "flags.warhammer-dbc.sectorModel": ev.target.value });
@@ -182,6 +276,16 @@ export function wirePanelFormEvents(el) {
           await a.update({ "system.inProtectorate": ev.target.checked });
         } else if (sf === "sectorModel") {
           await a.update({ "flags.warhammer-dbc.sectorModel": ev.target.value });
+          holoWake();
+        } else if (sf === "binaryInteraction") {
+          const mode = String(ev.target.value || "none");
+          const g0Stars = a.items.filter(i => i.type === "celestialBody" && i.system?.bodyType === "star" && (Number(i.system?.starGroup) || 0) === 0);
+          const allStars = a.items.filter(i => i.type === "celestialBody" && i.system?.bodyType === "star");
+          const patch = { "system.binaryInteraction": mode };
+          if (g0Stars.length === 2 && allStars.length === 2) {
+            patch["system.starConfig"] = mode !== "none" ? STAR_CONFIGS.mergingBinary : STAR_CONFIGS.closeBinary;
+          }
+          await a.update(patch);
           holoWake();
         } else {
           await a.update({ [`system.${sf}`]: ev.target.value });
@@ -292,6 +396,41 @@ export function wirePanelFormEvents(el) {
       const bEl = ev.target.closest(".sx-lbl-pose")?.querySelector(`[data-lbl-readout="${ev.target.dataset.f}"]`);
       if (bEl) bEl.textContent = `${val}°`;
       holoSetDragPreview({ mode: "label-rot", kind: D.sel.kind, id: D.sel.id, angle: val });
+      return;
+    }
+    if (ev.target.dataset?.act === "sys-rift-brush-w") {
+      D.riftBrushWidth = Math.max(22, Math.min(160, Math.round(Number(ev.target.value) || 56)));
+      const out = el.querySelector("[data-sys-rift-brush-out]");
+      if (out) out.textContent = String(D.riftBrushWidth);
+      const hEl = el.querySelector(".sx-hint");
+      if (hEl) hEl.innerHTML = toolHint();
+      return;
+    }
+    if (ev.target.dataset?.bodyF === "riftWidth") {
+      const out = ev.target.closest(".sx-fld")?.querySelector("[data-rift-width-readout]");
+      if (out) out.textContent = String(ev.target.value);
+      return;
+    }
+    if (ev.target.dataset?.gyF === "count" || ev.target.dataset?.gyF === "spread") {
+      const out = ev.target.closest(".sx-gy-panel")?.querySelector(`[data-gy-readout="${ev.target.dataset.gyF}"]`);
+      if (out) out.textContent = String(ev.target.value);
+      return;
+    }
+    if (ev.target.dataset?.gyMix) {
+      const panel = ev.target.closest(".sx-gy-panel");
+      if (panel) {
+        const mix = {};
+        for (const fk of WRECK_FACTION_ORDER) {
+          mix[fk] = Number(panel.querySelector(`[data-gy-mix="${fk}"]`)?.value) || 0;
+        }
+        const norm = normalizeGraveyardConfig({ mix });
+        for (const fk of WRECK_FACTION_ORDER) {
+          const bEl = panel.querySelector(`[data-gy-pct="${fk}"]`);
+          if (bEl) bEl.textContent = `${norm.pcts[fk]}%`;
+          const seg = panel.querySelector(`[data-gy-seg="${fk}"]`);
+          if (seg) seg.style.flex = String(norm.pcts[fk] || 0);
+        }
+      }
       return;
     }
     if (ev.target.dataset?.bodyF === "starSize" || ev.target.dataset?.sysF === "starSize") {

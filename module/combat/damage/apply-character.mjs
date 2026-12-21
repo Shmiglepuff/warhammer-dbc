@@ -2,7 +2,6 @@
 // Применение урона к персонажу / демону (или маршрутизация к технике / Орде).
 
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
-import { getCriticalEffect } from "../../constants/critical-tables.mjs";
 import { applyCriticalEffects, isLethalCritEffect } from "../crit-fx.mjs";
 import { talentDamageIn } from "../../constants/talent-mechanics.mjs";
 import { applyDamageToVehicle } from "../vehicle.mjs";
@@ -269,7 +268,12 @@ export async function applyDamageToActor(actor, damageData = {}) {
         if (legCritMod !== 0) {
           armorNotes.push(`Защита ног (Экстр. Крит. Эффект): ${legCritMod > 0 ? "+" : ""}${legCritMod} (ур. ${rawExtremeLvl} → ${extremeCritLevel})`);
         }
-        critEffect = extremeCritLevel > 0 ? getCriticalEffect(damageType, hitLocation, extremeCritLevel) : null;
+        if (extremeCritLevel > 0) {
+          const { getCriticalEffect } = await import("../../constants/critical-tables.mjs");
+          critEffect = getCriticalEffect(damageType, hitLocation, extremeCritLevel);
+        } else {
+          critEffect = null;
+        }
       }
     } else {
       const overflow = netDamage - currentWounds;
@@ -282,7 +286,12 @@ export async function applyDamageToActor(actor, damageData = {}) {
         critEffectLevel = Math.max(0, newCritical + legCritMod);
         armorNotes.push(`Защита ног (Крит. Эффект): ${legCritMod > 0 ? "+" : ""}${legCritMod} (ур. ${newCritical} → ${critEffectLevel})`);
       }
-      critEffect = critEffectLevel > 0 ? getCriticalEffect(damageType, hitLocation, critEffectLevel) : null;
+      if (critEffectLevel > 0) {
+        const { getCriticalEffect } = await import("../../constants/critical-tables.mjs");
+        critEffect = getCriticalEffect(damageType, hitLocation, critEffectLevel);
+      } else {
+        critEffect = null;
+      }
     }
 
     actorUpdate["system.wounds.value"] = newWounds;

@@ -106,7 +106,7 @@ export const PLANETARY_SECTOR_MODELS = new Set([
 ]);
 
 /** Типы сферических небесных тел, которые всегда отображаются полноценными процедурными 3D-сферами. */
-export const SPHERICAL_BODY_TYPES = new Set(["star", "planet", "moon", "gasGiant"]);
+export const SPHERICAL_BODY_TYPES = new Set(["star", "planet", "planetoid", "moon", "gasGiant"]);
 
 /** Возвращает true, если ID модели относится к устаревшим планетарным/звёздным заглушкам. */
 export function isPlanetarySectorModel(id) {

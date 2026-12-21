@@ -54,6 +54,45 @@
         <div><small>Мод. навигации</small><b>{{navModSigned}}</b></div>
       </div>
     </div>
+    {{#if riftHazard.hasHazard}}
+    <div class="vx-rift-telemetry" style="margin:8px 0 10px;padding:9px 11px;border:1px solid #c94898;border-left:4px solid #e0387c;background:linear-gradient(135deg, rgba(138, 24, 92, 0.24), rgba(66, 20, 108, 0.22));color:var(--cs-ink, #e7dec9);{{#if ignoreRiftHazard}}opacity:0.6;{{/if}}">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <strong style="color:#f49ad2;letter-spacing:0.04em;text-transform:uppercase;font-size:0.9em;">⟁ Влияние Варп-разломов и Штормов</strong>
+          {{#if riftHazard.gellarRequired}}
+          <span style="padding:1px 6px;font-size:0.78em;font-weight:700;border:1px solid #e05268;background:rgba(196, 36, 62, 0.26);color:#ff9aa8;">Поле Геллера обязательно</span>
+          {{/if}}
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.82em;color:var(--cs-muted, #d0b8cc);cursor:pointer;">
+          <input type="checkbox" name="jIgnoreRift" {{#if ignoreRiftHazard}}checked{{/if}}/>
+          <span>Игнорировать (ГМ)</span>
+        </label>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:6px;margin-bottom:6px;{{#if ignoreRiftHazard}}text-decoration:line-through;{{/if}}">
+        <div style="padding:4px 6px;background:rgba(16, 6, 24, 0.55);border:1px solid rgba(201, 72, 152, 0.36);text-align:center;">
+          <small style="display:block;font-size:0.74em;color:#d6b2d0;">Завеса</small>
+          <b style="color:#ff84b8;">{{riftVeilSigned}}</b>
+        </div>
+        <div style="padding:4px 6px;background:rgba(16, 6, 24, 0.55);border:1px solid rgba(201, 72, 152, 0.36);text-align:center;">
+          <small style="display:block;font-size:0.74em;color:#d6b2d0;">Псих. феномены</small>
+          <b style="color:#d498ff;">{{riftPsySigned}}</b>
+        </div>
+        <div style="padding:4px 6px;background:rgba(16, 6, 24, 0.55);border:1px solid rgba(201, 72, 152, 0.36);text-align:center;">
+          <small style="display:block;font-size:0.74em;color:#d6b2d0;">Навигация</small>
+          <b style="color:#ff8896;">{{riftNavSigned}}</b>
+        </div>
+        <div style="padding:4px 6px;background:rgba(16, 6, 24, 0.55);border:1px solid rgba(201, 72, 152, 0.36);text-align:center;">
+          <small style="display:block;font-size:0.74em;color:#d6b2d0;">Столкновения</small>
+          <b style="color:#f4a26c;">{{riftEncSigned}}</b>
+        </div>
+      </div>
+      {{#if riftHazard.sources.length}}
+      <div style="font-size:0.82em;color:#e6cde2;line-height:1.35;">
+        {{#each riftHazard.sources as |src|}}<span style="display:inline-block;margin-right:8px;">• {{src}}</span>{{/each}}
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
     <ol class="vx-steps">
       <li><span class="n">0</span><div class="b"><b>Подготовка</b><div class="bt">
         <button type="button" class="cg-raw vx-jbtn" data-act="jStability">{{{veilIcon "die"}}}Стабильность</button>

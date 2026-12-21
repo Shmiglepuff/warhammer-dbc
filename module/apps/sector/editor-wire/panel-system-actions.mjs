@@ -2,7 +2,7 @@
 // Обработчики кликов панели картографа, относящиеся к звёздным системам, небесным телам и 2D/3D виду системы.
 
 import { completeSystem } from "../../sector-system.mjs";
-import { orbitShip, auspexScanBody } from "../../sector-fleet.mjs";
+import { orbitShip, auspexScanBody, fleetList } from "../../sector-fleet.mjs";
 import { D, RT, CB, atlasRaw, saveAtlas } from "../state-storage.mjs";
 import { fleetRequest } from "../systems-ctx.mjs";
 import { worldToSystem, completeAll } from "../journal-import.mjs";
@@ -17,6 +17,9 @@ import {
   openSystemZoneDialog, deleteSystemZone, updateSystemZoneField
 } from "../system-editor.mjs";
 import { playAuspexPing, playWarpCue } from "../holo-audio.mjs";
+import { normalizeGraveyardConfig } from "../../../constants/star-system-extended.mjs";
+import { toggleVoidFxPopover } from "../system3d/void-fx.mjs";
+import { openSystemExportDialog } from "../system3d/export-handout.mjs";
 
 export function findPrimaryStar(actor) {
   const stars = actor?.items?.filter(i => i.type === "celestialBody" && i.system?.bodyType === "star") || [];
@@ -90,6 +93,56 @@ export async function handleSystemPanelAction(act, { el, t, getA, sysA }) {
       if (!game.user.isGM || D.sel?.kind !== "system") return true;
       const star = findPrimaryStar(game.actors.get(D.sel.id));
       if (star) { await star.update({ "system.starSize": 0 }); holoWake(); }
+      return true;
+    }
+    case "sys-rift-redraw": {
+      if (!game.user.isGM || D.layer !== "system") return true;
+      const targetActor = game.actors.get(D.sysId);
+      const bid = t.dataset.id || t.closest("[data-edit-body]")?.dataset.editBody || D.body;
+      const b = targetActor?.items.get(bid);
+      if (b && b.system?.bodyType === "warpRift") {
+        D.sysTool = "warpRift";
+        D.riftRedrawId = b.id;
+        D.riftBrushWidth = Math.max(22, Math.min(160, Math.round(Number(b.system?.riftWidth) || D.riftBrushWidth || 56)));
+        ui.notifications?.info(`Режим кисти для «${b.name}»: зажмите ЛКМ на карте и проведите линию разлома.`);
+        CB.refresh();
+      }
+      return true;
+    }
+    case "sys-rift-reset": {
+      if (!game.user.isGM || D.layer !== "system") return true;
+      const targetActor = game.actors.get(D.sysId);
+      const bid = t.dataset.id || t.closest("[data-edit-body]")?.dataset.editBody || D.body;
+      const b = targetActor?.items.get(bid);
+      if (b && b.system?.bodyType === "warpRift") {
+        if (D.riftRedrawId === b.id) D.riftRedrawId = "";
+        await b.update({ "system.riftPath": [] });
+        holoWake();
+        CB.refresh();
+      }
+      return true;
+    }
+    case "sys-graveyard-reseed": {
+      if (!game.user.isGM || D.layer !== "system") return true;
+      const targetActor = game.actors.get(D.sysId);
+      const bid = t.closest("[data-edit-body]")?.dataset.editBody || D.body;
+      const b = targetActor?.items.get(bid);
+      if (b) {
+        const cur = normalizeGraveyardConfig(b.system?.graveyard, 1001);
+        const nextSeed = Math.floor(100 + Math.random() * 998900);
+        await b.update({
+          "system.graveyard": {
+            count: cur.count,
+            spread: cur.spread,
+            shape: cur.shape,
+            seed: nextSeed,
+            includeHulks: cur.includeHulks,
+            mix: { ...cur.mix }
+          }
+        });
+        holoWake();
+        CB.refresh();
+      }
       return true;
     }
     case "sys-body-del": {
@@ -168,6 +221,22 @@ export async function handleSystemPanelAction(act, { el, t, getA, sysA }) {
       system3DToggleTilt();
       t.classList.toggle("on");
       return true;
+    case "sv3d-void-fx": {
+      const stage = el.querySelector(".sv3d-stage");
+      if (stage) toggleVoidFxPopover(stage);
+      return true;
+    }
+    case "sv3d-export": {
+      const targetActor = game.actors.get(D.layer === "system" ? D.sysId : D.sel?.id);
+      if (!targetActor || targetActor.type !== "starSystem") return true;
+      const sysShips = fleetList(RT.ctx?.A || getA()).filter(f => f.sys === targetActor.id && !f.inWarp);
+      openSystemExportDialog(targetActor, {
+        isGM: Boolean(game.user?.isGM),
+        sectorName: RT.ctx?.sectorName || "",
+        ships: sysShips
+      });
+      return true;
+    }
     case "sys-exit":
       exitSystem();
       return true;

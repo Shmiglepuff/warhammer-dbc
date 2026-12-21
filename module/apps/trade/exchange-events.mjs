@@ -16,6 +16,7 @@ import {
   openMoneyChangerDialog
 } from "./wallet-ui.mjs";
 import { ACTIVE_DEAL_KEY, ACTIVE_CONTRACT_KEY, writeSession } from "./exchange-helpers.mjs";
+import { setTradeDealReadiness } from "./store.mjs";
 
 export function applyDomFilter(el, scope, query) {
   const q = String(query || "").trim().toLowerCase();
@@ -187,6 +188,9 @@ export function bindTradeExchangeEvents(app, el) {
       if (["marketKey", "shipId", "negotiatorId", "relation", "tactic", "offerBonusOc", "wantBonusOc"].includes(f)) {
         d.lastOutcome = null; patch.lastOutcome = null;
       }
+      if (["marketKey", "relation", "offerBonusOc", "wantBonusOc"].includes(f)) {
+        d.playerReady = false; d.gmApproved = false;
+      }
       app._persistDeal(d, patch);
       app.render();
       return;
@@ -357,6 +361,35 @@ export function bindTradeExchangeEvents(app, el) {
       d.allowPlayerEdit = d.allowPlayerEdit === false;
       app._persistDeal(d, { allowPlayerEdit: d.allowPlayerEdit });
       app.render();
+      return;
+    }
+    if (act === "toggle-player-ready") {
+      const d = app._activeDeal();
+      const nextVal = !d.playerReady;
+      d.playerReady = nextVal;
+      if (d._draft) {
+        app._persistDeal(d).then(() => app.render());
+      } else {
+        app.render();
+        setTradeDealReadiness(d.id, "player", nextVal).then(ok => {
+          if (!ok) { app._loadFromWorld(); app.render(); }
+        });
+      }
+      return;
+    }
+    if (act === "toggle-gm-approve") {
+      if (!globalThis.game?.user?.isGM) return;
+      const d = app._activeDeal();
+      const nextVal = !d.gmApproved;
+      d.gmApproved = nextVal;
+      if (d._draft) {
+        app._persistDeal(d).then(() => app.render());
+      } else {
+        app.render();
+        setTradeDealReadiness(d.id, "gm", nextVal).then(ok => {
+          if (!ok) { app._loadFromWorld(); app.render(); }
+        });
+      }
       return;
     }
     if (act === "deal-to-contract") { app._convertDealToContract(); return; }

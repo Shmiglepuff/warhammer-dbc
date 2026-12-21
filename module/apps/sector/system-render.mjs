@@ -2,9 +2,15 @@
 // HTML-рендер слоя звёздной системы, досье небесного тела и дерева тел по зонам.
 
 import {
-  BODY_TYPES, ZONES, STAR_CLASSES, STAR_PROFILES, BODY_SIZES, GRAVITY, ATMOSPHERE_PRESENCE,
+  BODY_TYPES, ZONES, STAR_CLASSES, STAR_CONFIGS, STAR_PROFILES, BODY_SIZES, GRAVITY, ATMOSPHERE_PRESENCE,
   ATMOSPHERE_TYPE, CLIMATE, HABITABILITY, WORLD_CLASSES, WORLD_ENVIRONMENTS, IMP_CATEGORIES
 } from "../../constants/star-system.mjs";
+import {
+  BINARY_INTERACTION_PROFILES, WARP_RIFT_TIERS, resolveRiftPalette,
+  normalizeRiftPath, sampleRiftSpline,
+  WRECK_FACTIONS, WRECK_FACTION_ORDER,
+  GRAVEYARD_SHAPES, normalizeGraveyardConfig
+} from "../../constants/star-system-extended.mjs";
 import { resolveStarAppearance } from "../../constants/star-appearance.mjs";
 import {
   SYSTEM_ZONE_KINDS, SYSTEM_ZONE_SHAPES, SYSTEM_ZONE_INTENSITIES,
@@ -26,7 +32,7 @@ const COG_CODE = {
   hive: "HIV", forge: "FRG", agri: "AGR", fortress: "FRT", shrine: "SHR", cardinal: "CRD",
   civilised: "CIV", industrial: "IND", death: "DTH", daemon: "DMN", quarantine: "QRN",
   penal: "PNL", research: "RSC", knight: "KNT", frontier: "FNT", pleasure: "PLS",
-  mining: "MNG", quarry: "QRY", warZone: "WAR", feral: "FRL", feudal: "FDL", dead: "DED"
+  mining: "MNG", quarry: "QRY", warZone: "WAR", feral: "FRL", feudal: "FDL", dead: "DED", shattered: "SHT"
 };
 const COG_ENV = {
   temperate: "TEM", ocean: "OCN", jungle: "JNG", desert: "DSR", ice: "CRY", death: "IGN", dead: "BAR"
@@ -38,7 +44,7 @@ function bodyCatalogMeta(b, isGM) {
   const h = hashStr(b.id || b.name || "sys");
   const scouted = isGM || !!s.scouted;
   const cls = scouted
-    ? (s.bodyType === "gasGiant" ? "GAS" : COG_CODE[s.worldClass] || COG_ENV[s.worldEnv] || "TER")
+    ? (s.bodyType === "gasGiant" ? "GAS" : s.bodyType === "planetoid" ? "PLD" : (s.shattered || s.worldClass === "shattered") ? "SHT" : COG_CODE[s.worldClass] || COG_ENV[s.worldEnv] || "TER")
     : "UNK";
   const prefix = ["XL", "MK", "OR", "RT", "AX", "VX"][h % 6];
   const num = String(10 + ((h >>> 4) % 89));
@@ -83,7 +89,7 @@ function planetHTML(b, size, opts, up = true) {
     return `<span class="sv-glyph art g-signal ${rotCls}" style="--sz0:${size}px"><img src="${objectSprite(b, isGM)}" alt="" draggable="false"/></span>`;
   }
   const t = s.bodyType;
-  if (!["planet", "moon", "gasGiant"].includes(t)) {
+  if (!["planet", "planetoid", "moon", "gasGiant"].includes(t)) {
     const ownK = (isGM || s.scouted) ? (ownerInfo(s)?.key || "none") : "none";
     const art = objectSprite(b, isGM);
     return `<span class="sv-glyph art g-${t} own-${ownK} ${rotCls}" style="--sz0:${size}px"><img src="${art}" alt="" draggable="false"/></span>`;
@@ -91,8 +97,9 @@ function planetHTML(b, size, opts, up = true) {
   const lk = bodyLook(s, b.id);
   const art = planetSprite(b, isGM);
   const exoCls = t === "gasGiant" && s.exotic ? "is-exotic" : "";
+  const shCls = (s.shattered || s.worldClass === "shattered") ? "is-shattered" : "";
   const ringedCls = (art.includes("-ring.webp") || art.includes("planet-forge-0.webp")) ? "is-ringed" : "";
-  return `<span class="sv-glyph art pl-art k-${lk.kind} ${t === "gasGiant" ? "is-gas" : ""} ${ringedCls} ${exoCls} ${isGM && !s.scouted ? "unsc" : ""} ${rotCls}" style="--sz0:${size}px;--atm:${lk.atm || "transparent"}">
+  return `<span class="sv-glyph art pl-art k-${lk.kind} ${t === "gasGiant" ? "is-gas" : ""} ${t === "planetoid" ? "is-planetoid" : ""} ${shCls} ${ringedCls} ${exoCls} ${isGM && !s.scouted ? "unsc" : ""} ${rotCls}" style="--sz0:${size}px;--atm:${lk.atm || "transparent"}">
     <img src="${art}" alt="" draggable="false"/>
   </span>`;
 }
@@ -122,16 +129,21 @@ export function systemLayerHTML(actor, opts = {}) {
   const sel = opts.sel || "";
   const selZone = opts.selZone || "";
   const ships = opts.ships || [];
-  const sig = JSON.stringify([actor.id, L.bodies.map(b => {
+  const binMode = String(actor.system?.binaryInteraction || "none");
+  const sig = JSON.stringify([actor.id, binMode, L.bodies.map(b => {
     const s = b.system;
-    return [b.id, b.name, s.bodyType, s.starClass, s.starColorPreset || "", s.starCustomColor || "", s.starSize || 0, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType, s.orbitOrder, s.orbitAngle, s.orbitPos, b.flags?.["warhammer-dbc"]?.sectorModel || ""];
+    return [b.id, b.name, s.bodyType, s.starClass, s.starColorPreset || "", s.starCustomColor || "", s.starSize || 0, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.shattered ? 1 : 0, s.riftTier || 0, s.riftWidth || 56, s.riftPalette || "cicatrix", s.riftPath?.length ? JSON.stringify(s.riftPath) : "", s.graveyard ? JSON.stringify(s.graveyard) : "", s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType, s.orbitOrder, s.orbitAngle, s.orbitPos, b.flags?.["warhammer-dbc"]?.sectorModel || ""];
   }), (L.systemZones || []).map(z => [z.id, z.name, z.kind, z.shape, z.palette, z.customColor, z.x, z.z, z.rx, z.rz, z.rot, z.rIn, z.rOut, z.aStart, z.aEnd, z.density, z.intensity, z.hidden]), ships.map(x => [x.id, x.body, x.name, x.color]), isGM, selZone]);
   const g0 = L.groups[0];
   const st0 = g0.stars[0] || null;
+  const hasStar0 = g0.stars.length > 0;
+  const hasRift0 = L.statics.some(st => st.b?.system?.bodyType === "warpRift");
   const sc0 = st0?.system.starClass || "yellowDwarf";
-  const app0 = resolveStarAppearance(st0 || { system: { bodyType: "star", starClass: sc0 } });
-  const col0 = app0.hasCustomColor ? app0.hex : (STAR_TINT[sc0] || "#e9c46a");
-  const starD0 = app0.hasExplicitSize ? app0.diameter2D : (STAR_SIZE[sc0] || 90);
+  const app0 = st0 ? resolveStarAppearance(st0) : null;
+  const col0 = !hasStar0
+    ? (hasRift0 ? "#c83c82" : "#3a5682")
+    : (app0?.hasCustomColor ? app0.hex : (STAR_TINT[sc0] || "#e9c46a"));
+  const starD0 = !hasStar0 ? 44 : (app0?.hasExplicitSize ? app0.diameter2D : (STAR_SIZE[sc0] || 90));
 
   const r = rng(hashStr(actor.id + "bg"));
   const starPalette = ["#fff8e6", "#d4e6ff", "#f6d8a6", "#bce8dc", "#e8c4c0"];
@@ -198,18 +210,87 @@ export function systemLayerHTML(actor, opts = {}) {
       <text class="sv-syszone-lbl" x="${ax}" y="${ay}" fill="${cols.rimHex}">${esc(`${kCfg.icon} ${z.name}`)}</text>
     </g>`;
   }).join("");
+  const st1 = g0.stars[1] || null;
+  const app1 = st1 ? resolveStarAppearance(st1) : null;
+  const col1 = st1 ? (app1?.hasCustomColor ? app1.hex : (STAR_TINT[st1.system?.starClass] || "#bfe0ff")) : "#bfe0ff";
+  const binBridgeDefs = (g0.stars.length >= 2 && binMode !== "none")
+    ? `<linearGradient id="svBinGrad" x1="${CX - 62}" y1="${CY}" x2="${CX + 62}" y2="${CY}" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="${col0}" stop-opacity=".86"/>
+        <stop offset=".52" stop-color="#ffd894" stop-opacity=".72"/>
+        <stop offset="1" stop-color="${col1}" stop-opacity=".88"/>
+      </linearGradient>`
+    : "";
+  const binBridgeSvg = (g0.stars.length >= 2 && binMode !== "none")
+    ? (binMode === "contactStorm"
+      ? `<g class="sv-bin-stream is-storm">
+          <path d="M ${CX - 54} ${CY - 6} C ${CX - 18} ${CY - 44}, ${CX + 18} ${CY + 44}, ${CX + 54} ${CY + 6}" fill="none" stroke="url(#svBinGrad)" stroke-width="22" stroke-opacity=".22" stroke-linecap="round"/>
+          <path d="M ${CX - 54} ${CY - 6} C ${CX - 18} ${CY - 44}, ${CX + 18} ${CY + 44}, ${CX + 54} ${CY + 6}" fill="none" stroke="url(#svBinGrad)" stroke-width="11" stroke-opacity=".56" stroke-linecap="round"/>
+          <path d="M ${CX - 54} ${CY + 6} C ${CX - 18} ${CY + 44}, ${CX + 18} ${CY - 44}, ${CX + 54} ${CY - 6}" fill="none" stroke="url(#svBinGrad)" stroke-width="18" stroke-opacity=".20" stroke-linecap="round"/>
+          <path d="M ${CX - 54} ${CY + 6} C ${CX - 18} ${CY + 44}, ${CX + 18} ${CY - 44}, ${CX + 54} ${CY - 6}" fill="none" stroke="url(#svBinGrad)" stroke-width="9" stroke-opacity=".52" stroke-linecap="round"/>
+          <circle cx="${CX}" cy="${CY}" r="24" fill="url(#svBinGrad)" opacity=".22"/>
+        </g>`
+      : `<g class="sv-bin-stream is-roche">
+          <path d="M ${CX - 52} ${CY - 4} C ${CX - 14} ${CY - 30}, ${CX + 18} ${CY - 22}, ${CX + 52} ${CY + 4}" fill="none" stroke="url(#svBinGrad)" stroke-width="18" stroke-opacity=".18" stroke-linecap="round"/>
+          <path d="M ${CX - 52} ${CY - 4} C ${CX - 14} ${CY - 30}, ${CX + 18} ${CY - 22}, ${CX + 52} ${CY + 4}" fill="none" stroke="url(#svBinGrad)" stroke-width="9" stroke-opacity=".50" stroke-linecap="round"/>
+          <path d="M ${CX - 50} ${CY - 2} C ${CX - 12} ${CY - 24}, ${CX + 18} ${CY - 18}, ${CX + 52} ${CY + 2}" fill="none" stroke="#fff3d6" stroke-width="3.0" stroke-opacity=".72" stroke-linecap="round"/>
+        </g>`)
+    : "";
+  const drawnRiftIds = new Set();
+  const drawnRiftSvgList = [];
+  for (const st of (L.statics || [])) {
+    const b = st.b, s = b.system;
+    if (s.bodyType !== "warpRift" || masked(b, isGM)) continue;
+    const rPath = normalizeRiftPath(s.riftPath);
+    if (rPath.length < 2) continue;
+    drawnRiftIds.add(b.id);
+    const sp = sampleRiftSpline(rPath, 36);
+    if (sp.length < 2) continue;
+    const pal = resolveRiftPalette(s.riftPalette);
+    const rW = Math.max(22, Math.min(160, Number(s.riftWidth) || 56));
+    const hSeed = hashStr(b.id);
+    // Строим зубчатый контур левого и правого края прорехи
+    const leftPts = [], rightPts = [], corePts = [];
+    for (let i = 0; i < sp.length; i++) {
+      const pt = sp[i];
+      const pinch = Math.pow(Math.sin(Math.max(0.01, Math.min(0.99, pt.u)) * Math.PI), 0.55);
+      const jagL = 0.65 + 0.55 * Math.abs(Math.sin(i * 1.9 + hSeed * 0.13));
+      const jagR = 0.65 + 0.55 * Math.abs(Math.cos(i * 2.3 + hSeed * 0.21));
+      const wL = rW * 0.36 * pinch * jagL;
+      const wR = rW * 0.36 * pinch * jagR;
+      const cx0 = CX + pt.x, cy0 = CY + pt.z;
+      leftPts.push(`${(cx0 - pt.nx * wL).toFixed(1)},${(cy0 - pt.nz * wL).toFixed(1)}`);
+      rightPts.unshift(`${(cx0 + pt.nx * wR).toFixed(1)},${(cy0 + pt.nz * wR).toFixed(1)}`);
+      const zig = Math.sin(i * 2.7 + hSeed) * rW * 0.08 * pinch;
+      corePts.push(`${(cx0 + pt.nx * zig).toFixed(1)},${(cy0 + pt.nz * zig).toFixed(1)}`);
+    }
+    const polyD = `M ${leftPts.join(" L ")} L ${rightPts.join(" L ")} Z`;
+    const coreD = `M ${corePts.join(" L ")}`;
+    const mid = sp[Math.floor(sp.length / 2)];
+    const mx = (CX + mid.x).toFixed(1), my = (CY + mid.z + rW * 0.58 + 24).toFixed(1);
+    const isSelR = b.id === sel;
+    drawnRiftSvgList.push(`<g class="sv-drawn-rift ${isSelR ? "sel" : ""}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="cursor:pointer">
+      <path d="${coreD}" fill="none" stroke="${pal.hex}" stroke-width="${(rW * 1.15).toFixed(1)}" stroke-opacity="0.11" stroke-linecap="round"/>
+      <path d="${coreD}" fill="none" stroke="${pal.hex}" stroke-width="${(rW * 0.72).toFixed(1)}" stroke-opacity="0.22" stroke-linecap="round"/>
+      <path d="${polyD}" fill="#0a0316" fill-opacity="0.92" stroke="${pal.hex}" stroke-width="${isSelR ? "3.2" : "2.1"}" stroke-linejoin="round"/>
+      <path d="${coreD}" fill="none" stroke="#ffe4f6" stroke-width="1.8" stroke-opacity="0.88" stroke-dasharray="12 5 4 5"/>
+      <text class="sv-syszone-lbl" x="${mx}" y="${my}" fill="${isSelR ? "#fff6de" : "#ffd2ee"}" stroke="#050812" stroke-width="3.2" paint-order="stroke">${esc(b.name)}</text>
+    </g>`);
+  }
   const back = `<svg class="sv-back" viewBox="0 0 ${C} ${C}" width="${C}" height="${C}">
       <defs>
         <radialGradient id="svWarm" cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.3)}" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="${col0}" stop-opacity=".28"/><stop offset=".18" stop-color="${col0}" stop-opacity=".11"/>
-          <stop offset=".45" stop-color="${col0}" stop-opacity=".03"/><stop offset="1" stop-color="${col0}" stop-opacity="0"/></radialGradient>
+          <stop offset="0" stop-color="${col0}" stop-opacity="${hasStar0 ? ".28" : (hasRift0 ? ".18" : ".08")}"/><stop offset=".18" stop-color="${col0}" stop-opacity="${hasStar0 ? ".11" : ".04"}"/>
+          <stop offset=".45" stop-color="${col0}" stop-opacity=".02"/><stop offset="1" stop-color="${col0}" stop-opacity="0"/></radialGradient>
+        ${binBridgeDefs}
         ${sysZoneDefs.join("")}
       </defs>
       <g class="sv-holo-grid">${holoGrid}</g>
       <g class="sv-stars">${stars}</g>
       <circle cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.45)}" fill="url(#svWarm)"/>
+      ${binBridgeSvg}
       <circle class="sv-bio" cx="${CX}" cy="${CY}" r="${(bio[0] + bio[1]) / 2}" stroke-width="${bio[1] - bio[0] - 30}"/>
       <g class="sv-syszones">${sysZoneShapes}</g>
+      <g class="sv-drawn-rifts">${drawnRiftSvgList.join("")}</g>
       <g class="sv-astro-far">${outerAstro}</g>
       <g class="sv-zones">${zoneEdges}${zoneLbl}</g>
       <g class="sv-belts">${beltBands}</g>
@@ -287,6 +368,7 @@ export function systemLayerHTML(actor, opts = {}) {
 
   const staticsHTML = L.statics.map(st => {
     const b = st.b, s = b.system, mk = masked(b, isGM), h = hashStr(b.id);
+    if (drawnRiftIds.has(b.id)) return "";
     const t = mk ? "signal" : s.bodyType;
     const name = mk ? "Неопознанный сигнал" : b.name;
     const far = st.gr.gi > 0 ? "far" : "";
@@ -366,9 +448,17 @@ export function bodyDossierHTML(b, opts = {}) {
         <p>${esc(prof.summary)}</p>
         <div class="sx-star-rules"><b>Игровые эффекты:</b> ${esc(prof.rules)}</div>
       </div>`)}` : "";
+    const binMode = String(actor.system?.binaryInteraction || "none");
+    const g0Stars = actor.items.filter(i => i.type === "celestialBody" && isStar(i) && (Number(i.system?.starGroup) || 0) === 0);
+    const binProf = (g0Stars.length >= 2 && (Number(s.starGroup) || 0) === 0) ? BINARY_INTERACTION_PROFILES[binMode] : null;
+    const binHtml = binProf ? ixSec("Взаимодействие двойной звезды", `<div class="sx-star-prof">
+      <div class="sx-star-tag">${esc(binProf.tag)}</div>
+      <p>${esc(binProf.summary)}</p>
+      <div class="sx-star-rules"><b>Игровые эффекты:</b> ${esc(binProf.rules)}</div>
+    </div>`) : "";
     const subTxt = `${STAR_CLASSES[sc] || "Звезда"} · Размер ${app.sizeTier}/10`;
     return ixFrame({ ...base, sub: esc(subTxt), accent: tintCol, acts: [backAct, focusAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
-      html: `${starShowcase}${metaKvs}${profHtml}${s.orbitalFeatures ? `<div class="sx-desc">${esc(s.orbitalFeatures)}</div>` : ""}${actor.system.starConfig ? ixNote(`Конфигурация: ${esc(actor.system.starConfig)}`) : ""}` }] });
+      html: `${starShowcase}${metaKvs}${binHtml}${profHtml}${s.orbitalFeatures ? `<div class="sx-desc">${esc(s.orbitalFeatures)}</div>` : ""}${actor.system.starConfig ? ixNote(`Конфигурация: ${esc(STAR_CONFIGS[actor.system.starConfig] || actor.system.starConfig)}`) : ""}` }] });
   }
   const own = scouted ? ownerInfo(s) : null;
   const imps = isGM ? (s.improvements || []) : visibleImps(s, false);
@@ -378,7 +468,34 @@ export function bodyDossierHTML(b, opts = {}) {
   const showLore = isGM || !!s.revealed;
   const def = s.defense || {};
   const hasDef = !!(def.weapons || def.garrison || def.strength || def.notes);
-  const planetish = ["planet", "moon", "gasGiant"].includes(s.bodyType);
+  const planetish = ["planet", "planetoid", "moon", "gasGiant"].includes(s.bodyType);
+  const isShattered = Boolean(s.shattered || s.worldClass === "shattered");
+  const riftMeta = s.bodyType === "warpRift"
+    ? (WARP_RIFT_TIERS[Math.max(1, Math.min(3, Math.round(Number(s.riftTier) || 2)))] || WARP_RIFT_TIERS[2])
+    : null;
+  const riftPal = s.bodyType === "warpRift" ? resolveRiftPalette(s.riftPalette) : null;
+  const riftIsDrawn = s.bodyType === "warpRift" && normalizeRiftPath(s.riftPath).length >= 2;
+  const gyCfg = s.bodyType === "shipGraveyard" ? normalizeGraveyardConfig(s.graveyard, 1001) : null;
+  const gyHtml = gyCfg ? ixSec("Состав поля битвы", `
+    <div class="sv-kvs">
+      ${row("Остовов", `${gyCfg.count} ед.`)}
+      ${row("Разброс", `R ${gyCfg.spread}`)}
+      ${row("Геометрия", GRAVEYARD_SHAPES[gyCfg.shape] || gyCfg.shape)}
+      ${row("Скитальцы", gyCfg.includeHulks ? "Есть флагман-скиталец" : "Только корабли")}
+    </div>
+    <div class="ix-bar" style="margin-top:6px">${WRECK_FACTION_ORDER.filter(k => gyCfg.pcts[k] > 0).map(k => `<i style="--c:${WRECK_FACTIONS[k].color};flex:${gyCfg.pcts[k]}" data-tooltip="${esc(WRECK_FACTIONS[k].label)}: ${gyCfg.pcts[k]}%"></i>`).join("")}</div>
+    <div class="ix-legend">${WRECK_FACTION_ORDER.filter(k => gyCfg.pcts[k] > 0).sort((a, b) => gyCfg.pcts[b] - gyCfg.pcts[a]).map(k => `<span style="--c:${WRECK_FACTIONS[k].color}"><i></i>${esc(WRECK_FACTIONS[k].label)}<b>${gyCfg.pcts[k]}%</b></span>`).join("")}</div>`) : "";
+  const riftHtml = riftMeta ? ixSec(`Варп-разлом · Ур. ${riftMeta.tier} (${riftMeta.label})`, `<div class="sv-kvs" style="margin-bottom:6px">
+    ${row("Форма", riftIsDrawn ? "Протянутая 3D-прореха (кисть)" : "Локальная брешь")}
+    ${row("Ширина", `${Math.max(22, Math.min(160, Math.round(Number(s.riftWidth) || 56)))} ед.`)}
+    ${row("Спектр", riftPal?.label || "Цикатрикс")}
+  </div><div class="sx-star-prof">
+    <p>${esc(riftMeta.summary)}</p>
+    <div class="sx-star-rules"><b>Игровые эффекты:</b> ${esc(riftMeta.rules)}</div>
+  </div>`) : "";
+  const shatteredHtml = (planetish && isShattered)
+    ? ixNote("Физически расколотый мир: кора разорвана до пылающей мантии, в пустоте дрейфуют континентальные осколки. Невозможна стандартная высадка без скафандров и грав-стабилизации.", "call")
+    : "";
   const moons = actor.items.filter(i => i.type === "celestialBody" && i.system.parentId === b.id);
   const lk = planetish ? bodyLook(s, b.id) : null;
 
@@ -397,6 +514,7 @@ export function bodyDossierHTML(b, opts = {}) {
       : objArt ? `<div class="ix-art-card t-${esc(s.bodyType)}"><img src="${objArt}" alt=""/></div>` : ""}
     ${s.presence && s.presence !== WORLD_CLASSES[s.worldClass] && !(s.description || "").startsWith(s.presence) ? ixNote(esc(s.presence)) : ""}
     ${s.description ? `<div class="sx-desc">${esc(s.description)}</div>` : ""}
+    ${shatteredHtml}${riftHtml}${gyHtml}
     ${planetish ? ixSec("Мир", `<div class="sv-kvs">
       ${row("Размер", BODY_SIZES[s.bodySize])}${row("Гравитация", GRAVITY[s.gravity])}
       ${row("Атмосфера", [ATMOSPHERE_PRESENCE[s.atmospherePresence], ATMOSPHERE_TYPE[s.atmosphereType]].filter(Boolean).join(", "))}
@@ -421,7 +539,10 @@ export function bodyDossierHTML(b, opts = {}) {
   return ixFrame({ ...base, accent: own ? `var(--oc-${own.key}, var(--brass-hi))` : undefined,
     badges: [own ? `<span class="ix-badge own own-${own.key}">${esc(own.label)}</span>` : "",
       scouted && isLifeWorld(s) ? ixBadge("Жизнь", "ok", "fa-seedling") : "",
-      s.worldClass && scouted ? ixBadge(esc(WORLD_CLASSES[s.worldClass] || s.worldClass), "gold") : "",
+      s.worldClass && scouted ? ixBadge(esc(WORLD_CLASSES[s.worldClass] || s.worldClass), s.worldClass === "shattered" ? "bad" : "gold") : "",
+      isShattered && s.worldClass !== "shattered" && scouted ? ixBadge("Расколотый мир", "bad", "fa-meteor") : "",
+      riftMeta && scouted ? ixBadge(`Разлом Ур.${riftMeta.tier}`, "bad", "fa-hurricane") : "",
+      gyCfg && scouted ? ixBadge(`${gyCfg.count} остовов`, "gold", "fa-skull-crossbones") : "",
       tithe ? ixBadge(esc(tithe), "", "fa-scale-balanced", "Имперская десятина") : "",
       !scouted ? ixBadge("Не разведано", "dim", "fa-binoculars") : "",
       isGM ? ixBadge(s.scouted ? "Разведано" : "Игроки не знают", s.scouted ? "ok" : "dim", s.scouted ? "fa-eye" : "fa-eye-slash") : ""],

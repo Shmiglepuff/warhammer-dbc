@@ -16,6 +16,15 @@ import {
   openCaseDialog, openNoteDialog, openLogisticsDialog,
   openStealthIncidentDialog, openCoverIdentityDialog
 } from "./dialogs.mjs";
+import {
+  openEvidenceDialog, nextEvidenceStatus, applyCampaignStealthDelta, openCombatStealthDialog
+} from "./evidence-board.mjs";
+import {
+  syncCampaignUnitsToBattleHQ, pullBattleCasualtiesToCampaign
+} from "./battle-bridge.mjs";
+import {
+  rollRetinueAssistCheck, openRetinueDowntime, openRetinueActionsDialog
+} from "./radial-retinue.mjs";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const rid = () => globalThis.foundry?.utils?.randomID?.() || ("c" + Math.random().toString(36).slice(2, 10));
@@ -73,18 +82,69 @@ export async function handleCampaignAction(act, btn, D, { render }) {
   // ── Локальные UI-действия (доступны всем игрокам без записи в мир) ──
   if (act === "cm-stage") { D.cmStage = btn.dataset.stage || "front"; render(); return true; }
   if (act === "cm-ret-view") { D.cmRetView = btn.dataset.view === "hierarchy" ? "hierarchy" : "radial"; render(); return true; }
-  if (act === "cm-ret-sel") { D.cmRetSel = id; render(); return true; }
   if (act === "cm-note-filter") { D.cmNoteTag = btn.dataset.tag || ""; render(); return true; }
   if (act === "cm-open-actor") {
     const a = id ? globalThis.game?.actors?.get?.(id) : null;
     if (a && (isGM || a.visible !== false)) a.sheet?.render(true);
     return true;
   }
+  if (act === "cm-ev-open-uuid") {
+    const uuid = String(btn?.dataset?.uuid || "").trim();
+    if (!uuid) return true;
+    const doc = await globalThis.fromUuid?.(uuid);
+    if (!doc) {
+      globalThis.ui?.notifications?.warn?.("Привязанный документ не найден в мире.");
+      return true;
+    }
+    const allowed = isGM || doc.visible !== false || doc.testUserPermission?.(globalThis.game?.user, "OBSERVER");
+    if (!allowed) {
+      globalThis.ui?.notifications?.warn?.("Нет доступа к этому документу.");
+      return true;
+    }
+    doc.sheet?.render?.(true);
+    return true;
+  }
 
-  // ── Публикации в чат (доступны игрокам и ГМу) ──
+  // ── Публикации в чат и интерактивные действия Свиты (доступны игрокам и ГМу) ──
   const curState = getProtectorateState();
   const curCm = curState.campaign;
   const curDef = getCampaignModeDef(curCm.mode);
+
+  const openMemberEdit = (member) => {
+    if (!isGM || !member) return;
+    openRetinueMemberDialog(member, curCm.retinue.members, curDef, vals =>
+      mutateCampaign(cm => {
+        const tgt = cm.retinue.members.find(x => x.id === member.id);
+        if (tgt) Object.assign(tgt, vals);
+      }, render)
+    );
+  };
+
+  if (act === "cm-ret-sel") {
+    const wasSelected = Boolean(id && id !== "__superior__" && D.cmRetSel === id);
+    D.cmRetSel = id;
+    render();
+    if (wasSelected) {
+      const m = curCm.retinue.members.find(x => x.id === id);
+      if (m) openRetinueActionsDialog(m, curDef, { isGM, onEdit: openMemberEdit });
+    }
+    return true;
+  }
+  if (act === "cm-ret-actions") {
+    const m = curCm.retinue.members.find(x => x.id === id);
+    if (m) openRetinueActionsDialog(m, curDef, { isGM, onEdit: openMemberEdit });
+    return true;
+  }
+  if (act === "cm-ret-assist") {
+    const m = curCm.retinue.members.find(x => x.id === id);
+    if (m) await rollRetinueAssistCheck(m, curDef);
+    return true;
+  }
+  if (act === "cm-ret-downtime") {
+    const m = curCm.retinue.members.find(x => x.id === id);
+    if (m) openRetinueDowntime(m);
+    return true;
+  }
 
   if (act === "cm-ret-chat") {
     const m = curCm.retinue.members.find(x => x.id === id);
@@ -527,6 +587,87 @@ export async function handleCampaignAction(act, btn, D, { render }) {
   }
   if (act === "cm-note-del") {
     await mutateCampaign(cm => { cm.inquisition.notes = cm.inquisition.notes.filter(x => x.id !== id); }, render);
+    return true;
+  }
+
+  if (act === "cm-stealth-combat") {
+    const res = await openCombatStealthDialog();
+    if (!res) return true;
+    if (!res.planetDelta && !res.sectorDelta) {
+      globalThis.ui?.notifications?.info?.("Бой прошёл без засвета — скрытность не изменилась.");
+      return true;
+    }
+    const reason = res.note ? `${res.note} (${res.summary})` : res.summary;
+    await applyCampaignStealthDelta(res.planetDelta, reason, {
+      scope: "planet",
+      sectorDelta: res.sectorDelta,
+      postChat: true
+    });
+    render?.();
+    return true;
+  }
+
+  // ── Мост Фронт ↔ Штаб Битв (Battle HQ) ──
+  if (act === "cm-bhq-push") {
+    await syncCampaignUnitsToBattleHQ(curCm.warfront.units, curDef, { openHQ: true });
+    return true;
+  }
+  if (act === "cm-bhq-pull") {
+    const res = pullBattleCasualtiesToCampaign(curCm.warfront.units);
+    if (!res.ok) return true;
+    if (!res.updatedCount) {
+      globalThis.ui?.notifications?.info?.("В Штабе Битв не найдено формирований, совпадающих с подразделениями фронта.");
+      return true;
+    }
+    await mutateCampaign(cm => { cm.warfront.units = res.units; }, render);
+    globalThis.ui?.notifications?.info?.(`Потери из Штаба Битв перенесены (${res.updatedCount} подразд.).`);
+    if (res.reportLines.length) {
+      await postCampaignCard({
+        title: "Сводка потерь из Штаба Битв",
+        subtitle: curDef.tabLabel,
+        body: res.reportLines.join("\n"),
+        accent: curDef.accent
+      });
+    }
+    return true;
+  }
+
+  // ── Доска улик и связей (Инквизиция / Арлекины / Ковен) ──
+  if (act === "cm-ev-add" || act === "cm-ev-edit") {
+    const caseId = btn.dataset.case || "";
+    const targetCase = curCm.inquisition.cases.find(c => c.id === caseId);
+    if (!targetCase) return true;
+    const existing = act === "cm-ev-edit" ? (targetCase.evidence || []).find(e => e.id === id) : null;
+    const saved = await openEvidenceDialog(targetCase, existing, targetCase.evidence || []);
+    if (!saved) return true;
+    await mutateCampaign(cm => {
+      const c = cm.inquisition.cases.find(x => x.id === caseId);
+      if (!c) return;
+      if (!Array.isArray(c.evidence)) c.evidence = [];
+      const idx = c.evidence.findIndex(e => e.id === saved.id);
+      if (idx >= 0) c.evidence[idx] = saved;
+      else c.evidence.push(saved);
+    }, render);
+    return true;
+  }
+  if (act === "cm-ev-status") {
+    const caseId = btn.dataset.case || "";
+    await mutateCampaign(cm => {
+      const c = cm.inquisition.cases.find(x => x.id === caseId);
+      const ev = c?.evidence?.find(e => e.id === id);
+      if (ev) ev.status = nextEvidenceStatus(ev.status);
+    }, render);
+    return true;
+  }
+  if (act === "cm-ev-del") {
+    const caseId = btn.dataset.case || "";
+    await mutateCampaign(cm => {
+      const c = cm.inquisition.cases.find(x => x.id === caseId);
+      if (!c || !Array.isArray(c.evidence)) return;
+      c.evidence = c.evidence
+        .filter(e => e.id !== id)
+        .map(e => ({ ...e, linkedIds: (e.linkedIds || []).filter(tid => tid !== id) }));
+    }, render);
     return true;
   }
 

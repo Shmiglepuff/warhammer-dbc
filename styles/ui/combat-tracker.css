@@ -663,3 +663,69 @@ html.wh-theme-night :is(#combat, #combat-popout, .combat-sidebar) .token-initiat
   background: color-mix(in srgb, var(--hw-crt, var(--u-acc)) 16%, var(--rt-well, var(--u-bg))) !important;
   color: var(--hw-crt-hi, var(--rt-title, var(--u-acc-hi))) !important;
 }
+.whc-act.whc-oob {
+  opacity: 0.62;
+  border-style: dashed;
+}
+.whc-act-tag {
+  margin-left: 3px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--rt-shell-0, #050806) 76%, transparent);
+  font-style: normal;
+  font-size: 9.5px;
+  color: var(--hw-crt-hi, var(--rt-muted, var(--u-dim)));
+}
+.whc-tac-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 2px 0;
+  padding: 4px 6px;
+  border-radius: var(--u-r, 3px);
+  border: 1px solid var(--rt-line, var(--u-line));
+  background: var(--rt-well, color-mix(in srgb, var(--u-bg2) 78%, #000));
+  font-size: calc(10.5px + var(--wfz, 0px));
+}
+.whc-tac-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.whc-tac-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid var(--rt-line, var(--u-line));
+  background: var(--rt-plate, var(--u-bg2));
+  color: var(--rt-bone, var(--u-text));
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.whc-tac-pill.ok {
+  border-color: color-mix(in srgb, var(--wh-ok, #5ee39a) 55%, var(--rt-line, var(--u-line)));
+  color: var(--wh-ok, #5ee39a);
+}
+.whc-tac-pill.warn {
+  border-color: color-mix(in srgb, var(--wh-warn, #f2b84b) 60%, var(--rt-line, var(--u-line)));
+  color: var(--wh-warn, #f2b84b);
+}
+.whc-tac-pill.bad {
+  border-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 65%, var(--rt-line, var(--u-line)));
+  color: var(--wh-fail, #ff6b6b);
+}
+.whc-tac-tgt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 2px;
+  border-top: 1px dashed color-mix(in srgb, var(--rt-line, var(--u-line)) 65%, transparent);
+  color: var(--rt-bone, var(--u-text));
+}
+.whc-tac-tgt small {
+  color: var(--rt-muted, var(--u-dim));
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
+}

@@ -2,6 +2,7 @@
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
 import { CRAFT_FUEL, ICO, isNodeDown } from "./constants.mjs";
+import { openDropAssaultDialog } from "./drop-assault.mjs";
 
 export const ShipHangarCraftMixin = {
   // Суммарная S исправных ангарных отсеков (лимит подготовки/запуска за СХ).
@@ -39,6 +40,11 @@ export const ShipHangarCraftMixin = {
       buttons: { ok: { label: "Подготовить", callback: async html => { await apply(parseInt(html.find("#prep-n").val()) || 1); } }, cancel: { label: "Отмена" } },
       default: "ok"
     }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog", "wh-attack-dialog"], width: 380, resizable: true }).render(true);
+  },
+
+  // 1-клик орбитальная высадка десанта / абордажа на текущую сцену.
+  _openDropAssault(opts = {}) {
+    return openDropAssaultDialog(this.actor, opts);
   },
 
   // СХ носителя для эскадрилий: расход топлива у вылетевших, возврат перевооружённых.
@@ -179,6 +185,7 @@ export function bindHangarListeners(sheet, html) {
   html.find(".ship-bomber-roll").click(() => sheet._showCraftAttack("bomber"));
   html.find(".ship-assault-roll").click(() => sheet._showCraftAttack("assault"));
   html.find(".ship-fighter-roll").click(() => sheet._showFighterDialog());
+  html.find(".ship-drop-assault").click(() => openDropAssaultDialog(sheet.actor));
 
   const craftId = ev => ev.currentTarget.closest("[data-item-id]")?.dataset.itemId;
   html.find(".ship-craft-add").click(async () => {

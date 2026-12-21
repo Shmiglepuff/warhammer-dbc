@@ -396,7 +396,7 @@ export const ARCHETYPES = {
     name: "Вольный Стрелок", race: "drukhari", group: "Друкхари",
     skills:  "Athletics+10, Awareness+10, Common Lore (War)+10, Stealth+10, Tech-Use, Tech-Use+10 или Medicae+10, Trade (Armourer) или Trade (Weaponsmith)",
     talents: "Ambidextrous, Cold Hearted, Combat Sense, Bodyguard или Disarm или Double Team, Chamber In или Double Tap или Trick Shooter, Quick Draw или Rapid Reload, Die Hard или Iron Jaw, Sure Strike или Deadeye Shot или Marksman, Two Weapon Wielder (любой 1) или Reposition",
-    gear:    "Splinter Rifle (Good.Q) или Splinter Pistol; 1 любое стрелковое оружие R0 (Best.Q) или R1 (Good.Q) или R2; 2 Hekatrii Blade (Best.Q)",
+    gear:    "Splinter Rifle (Good.Q) или Splinter Pistol; 1 любое стрелковое оружие R0 (Best.Q) или R1 (Good.Q) или R2; 6 модификаций для оружия (до R2)",
     charBonus: { ws: 3, bs: 3 }, infRoll: "3d5+16", wounds: "10+1d5",
     trait: { name: "Fully Armed / Во Всеоружии",
       benefit: "Не-тяжёлое стрелковое оружие с модом Custom Grip на разгрузках считается удобным; −1 ОД (до ½) к перезарядке любого оружия с Custom Grip, +1 надёжность стрелкового и ½ веса огнестрельного оружия с Custom Grip (окр.▼)." },
@@ -409,7 +409,7 @@ export const ARCHETYPES = {
     gear:    "2 Hekatrii Blade (Best.Q); 2 Punch Dagger (Best.Q); Wychsuit (Good.Q)",
     charBonus: { ag: 3, per: 3 }, infRoll: "4d5+13", wounds: "10+1d5",
     trait: { name: "Quiet Elimination / Тихое Устранение",
-      benefit: "Атака врасплох: +1 куб урона, цель гибнет беззвучно. Только ножи/игольчатые/осколочные пистолеты — +10 к атаке." },
+      benefit: "Атака врасплох: +1d10 Dmg, цель не издаёт звука при гибели. При использовании только ножей, игольчатых или осколочных пистолетов — +10 к тестам Атаки. Попадание в Шею или Глаза даёт ножам, игольчатым и осколочным пистолетам свойство Tearing на это попадание." },
     desc: "Ловкий убийца с улиц Тёмного Города."
   },
   drOutcast: {
@@ -430,7 +430,7 @@ export const ARCHETYPES = {
     gear:    "Splinter Swarm Pistol; Loud Hailer (Best.Q); Translator Rod (Best.Q); Disguise Kit (Good.Q)",
     charBonus: { fel: 5, t: -3 }, infRoll: "4d5+16", wounds: "9+1d5",
     trait: { name: "Sophisticated Speech / Утончённая Речь",
-      benefit: "+15 на соц. тесты при знании фракции собеседника (+10). Может потратить 1 Очко Боли, чтобы преуспеть в провальном соц. тесте против друкхари с 1 успехом (×2 против Архонта)." },
+      benefit: "+15 на социальные тесты при наличии знаний (+10) о фракции собеседника. Может потратить 1 Очко Боли, чтобы преуспеть в проваленном социальном тесте против друкхари с 1 успехом (не более 1 раза за сессию против одной и той же цели). Применение против Архонтов, Суккубов и подобных верховных фигур стоит 6 Очков Боли." },
     desc: "Посол меж звеньями Комморага (доступен Истиннорождённому)."
   },
   drDuelist: {
@@ -470,7 +470,7 @@ export const ARCHETYPES = {
     gear:    "Splinter Rifle (Best.Q) или Blaster",
     charBonus: { ws: 3, bs: 3 }, infRoll: "3d5+15", wounds: "11+1d5",
     trait: { name: "Reliable Soldier / Надёжный Вояка",
-      benefit: "Выбирает по одному типу рукопашного и стрелкового оружия: +2 Dmg, +1 Pen, +1 надёжность." },
+      benefit: "Выбирает один тип рукопашного и стрелкового оружия (Осколочное, Темносветовое, Примитивное и т.п.): +2 Dmg, +1 Pen и +1 к надёжности. В конце каждой сессии персонаж может выбрать другой тип оружия взамен старого." },
     desc: "Воин под стягом одного из кабалов Комморага."
   },
 

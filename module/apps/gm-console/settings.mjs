@@ -72,7 +72,10 @@ export function registerGmConsoleSettings() {
   });
   reg("gmcEncounterPresets", {
     scope: "world", config: false, type: Object, default: { list: [] },
-    onChange: () => refreshApp("wh-gmc-encounter")
+    onChange: () => {
+      refreshApp("wh-gmc-encounter");
+      refreshApp("wh-gmc-encounter-builder");
+    }
   });
 
   // --- Трекер боя ---

@@ -349,12 +349,15 @@ export async function openWalletTransferDialog(fromActor) {
               if (curFrom < amount) {
                 globalThis.ui?.notifications?.warn?.("Недостаточно средств для перевода.");
               } else {
-                const queued = await transferActorWallet({ fromActorId: fromActor.id, toActorId, currencyKey, amount, note, postChat: true });
-                if (queued) {
+                const res = await transferActorWallet({ fromActorId: fromActor.id, toActorId, currencyKey, amount, note, postChat: true });
+                const ok = Boolean(res && (typeof res === "object" ? res.ok : res));
+                if (ok) {
                   okResult = true;
-                  globalThis.ui?.notifications?.info?.("Запрос на перевод валюты отправлен ГМу.");
+                  globalThis.ui?.notifications?.info?.(res?.fallback
+                    ? "Запрос на перевод валюты отправлен ГМу."
+                    : "Перевод валюты выполнен.");
                 } else {
-                  globalThis.ui?.notifications?.warn?.("Не удалось отправить перевод (проверьте наличие ГМа в сети).");
+                  globalThis.ui?.notifications?.warn?.(res?.error || "Не удалось выполнить перевод (проверьте наличие ГМа в сети).");
                 }
               }
             }

@@ -33,6 +33,7 @@ uniform vec3 uStarPos;
 uniform vec3 uStarCol;
 uniform float uStarIsBH;
 uniform float uStarScale;
+uniform float uHasStar;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(234.34, 435.345));
@@ -112,8 +113,9 @@ void main() {
   vec3 nebCol = mix(uMoodA, uMoodB, smoothstep(0.28, 0.78, n2));
   vec3 col = uBgColor * 0.88 + nebCol * wisp * (0.045 + 0.065 * eqBand);
 
-  // Деликатный зодиакальный пылевой диск без молочного засвета
-  if (rd.y < -0.02) {
+  // Деликатный зодиакальный пылевой диск без молочного засвета (приглушается в бесзвёздной системе)
+  float starPresence = clamp(uHasStar, 0.0, 1.0);
+  if (rd.y < -0.02 && starPresence > 0.05) {
     float tPl = -ro.y / rd.y;
     if (tPl > 0.0 && tPl < 5200.0) {
       vec2 hitXZ = (ro + rd * tPl).xz;
@@ -122,14 +124,16 @@ void main() {
       float swirl = fbm2(vec2(rDist * 0.0046, ang * 1.8) + vec2(uSeed * 0.13, -uTime * 0.015));
       float zodiac = exp(-rDist * 0.0028) * (0.40 + 0.60 * swirl);
       vec3 zCol = mix(uMoodB, uStarCol, 0.45);
-      col += zCol * zodiac * 0.045;
+      col += zCol * zodiac * 0.045 * starPresence;
     }
   }
 
   // Чёткая компактная корона центральной звезды + фотонное кольцо Эйнштейна / импульс Белой и Красной Дыры
-  float glowFar = exp(-perpS / (120.0 * sSc)) * (uStarIsBH > 1.5 && uStarIsBH < 2.5 ? 0.12 : (uStarIsBH > 0.5 ? 0.05 : 0.06));
-  float glowMid = exp(-perpS / (38.0 * sSc)) * (uStarIsBH > 1.5 && uStarIsBH < 2.5 ? 0.24 : (uStarIsBH > 0.5 ? 0.12 : 0.14));
-  col += uStarCol * (glowFar + glowMid) + ringTint * einsteinRing;
+  if (starPresence > 0.05) {
+    float glowFar = exp(-perpS / (120.0 * sSc)) * (uStarIsBH > 1.5 && uStarIsBH < 2.5 ? 0.12 : (uStarIsBH > 0.5 ? 0.05 : 0.06));
+    float glowMid = exp(-perpS / (38.0 * sSc)) * (uStarIsBH > 1.5 && uStarIsBH < 2.5 ? 0.24 : (uStarIsBH > 0.5 ? 0.12 : 0.14));
+    col += (uStarCol * (glowFar + glowMid) + ringTint * einsteinRing) * starPresence;
+  }
 
   // Деликатная виньетка по краям экрана
   float vig = 1.0 - smoothstep(0.45, 1.12, length((vUv - 0.5) * vec2(1.18, 1.06))) * 0.36;
@@ -150,6 +154,9 @@ uniform vec3 uCamEye;
 uniform vec3 uStarPos;
 uniform float uStarIsBH;
 uniform float uStarScale;
+uniform vec3 uBinA;
+uniform vec3 uBinB;
+uniform float uBinMode;
 
 out float vKind;
 out float vTint;
@@ -159,7 +166,51 @@ void main() {
   vec3 pos;
   float sz = abs(aPosSize.w);
   float sSc = clamp(uStarScale > 0.05 ? uStarScale : 1.0, 0.45, 2.25);
-  if (aPosSize.w < -50.0) {
+  if (aPosSize.w < -250.0) {
+    // Эфирные искры и осколки реальности, втягивающиеся в внутрисистемный Варп-разлом
+    vKind = 4.0;
+    sz = abs(aPosSize.w) - 300.0;
+    float fracT = fract(aPosSize.x + uTime * aMeta.x);
+    float r = (1.0 - fracT * 0.72) * aPosSize.y;
+    float ang = aPosSize.y * 0.19 + fracT * 5.6 + uTime * (aMeta.x * 2.4);
+    pos = vec3(aMeta.y + cos(ang) * r, aPosSize.z * (1.0 - fracT * 0.55), aMeta.z + sin(ang) * r);
+    vTint = fract(aPosSize.x * 13.7 + aPosSize.y * 0.37);
+    vTwinkle = smoothstep(0.0, 0.16, fracT) * (1.0 - smoothstep(0.76, 1.0, fracT));
+  } else if (aPosSize.w < -150.0) {
+    // Искры плазменного потока Роша / шторма двойной звезды — текут по реальной дуге от A к B
+    vKind = 3.0;
+    sz = abs(aPosSize.w) - 200.0;
+    float fracT = fract(aPosSize.x + uTime * aMeta.x);
+    vec2 axis = uBinB.xz - uBinA.xz;
+    float sep = max(length(axis), 1.0);
+    vec2 fwd = axis / sep;
+    vec2 side = vec2(-fwd.y, fwd.x);
+    if (uBinMode > 1.5) {
+      // Двухрукавный спиральный шторм вокруг барицентра
+      vec2 mid = 0.5 * (uBinA.xz + uBinB.xz);
+      float arm = step(0.5, fract(aPosSize.y * 3.17)) * 3.14159;
+      float r = sep * (0.14 + 0.76 * (1.0 - fracT * 0.65));
+      float ang = arm + aPosSize.y + uTime * 0.36 + fracT * 4.2;
+      vec2 xz = mid + vec2(cos(ang), sin(ang)) * r;
+      pos = vec3(xz.x, aPosSize.z * (0.45 + 0.55 * sin(fracT * 3.14159)), xz.y);
+      vTint = step(0.5, fract(aPosSize.y * 3.17));
+    } else {
+      // Перетекание по S-дуге от звезды-донора A в аккреционный вихрь звезды-акцептора B
+      float sArc = clamp(fracT * 1.25, 0.0, 1.0);
+      float spiralPhase = max(0.0, (fracT - 0.78) / 0.22);
+      float bend = (-0.28 * sin(sArc * 3.14159) + 0.06 * sin(sArc * 6.28318)) * sep;
+      float spread = (fract(aPosSize.y * 7.13) - 0.5) * sep * mix(0.18, 0.05, sArc);
+      vec2 xz = mix(uBinA.xz, uBinB.xz, 0.24 + 0.72 * sArc) + side * (bend + spread);
+      if (spiralPhase > 0.001) {
+        float spA = atan(xz.y - uBinB.z, xz.x - uBinB.x) - spiralPhase * 3.4;
+        float spR = max(14.0, length(xz - uBinB.xz) * (1.0 - spiralPhase * 0.42));
+        xz = uBinB.xz + vec2(cos(spA), sin(spA)) * spR;
+      }
+      pos = vec3(xz.x, aPosSize.z * (0.35 + 0.65 * sin(sArc * 3.14159)), xz.y);
+      vTint = smoothstep(0.15, 0.92, sArc);
+    }
+    vTwinkle = smoothstep(0.0, 0.14, fracT) * (1.0 - smoothstep(0.80, 1.0, fracT));
+  } else if (aPosSize.w < -50.0) {
     // Выброшенные из Красной Дыры (Гадекса) светящиеся искры и обломки, летящие наружу по спирали
     vKind = 2.0;
     sz = abs(aPosSize.w) - 100.0;
@@ -221,7 +272,17 @@ void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(c, c);
   if (r2 > 1.0) discard;
-  if (vKind > 1.5) {
+  if (vKind > 3.5) {
+    // Эфирные искры Варп-разлома (аметист, багрянец и бледный эфир)
+    float g = exp(-r2 * 5.2) * vTwinkle;
+    vec3 wCol = mix(vec3(0.76, 0.22, 0.64), vec3(0.96, 0.68, 1.0), vTint);
+    outColor = vec4(wCol * 1.35, clamp(g * 0.85, 0.0, 1.0));
+  } else if (vKind > 2.5) {
+    // Плазменные искры в потоке Роша и шторме двойной звезды (сдержанные, без молочного засвета)
+    float g = exp(-r2 * 5.8) * vTwinkle;
+    vec3 pCol = mix(mix(uStarCol, vec3(1.0, 0.64, 0.24), 0.35), vec3(0.72, 0.88, 1.0), smoothstep(0.20, 0.88, vTint));
+    outColor = vec4(pCol * 1.15, clamp(g * 0.72, 0.0, 1.0));
+  } else if (vKind > 1.5) {
     // Выброшенные из Красной Дыры искры и тлеющие обломки
     float g = exp(-r2 * 4.2) * vTwinkle;
     vec3 ejectCol = mix(uStarCol, mix(uStarCol, vec3(1.0, 0.90, 0.68), 0.52), vTint);
@@ -439,5 +500,215 @@ void main() {
   alpha = clamp(alpha * uDensity * tierBoost * uOpacity, 0.0, 0.78);
   if (alpha < 0.004) discard;
   outColor = vec4(aces(col), alpha);
+}
+`;
+
+// ── Плазменный аккреционный мост и центральный шторм тесной двойной звезды ──
+export const BINARY_STREAM_VS = `#version 300 es
+precision highp float;
+
+layout(location = 0) in vec2 aCorner;
+
+uniform mat4 uViewProj;
+uniform vec2 uMidXZ;
+uniform float uHalfExtent;
+uniform float uYOff;
+
+out vec2 vWorldXZ;
+
+void main() {
+  vec2 xz = uMidXZ + aCorner * uHalfExtent;
+  vWorldXZ = xz;
+  gl_Position = uViewProj * vec4(xz.x, uYOff, xz.y, 1.0);
+}
+`;
+
+export const BINARY_STREAM_FS = `#version 300 es
+precision highp float;
+
+in vec2 vWorldXZ;
+out vec4 outColor;
+
+uniform vec2 uStarAXZ;
+uniform vec2 uStarBXZ;
+uniform float uRadA;
+uniform float uRadB;
+uniform vec3 uColA;
+uniform vec3 uColB;
+uniform float uTime;
+uniform float uMode; // 1.0 = accretionStream (перетекание Роша), 2.0 = contactStorm (общий шторм в центре)
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbm2(vec2 p) {
+  float v = 0.0, a = 0.54;
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 4; i++) {
+    v += a * noise2(p);
+    p = rot * p * 2.04 + vec2(11.7, 17.3);
+    a *= 0.49;
+  }
+  return v;
+}
+
+float ridged2(vec2 p) {
+  float v = 0.0, a = 0.56;
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 3; i++) {
+    float n = 1.0 - abs(noise2(p) * 2.0 - 1.0);
+    v += a * n * n;
+    p = rot * p * 2.08 + vec2(7.1, 19.4);
+    a *= 0.48;
+  }
+  return v;
+}
+
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  vec2 mid = 0.5 * (uStarAXZ + uStarBXZ);
+  vec2 axis = uStarBXZ - uStarAXZ;
+  float sep = max(length(axis), 1.0);
+  float halfSep = sep * 0.5;
+  vec2 fwd = axis / sep;
+  vec2 side = vec2(-fwd.y, fwd.x);
+
+  vec2 rel = vWorldXZ - mid;
+  float u = dot(rel, fwd) / halfSep;   // -1 = Star A (донор), +1 = Star B (акцептор)
+  float v = dot(rel, side) / halfSep;
+  float rMid = length(vec2(u, v));
+  float outerFade = 1.0 - smoothstep(2.05, 2.95, rMid);
+  if (outerFade < 0.005) discard;
+
+  float radANorm = clamp(uRadA / max(halfSep, 1.0), 0.24, 0.82);
+  float radBNorm = clamp(uRadB / max(halfSep, 1.0), 0.16, 0.62);
+
+  // Фильмичная палитра без выжигания в плоский белый: сочный янтарь донора и ледяной сапфир акцептора
+  vec3 donorDeep = mix(uColA * 0.78, vec3(0.86, 0.34, 0.06), 0.42);
+  vec3 donorGlow = mix(uColA, vec3(1.0, 0.64, 0.22), 0.38);
+  vec3 accDeep   = mix(uColB * 0.80, vec3(0.32, 0.56, 0.88), 0.38);
+  vec3 accGlow   = mix(uColB, vec3(0.76, 0.90, 1.0), 0.34);
+
+  // 1. Обширная клубящаяся конвективная корона гиганта-донора A (богатая золотая мантия Rogue Trader!)
+  vec2 pA = vec2(u + 1.0, v);
+  float rA = length(pA);
+  // Лёгкое приливное вытягивание короны A в сторону точки Лагранжа L1
+  vec2 pAStretch = vec2(pA.x * (pA.x > 0.0 ? 0.78 : 1.0), pA.y);
+  float rAS = length(pAStretch);
+  float angA = atan(pA.y, pA.x);
+  vec2 warpA = vec2(
+    fbm2(pA * 2.0 + vec2(uTime * 0.10, -uTime * 0.07)),
+    fbm2(pA * 2.0 + vec2(5.7 - uTime * 0.08, 3.1 + uTime * 0.09))
+  ) - 0.5;
+  float billowA = fbm2((pA + warpA * 0.54) * 2.9 + vec2(cos(angA) * 0.45, sin(angA) * 0.45));
+  float wispsA = ridged2((pA + warpA * 0.40) * 4.2 - vec2(uTime * 0.12, 0.0));
+  float corAEnv = smoothstep(radANorm * 0.44, radANorm * 0.84, rA)
+    * exp(-max(0.0, rAS - radANorm * 0.90) * (uMode > 1.5 ? 1.45 : 1.55));
+  float corA = corAEnv * (0.42 + billowA * 0.78 + wispsA * 0.30);
+  vec3 corACol = mix(donorDeep, donorGlow, clamp(billowA * 0.72 + wispsA * 0.38, 0.0, 1.0));
+
+  // 2. Тонкая шелковистая изогнутая лента перетекания Роша от кромки A по касательной к ореолу B
+  float uStart = -1.0 + radANorm * 0.48;
+  float uEnd = 1.0 + radBNorm * 0.38;
+  float tAlong = clamp((u - uStart) / max(0.25, uEnd - uStart), 0.0, 1.0);
+  // Плавный S-изгиб, входящий по касательной в верхне-боковой край акцептора B (не в лоб!)
+  float targetV = -radBNorm * 0.76;
+  float curveV = mix(0.06, targetV, smoothstep(0.0, 1.0, tAlong))
+    - 0.38 * sin(tAlong * 3.14159) * (1.0 - 0.30 * tAlong);
+  float dStream = abs(v - curveV);
+  float streamW = mix(radANorm * 0.42, radBNorm * 0.28, smoothstep(0.0, 0.85, tAlong)) * (uMode > 1.5 ? 1.25 : 1.0);
+  float alongEnv = smoothstep(0.0, 0.16, tAlong) * (1.0 - smoothstep(0.84, 1.0, tAlong));
+
+  // Мелковолокнистая струя газа вдоль касательной (шёлковый эффект потока, без жирной белой кляксы!)
+  float sCoord = tAlong * 7.8 - uTime * 0.85;
+  float nCoord = (v - curveV) / max(0.04, streamW);
+  float flowN = fbm2(vec2(sCoord * 0.65, nCoord * 1.45));
+  float silkStripes = 0.5 + 0.5 * sin(nCoord * 6.8 + flowN * 3.4 - uTime * 1.4);
+  float filSharp = pow(clamp(ridged2(vec2(sCoord * 1.15, nCoord * 2.1 + flowN * 0.9)), 0.0, 1.0), 1.7);
+  float coreBand = exp(-(dStream * dStream) / max(0.0028, streamW * streamW * 0.32)) * alongEnv;
+  float veilBand = exp(-dStream / max(0.048, streamW * 1.22)) * alongEnv;
+  float streamAmt = (coreBand * (0.50 + filSharp * 0.72 + silkStripes * 0.30) + veilBand * (0.22 + flowN * 0.36))
+    * (uMode > 1.5 ? 0.55 : 1.0);
+  vec3 streamCol = mix(donorGlow, mix(vec3(0.98, 0.92, 0.82), accGlow, 0.55), smoothstep(0.22, 0.86, tAlong));
+  streamCol = mix(streamCol, vec3(1.0, 0.96, 0.88), clamp(coreBand * filSharp * 0.38, 0.0, 0.38));
+
+  // 3. Деликатный спиральный аккреционный ореол вокруг компактной звезды B (+1, 0) + точка вливания потока
+  vec2 pB = vec2(u - 1.0, v);
+  float rB = length(pB);
+  float angB = atan(pB.y, pB.x) - uTime * 0.72 + (1.65 / (rB + 0.24));
+  float swirlB = fbm2(vec2(cos(angB) * rB * 3.4, sin(angB) * rB * 3.4) + vec2(uTime * 0.12, -uTime * 0.10));
+  float wispsB = ridged2(vec2(cos(angB) * rB * 5.2, sin(angB) * rB * 5.2) - vec2(uTime * 0.18, 0.0));
+  float accEnv = smoothstep(radBNorm * 0.52, radBNorm * 0.94, rB)
+    * exp(-max(0.0, rB - radBNorm * 0.96) * 2.45);
+  // Горячее пятно касательного входа потока в диск B
+  vec2 hotPt = vec2(-radBNorm * 0.68, -radBNorm * 0.72);
+  float hotSpot = exp(-dot(pB - hotPt, pB - hotPt) / max(0.014, radBNorm * radBNorm * 0.48)) * (uMode > 1.5 ? 0.38 : 0.82);
+  float accAmt = accEnv * (0.36 + swirlB * 0.60 + wispsB * 0.38) + hotSpot * 0.48;
+  vec3 accCol = mix(accDeep, accGlow, clamp(swirlB * 0.65 + wispsB * 0.45, 0.0, 1.0));
+  accCol = mix(accCol, mix(donorGlow, vec3(1.0, 0.95, 0.86), 0.45), clamp(hotSpot * 0.65, 0.0, 0.65));
+
+  // 4. Режим contactStorm: мощный двурукавный спиральный ураган плазмы, охватывающий ОБЕ звезды и кипящий в центре!
+  float stormAmt = 0.0;
+  vec3 stormCol = vec3(0.0);
+  if (uMode > 1.5) {
+    float twist = (2.85 / (rMid + 0.38)) + rMid * 0.95;
+    float angM = atan(v, u) - uTime * 0.78 + twist;
+    float armA = pow(max(0.0, 0.5 + 0.5 * sin(angM * 2.0)), 1.65);
+    float armB = pow(max(0.0, 0.5 - 0.5 * sin(angM * 2.0)), 1.65);
+    vec2 spUv = vec2(cos(angM) * rMid * 2.2, sin(angM) * rMid * 2.2);
+    float turbM = fbm2(spUv + vec2(-uTime * 0.18, uTime * 0.14));
+    float filM = pow(clamp(ridged2(spUv * 1.9 + turbM * 1.3), 0.0, 1.0), 1.45);
+    // Яркий вихревой мост прямо через барицентр + длинные спиральные приливные хвосты вокруг пары
+    float vortexEnv = exp(-rMid * 0.76) * (0.45 + 0.55 * smoothstep(0.02, 0.28, rMid));
+    float tidalTails = exp(-pow(rMid - 1.35, 2.0) * 1.35) * (armA + armB) * 0.82;
+    float darkLane = 0.24 + 0.76 * smoothstep(0.18, 0.80, turbM * 0.50 + filM * 0.62);
+    stormAmt = (vortexEnv * (0.44 + filM * 0.95) + tidalTails * (0.35 + filM * 0.75)) * darkLane;
+    vec3 warmArm = mix(donorDeep, donorGlow * 1.18, clamp(filM * 0.85 + 0.15, 0.0, 1.0));
+    vec3 coolArm = mix(accDeep, accGlow * 1.18, clamp(filM * 0.85 + 0.15, 0.0, 1.0));
+    float mixAB = clamp(armB / max(0.001, armA + armB), 0.0, 1.0);
+    stormCol = mix(warmArm, coolArm, mixAB) + vec3(1.0, 0.90, 0.76) * exp(-rMid * 2.4) * filM * 0.65;
+  }
+
+  // Мягкое оптическое смешивание слоёв (без линейного суммирования до плоского #FFFFFF!)
+  vec3 accRgb = vec3(0.0);
+  float accA = 0.0;
+  // Слой A: корона донора
+  float a1 = clamp(corA * 0.82, 0.0, 0.86);
+  accRgb = mix(accRgb, corACol, a1);
+  accA = max(accA, a1);
+  // Слой B: аккреционный вихрь акцептора
+  float a2 = clamp(accAmt * 0.82, 0.0, 0.86);
+  accRgb = mix(accRgb, accCol, a2) + accCol * (a2 * 0.22);
+  accA = max(accA, a2);
+  // Слой C: шторм барицентра (только contactStorm — насыщенный, контрастный, безошибочный!)
+  if (stormAmt > 0.004) {
+    float a3 = clamp(stormAmt * 0.92, 0.0, 0.90);
+    accRgb = mix(accRgb, stormCol, a3) + stormCol * (a3 * 0.22);
+    accA = max(accA, a3);
+  }
+  // Слой D: шёлковая лента Роша поверх туманностей
+  float a4 = clamp(streamAmt * 0.90, 0.0, 0.92);
+  accRgb = mix(accRgb, streamCol, a4) + streamCol * (coreBand * filSharp * 0.26);
+  accA = clamp(max(accA, a4) * outerFade, 0.0, 0.92);
+
+  if (accA < 0.006) discard;
+  outColor = vec4(aces(accRgb), accA);
 }
 `;

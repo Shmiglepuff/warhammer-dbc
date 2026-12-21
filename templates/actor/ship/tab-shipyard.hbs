@@ -15,6 +15,32 @@
         <button type="button" class="ship-create-component shx-hbtn" data-tooltip="Создать собственный узел вручную"><i class="fa-solid fa-plus"></i>Свой узел</button>
       </div>
 
+      {{#if bp.hazards.total}}
+      <section class="yd-haz-strip" aria-label="Аварийная сводка отсеков">
+        <div class="yd-haz-head">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>Аварийная сводка отсеков</span>
+          <div class="yd-haz-counts">
+            {{#if bp.hazards.fires}}<span class="yd-hc is-fire" data-tooltip="Пожары в отсеках"><i class="fa-solid fa-fire-flame-curved"></i>{{bp.hazards.fires}}</span>{{/if}}
+            {{#if bp.hazards.breaches}}<span class="yd-hc is-depressurized" data-tooltip="Разгерметизации"><i class="fa-solid fa-wind"></i>{{bp.hazards.breaches}}</span>{{/if}}
+            {{#if bp.hazards.damaged}}<span class="yd-hc is-damaged" data-tooltip="Повреждённые узлы"><i class="fa-solid fa-screwdriver-wrench"></i>{{bp.hazards.damaged}}</span>{{/if}}
+            {{#if bp.hazards.unpowered}}<span class="yd-hc is-unpowered" data-tooltip="Обесточенные узлы"><i class="fa-solid fa-power-off"></i>{{bp.hazards.unpowered}}</span>{{/if}}
+            {{#if bp.hazards.destroyed}}<span class="yd-hc is-destroyed" data-tooltip="Уничтоженные отсеки"><i class="fa-solid fa-skull-crossbones"></i>{{bp.hazards.destroyed}}</span>{{/if}}
+          </div>
+        </div>
+        <div class="yd-haz-pills">
+          {{#each bp.hazards.alerts as |a|}}
+          <a class="yd-haz-pill {{a.cssClass}}" data-yd-node="{{a.id}}" data-node="{{a.id}}"
+             data-tooltip="{{a.name}} — {{a.label}}{{#if a.fixLabel}} · {{a.fixLabel}}{{/if}}">
+            <i class="fa-solid {{a.icon}}"></i>
+            <b>{{a.name}}</b>
+            <em>{{a.badge}}</em>
+          </a>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
       <div class="yd">
         {{!-- ── Гнёзда ── --}}
         <div class="yd-slots">
@@ -31,7 +57,7 @@
             <div class="yd-gh"><i class="wh-gi gi-checked-shield"></i>Обязательные</div>
             {{#each bp.essential as |e|}}
               {{#each e.items as |n|}}
-              <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.kindLabel}}</small><b>{{n.name}}</b></span>{{#if n.down}}<i class="fa-solid fa-triangle-exclamation yd-warn"></i>{{/if}}</a>
+              <a class="yd-slot {{#if n.down}}down{{/if}} {{n.hazardClass}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.kindLabel}}</small><b>{{n.name}}</b></span>{{#if n.hasHazard}}<i class="fa-solid {{n.hazardIcon}} yd-warn {{n.hazardClass}}" data-tooltip="{{n.hazardLabel}}"></i>{{/if}}</a>
               {{else}}
               <a class="yd-slot empty {{#if e.sel}}sel{{/if}}" data-yd-slot="{{e.kind}}"><b class="yd-n">+</b><i class="wh-gi gi-{{e.gi}}"></i><span><small>не установлен</small><b>{{e.label}}</b></span></a>
               {{/each}}
@@ -43,7 +69,7 @@
             {{#each bp.weapons as |g|}}
             <div class="yd-arc {{#if g.over}}over{{/if}}"><span class="yd-arc-h"><b>{{g.abbr}}</b>{{g.label}}<em>{{g.items.length}}/{{g.max}}</em></span>
               {{#each g.items as |n|}}
-              <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><b>{{n.name}}</b></span></a>
+              <a class="yd-slot {{#if n.down}}down{{/if}} {{n.hazardClass}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><b>{{n.name}}</b></span>{{#if n.hasHazard}}<i class="fa-solid {{n.hazardIcon}} yd-warn {{n.hazardClass}}" data-tooltip="{{n.hazardLabel}}"></i>{{/if}}</a>
               {{/each}}
               {{#each g.free}}
               <a class="yd-slot empty {{#if g.sel}}sel{{/if}}" data-yd-slot="weapon" data-arc="{{g.arc}}"><b class="yd-n">+</b><i class="wh-gi gi-crosshair"></i><span><b>Свободное место</b></span></a>
@@ -51,14 +77,14 @@
             </div>
             {{else}}<div class="yd-none">У корпуса нет орудийных мест.</div>{{/each}}
             {{#each bp.loose as |n|}}
-            <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.looseLabel}}</small><b>{{n.name}}</b></span></a>
+            <a class="yd-slot {{#if n.down}}down{{/if}} {{n.hazardClass}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.looseLabel}}</small><b>{{n.name}}</b></span>{{#if n.hasHazard}}<i class="fa-solid {{n.hazardIcon}} yd-warn {{n.hazardClass}}" data-tooltip="{{n.hazardLabel}}"></i>{{/if}}</a>
             {{/each}}
           </div>
 
           <div class="yd-g">
             <div class="yd-gh"><i class="wh-gi gi-spanner"></i>Улучшения и отсеки</div>
             {{#each bp.extras as |n|}}
-            <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.kindLabel}}</small><b>{{n.name}}</b></span></a>
+            <a class="yd-slot {{#if n.down}}down{{/if}} {{n.hazardClass}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.kindLabel}}</small><b>{{n.name}}</b></span>{{#if n.hasHazard}}<i class="fa-solid {{n.hazardIcon}} yd-warn {{n.hazardClass}}" data-tooltip="{{n.hazardLabel}}"></i>{{/if}}</a>
             {{/each}}
             <a class="yd-slot empty {{#if (eq @root.shx.ydSelKind 'supplemental')}}sel{{/if}}" data-yd-slot="supplemental"><b class="yd-n">+</b><i class="wh-gi gi-spanner"></i><span><b>Добавить улучшение</b></span></a>
             <a class="yd-slot empty {{#if (eq @root.shx.ydSelKind 'hold')}}sel{{/if}}" data-yd-slot="hold"><b class="yd-n">+</b><i class="wh-gi gi-cargo-crate"></i><span><b>Добавить трюм / отсек</b></span></a>
@@ -71,9 +97,13 @@
             <div class="shx-bp-grid"></div>
             {{#if bp.model}}<img class="shx-bp-img" src="{{bp.model.src}}" alt="" loading="lazy" decoding="async"/>{{else}}<div class="shx-bp-noimg">Модель не выбрана — выберите её на «Мостике»</div>{{/if}}
             {{#each bp.pins as |n|}}
-            <div class="yd-pin" style="left:{{n.x}}%;top:{{n.y}}%">
-              <button type="button" class="yd-mark k-{{n.kind}} {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"
-                data-tooltip="{{n.n}}. {{n.name}} — {{n.kindLabel}}{{#if n.down}} (не работает){{/if}}"><i class="wh-gi gi-{{n.gi}}"></i><b>{{n.n}}</b></button>
+            <div class="yd-pin {{n.hazardClass}}" style="left:{{n.x}}%;top:{{n.y}}%">
+              {{#if n.hasHazard}}<span class="yd-pin-fx {{n.hazardClass}}" aria-hidden="true"></span>{{/if}}
+              <button type="button" class="yd-mark k-{{n.kind}} {{#if n.down}}down{{/if}} {{n.hazardClass}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"
+                data-tooltip="{{n.n}}. {{n.name}} — {{n.kindLabel}}{{#if n.hasHazard}} · {{n.hazardLabel}}{{/if}}">
+                <i class="wh-gi gi-{{n.gi}}"></i><b>{{n.n}}</b>
+                {{#if n.hasHazard}}<span class="yd-mark-st {{n.hazardClass}}"><i class="fa-solid {{n.hazardIcon}}"></i></span>{{/if}}
+              </button>
             </div>
             {{/each}}
             {{#each bp.emptyPins as |e|}}
@@ -111,10 +141,34 @@
           {{#if i.props.length}}<div class="yd-props">{{#each i.props}}<span>{{this}}</span>{{/each}}</div>{{/if}}
           {{#if i.aspects}}<p class="yd-asp">{{i.aspects}}</p>{{/if}}
           {{#unless i.isHull}}
+          {{#if i.hasHazard}}
+          <div class="yd-dc-box {{i.hazardClass}}">
+            <div class="yd-dc-head">
+              <i class="fa-solid {{i.hazardIcon}}"></i>
+              <div>
+                <b>{{i.hazardLabel}}</b>
+                {{#if i.hazardTestHint}}<small>{{i.hazardTestHint}}</small>{{/if}}
+              </div>
+            </div>
+            {{#if i.hazardHint}}<p class="yd-dc-hint">{{i.hazardHint}}</p>{{/if}}
+            {{#if i.fixActions.length}}
+            <div class="yd-dc-acts">
+              {{#each i.fixActions as |fa|}}
+              <button type="button" class="yd-dc-btn {{#if fa.instant}}is-vent{{/if}}" data-bp-dc="{{fa.key}}" data-comp-id="{{i.id}}"
+                      data-tooltip="{{fa.skillHint}} — {{fa.flavor}}">
+                <i class="fa-solid {{fa.icon}}"></i><span>{{fa.label}}</span>
+              </button>
+              {{/each}}
+            </div>
+            {{else if i.isDestroyed}}
+            <div class="yd-dc-drydock"><i class="fa-solid fa-warehouse"></i>Требуется ремонт в сухом доке верфи (возможен лишь аварийный обход).</div>
+            {{/if}}
+          </div>
+          {{/if}}
           <div class="yd-seg-row">
             <small>Состояние</small>
             <div class="yd-seg">
-              <button type="button" class="ok {{#unless i.damaged}}on{{/unless}}" data-yd-set="damaged" data-v="0" data-tooltip="Узел работает"><i class="wh-gi gi-check-mark"></i>Исправен</button>
+              <button type="button" class="ok {{#unless i.hasHazard}}on{{/unless}}" data-yd-set="damaged" data-v="0" data-tooltip="Узел работает штатно"><i class="wh-gi gi-check-mark"></i>Исправен</button>
               <button type="button" class="bad {{#if i.damaged}}on{{/if}}" data-yd-set="damaged" data-v="1" data-tooltip="Узел повреждён — не работает до ремонта"><i class="wh-gi gi-hazard-sign"></i>Повреждён</button>
             </div>
           </div>
@@ -140,7 +194,24 @@
             <div class="yd-cand-list"><div class="yd-none">Загрузка библиотеки…</div></div>
           </div>
           {{else}}
-          <div class="yd-hello"><i class="wh-gi gi-space-shuttle"></i><b>Верфь</b><span>Выберите узел на корабле или гнездо слева. Пустое гнездо — подобрать узел из библиотеки, установленный — осмотреть, заменить или снять.</span></div>
+          <div class="yd-hello"><i class="wh-gi gi-space-shuttle"></i><b>Верфь</b><span>Выберите узел на корабле или гнездо слева. Пустое гнездо — подобрать узел из библиотеки, установленный — осмотреть, починить, заменить или снять.</span></div>
+          {{/if}}
+          {{#if bp.recentDamageLog.length}}
+          <details class="yd-dlog">
+            <summary><i class="fa-solid fa-clipboard-list"></i><span>Журнал аварий</span><em>{{bp.recentDamageLog.length}}</em></summary>
+            <div class="yd-dlog-list">
+              {{#each bp.recentDamageLog as |e|}}
+              <a class="yd-dlog-row {{e.cssClass}}" {{#if e.compId}}data-yd-node="{{e.compId}}" data-node="{{e.compId}}"{{/if}}>
+                <i class="fa-solid {{e.icon}}"></i>
+                <div>
+                  <b>{{e.compName}}{{#if e.critRoll}} <em>Крит {{e.critRoll}}</em>{{/if}}</b>
+                  <small>{{e.note}}</small>
+                </div>
+                {{#if e.timeLabel}}<time>{{e.timeLabel}}</time>{{/if}}
+              </a>
+              {{/each}}
+            </div>
+          </details>
           {{/if}}
         </aside>
       </div>

@@ -273,6 +273,11 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         CB.refresh();
         break;
       }
+      case "open-downtime": {
+        playRelayClick();
+        globalThis.game?.warhammerDBC?.openDowntimeHub?.({ mode: "warp" });
+        break;
+      }
       case "vis-reseed": {
         if (!game.user.isGM) break;
         const A = getA();

@@ -6,6 +6,7 @@
 import { GlbMeshRenderer, buildAxialModelMatrix } from "./glb-mesh-gl.mjs";
 import { FULLSCREEN_VS, PLANET_FS } from "./webgl/planet-3d-shaders.mjs";
 import { PLANET_PRESETS, PLANET_VARIANT_BANKS, resolvePlanet3DSpec } from "./webgl/planet-presets.mjs";
+import { resolveShatteredShardsGlbUrl } from "../../constants/star-system-extended.mjs";
 
 export { PLANET_PRESETS, PLANET_VARIANT_BANKS, resolvePlanet3DSpec };
 
@@ -71,7 +72,7 @@ function getSharedPlanetGL() {
       return null;
     }
     const vao = gl.createVertexArray();
-    const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uVariant", "uHasRing", "uShattered", "uColA", "uColB", "uAtmoCol", "uSizeScale"];
+    const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPlanetoid", "uWriteDepth", "uCenterDepth", "uColA", "uColB", "uAtmoCol", "uSizeScale"];
     const u = Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
     off.addEventListener("webglcontextlost", ev => {
       ev.preventDefault();
@@ -249,9 +250,30 @@ export class DossierPlanet3D {
         return;
       }
     }
+    const shUrl = (s.shattered && !hasGlbSpec && glb) ? resolveShatteredShardsGlbUrl() : "";
+    const drawShards = Boolean(shUrl && glb?.isReady(shUrl));
+    if (shUrl && !drawShards && !glb?.isFailed?.(shUrl)) {
+      glb.ensureLoaded(shUrl, { priority: true });
+    }
+    const aspect = cssW / Math.max(1, cssH);
+    const sizeScale = Math.max(0.52, Math.min(1.38, Number(s.sizeScale) || 1.0));
+    const wideHero = Math.max(0, Math.min(1, (aspect - 1.35) / (1.95 - 1.35)));
+    const wideShiftY = wideHero * wideHero * (3 - 2 * wideHero) * 0.16;
+    const fovRad = 2 * Math.atan(0.58 / sizeScale);
+    const vpShards = drawShards ? buildPerspectiveViewProj(aspect, 3.05, fovRad, 0.1, 20.0, this._vpMat) : null;
+    // Смещаем проекцию по Y так же, как uv.y -= wideHero * 0.16 в PLANET_FS
+    const centerDepth = vpShards ? (((vpShards[14]) / (vpShards[15])) * 0.5 + 0.5) : 0.99999;
+
     gl.disable(gl.BLEND);
-    gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
+    if (drawShards) {
+      gl.depthMask(true);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.ALWAYS);
+    } else {
+      gl.disable(gl.DEPTH_TEST);
+    }
     gl.viewport(0, 0, cssW, cssH);
     gl.useProgram(prog);
     gl.bindVertexArray(vao);
@@ -264,14 +286,31 @@ export class DossierPlanet3D {
     if (u.uVariant !== null && u.uVariant !== undefined) gl.uniform1i(u.uVariant, s.variantIdx ?? s.variant ?? 0);
     gl.uniform1i(u.uHasRing, (s.hasRing || s.ring) ? 1 : 0);
     gl.uniform1i(u.uShattered, s.shattered ? 1 : 0);
+    if (u.uIsPlanetoid !== null && u.uIsPlanetoid !== undefined) gl.uniform1i(u.uIsPlanetoid, s.isPlanetoid ? 1 : 0);
+    if (u.uWriteDepth !== null && u.uWriteDepth !== undefined) gl.uniform1f(u.uWriteDepth, drawShards ? 1.0 : 0.0);
+    if (u.uCenterDepth !== null && u.uCenterDepth !== undefined) gl.uniform1f(u.uCenterDepth, centerDepth);
     gl.uniform3fv(u.uColA, s.colA || [0.24, 0.22, 0.20]);
     gl.uniform3fv(u.uColB, s.colB || [0.50, 0.44, 0.36]);
     gl.uniform3fv(u.uAtmoCol, s.atmo || [0.82, 0.68, 0.42]);
     if (u.uSizeScale !== null && u.uSizeScale !== undefined) {
-      gl.uniform1f(u.uSizeScale, Number(s.sizeScale) || 1.0);
+      gl.uniform1f(u.uSizeScale, sizeScale);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
+    if (drawShards && vpShards) {
+      // Компенсируем сдвиг wideHero в мировых координатах (z=0 -> y = +wideShiftY * 0.58 * 3.05 / sizeScale)
+      const worldShiftY = wideShiftY * (0.58 / sizeScale) * 3.05;
+      buildAxialModelMatrix([0, worldShiftY, 0], 1.76, this.tiltOffset + 0.10, -0.08, this.spinOffset + this.time * 0.085, this._modelMat);
+      glb.draw(shUrl, vpShards, this._modelMat, {
+        camEye: [0, 0, 3.05],
+        lightDir: [0.68, 0.42, 0.60],
+        starCol: [1.0, 0.94, 0.86],
+        atmoCol: [0.96, 0.32, 0.10],
+        highlight: 0.08,
+        time: this.time,
+        linearOutput: false
+      });
+    }
     this.ctx2d.drawImage(off, 0, 0, cssW, cssH);
     this._syncHostState(true, false);
   }

@@ -1,9 +1,10 @@
 // module/apps/sector/editor-wire.mjs
 // Тонкий фасад событийной обвязки и горячих клавиш Картографа сектора.
 
-import { D, CB, editing, setProtZoom } from "./state-storage.mjs";
+import { D, RT, CB, editing, setProtZoom } from "./state-storage.mjs";
 import { applyProtectorateZoom } from "./protectorate-tab.mjs";
 import { cancelViewAnim, exitSystem, drawDraft, isHololithMode, holoExportPng } from "./map-render.mjs";
+import { exportSystemById } from "./system3d/export-handout.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
 import { select, handleEditorKeydown } from "./editor-map-actions.mjs";
 import { wirePanelEvents } from "./editor-panel-wire.mjs";
@@ -32,8 +33,9 @@ export function wireSectorDrawer(el) {
       const inp = el.querySelector('[data-act="archive-search"]'); inp?.focus?.(); inp?.select?.();
       return;
     }
-    if ((ev.key === "e" || ev.key === "E") && !ev.ctrlKey && !ev.altKey && !editing() && isHololithMode() && D.tab === "map" && D.layer === "sector") {
-      holoExportPng("sector-hololith.png"); return;
+    if ((ev.key === "e" || ev.key === "E" || ev.code === "KeyE") && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !editing() && D.tab === "map") {
+      if (D.layer === "sector" && isHololithMode()) { holoExportPng("sector-hololith.png"); return; }
+      if (D.layer === "system" && D.sysId) { await exportSystemById(D.sysId, RT.ctx); return; }
     }
     if (!editing() && ev.key === "Escape") {
       // Во вкладке Паутины Escape обрабатывает собственный контроллер (сначала отмена кисти/коридора/диорамы, и только потом закрытие шторки)

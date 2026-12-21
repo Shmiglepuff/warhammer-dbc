@@ -179,12 +179,16 @@ export async function commitDeal(app) {
       if (recip?.id && d.recipientId !== recip.id) { d.recipientId = recip.id; actorPatch.recipientId = recip.id; }
       if (d._draft) await app._persistDeal(d);
       else if (Object.keys(actorPatch).length) await app._persistDeal(d, actorPatch);
-      const okRelay = await commitTradeDealViaGM({ dealId: d.id, takeChange });
-      if (!okRelay) {
-        ui.notifications.warn("Не удалось отправить сделку ГМу (проверьте наличие активного ГМа в сети).");
+      const res = await commitTradeDealViaGM({ dealId: d.id, takeChange });
+      if (!res?.ok) {
+        ui.notifications.warn(res?.error || "Не удалось провести сделку через ГМа (проверьте наличие активного ГМа в сети).");
         return;
       }
-      ui.notifications.info(`Запрос на проведение сделки («${deal.market.short}») отправлен ГМу.`);
+      app._loadFromWorld();
+      app.render();
+      ui.notifications.info(res.fallback
+        ? `Запрос на проведение сделки («${deal.market.short}») отправлен ГМу.`
+        : `Сделка на площадке «${deal.market.short}» проведена.`);
       return;
     }
 
@@ -215,8 +219,8 @@ export async function commitDeal(app) {
       actorName: pc?.name || ""
     });
 
-    d.offerLots = []; d.wantLots = []; d.offerBonusOc = 0; d.wantBonusOc = 0; d.lastOutcome = null; d.status = "draft";
-    await app._persistDeal(d, { offerLots: [], wantLots: [], offerBonusOc: 0, wantBonusOc: 0, lastOutcome: null, status: "draft" });
+    d.offerLots = []; d.wantLots = []; d.offerBonusOc = 0; d.wantBonusOc = 0; d.lastOutcome = null; d.status = "draft"; d.playerReady = false; d.gmApproved = false;
+    await app._persistDeal(d, { offerLots: [], wantLots: [], offerBonusOc: 0, wantBonusOc: 0, lastOutcome: null, status: "draft", playerReady: false, gmApproved: false });
     ui.notifications.info(`Сделка на площадке «${deal.market.short}» проведена.${res.recipCreatedCount && recip ? ` Выдано предметов (${res.recipCreatedCount}) → «${recip.name}».` : ""}`);
     app.render();
   } finally {

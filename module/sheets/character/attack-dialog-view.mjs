@@ -10,6 +10,7 @@ import { _buildAmmoModString } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { resolveHudWeaponIcon } from "../../helpers/hud-icons.mjs";
 import { computeAimBonus } from "./attack-calc.mjs";
+import { detectWeaponTemplateSpec } from "../../combat/tactical-geometry.mjs";
 
 const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
 const splitLbl = (t) => { const i = t.indexOf(" ("); return i < 0 ? [t, ""] : [t.slice(0, i), t.slice(i + 2, -1)]; };
@@ -335,6 +336,28 @@ export function renderAttackDialogContent(m) {
       </div>
     </div>` : "";
 
+  const tplSpec = detectWeaponTemplateSpec(item, wProps, wp, atkRange);
+  const hasSuppressive = !isMelee && !isThrown && (
+    (Number(sys.rof_full) || 0) > 0
+    || (Number(sys.rof_semi) || 0) > 0
+    || rofModes.some(r => r.value === "full" || r.value === "suppression")
+  );
+  const tacActionsHtml = (tplSpec.hasTemplate || hasSuppressive) ? `
+      <div class="a3-switch-row a3-tac-actions">
+        <span class="a3-switch-lbl">Тактика</span>
+        <div class="a3-switch-pills">
+          ${tplSpec.hasTemplate ? `<button type="button" class="a3-sw-btn a3-tpl-targets-btn"
+            data-blast="${tplSpec.blastMeters}" data-spray="${tplSpec.isSpray ? 1 : 0}" data-range="${tplSpec.rangeMeters || atkRange || sys.range || 30}"
+            data-tooltip="Отметить все цели в шаблоне (активный MeasuredTemplate или виртуальный Взрыв/Конус)">
+            <i class="fa-solid fa-bullseye"></i><span id="a3-tpl-btn-lbl">Цели в шаблоне (0)</span>
+          </button>` : ""}
+          ${hasSuppressive ? `<button type="button" class="a3-sw-btn a3-suppressive-btn"
+            data-tooltip="Полное действие: BS −20, сектор 45°, 1 попадание за 2 Успеха, тест на Подавление (WP −20)">
+            <i class="fa-solid fa-burst"></i><span>Подавляющий огонь (BS −20)</span>
+          </button>` : ""}
+        </div>
+      </div>` : "";
+
   return `
     <div class="wh-attack-form wh-atk3 ${isMelee ? "is-melee" : "is-ranged"}">
       ${techniqueOpts.techniqueLabel ? `
@@ -360,6 +383,8 @@ export function renderAttackDialogContent(m) {
       </div>
       <div class="a3-breakdown" id="atk-breakdown"></div>
       ${tgtCardHtml}
+      <div id="a3-tactical-telemetry" class="a3-note a3-tac-telemetry" style="display:none;"></div>
+      ${tacActionsHtml}
 
       ${stanceWarn}${emptyMagWarnHtml}${rechargeWarnHtml}${ammoDialogHtml}${wpDialogHtml}${gripProfileNote}
 

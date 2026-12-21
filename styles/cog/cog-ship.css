@@ -743,6 +743,217 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 .wh-cog .yd-acts button.pri { color: var(--c-ffe0a8); border-color: rgba(var(--cr-ffbf52), 0.7); background: linear-gradient(180deg, rgba(var(--cr-ffbf52), 0.22), rgba(0, 0, 0, 0.3)); }
 .wh-cog .yd-insp .yd-seg-row + .yd-seg-row { margin-top: 5px; }
 
+/* ── Верфь: Аварийная сводка отсеков, живые состояния пинов и Damage Control ── */
+.wh-cog .yd-haz-strip {
+  display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; padding: 7px 10px;
+  border: 1px solid rgba(255, 106, 66, 0.45); border-left: 3px solid #ff5a36;
+  background: linear-gradient(90deg, rgba(84, 18, 12, 0.48), rgba(10, 12, 16, 0.72) 60%, rgba(10, 12, 16, 0.56));
+}
+.wh-cog .yd-haz-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.wh-cog .yd-haz-head > i { color: #ff7a45; font-size: calc(12px + var(--wfz, 0px)); }
+.wh-cog .yd-haz-head > span {
+  font: 700 calc(11px + var(--wfz, 0px)) var(--cs-f-title, var(--cog-font-label));
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--cs-ink-hi, #f5e6cc);
+}
+.wh-cog .yd-haz-counts { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.wh-cog .yd-hc {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
+  font: 700 calc(10.5px + var(--wfz, 0px)) var(--cs-f-num, var(--cog-font-data));
+  border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(0, 0, 0, 0.45); border-radius: 2px;
+}
+.wh-cog .yd-hc.is-fire { color: #ff8c4a; border-color: rgba(255, 99, 40, 0.65); }
+.wh-cog .yd-hc.is-depressurized { color: #7aeaff; border-color: rgba(92, 230, 255, 0.6); }
+.wh-cog .yd-hc.is-damaged { color: #f5c35b; border-color: rgba(242, 184, 75, 0.6); }
+.wh-cog .yd-hc.is-unpowered { color: #a4b5c6; border-color: rgba(140, 160, 180, 0.5); }
+.wh-cog .yd-hc.is-destroyed { color: #ff6b78; border-color: rgba(214, 40, 57, 0.72); }
+
+.wh-cog .yd-haz-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.wh-cog .yd-haz-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; cursor: pointer;
+  border: 1px solid rgba(255, 180, 120, 0.35); border-radius: 2px; background: rgba(6, 8, 12, 0.74);
+  color: var(--cs-ink-hi, #f3e8d2); font-size: calc(11px + var(--wfz, 0px)); line-height: 1.2;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.wh-cog .yd-haz-pill:hover, .wh-cog .yd-haz-pill.hl { transform: translateY(-1px); filter: brightness(1.18); }
+.wh-cog .yd-haz-pill b { font-weight: 700; color: var(--cs-ink-hi, #f5e6cc); }
+.wh-cog .yd-haz-pill em {
+  font-style: normal; font: 700 calc(9.5px + var(--wfz, 0px)) var(--cs-f-num, var(--cog-font-data));
+  letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.92;
+}
+.wh-cog .yd-haz-pill.is-fire { border-color: rgba(255, 99, 40, 0.78); background: rgba(102, 24, 10, 0.55); color: #ff9a5a; }
+.wh-cog .yd-haz-pill.is-depressurized { border-color: rgba(92, 230, 255, 0.72); background: rgba(10, 52, 70, 0.52); color: #84eeff; }
+.wh-cog .yd-haz-pill.is-damaged { border-color: rgba(242, 184, 75, 0.72); background: rgba(78, 52, 10, 0.48); color: #f6c968; }
+.wh-cog .yd-haz-pill.is-unpowered { border-color: rgba(138, 158, 178, 0.62); background: rgba(32, 40, 50, 0.58); color: #aebecd; }
+.wh-cog .yd-haz-pill.is-destroyed { border-color: rgba(214, 40, 57, 0.85); background: rgba(74, 8, 16, 0.65); color: #ff7582; }
+
+/* Цвета аварийных иконок в левой колонке гнёзд */
+.wh-cog .yd-slot.is-fire { border-left-color: #ff6328; }
+.wh-cog .yd-slot.is-depressurized { border-left-color: #5ce6ff; box-shadow: inset 3px 0 0 #5ce6ff; }
+.wh-cog .yd-slot.is-damaged { border-left-color: #f2b84b; }
+.wh-cog .yd-slot.is-unpowered { border-left-color: #8395a7; opacity: 0.82; }
+.wh-cog .yd-slot.is-destroyed { border-left-color: #d62839; }
+.wh-cog .yd-warn.is-fire { color: #ff7a3c; }
+.wh-cog .yd-warn.is-depressurized { color: #6be8ff; }
+.wh-cog .yd-warn.is-damaged { color: #f2b84b; }
+.wh-cog .yd-warn.is-unpowered { color: #9ab0c4; }
+.wh-cog .yd-warn.is-destroyed { color: #ff5969; }
+
+/* Живые GPU-индикаторы на пинах корпуса (только transform + opacity, без backdrop-filter) */
+.wh-cog .yd-pin-fx {
+  position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; border-radius: 50%;
+  pointer-events: none; transform: translate(-50%, -50%); will-change: transform, opacity;
+}
+.wh-cog .yd-pin-fx.is-fire {
+  background: radial-gradient(circle, rgba(255, 130, 42, 0.72) 0%, rgba(230, 42, 24, 0.45) 55%, rgba(230, 42, 24, 0) 74%);
+  animation: ydFirePulse 1.15s ease-in-out infinite;
+}
+.wh-cog .yd-pin-fx.is-depressurized {
+  border: 2px solid #5ce6ff;
+  background: radial-gradient(circle, rgba(92, 230, 255, 0.28), rgba(92, 230, 255, 0) 70%);
+  animation: ydBreachPulse 1.75s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+.wh-cog .yd-pin-fx.is-damaged {
+  border: 1.5px solid #f2b84b;
+  background: radial-gradient(circle, rgba(242, 184, 75, 0.36), rgba(242, 184, 75, 0) 72%);
+  animation: ydSparkPulse 1.9s ease-in-out infinite;
+}
+.wh-cog .yd-pin-fx.is-unpowered {
+  border: 1.5px dashed rgba(154, 176, 196, 0.55); opacity: 0.65;
+}
+.wh-cog .yd-pin-fx.is-destroyed {
+  border: 1.5px solid rgba(214, 40, 57, 0.75);
+  background: radial-gradient(circle, rgba(160, 14, 28, 0.5), rgba(20, 2, 4, 0) 74%);
+  opacity: 0.85;
+}
+
+@keyframes ydFirePulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.92; }
+  45% { transform: translate(-50%, -50%) scale(1.32); opacity: 0.48; }
+  70% { transform: translate(-50%, -50%) scale(1.12); opacity: 0.84; }
+}
+@keyframes ydBreachPulse {
+  0% { transform: translate(-50%, -50%) scale(0.84); opacity: 0.92; }
+  100% { transform: translate(-50%, -50%) scale(1.52); opacity: 0; }
+}
+@keyframes ydSparkPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.85; }
+  50% { transform: translate(-50%, -50%) scale(1.24); opacity: 0.25; }
+}
+body.wh-anim-off .wh-cog .yd-pin-fx { animation: none !important; opacity: 0.75; }
+@media (prefers-reduced-motion: reduce) { .wh-cog .yd-pin-fx { animation: none !important; opacity: 0.75; } }
+
+/* Оформление самих кружков пинов по состоянию */
+.wh-cog .yd-mark.is-fire {
+  border-color: #ff6328 !important; color: #ffd48a !important;
+  background: radial-gradient(circle at 40% 35%, #8f220c, #240602 78%) !important;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 0 14px rgba(255, 99, 40, 0.75) !important;
+}
+.wh-cog .yd-mark.is-depressurized {
+  border-color: #5ce6ff !important; color: #aef4ff !important;
+  background: radial-gradient(circle at 40% 35%, #0e4a5e, #04151e 78%) !important;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 0 12px rgba(92, 230, 255, 0.65) !important;
+}
+.wh-cog .yd-mark.is-damaged {
+  border-color: #f2b84b !important; color: #ffe09a !important;
+  background: repeating-linear-gradient(45deg, #4a3108 0 4px, #191003 4px 8px) !important;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 0 10px rgba(242, 184, 75, 0.55) !important;
+}
+.wh-cog .yd-mark.is-unpowered {
+  border-style: dashed !important; border-color: #8395a7 !important; color: #9eb0c2 !important;
+  background: radial-gradient(circle at 40% 35%, #232a32, #0b0e12 78%) !important;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.75) !important; opacity: 0.78;
+}
+.wh-cog .yd-mark.is-destroyed {
+  border-color: #d62839 !important; color: #ff7a86 !important;
+  background: radial-gradient(circle at 40% 35%, #3a060b, #100204 80%) !important;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(214, 40, 57, 0.65) !important;
+}
+.wh-cog .yd-mark.is-destroyed::before,
+.wh-cog .yd-mark.is-destroyed::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px;
+  background: rgba(255, 68, 84, 0.78); pointer-events: none;
+}
+.wh-cog .yd-mark.is-destroyed::before { transform: translate(-50%, -50%) rotate(45deg); }
+.wh-cog .yd-mark.is-destroyed::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+.wh-cog .yd-mark-st {
+  position: absolute; left: -7px; bottom: -7px; width: 15px; height: 15px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 8.5px; pointer-events: none;
+  border: 1px solid rgba(0, 0, 0, 0.85); color: #120804;
+}
+.wh-cog .yd-mark-st.is-fire { background: #ff6328; color: #fff4e0; }
+.wh-cog .yd-mark-st.is-depressurized { background: #5ce6ff; color: #041822; }
+.wh-cog .yd-mark-st.is-damaged { background: #f2b84b; color: #1a1002; }
+.wh-cog .yd-mark-st.is-unpowered { background: #7f92a6; color: #0c1218; }
+.wh-cog .yd-mark-st.is-destroyed { background: #d62839; color: #ffffff; }
+
+/* Инспектор: карточка Аварийной службы (Damage Control) и Журнал аварий */
+.wh-cog .yd-dc-box {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 9px;
+  border: 1px solid rgba(255, 180, 100, 0.4); border-left: 3px solid var(--warn);
+  background: rgba(14, 10, 8, 0.62); border-radius: 2px;
+}
+.wh-cog .yd-dc-box.is-fire { border-color: rgba(255, 99, 40, 0.62); border-left-color: #ff6328; background: rgba(74, 18, 8, 0.45); }
+.wh-cog .yd-dc-box.is-depressurized { border-color: rgba(92, 230, 255, 0.58); border-left-color: #5ce6ff; background: rgba(8, 38, 52, 0.45); }
+.wh-cog .yd-dc-box.is-damaged { border-color: rgba(242, 184, 75, 0.58); border-left-color: #f2b84b; background: rgba(58, 38, 8, 0.42); }
+.wh-cog .yd-dc-box.is-unpowered { border-color: rgba(138, 158, 178, 0.52); border-left-color: #8ea3b8; background: rgba(24, 30, 38, 0.55); }
+.wh-cog .yd-dc-box.is-destroyed { border-color: rgba(214, 40, 57, 0.68); border-left-color: #d62839; background: rgba(62, 8, 14, 0.54); }
+
+.wh-cog .yd-dc-head { display: flex; align-items: center; gap: 8px; }
+.wh-cog .yd-dc-head > i { font-size: 16px; flex: 0 0 auto; }
+.wh-cog .yd-dc-box.is-fire .yd-dc-head > i { color: #ff7e3e; }
+.wh-cog .yd-dc-box.is-depressurized .yd-dc-head > i { color: #6be8ff; }
+.wh-cog .yd-dc-box.is-damaged .yd-dc-head > i { color: #f5c35b; }
+.wh-cog .yd-dc-box.is-unpowered .yd-dc-head > i { color: #a4b8ca; }
+.wh-cog .yd-dc-box.is-destroyed .yd-dc-head > i { color: #ff6876; }
+.wh-cog .yd-dc-head > div { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.wh-cog .yd-dc-head b { font-size: calc(12.5px + var(--wfz, 0px)); color: var(--cs-ink-hi, #f5ead4); }
+.wh-cog .yd-dc-head small { font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, #9fb0a8); }
+.wh-cog .yd-dc-hint { margin: 0; font-size: calc(11px + var(--wfz, 0px)); line-height: 1.38; color: var(--cs-ink, #d8d0c0); }
+.wh-cog .yd-dc-acts { display: flex; flex-direction: column; gap: 5px; }
+.wh-cog .yd-dc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+  min-height: 30px; padding: 4px 10px; cursor: pointer; font-size: calc(11.5px + var(--wfz, 0px));
+}
+.wh-cog .yd-dc-btn.is-vent { color: #9aefff !important; }
+.wh-cog .yd-dc-drydock {
+  display: flex; align-items: center; gap: 6px; padding: 5px 7px; font-size: calc(11px + var(--wfz, 0px));
+  color: #ffb8bf; border: 1px dashed rgba(214, 40, 57, 0.55); background: rgba(0, 0, 0, 0.35);
+}
+
+.wh-cog .yd-dlog {
+  margin-top: 4px; border-top: 1px solid rgba(var(--cr-ffbf52), 0.2); padding-top: 6px;
+}
+.wh-cog .yd-dlog > summary {
+  display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+  font: 700 calc(10.5px + var(--wfz, 0px)) var(--cs-f-ui, var(--cog-font-label));
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--cs-rim-hi, #e8ca82);
+}
+.wh-cog .yd-dlog > summary::-webkit-details-marker { display: none; }
+.wh-cog .yd-dlog > summary em { margin-left: auto; font-style: normal; font-family: var(--cs-f-num, var(--cog-font-data)); color: var(--cs-muted, #9aa8a0); }
+.wh-cog .yd-dlog-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 160px; overflow-y: auto; }
+.wh-cog .yd-dlog-row {
+  display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: start; gap: 6px;
+  padding: 4px 6px; border-left: 2px solid rgba(var(--cr-ffbf52), 0.4); background: rgba(0, 0, 0, 0.32);
+  cursor: pointer; font-size: calc(10.5px + var(--wfz, 0px));
+}
+.wh-cog .yd-dlog-row:hover { background: rgba(var(--cr-ffbf52), 0.1); }
+.wh-cog .yd-dlog-row > div { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.wh-cog .yd-dlog-row b { color: var(--cs-ink-hi, #f0e4cc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wh-cog .yd-dlog-row b em { font-style: normal; color: #ff8a6a; font-size: 0.9em; margin-left: 4px; }
+.wh-cog .yd-dlog-row small { color: var(--cs-muted, #98a8a2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wh-cog .yd-dlog-row time { font-family: var(--cs-f-num, var(--cog-font-data)); color: var(--cs-muted, #8c9c96); font-size: 0.92em; }
+.wh-cog .yd-dlog-row.is-fire { border-left-color: #ff6328; }
+.wh-cog .yd-dlog-row.is-fire > i { color: #ff7a3c; }
+.wh-cog .yd-dlog-row.is-depressurized { border-left-color: #5ce6ff; }
+.wh-cog .yd-dlog-row.is-depressurized > i { color: #6be8ff; }
+.wh-cog .yd-dlog-row.is-damaged { border-left-color: #f2b84b; }
+.wh-cog .yd-dlog-row.is-damaged > i { color: #f2b84b; }
+.wh-cog .yd-dlog-row.is-unpowered { border-left-color: #8ea3b8; }
+.wh-cog .yd-dlog-row.is-unpowered > i { color: #9eb2c6; }
+.wh-cog .yd-dlog-row.is-destroyed { border-left-color: #d62839; }
+.wh-cog .yd-dlog-row.is-destroyed > i { color: #ff6472; }
+
 /* ── Окно стрельбы корабля (перекрестие → цель) ── */
 .wh-ship-fire-dialog .window-content { padding: 8px 10px; }
 .sfd { display: flex; flex-direction: column; gap: 8px; }

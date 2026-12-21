@@ -159,6 +159,28 @@ export const VOID_VEHICLE_ITEM_DEFAULTS = {
     "orbitPos": [],
     "modelVariant": "",
     "exotic": false,
+    "shattered": false,
+    "riftTier": 2,
+    "riftPath": [],
+    "riftWidth": 56,
+    "riftPalette": "cicatrix",
+    "graveyard": {
+      "count": 18,
+      "spread": 72,
+      "shape": "cluster",
+      "seed": 1001,
+      "includeHulks": true,
+      "mix": {
+        "imperial": 60,
+        "chaos": 40,
+        "aeldari": 0,
+        "drukhari": 0,
+        "ork": 0,
+        "necron": 0,
+        "tyranid": 0,
+        "hulk": 0
+      }
+    },
     "bodySize": "",
     "gravity": "",
     "atmospherePresence": "",

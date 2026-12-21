@@ -41,6 +41,8 @@ const SLASH_HINTS = [
   { cmd: "/межсезонье",          desc: "Открыть Межсезонье и Варп-перелёт отряда" },
   { cmd: "/пауза",               desc: "Поставить / снять Паузу игры (/бой — след. ход)" },
   { cmd: "/нпс Культист",        desc: "Создать импровизированного NPC 40k (/лут — Стол Лута)" },
+  { cmd: "/хроника",             desc: "Открыть Хронику сессии (Recap) и сборку сводки в Журнал" },
+  { cmd: "/мастер",              desc: "Открыть 3-шаговый Мастер настройки мира" },
   { cmd: "/язык eldar Текст",    desc: "Отправить руническое сообщение в чат (/eldar, /drukhari, /necron, /binary, /chaos, /ork, /tau)" }
 ];
 
@@ -81,16 +83,22 @@ function buildGmTools() {
     { id: "gm:batch",      group: "Бой",       icon: "fa-solid fa-users-gear",      title: "Массовая правка токенов", sub: "Урон (Blast), исцеление, статусы по выделению", priority: 86, run: () => import("./combat-enhancements.mjs").then(m => m.openBatchTokensDialog()) },
     { id: "gm:addNoRoll",  group: "Бой",       icon: "fa-solid fa-user-plus",       title: "В бой без броска инициативы", sub: "Добавить выделенные токены в Трекер боя с ручной инициативой", priority: 84, run: () => import("../../combat/initiative.mjs").then(m => m.addSelectedTokensToCombat({ rollInitiative: false })) },
     { id: "gm:encounter",  group: "Бой",       icon: "fa-solid fa-skull-crossbones", title: "Конструктор Столкновений и Волн", sub: "Баланс угрозы отряда, масштабирование, сохранённые волны", priority: 89, run: () => api.openEncounterDirector?.() },
+    { id: "gm:encBuilder", group: "Бой",       icon: "fa-solid fa-swords",          title: "Конструктор Столкновений (Бестиарий / Орды)", sub: "Живой баланс против отряда, Орды, пресеты и высадка в строй", priority: 90, run: () => api.openEncounterBuilder?.() },
     { id: "gm:chase",      group: "Бой",       icon: "fa-solid fa-person-running",  title: "Погоня и Скрытность / Тревога 40k", sub: "4 режима погони, осложнения, шкала Тревоги с автоволной", priority: 88, run: () => api.openChaseStealth?.() },
     { id: "gm:hack",       group: "Бой",       icon: "fa-solid fa-key",             title: "Конструктор Взломов ГМа", sub: "18 мини-игр, цепочки, персональная выдача и живой пульт", priority: 86, run: () => api.openHackHub?.() },
     { id: "gm:bestiary",   group: "Бой",       icon: "fa-solid fa-skull",           title: "Кузница Бестиария", sub: "Каталог 265+ противников", priority: 85, run: () => api.openBestiary?.() },
     { id: "gm:squadGen",   group: "Бой",       icon: "fa-solid fa-people-group",    title: "Генератор отряда (Бестиарий)", sub: "Быстрая генерация вражеских отрядов", priority: 82, run: () => api.openBestiary?.({ tab: "generator" }) },
     { id: "gm:shipForge",  group: "Пустота",   icon: "fa-solid fa-shuttle-space",   title: "Корабельная Верфь (Ship Forge)", sub: "Создание пустотных кораблей", priority: 78, run: () => api.openBestiary?.({ tab: "ships" }) },
-    { id: "gm:downtime",   group: "Пустота",   icon: "fa-solid fa-hourglass-half",  title: "Межсезонье и Варп-Перелёт", sub: "Лечение, тренировки, ФП, очищение, ремонт флагмана", priority: 84, run: () => api.openDowntime40k?.() },
+    { id: "gm:downtime",   group: "Пустота",   icon: "fa-solid fa-hourglass-half",  title: "Межсезонье и Варп-Перелёт (Хаб отряда)", sub: "Смены отряда, крафт, медикея, ремонт корабля, события варпа", priority: 86, run: () => api.openDowntimeHub?.() },
+    { id: "gm:homebrew",   group: "Подготовка", icon: "fa-solid fa-wand-magic",      title: "Студия Хоумрулов (Реестр и JSON)", sub: "Архетипы, элиты, таланты, черты, предметы + перенос JSON", priority: 84, run: () => api.openHomebrewStudio?.() },
+    { id: "gm:quickRef",   group: "Справка",   icon: "fa-solid fa-book-open",       title: "Шпаргалка правил 40k и Калькулятор", sub: "Действия, модификаторы, укрытия, Судьба/Боль, Варп + 1-клик бросок", priority: 85, run: () => api.openQuickReference?.() },
+    { id: "gm:pdf",        group: "Справка",   icon: "fa-solid fa-file-pdf",        title: "Печать / PDF-чарник персонажа", sub: "A4 досье Администратума для выделенного персонажа", priority: 79, run: () => { const a = globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]; return a?.type === "character" ? api.exportCharacterPdf?.(a) : refuse("Выделите персонажа."); } },
     { id: "gm:night",      group: "Пустота",   icon: "fa-solid fa-moon",            title: "Панель Ужаса и Света (Ночь)", sub: "Liber Noctis — виджет Ужаса сцены", priority: 78, run: () => import("../../nightlords/widget.mjs").then(m => m.toggleNightWidget?.()) },
     { id: "gm:nightGuide", group: "Пустота",   icon: "fa-solid fa-book-skull",      title: "Кодекс Ночи (Liber Noctis DarkCore v3)", sub: "Справочник Повелителей Ночи, видения, трофеи, пути", priority: 77, run: () => import("../../nightlords/guide.mjs").then(m => m.openNightGuide?.()) },
     { id: "gm:warband",    group: "Пустота",   icon: "fa-solid fa-crow",            title: "Генератор банды Повелителей Ночи", sub: "Случайная банда VIII Легиона, корабль и причуда в чат", priority: 74, run: () => import("../../nightlords/guide.mjs").then(m => m.rollWarband?.()) },
     { id: "gm:generators", group: "Подготовка", icon: "fa-solid fa-wand-magic-sparkles", title: "Генераторы ГМ 40k «Под Ключ»", sub: "Кузница Тайников (23 пака), Скейлер врагов, Конструктор Миссии", priority: 88, run: () => api.openGmGenerators?.() },
+    { id: "gm:recap",      group: "Подготовка", icon: "fa-solid fa-book-bookmark", title: "Хроника сессии (Recap)", sub: "Авто-лог событий сессии, заметки Мастера и сводка в Журнал", priority: 87, run: () => api.openSessionRecap?.() },
+    { id: "gm:worldWiz",   group: "Подготовка", icon: "fa-solid fa-wand-sparkles", title: "Мастер настройки мира", sub: "3 шага: режим кампании, тема, карта сектора и стартовый отряд", priority: 84, run: () => api.openWorldSetupWizard?.() },
     { id: "gm:settings",   group: "Подготовка", icon: "fa-solid fa-sliders",        title: "Настройки Warhammer DBC (7 тем и хоумрулы)", sub: "Облик, звук, бой, правила, архив", priority: 82, run: () => api.openSettings?.() },
     { id: "gm:syncWorld",  group: "Подготовка", icon: "fa-solid fa-arrows-rotate",  title: "Синхронизация актёров мира", sub: "Обновить актёров из актуальных библиотек", priority: 72, run: () => api.syncWorldActors?.({ reason: "manual" }) },
     { id: "gm:cyberHack",  group: "Улей",      icon: "fa-solid fa-microchip",       title: "Кибервзлом Ноосферы", sub: "Консоль ноосферы для выделенного актёра", priority: 74, run: () => { const a = globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]; return a ? import("../cyber-hack-console.mjs").then(m => m.openCyberHackConsole?.(a)) : refuse("Выделите актёра."); } },
@@ -122,8 +130,12 @@ function buildPlayerTools(actor) {
   const list = [];
   if (actor) {
     list.push({ id: "pl:sheet", group: "Мой персонаж", icon: "fa-solid fa-user-shield", title: `Лист: ${actor.name}`, sub: "Открыть лист персонажа", priority: 105, run: () => actor.sheet?.render?.({ force: true }) });
+    if (actor.type === "character") list.push({ id: "pl:pdf", group: "Мой персонаж", icon: "fa-solid fa-file-pdf", title: "Печать / PDF-чарник", sub: "Экспорт A4 досье персонажа", priority: 84, run: () => api.exportCharacterPdf?.(actor) });
   }
   list.push(
+    { id: "pl:quickRef",  group: "Окна", icon: "fa-solid fa-book-open",      title: "Шпаргалка правил 40k", sub: "Действия, модификаторы, укрытия и калькулятор броска", priority: 82, run: () => api.openQuickReference?.() },
+    { id: "pl:downtime",  group: "Окна", icon: "fa-solid fa-hourglass-half", title: "Межсессионка и Варп-перелёт", sub: "Выбор занятия отряда между сессиями и в перелёте", priority: 79, run: () => api.openDowntimeHub?.() },
+    { id: "pl:homebrew",  group: "Окна", icon: "fa-solid fa-wand-magic",     title: "Хоумрулы кампании", sub: "Просмотр пользовательских правил и предметов мира", priority: 71, run: () => api.openHomebrewStudio?.() },
     { id: "pl:trade",     group: "Окна", icon: "fa-solid fa-scale-balanced", title: "Биржа и Обмен", sub: "Бартер, реквизиция и торговые площадки", priority: 76, run: () => api.openTradeExchange?.() },
     { id: "pl:relations", group: "Окна", icon: "fa-solid fa-share-nodes",    title: "Паутина Связей", sub: "Знакомые НПС, личные связи и фракции", priority: 75, run: () => api.openRelationsGraph?.() },
     { id: "pl:sector",    group: "Окна", icon: "fa-solid fa-circle-nodes",   title: "Карта Сектора", sub: "Известные системы и маршруты", priority: 72, run: () => api.toggleSectorDrawer?.(true) },
@@ -536,6 +548,12 @@ export function matchSlashCommands(raw) {
       title: "/настройки — Пульт настроек Warhammer DBC", sub: "7 тем, звук, хоумрулы и архив", priority: 280,
       run: () => globalThis.game?.warhammerDBC?.openSettings?.()
     });
+  }
+  if ("хроника".startsWith(head) || "recap".startsWith(head)) {
+    out.push({ id: "slash:recap", group: "Подготовка", icon: "fa-solid fa-book-bookmark", title: "/хроника — Хроника сессии (Recap)", sub: "Открыть живой буфер событий и сборку сводки в Журнал", priority: 285, run: () => globalThis.game?.warhammerDBC?.openSessionRecap?.() });
+  }
+  if ("мастер".startsWith(head) || "wizard".startsWith(head)) {
+    out.push({ id: "slash:wizard", group: "Подготовка", icon: "fa-solid fa-wand-sparkles", title: "/мастер — Мастер настройки мира", sub: "3-шаговая настройка кампании, темы, сектора и флагмана", priority: 282, run: () => globalThis.game?.warhammerDBC?.openWorldSetupWizard?.() });
   }
   if ("торговля".startsWith(head) || "биржа".startsWith(head) || "trade".startsWith(head)) {
     out.push({

@@ -268,7 +268,12 @@ export function renderWarfrontView({ D, snap, isGM }) {
   // ── ПРАВАЯ КОЛОНКА: Структура, Операции, Разведка, Флот, ГМ ──
   const tabUnits = ixSec(def.terms.unitsTitle || "Структура фронта и подразделения", `
     ${renderUnitTree(wf.units, isGM)}
-    ${isGM ? `<div class="sx-btns"><button type="button" class="go" data-pact="cm-unit-add"><i class="fa-solid fa-plus"></i>Добавить подразделение</button></div>` : ""}
+    ${isGM ? `<div class="sx-btns">
+      <button type="button" class="go" data-pact="cm-unit-add"><i class="fa-solid fa-plus"></i>Добавить подразделение</button>
+      ${wf.units.length ? `
+        <button type="button" data-pact="cm-bhq-push" data-tooltip="Отправить подразделения кампании в ростер Штаба Битв"><i class="fa-solid fa-chess-rook"></i>Отправить в Штаб Битв</button>
+        <button type="button" data-pact="cm-bhq-pull" data-tooltip="Забрать потери и боевой дух из Штаба Битв обратно на фронт"><i class="fa-solid fa-rotate-left"></i>Забрать потери из Штаба Битв</button>` : ""}
+    </div>` : ""}
   `, String(wf.units.length));
 
   const tabOps = ixSec(def.terms.opsTitle || "Текущие операции", `

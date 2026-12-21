@@ -251,7 +251,9 @@ export function renderRulesSection(values, { isGM }) {
     <section class="whs-block whs-houserules-block">
       <div class="whs-group-head-row">
         <h3 class="whs-group-title">Хоумрулы кампании</h3>
-        <span class="whs-group-pill">Включаются отдельно · без перезагрузки</span>
+        <button type="button" class="whs-action-btn" data-act="open-homebrew-studio" title="Создать и настроить пользовательские архетипы, элиты, таланты, черты, происхождения и предметы мира">
+          <i class="fa-solid fa-flask" aria-hidden="true"></i> Редактор Хоумрулов
+        </button>
       </div>
       ${isGM ? renderPresetStrip("houserules", values, { title: "Быстрый профиль хоумрулов", locked: !isGM }) : ""}
       <h4 class="whs-subgroup-title">Усиление Астартес</h4>
@@ -297,6 +299,21 @@ export function renderWorldSection(values, { isGM, seeders = [], seedBusy = fals
       <h3 class="whs-group-title">Карта, токены и отладка</h3>
       <div class="whs-list">
         ${sceneItems.map(renderItem).join("")}
+      </div>
+    </section>
+
+    <section class="whs-block">
+      <div class="whs-group-head-row">
+        <h3 class="whs-group-title">Мастер мира и Хроника сессии</h3>
+      </div>
+      <p class="whs-group-note">Быстрая первичная настройка кампании, темы, карты сектора и автоматическая сводка событий сессии.</p>
+      <div class="whs-seed-actions">
+        ${isGM ? `<button type="button" class="whs-action-btn is-primary" data-act="open-world-setup-wizard">
+          <i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i> Открыть Мастер настройки мира
+        </button>` : ""}
+        <button type="button" class="whs-action-btn" data-act="open-session-recap">
+          <i class="fa-solid fa-book-bookmark" aria-hidden="true"></i> Хроника сессии
+        </button>
       </div>
     </section>
 

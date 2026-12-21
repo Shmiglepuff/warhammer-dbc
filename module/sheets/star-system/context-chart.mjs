@@ -42,7 +42,10 @@ function makeRng(seed) {
 function nodeDiameter(row) {
   const t = row.bodyType;
   if (t === "gasGiant") return 46;
+  if (t === "shipGraveyard") return 42;
+  if (t === "warpRift") return 38;
   if (t === "planet") return row.lifeWorld ? 40 : 35;
+  if (t === "planetoid") return 22;
   if (t === "station" || t === "warpGate") return 34;
   if (t === "anomaly" || t === "signal") return 30;
   if (BELT_TYPES.has(t)) return 26;

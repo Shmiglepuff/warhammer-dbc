@@ -146,8 +146,8 @@ export function starAnimSprite(starClass = "yellowDwarf") {
   return `${ART}/anim/${file}`;
 }
 
-export const ORBITING = new Set(["planet", "gasGiant", "asteroidBelt", "station"]);
-export const SIZE_PX = { lowDensity: 26, small: 30, large: 38, vast: 44, gargantuan: 52 };
+export const ORBITING = new Set(["planet", "planetoid", "gasGiant", "asteroidBelt", "station"]);
+export const SIZE_PX = { planetoid: 14, lowDensity: 26, small: 30, large: 38, vast: 44, gargantuan: 52 };
 export const MANDEVILLE_ART = `${ART}/sprites/mandeville-0.webp`;
 export const CLOUD_SPRITE = {
   asteroidField: h => `${ART}/sprites/asteroids-${h % 3}.webp?v=2`,
@@ -243,9 +243,12 @@ export function bodyLook(s, id = "") {
 export function bodySize(sys, main, isMoon = false) {
   const t = sys.bodyType;
   if (t === "gasGiant") return sys.bodySize === "gargantuan" ? 64 : 56;
+  if (t === "planetoid" || sys.bodySize === "planetoid") return main ? 18 : 14;
   if (t === "moon") return Math.max(15, Math.round((SIZE_PX[sys.bodySize] || 24) * 0.58));
   if (t === "station") return isMoon ? 28 : 44;
   if (t === "derelict") return isMoon ? 28 : 46;
+  if (t === "shipGraveyard") return isMoon ? 34 : 58;
+  if (t === "warpRift") return isMoon ? 30 : Math.round(38 + (Number(sys.riftTier) || 2) * 10);
   if (t === "warpGate" || t === "anomaly") return isMoon ? 26 : 42;
   return (SIZE_PX[sys.bodySize] || 32) + (main ? 10 : 4);
 }
@@ -260,7 +263,7 @@ const ANIM_PLANET_KINDS = new Set([
 export function planetStaticSprite(b, isGM) {
   if (masked(b, isGM)) return `${ART}/sprites/signal-0.webp`;
   const s = b?.system || {};
-  if (isStar(b) || ["planet", "moon", "gasGiant"].includes(s.bodyType)) {
+  if (isStar(b) || ["planet", "planetoid", "moon", "gasGiant"].includes(s.bodyType)) {
     return routePath(resolveCelestialBodyIcon(b));
   }
   return objectSprite(b, isGM);
@@ -273,7 +276,7 @@ export function planetSprite(b, isGM) {
   if (isStar(b)) {
     return starAnimSprite(s.starClass || "yellowDwarf");
   }
-  if (["planet", "moon", "gasGiant"].includes(s.bodyType)) {
+  if (["planet", "planetoid", "moon", "gasGiant"].includes(s.bodyType)) {
     const idSeed = b?.id || b?.name || s.bodyType;
     const h = hashStr(idSeed);
     const lk = bodyLook(s, idSeed);
@@ -305,8 +308,9 @@ export function objectSprite(b, isGM) {
   }
   if (CLOUD_SPRITE[t]) return CLOUD_SPRITE[t](h);
   if (t === "warpGate") return `${ART}/sprites/warpgate-0.webp`;
-  if (t === "anomaly") return `${ART}/sprites/anomaly-0.webp`;
+  if (t === "warpRift" || t === "anomaly") return `${ART}/sprites/anomaly-0.webp`;
   if (t === "signal") return `${ART}/sprites/signal-0.webp`;
+  if (t === "shipGraveyard") return `${ART}/sprites/derelict-0.webp`;
   if (t === "derelict") {
     const nm = `${b?.name || ""} ${s.stationType || ""}`;
     if (s.allegiance === "chaos" || /чум|моров|гнил|хаос|слиз/i.test(nm)) return `${ART}/sprites/derelict-chaos.webp`;

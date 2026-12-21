@@ -4,8 +4,204 @@
 // Варбанду, Астартес, Друкхари, Арлекинов, Корсаров, Мир-Корабль и Ковен).
 
 import { MEMBER_STATUSES, getCampaignModeDef } from "../../constants/campaign-modes.mjs";
+import { WhDialog } from "../../helpers/dialog.mjs";
+import { evalTest } from "../../helpers/test.mjs";
+import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc, ixNote } from "../sector-ix.mjs";
 import { computeRadialLayout, resolveRetinueMemberDisplay } from "./state.mjs";
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+const ASSIST_SKILL_PRIORITY = [
+  "awareness", "inquiry", "scrutiny", "command", "charm",
+  "commerce", "techUse", "medicae", "stealth", "logic", "dodge", "parry"
+];
+
+/**
+ * Чистый расчёт порога 1d100 для «Броска помощи Свиты»:
+ * использует лучший профильный навык/характеристику привязанного актёра или силу/лояльность члена Свиты.
+ */
+export function computeRetinueAssistThreshold(member, actor = null, modeDef = null) {
+  const m = member || {};
+  const sys = actor?.system;
+  if (sys && typeof sys === "object") {
+    let bestVal = 0;
+    let bestName = "";
+    const skills = sys.skills || {};
+    for (const sk of ASSIST_SKILL_PRIORITY) {
+      const entry = skills[sk];
+      const tot = Number(entry?.total) || 0;
+      if (tot > bestVal) {
+        bestVal = tot;
+        bestName = entry?.label || sk;
+      }
+    }
+    if (bestVal <= 0) {
+      const chars = sys.characteristics || {};
+      for (const ck of ["fel", "int", "per", "ws", "bs", "wp"]) {
+        const c = chars[ck];
+        const tot = Number(c?.total) || ((Number(c?.base) || 0) + (Number(c?.advance) || 0));
+        if (tot > bestVal) {
+          bestVal = tot;
+          bestName = ck.toUpperCase();
+        }
+      }
+    }
+    if (bestVal > 0) {
+      return {
+        threshold: clamp(Math.round(bestVal), 15, 95),
+        sourceLabel: `Навык/хар. актёра (${bestName})`
+      };
+    }
+  }
+
+  const badge = modeDef?.retinueBadge || "none";
+  if (badge === "strength" && (Number(m.maxStrength) || 1) > 1) {
+    const ratio = clamp((Number(m.strength) || 0) / Math.max(1, Number(m.maxStrength) || 1), 0, 1);
+    return {
+      threshold: clamp(Math.round(25 + ratio * 45), 15, 85),
+      sourceLabel: `Состав (${m.strength}/${m.maxStrength})`
+    };
+  }
+  if (badge === "stealth") {
+    const st = clamp(Number(m.planetStealth ?? 75) || 0, 0, 100);
+    return {
+      threshold: clamp(Math.round(25 + st * 0.45), 15, 85),
+      sourceLabel: `Прикрытие (${st}%)`
+    };
+  }
+  const loy = clamp(Number(m.loyalty ?? 75) || 0, 0, 100);
+  return {
+    threshold: clamp(Math.round(20 + loy * 0.55), 15, 85),
+    sourceLabel: `Лояльность (${loy}%)`
+  };
+}
+
+/** Бросок помощи Свиты (1d100) с публикацией стилизованной карточки Warhammer DBC в чат. */
+export async function rollRetinueAssistCheck(member, modeDef = null) {
+  if (!member) return null;
+  const disp = resolveRetinueMemberDisplay(member);
+  const { threshold, sourceLabel } = computeRetinueAssistThreshold(member, disp.actor, modeDef);
+  if (typeof globalThis.Roll !== "function") return null;
+
+  const roll = await new globalThis.Roll("1d100").evaluate();
+  const res = evalTest(roll.total, threshold);
+  const accent = modeDef?.accent || "#e8ca82";
+  const outcomeCls = res.success ? "roll-success" : "roll-failure";
+  const assistTip = res.success
+    ? `Помощь оказана (+10 к порогу и +1 СУ союзнику · результат Свиты: +${res.deg} СУ)`
+    : `Свита не сумела помочь в срок (−${res.deg} СП)`;
+
+  if (globalThis.ChatMessage?.create) {
+    const content = `<div class="wh-roll-result wh-chat-card" style="border-left:3px solid ${esc(accent)};padding:7px 10px;">
+      <div class="roll-header"><i class="fa-solid fa-handshake-angle"></i> Помощь Свиты — ${esc(disp.name)}</div>
+      <div class="roll-threshold">${esc(member.role || modeDef?.tabLabel || "Свита")} · ${esc(sourceLabel)} · Порог: <b>${threshold}</b> · 1d100: <b>${roll.total}</b></div>
+      <div class="roll-outcome"><span class="${outcomeCls}">${esc(assistTip)}</span></div>
+      ${member.zone ? `<div class="dmg-tb-note">Зона ответственности: ${esc(member.zone)}</div>` : ""}
+    </div>`;
+    await globalThis.ChatMessage.create(applyChatMode({
+      speaker: disp.actor ? globalThis.ChatMessage.getSpeaker?.({ actor: disp.actor }) : { alias: disp.name },
+      content,
+      rolls: [roll],
+      sound: globalThis.CONFIG?.sounds?.dice
+    }, chatMode()));
+  }
+  return { roll, result: res, threshold, sourceLabel };
+}
+
+/** Открыть поручение участника Свиты в Межсессионке (с аккуратным fallback-уведомлением). */
+export function openRetinueDowntime(member) {
+  if (!member) return false;
+  const disp = resolveRetinueMemberDisplay(member);
+  const api = globalThis.game?.warhammerDBC;
+  if (typeof api?.openDowntimeHub === "function") {
+    api.openDowntimeHub({ presetActorName: member.name || disp.name, presetKind: "retinue" });
+    return true;
+  }
+  if (globalThis.game?.user?.isGM && typeof api?.openDowntime40k === "function") {
+    globalThis.ui?.notifications?.info?.(`Поручение для «${disp.name}»: открыт модуль Межсезонья 40k.`);
+    api.openDowntime40k();
+    return true;
+  }
+  globalThis.ui?.notifications?.info?.(`Поручение для «${disp.name}»: модуль Межсессионки (openDowntimeHub) пока недоступен.`);
+  return false;
+}
+
+/**
+ * Диалог 4 интерактивных действий участника радиальной Свиты:
+ *  1) Открыть лист актёра
+ *  2) Бросок помощи Свиты (1d100)
+ *  3) Поручение в Межсессионку
+ *  4) Редактировать / Профиль (только ГМ)
+ */
+export function openRetinueActionsDialog(member, modeDef, { isGM = false, onEdit = null } = {}) {
+  if (!member) return null;
+  const disp = resolveRetinueMemberDisplay(member);
+  const { threshold, sourceLabel } = computeRetinueAssistThreshold(member, disp.actor, modeDef);
+  const canSheet = Boolean(disp.actor && disp.canOpenActor);
+
+  const content = `<div class="cm-ret-actdlg">
+    <div class="cm-ret-acthead">
+      <div class="cm-ri-ava"><span class="cm-dial-port">${disp.img
+        ? `<img src="${esc(disp.img)}" alt=""/>`
+        : `<i class="fa-solid fa-user-shield"></i>`}</span></div>
+      <div class="cm-ri-id">
+        <small>${esc(member.role || modeDef?.tabLabel || "Свита")}${member.title ? ` · ${esc(member.title)}` : ""}</small>
+        <b>${esc(disp.name)}</b>
+        ${member.zone ? `<em>${esc(member.zone)}</em>` : ""}
+      </div>
+    </div>
+    <div class="cm-ret-actlist">
+      <button type="button" class="cm-ret-actbtn ${canSheet ? "" : "is-dis"}" data-ret-dlg-act="sheet" ${canSheet ? "" : "disabled"}>
+        <i class="fa-solid fa-up-right-from-square"></i>
+        <span><b>Открыть лист актёра</b><small>${canSheet ? `Лист: ${esc(disp.actor.name)}` : "Актёр Foundry не привязан"}</small></span>
+      </button>
+      <button type="button" class="cm-ret-actbtn" data-ret-dlg-act="assist">
+        <i class="fa-solid fa-dice-d20"></i>
+        <span><b>Бросок помощи Свиты (1d100)</b><small>Порог ${threshold} · ${esc(sourceLabel)}</small></span>
+      </button>
+      <button type="button" class="cm-ret-actbtn" data-ret-dlg-act="downtime">
+        <i class="fa-solid fa-hourglass-half"></i>
+        <span><b>Поручение в Межсессионку</b><small>Назначить задачу между сессиями</small></span>
+      </button>
+      ${isGM ? `<button type="button" class="cm-ret-actbtn" data-ret-dlg-act="edit">
+        <i class="fa-solid fa-pen"></i>
+        <span><b>Редактировать / Профиль</b><small>Роль, портрет, кольцо орбиты и секреты ГМа</small></span>
+      </button>` : ""}
+    </div>
+  </div>`;
+
+  const dlg = new WhDialog({
+    title: `Свита — ${disp.name}`,
+    content,
+    buttons: { close: { label: "Закрыть" } },
+    default: "close",
+    render: (html) => {
+      const root = html?.[0] || html;
+      root?.querySelectorAll?.("[data-ret-dlg-act]").forEach(btn => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          const act = btn.dataset.retDlgAct;
+          if (act === "sheet" && canSheet) {
+            dlg.close();
+            disp.actor.sheet?.render(true);
+          } else if (act === "assist") {
+            dlg.close();
+            await rollRetinueAssistCheck(member, modeDef);
+          } else if (act === "downtime") {
+            dlg.close();
+            openRetinueDowntime(member);
+          } else if (act === "edit" && isGM) {
+            dlg.close();
+            onEdit?.(member);
+          }
+        });
+      });
+    }
+  }, { width: 420 });
+  dlg.render(true);
+  return dlg;
+}
 
 function memberMetricPill(member, modeDef, disp) {
   const kind = modeDef.retinueBadge || "none";
@@ -156,12 +352,19 @@ function renderInspector(retinue, modeDef, selectedId, isGM) {
         <span class="cm-pill" style="--pc:${st.color}"><i class="fa-solid ${st.icon}"></i>${esc(st.label)}</span>
       </div>
       <div class="px-cr-tools">
+        <a class="px-mini" data-pact="cm-ret-actions" data-id="${esc(member.id)}" data-tooltip="Меню действий Свиты (лист, помощь 1d100, межсессионка)"><i class="fa-solid fa-bolt"></i></a>
         ${disp.canOpenActor ? `<a class="px-mini" data-pact="cm-open-actor" data-id="${esc(member.actorId)}" data-tooltip="Открыть лист актёра Foundry"><i class="fa-solid fa-up-right-from-square"></i></a>` : ""}
         <a class="px-mini" data-pact="cm-ret-chat" data-id="${esc(member.id)}" data-tooltip="Показать досье участника в чат"><i class="fa-solid fa-bullhorn"></i></a>
         ${isGM ? `
           <a class="px-mini" data-pact="cm-ret-edit" data-id="${esc(member.id)}" data-tooltip="Править роль, портрет и зону ответственности"><i class="fa-solid fa-pen"></i></a>
           <a class="px-mini bad" data-pact="cm-ret-del" data-id="${esc(member.id)}" data-tooltip="Убрать из Свиты"><i class="fa-solid fa-xmark"></i></a>` : ""}
       </div>
+    </div>
+    <div class="cm-ri-quickbar">
+      ${disp.canOpenActor ? `<button type="button" data-pact="cm-open-actor" data-id="${esc(member.actorId)}"><i class="fa-solid fa-up-right-from-square"></i>Лист</button>` : ""}
+      <button type="button" data-pact="cm-ret-assist" data-id="${esc(member.id)}" data-tooltip="Бросить проверку помощи Свиты 1d100 в чат"><i class="fa-solid fa-dice-d20"></i>Помощь 1d100</button>
+      <button type="button" data-pact="cm-ret-downtime" data-id="${esc(member.id)}" data-tooltip="Поручение участнику Свиты в Межсессионку"><i class="fa-solid fa-hourglass-half"></i>Межсессионка</button>
+      <button type="button" data-pact="cm-ret-actions" data-id="${esc(member.id)}" data-tooltip="Открыть окно всех действий участника"><i class="fa-solid fa-ellipsis"></i>Действия</button>
     </div>
     ${member.zone ? `<div class="cm-ri-zone"><span>Зона ответственности:</span> ${esc(member.zone)}</div>` : ""}
     ${modeMetrics}
@@ -189,7 +392,7 @@ function renderRadialWheel(retinue, modeDef, selectedId) {
       `${disp.name}${m.role ? ` (${m.role})` : ""}`,
       m.zone ? `Зона: ${m.zone}` : "",
       m.coverIdentity ? `Легенда: ${m.coverIdentity}` : "",
-      disp.canOpenActor ? "Кнопка инспектора — открыть лист актёра" : ""
+      disp.canOpenActor ? "Повторный клик — меню действий Свиты" : "Клик — инспектор · повторный клик — действия"
     ].filter(Boolean).join(" · ");
 
     const portraitHtml = disp.img

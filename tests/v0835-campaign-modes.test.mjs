@@ -13,6 +13,14 @@ import {
   computeStealthSummary, computeWarfrontSummary,
   getActiveCampaignMode, getActiveCampaignModeMeta
 } from "../module/apps/campaign/state.mjs";
+import {
+  renderEvidenceBoard, computeCombatStealthPenalty, applyCampaignStealthDelta, nextEvidenceStatus
+} from "../module/apps/campaign/evidence-board.mjs";
+import {
+  campaignUnitToBattleFormation, syncBattleOutcomeToCampaignUnit,
+  syncCampaignUnitsToBattleHQ, pullBattleCasualtiesToCampaign
+} from "../module/apps/campaign/battle-bridge.mjs";
+import { computeRetinueAssistThreshold, renderRetinuePanel } from "../module/apps/campaign/radial-retinue.mjs";
 import { normalizeProtectorateState } from "../module/apps/protectorate/state.mjs";
 import { CHANGELOG_RELEASES } from "../module/constants/changelogs.mjs";
 
@@ -194,4 +202,161 @@ test("v0.8.35 manifest version and changelog entry are aligned", () => {
   const rel = CHANGELOG_RELEASES.find(r => r.version === "0.8.35");
   assert.ok(rel, "v0.8.35 changelog entry must exist");
   assert.ok(rel.sections?.length >= 3);
+});
+
+test("Evidence Board normalizes case.evidence backwards-compatibly, renders escaped pins & threads, and computes combat stealth penalties", async () => {
+  const inq = buildCampaignPreset("inquisition");
+  // Legacy case without evidence normalizes to empty array cleanly
+  const normLegacy = normalizeCampaignState(inq);
+  assert.deepEqual(normLegacy.inquisition.cases[0].evidence, []);
+
+  // Rich evidence items with self-link deduplication & HTML escaping
+  inq.inquisition.cases[0].evidence = [
+    {
+      id: "e1", title: '<script>alert(1)</script> Шифр', kind: "clue",
+      linkUuid: "JournalEntry.j1", linkLabel: "Архив <b>Доков</b>",
+      status: "verified", linkedIds: ["e1", "e2", "e2"], note: "Найдено у причала"
+    },
+    {
+      id: "e2", title: "Магос-отступник", kind: "suspect",
+      linkUuid: "Actor.a9", linkLabel: "Магос Кросс",
+      status: "lead", linkedIds: [], note: "Контакт в подулье"
+    }
+  ];
+  const norm = normalizeCampaignState(inq);
+  const c0 = norm.inquisition.cases[0];
+  assert.equal(c0.evidence.length, 2);
+  assert.deepEqual(c0.evidence[0].linkedIds, ["e2"], "Self-links and duplicates are stripped");
+  assert.equal(nextEvidenceStatus("lead"), "verified");
+  assert.equal(nextEvidenceStatus("verified"), "compromised");
+  assert.equal(nextEvidenceStatus("compromised"), "lead");
+
+  const boardHtml = renderEvidenceBoard(c0, { isGM: true });
+  assert.ok(!boardHtml.includes("<script>"), "Evidence board must escape XSS payloads");
+  assert.match(boardHtml, /&lt;script&gt;/);
+  assert.match(boardHtml, /data-pact="cm-ev-open-uuid"/);
+  assert.match(boardHtml, /data-pact="cm-ev-status"/);
+  assert.match(boardHtml, /cm-ev-thread/, "Bidirectional thread badges render for linked clues");
+
+  const calm = computeCombatStealthPenalty({ loudWeapons: 0, casualties: 0, failedCheck: false });
+  assert.equal(calm.delta, 0);
+  assert.equal(calm.sectorDelta, 0);
+  assert.equal(calm.severity, "none");
+
+  const loud = computeCombatStealthPenalty({ loudWeapons: 3, casualties: 4, failedCheck: true });
+  assert.ok(loud.delta <= -35 && loud.planetDelta === loud.delta);
+  assert.ok(loud.sectorDelta < 0, "Severe planet firefight spills into sector stealth");
+  assert.equal(loud.severity, "critical");
+
+  // applyCampaignStealthDelta updates protectorate state & posts chat alert card
+  const prevGame = globalThis.game;
+  const prevChat = globalThis.ChatMessage;
+  let savedProt = normalizeProtectorateState({ campaign: norm });
+  const posted = [];
+  try {
+    globalThis.game = {
+      user: { isGM: true },
+      settings: {
+        get: () => savedProt,
+        set: async (_ns, _k, v) => { savedProt = v; }
+      }
+    };
+    globalThis.ChatMessage = { create: async (d) => { posted.push(d); return d; } };
+    const applied = await applyCampaignStealthDelta(-20, "Перестрелка из болтеров", { sectorDelta: -5, postChat: true });
+    assert.equal(applied.applied, true);
+    assert.equal(applied.planetAfter, applied.planetBefore - 20);
+    assert.equal(applied.sectorAfter, applied.sectorBefore - 5);
+    assert.equal(posted.length, 1);
+    assert.match(posted[0].content, /Перестрелка из болтеров/);
+  } finally {
+    globalThis.game = prevGame;
+    globalThis.ChatMessage = prevChat;
+  }
+});
+
+test("Battle HQ Bridge converts Campaign units into valid formations and syncs post-battle attrition back cleanly", async () => {
+  const guardDef = getCampaignModeDef("guard");
+  const astartesDef = getCampaignModeDef("astartes");
+  const unit = {
+    id: "u1", name: "1-я Пехотная рота", echelon: "battalion",
+    strength: 80, maxStrength: 100, readiness: 80, status: "ready", note: "Держит мост"
+  };
+
+  const fGuard = campaignUnitToBattleFormation(unit, guardDef);
+  assert.equal(fGuard.id, "cm-unit-u1");
+  assert.equal(fGuard.name, "1-я Пехотная рота");
+  assert.equal(fGuard.strengthMax, 100);
+  assert.equal(fGuard.strength, 80);
+  assert.ok(fGuard.S > 0 && fGuard.DEF === fGuard.S * 2);
+
+  const fMarine = campaignUnitToBattleFormation({ ...unit, id: "u2", name: "Тактическое отделение", maxStrength: 10, strength: 10 }, astartesDef);
+  assert.equal(fMarine.unitType, "astartes");
+  assert.equal(fMarine.strengthMax, 50);
+  assert.equal(fMarine.moraleMax, 100);
+
+  // Simulate post-clash casualties in Battle HQ
+  const damaged = { ...fGuard, strength: 45, morale: Math.round(fGuard.moraleMax * 0.4) };
+  const after = syncBattleOutcomeToCampaignUnit(unit, damaged);
+  assert.equal(after.strength, 45);
+  assert.equal(after.readiness, 40);
+  assert.equal(after.morale, 40);
+  assert.equal(after.status, "depleted");
+  assert.match(after.note, /\[Штаб Битв: состав 45\/100, дух 40%\]/);
+
+  // Destroyed unit sets status "lost" without duplicating old stamp
+  const destroyed = syncBattleOutcomeToCampaignUnit(after, { ...fGuard, strength: 0, morale: 0 });
+  assert.equal(destroyed.strength, 0);
+  assert.equal(destroyed.status, "lost");
+  assert.equal((destroyed.note.match(/\[Штаб Битв:/g) || []).length, 1, "Repeated sync replaces old stamp cleanly");
+
+  // Full push -> clash damage -> pull cycle via mocked world setting
+  const prevGame = globalThis.game;
+  let storedRoster = [];
+  try {
+    globalThis.game = {
+      user: { isGM: true },
+      settings: {
+        get: () => storedRoster,
+        set: async (_ns, _k, val) => { storedRoster = val; }
+      }
+    };
+    const pushRes = await syncCampaignUnitsToBattleHQ([unit], guardDef, { openHQ: false });
+    assert.equal(pushRes.ok, true);
+    assert.equal(pushRes.added, 1);
+    assert.equal(storedRoster.length, 1);
+
+    // Apply battle attrition in Battle HQ roster and pull back
+    storedRoster[0].strength = 50;
+    storedRoster[0].morale = Math.round(storedRoster[0].moraleMax * 0.5);
+    const pullRes = pullBattleCasualtiesToCampaign([unit]);
+    assert.equal(pullRes.ok, true);
+    assert.equal(pullRes.updatedCount, 1);
+    assert.equal(pullRes.units[0].strength, 50);
+    assert.equal(pullRes.units[0].readiness, 50);
+  } finally {
+    globalThis.game = prevGame;
+  }
+});
+
+test("Radial Retinue renders interactive action bar and computes assist check thresholds from actor skills or retinue metrics", () => {
+  const modeInq = getCampaignModeDef("inquisition");
+  const modeGuard = getCampaignModeDef("guard");
+  const linkedActor = {
+    name: "Дознаватель Кейн",
+    system: {
+      skills: { inquiry: { total: 64, label: "Дознание" }, awareness: { total: 48, label: "Бдительность" } },
+      characteristics: { fel: { total: 42 } }
+    }
+  };
+  const fromActor = computeRetinueAssistThreshold({ name: "Кейн", loyalty: 50 }, linkedActor, modeInq);
+  assert.equal(fromActor.threshold, 64);
+
+  const fromStrength = computeRetinueAssistThreshold({ name: "1-я рота", strength: 80, maxStrength: 100 }, null, modeGuard);
+  assert.ok(fromStrength.threshold >= 55 && fromStrength.threshold <= 75);
+
+  const preset = buildCampaignPreset("inquisition");
+  const html = renderRetinuePanel({ retinue: preset.retinue, modeKey: "inquisition", D: {}, isGM: true });
+  assert.match(html, /data-pact="cm-ret-assist"/);
+  assert.match(html, /data-pact="cm-ret-downtime"/);
+  assert.match(html, /data-pact="cm-ret-actions"/);
 });

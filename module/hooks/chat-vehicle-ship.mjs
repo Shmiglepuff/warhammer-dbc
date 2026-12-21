@@ -2,6 +2,7 @@
 // Обработчики кнопок урона технике и пустотным кораблям в карточках чата.
 
 import { resolveActor } from "../helpers/actor-resolve.mjs";
+import { applyShipCriticalToActor } from "../combat/void-combat.mjs";
 
 /** Выбирает корабль по явному UUID кнопки чата, иначе отмеченный (target), иначе выделенный токен. */
 function _resolveTargetShip(targetUuid = "") {
@@ -118,6 +119,33 @@ export function bindVehicleShipHandlers(html) {
         await actor.update({ "system.voidShieldsDown": true });
         ui.notifications.info(`${actor.name}: пустотные щиты схлопнуты (VS = 0). Восстановите на листе, когда накопятся.`);
       } finally {
+        el.disabled = false;
+      }
+    });
+  });
+
+  // Авто-применение критического эффекта к узлу корабля-цели
+  html.querySelectorAll(".wh-ship-crit-apply-btn").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const el = ev.currentTarget;
+      if (el.disabled) return;
+      const actor = _resolveTargetShip(el.dataset.targetUuid || "");
+      if (!actor) return ui.notifications.warn("⚠️ Отметьте или выберите токен корабля-цели!");
+      if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
+      const critRoll = parseInt(el.dataset.critRoll || "1", 10) || 1;
+      el.disabled = true;
+      try {
+        const res = await applyShipCriticalToActor(actor, critRoll);
+        if (res?.ok) {
+          el.textContent = res.componentName
+            ? `✓ Крит применён → ${res.componentName}`
+            : `✓ Крит #${res.rollVal} применён`;
+        } else {
+          el.disabled = false;
+        }
+      } catch (err) {
+        console.error("Warhammer DBC | ship crit apply:", err);
         el.disabled = false;
       }
     });

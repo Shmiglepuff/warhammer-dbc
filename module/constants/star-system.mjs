@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { genUnique, toRoman } from "./name-gen.mjs";
 import { generateSystemZones } from "./system-zones.mjs";
+import { normalizeGraveyardConfig, WARP_RIFT_TIERS } from "./star-system-extended.mjs";
 
 function sanitizeStarHex(raw) {
   const s = String(raw || "").trim();
@@ -29,6 +30,7 @@ function sanitizeStarSize(raw) {
 export const BODY_TYPES = {
   star:           { label: "Звезда",            icon: "☀" },
   planet:         { label: "Планета",           icon: "🪐" },
+  planetoid:      { label: "Планетоид",         icon: "∘" },
   moon:           { label: "Луна / Спутник",    icon: "🌑" },
   gasGiant:       { label: "Газовый гигант",    icon: "🜨" },
   asteroidBelt:   { label: "Астероидный пояс",  icon: "▪" },
@@ -38,8 +40,10 @@ export const BODY_TYPES = {
   gravityRiptide: { label: "Гравитационный риф", icon: "꩜" },
   radiationField: { label: "Поле радиации",     icon: "☢" },
   derelict:       { label: "Дрейфующий объект", icon: "⚙" },
+  shipGraveyard:  { label: "Поле битвы (остовы)", icon: "☠" },
   station:        { label: "Станция",           icon: "⌖" },
   warpGate:       { label: "Варп-врата / т. Мандевиля", icon: "◎" },
+  warpRift:       { label: "Варп-разлом",       icon: "⟁" },
   anomaly:        { label: "Аномалия",          icon: "✺" },
   other:          { label: "Прочее",            icon: "•" }
 };
@@ -172,12 +176,14 @@ const pickStar = () => pickW(STAR_GEN.map(s => [s[0], s[1]]));
 
 // Конфигурации кратных звёзд.
 export const STAR_CONFIGS = {
-  single:       "Одиночная",
-  closeBinary:  "Тесная двойная",
-  wideBinary:   "Широкая двойная",
-  hierarchical: "Иерархическая",
-  trinary:      "Тройная (пара + далёкая)",
-  wideTrinary:  "Тройная (разнесённая)"
+  starless:      "Бесзвёздная (глубокая пустота)",
+  single:        "Одиночная",
+  closeBinary:   "Тесная двойная",
+  mergingBinary: "Тесная сливающаяся (звёздный шторм)",
+  wideBinary:    "Широкая двойная",
+  hierarchical:  "Иерархическая",
+  trinary:       "Тройная (пара + далёкая)",
+  wideTrinary:   "Тройная (разнесённая)"
 };
 // Компоновка звёзд: группы для отображения + «хозяева» планет (кто и сколько получает).
 function starLayout(n) {
@@ -215,6 +221,7 @@ export const SYSTEM_FEATURES = {
 
 // Размер тела (планеты/гиганта).
 export const BODY_SIZES = {
+  planetoid:  "Планетоид (карликовый)",
   lowDensity: "Низкой плотности",
   small:      "Малое",
   large:      "Большое",
@@ -347,6 +354,7 @@ export const WORLD_CLASSES = {
   industrial:  "Промышленный мир",
   mining:      "Добывающий мир",
   quarry:      "Мир-каменоломня",
+  shattered:   "Расколотый мир",
   fortress:    "Мир-крепость",
   knight:      "Рыцарский мир",
   shrine:      "Мир-храм",
@@ -1796,9 +1804,9 @@ export function buildManualCelestialBody(o = {}) {
     return an;
   }
 
-  const kindFor = (t) => t === "anomaly" ? "anomaly"
-    : (t === "planet" || t === "gasGiant" || t === "moon") ? "planet"
-    : (t === "station" || t === "derelict") ? "station"
+  const kindFor = (t) => (t === "anomaly" || t === "warpRift") ? "anomaly"
+    : (t === "planet" || t === "planetoid" || t === "gasGiant" || t === "moon") ? "planet"
+    : (t === "station" || t === "derelict" || t === "shipGraveyard") ? "station"
     : ["asteroidBelt", "asteroidField", "asteroidCluster", "dustCloud", "radiationField", "gravityRiptide", "warpGate"].includes(t) ? "asteroid" : "system";
 
   const name = String(o.name || "").trim()
@@ -1817,24 +1825,52 @@ export function buildManualCelestialBody(o = {}) {
   if (o.modelVariant !== undefined && o.modelVariant !== null && o.modelVariant !== "") system.modelVariant = String(o.modelVariant);
 
   let traits = null;
-  if (bodyType === "planet" || bodyType === "gasGiant" || bodyType === "moon") {
+  if (bodyType === "planet" || bodyType === "planetoid" || bodyType === "gasGiant" || bodyType === "moon") {
     traits = autoGen ? genPlanetTraits(zone, bodyType === "gasGiant", 1) : {};
-    if (bodyType === "moon" && autoGen && !o.bodySize) {
+    if (bodyType === "planetoid") {
+      traits.bodySize = "planetoid";
+      if (!traits.gravity) traits.gravity = "low";
+      if (!traits.atmospherePresence || traits.atmospherePresence === "heavy") traits.atmospherePresence = "none";
+    } else if (bodyType === "moon" && autoGen && !o.bodySize) {
       traits.bodySize = pickW([["lowDensity", 2], ["small", 4], ["large", 1]]);
     }
     if (o.bodySize && BODY_SIZES[o.bodySize]) traits.bodySize = o.bodySize;
     if (o.climate && CLIMATE[o.climate]) traits.climate = o.climate;
     if (o.exotic) traits.exotic = true;
     Object.assign(system, traits);
+    if (o.shattered || o.worldClass === "shattered") {
+      system.shattered = true;
+      if (!system.orbitalFeatures) system.orbitalFeatures = "Облако расколотой коры и фрагментов мантии.";
+    }
     if (bodyType !== "gasGiant") {
       system.worldEnv = (o.worldEnv && WORLD_ENVIRONMENTS[o.worldEnv]) ? o.worldEnv : (autoGen ? genEnv(system) : "");
     }
     if (o.rings) system.orbitalFeatures = system.orbitalFeatures ? `${system.orbitalFeatures} Планетарные кольца.` : "Планетарные кольца.";
-    if (autoGen && (isLifeHab(system.habitability) || system.exotic)) {
+    if (autoGen && !system.shattered && (isLifeHab(system.habitability) || system.exotic)) {
       system.description = generateEcosystem(system);
     }
   } else if (bodyType === "derelict") {
     system.allegiance = "abandoned";
+  } else if (bodyType === "warpRift") {
+    const tier = Math.max(1, Math.min(3, Math.round(Number(o.riftTier) || 2)));
+    system.riftTier = tier;
+    system.riftWidth = Math.max(22, Math.min(160, Math.round(Number(o.riftWidth) || 56)));
+    system.riftPalette = String(o.riftPalette || "cicatrix");
+    if (Array.isArray(o.riftPath) && o.riftPath.length >= 2) {
+      system.riftPath = o.riftPath.map(pt => [Math.round(Number(pt[0]) * 10) / 10, Math.round(Number(pt[1]) * 10) / 10]);
+    } else {
+      system.riftPath = [];
+    }
+    if (!String(o.description || "").trim()) {
+      const def = WARP_RIFT_TIERS[tier] || WARP_RIFT_TIERS[2];
+      system.description = `${def.summary} ${def.rules}`;
+    }
+  } else if (bodyType === "shipGraveyard") {
+    system.allegiance = "abandoned";
+    system.graveyard = normalizeGraveyardConfig(o.graveyard, Math.floor(Math.random() * 89999) + 1000);
+    if (!String(o.description || "").trim()) {
+      system.description = "Обширное поле космического сражения: дрейфующие разорванные корпуса, обломки палуб и остывающие реакторы. −10 к проверкам Пилотирования внутри поля, +10 к скрытности на тихом ходу.";
+    }
   }
 
   system.resources = autoGen ? genResources(bodyType, traits, null, features) : emptyRes();

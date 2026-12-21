@@ -6,7 +6,7 @@ import { _reloadWeapon } from "../../combat/reload.mjs";
 import { _toggleShield } from "../../combat/shield.mjs";
 import { _performDodge, _performParry } from "../../combat/defense.mjs";
 import { MELEE_STANCES, MELEE_TECHNIQUES, checkMeleeTechnique, pickMeleeTechniqueWeapon } from "../../constants/combat.mjs";
-import { getModEffects, effectiveClip } from "../../combat/weapon-mods.mjs";
+import { getModEffects, effectiveClip, effectiveRoF } from "../../combat/weapon-mods.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { isImperialLoyalist } from "../../constants/races.mjs";
 import { PSY_TARGETED, UNARMED_STRIKES, gunMeleeStrike, openSheet } from "../hud.mjs";
@@ -202,6 +202,18 @@ export function charSectors(actor, token, openFoundryHud) {
       ...closeAfter(() => beginTargeting(actor, w, () => sh._showAttackDialog?.(w)))
     });
     if (!isMelee && w.system.weaponClass !== "thrown") {
+      const rof = effectiveRoF(w, modFx, ammo);
+      if (rof.full > 0 || (Number(w.system.rof_full) || 0) > 0) {
+        atk.push({
+          group: "Приёмы и действия", cost: "ПД", label: "Подавляющий огонь",
+          sub: `${shortName(w.name, 14)} · BS −20`, gi: "bullet-impacts", off: dry,
+          tip: `${w.name}: Полное действие, BS −20, сектор 45°, 1 поп. за 2 Успеха, тест Подавления (WP −20)`,
+          ...closeAfter(() => import("../../combat/tactical-geometry.mjs").then(m => m.executeSuppressiveFire(actor, w, {
+            attackerToken: token || actor.getActiveTokens?.()?.[0] || null,
+            targetTokens: [...(game.user?.targets ?? [])]
+          })))
+        });
+      }
       if (magMax > 0 && magCur < magMax) {
         atk.push({
           group: "Приёмы и действия", cost: "½Д", label: "Перезарядка",

@@ -4,7 +4,6 @@
 import { DAMAGE_TYPES }        from "../../constants/items.mjs";
 import { resolveCharFormula }  from "../../helpers/utils.mjs";
 import { testOpts }            from "../../helpers/test.mjs";
-import { getCriticalEffect }   from "../../constants/critical-tables.mjs";
 import { applyDamageDiceMods } from "../weapon-properties.mjs";
 import { hasDanceOfDeath, hasLightShroud } from "../../helpers/death-cult.mjs";
 
@@ -333,6 +332,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
         // отрицательную Структуру (при применении урона), а не по таблице существ.
         if (!targetIsVehicle) {
           const thisLoc = locForHit(i);
+          const { getCriticalEffect } = await import("../../constants/critical-tables.mjs");
           critEffect = getCriticalEffect(ammoDmgType || effDmgType, thisLoc, extremeLevel);
         }
       }

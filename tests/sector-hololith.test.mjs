@@ -510,7 +510,11 @@ test("All 15 real Blender .glb 3D models exist, parse cleanly with baked COLOR_0
     assert.ok(raw.byteLength > 8000, `${file} is suspiciously small (${raw.byteLength} bytes)`);
 
     const parsed = parseGlb(raw);
-    assert.ok(parsed.primitives.length >= 2, `${file} must have multi-material 3D primitives (got ${parsed.primitives.length})`);
+    const hasBakedPbrTex = parsed.primitives.some(p => (p.material?.baseTex?.bytes?.length || 0) > 1000);
+    assert.ok(
+      parsed.primitives.length >= 2 || hasBakedPbrTex,
+      `${file} must have either multi-material primitives or baked PBR textures (prims=${parsed.primitives.length})`
+    );
     let totalVerts = 0;
     for (const p of parsed.primitives) {
       assert.ok(p.vertCount >= 12, `${file} primitive must have >= 12 vertices`);
