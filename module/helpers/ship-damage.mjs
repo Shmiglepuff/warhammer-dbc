@@ -326,18 +326,46 @@ function _pickWithRng(list, rng) {
   return list[Math.floor(r * list.length)] || list[0];
 }
 
+/** Является ли узел Встроенным (Integral — нельзя стать прямой целью крита). */
+export function isIntegralComponent(comp) {
+  return (Array.isArray(comp?.system?.shipProps) ? comp.system.shipProps : []).some(p => p?.key === "integral");
+}
+
+/** Определить родительский тип узла для Integral-улучшения (при разрушении родителя отключается). */
+export function resolveIntegralParentKind(comp) {
+  if (!isIntegralComponent(comp)) return "";
+  const aspects = String(comp?.system?.aspects || "");
+  const m = aspects.match(/Integral\s*(?:\(\d+\))?\s*[:;]\s*([^.]+)/i);
+  const raw = String(m?.[1] || aspects).toLowerCase();
+  if (/plasma\s*drive|плазменн|двигат/.test(raw) && !/варп|warp/.test(raw)) return "drive";
+  if (/warp\s*drive|варп/.test(raw)) return "warp";
+  if (/bridge|мостик/.test(raw)) return "bridge";
+  if (/void\s*shield|щит/.test(raw)) return "voidShield";
+  if (/augur|авгур/.test(raw)) return "augur";
+  if (/gellar|геллер/.test(raw)) return "gellar";
+  if (/life|жизнеобесп/.test(raw)) return "lifeSustainer";
+  if (/quarters|жил/.test(raw)) return "quarters";
+  return "";
+}
+
 /**
  * Чистый маппинг критического попадания корабля (`1..12`) на канонический отсек и статус.
+ * Узлы со свойством Integral исключаются из прямого выбора целью крита.
  * @returns {{ rollVal: number, component: object|null, preferredKind: string, nextStatus: string, hazardLabel: string, note: string }}
  */
-export function pickCritCompartment(shipActor, critRoll, rng = Math.random) {
+export function pickCritCompartment(shipActor, critRoll, rng = Math.random, { excludeIds = null } = {}) {
   const rollVal = Math.max(1, Math.min(12, Math.floor(Number(critRoll) || 1)));
   const rule = CRIT_COMPARTMENT_RULES[rollVal] || CRIT_COMPARTMENT_RULES[2];
   const nextStatus = rule.nextStatus;
   const hazardMeta = COMPARTMENT_HAZARDS[nextStatus] || COMPARTMENT_HAZARDS.damaged;
 
+  const excluded = excludeIds instanceof Set ? excludeIds : (Array.isArray(excludeIds) ? new Set(excludeIds) : null);
   const comps = _itemsArray(shipActor).filter(i => i?.type === "component" && i.system?.kind !== "hull");
-  const alive = comps.filter(i => normalizeCompartmentStatus(i.system) !== "destroyed");
+  const alive = comps.filter(i =>
+    normalizeCompartmentStatus(i.system) !== "destroyed"
+    && !isIntegralComponent(i)
+    && (!excluded || !excluded.has(i.id))
+  );
 
   const filterPool = (pool) => {
     if (!pool.length) return [];

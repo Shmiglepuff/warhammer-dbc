@@ -9,9 +9,22 @@
 import { isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF, specialtyMatches } from "../constants/skills.mjs";
 import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
+import { fieldModeEffects } from "../constants/drukhari-armor-fields.mjs";
+import { missingAspectArmors } from "../constants/aspect-path.mjs";
+import { _hasChaosPatron } from "../data/derived/character/predicates.mjs";
 
 // Типы брони, считающиеся «силовыми» для систем силовой брони.
-export const POWER_SYSTEM_ARMOR_TYPES = new Set(["power", "aspect", "drukhari"]);
+export const POWER_SYSTEM_ARMOR_TYPES = new Set(["power", "terminator", "exosuit", "aspect", "drukhari"]);
+
+// Особые шлемы/маски, которые по правилам книги принимают системы силовой брони (напр. Ложное Лицо / Маска Секретов).
+const RE_POWER_SYSTEM_COMPATIBLE_ARMOR = /Ложное\s+Лицо|Agaith|Маска\s+Секретов|Mask\s+of\s+Secrets/i;
+
+/** Может ли данная броня принимать системы силовой брони (category="powerSystem"). */
+export function armorAcceptsPowerSystems(armor) {
+  if (!armor) return false;
+  if (POWER_SYSTEM_ARMOR_TYPES.has(armor.system?.armorType)) return true;
+  return RE_POWER_SYSTEM_COMPATIBLE_ARMOR.test(String(armor.name || ""));
+}
 
 import { actorItemsArray as _actorItemsArray, isItemWorn } from "../helpers/utils.mjs";
 
@@ -35,7 +48,7 @@ export function getInstalledArmorMods(actor, armor, armorModsByHost = null) {
   const out = [];
   for (const i of candidates) {
     if (!i || i.type !== "armorMod" || i.system?.installedOn !== armorId) continue;
-    if (i.system.category === "powerSystem" && !POWER_SYSTEM_ARMOR_TYPES.has(armor.system?.armorType)) continue;
+    if (i.system.category === "powerSystem" && !armorAcceptsPowerSystems(armor)) continue;
     if (i.system.activatable && !i.system.active) continue;
     if (isHelmetModSuppressed(armor, i)) continue;
     out.push(i);
@@ -61,6 +74,16 @@ export function getArmorModEffects(actor, armor, armorModsByHost = null) {
     flyer: 0,
     critLegMod: 0,
     haywireReduce: 0,
+    jointAimMod: 0,
+    headAimMod: 0,
+    ablativeRemaining: 0,
+    ablativeModIds: [],
+    spikedArmor: false,
+    sealRetainOnPierce: false,
+    extraRuneSlot: 0,
+    sleepInArmor: false,
+    grantsPhase: false,
+    chaosMods: { torment: false, rust: false, fury: false, feathers: false },
     immuneMelta: false,
     immuneDeflagrate: false,
     immuneBlinding: false,
@@ -74,6 +97,9 @@ export function getArmorModEffects(actor, armor, armorModsByHost = null) {
     forceFields: [],
     skillBonuses: [],
     charBonuses: [],
+    charValueBonuses: [],
+    speedMod: 0,
+    specials: [],
     names: []
   };
   let warpAnyTorso = false;
@@ -81,7 +107,35 @@ export function getArmorModEffects(actor, armor, armorModsByHost = null) {
 
   for (const mod of getInstalledArmorMods(actor, armor, armorModsByHost)) {
     const e = mod.system?.effects || {};
-    fx.apAll  += Number(e.apAll)  || 0;
+    const modName = String(mod.name || "");
+    const chaosKind = String(e.chaosMod || (
+      /Робы\s+Мучения/i.test(modName) ? "torment"
+      : /Латы\s+Ржавчины/i.test(modName) ? "rust"
+      : /Сбруя\s+Ярости/i.test(modName) ? "fury"
+      : /Плащ\s+Мерцающих\s+Перьев/i.test(modName) ? "feathers"
+      : ""
+    ));
+    const chaosPatron = String(e.patron || ({ torment: "slaanesh", rust: "nurgle", fury: "khorne", feathers: "tzeentch" })[chaosKind] || "");
+    const chaosAllowed = !chaosPatron || _hasChaosPatron(actor, chaosPatron);
+    if (chaosKind && chaosAllowed) {
+      fx.chaosMods[chaosKind] = true;
+    }
+
+    const isAblative = Boolean(e.ablativeAp || /^Аблативная(?![а-яё])|^Ablative\b/i.test(modName));
+    if (isAblative) {
+      const degraded = Math.max(0, Number(
+        typeof mod.getFlag === "function"
+          ? mod.getFlag("warhammer-dbc", "ablativeDegraded")
+          : mod.flags?.["warhammer-dbc"]?.ablativeDegraded
+      ) || 0);
+      const baseAbl = Number(e.apAll) > 0 ? Number(e.apAll) : 5;
+      const remAbl = Math.max(0, baseAbl - degraded);
+      fx.apAll += remAbl;
+      fx.ablativeRemaining += remAbl;
+      if (remAbl > 0 && (mod.id || mod._id)) fx.ablativeModIds.push(mod.id ?? mod._id);
+    } else {
+      fx.apAll += Number(e.apAll) || 0;
+    }
     fx.apHead += Number(e.apHead) || 0;
     fx.apBody += Number(e.apBody) || 0;
     fx.apArms += Number(e.apArms) || 0;
@@ -108,9 +162,16 @@ export function getArmorModEffects(actor, armor, armorModsByHost = null) {
       }
     }
 
-    if (e.apVsWarpWeapon) fx.apVsWarpWeapon = true;
+    if (e.apVsWarpWeapon && chaosAllowed) fx.apVsWarpWeapon = true;
     fx.visorAP = Math.max(fx.visorAP, Number(e.visorAP) || 0);
     fx.maxAgilityMod += Number(e.maxAgilityMod) || 0;
+    fx.jointAimMod += Number(e.jointAimMod) || 0;
+    fx.headAimMod  += Number(e.headAimMod)  || 0;
+    fx.extraRuneSlot += Number(e.extraRuneSlot) || 0;
+    if (e.spikedArmor) fx.spikedArmor = true;
+    if (e.sealRetainOnPierce) fx.sealRetainOnPierce = true;
+    if (e.sleepInArmor) fx.sleepInArmor = true;
+    if (e.grantsPhase) fx.grantsPhase = true;
     const cap = Number(e.maxAgilityCap) || 0;
     if (cap > 0) {
       fx.maxAgilityCap = fx.maxAgilityCap > 0 ? Math.min(fx.maxAgilityCap, cap) : cap;
@@ -162,7 +223,7 @@ export function getArmorModEffects(actor, armor, armorModsByHost = null) {
     const ffOverloaded = Boolean(
       (typeof mod.getFlag === "function" ? mod.getFlag("warhammer-dbc", "shieldOverloaded") : mod.flags?.["warhammer-dbc"]?.shieldOverloaded)
     );
-    if (ff && typeof ff === "object" && (Number(ff.rating) || 0) > 0 && !ffOverloaded) {
+    if (ff && typeof ff === "object" && (Number(ff.rating) || 0) > 0 && !ffOverloaded && chaosAllowed) {
       fx.forceFields.push({
         name: mod.name || "Силовое поле модификации",
         rating: Number(ff.rating) || 0,
@@ -191,6 +252,14 @@ export function getArmorModEffects(actor, armor, armorModsByHost = null) {
     }
 
     for (const cb of (Array.isArray(e.charBonuses) ? e.charBonuses : [])) fx.charBonuses.push(cb);
+    for (const cvb of (Array.isArray(e.charValueBonuses) ? e.charValueBonuses : [])) {
+      if (cvb && typeof cvb === "object" && cvb.stat && Number(cvb.value)) {
+        fx.charValueBonuses.push({ stat: String(cvb.stat), value: Number(cvb.value) });
+      }
+    }
+    fx.speedMod += Number(e.speedMod) || 0;
+    const spText = String(e.special || "").trim();
+    if (spText) fx.specials.push({ source: mod.name || "", text: spText });
     fx.names.push(mod.name);
   }
 
@@ -375,15 +444,106 @@ export function collectItemSkillBonuses(actor, { skill = "", skillKey = "", spec
     }
   }
 
-  // 1) Активные модификации надетой брони (O(1) поиск по пред-индексу)
+  // 1) Активные модификации надетой брони (O(1) поиск по пред-индексу) + свойства и именные бонусы надетой брони
+  let hasStealthedArmor = false;
+  let hasHeavyArmor = false;
+  let hasNoStealthPenaltyArmor = false;
+  let hasMk23StealthPenalty = false;
+  let stealthedSource = "";
+  let heavySource = "";
   for (const it of items) {
     if (it?.type !== "armor" || !it.system?.equipped) continue;
     const fx = getArmorModEffects(actor, it, armorModsByHost);
     for (const sb of fx.skillBonuses) rawEntries.push(sb);
+
+    const nm = String(it.name || "");
+    const fld = fieldModeEffects(it);
+    const props = new Set([
+      ...(Array.isArray(it.system?.properties) ? it.system.properties : []),
+      ...(fx.addProps || []),
+      ...(fld.addProps || [])
+    ]);
+    if (props.has("stealthed")) {
+      hasStealthedArmor = true;
+      if (!stealthedSource) stealthedSource = nm || "Скрытная броня";
+    }
+    if (props.has("heavy")) {
+      hasHeavyArmor = true;
+      if (!heavySource) heavySource = nm || "Тяжёлая броня";
+    }
+    if (fld.noStealthPenalty || /Мк\s*VI\s+Корвус|Ремесленная\s+Броня|Броня\s+Эгида|Corvus|Artificer\s+Armou?r/i.test(nm)) {
+      hasNoStealthPenaltyArmor = true;
+    }
+    if (/Мк\s*(?:II\s+Крестовый|III\s+Железный)|Mk\s*(?:II|III)\b/i.test(nm)) {
+      hasMk23StealthPenalty = true;
+    }
+
+    // Именные бонусы доспехов
+    if (/Синскин|Synskin/i.test(nm)) {
+      rawEntries.push(
+        { skill: "stealth", spec: "", char: "", value: 10, cond: "", note: "", source: nm },
+        { skill: "acrobatics", spec: "", char: "", value: 10, cond: "", note: "", source: nm }
+      );
+    }
+    if (/Терминатор\s+Эгида|Aegis\s+Terminator/i.test(nm)) {
+      rawEntries.push({ skill: "", spec: "", char: "wp", value: 30, cond: "встречные тесты против психосил и демонической одержимости", note: "", source: nm });
+    } else if (/Броня\s+Эгида|Aegis\s+Armou?r/i.test(nm)) {
+      rawEntries.push({ skill: "", spec: "", char: "wp", value: 20, cond: "встречные тесты против психосил и демонической одержимости", note: "", source: nm });
+    }
+    if (/Броня\s+Провидца|Farseer\s+Armou?r/i.test(nm)) {
+      rawEntries.push(
+        { skill: "", spec: "", char: "wp", value: 20, cond: "сопротивление вражеским психосилам и одержимости (×2 против Слаанеш)", note: "", source: nm },
+        { skill: "", spec: "", char: "wp", value: 10, cond: "психосилы Прорицания и ритуалы", note: "", source: nm }
+      );
+    }
+    if (/Роба\s+Чемпиона|Champion.?s\s+Robe/i.test(nm)) {
+      rawEntries.push({ skill: "command", spec: "", char: "", value: 20, cond: "", note: "", source: nm });
+    }
+    if (/Броня\s+Сияющего\s+Копья|Shining\s+Spear/i.test(nm)) {
+      rawEntries.push({ skill: "operate", spec: "", char: "", value: 20, cond: "управление гравициклами", note: "", source: nm });
+    }
+    if (/Пластина\s+Стража\s+Душ|Soul\s*Warden/i.test(nm)) {
+      rawEntries.push(
+        { skill: "", spec: "", char: ["ws", "bs"], value: 10, cond: "", note: "", source: nm },
+        { skill: "", spec: "", char: ["s", "ag"], value: 10, cond: "атакующие тесты", note: "", source: nm }
+      );
+    }
+    if (/Мк\s*V\s+Ереси|Mk\s*V\s+Heresy/i.test(nm)) {
+      rawEntries.push({ skill: ["techUse", "trade"], spec: "", char: "", value: 30, cond: "ремонт и обслуживание брони", note: "", source: nm });
+    }
+    if (/Мк\s*VI\s+Корвус|Ремесленная\s+Броня|Броня\s+Эгида|Corvus/i.test(nm)) {
+      rawEntries.push({ skill: "operate", spec: "Аэронавтика", char: "", value: 10, cond: "Operate (Aeronautica)", note: "", source: nm });
+    }
+    if (/Мк\s*[XХ]\s+Примарис|Mk\s*X\s+Primaris/i.test(nm) && it.system?.fieldMode === "tacticus") {
+      rawEntries.push({ skill: ["techUse", "trade"], spec: "", char: "", value: 20, cond: "ремонт и обслуживание брони (Тактикус)", note: "", source: nm });
+    }
+  }
+  if (hasStealthedArmor) {
+    rawEntries.push({ skill: "stealth", spec: "", char: "", value: 10, cond: "", note: "Свойство Stealthed (+10 Stealth, скрыт от тепловизора)", source: `${stealthedSource} (Stealthed)` });
+  }
+  if (hasMk23StealthPenalty) {
+    rawEntries.push({ skill: "stealth", spec: "", char: "", value: -20, cond: "", note: "Шумные сервоприводы ранней модели силовой брони", source: "Силовая броня Mk II/III" });
+  } else if (hasHeavyArmor && !hasNoStealthPenaltyArmor) {
+    rawEntries.push({ skill: "stealth", spec: "", char: "", value: -10, cond: "", note: "Свойство Heavy (−10 Stealth)", source: `${heavySource} (Heavy)` });
+  }
+  const missingAspects = missingAspectArmors(actor);
+  if (missingAspects.length) {
+    const lbl = missingAspects.map(a => `${a.name} (${a.reqPath})`).join(", ");
+    rawEntries.push({ skill: "*", spec: "", char: "", value: -20, cond: "", note: `Нет Пути Аспекта: ${lbl}`, source: `Броня Аспекта (${missingAspects[0].reqPath})` });
   }
 
-  // 2) Активное снаряжение, инструменты и установленные импланты
+  // 2) Активное снаряжение, инструменты, установленные импланты и модификации экипированного оружия (напр. Досягаемость Певца)
+  const equippedWeaponIds = new Set(
+    items.filter(i => i?.type === "weapon" && i.system?.equipped !== false).map(i => i.id ?? i._id).filter(Boolean)
+  );
   for (const it of items) {
+    if (it?.type === "weaponMod" && it.system?.installedOn && equippedWeaponIds.has(it.system.installedOn)) {
+      const stPen = Number(it.system?.effects?.stealthPenalty) || (/Досягаемость\s+Певца/i.test(String(it.name || "")) ? -20 : 0);
+      if (stPen !== 0) {
+        rawEntries.push({ skill: "stealth", spec: "", char: "", value: stPen, cond: "", note: "Психическое пение оружия", source: it.name || "" });
+      }
+      continue;
+    }
     if (!isActiveGearOrTool(it) && !_isInstalledImplant(it)) continue;
     const list = Array.isArray(it.system?.bonuses) ? it.system.bonuses : [];
     for (const b of list) {

@@ -1572,16 +1572,6 @@ html.wh-accent-undivided .wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before { 
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .whcl-root {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .whcl-rail {
-    border-right: none;
-    border-bottom: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
-    max-height: 140px;
-    overflow-y: auto;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .wh-settings-hub * { transition: none !important; }
@@ -1590,6 +1580,10 @@ html.wh-accent-undivided .wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before { 
 /* ══ Окно «История изменений Warhammer DBC» (.wh-changelog-app) ══════════════ */
 html .application.wh-changelog-app > .window-content {
   container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   padding: 0 !important;
   overflow: hidden !important;
   background:
@@ -1599,8 +1593,10 @@ html .application.wh-changelog-app > .window-content {
   color: var(--cs-ink, #e2d7be);
 }
 .whcl-root {
+  flex: 1 1 auto;
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
+  width: 100%;
   height: 100%;
   min-height: 0;
 }
@@ -1977,4 +1973,16 @@ html .application.wh-changelog-app > .window-content {
 .whcl-gh:hover {
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow, rgba(91, 240, 168, 0.36)));
+}
+@container (max-width: 660px) {
+  .whcl-root {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .whcl-rail {
+    border-right: none;
+    border-bottom: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+    max-height: 150px;
+    overflow-y: auto;
+  }
 }

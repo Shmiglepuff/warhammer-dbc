@@ -14,6 +14,7 @@ import { getCommandModifiers } from "./command.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
 import { checkFrenzyReactionBlock } from "../automation/combat/reactions/spend-math.mjs";
+import { weaponCanParryFlexible } from "../weapons/aeldari-drukhari.mjs";
 
 // ─── Избегание (стр. 33) ──────────────────────────────────────────────────────
 // Уклонение/Парирование — НЕ встречный тест: после попадания цель бросает
@@ -187,7 +188,14 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
   return { ok: true, evaded: out.evaded, left: Math.max(0, (Number(hits) || 1) - out.evaded), test, actor, verb: "Уклонение" };
 }
 
-export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { unarmedAttack = false, attackerSize = null, attackerPowerField = false } = {}) {
+export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, {
+  unarmedAttack = false,
+  unarmedWarrior = false,
+  attackerFlexible = false,
+  attackerSize = null,
+  attackerPowerField = false,
+  attackerPowerFieldChance = 75
+} = {}) {
   const isWalker = actor.type === "vehicle";
   let roller = actor;
   let walkerPen = 0;
@@ -215,7 +223,27 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
 
   const wsTotal    = roller.system.characteristics?.ws?.total ?? 0;
   const parrySkill = roller.system.skills?.parry;
-  const rankBonus  = SKILL_RANKS[parrySkill?.rank ?? "untrained"]?.bonus ?? -20;
+  let rankBonus    = SKILL_RANKS[parrySkill?.rank ?? "untrained"]?.bonus ?? -20;
+  let skillMisc    = Number(parrySkill?.miscBonus) || 0;
+  let parryCharKey = "ws";
+  let parryCharTotal = wsTotal;
+  let ultaneshUsed = false;
+
+  // Техника Ультанеша (Азуриане): можно использовать Acrobatics(A) вместо Parry(WS) в оборонительных тестах.
+  const hasUltanesh = !isWalker && (roller.items || []).some(i => i.type === "talent" && /Ultanesh Technique|Техника Ультанеша/i.test(i.name || ""));
+  if (hasUltanesh) {
+    const agTotal = roller.system.characteristics?.ag?.total ?? 0;
+    const acroSkill = roller.system.skills?.acrobatics;
+    const acroRank = SKILL_RANKS[acroSkill?.rank ?? "untrained"]?.bonus ?? -20;
+    const acroMisc = Number(acroSkill?.miscBonus) || 0;
+    if ((agTotal + acroRank + acroMisc) > (wsTotal + rankBonus + skillMisc)) {
+      parryCharKey = "ag";
+      parryCharTotal = agTotal;
+      rankBonus = acroRank;
+      skillMisc = acroMisc;
+      ultaneshUsed = true;
+    }
+  }
 
   // Ситуативные модификаторы и Командование («Прикрытие» даёт +1 Размер на Парирование) считаем ДО проверки Размера!
   const sit = _evadeSituational(roller, "ws", "parry");
@@ -256,6 +284,12 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
       || equippedWeapons.find(w => w.id === mainId) || equippedWeapons.find(w => w.id === offId) || equippedWeapons[0] || null)
     : null;
   const parryWeapon = meleeWeapon || rangedFallback;
+  if (attackerFlexible && !weaponCanParryFlexible(parryWeapon)) {
+    return ui.notifications.warn(`${actor.name}: Гибкое оружие (Flexible) нельзя парировать (исключение — Силовой Меч Арлекинов).`);
+  }
+
+  // Мастер Безоружного Боя (Unarmed Master): безоружные кулаки считаются вооружёнными и получают +1 к Балансу.
+  const hasUnarmedMaster = !isWalker && (roller.items || []).some(i => i.type === "talent" && /Unarmed Master|Мастер Безоружного/i.test(i.name || ""));
 
   // Эффекты модификаций парирующего оружия (баланс, balanceSet, attackMod, parryMod, Защитное/Power Field и т.п.)
   const modFx = getModEffects(actor, parryWeapon);
@@ -274,8 +308,8 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
       ? Math.max(-2, Math.min(2, Number(modFx.balanceSet)))
       : ((rangedFallback.system?.weaponClass === "pistol") ? -1 : -2);
   } else {
-    // Безоружный кулак / конечность Шагохода (стр. 40): Баланс −1.
-    balance = -1;
+    // Безоружный кулак / конечность Шагохода (стр. 40): Баланс −1 (с Unarmed Master: 0).
+    balance = hasUnarmedMaster ? 0 : -1;
   }
   const balanceKey = String(Math.max(-2, Math.min(2, balance)));
   const balanceMod = BALANCE_PARRY_MOD[balanceKey];
@@ -309,22 +343,22 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
   // Качество рукопашного оружия (стр. 165): Poor −10 / Good +5 / Best +10 на тесты с ним (включая Парирование).
   const qTestMod  = meleeWeapon ? (qualityEffects(meleeWeapon).auto.testMod || 0) : 0;
 
-  // Свойства парирующего оружия (+ модификации): Защитное (+15), Дуэлянтское (+10), Силовое поле, Укреплённое
+  // Свойства парирующего оружия (+ модификации): Защитное (+15), Дуэлянтское (+10), Шаг За Шагом (+10 ситуативно), Силовое поле, Укреплённое
   const parryProps = parryWeapon ? resolveWeaponPropsList(mergeWeaponPropEntries(parryWeapon, modFx)) : [];
   const pwp         = aggregateAuto(parryProps);
   const defBonus    = (pwp.defensive ? 15 : 0) + (pwp.duelingWeapon ? 10 : 0);
-  // Безоружный бой (стр. 40): вооружённый +20 против безоружной атаки,
-  // безоружный −20 против полноценного оружия (если атака не безоружная).
+  if (pwp.stepByStep) sit.tips.push("Шаг За Шагом (+10 в продолжении ближнего боя)");
+  // Безоружный бой (стр. 40): вооружённый +20 против безоружной атаки (кроме Unarmed Warrior/Master),
+  // безоружный −20 против полноценного оружия (кроме Unarmed Master).
   const armsMod = parryWeapon
-    ? (unarmedAttack ? 20 : 0)
-    : (unarmedAttack ? 0 : -20);
+    ? ((unarmedAttack && !unarmedWarrior) ? 20 : 0)
+    : ((unarmedAttack || hasUnarmedMaster) ? 0 : -20);
 
   const modAtkBonus   = parryWeapon ? (Number(modFx.attackMod) || 0) : 0;
   const modParryBonus = parryWeapon ? (Number(modFx.parryMod) || 0) : 0;
-  const skillMisc     = Number(parrySkill?.miscBonus) || 0;
-  const threshold = wsTotal + rankBonus + skillMisc + (balanceMod ?? 0) + qTestMod + stBonus + defBonus + modAtkBonus + modParryBonus + walkerPen + extraMod + armsMod + sit.mod;
+  const threshold = parryCharTotal + rankBonus + skillMisc + (balanceMod ?? 0) + qTestMod + stBonus + defBonus + modAtkBonus + modParryBonus + walkerPen + extraMod + armsMod + sit.mod;
 
-  const test     = await rollTest(threshold, { ...testOpts(roller, "ws"), mode: sit.mode });
+  const test     = await rollTest(threshold, { ...testOpts(roller, parryCharKey), mode: sit.mode });
   if (test.success && sit.bonusDeg) test.deg += sit.bonusDeg;
   if (test.success && sit.degX2) test.deg *= 2;
   const rv       = test.roll.total;
@@ -333,6 +367,8 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
   const rollMode = chatMode();
 
   const modParts = [...walkerParts];
+  if (ultaneshUsed)      modParts.push("Техника Ультанеша (Acrobatics A)");
+  if (attackerFlexible)  modParts.push("Силовой Меч Арлекинов (против Flexible)");
   if (rankBonus !== 0) modParts.push(rankBonus === -20 ? "не обучен −20" : `навык ${rankBonus >= 0 ? "+" : ""}${rankBonus}`);
   if (skillMisc !== 0) modParts.push(`мод. навыка ${skillMisc >= 0 ? "+" : ""}${skillMisc}`);
   if (balanceMod !== 0)  modParts.push(`баланс ${balanceMod >= 0 ? "+" : ""}${balanceMod}`);
@@ -347,32 +383,34 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
   modParts.push(...sit.parts);
 
   // Силовое поле:
-  // 1) у защищающегося — на 1–75 оружие противника (без Power Field / Reinforced) уничтожено;
-  // 2) у атакующего — при парировании НЕ-силовым/НЕ-укреплённым оружием 1–75 уничтожает оружие защищающегося!
+  // 1) у защищающегося — на 1–75 (или 100 при Штормовом Поле) оружие противника (без Power Field / Reinforced) уничтожено;
+  // 2) у атакующего — при парировании НЕ-силовым/НЕ-укреплённым оружием 1–75 (или 100 при Штормовом Поле) уничтожает оружие защищающегося!
   const allRolls = [...test.rolls];
   let powerFieldNote = "";
+  const defPfChance = Math.max(75, Number(modFx.powerFieldChance) || 0);
+  const atkPfChance = Math.max(75, Number(attackerPowerFieldChance) || 0);
   if (parried && pwp.powerField && !attackerPowerField) {
     const pfRoll = await new Roll("1d100").evaluate();
     allRolls.push(pfRoll);
-    const destroyed = pfRoll.total <= 75;
+    const destroyed = pfRoll.total <= defPfChance;
     powerFieldNote += `
       <div class="roll-defense-note">
-        ${rollIcon("bolt","#6fe6ff")}Ваше Силовое поле — бросок: <b>${pfRoll.total}</b> →
+        ${rollIcon("bolt","#6fe6ff")}Ваше Силовое поле${defPfChance >= 100 ? " (Штормовое 100%)" : ""} — бросок: <b>${pfRoll.total}</b> →
         ${destroyed
           ? `<span class="roll-success">оружие противника <b>уничтожено</b> (если без Power Field / Reinforced)!</span>`
-          : `<span class="roll-failure">оружие противника уцелело (76+).</span>`}
+          : `<span class="roll-failure">оружие противника уцелело (${defPfChance + 1}+).</span>`}
       </div>`;
   }
   if (parried && attackerPowerField && parryWeapon && !pwp.powerField && !pwp.reinforced) {
     const pfAtkRoll = await new Roll("1d100").evaluate();
     allRolls.push(pfAtkRoll);
-    const destroyed = pfAtkRoll.total <= 75;
+    const destroyed = pfAtkRoll.total <= atkPfChance;
     powerFieldNote += `
       <div class="roll-defense-note">
-        ${rollIcon("bolt","#ff9d4d")}Силовое поле атакующего — бросок: <b>${pfAtkRoll.total}</b> →
+        ${rollIcon("bolt","#ff9d4d")}Силовое поле атакующего${atkPfChance >= 100 ? " (Штормовое 100%)" : ""} — бросок: <b>${pfAtkRoll.total}</b> →
         ${destroyed
           ? `<span class="roll-failure">оружие <b>${esc(parryWeapon.name)}</b> <b>уничтожено</b>!</span>`
-          : `<span class="roll-success">оружие <b>${esc(parryWeapon.name)}</b> уцелело (76+).</span>`}
+          : `<span class="roll-success">оружие <b>${esc(parryWeapon.name)}</b> уцелело (${atkPfChance + 1}+).</span>`}
       </div>`;
   }
 

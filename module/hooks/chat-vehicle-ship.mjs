@@ -2,7 +2,11 @@
 // Обработчики кнопок урона технике и пустотным кораблям в карточках чата.
 
 import { resolveActor } from "../helpers/actor-resolve.mjs";
-import { applyShipCriticalToActor } from "../combat/void-combat.mjs";
+import {
+  applyShipCriticalToActor,
+  applyShipHullDamageToActor,
+  applyIonDestabilizerUnpower
+} from "../combat/void-combat.mjs";
 
 /** Выбирает корабль по явному UUID кнопки чата, иначе отмеченный (target), иначе выделенный токен. */
 function _resolveTargetShip(targetUuid = "") {
@@ -20,30 +24,24 @@ function _resolveTargetShip(targetUuid = "") {
   return targeted || selected || null;
 }
 
-/** Применение урона Прочности к кораблю-цели. */
-async function _applyShipHullDamage(dmg, targetUuid = "") {
+/** Применение урона Прочности к кораблю-цели (с учётом Dreadnought и Lifetaker). */
+async function _applyShipHullDamage(dmg, targetUuid = "", extraCpLoss = 0) {
   const actor = _resolveTargetShip(targetUuid);
   if (!actor) return ui.notifications.warn("⚠️ Отметьте (target) или выберите токен корабля-цели!");
   if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
 
   const d = Math.max(0, Number(dmg) || 0);
-  if (d <= 0) return;
-  const cur  = actor.system.hullIntegrity?.value ?? 0;
-  const next = Math.max(0, cur - d);
-  const lost = cur - next;                       // фактически снятая Прочность
-  const cp   = Number(actor.system.crew?.population) || 0;
-  const cm   = Number(actor.system.crew?.morale) || 0;
-  // За каждое потерянное очко Прочности экипаж теряет 1 CP и 1 CM с учётом crewMods (Weak/Enduring Spirit, Tempered/Weak Flesh).
-  const cMods = actor.system.derived?.crewMods || {};
-  const cpDelta = lost > 0 ? Math.max(0, lost + (Number(cMods.cpLoss) || 0)) : 0;
-  const cmDelta = lost > 0 ? Math.max(0, lost + (Number(cMods.cmLoss) || 0)) : 0;
-  await actor.update({
-    "system.hullIntegrity.value": next,
-    "system.crew.population":     Math.max(0, cp - cpDelta),
-    "system.crew.morale":         Math.max(0, cm - cmDelta)
-  });
-  const half = next === 0 ? " — ПОЛУРАЗРУШЕН!" : "";
-  ui.notifications.info(`${actor.name}: Прочность ${cur} → ${next} (−${d})${lost ? `, экипаж −${cpDelta} CP / −${cmDelta} CM` : ""}${half}`);
+  const extraCp = Math.max(0, Number(extraCpLoss) || 0);
+  if (d <= 0 && extraCp <= 0) return;
+
+  const res = await applyShipHullDamageToActor(actor, d, { extraCpLoss: extraCp });
+  if (!res?.ok) return;
+  const half = res.crippledNow ? " — ПОЛУРАЗРУШЕН!" : "";
+  const dreadNote = res.dreadnoughtProtected ? " (Дредноут: без потерь экипажа выше HI 100)" : "";
+  const crewPart = (res.cpDelta || res.cmDelta)
+    ? `, экипаж −${res.cpDelta} CP / −${res.cmDelta} CM`
+    : "";
+  ui.notifications.info(`${actor.name}: Прочность ${res.cur} → ${res.next} (−${d})${crewPart}${dreadNote}${half}`);
 }
 
 /** Привязывает обработчики урона Ходовой техники, Прочности и пустотных щитов кораблей. */
@@ -98,8 +96,39 @@ export function bindVehicleShipHandlers(html) {
       if (el.disabled) return;
       el.disabled = true;
       try {
-        await _applyShipHullDamage(parseInt(el.dataset.hi || "0", 10), el.dataset.targetUuid || "");
+        await _applyShipHullDamage(
+          parseInt(el.dataset.hi || "0", 10),
+          el.dataset.targetUuid || "",
+          parseInt(el.dataset.cpExtra || "0", 10) || 0
+        );
       } finally {
+        el.disabled = false;
+      }
+    });
+  });
+
+  // Ионный взрыв (Дестабилизирующие макробатареи): обесточивание N случайных узлов
+  html.querySelectorAll(".wh-ship-ion-btn").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const el = ev.currentTarget;
+      if (el.disabled) return;
+      const actor = _resolveTargetShip(el.dataset.targetUuid || "");
+      if (!actor) return ui.notifications.warn("⚠️ Отметьте или выберите токен корабля-цели!");
+      if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
+      const count = Math.max(1, parseInt(el.dataset.ionCount || "1", 10) || 1);
+      el.disabled = true;
+      try {
+        const res = await applyIonDestabilizerUnpower(actor, count);
+        if (res?.ok) {
+          el.textContent = res.unpowered.length
+            ? `✓ Обесточено: ${res.unpowered.map(u => u.name).join(", ")}`
+            : `✓ Узлы выдержали ионный импульс`;
+        } else {
+          el.disabled = false;
+        }
+      } catch (err) {
+        console.error("Warhammer DBC | ship ion unpower:", err);
         el.disabled = false;
       }
     });
@@ -134,12 +163,14 @@ export function bindVehicleShipHandlers(html) {
       if (!actor) return ui.notifications.warn("⚠️ Отметьте или выберите токен корабля-цели!");
       if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
       const critRoll = parseInt(el.dataset.critRoll || "1", 10) || 1;
+      const critCount = Math.max(1, parseInt(el.dataset.critCount || "1", 10) || 1);
       el.disabled = true;
       try {
-        const res = await applyShipCriticalToActor(actor, critRoll);
+        const res = await applyShipCriticalToActor(actor, critRoll, { count: critCount });
         if (res?.ok) {
-          el.textContent = res.componentName
-            ? `✓ Крит применён → ${res.componentName}`
+          const names = (res.targets || []).map(t => t.resisted ? `${t.componentName} (выдержал)` : t.componentName).filter(Boolean);
+          el.textContent = names.length
+            ? `✓ Крит применён → ${names.join(", ")}`
             : `✓ Крит #${res.rollVal} применён`;
         } else {
           el.disabled = false;

@@ -14,6 +14,7 @@ import {
   resolveArmorHistories
 } from "../../../constants/power-armour-history.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
+import { fieldModeEffects } from "../../../constants/drukhari-armor-fields.mjs";
 import { armorTrainingFits } from "./predicates.mjs";
 
 export function prepareArmorStats(ctx) {
@@ -37,6 +38,7 @@ export function prepareArmorStats(ctx) {
   let armorNoRun = false;
   let armorNoMove = false;
   let armorNoDodge = false;
+  let armorSpeedMod = 0;
   let armorHaywireReduce = 0;
   const armorModFxByArmor = new Map();
   const helmetlessEnabled = isHelmetlessEnabled();
@@ -112,27 +114,35 @@ export function prepareArmorStats(ctx) {
     if (wFormula) armorWoundsFormulas.push(wFormula);
     const aFx = getArmorModEffects(actor, item, ctx.armorModsByHost);
     armorModFxByArmor.set(item, aFx);
+    const fld = fieldModeEffects(item);
+    const nm = String(item.name || "");
     const terminator = s.armorType === "terminator" || s.armorType === "exosuit" || (s.armorType === "power" && s.apSecond?.kind === "super");
     const trained = trainings.some(t => armorTrainingFits(t, s, terminator));
     const giant   = gracefulGiant && terminator;
+    // Корона Нейроннекторов: на силовой броне / экзоскелете −10/−15 к штрафу A и +10/+15 к Max.A.
+    const isNeuralConnectable = isPower || terminator;
+    const crownMaxAg = isNeuralConnectable ? (Number(ctx.implantArmorMaxAgBonus) || 0) : 0;
+    const crownAgRed = isNeuralConnectable ? (Number(ctx.implantArmorAgReduce) || 0) : 0;
     // В листах и пресетах maxAgility <= 0 / пусто / >= 100 означает «без ограничения Ловкости».
     const rawMaxAg = (s.maxAgility === undefined || s.maxAgility === null || s.maxAgility === "") ? 100 : Number(s.maxAgility);
     const hasBaseCap = Number.isFinite(rawMaxAg) && rawMaxAg > 0 && rawMaxAg < 100;
     let cap = hasBaseCap
       ? rawMaxAg + (qualityEffects(item).auto.maxAgiMod || 0)
           + (aFx.maxAgilityMod || 0)
-          + (trained ? 10 : 0) + (giant ? 10 : 0)
+          + (trained ? 10 : 0) + (giant ? 10 : 0) + crownMaxAg
       : 100;
     if (aFx.maxAgilityCap > 0) cap = Math.min(cap, aFx.maxAgilityCap);
     if (cap < 100) armorMaxAg = Math.min(armorMaxAg, Math.max(0, cap));
     if (aFx.stripUnnaturalAg) armorStripUnnaturalAg = true;
     armorCarrySBonus   += aFx.carrySBonus || 0;
     armorModFlyer       = Math.max(armorModFlyer, aFx.flyer || 0);
-    if (aFx.noRun)        armorNoRun = true;
+    if (aFx.noRun || /Мк\s*I\s+Сатурнин|Мк\s*II\s+Катафракт|Боевой\s+Доспех\s+Центурион|Saturnine|Cataphractii|Centurion\s+Warsuit/i.test(nm)) armorNoRun = true;
     if (aFx.noMove)       armorNoMove = true;
-    if (aFx.noDodge)      armorNoDodge = true;
+    if (aFx.noDodge || /Боевой\s+Доспех\s+Центурион|Centurion\s+Warsuit/i.test(nm)) armorNoDodge = true;
+    if (/Боевой\s+Доспех\s+Парагон|Paragon\s+Warsuit/i.test(nm)) armorSpeedMod += 4;
     armorHaywireReduce += aFx.haywireReduce || 0;
-    const pen = Math.max(0, (Number(s.agPenalty) || 0) - (trained ? 5 : 0) - (giant ? 10 : 0));
+    const rawAgPen = (Number(s.agPenalty) || 0) + (Number(fld.agPenalty) || 0);
+    const pen = Math.max(0, rawAgPen - (trained ? 5 : 0) - (giant ? 10 : 0) - crownAgRed);
     armorCharBonus.ag -= pen;
     armorUnS = Math.max(armorUnS, Number(s.unS) || 0);
     if (Number(s.sizeMin) > 0) armorSize = Math.max(armorSize ?? -99, Number(s.sizeMin));
@@ -195,6 +205,7 @@ export function prepareArmorStats(ctx) {
     armorNoRun,
     armorNoMove,
     armorNoDodge,
+    armorSpeedMod,
     armorHaywireReduce,
     armorModFxByArmor,
     helmetlessEnabled,

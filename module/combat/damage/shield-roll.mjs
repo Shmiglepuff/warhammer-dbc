@@ -3,6 +3,9 @@
 
 import { fieldModeEffects, fieldSuitFor, builtInArmorShieldFor } from "../../constants/drukhari-armor-fields.mjs";
 import { applyShieldOverloadQuality, applyShieldRatingQuality } from "../../constants/quality.mjs";
+import { resolveImplantShieldStats } from "../../constants/implant-mechanics.mjs";
+import { getModEffects } from "../weapon-mods.mjs";
+import { isHandShield, shieldCoversLocation } from "../hand-shield.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 
@@ -80,6 +83,7 @@ export async function rollActiveShield(actor, {
   skipWarp = false,
   warpWeapon = false,
   ignoreDome = false,
+  ignoreHandShield = false,
   distortionRating = 0,
   shieldRatingPenalty = 0,
   armorKey = "",
@@ -94,16 +98,25 @@ export async function rollActiveShield(actor, {
   );
   const candidates = [];
   const actorItems = actor.items?.contents ?? (Array.isArray(actor.items) ? actor.items : [...(actor.items ?? [])]);
+  const qBoost = Number(actor.system?.frameState?.qualityBoost) || 0;
   for (const i of actorItems) {
     if (isDaemonActor && sorcerousOff && i.type === "forcefield" && /Sorcerous Barrier|Чародейский Барьер/i.test(i.name || "")) {
       continue;
     }
-    let s = null, p = "system.", qual = "common";
+    let s = null, p = "system.", qual = "common", impRearMax = 0;
     if (i.type === "forcefield" && i.system.equipped && i.system.status === "active") {
       s = i.system; qual = i.system.quality || "common";
-    } else if ((i.type === "implant" || i.type === "cybernetic") && i.getFlag?.("warhammer-dbc", "installed") && i.system.shield?.status === "active") {
-      // Качество импланта/кибернетики не влияет на порог перегрузки встроенного щита (синхронно с shield.mjs).
-      s = i.system.shield; p = "system.shield."; qual = "common";
+    } else if (
+      (i.type === "implant" || i.type === "cybernetic")
+      && (typeof i.getFlag === "function" ? i.getFlag("warhammer-dbc", "installed") : i.flags?.["warhammer-dbc"]?.installed)
+      && i.system.shield?.status === "active"
+    ) {
+      // Встроенный щит импланта: учитываем масштабирование (Встроенный Рефрактор, Крылья Элиндраха, Кровососущий Плащ Best #2).
+      const impStats = resolveImplantShieldStats(i, qBoost);
+      s = impStats ? { ...i.system.shield, ...impStats, currentRating: impStats.ratingMax } : i.system.shield;
+      impRearMax = Number(impStats?.rearRatingMax) || 0;
+      p = "system.shield.";
+      qual = "common";
     }
     if (!s) continue;
     const nat = s.shieldNature || "technological";
@@ -111,9 +124,12 @@ export async function rollActiveShield(actor, {
     if (skipWarp && nat === "warp") continue;
     if (warpWeapon && nat === "technological" && qual === "poor") continue;
     if (ignoreDome && typ === "dome") continue;
-    const rawBaseR = (i.type === "forcefield" && !s.isSpecialRating && (Number(s.ratingMax) || 0) > 0 && Number(s.currentRating) === Number(s.ratingMax))
+    let rawBaseR = (i.type === "forcefield" && !s.isSpecialRating && (Number(s.ratingMax) || 0) > 0 && Number(s.currentRating) === Number(s.ratingMax))
       ? applyShieldRatingQuality(s.ratingMax, s.overloadThreshold || 0, qual, i)
       : (s.currentRating ?? 0);
+    if (rearAttack && impRearMax > rawBaseR) {
+      rawBaseR = impRearMax;
+    }
     const distEval = evaluateDistortionShield({ name: i.name, shieldType: typ, quality: qual, rating: rawBaseR }, distortionRating);
     if (!distEval.exempt) continue;
     candidates.push({ item: i, s, p, qual, effRating: distEval.effectiveRating, distPenalty: distEval.penalty });
@@ -161,11 +177,26 @@ export async function rollActiveShield(actor, {
       : actorItems.find(i => i.type === "armor" && i.system?.equipped && (i.system?.fieldMode || i.system?.fieldShield));
     const fieldOverloaded = activeFieldArmor ? _isOverloadedFlag(activeFieldArmor) : Boolean(fs.overloaded);
     const fieldAllowed = hasFieldSuit ? (Boolean(activeFieldArmor) && !fieldOverloaded) : !fieldOverloaded;
-    const fRating = Number(fs.ratingMax) || 0;
+    let fRating = Number(fs.ratingMax) || 0;
+    // Костяные Крылья (Бичеватель): симбиоз с Призрачной Бронёй (Ghostplate Armor) — ×2 рейтинг (×3 с задней арки 180°).
+    const hasBoneWings = actorItems.some(i =>
+      (i.type === "implant" || i.type === "cybernetic")
+      && i.system?.category === "bioimplant"
+      && Boolean(typeof i.getFlag === "function" ? i.getFlag("warhammer-dbc", "installed") : i.flags?.["warhammer-dbc"]?.installed)
+      && /bone wings|костян[а-яё]* крыль/i.test(String(i.name || ""))
+    );
+    const isGhostplate = Boolean(activeFieldArmor && /ghostplate|призрачн[а-яё]*\s+брон/i.test(String(activeFieldArmor.name || "")));
+    let boneWingsLabel = "";
+    if (hasBoneWings && isGhostplate && fRating > 0) {
+      const mult = rearAttack ? 3 : 2;
+      const cap = (Number(fs.overload) || 0) > 0 ? 99 : 90;
+      fRating = Math.min(cap, fRating * mult);
+      boneWingsLabel = rearAttack ? " [Костяные Крылья ×3 тыл]" : " [Костяные Крылья ×2]";
+    }
     if (fieldAllowed && fRating > 0 && (!picked || (picked.effRating ?? 0) < fRating)) {
       picked = {
         item: {
-          name: `Защитное поле брони (1–${fRating}/${fs.overload ?? 0})`,
+          name: `Защитное поле брони (1–${fRating}/${fs.overload ?? 0})${boneWingsLabel}`,
           update: async () => {
             if (activeFieldArmor) {
               const patch = {
@@ -185,16 +216,17 @@ export async function rollActiveShield(actor, {
     }
   }
 
-  // Постоянные встроенные щиты надетой брони (напр. Латы Инкуба / Клинковый Доспех Инкуба — Щит-Дефлектор 1–20/–).
+  // Постоянные встроенные щиты надетой брони (Латы Инкуба, Терминаторы, Звёздное Одеяние, Броня Фортуны, Дреднайт, Доспех Веры).
   const builtInArmorShields = [];
   for (const i of actorItems) {
     if (i.type !== "armor" || !i.system?.equipped) continue;
-    const bsh = builtInArmorShieldFor(i);
+    const bsh = builtInArmorShieldFor(i, actor);
     if (bsh) builtInArmorShields.push(bsh);
   }
   for (const bsh of builtInArmorShields) {
     if (skipWarp && bsh.shieldNature === "warp") continue;
     if (ignoreDome && bsh.shieldType === "dome") continue;
+    if (bsh.zones === "head" && (armorKey !== "head" || rearAttack)) continue;
     const bRating = Number(bsh.ratingMax) || 0;
     if (bRating <= 0) continue;
     const bDist = evaluateDistortionShield({
@@ -205,16 +237,49 @@ export async function rollActiveShield(actor, {
     }, distortionRating);
     if (!bDist.exempt) continue;
     if (bDist.effectiveRating > 0 && (!picked || (picked.effRating ?? 0) < bDist.effectiveRating)) {
+      const ovVal = Number(bsh.overloadThreshold) || 0;
       picked = {
-        item: { name: `${bsh.name} (1–${bRating}/−)`, update: async () => {} },
+        item: { name: `${bsh.name} (1–${bRating}/${ovVal || "−"})`, update: async () => {} },
         s: {
           currentRating: bRating,
-          overloadThreshold: Number(bsh.overloadThreshold) || 0,
+          overloadThreshold: ovVal,
           shieldType: bsh.shieldType,
           shieldNature: bsh.shieldNature
         },
         p: "", qual: "common", isSynthetic: true, effRating: bDist.effectiveRating, distPenalty: bDist.penalty
       };
+    }
+  }
+
+  // Щитовые модификации экипированного оружия: Брутальное Экранирование (дефлектор 1–25/–) и Решетка Щита (купол 1–35/– в защитной стойке).
+  const inDefensiveStance = actor.system?.meleeStance === "defensive" || actor.system?.meleeStance === "covering";
+  for (const w of actorItems) {
+    if (w.type !== "weapon" || !w.system?.equipped) continue;
+    const wFx = getModEffects(actor, w);
+    if ((Number(wFx.shieldDeflector) || 0) > 0 && !ignoreHandShield) {
+      const covers = !armorKey || (isHandShield(w) ? shieldCoversLocation(actor, w, armorKey) : (Number(actor.system?.shieldArmor?.[armorKey]) || 0) > 0);
+      if (covers) {
+        const dRating = Number(wFx.shieldDeflector) || 0;
+        const dDist = evaluateDistortionShield({ name: `Брутальное Экранирование (${w.name})`, shieldType: "deflector", quality: "common", rating: dRating }, distortionRating);
+        if (dDist.exempt && dDist.effectiveRating > 0 && (!picked || (picked.effRating ?? 0) < dDist.effectiveRating)) {
+          picked = {
+            item: { name: `Брутальное Экранирование — ${w.name} (1–${dRating}/−)`, update: async () => {} },
+            s: { currentRating: dRating, overloadThreshold: 0, shieldType: "deflector", shieldNature: "technological" },
+            p: "", qual: "common", isSynthetic: true, effRating: dDist.effectiveRating, distPenalty: dDist.penalty
+          };
+        }
+      }
+    }
+    if ((Number(wFx.defensiveDomeShield) || 0) > 0 && inDefensiveStance && !ignoreDome) {
+      const gRating = Number(wFx.defensiveDomeShield) || 0;
+      const gDist = evaluateDistortionShield({ name: `Решетка Щита (${w.name})`, shieldType: "dome", quality: "common", rating: gRating }, distortionRating);
+      if (gDist.exempt && gDist.effectiveRating > 0 && (!picked || (picked.effRating ?? 0) < gDist.effectiveRating)) {
+        picked = {
+          item: { name: `Решетка Щита — ${w.name} (1–${gRating}/−)`, update: async () => {} },
+          s: { currentRating: gRating, overloadThreshold: 0, shieldType: "dome", shieldNature: "technological" },
+          p: "", qual: "common", isSynthetic: true, effRating: gDist.effectiveRating, distPenalty: gDist.penalty
+        };
+      }
     }
   }
 

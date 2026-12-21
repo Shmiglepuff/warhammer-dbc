@@ -10,6 +10,7 @@ import {
 } from "../../core/utils.mjs";
 import { SKILL_RANK_BONUS, QUALITY_PARRY_MOD } from "../../core/rules-math.mjs";
 import { talentTestMods } from "../../../constants/talent-mechanics.mjs";
+import { weaponCanParryFlexible } from "../../../weapons/aeldari-drukhari.mjs";
 import {
   isFrenziedActor,
   actorHasBattleRage,
@@ -175,6 +176,7 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
     parryMod = 0,
     attackerSize = null,
     unarmedAttack = false,
+    attackerFlexible = false,
     commandBonus = 0,
     commandDodgeBonus = 0,
     commandParryBonus = 0,
@@ -374,6 +376,9 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
       if (!weap.valid) {
         canParry = false;
         breakdown.parryBlockedReason = `Оружием «${weap.weapon?.name || "?"}» нельзя парировать (Баланс ${weap.balance}).`;
+      } else if (attackerFlexible && !weaponCanParryFlexible(weap.weapon)) {
+        canParry = false;
+        breakdown.parryBlockedReason = "Оружие атакующего Гибкое (Flexible) — парирование невозможно (кроме Силового Меча Арлекинов).";
       } else {
         const stBonus = stance.parryBonus || 0;
         const fat = evaluateFatiguePenalty(actor, "ws", { nightTerror, nightShift });

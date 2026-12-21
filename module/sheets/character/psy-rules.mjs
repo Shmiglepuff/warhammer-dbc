@@ -7,6 +7,7 @@ import { psychicPowerCostXP } from "../../constants/advancement.mjs";
 import { ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_MODES, PSY_NATURES, PSY_PATHS } from "../../constants/psyker.mjs";
 import { AELDARI_RACES, ANCIENT_MASTERY_RACES, isImperialLoyalist } from "../../constants/races.mjs";
 import { talentPsyFx } from "../../constants/talent-mechanics.mjs";
+import { collectActorPsyMatrices } from "../../combat/psy-matrices.mjs";
 import { hasElite } from "../../helpers/elites.mjs";
 import { toadSplitOn } from "../../helpers/toad-rules.mjs";
 
@@ -633,6 +634,18 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
   const prMod = Number(opts.prMod) || 0;
   const mPR = Math.max(0, (Number(opts.mPR) || 0) + prMod);
   const tpfx = talentPsyFx(actor, item, { mode: effMode });
+  const psyMatrices = collectActorPsyMatrices(actor, {
+    power: item,
+    mode: effMode,
+    path: effectivePathKey,
+    inWebway: Boolean(opts.inWebway),
+    eldarCount: Number(opts.eldarCount) || 0,
+    useFocus: Boolean(PATH.focusTest),
+    disciplineMatch: Boolean(opts.disciplineMatch)
+  });
+  const effPath = (psyMatrices.bestFocusBoost && PATH.focusTest && !PATH.bestFocus)
+    ? { ...PATH, bestFocus: true }
+    : PATH;
 
   let ePR = mPR;
   let pushBonus = 0;
@@ -642,7 +655,9 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
   if (effMode === "safe") {
     const isTranscendent = hasElite(actor, /Астропат-Трансцендент/i) && (Number(actor?.system?.corruption?.value) || 0) <= 20;
     const baseSafe = tpfx.restraint ? Math.max(Math.ceil(mPR / 2), mPR - 3) : Math.ceil(mPR / 2);
-    ePR = isTranscendent ? Math.max(1, baseSafe, mPR - 2) : baseSafe;
+    ePR = psyMatrices.infiniteCycleSafe
+      ? mPR
+      : (isTranscendent ? Math.max(1, baseSafe, mPR - 2) : baseSafe);
   } else if (effMode === "normal") {
     ePR = mPR;
     phenMod = NAT.normalPhenMod || 0;
@@ -661,8 +676,8 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
       : (NAT.pushPhenValue || 0) * pushBonus;
   }
 
-  ePR += (PATH.ePR || 0) + (tpfx.ePR || 0);
-  phenMod += (PATH.phenMod || 0) + (tpfx.phenMod || 0);
+  ePR += (effPath.ePR || 0) + (tpfx.ePR || 0) + (psyMatrices.eprBonus || 0);
+  phenMod += (effPath.phenMod || 0) + (tpfx.phenMod || 0) + (psyMatrices.phenMod || 0);
 
   const fullEPR = ePR;
   const pushPart = effMode === "push" ? pushBonus + (tpfx.pushPR || 0) : 0;
@@ -700,11 +715,12 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
 
   const threshold = cast.val + eprTest + (Number(opts.modifier) || 0) + pathBaseTestMod
     + nativeSoilBonus + astroTestMod + powerMod + variantMod + fatigueMod
-    + eldarCorPen + aeldariDisc.totalMod + drukhariPain.manifestBonus + (Number(extraTestMod) || 0);
+    + eldarCorPen + aeldariDisc.totalMod + drukhariPain.manifestBonus
+    + (psyMatrices.testMod || 0) + (Number(extraTestMod) || 0);
 
   return {
-    nature, NAT, PATH, MODE, effMode, runeDowngraded, sigSub,
-    cast, fatKey, prMod, mPR, tpfx,
+    nature, NAT, PATH: effPath, MODE, effMode, runeDowngraded, sigSub,
+    cast, fatKey, prMod, mPR, tpfx, psyMatrices,
     fullEPR, ePR: effEPR, pushBonus, pushPart, eprSuffix,
     splitOn, split, splitCap, eprTest, phenMod,
     variant, variantMod, pathDynMod, pathBaseTestMod,

@@ -30,6 +30,7 @@ import {
 import { buildItemCyberBadges }                    from "../../helpers/noosphere-hacking.mjs";
 import { resolveSheetItemIcon }                    from "../../helpers/hud-icons.mjs";
 import { resolveHardenedSkinAP }                   from "../../constants/haemonculus-stages.mjs";
+import { implantMech, isImplantToggleActive, resolveImplantShieldStats } from "../../constants/implant-mechanics.mjs";
 import { equippedArmorShieldEntries }              from "../../constants/drukhari-armor-fields.mjs";
 
 export const IMPL_CAT = {
@@ -52,18 +53,21 @@ export function buildShieldData(actor) {
       : actor?.flags?.["warhammer-dbc"]?.sorcerousBarrierOff
   );
   const itemList = actor?.items?.contents ?? (Array.isArray(actor?.items) ? actor.items : []);
+  const qBoost = Number(actor?.system?.frameState?.qualityBoost) || 0;
   const sources = [];
   for (const i of itemList) {
-    if (i.type === "forcefield") sources.push({ item: i, s: i.system });
+    if (i.type === "forcefield") sources.push({ item: i, s: i.system, impStats: null });
     else if (
       (i.type === "implant" || i.type === "cybernetic")
       && Boolean(typeof i.getFlag === "function" ? i.getFlag("warhammer-dbc", "installed") : i.flags?.["warhammer-dbc"]?.installed)
-      && i.system.shield?.enabled
     ) {
-      sources.push({ item: i, s: i.system.shield });
+      const impStats = resolveImplantShieldStats(i, qBoost);
+      if (impStats?.enabled) {
+        sources.push({ item: i, s: { ...(i.system.shield || {}), ...impStats }, impStats });
+      }
     }
   }
-  const allShields = sources.map(({ item: i, s }) => {
+  const allShields = sources.map(({ item: i, s, impStats }) => {
     const isSuppressedBarrier = isDaemonActor && sorcerousOff && i.type === "forcefield"
       && /Sorcerous Barrier|Чародейский Барьер/i.test(i.name || "");
     const statusKey = isSuppressedBarrier ? "inactive" : (s.status || "inactive");
@@ -74,6 +78,7 @@ export function buildShieldData(actor) {
     const baseOv  = Number(s.overloadThreshold) || 0;
     const effMax  = i.type === "forcefield" ? applyShieldRatingQuality(baseMax, baseOv, qKey, i) : baseMax;
     const effOv   = i.type === "forcefield" ? applyShieldOverloadQuality(baseOv, qKey, i) : baseOv;
+    const curRat  = isSuppressedBarrier ? 0 : (isActive && impStats ? effMax : (s.currentRating ?? 0));
     return {
       id:                i.id,
       img:               resolveSheetItemIcon(i, actor),
@@ -85,7 +90,7 @@ export function buildShieldData(actor) {
       ratingMax:         effMax,
       overloadThreshold: effOv,
       isSpecialRating:   s.isSpecialRating    || false,
-      currentRating:     isSuppressedBarrier ? 0 : (s.currentRating ?? 0),
+      currentRating:     curRat,
       isActive,
       equipped:          i.type === "forcefield" ? (isActive && (s.equipped || isActive)) : isActive,
       status:            statusKey,
@@ -575,6 +580,9 @@ export function applyGearContext(context, allItems) {
     const bodySide = (typeof i.getFlag === "function"
       ? i.getFlag("warhammer-dbc", "bodySide")
       : i.flags?.["warhammer-dbc"]?.bodySide) || "";
+    const mech = implantMech(i.name, i.system?.category);
+    const hasToggle = Boolean(mech?.toggle);
+    const toggleActive = hasToggle ? isImplantToggleActive(i, mech) : false;
     return {
       id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i),
       category:       IMPL_CAT[i.system.category] ?? i.system.category ?? "",
@@ -583,6 +591,10 @@ export function applyGearContext(context, allItems) {
       isInstalled,
       bodySide,
       installedLabel: isInstalled ? "Установлен" : "На складе",
+      hasToggle,
+      toggleActive,
+      toggleLabel:    mech?.toggle?.label || "",
+      toggleNote:     mech?.toggle?.note || "",
       effect:         i.system.effect || "",
       cyberBadges:    buildItemCyberBadges(i)
     };

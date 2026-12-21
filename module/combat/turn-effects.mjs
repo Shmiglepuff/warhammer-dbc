@@ -78,37 +78,52 @@ export async function endOfTurn(actor) {
   const lines = [], rolls = [], upd = {};
 
   // Кровотечение (стр. 43). Орган Ларрамана / Йигори / Арлекин — d20 (стр. 486).
+  // Автосангвина / Живая Кровь / Кровяной Брат Best #3 / Пустотная Кожа Best #2 — иммунитет к кровотечению.
   if (c.bleeding) {
-    const lvl  = Number(c.haemorrhagingLevel) || 0;
-    const die  = physiology(actor).bleedD20 ? "1d20" : "1d10";
-    const roll = await new Roll(die).evaluate(); rolls.push(roll);
-    const v    = roll.total - lvl;
-    if (v <= 0) {
-      lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = <b>${v}</b> — <span class="roll-failure">персонаж умирает от потери крови</span> (Чудесное Спасение / Божественная Защита — стр. 50).`);
-    } else if (v <= 5) {
-      upd["system.conditions.haemorrhaging"] = true;
-      upd["system.conditions.haemorrhagingLevel"] = lvl + 1;
-      const lim = physiology(actor).astartes ? 10 : 5;
-      let koNote = "";
-      if (lvl + 1 > lim && !c.unconscious) {
-        const koTest = await quickTest(actor, "wp");
-        rolls.push(koTest.roll);
-        if (!koTest.success) {
-          upd["system.conditions.unconscious"] = true;
-          koNote = ` Превышен лимит ${lim}: тест W (${koTest.thr}) — ${koTest.roll.total}, <span class="roll-failure">потеря сознания!</span>`;
-        } else {
-          koNote = ` Превышен лимит ${lim}: тест W (${koTest.thr}) — ${koTest.roll.total}, держится в сознании (повтор раз в минуту).`;
-        }
-      }
-      lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = ${v} → Обескровливание <b>${lvl + 1}</b> (−${lvl + 1} к тестам смерти, −${5 * (lvl + 1)} к тестам T).${koNote}`);
+    if (actor.system.implantImmuneBleeding) {
+      upd["system.conditions.bleeding"] = false;
+      upd["system.conditions.haemorrhaging"] = false;
+      upd["system.conditions.haemorrhagingLevel"] = 0;
+      lines.push(`🩸 Кровотечение: <span class="roll-success">имплантная коагуляция (Автосангвина / Живая Кровь) — Кровотечение остановлено автоматически</span>.`);
     } else {
-      lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = ${v} — без последствий в этот Ход.`);
+      const lvl  = Number(c.haemorrhagingLevel) || 0;
+      const die  = physiology(actor).bleedD20 ? "1d20" : "1d10";
+      const roll = await new Roll(die).evaluate(); rolls.push(roll);
+      const v    = roll.total - lvl;
+      if (v <= 0) {
+        lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = <b>${v}</b> — <span class="roll-failure">персонаж умирает от потери крови</span> (Чудесное Спасение / Божественная Защита — стр. 50).`);
+      } else if (v <= 5) {
+        upd["system.conditions.haemorrhaging"] = true;
+        upd["system.conditions.haemorrhagingLevel"] = lvl + 1;
+        const lim = physiology(actor).astartes ? 10 : 5;
+        let koNote = "";
+        if (lvl + 1 > lim && !c.unconscious) {
+          const koTest = await quickTest(actor, "wp");
+          rolls.push(koTest.roll);
+          if (!koTest.success) {
+            upd["system.conditions.unconscious"] = true;
+            koNote = ` Превышен лимит ${lim}: тест W (${koTest.thr}) — ${koTest.roll.total}, <span class="roll-failure">потеря сознания!</span>`;
+          } else {
+            koNote = ` Превышен лимит ${lim}: тест W (${koTest.thr}) — ${koTest.roll.total}, держится в сознании (повтор раз в минуту).`;
+          }
+        }
+        lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = ${v} → Обескровливание <b>${lvl + 1}</b> (−${lvl + 1} к тестам смерти, −${5 * (lvl + 1)} к тестам T).${koNote}`);
+      } else {
+        lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = ${v} — без последствий в этот Ход.`);
+      }
     }
+  }
+
+  // Внутренний Био-Монитор: электрошок в конце Хода выводит из Оглушения (не Ступора).
+  if (c.stunned && !c.stupor && actor.system.implantAutoClearStun) {
+    upd["system.conditions.stunned"] = false;
+    upd["system.conditions.stunnedRounds"] = 0;
+    lines.push(`⚡ Внутренний Био-Монитор: <span class="roll-success">электрошок вывел персонажа из Оглушения</span>.`);
   }
 
   // Счётчики раундов (0 = постоянное/без счётчика — не снимаем автоматически)
   for (const [flag, field, label] of [["stunned", "stunnedRounds", "Оглушение"], ["blinded", "blindedRounds", "Ослепление"]]) {
-    if (!c[flag]) continue;
+    if (!c[flag] || upd[`system.conditions.${flag}`] === false) continue;
     const curLeft = Number(c[field]) || 0;
     if (curLeft <= 0) continue;
     const left = curLeft - 1;
@@ -216,19 +231,28 @@ export async function startOfTurn(actor) {
       lines.push(`✨ Поддерживаемые психосилы: <b>${list.join(", ")}</b>.`);
     }
   }
-  // Затянуть Кровотечение тестом T+0 (Орган Ларрамана, Йигори, Нага, Сслит).
-  if (c.bleeding && !c.unconscious && physiology(actor).bleedStop) {
-    const t = await quickTest(actor, "t"); rolls.push(t.roll);
-    if (t.success) await actor.update({ "system.conditions.bleeding": false });
-    lines.push(t.success
-      ? `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, <span class="roll-success">кровь свернулась</span>, Кровотечение снято.`
-      : `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, не удалось затянуть.`);
+  // Затянуть Кровотечение: авто-стоп (Автосангвина / Живая Кровь) или тест T+0 (Орган Ларрамана, Йигори, Нага, Сслит).
+  if (c.bleeding && !c.unconscious) {
+    if (actor.system.implantImmuneBleeding) {
+      await actor.update({ "system.conditions.bleeding": false });
+      lines.push(`🩸 Кровотечение: <span class="roll-success">имплантная коагуляция — кровь мгновенно свернулась, Кровотечение снято</span>.`);
+    } else if (physiology(actor).bleedStop) {
+      const t = await quickTest(actor, "t"); rolls.push(t.roll);
+      if (t.success) await actor.update({ "system.conditions.bleeding": false });
+      lines.push(t.success
+        ? `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, <span class="roll-success">кровь свернулась</span>, Кровотечение снято.`
+        : `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, не удалось затянуть.`);
+    }
   }
   if (c.burning && !c.unconscious) {
-    const t = await quickTest(actor, "wp"); rolls.push(t.roll);
-    lines.push(t.success
-      ? `🔥 Горит: тест Морали W (${t.thr}) — ${t.roll.total}, держит себя в руках.`
-      : `🔥 Горит: тест Морали W (${t.thr}) — ${t.roll.total}, <span class="roll-failure">паника — проводит Ход, вопя и катаясь</span>.`);
+    if (actor.system.implantImmuneBurnPanic) {
+      lines.push(`🔥 Горит: <span class="roll-success">Болеограждение — авто-успех против паники от Горения</span>.`);
+    } else {
+      const t = await quickTest(actor, "wp"); rolls.push(t.roll);
+      lines.push(t.success
+        ? `🔥 Горит: тест Морали W (${t.thr}) — ${t.roll.total}, держит себя в руках.`
+        : `🔥 Горит: тест Морали W (${t.thr}) — ${t.roll.total}, <span class="roll-failure">паника — проводит Ход, вопя и катаясь</span>.`);
+    }
   }
   if (c.pinned && !c.unconscious) lines.push(`📌 Подавлен: в укрытии — только одно ОД и −20 BS; вне укрытия — все действия на поиск укрытия.`);
 

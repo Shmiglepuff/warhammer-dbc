@@ -6,6 +6,7 @@
 //  и реэкспортируется здесь для полной обратной совместимости.
 // ════════════════════════════════════════════════════════════════════════
 import { crewRatingSkill } from "../../constants/ship.mjs";
+import { SHIP_PROPERTIES } from "../../constants/ship-properties.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { evalTest } from "../../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
@@ -58,7 +59,8 @@ function _readActorSkillOrChar(actor, skillKey, charKey, fallback) {
 }
 
 function _collectCrewCandidates(shipActor, plan, crewActor = null) {
-  const cr = crewRatingSkill(shipActor?.system?.crew?.rating, 30);
+  const cr = crewRatingSkill(shipActor?.system?.crew?.rating, 30)
+    + (Number(shipActor?.system?.derived?.combat?.crBonus) || 0);
   const candidates = [];
   const seen = new Set();
 
@@ -279,7 +281,19 @@ export async function executeCompartmentDamageControl(shipActor, componentId, ac
 
   const candidates = _collectCrewCandidates(shipActor, plan, crewActor);
   const primaryCand = candidates[0];
-  const initialMod = modOverride != null ? Number(modOverride) : plan.mod;
+  const repairTechBonus = plan.skillKey === "techUse"
+    ? (Number(shipActor?.system?.derived?.combat?.repairTechBonus) || 0)
+    : 0;
+  let compRepairPenalty = 0;
+  if (actionKey === "repair") {
+    for (const p of (Array.isArray(comp.system?.shipProps) ? comp.system.shipProps : [])) {
+      const rm = Number(SHIP_PROPERTIES[p?.key]?.auto?.repairMod) || 0;
+      if (rm < compRepairPenalty) compRepairPenalty = rm;
+    }
+  }
+  const initialMod = modOverride != null
+    ? Number(modOverride)
+    : (plan.mod + repairTechBonus + compRepairPenalty);
 
   // Прямое выполнение (для авто-тестов, мгновенной продувки при skipDialog или при отсутствии DialogV2).
   const canOpenDialog = !skipDialog && Boolean(globalThis.foundry?.applications?.api?.DialogV2);

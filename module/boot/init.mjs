@@ -29,6 +29,8 @@ import { registerThroneHooks } from "../loyalists/fate.mjs";
 import { registerLoyalistMechanics } from "../loyalists/boot.mjs";
 import { registerDeathCultMechanics } from "../deathcult/boot.mjs";
 import { registerMechanicumMechanics } from "../mechanicum/boot.mjs";
+import { registerImplantMechanics } from "../implants/boot.mjs";
+import { registerWeaponAndTalentMechanics } from "../weapons/boot.mjs";
 import { registerHandlebarsHelpers } from "../helpers/handlebars.mjs";
 import { registerSidebarRailSettings, applySidebarRail } from "../ui/sidebar-rail.mjs";
 import { registerLanguageSettings } from "../chat/languages-ui.mjs";
@@ -76,6 +78,8 @@ Hooks.once("init", () => {
   registerLoyalistMechanics();
   registerDeathCultMechanics();
   registerMechanicumMechanics();
+  registerImplantMechanics();
+  registerWeaponAndTalentMechanics();
   // Регистрация флага разовой миграции склонностей без статического импорта module/seed/* (69 КБ).
   game.settings.register("warhammer-dbc", "talentAptFix", { scope: "world", config: false, type: Number, default: 0 });
   registerCritFx();

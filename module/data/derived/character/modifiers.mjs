@@ -6,7 +6,7 @@
 
 import { IMPROVEMENT_BONUS } from "../../../constants/characteristics.mjs";
 import { HAEM_STAGE_GRANTS, isHaemonculus } from "../../../constants/haemonculus-stages.mjs";
-import { isActiveGearOrTool, POWER_SYSTEM_ARMOR_TYPES } from "../../../combat/armor-mods.mjs";
+import { isActiveGearOrTool, armorAcceptsPowerSystems } from "../../../combat/armor-mods.mjs";
 import { cloneFieldTier } from "../../../constants/drukhari-clone-field.mjs";
 import { classifyImplant } from "../../../constants/body-map.mjs";
 import {
@@ -61,9 +61,47 @@ export function collectCharacterModifiers(ctx) {
   let implantCogRegenBonus = 0;
   let implantCompBonus = 0;
   const techFocusInstalled = [];
+  let implantRegen = 0;
+  let implantRegenMod = 0;
+  let implantTbMult = 1;
+  let implantProtectiveTb = false;
+  let implantHalfTbAp = false;
+  const implantSuperAP = { head: 0, body: 0, arms: 0, legs: 0 };
+  const implantVsType = { energy: 0, impact: 0, rending: 0, blast: 0 };
+  const implantVsSub = { El: 0, Ls: 0, Fl: 0, Cr: 0, Fr: 0 };
+  let implantImmuneFl = false;
+  let implantHalfFlPostSoak = false;
+  let implantImmuneBleeding = false;
+  let implantImmuneBurnPanic = false;
+  let implantAutoClearStun = false;
+  let implantBlocksPsy = false;
+  let implantPariah = false;
+  let implantPsyResistBonus = 0;
+  let implantGrantsPsychicHood = false;
+  let implantHaywireReduce = 0;
+  let implantArmorAgReduce = 0;
+  let implantArmorMaxAgBonus = 0;
+  let implantPainLimitTb = false;
+  let implantRearApBonus = 0;
+  let implantRearTbBonus = 0;
+  let implantCritHeadMod = 0;
+  let implantCritBodyMod = 0;
+  let implantCritLimbsMod = 0;
+  let implantCritIxMod = 0;
+  let implantCritRMod = 0;
+  let implantIgnoreHeadCrit = false;
+  let implantIgnoreHeadCritMax = 0;
+  let implantHollowBonesCritMod = 0;
+  let implantHollowBonesCritReduce = 0;
+  let implantOssifiedUnarmoredUnnatT = false;
+  const implantWraithboneLimbs = { leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
   let itemFlyerRating = 0;
   let itemFlyerAgMult = 0;
   let itemReactionsMod = 0;
+  let extraRuneSlots = 0;
+  let sleepInArmor = false;
+  let armorPhaseActive = false;
+  let appliedTormentStacks = false;
   const sustainedSelfPowers = [];
   const sustainedTechPowers = [];
   const sustainedPsyPreEvals = new Map();
@@ -87,7 +125,7 @@ export function collectCharacterModifiers(ctx) {
       modHostArmor &&
       (!modHostArmor.type || modHostArmor.type === "armor") &&
       modHostArmor.system?.equipped &&
-      !(item.system?.category === "powerSystem" && !POWER_SYSTEM_ARMOR_TYPES.has(modHostArmor.system?.armorType)) &&
+      !(item.system?.category === "powerSystem" && !armorAcceptsPowerSystems(modHostArmor)) &&
       !(item.system?.activatable && !item.system?.active) &&
       !isHelmetModSuppressed(modHostArmor, item)
     );
@@ -107,6 +145,7 @@ export function collectCharacterModifiers(ctx) {
       if (item.system?.category === "bionic") {
         const k = classifyImplant(item.name, item.system?.installed)?.kind;
         const rawSide = _getFlag(item, "warhammer-dbc", "bodySide");
+        const isWraithLimb = /психокост|wraithbone/i.test(String(item.name || ""));
         if (k === "arm" && !impFx.apArms) {
           let side;
           if (rawSide === "left" || rawSide === "right") {
@@ -116,7 +155,9 @@ export function collectCharacterModifiers(ctx) {
             side = bionicArmAutoSide;
             bionicArmAutoSide = side === "right" ? "left" : "right";
           }
-          traitArmorLoc[side === "left" ? "leftArm" : "rightArm"] += 2;
+          const locKey = side === "left" ? "leftArm" : "rightArm";
+          traitArmorLoc[locKey] += 2;
+          if (isWraithLimb) implantWraithboneLimbs[locKey] += 2;
         } else if (k === "leg" && !impFx.apLegs) {
           let side;
           if (rawSide === "left" || rawSide === "right") {
@@ -126,7 +167,9 @@ export function collectCharacterModifiers(ctx) {
             side = bionicLegAutoSide;
             bionicLegAutoSide = side === "right" ? "left" : "right";
           }
-          traitArmorLoc[side === "left" ? "leftLeg" : "rightLeg"] += 2;
+          const locKey = side === "left" ? "leftLeg" : "rightLeg";
+          traitArmorLoc[locKey] += 2;
+          if (isWraithLimb) implantWraithboneLimbs[locKey] += 2;
         }
       }
 
@@ -213,6 +256,11 @@ export function collectCharacterModifiers(ctx) {
         for (const loc of Object.keys(traitTbLoc)) traitTbLoc[loc] += impFx.tbAbsorption;
       }
       if (impFx.tbAbsorptionBody) traitTbLoc.body += impFx.tbAbsorptionBody;
+      if (impFx.tbAbsorptionLimbsBody) {
+        for (const loc of ["body", "leftArm", "rightArm", "leftLeg", "rightLeg"]) {
+          traitTbLoc[loc] += impFx.tbAbsorptionLimbsBody;
+        }
+      }
       if (impFx.fearRating)  traitFearRating = Math.max(traitFearRating, impFx.fearRating);
       if (impFx.sizeMod)     traitSizeMod   += impFx.sizeMod;
       if (impFx.sizeMin > 0) traitSizeMin = Math.max(traitSizeMin ?? -99, impFx.sizeMin);
@@ -221,6 +269,53 @@ export function collectCharacterModifiers(ctx) {
       if (impFx.woundsBonus) traitWoundsBonus += impFx.woundsBonus;
       if (impFx.flyer > 0)   itemFlyerRating = Math.max(itemFlyerRating, impFx.flyer);
       if (impFx.reactionsMod) itemReactionsMod += impFx.reactionsMod;
+
+      // Расширенные боевые/защитные/псайкерские механики имплантов (Гемункулы, Друкхари, Ядро)
+      if (impFx.regeneration > 0) implantRegen = Math.max(implantRegen, impFx.regeneration);
+      if (impFx.regenTestMod)     implantRegenMod = Math.max(implantRegenMod, impFx.regenTestMod);
+      if (impFx.tbMult > 1)       implantTbMult = Math.max(implantTbMult, impFx.tbMult);
+      if (impFx.protectiveTb)     implantProtectiveTb = true;
+      if (impFx.halfTbAp)         implantHalfTbAp = true;
+      if (impFx.superAP) {
+        for (const zk of ["head", "body", "arms", "legs"]) {
+          implantSuperAP[zk] = Math.max(implantSuperAP[zk], Number(impFx.superAP[zk]) || 0);
+        }
+      }
+      if (impFx.vsType) {
+        for (const [tk, tv] of Object.entries(impFx.vsType)) {
+          if (tk in implantVsType) implantVsType[tk] += Number(tv) || 0;
+        }
+      }
+      if (impFx.vsSub) {
+        for (const [sk, sv] of Object.entries(impFx.vsSub)) {
+          if (sk in implantVsSub) implantVsSub[sk] += Number(sv) || 0;
+        }
+      }
+      if (impFx.immuneFl)           implantImmuneFl = true;
+      if (impFx.halfFlPostSoak)     implantHalfFlPostSoak = true;
+      if (impFx.immuneBleeding)     implantImmuneBleeding = true;
+      if (impFx.immuneBurnPanic)    implantImmuneBurnPanic = true;
+      if (impFx.autoClearStun)      implantAutoClearStun = true;
+      if (impFx.blocksPsy)          implantBlocksPsy = true;
+      if (impFx.isPariah)           implantPariah = true;
+      if (impFx.psyResistBonus > 0) implantPsyResistBonus = Math.max(implantPsyResistBonus, impFx.psyResistBonus);
+      if (impFx.grantsPsychicHood)  implantGrantsPsychicHood = true;
+      if (impFx.haywireReduce > 0)  implantHaywireReduce += impFx.haywireReduce;
+      if (impFx.armorAgReduce > 0)  implantArmorAgReduce = Math.max(implantArmorAgReduce, impFx.armorAgReduce);
+      if (impFx.armorMaxAgBonus > 0) implantArmorMaxAgBonus = Math.max(implantArmorMaxAgBonus, impFx.armorMaxAgBonus);
+      if (impFx.painLimitTb)        implantPainLimitTb = true;
+      if (impFx.rearApBonus > 0)    implantRearApBonus = Math.max(implantRearApBonus, impFx.rearApBonus);
+      if (impFx.rearTbBonus > 0)    implantRearTbBonus = Math.max(implantRearTbBonus, impFx.rearTbBonus);
+      if (impFx.critHeadMod)        implantCritHeadMod += impFx.critHeadMod;
+      if (impFx.critBodyMod)        implantCritBodyMod += impFx.critBodyMod;
+      if (impFx.critLimbsMod)       implantCritLimbsMod += impFx.critLimbsMod;
+      if (impFx.critIxMod)          implantCritIxMod += impFx.critIxMod;
+      if (impFx.critRMod)           implantCritRMod += impFx.critRMod;
+      if (impFx.ignoreHeadCrit)     implantIgnoreHeadCrit = true;
+      if (impFx.ignoreHeadCritMax > 0) implantIgnoreHeadCritMax = Math.max(implantIgnoreHeadCritMax, impFx.ignoreHeadCritMax);
+      if (impFx.hollowBonesCritMod > 0) implantHollowBonesCritMod = Math.max(implantHollowBonesCritMod, impFx.hollowBonesCritMod);
+      if (impFx.hollowBonesCritReduce > 0) implantHollowBonesCritReduce = Math.max(implantHollowBonesCritReduce, impFx.hollowBonesCritReduce);
+      if (impFx.ossifiedUnarmoredUnnatT) implantOssifiedUnarmoredUnnatT = true;
 
       continue;
     }
@@ -329,7 +424,25 @@ export function collectCharacterModifiers(ctx) {
       }
     }
     // AP от armorMod учитывается через getArmorModEffects на надетой броне (без двойного счёта).
-    if (t !== "armorMod") {
+    if (t === "armorMod") {
+      const modNm = String(item.name || "");
+      extraRuneSlots += Number(e.extraRuneSlot) || (/Рунические\s+Каналы|Rune\s+Channels/i.test(modNm) ? 1 : 0);
+      if (e.sleepInArmor || /Психопластиковая\s+Подкладка|Psychoplastic\s+Padding/i.test(modNm)) sleepInArmor = true;
+      if (e.grantsPhase || /Фазово-Шаговая\s+Ткань|Phase-?Step\s+Weave/i.test(modNm)) armorPhaseActive = true;
+      if ((e.chaosMod === "torment" || /Робы\s+Мучения/i.test(modNm)) && !appliedTormentStacks && _hasChaosPatron(actor, "slaanesh")) {
+        const stacks = Math.min(6, Math.max(0, Number(_getFlag(actor, "warhammer-dbc", "tormentStacks")) || 0));
+        if (stacks > 0) {
+          const bon = stacks * 5;
+          for (const st of ["ws", "bs", "s", "ag"]) {
+            traitCharValueBonus[st] = (traitCharValueBonus[st] || 0) + bon;
+          }
+          appliedTormentStacks = true;
+        }
+      }
+      if ((e.chaosMod === "fury" || /Сбруя\s+Ярости/i.test(modNm)) && _hasChaosPatron(actor, "khorne") && system.conditions?.frenzy) {
+        implantRegen = Math.max(implantRegen, 4);
+      }
+    } else {
       const eArmAll  = Number(e.armourAll) || 0;
       const eNatArm  = Number(e.naturalArmour) || 0;
       const eMachArm = Number(e.machine) || 0;
@@ -537,8 +650,18 @@ export function collectCharacterModifiers(ctx) {
     system.cloneField = cf
       ? cloneFieldTier(cf.system?.availability ?? 2, cf.system?.quality)
       : null;
-    const hf = items.find(i => itemHasMech(i, "holo-field") && isItemWorn(i) && i.system?.equipped !== false);
-    system.holoField = hf ? { dodgeBonus: 20, rangedPenalty: -20, name: hf.name } : null;
+    const hf = items.find(i => (
+      itemHasMech(i, "holo-field")
+      || (i.type === "armor" && i.system?.equipped && /Голокостюм|Dathedi|Зв[ёе]здное\s+Одеяние|Starmist\s+Raiment|Униформа\s+Шута\s+Смерти|Death\s+Jester\s+Uniform/i.test(String(i.name || "")))
+    ) && isItemWorn(i) && i.system?.equipped !== false);
+    if (hf) {
+      const qRaw = String(hf.system?.quality || "common").toLowerCase();
+      const isStarmist = /Зв[ёе]здное\s+Одеяние|Starmist\s+Raiment/i.test(String(hf.name || ""));
+      const holoR = isStarmist ? 5 : (qRaw === "poor" ? 1 : qRaw === "good" ? 4 : (qRaw === "best" || qRaw === "artisan") ? 5 : 3);
+      system.holoField = { dodgeBonus: 20, rangedPenalty: -20, rating: holoR, name: hf.name };
+    } else {
+      system.holoField = null;
+    }
   }
 
   // ── Физиология (Астартес) и Проворность ──────────────────────────────────
@@ -597,6 +720,30 @@ export function collectCharacterModifiers(ctx) {
     traitArmorLoc[k] += locBonus;
   }
 
+  // ── Окостенелый Двигатель Best #2: без брони с AP > 3 поднимает Unnatural T с (+2) до (+4) ─
+  if (implantOssifiedUnarmoredUnnatT) {
+    const hasHeavyArmor = buckets.equippedArmor.some(a => {
+      const s = a.system || {};
+      return Math.max(Number(s.head) || 0, Number(s.body) || 0, Number(s.leftArm) || 0, Number(s.rightArm) || 0, Number(s.leftLeg) || 0, Number(s.rightLeg) || 0) > 3;
+    });
+    if (!hasHeavyArmor) {
+      traitCharBonus.t = (traitCharBonus.t || 0) + 2;
+    }
+  }
+
+  // ── Имплантные флаги на системе (Регенерация, Пария, Пси-защита, Авто-эффекты хода) ─
+  system.implantRegen             = implantRegen;
+  system.implantRegenMod          = implantRegenMod;
+  system.implantBlocksPsy         = implantBlocksPsy;
+  system.implantPariah            = implantPariah;
+  system.implantPsyResistBonus    = implantPsyResistBonus;
+  system.implantGrantsPsychicHood = implantGrantsPsychicHood;
+  system.implantImmuneBleeding    = implantImmuneBleeding;
+  system.implantImmuneBurnPanic   = implantImmuneBurnPanic;
+  system.implantAutoClearStun     = implantAutoClearStun;
+  system.implantPainLimitTb       = implantPainLimitTb;
+  if (implantPariah) system.isBlank = true;
+
   // ── Фреймы Механикум (Доминус −20 A пешком, Максимус +5⚡, Лексмеханик −2⚡, Эксплоратор −20 Комп.) ─
   if (frameState.dominusAgPenalty) {
     traitCharValueBonus.ag = (traitCharValueBonus.ag || 0) + frameState.dominusAgPenalty;
@@ -616,6 +763,10 @@ export function collectCharacterModifiers(ctx) {
   system.fearRating     = applyClawFear(traitFearRating);
   system.talentInitMod  = traitInitMod;
   system.traitSpeedMod  = traitSpeedMod;
+
+  system.extraRuneSlots = extraRuneSlots;
+  system.sleepInArmor = sleepInArmor;
+  system.armorPhaseActive = armorPhaseActive;
 
   Object.assign(ctx, {
     frameState,
@@ -638,6 +789,39 @@ export function collectCharacterModifiers(ctx) {
     implantCogRegenBonus,
     implantCompBonus,
     techFocusInstalled,
+    implantRegen,
+    implantRegenMod,
+    implantTbMult,
+    implantProtectiveTb,
+    implantHalfTbAp,
+    implantSuperAP,
+    implantVsType,
+    implantVsSub,
+    implantImmuneFl,
+    implantHalfFlPostSoak,
+    implantImmuneBleeding,
+    implantImmuneBurnPanic,
+    implantAutoClearStun,
+    implantBlocksPsy,
+    implantPariah,
+    implantPsyResistBonus,
+    implantGrantsPsychicHood,
+    implantHaywireReduce,
+    implantArmorAgReduce,
+    implantArmorMaxAgBonus,
+    implantPainLimitTb,
+    implantRearApBonus,
+    implantRearTbBonus,
+    implantCritHeadMod,
+    implantCritBodyMod,
+    implantCritLimbsMod,
+    implantCritIxMod,
+    implantCritRMod,
+    implantIgnoreHeadCrit,
+    implantIgnoreHeadCritMax,
+    implantHollowBonesCritMod,
+    implantHollowBonesCritReduce,
+    implantWraithboneLimbs,
     itemFlyerRating,
     itemFlyerAgMult,
     itemReactionsMod,

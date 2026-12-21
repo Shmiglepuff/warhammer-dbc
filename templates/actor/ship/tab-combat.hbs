@@ -27,6 +27,7 @@
         </header>
         {{#if wc.unassigned}}<div class="shx-warn sm">Орудий без позиции: <b>{{wc.unassigned}}</b> — выберите позицию в строке орудия.</div>{{/if}}
         {{#if wc.over}}<div class="shx-warn sm">Превышена оснащённость по некоторым позициям — корпус не вмещает столько орудий.</div>{{/if}}
+        {{#each wc.locationWarnings as |lw|}}<div class="shx-warn sm">Нарушено требование позиции: <b>{{lw.name}}</b> стоит в «{{lw.arcLabel}}» (допустимо: {{#each lw.allowedLabels as |al|}}{{al}}{{#unless @last}}, {{/unless}}{{/each}}).</div>{{/each}}
 
         {{#each shx.weaponGroups as |g|}}
         <div class="shx-arcsec {{#if g.over}}over{{/if}} {{#if g.loose}}loose{{/if}}" data-arc="{{g.key}}">
@@ -40,7 +41,7 @@
             <div class="shx-gun-ic"><img class="shx-gun-art" src="{{w.img}}" alt="" loading="lazy" decoding="async"/></div>
             <div class="shx-gun-main">
               <a class="ship-comp-open shx-gun-name" data-tooltip="Открыть лист орудия">{{w.name}}</a>
-              <div class="shx-gun-sub"><span class="shx-tag">{{w.wType}}</span>{{#if w.qualityLabel}}<span class="shx-tag">{{w.qualityLabel}}</span>{{/if}}{{#if w.props}}<span class="shx-gun-props" data-tooltip="{{w.props}}">{{w.props}}</span>{{/if}}</div>
+              <div class="shx-gun-sub"><span class="shx-tag">{{w.wType}}</span>{{#if w.qualityLabel}}<span class="shx-tag">{{w.qualityLabel}}</span>{{/if}}{{#if w.slowReloadLeft}}<button type="button" class="shx-tag ship-clear-reload" data-item-id="{{w.id}}" data-tooltip="Медленная перезарядка — кликните, чтобы сбросить вручную">⏳ Перезарядка</button>{{/if}}{{#if w.props}}<span class="shx-gun-props" data-tooltip="{{w.props}}">{{w.props}}</span>{{/if}}</div>
             </div>
             <div class="shx-gun-stats">
               <span data-tooltip="Сила — макс. попаданий"><small>S</small><b>{{w.strength}}</b></span>

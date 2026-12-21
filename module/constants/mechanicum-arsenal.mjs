@@ -76,7 +76,7 @@ function rangedW(name, o) {
       availability: o.r ?? 0,
       weight: o.weight ?? 0,
       weaponProps: o.props || [],
-      rangeBands: [],
+      rangeBands: o.rangeBands || [],
       special: o.special || "",
       description: o.description || o.special || ""
     }
@@ -108,7 +108,8 @@ function meleeW(name, o) {
       availability: o.r ?? 0,
       weight: o.weight ?? 0,
       weaponProps: o.props || [],
-      rangeBands: [],
+      rangeBands: o.rangeBands || [],
+      ...(o.gripProps2h ? { gripProps2h: o.gripProps2h } : {}),
       ...(o.shieldAP != null ? {
         shieldAP: o.shieldAP,
         shieldZones: o.shieldZones || "",
@@ -259,6 +260,10 @@ export const MECHANICUM_WEAPONS = [
     damage: "1d10+4", dmgType: "energy", pen: 3, clip: 2, reload: "2",
     weight: 4, r: 4,
     props: [prop("cognis")],
+    rangeBands: [
+      { label: "3–7 м", dice: 1, pen: 3 },
+      { label: "до 3 м", dice: 2, pen: 6 }
+    ],
     special: "Exotic · Пистолет · Молекулярный распад: на дистанции 3–7 м получает +1d10 Dmg и +3 Pen; на дистанции ≤ 3 м получает +2d10 Dmg и +6 Pen.",
     description: "Оружие последнего довода Архимагосов и Доминусов, разрушающее молекулярные связи цели в упор."
   }),
@@ -318,6 +323,7 @@ export const MECHANICUM_WEAPONS = [
     wtype: "power", grips: "1р [2р]", profileLabel: "Булава", reach: 3,
     damage: "1d10+6", dmgType: "energy", pen: 7, balance: -1, weight: 1, r: 3,
     props: [prop("imprecise"), prop("powerField")],
+    gripProps2h: [{ key: "concussive", rating: 0 }],
     special: "Power · 1р [2р] · Булава · В двуручном хвате (2р) получает Concussive (0). Требует активный имплант «Корона Маршала»: позволяет перебрасывать все тесты Командования скитариями и даёт доп. Полудействие на Командование скитариями через Ноосферу.",
     description: "Также известен как Посох Аукторит — регалия Маршалов Скитариев по обе стороны Схизмы, усиливающая ноосферные командные импульсы."
   }),
@@ -862,7 +868,7 @@ function vehWep(name, o) {
       availability: o.r ?? 2,
       weight: o.weight ?? 0,
       weaponProps: o.props || [],
-      rangeBands: [],
+      rangeBands: o.rangeBands || [],
       special: o.special || "",
       description: o.description || o.special || "",
       vehicleMount: {

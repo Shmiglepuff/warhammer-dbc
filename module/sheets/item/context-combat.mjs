@@ -56,10 +56,11 @@ export function applyCombatContext(item, context) {
   if (item.type === "armor") {
     const suit = fieldSuitFor(item);
     if (suit) {
-      context.fieldSuit  = suit.label;
-      context.fieldModes = availableFieldModes(item);
+      context.fieldSuit      = suit.label;
+      context.fieldSuitLabel = suit.uiLabel || "Поле брони";
+      context.fieldModes     = availableFieldModes(item);
     }
-    context.builtInArmorShield = builtInArmorShieldFor(item);
+    context.builtInArmorShield = builtInArmorShieldFor(item, item.parent || null);
 
     const activeProps = sys.properties || [];
     // Как у оружия: активные свойства — чипами, остальные — в выпадающем «добавить».

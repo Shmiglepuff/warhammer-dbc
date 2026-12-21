@@ -76,14 +76,15 @@ function isNullFieldItemActive(actor, item) {
   return Boolean(sys.equipped || sys.worn || sys.installed || sys.active);
 }
 
-/** Проверить наличие активного Нуль-поля (Null Field) на акторе. */
+/** Проверить наличие активного Нуль-поля (Null Field / Нуль-Паразит) на акторе. */
 function actorHasNullField(actor) {
   if (!actor) return false;
+  if (actor.system?.implantPariah) return true;
   if (actor.system?.conditions?.nullField) return true;
   if (getFlag(actor, NS, "nullField") || getAutoFlag(actor, "nullField")) return true;
   const matches = findItemsBySlugOrPattern(actor, {
     slug: "null-field",
-    pattern: /\bNull Field\b|Нуль-поле/i
+    pattern: /\bNull Field\b|Нуль-поле|\bNull Parasite\b|Нуль-Паразит/i
   });
   return matches.some(it => isNullFieldItemActive(actor, it));
 }
@@ -116,15 +117,25 @@ function isPsychicHoodItemActive(actor, item) {
   return false;
 }
 
-/** Проверить наличие надетого/активного Психического Капюшона (Psychic Hood) на акторе. */
+/** Проверить наличие надетого/активного Психического Капюшона (или Best.Q Ментальной Цитадели). */
 function actorHasPsychicHood(actor, override = null) {
   if (override !== null && override !== undefined) return Boolean(override);
+  if (actor?.system?.implantGrantsPsychicHood) return true;
   const matches = findItemsBySlugOrPattern(actor, {
     slug: "psychic-hood",
     pattern: /\bPsychic Hood\b|Психическ(?:ий|ого)\s+Капюшон|Пси-Капюшон/i,
     types: ["gear", "armor", "armorMod", "implant", "cybernetic", "tool", "ability"]
   });
-  return matches.some(it => isPsychicHoodItemActive(actor, it));
+  if (matches.some(it => isPsychicHoodItemActive(actor, it))) return true;
+  // Фолбэк без предварительного prepareDerivedData: Best.Q установленная Ментальная Цитадель
+  const citadels = findItemsBySlugOrPattern(actor, {
+    pattern: /\bMental Citadel\b|Ментальн[а-яё]*\s+Цитадел/i,
+    types: ["implant", "cybernetic"]
+  });
+  return citadels.some(it => {
+    const q = String(it.system?.quality || "common").toLowerCase();
+    return (q === "best" || q === "artisan") && isPsychicHoodItemActive(actor, it);
+  });
 }
 
 /**
@@ -200,6 +211,29 @@ export function buildEnhancedPsyOpposedData(actor, {
         hasBastion = true;
         totalMod += val;
         mods.push({ key: "bastion", label: `Bastion of Iron Will (+${currentPR}×5)`, value: val });
+      }
+
+      // Имплантная защита от психосил и варпа (Ментальная Цитадель +30 W, Ментальный Щит +20/+10/+30 W).
+      let impPsyBon = Number(sys.implantPsyResistBonus) || 0;
+      if (!impPsyBon) {
+        const psyImpls = findItemsBySlugOrPattern(actor, {
+          pattern: /\bMental Citadel\b|Ментальн[а-яё]*\s+Цитадел|\bMind Shield\b|Ментальн[а-яё]*\s+Щит/i,
+          types: ["implant", "cybernetic"]
+        });
+        for (const pi of psyImpls) {
+          if (!isImplantInstalled(pi)) continue;
+          const pnm = String(pi.name || "");
+          if (/Mental Citadel|Ментальн[а-яё]*\s+Цитадел/i.test(pnm)) {
+            impPsyBon = Math.max(impPsyBon, 30);
+          } else {
+            const pq = String(pi.system?.quality || "common").toLowerCase();
+            impPsyBon = Math.max(impPsyBon, pq === "poor" ? 10 : 20);
+          }
+        }
+      }
+      if (impPsyBon > 0) {
+        totalMod += impPsyBon;
+        mods.push({ key: "implantPsyResist", label: impPsyBon >= 30 ? "Ментальная Цитадель / Щит (имплант)" : "Ментальный Щит (имплант)", value: impPsyBon });
       }
 
       if (hasDenyTheWitch) {

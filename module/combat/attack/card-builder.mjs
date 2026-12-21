@@ -95,6 +95,14 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
           data-weapon-name="${esc(item.name)} (Выгорание)"
           data-attacker="${esc(actor.name)}" data-attacker-token="${esc(attackerTokenUuid)}">Выгорание ${d.deflagrateNote} → окружающим</button>
       </div>` : "";
+    const arcLine = d.arcNote ? `
+      <div class="roll-wprop-note">⚡ Дуга (${wp.arcRating}+, сработок: ${d.arcTriggers}): ближайшая цель в 5 м получает
+        <b>${d.arcNote}</b> E(El), Pen 0 (${esc(d.arcFormulaUsed)}).
+        <button class="wh-apply-dmg-btn wh-deflagrate-btn" type="button" data-damage="${d.arcNote}" data-penetration="0"
+          data-damage-type="energy" data-subtype="El" data-hit-location="Торс"
+          data-weapon-name="${esc(item.name)} (Дуга)"
+          data-attacker="${esc(actor.name)}" data-attacker-token="${esc(attackerTokenUuid)}">Дуга ${d.arcNote} → ближайшему</button>
+      </div>` : "";
     const msStr = d.msPenalty
       ? `<span class="roll-hit-pen">−${d.msPenalty} мульти-удар</span>` : "";
     return `<div class="roll-hit-line">
@@ -102,7 +110,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       <span class="roll-hit-dmg">${d.total}</span>
       <span class="roll-hit-loc">${loc}</span>
       ${bonusStr || talentBonusStr || dosSwapStr || msStr ? `<span class="roll-hit-extra">${bonusStr}${talentBonusStr}${dosSwapStr}${msStr}</span>` : ""}
-    </div>${extStr}${deflLine}`;
+    </div>${extStr}${deflLine}${arcLine}`;
   }).join("");
 
   let suppressionHtml = "";
@@ -177,10 +185,11 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   // Избегание не встречное (стр. 33): Успех отменяет по одному попаданию за Успех;
   // от Cheap Shot каждое попадание стоит 2 Успеха (стр. 166).
   const evadeHits   = Math.max(1, hitsCount || 1);
-  const evadeCost   = wp.cheapShot ? 2 : 1;
+  const evadeCost   = Math.max(wp.cheapShot ? 2 : 1, Number(profile.condEvadeCost) || 1);
   const cannotDodge = targetDodgeMod <= -900;
-  // Стрелковые атаки и Гибкое оружие нельзя парировать (стр. 33, 167).
-  const cannotParry = !isMelee || wp.flexible || targetParryMod <= -900;
+  // Стрелковые атаки нельзя парировать; Гибкое оружие (Flexible) парируется только Силовым Мечом Арлекинов (проверяется в _performParry).
+  const cannotParry = !isMelee || targetParryMod <= -900;
+  const flexibleParryOnly = isMelee && wp.flexible && !cannotParry;
   const atkSizeVal  = Number(actor.system?.sizeTotal ?? actor.system?.size) || 0;
   const isUnarmedAttack = Boolean(
     opts.unarmedAttack
@@ -188,6 +197,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
     || sys.weaponClass === "unarmed"
     || sys.weaponType === "unarmed"
   );
+  const unarmedWarriorFlag = Boolean(tfx?.unarmedWarrior);
 
   const defenseButtons = hit ? `
     <div class="roll-defense-section">
@@ -203,11 +213,12 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         }
         ${cannotParry
           ? `<button class="wh-parry-btn wh-dodge-disabled" disabled>
-               Парирование (невозможно${!isMelee ? " — выстрел" : wp.flexible ? " — Гибкое" : ""})
+               Парирование (невозможно${!isMelee ? " — выстрел" : ""})
              </button>`
           : `<button class="wh-parry-btn" type="button" data-extra-mod="${targetParryMod}" data-hits="${evadeHits}" data-cost="${evadeCost}"
-               data-attacker-size="${atkSizeVal}" data-power-field="${wp.powerField ? 1 : 0}" data-unarmed-attack="${isUnarmedAttack ? 1 : 0}">
-               Парирование${targetParryMod !== 0 ? ` (${targetParryMod >= 0 ? "+" : ""}${targetParryMod})` : ""}
+               data-attacker-size="${atkSizeVal}" data-power-field="${wp.powerField ? 1 : 0}" data-power-field-chance="${profile.powerFieldChance || 75}" data-unarmed-attack="${isUnarmedAttack ? 1 : 0}"
+               data-unarmed-warrior="${unarmedWarriorFlag ? 1 : 0}" data-flexible="${flexibleParryOnly ? 1 : 0}">
+               Парирование${flexibleParryOnly ? " (Гибкое)" : ""}${targetParryMod !== 0 ? ` (${targetParryMod >= 0 ? "+" : ""}${targetParryMod})` : ""}
              </button>`
         }
         ${targetIsVehicle
@@ -323,6 +334,18 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-tainted="${wp.taintedCorB ? 1 : 0}"
       data-is-daemon="${(actor.type === "daemon" || actor.type === "demonPrince") ? 1 : 0}"
       data-template="${(wp.spray || wProps.some(p => p.key === "blast")) ? 1 : 0}"
+      data-half-target-tb="${tfx?.halfTargetTb ? 1 : 0}"
+      data-triple-net="${tfx?.tripleNetDamage ? 1 : 0}"
+      data-soak-with-wp="${tfx?.soakWithWp ? 1 : 0}"
+      data-ignore-organic-tb="${tfx?.ignoreOrganicTb ? 1 : 0}"
+      data-ignore-armor="${tfx?.ignoreArmor ? 1 : 0}"
+      data-bypass-melta-pen="${Number(tfx?.bypassMeltaPen) || 0}"
+      data-unarmed-attack="${isUnarmedAttack ? 1 : 0}"
+      data-is-melee="${isMelee ? 1 : 0}"
+      data-night-mask-applied="${d.nightMaskApplied ? 1 : 0}"
+      data-pain-on-hit="${profile.painOnHit || 0}"
+      data-pain-living="${profile.painOnLiving || 0}"
+      data-pain-bonus="${profile.painBonus || 0}"
       data-subtype="${esc(dmgSubtype)}">
       ${techOpts.stunOnly ? `Оглушение ${i + 1}: <b>${d.total}</b> → ${loc}` : `Применить урон ${i + 1}: <b>${d.total}</b> → ${loc}`}
     </button>`;
@@ -371,13 +394,50 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const wPropsBlock      = buildPropertyChatBlock(wProps);
   const targetEffectBtns = buildTargetEffectButtons(wProps, { hit, netDamageKnown: false });
 
-  // Выжигание Души: для Психосилового оружия в руках псайкера при попадании
-  const soulBurnBtn = (hit && wp.forcePR && isPsyker) ? `
+  // Выжигание Души: для Психосилового и Колдовского Лезвия (Witch's Edge) в руках псайкера при попадании.
+  const soulBurnBtn = (hit && (wp.forcePR || wp.witchsEdge) && isPsyker) ? `
     <div class="roll-wprop-effects">
       <button class="wh-soulburn-btn" type="button" data-attacker-id="${esc(actor.id)}" data-attacker-uuid="${esc(actor.uuid || "")}">
         Выжигание Души (выберите токен цели)
       </button>
     </div>` : "";
+
+  // Пост-бросковые спец-уведомления (Клэйв 5+ СУ в сочленение, Солнечный Пистолет, Выстрел Насквозь, Резонирующее, Карабин, Квад).
+  const specialPostNotes = [];
+  if (hit && deg >= 5 && aimTarget?.value === "joint" && /^(?:Клэйв|Клейв|Klaive)\b/i.test(String(item.name || "")) && !/Полуклэйв|Полуклейв|Demiklaive/i.test(String(item.name || ""))) {
+    specialPostNotes.push(`⚔️ Клэйв (${deg} СУ в сочленение): можно совершить бесплатную дополнительную атаку поверх лимита в то же сочленение БЕЗ штрафа за сочленение!`);
+  }
+  if (hit && /Солнечный Пистолет/i.test(String(item.name || ""))) {
+    const evenDeg = Math.min(10, Math.floor(deg / 2));
+    if (evenDeg > 0) specialPostNotes.push(`☀️ Солнечный Пистолет (${deg} СУ): активен Proven (${evenDeg}) и +${evenDeg} Dmg/Pen за чётные успехи.`);
+  }
+  if (hit && wp.throughShot) {
+    specialPostNotes.push(`➡️ Выстрел Насквозь: пробивает цель и летит дальше по прямой, если AP цели < ${pen * 2} (Pen×2).`);
+  }
+  if (hit && wp.resonant) {
+    specialPostNotes.push(profile.resonanceDouble
+      ? `🔊 Резонирующее + Камера Гармонического Резонанса: накладывает +2 Резонанса за попадание (макс. Размер+2).`
+      : `🔊 Резонирующее: накладывает +1 Резонанс (макс. Размер+2); каждое очко Резонанса умножает кубы урона Резонирующего оружия.`);
+  }
+  if (hit && (Number(profile.shockingPenPerMono) || 0) < 0 && wp.monofilamentRating > 0) {
+    const shPen = Number(profile.shockingPenPerMono) * wp.monofilamentRating;
+    specialPostNotes.push(`⚡ Болевой Резонатор: штраф на тест Shocking цели ${shPen} (−5 за уровень Monofilament ${wp.monofilamentRating}).`);
+  }
+  if (hit && profile.avgDamage) {
+    specialPostNotes.push(`⚖️ Перераспределитель Кинетики: использованы средние значения кубов урона.`);
+  }
+  if ((Number(profile.powerFieldChance) || 0) >= 100) {
+    specialPostNotes.push(`⚡ Штормовое Поле: 100% уничтожение не-силового оружия при парировании; при Крит. Провале — удар оружием в свою руку без S.b.`);
+  }
+  if (!isMelee && wp.carbine) {
+    specialPostNotes.push(`🔫 Карабин: уклонения в тесном бою/рукопашной дают цели +10 вместо +20.`);
+  }
+  if (!isMelee && wp.quad) {
+    specialPostNotes.push(`💥 Квад: 2 раздельных атаки, ×4 расход боеприпасов (при заклинивании снижается до Спаренного).`);
+  }
+  for (const cn of (tfx?.cardNotes || [])) {
+    if (cn && !specialPostNotes.includes(cn)) specialPostNotes.push(cn);
+  }
 
   // Перезарядка: пометить, что оружие требует подзарядки (Recharge или Максимальный режим)
   let rechargeNote = "";
@@ -433,7 +493,8 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         ${offNote ? `<div class="roll-wprop-note">${esc(offNote)}</div>` : ""}
         ${feralOldWaysNote ? `<div class="roll-wprop-note">${esc(feralOldWaysNote)}</div>` : ""}
         ${deathWorldNote ? `<div class="roll-wprop-note">${esc(deathWorldNote)}</div>` : ""}
-        ${tfx.notes.length ? `<div class="roll-wprop-note">Таланты: ${tfx.notes.map(esc).join(" · ")}</div>` : ""}
+        ${tfx.notes.length ? `<div class="roll-wprop-note">Таланты и оружие: ${tfx.notes.map(esc).join(" · ")}</div>` : ""}
+        ${specialPostNotes.map(n => `<div class="roll-wprop-note">${esc(n)}</div>`).join("")}
         ${corNotes}
         ${band ? `<div class="roll-wprop-note">Дистанция: ${esc(band.label)}${band.dice ? ` (+${band.dice}d10 урона)` : ""}${band.dmg ? ` (+${band.dmg} урона)` : ""}${band.pen ? ` (+${band.pen} Проб.)` : ""}</div>` : ""}
         ${wp.devastatingRating ? `<div class="roll-wprop-note">Опустошительное (${wp.devastatingRating}): по Орде +${wp.devastatingRating} урона в Магнитуду</div>` : ""}

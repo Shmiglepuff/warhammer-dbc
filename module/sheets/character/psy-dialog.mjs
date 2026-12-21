@@ -40,6 +40,10 @@ export function showManifestDialog(sheet, item) {
   const isAeldariRace = AELDARI_RACES.includes(sheet.actor.system.race);
   const nature = isEldar ? "ancientMastery" : (psy.class || "bound");
 
+  if (sheet.actor.system?.implantBlocksPsy || sheet.actor.system?.implantPariah) {
+    ui.notifications.error("Манифестация невозможна: установленный имплант (Ментальная Цитадель / Нуль-Паразит) полностью блокирует психосилы.");
+    return;
+  }
   if (isImperialLoyalist(sheet.actor) && !isAeldariRace && sys.discipline === "highSorcery") {
     ui.notifications.error("Запретная дисциплина: Высшее Колдовство полностью недоступно лоялистам (Книга Трона Revised, стр. 132).");
     return;

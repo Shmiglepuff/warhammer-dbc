@@ -17,6 +17,13 @@ function _normCondMod(c) {
     dmg: c.dmg || 0,
     pen: c.pen || 0,
     dmgDice: c.dmgDice || 0,
+    ...(c.painCost ? { painCost: Number(c.painCost) || 0 } : {}),
+    ...(c.critBonus ? { critBonus: Number(c.critBonus) || 0 } : {}),
+    ...(c.targetEvadeMod ? { targetEvadeMod: Number(c.targetEvadeMod) || 0 } : {}),
+    ...(c.evadeCost ? { evadeCost: Number(c.evadeCost) || 0 } : {}),
+    ...(c.penMult ? { penMult: Number(c.penMult) || 0 } : {}),
+    ...(c.extraSwiftHit ? { extraSwiftHit: Number(c.extraSwiftHit) || 0 } : {}),
+    ...(c.reliabilityMod ? { reliabilityMod: Number(c.reliabilityMod) || 0 } : {}),
     wp: (c.wp || []).map(p => (typeof p === "string"
       ? p
       : { key: p.key, rating: p.rating ?? 0, rating2: p.rating2 ?? 0 })),
@@ -89,16 +96,16 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Шоковый приклад: свойство Hefty (E(El)); удары прикладом получают Shocking." }),
 
   // ── Прицелы ──
-  WM("Оптический Прицел", { folder: F_SIGHT, group: "sights", r: -1, effects: { condMods: [{ label: "Прицеливание: игнор штрафов Дальней/Экстремальной" }] }, desc: "(Прицеливание) Нет штрафов на попадание с дальней и экстремальной дистанции." }),
+  WM("Оптический Прицел", { folder: F_SIGHT, group: "sights", r: -1, effects: { ignoreLongRangeAim: true, condMods: [{ label: "Прицеливание: игнор штрафов Дальней/Экстремальной" }] }, desc: "(Прицеливание) Нет штрафов на попадание с дальней и экстремальной дистанции." }),
   WM("Лазерный Прицел", { folder: F_SIGHT, group: "sights", r: 0, effects: { singleShotMod: 10 }, desc: "+10 на одиночные выстрелы. Точку лазера видно (Awareness−10), выдаёт стрелка." }),
   WM("Коллиматорный Прицел", { folder: F_SIGHT, group: "sights", r: 0, effects: { aimMod: 5 }, desc: "(Прицеливание) +5 на попадание." }),
   WM("Широкоугловой Прицел", { folder: F_SIGHT, group: "sights", r: 1, desc: "Сектор обстрела в Карауле до 180°." }),
-  WM("Термальный Прицел", { folder: F_SIGHT, group: "sights", r: 1, effects: { condMods: [{ label: "Прицеливание: игнор штрафов темноты/освещения" }] }, desc: "(Прицеливание) Игнор штрафов за плохое освещение; тепловое зрение." }),
+  WM("Термальный Прицел", { folder: F_SIGHT, group: "sights", r: 1, effects: { ignoreDarknessAim: true, condMods: [{ label: "Прицеливание: игнор штрафов темноты/освещения" }] }, desc: "(Прицеливание) Игнор штрафов за плохое освещение; тепловое зрение." }),
   WM("Целеуказатель", { folder: F_SIGHT, group: "sights", r: 1, effects: { semiMod: 5, fullMod: 10 }, desc: "+5 на короткие очереди, +10 на длинные. Требует ретинальный дисплей/бионический глаз/MIU." }),
-  WM("Джинн-Прицел", { folder: F_SIGHT, group: "sights", r: 2, effects: { condMods: [{ label: "Прицеливание: игнор Дальней/Экстр. и дыма/тумана" }] }, desc: "(Прицеливание) Нет штрафов на дальней/экстремальной; подсвечивает силуэты в дыму/тумане (кроме Завесовой Бомбы)." }),
-  WM("Предсказатель Движения", { folder: F_SIGHT, group: "sights", r: 2, effects: { condMods: [{ label: "Прицеливание: игнор штрафов за скорость и высоту цели" }] }, desc: "(Прицеливание) Игнор штрафов за скорость и высоту цели." }),
+  WM("Джинн-Прицел", { folder: F_SIGHT, group: "sights", r: 2, effects: { ignoreLongRangeAim: true, ignoreSmokeAim: true, condMods: [{ label: "Прицеливание: игнор Дальней/Экстр. и дыма/тумана" }] }, desc: "(Прицеливание) Нет штрафов на дальней/экстремальной; подсвечивает силуэты в дыму/тумане (кроме Завесовой Бомбы)." }),
+  WM("Предсказатель Движения", { folder: F_SIGHT, group: "sights", r: 2, effects: { ignoreSpeedAim: true, condMods: [{ label: "Прицеливание: игнор штрафов за скорость и высоту цели" }] }, desc: "(Прицеливание) Игнор штрафов за скорость и высоту цели." }),
   WM("Прицел Окулюс", { folder: F_SIGHT, group: "sights", r: 2, effects: { calledShotMod: 10, condMods: [{ label: "Избирательный по цели в укрытии (ещё +10)", atk: 10 }] }, desc: "Штрафы на Избирательные выстрелы −10 (−20, если цель в укрытии)." }),
-  WM("Омни-Прицел", { folder: F_SIGHT, group: "sights", r: 4, effects: { removeProps: ["inaccurate"], singleShotMod: 10, aimMod: 5, semiMod: 5, fullMod: 10, calledShotMod: 10, condMods: [{ label: "Избирательный в укрытии (+10) / игнор дальн., света, дыма, скорости", atk: 10 }] }, desc: "Комбинирует все прицелы. Теряет Inaccurate (в т.ч. от наручной/наплечной установки). Требует ретинальный дисплей/бионический глаз; позволяет стрелять из укрытия не высовываясь." }),
+  WM("Омни-Прицел", { folder: F_SIGHT, group: "sights", r: 4, effects: { removeProps: ["inaccurate"], singleShotMod: 10, aimMod: 5, semiMod: 5, fullMod: 10, calledShotMod: 10, ignoreLongRangeAim: true, ignoreDarknessAim: true, ignoreSmokeAim: true, ignoreSpeedAim: true, condMods: [{ label: "Избирательный в укрытии (+10) / игнор дальн., света, дыма, скорости", atk: 10 }] }, desc: "Комбинирует все прицелы. Теряет Inaccurate (в т.ч. от наручной/наплечной установки). Требует ретинальный дисплей/бионический глаз; позволяет стрелять из укрытия не высовываясь." }),
 
   // ── Гибкость ──
   WM("Маг Зажимы", { folder: F_FLEX, group: "flexibility", r: -1, effects: { weightPct: 10 }, req: "Любое",
@@ -143,7 +150,7 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Адамантиевые кожухи: свойство Reinforced." }),
   WM("Огонь с Плеча", { folder: F_OTHER, group: "other", r: 1, req: "Тяжёлое оружие",
     desc: "Можно Закрепить «с плеча», но нельзя на укрытие/бипод/трипод/лафет." }),
-  WM("Порты Авточувств", { folder: F_OTHER, group: "other", r: 2, req: "Любое",
+  WM("Порты Авточувств", { folder: F_OTHER, group: "other", r: 2, effects: { sightsWithoutAim: true }, req: "Любое",
     desc: "Подключение к наручу силовой брони (полное действие): фид прицелов на ретинальный дисплей авточувств — бонусы прицелов без Прицеливания и стрельба из укрытия не высовываясь." }),
   WM("Когнис Пробуждение", { folder: F_OTHER, group: "other", r: 2, effects: { addProps: [{ key: "cognis" }] }, req: "Любое",
     desc: "Сенсоры, контрольные цепи, разъёмы Электро-Графтов: свойство Cognis; оградить от непосвящённых." }),
@@ -183,7 +190,7 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Дистанция в Упор до 5 м, но −1 Надёжность. Снять/надеть за полное действие." }),
   WM("Болтерный Патронник", { folder: F_SHOT, group: "shotgun", r: 0, effects: { condMods: [{ label: "Заряжены болты (+2 Dmg, +4 Pen, Tearing, −Scatter)", dmg: 2, pen: 4, wp: ["tearing"], rm: ["scatter"] }] }, req: "Дробовик",
     desc: "Можно заряжать болты (за действие/полудействие с Rapid Reload/своб. с Chamber In): +2 Dmg, +4 Pen, Tearing, но теряет Scatter." }),
-  WM("Векторная Отдача", { folder: F_SHOT, group: "shotgun", r: 2, effects: { condMods: [{ label: "Короткая/в Упор: Уклонение цели стоит 2 СУ за попадание", note: "2 СУ на уклонение" }] }, req: "Дробовик",
+  WM("Векторная Отдача", { folder: F_SHOT, group: "shotgun", r: 2, effects: { condMods: [{ label: "Короткая/в Упор: Уклонение цели стоит 2 СУ за попадание", evadeCost: 2, note: "2 СУ на уклонение" }] }, req: "Дробовик",
     desc: "На Короткой/в Упор цель тратит по 2 СУ (вместо 1) на Уклонение от этого оружия (или по 3 вместо 2 с остаточных)." }),
   WM("Вольтаический Зарядник", { folder: F_SHOT, group: "shotgun", r: 2, effects: { addProps: [{ key: "shocking" }], condMods: [{ label: "Против Machine/техники (+1d10 Dmg)", dmgDice: 1 }] }, req: "Дробовик",
     desc: "Свойство Shocking и +1d10 Dmg против Machine/техники. Не работает с боеприпасами, убирающими Scatter." }),
@@ -229,7 +236,7 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "−20 на все Избегания против этого оружия, но сразу после выстрела стрелок — попадание Blinding (2) (авточувства/фотовизоры снижают до Blinding (−1))." }),
   WM("Модуль Возгорания", { folder: F_MELTA, group: "melta", r: 2, effects: { condMods: [{ label: "Режим Возгорания (−50% Rng, Flame, Maximal, Overheats)", wp: ["flame", "maximal", "overheats"] }] }, req: "Melta оружие",
     desc: "Режим: −50% Rng, свойства Flame, Maximal, Overheats." }),
-  WM("Модуль Распыления", { folder: F_MELTA, group: "melta", r: 2, effects: { condMods: [{ label: "Режим Распыления (Rng 10 м, −1d10, ½ Pen, Spray)", dmgDice: -1, wp: ["spray"] }] }, req: "Melta оружие, не тяжёлое",
+  WM("Модуль Распыления", { folder: F_MELTA, group: "melta", r: 2, effects: { condMods: [{ label: "Режим Распыления (Rng 10 м, −1d10, ½ Pen, Spray)", dmgDice: -1, penMult: 0.5, wp: ["spray"] }] }, req: "Melta оружие, не тяжёлое",
     desc: "Режим: Rng 10 м, −1 кубик урона, ½ Pen, свойство Spray." }),
 
   // ── Огнемёты ──
@@ -306,7 +313,7 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Интегрированное стрелковое оружие (любая винтовка/пистолет): теряет Accurate, получает Inaccurate, Rld ×2 (макс 10). Винтовка без Combi снижает Баланс на 1. Считается штыком для Bayonet Charge. Легион-оружие принимает не-Легион без штрафа, но не наоборот. Стрелковое добывается отдельно." }),
 
   // ── Цепное оружие ──
-  WM("Открытый Механизм", { folder: M_CHAIN, parent: PAR_M, cat: "melee", group: "chain", r: 0, req: "Цепное оружие", effects: { critFailMod: -5 },
+  WM("Открытый Механизм", { folder: M_CHAIN, parent: PAR_M, cat: "melee", group: "chain", r: 0, req: "Цепное оружие", effects: { critFailMod: -5, extraSwiftHit: 1 },
     desc: "Кожухи сняты со всей цепи: +1 попадание на успешных Быстрых и Молниеносных атаках, но Предел Критических Провалов −5 (обычно 91+). Power Field уничтожает оружие без броска, если у него нет Reinforced." }),
   WM("Коготь Корвус", { folder: M_CHAIN, parent: PAR_M, cat: "melee", group: "chain", r: 1, req: "Цепной меч, нож, глефа или копьё", effects: { condMods: [{ label: "Выпад (−10 WS, −Tearing)", atk: -10, rm: ["tearing"] }] },
     desc: "Заострённый крюк-коготь на острие: профили меча/ножа/глефы/копья могут использоваться для Захвата и Повалить, но −10 на Выпад этими профилями и теряют Tearing для этого приёма." }),
@@ -330,7 +337,7 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Упрощённая версия Эфиропроводящих Клинков: если на цели ≥3 психосил — +1 кубик урона по ней, при ≥7 — ещё +1. Тёмно-красное сияние с чёрным ободком, засекается Пси-чутьём псайкеров." }),
   WM("Фантазм Поле", { folder: M_POWER, parent: PAR_M, cat: "melee", group: "power", r: 3, req: "Силовое оружие",
     desc: "Мерцание внушает уверенность и боевое рвение: все люди (не Астартес/Ксеносы) в поле зрения и в ½P м от включённого поля (включая врагов) получают +5 на тесты Морали и +1 Успех к эффектам Команд (до ограничений Риска). Сине-фиолетовое сияние." }),
-  WM("Штормовое Поле", { folder: M_POWER, parent: PAR_M, cat: "melee", group: "power", r: 3, req: "Силовое оружие", effects: { damageMod: 2, penMod: 2 },
+  WM("Штормовое Поле", { folder: M_POWER, parent: PAR_M, cat: "melee", group: "power", r: 3, req: "Силовое оружие", effects: { damageMod: 2, penMod: 2, powerFieldChance: 100 },
     desc: "Мощный нимб энергии: +2 Dmg, +2 Pen и шанс Power Field до 100% (с 75%), но при Критическом Провале на попадание — попадание в держащую руку (случайную из двух) без бонуса S.b к урону. Ярко светится, гремит при попадании/Парировании." }),
   WM("Морозное Поле", { folder: M_POWER, parent: PAR_M, cat: "melee", group: "power", r: 4, req: "Силовое оружие с лезвиями", effects: { damageTypeOverride: "rending", addProps: [{ key: "corrosive", rating: 3 }, { key: "reinforced" }], condMods: [{ label: "Выключенное поле (алмазное лезвие +2 Dmg, +2 Pen)", dmg: 2, pen: 2 }] },
     desc: "Резонанс с алмазным лезвием (входит в мод) охлаждает клинок до почти абсолютного нуля: наносит R вместо E своими лезвиями и получает Corrosive (3) (обычные контрмеры против кислоты не помогают). Выключенное — алмаз даёт +2 Dmg, +2 Pen и Reinforced (как Материал). Истекает туманом." }),
@@ -356,7 +363,7 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Когда Выжигание Души уничтожает душу цели, можно пленить осколок (до 3). Держа оружие, псайкер может потратить осколок, манифестируя психосилу с Путём Силы «Жертва», считая осколок Жертвой на её W.b+1 Успехов." }),
   WM("Матрица Расковыватель", { folder: M_PSY, parent: PAR_M, cat: "melee", group: "psychic", r: 3, req: "Психосиловое оружие",
     desc: "При Парировании другого психосилового/Демонического оружия или Оружия Наследия псайкер тестом Пси-чутья узнаёт его Качество и сверхъестественные свойства; на 5+ Успехов — тест W+0 vs W+0 (демона/владельца), при успехе −3×Успехи на все тесты с тем оружием на 1 Раунд." }),
-  WM("Матрица Галатея", { folder: M_PSY, parent: PAR_M, cat: "melee", group: "psychic", r: 4, req: "Психосиловое оружие",
+  WM("Матрица Галатея", { folder: M_PSY, parent: PAR_M, cat: "melee", group: "psychic", r: 4, req: "Психосиловое оружие", effects: { galateaForce: true },
     desc: "Проводники из психокости и ноктилита: оружие с этой матрицей может использовать Чернокнижник, как если бы был псайкером." }),
   WM("Матрица Преследователь", { folder: M_PSY, parent: PAR_M, cat: "melee", group: "psychic", r: 4, req: "Психосиловое оружие",
     desc: "При Выжигании Души можно уменьшить число кубиков урона; если цель выжила, столько часов псайкер ощущает направление, расстояние и свободные пространства в 3 м от неё. Полным действием — психотест W+0; при успехе исчезает во вспышке и возникает в контакте с целью (может считаться Натиском)." }),
@@ -372,7 +379,7 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Оружие приковано цепью к броне: уронённое повисает на цепи (можно Взять как обычно; считается на Неудобной разгрузке). Метание ограничено длиной цепи." }),
   WM("Дополнительная Голова", { folder: M_MISC, parent: PAR_M, cat: "melee", group: "misc", r: 0, req: "Кнут или кистень", effects: { addProps: [{ key: "multiStrike", rating: 2 }], critFailMod: -2 },
     desc: "Доп. кончик хлыста/цепь с грузом: свойство Multi-strike (2/+1), но Предел Критических Провалов −2. Можно ставить несколько раз." }),
-  WM("Безопасная Гарда", { folder: M_MISC, parent: PAR_M, cat: "melee", group: "misc", r: 0, req: "Одноручная булава, нож, меч, молот или топор",
+  WM("Безопасная Гарда", { folder: M_MISC, parent: PAR_M, cat: "melee", group: "misc", r: 0, req: "Одноручная булава, нож, меч, молот или топор", effects: { safeGuardArmAp: 2 },
     desc: "Гарда прикрывает ладонь: +2 AP против рукопашных атак в руку с оружием (если оружие примитивное — и броня тоже). Позволяет атаковать профилем латной перчатки." }),
   WM("Складное", { folder: M_MISC, parent: PAR_M, cat: "melee", group: "misc", r: 1, req: "Древковое оружие, не психосиловое",
     desc: "Складывающиеся цилиндры древка: держится на разгрузке как одноручное, складывание/раскладывание — свободное действие. В сложенном виде ГМ может разрешить использование как одноручного со штрафом −20." }),
@@ -387,6 +394,10 @@ const _WEAPON_MODS_LIBRARY = [
   WM("Суспензоры (рукопашное)", { folder: M_MISC, parent: PAR_M, cat: "melee", group: "misc", r: 3, req: "Любое", effects: { weightPct: -100 },
     desc: "Сеть грав-пластин: оружие невесомо в расчёте веса ношения, но не теряет массу. Легион-оружие с этой модификацией накладывает на не-Астартес лишь −10 (как если бы S.b был 7+)." }),
   WM("Эфирный Накопитель", { folder: M_MISC, parent: PAR_M, cat: "melee", group: "misc", r: 4, req: "Любое не психосиловое",
+    effects: { condMods: [
+      { label: "Разряд Эфирного Накопителя (обычная цель: +1d10+5 непогл. E, игнор Daemonic/SoN 12 р.)", note: "Разряд: +1d10+5 непогл. E; не-Хаосит получает 1d5 Порчи" },
+      { label: "Разряд против псайкера/демона (+2d10+5 непогл. E, игнор Daemonic/SoN 12 р.)", wp: ["sanctified"], note: "Разряд: +2d10+5 непогл. E; не-Хаосит получает 1d5 Порчи" }
+    ] },
     desc: "Еретехнический накопитель психоэнергий: при попадании (после Избеганий/щитов) можно разрядить — 1d10+5 непоглощаемого E Dmg (2d10+5 против псайкеров/демонов), и 1 минуту (12 Раундов) оружие игнорирует Daemonic и Stuff of Nightmares. Перезарядка 1 час в руках/на разгрузке существа с душой. Не-Хаоситы получают 1d5 Порчи при разрядке." }),
   WM("Подавитель Инерции", { folder: M_MISC, parent: PAR_M, cat: "melee", group: "misc", r: 4, req: "Любое",
     desc: "Грав-репульсор смещает баланс к рукояти, кроме как перед ударом. Батарея от лазпушки (Clip 5, Rld 2): своб. действием 1 заряд — Баланс до 0, или 3 заряда — Баланс до 1 до начала след. Хода. Можно запитать от силовой брони (Тяжёлый Силовой Кабель)." }),
@@ -414,7 +425,7 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Форма оптимизирована отражать ударные волны: щит удваивает АР против шаблонов взрывов." }),
   WM("Реактивные Пластины", { folder: F_SHIELD, parent: null, cat: "shield", group: "shield", r: 1, req: "Круглый, Каплевидный, Л. Башенный или Башенный щит",
     desc: "Пластины реактивной защиты (до 3): при ≥10 непоглощённого X урона в прикрытую часть тела одна детонирует и уничтожается, уменьшая урон на 3d10. При уничтожении щита свойством Power Field вместо щита гибнет одна пластина, нанося атакующему 2d10 X, Pen 0, Tearing (Избегание как от стрелковой; на 5+ Успехов — авто-Избегание без Реакции). На Reinforced/Power Field щитах настраиваются на детонацию/без неё от чужого силового оружия." }),
-  WM("Брутальное Экранирование", { folder: F_SHIELD, parent: null, cat: "shield", group: "shield", r: 2, req: "Любой щит", effects: { shieldApMod: 2, weightPct: 100, addProps: [{ key: "reinforced" }] },
+  WM("Брутальное Экранирование", { folder: F_SHIELD, parent: null, cat: "shield", group: "shield", r: 2, req: "Любой щит", effects: { shieldApMod: 2, shieldDeflector: 25, weightPct: 100, addProps: [{ key: "reinforced" }] },
     desc: "Атомантические ленты пластали + якорное гаол-поле: Reinforced, +2 AP и не перегружающийся щит-дефлектор 1–25 от попаданий, к которым применяется АР. Вес ×2; нельзя Парировать/атаковать при S.b ниже 8 [10 для Каплевидных/Л. Башенных/Башенных]. При S.b ниже 5 [7] — ещё −10 на атаки другими руками. Для Легиона и Огринов требования +4." }),
   WM("Складной", { folder: F_SHIELD, parent: null, cat: "shield", group: "shield", r: 2, req: "Баклер, Тарг, Экю или Круглый щит", effects: { shieldApMod: -1 },
     desc: "Щит складывается в компактный блок на предплечье: АР −1. В сложенном виде защищает только руку, но не мешает другому оружию в ней и парирует как обычно. Складывание/раскладывание — свободное действие." }),
@@ -439,7 +450,10 @@ const _WEAPON_MODS_LIBRARY = [
     effects: { damageMod: 2, penMod: 2, addProps: [{ key: "surge", rating: 4 }], rofSemiSet: 0, rofFullSet: 0 },
     desc: "Настройка мощности перманентно в режиме Перегрузки (+2 Dmg, +2 Pen, Surge (4)), но без обычного штрафа −2 к Надёжности. RoF уменьшается до S/–/– (выставьте вручную)." }),
   WM("Паттерн: Марс", { folder: F_PAT, group: "las", r: 0, req: REQ_PAT,
-    effects: { reliabilityMod: 1 },
+    effects: {
+      reliabilityMod: 1,
+      condMods: [{ label: "Паттерн Марс: +20 на ремонт/модификацию, ½ AP дыма/пыли/тумана", note: "Ремонт/обслуживание ×4 быстрее" }]
+    },
     desc: "+1 Надёжность, +20 на все тесты модификации и ремонта. Ремонт и обслуживание вчетверо быстрее обычного. Вдвое уменьшает АР «укрытий» из дыма, пыли, тумана и т.п." }),
   WM("Паттерн: Меровех", { folder: F_PAT, group: "las", r: 0, req: REQ_PAT,
     desc: "Имеет 2 батареи, между которыми можно переключаться свободным действием. Автоматически переключается на вторую, когда первая истощила заряд." }),
@@ -452,6 +466,10 @@ const _WEAPON_MODS_LIBRARY = [
     effects: { reliabilityMod: -1, addProps: [{ key: "tearing" }, { key: "maximal" }] },
     desc: "Свойства Tearing и Maximal, −1 Надёжность. Когда оружие Заклинивает, наносит пользователю 2d10 урона в Т от радиации." }),
   WM("Паттерн: Риза", { folder: F_PAT, group: "las", r: 0, req: REQ_PAT,
+    effects: { condMods: [
+      { label: "Риза: Усиление (+1 Dmg, +1 Pen, 0 Над., Surge 2)", dmg: 1, pen: 1, wp: [{ key: "surge", rating: 2 }] },
+      { label: "Риза: Перегрузка (+2 Dmg, +2 Pen, −1 Над., Surge 3)", dmg: 2, pen: 2, reliabilityMod: -1, wp: [{ key: "surge", rating: 3 }] }
+    ] },
     desc: "Усиление через настройку мощности не даёт −1 к Надёжности, а Перегрузка даёт только −1 к Надёжности и Surge (3) вместо Surge (4)." }),
   WM("Паттерн: Триплекс", { folder: F_PAT, group: "las", r: 0, req: REQ_PAT + ", кроме лонглаза",
     effects: { rofSemiSet: 3, rofFullSet: 0, condMods: [{ label: "На лазгане: +5 на короткие очереди", atk: 5 }] },
@@ -526,6 +544,46 @@ const AEL_WMOD_EFFECT_OVERRIDES = {
   // Eldar Accurate / Eldar Precise считаются Accurate / Precise в расчёте механик.
   "Гравитационный Трос": {
     removeProps: ["accurate", "precise", "eldarAccurate", "eldarPrecise"]
+  },
+  // Болевые моды Друкхари (Книга Аэльдари: Ответвления)
+  "Болевой Двигатель": {
+    condMods: [{ label: "Трата 5 Очков Боли (+20, +1d10 Dmg, +2 Pen, Recharge)", atk: 20, pen: 2, dmgDice: 1, painCost: 5, wp: ["recharge"] }]
+  },
+  "Болевой Проводник": {
+    painBonusOnPain: 1
+  },
+  "Болевые Каналы": {
+    reliabilityMod: -1,
+    painOnPierced: 1
+  },
+  "Похититель Боли": {
+    painOnPiercedLiving: 1
+  },
+  // Особые аэльдарские моды оружия
+  "Болевой Резонатор": {
+    shockingPenPerMono: -5
+  },
+  "Камера Гармонического Резонанса": {
+    resonanceDouble: true
+  },
+  "Перераспределитель Кинетики": {
+    avgDamage: true
+  },
+  "Двухниточная": {
+    condMods: [
+      { label: "Сдвоенный режим (+1 поп. на Быстрой/Молниеносной)", extraSwiftHit: 1 },
+      { label: "Разделённый режим (переброс одиночной атаки)", note: "Переброс одиночного теста WS" }
+    ]
+  },
+  "Решетка Щита": {
+    defensiveDomeShield: 35
+  },
+  "Досягаемость Певца": {
+    stealthPenalty: -20
+  },
+  "Ведьмина Матрица": {
+    penSet: 7,
+    noForcePen: true
   }
 };
 

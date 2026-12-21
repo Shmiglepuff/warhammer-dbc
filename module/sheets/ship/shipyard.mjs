@@ -1,5 +1,5 @@
 // module/sheets/ship/shipyard.mjs — «Верфь» (установка/замена/снятие узлов), библиотека и таблица узлов.
-import { shipHullCategory } from "../../constants/ship-tokens.mjs";
+import { shipHullCategory, resolveHullShipType, SHIPTYPE_CATEGORY } from "../../constants/ship-tokens.mjs";
 const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -9,6 +9,7 @@ import { executeCompartmentDamageControl } from "./damage-control.mjs";
 
 const SHIPYARD_INDEX_FIELDS = [
   "system.kind", "system.power", "system.space", "system.sp", "system.hulls",
+  "system.hull.shipType",
   "system.weapon.wType", "system.weapon.strength", "system.weapon.damage", "system.weapon.range"
 ];
 
@@ -87,15 +88,18 @@ export const ShipyardMixin = {
     const pack = game.packs.get("warhammer-dbc.ship-components");
     if (!pack) { list.innerHTML = `<div class="yd-none">Компендиум узлов не найден.</div>`; return; }
     const idx = await packIndex("warhammer-dbc.ship-components", SHIPYARD_INDEX_FIELDS);
-    const hullName = this.actor.items.find(i => i.type === "component" && i.system.kind === "hull")?.name || "";
-    const cat = String(shipHullCategory(hullName, this.actor.system.shipType) || "").toLowerCase();
+    const hullItem = this.actor.items.find(i => i.type === "component" && i.system.kind === "hull") || null;
+    const hullName = hullItem?.name || "";
+    const cat = String(shipHullCategory(hullName, this.actor.system.shipType, hullItem) || "").toLowerCase();
     const fits = (h) => { const t = String(h || "").toLowerCase(); if (!t || /все|all/.test(t) || !cat) return true; return t.includes(cat.slice(0, 6)); };
     const WT = { macrobattery: "Макробатарея", lance: "Лэнс", nova: "Нова", torpedo: "Торпеды", bay: "Ангар" };
     const rows = idx.filter(e => e.system?.kind === kind).map(e => {
       const s = e.system || {}, w = s.weapon || {};
       return {
         id: e._id, name: e.name, fit: fits(s.hulls), p: s.power ?? 0, spc: s.space ?? 0, sp: s.sp ?? 0, hulls: s.hulls || "",
-        meta: kind === "weapon" ? `${WT[w.wType] || ""} · S${w.strength ?? 0} · ${w.damage || "—"} · ${w.range ?? 0} ПЕ` : ""
+        meta: kind === "weapon"
+          ? `${WT[w.wType] || ""} · S${w.strength ?? 0} · ${w.damage || "—"} · ${w.range ?? 0} ПЕ`
+          : (kind === "hull" ? (SHIPTYPE_CATEGORY[s.hull?.shipType] || "") : "")
       };
     }).sort((a, b) => (b.fit - a.fit) || a.name.localeCompare(b.name, "ru"));
     const draw = () => {
@@ -120,10 +124,18 @@ export const ShipyardMixin = {
           if (kind === "weapon") data.system.weapon = { ...(data.system.weapon || {}), arc: arc || old?.system?.weapon?.arc || "" };
           const [it] = await this.actor.createEmbeddedDocuments("Item", [data]);
           if (old) await old.delete();
-          // При установке первого корпуса инициализируем текущую Прочность до максимума корпуса.
-          if (kind === "hull" && (!old || (Number(this.actor.system?.hullIntegrity?.value) || 0) <= 0)) {
-            const hiMax = Number(data.system?.hull?.hullIntegrity) || 0;
-            if (hiMax > 0) await this.actor.update({ "system.hullIntegrity.value": hiMax });
+          // При установке/замене корпуса синхронизируем класс корабля (shipType) и инициализируем Прочность при первом корпусе.
+          if (kind === "hull") {
+            const hullPatch = {};
+            const resolvedType = resolveHullShipType(data, this.actor.system?.shipType || "");
+            if (resolvedType && resolvedType !== this.actor.system?.shipType) {
+              hullPatch["system.shipType"] = resolvedType;
+            }
+            if (!old || (Number(this.actor.system?.hullIntegrity?.value) || 0) <= 0) {
+              const hiMax = Number(data.system?.hull?.hullIntegrity) || 0;
+              if (hiMax > 0) hullPatch["system.hullIntegrity.value"] = hiMax;
+            }
+            if (Object.keys(hullPatch).length) await this.actor.update(hullPatch);
           }
           this._bpSel = it ? { t: "node", id: it.id } : null;
           this.render(false);

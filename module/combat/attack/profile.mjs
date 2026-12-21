@@ -3,6 +3,7 @@
 
 import { resolveWeaponPropsList, aggregateAuto } from "../weapon-properties.mjs";
 import { getModEffects, mergeWeaponPropEntries, mergePropEntry, effectiveClip, effectiveRoF } from "../weapon-mods.mjs";
+import { hasGalateaForceAccess }               from "../psy-matrices.mjs";
 import { qualityEffects }                        from "../../constants/quality.mjs";
 import { splinterFullAutoTearing }               from "../../constants/drukhari-splinter.mjs";
 import { talentRollFx }                          from "../../constants/talent-mechanics.mjs";
@@ -146,11 +147,20 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   }
 
   // Условные модификаторы от модификаций оружия и боеприпаса (стр. 203):
-  // поддерживают { label, atk, dmg, pen, dmgDice, wp: [str | {key, rating, rating2}], rm: [key], note }.
+  // поддерживают { label, atk, dmg, pen, dmgDice, critBonus, targetEvadeMod, evadeCost, penMult, extraSwiftHit, reliabilityMod, wp, rm, note }.
   const checkedConds = Array.isArray(opts.condMods) ? opts.condMods : [];
-  const condDmg     = (Number(opts.ammoCondDmg) || 0)     + checkedConds.reduce((s, c) => s + (Number(c?.dmg) || 0), 0);
-  const condPen     = (Number(opts.ammoCondPen) || 0)     + checkedConds.reduce((s, c) => s + (Number(c?.pen) || 0), 0);
-  const condDmgDice = (Number(opts.ammoCondDmgDice) || 0) + checkedConds.reduce((s, c) => s + (Number(c?.dmgDice) || 0), 0);
+  const condDmg           = (Number(opts.ammoCondDmg) || 0)     + checkedConds.reduce((s, c) => s + (Number(c?.dmg) || 0), 0);
+  const condPen           = (Number(opts.ammoCondPen) || 0)     + checkedConds.reduce((s, c) => s + (Number(c?.pen) || 0), 0);
+  const condDmgDice       = (Number(opts.ammoCondDmgDice) || 0) + checkedConds.reduce((s, c) => s + (Number(c?.dmgDice) || 0), 0);
+  const condCritBonus     = checkedConds.reduce((s, c) => s + (Number(c?.critBonus) || 0), 0);
+  const condEvadeMod      = checkedConds.reduce((s, c) => s + (Number(c?.targetEvadeMod) || 0), 0);
+  const condEvadeCost     = checkedConds.reduce((mx, c) => Math.max(mx, Number(c?.evadeCost) || 0), 0);
+  const condPenMult       = checkedConds.reduce((m, c) => {
+    const v = Number(c?.penMult);
+    return (Number.isFinite(v) && v > 0 && v !== 1) ? m * v : m;
+  }, 1);
+  const condExtraSwiftHit = checkedConds.reduce((s, c) => s + (Number(c?.extraSwiftHit) || 0), 0);
+  const condRelMod        = checkedConds.reduce((s, c) => s + (Number(c?.reliabilityMod) || 0), 0);
   const condRemove  = new Set([
     ...(Array.isArray(opts.ammoCondRemove) ? opts.ammoCondRemove : []),
     ...checkedConds.flatMap(c => Array.isArray(c?.rm) ? c.rm : [])
@@ -226,15 +236,73 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     mergedEntries.push({ key: "tearing" });
   }
 
-  // ── Таланты (реестр механик): свойства/урон/Pen/Успехи/Надёжность ─────────
+  // ── Таланты и провайдеры особых правил оружия ─────────────────────────────
+  const togglesList = Array.isArray(opts.talentToggles) ? opts.talentToggles : [];
   const tfx = ["character", "daemon", "demonPrince"].includes(actor.type)
     ? talentRollFx({
         actor, weapon: item, isMelee, rofMode, maximal: !!opts.maximal,
-        props: resolveWeaponPropsList(mergedEntries), hit: true, toggles: opts.talentToggles || []
+        aimTarget: opts.aimTarget || null,
+        pointBlank: !!opts.pointBlank,
+        shortRange: !!opts.shortRange,
+        aimed: !!opts.aimed,
+        gripKey: String(opts.gripKey || ""),
+        props: resolveWeaponPropsList(mergedEntries), hit: true, toggles: togglesList
       })
-    : { dmg: 0, pen: 0, deg: 0, reliability: 0, props: [], tearingExtra: 0, critBonus: 0, bonusDice: 0, bonusFormulas: [], notes: [] };
+    : {
+        dmg: 0, pen: 0, deg: 0, reliability: 0, props: [], removeProps: [], tearingExtra: 0,
+        critBonus: 0, extraExtremeLevel: 0, bonusDice: 0, bonusFormulas: [], targetEvadeMod: 0, shieldRatingPenalty: 0,
+        damageType: "", damageSubtype: "", useAgForSb: false, useWpbForSb: false, noForcePen: false,
+        halfTargetTb: false, tripleNetDamage: false, soakWithWp: false, ignoreOrganicTb: false,
+        ignoreArmor: false, ignoreShield: false, bypassMeltaPen: 0,
+        rerollDmgBest: false, dieAdd: 0, dmgMult: 1, penMult: 1, unarmedD10: false, unarmedWarrior: false,
+        sniperAssassin: false, notes: [], cardNotes: []
+      };
+
+  // Снятие свойств, отключаемых режимами оружия (Бритвоцеп-хлыст, Шреддер-навес, Сюрикен-пушка vs техника).
+  if (Array.isArray(tfx.removeProps) && tfx.removeProps.length) {
+    const rmSet = new Set(tfx.removeProps);
+    for (let i = mergedEntries.length - 1; i >= 0; i--) {
+      if (rmSet.has(mergedEntries[i]?.key)) mergedEntries.splice(i, 1);
+    }
+  }
   for (const tp of tfx.props) {
     mergePropEntry(mergedEntries, tp);
+  }
+  if (tfx.damageType) {
+    effDmgType = tfx.damageType;
+    if (!tfx.damageSubtype) effDmgSubtype = "";
+  }
+  if (tfx.damageSubtype) {
+    effDmgSubtype = tfx.damageSubtype;
+  }
+
+  // Колдовское Лезвие (Witch's Edge): выбор перед боем — Force (+бPR) ИЛИ {Dueling, Reinforced, Power Field, Precise, Mighty}.
+  const hasWitchsEdge = mergedEntries.some(x => x.key === "witchsEdge");
+  const witchsEdgeMartial = hasWitchsEdge && togglesList.includes("wp-witchs-edge-martial");
+  if (hasWitchsEdge) {
+    if (witchsEdgeMartial) {
+      for (const k of ["duelingWeapon", "reinforced", "powerField", "precise", "mighty"]) {
+        mergePropEntry(mergedEntries, k);
+      }
+      tfx.notes.push("Колдовское Лезвие (боевой режим): Dueling, Reinforced, Power Field, Precise, Mighty");
+    } else {
+      mergePropEntry(mergedEntries, "force");
+      tfx.notes.push("Колдовское Лезвие (пси-режим): Force (+бPR Dmg/Pen)");
+    }
+  }
+
+  // Призма (Prisma X): на максимальном заряде +1d10 Dmg и +4 Pen.
+  const prismaMaxOn = !isMelee && mergedEntries.some(x => x.key === "prisma") && togglesList.includes("wp-prisma-max");
+  if (prismaMaxOn) {
+    tfx.bonusDice = (Number(tfx.bonusDice) || 0) + 1;
+    tfx.pen = (Number(tfx.pen) || 0) + 4;
+    tfx.notes.push("Призма (макс. заряд): +1d10 урона, +4 Пробитие");
+  }
+
+  // Хруст (Crunch): в Борьбе S.b ÷ 2 (кроме Скорпионьей Клешни).
+  const crunchActive = isMelee && mergedEntries.some(x => x.key === "crunch") && togglesList.includes("wp-crunch");
+  if (crunchActive) {
+    tfx.notes.push("Хруст (Борьба): автопопадание свободным действием");
   }
 
   // Максимальный режим (Maximal, стр. 168): добавляет Blast (2) до сборки свойств,
@@ -252,7 +320,9 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
 
   const wProps = resolveWeaponPropsList(mergedEntries);
   const wp     = aggregateAuto(wProps);
-  wp.reliabilityScore += (modFx.reliabilityMod || 0) + (isMelee ? 0 : (Number(ammoSys?.reliabilityMod) || 0)) + tfx.reliability;
+  if (tfx.ignoreShield) wp.ignoreShield = true;
+  if (witchsEdgeMartial) wp.forcePR = false;
+  wp.reliabilityScore += (modFx.reliabilityMod || 0) + condRelMod + (isMelee ? 0 : (Number(ammoSys?.reliabilityMod) || 0)) + tfx.reliability;
   const ammoTearingExtra = !isMelee ? (Number(ammoSys?.tearingExtra) || 0) : 0;
   const tearingExtra = Math.max(Number(tfx.tearingExtra) || 0, ammoTearingExtra);
   if (tearingExtra > 0) wp.tearingExtra = tearingExtra;
@@ -266,7 +336,8 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   // Приём «Оглушить» игнорирует Primitive (стр. 38).
   if (opts.techniqueOpts?.ignorePrimitive) wp.primitive = false;
   // Психосиловое оружие в руках НЕ-псайкера (стр. 167): теряет Reinforced и становится Primitive (если не Best.Q).
-  const isPsyker = !!actor.system.isPsyker;
+  // Матрица Галатея позволяет Чародею использовать Force-оружие как псайкеру.
+  const isPsyker = !!actor.system.isPsyker || hasGalateaForceAccess(actor, item);
   if (wp.forcePR && !isPsyker) {
     wp.reinforced = false;
     if (!qAuto.losesPrimitive) wp.primitive = true;
@@ -309,12 +380,27 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   const pointBlankRange     = (Number(modFx.pointBlankRange) > 0) ? Number(modFx.pointBlankRange) : 3;
   const critFailMod         = Number(modFx.critFailMod) || 0;
   const critFailAt          = Math.max(1, Math.min(100, 96 + critFailMod));
-  const extraCritBonus      = (Number(modFx.critBonus) || 0) + (isMelee ? 0 : (Number(ammoSys?.critBonus) || 0));
+  // Monofilament (X): Критический эффект и Экстремальный урон +2.
+  // Prisma (X): Критический эффект и Экстремальный урон +⌊X/2⌋ (+1 к X при Экзархе Теневых Фантомов).
+  const hasSpectreExarch = actor?.items?.some?.(i => i.type === "talent" && /Exarch of the Shadow Spectres|Экзарх Теневых Фантомов/i.test(i.name || ""));
+  const effPrismaRating = wp.prismaRating > 0 ? (wp.prismaRating + (hasSpectreExarch ? 1 : 0)) : 0;
+  const propCritBonus = (wp.monofilamentRating > 0 ? 2 : 0) + (effPrismaRating > 0 ? Math.floor(effPrismaRating / 2) : 0);
+  const extraCritBonus      = (Number(modFx.critBonus) || 0) + condCritBonus + (isMelee ? 0 : (Number(ammoSys?.critBonus) || 0)) + propCritBonus;
   const totalCritBonus      = (Number(tfx.critBonus) || 0) + extraCritBonus;
-  const targetEvadeMod      = (Number(modFx.targetEvadeMod) || 0) + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0)) + (Number(tfx.targetEvadeMod) || 0);
+  const extraExtremeLevel   = (Number(tfx.extraExtremeLevel) || 0) + propCritBonus;
+  const targetEvadeMod      = (Number(modFx.targetEvadeMod) || 0) + condEvadeMod + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0)) + (Number(tfx.targetEvadeMod) || 0);
   const shieldRatingPenalty = (Number(modFx.shieldRatingPenalty) || 0) + (isMelee ? 0 : (Number(ammoSys?.shieldRatingPenalty) || 0)) + (Number(tfx.shieldRatingPenalty) || 0);
   const noDamage            = !isMelee && Boolean(ammoSys?.noDamage);
   const dieSizeOverride     = !isMelee ? (Number(ammoSys?.dieSizeOverride) || 0) : 0;
+  const extraSwiftHit       = (Number(modFx.extraSwiftHit) || 0) + condExtraSwiftHit;
+  const avgDamage           = Boolean(modFx.avgDamage);
+  const noForcePen          = Boolean(modFx.noForcePen);
+  const powerFieldChance    = Number(modFx.powerFieldChance) || 0;
+  const painOnHit           = Number(modFx.painOnPierced) || 0;
+  const painOnLiving        = Number(modFx.painOnPiercedLiving) || 0;
+  const painBonus           = Number(modFx.painBonusOnPain) || 0;
+  const shockingPenPerMono  = Number(modFx.shockingPenPerMono) || 0;
+  const resonanceDouble     = Boolean(modFx.resonanceDouble);
 
   return {
     sys,
@@ -341,6 +427,17 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     condDmg,
     condPen,
     condDmgDice,
+    condEvadeCost,
+    condPenMult,
+    extraSwiftHit,
+    avgDamage,
+    noForcePen,
+    powerFieldChance,
+    painOnHit,
+    painOnLiving,
+    painBonus,
+    shockingPenPerMono,
+    resonanceDouble,
     modeAtkMod,
     modeDmgMod,
     aimExtraMod,
@@ -350,6 +447,9 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     critFailAt,
     extraCritBonus,
     totalCritBonus,
+    extraExtremeLevel,
+    effPrismaRating,
+    crunchActive,
     targetEvadeMod,
     shieldRatingPenalty,
     noDamage,

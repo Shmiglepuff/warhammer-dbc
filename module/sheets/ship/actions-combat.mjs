@@ -4,13 +4,19 @@ import { getShipCrit, SHIP_MANEUVERS, SHIP_LONG_ACTIONS, RAM_DAMAGE } from "../.
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { evalTest, signedDeg } from "../../helpers/test.mjs";
 import { beginTargeting } from "../../combat/aim.mjs";
+import { applyShipHullDamageToActor } from "../../combat/void-combat.mjs";
 import { voidTerror, isNightShip } from "../../nightlords/void-hunt.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
-import { ICO } from "./constants.mjs";
+import { ICO, isNodeDown } from "./constants.mjs";
 import { resolveOfficerStat } from "./officers-drop.mjs";
 
 export const ShipActionsCombatMixin = {
+  /** Эффективный CR экипажа (учитывает бонус узлов, напр. Цепное звено когитаторов +5 CR). */
+  _effectiveCR(actor = this.actor) {
+    return crewRatingSkill(actor?.system?.crew?.rating)
+      + (Number(actor?.system?.derived?.combat?.crBonus) || 0);
+  },
   /** Степени успеха по общим правилам теста (стр. 25: 1–5 успех, 96+ провал, Предел ≤0 — провал); 0 — провал. */
   _dos(rv, thr) {
     const t = evalTest(rv, thr);
@@ -101,7 +107,7 @@ export const ShipActionsCombatMixin = {
   // ── Турели: защита от торпед / малых судов ──────────────────────────────────
   _showTurretDialog() {
     const tr = Number(this.actor.system.derived?.chars?.turretRating) || 0;
-    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const cr = this._effectiveCR();
     const gun = resolveOfficerStat(this.actor, /канонир|турел/i, "bs", { fallback: cr, preferRe: /мастер/i });
     this._orderDialog({
       title: "Турели — защита", gi: "checked-shield", name: "Турели", sub: "Защита от торпед и малых судов", chips: [["TR", tr]],
@@ -129,16 +135,19 @@ export const ShipActionsCombatMixin = {
   _showRamDialog() {
     const der = this.actor.system.derived || {};
     const mn  = Number(der.chars?.manoeuvrability) || 0;
-    const dice = RAM_DAMAGE[this.actor.system.shipType] || "2d10";
+    const baseDice = RAM_DAMAGE[der.shipType || this.actor.system.shipType] || "2d10";
+    const deadly = Array.isArray(der.combat?.deadlyRammingFormulas) ? der.combat.deadlyRammingFormulas : [];
+    const dice = deadly.length ? [baseDice, ...deadly].join("+") : baseDice;
     const prowArm = Number(der.chars?.armour) || 0;
-    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const cr = this._effectiveCR();
     const helm = resolveOfficerStat(this.actor, /рулев|штурман|пилот|капитан/i, "ag", { fallback: cr });
     this._orderDialog({
-      title: "Таран", gi: "rocket", name: "Таран", sub: `Урон ${dice} + лобовая броня ${prowArm}`, chips: [["MN", mn], ["Броня", prowArm]],
+      title: "Таран", gi: "rocket", name: "Таран", sub: `Урон ${dice} + лобовая броня ${prowArm}`,
+      chips: [["MN", mn], ["Броня", prowArm], ...(deadly.length ? [["Смерт. таран", `+${deadly.join("+")}`]] : [])],
       target: true, tgtChips: t => [["Броня", Number(t.system.derived?.chars?.armour) || 0], ["Прочность", `${t.system.hullIntegrity?.value ?? 0}`]],
       fields: this._odField("rm-op", "Operate (Voidship) рулевого", helm.value, { note: helm.name }) + this._odField("rm-mn", "Манёвренность (MN)", mn) + this._odField("rm-mod", "Доп. модификатор", 0),
       total: v => ({ total: v("#rm-op") + v("#rm-mn") - 20 + v("#rm-mod"), parts: [["Operate", v("#rm-op")], ["MN", v("#rm-mn")], ["таран", -20], ["мод.", v("#rm-mod")]] }),
-      rules: `Тест Operate + MN − 20. Урон цели: ${dice} + лобовая броня (щиты не спасают). Таранящий получает 1d5 + броня цели (сквозь щиты) — применяется к нему сразу, с потерями экипажа.`,
+      rules: `Тест Operate + MN − 20. Урон цели: ${dice} + лобовая броня (щиты не спасают). Таранящий получает 1d5 + броня цели (сквозь щиты) — применяется к нему сразу, с потерями экипажа (учтён Дредноут).`,
       fireLabel: "Таранить!", fireIcon: "fa-angles-up", reopen: () => this._showRamDialog(),
       onFire: async (html, tgt) => {
         const tgtArm = tgt ? (Number(tgt.system.derived?.chars?.armour) || 0) : 0;
@@ -161,18 +170,13 @@ export const ShipActionsCombatMixin = {
       const selfR = await (new Roll("1d5")).evaluate(); allRolls.push(selfR);
       const ramDmg  = dmgR.total + prowArm;                 // цели (сквозь щиты)
       const selfDmg = selfR.total + tgtArm;                 // таранящему (сквозь щиты)
-      // Урон таранящему применяем сразу к себе (+ CP/CM с учётом crewMods).
-      const cur = Number(this.actor.system.hullIntegrity?.value) || 0;
-      const next = Math.max(0, cur - selfDmg); const lost = cur - next;
-      const cMods = this.actor.system.derived?.crewMods || {};
-      const cpLost = lost > 0 ? Math.max(0, lost + (Number(cMods.cpLoss) || 0)) : 0;
-      const cmLost = lost > 0 ? Math.max(0, lost + (Number(cMods.cmLoss) || 0)) : 0;
-      const cp = Number(this.actor.system.crew?.population) || 0, cm = Number(this.actor.system.crew?.morale) || 0;
-      await this.actor.update({
-        "system.hullIntegrity.value": next,
-        "system.crew.population": Math.max(0, cp - cpLost),
-        "system.crew.morale": Math.max(0, cm - cmLost)
-      });
+      // Урон таранящему применяем сразу к себе (с учётом Dreadnought и crewMods).
+      const selfRes = await applyShipHullDamageToActor(this.actor, selfDmg);
+      const cur = selfRes?.cur ?? (Number(this.actor.system.hullIntegrity?.value) || 0);
+      const next = selfRes?.next ?? cur;
+      const cpLost = selfRes?.cpDelta ?? 0;
+      const cmLost = selfRes?.cmDelta ?? 0;
+      const dreadNote = selfRes?.dreadnoughtProtected ? " (Дредноут)" : "";
       const tgtAttr = tgt?.uuid ? ` data-target-uuid="${esc(tgt.uuid)}"` : "";
       body = `
         <div class="roll-outcome"><span class="roll-success">${ICO.hit} Таран удался!</span></div>
@@ -180,7 +184,7 @@ export const ShipActionsCombatMixin = {
           <div class="roll-damage-label">${ICO.dmg} Урон цели: <b>${ramDmg}</b> (${dice} ${dmgR.total} + броня ${prowArm}, щиты не спасают)</div>
           <button class="wh-ship-dmg-btn" type="button" data-hi="${ramDmg}"${tgtAttr}>${ICO.dmg} Применить ${ramDmg} → ${esc(tgt?.name || "отмеченной цели")}</button>
         </div>
-        <div class="roll-threshold" style="font-size:0.85em;">Таранящий получил <b>${selfDmg}</b> Прочности (1d5 ${selfR.total} + броня цели ${tgtArm}): ${cur} → ${next}${lost ? `, экипаж −${cpLost} CP / −${cmLost} CM` : ""}.</div>`;
+        <div class="roll-threshold" style="font-size:0.85em;">Таранящий получил <b>${selfDmg}</b> Прочности (1d5 ${selfR.total} + броня цели ${tgtArm}): ${cur} → ${next}${(cpLost || cmLost) ? `, экипаж −${cpLost} CP / −${cmLost} CM` : ""}${dreadNote}.</div>`;
     }
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
@@ -200,13 +204,13 @@ export const ShipActionsCombatMixin = {
     const tDer = tgtA?.system.derived || {};
     const g = (o, p, d = 0) => Number(foundry.utils.getProperty(o, p)) || d;
     const nl = isNightShip(this.actor) && voidTerror(this.actor) ? voidTerror(this.actor) : 0;
-    const cr = crewRatingSkill(my.crew?.rating);
+    const cr = this._effectiveCR();
     const cap = resolveOfficerStat(this.actor, /капитан|старпом|оружи|абордаж|комиссар/i, "fel", { fallback: cr, preferRe: /капитан/i });
     const penCmd = Number(myDer.penalties?.command) || 0;
     const myBoardDef = Number(myDer.crewMods?.boardingDef) || 0;
     const tgBoardDef = Number(tDer.crewMods?.boardingDef) || 0;
     const tgPenCmd = Number(tDer.penalties?.command) || 0;
-    const tgCr = tgtA ? crewRatingSkill(tgtA.system?.crew?.rating) : 40;
+    const tgCr = tgtA ? this._effectiveCR(tgtA) : 40;
     const bonus = (v) => {
       const cpDiff = Math.floor(Math.abs(v("#bd-mcp") - v("#bd-tcp")) / 10) * 10, hiDiff = Math.floor(Math.abs(v("#bd-mhi") - v("#bd-thi")) / 10) * 10;
       return {
@@ -331,6 +335,11 @@ export const ShipActionsCombatMixin = {
     if (act.key === "launchBombers")  return this._showCraftAttack("bomber");
     if (act.key === "launchAssault")  return this._showCraftAttack("assault");
 
+    const der = this.actor.system.derived || {};
+    if (der.combat?.isDreadnought && kind === "maneuver" && (act.key === "newHeading" || act.key === "evasive")) {
+      return ui.notifications.warn(`Корпус со свойством «Дредноут» не может выполнять манёвр «${act.name}».`);
+    }
+
     // Действия без теста (например «По умолчанию» / «Запуск патруля») — сразу в чат.
     if (!act.test || act.test.trim() === "—") {
       return this._chat(`<div class="roll-header">${esc(act.name)} — ${esc(this.actor.name)}</div>
@@ -338,9 +347,8 @@ export const ShipActionsCombatMixin = {
         <div class="roll-distort-desc">${esc(act.desc)}</div>`);
     }
 
-    const der = this.actor.system.derived || {};
     const chars = der.chars || {};
-    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const cr = this._effectiveCR();
     const penCmd = Number(der.penalties?.command) || 0;
     const postRe = act.post ? new RegExp(act.post, "i") : null;
     const statKey = /tech|scrutiny|nav|deceive/i.test(act.test) ? ["int", "per"]
@@ -350,16 +358,25 @@ export const ShipActionsCombatMixin = {
     const off = resolveOfficerStat(this.actor, postRe, statKey, { fallback: cr });
     const base = off.value;
     const who = off.actor ? `${off.name} (${off.title})` : `Экипаж (CR ${cr})`;
-    const shipMod = act.shipStat === "mn" ? (Number(chars.manoeuvrability) || 0)
+    const isSpeedTest = (kind === "maneuver" && (act.key === "speed" || act.key === "courseSpeed"))
+      || (kind === "action" && act.key === "flankSpeed");
+    const penSpeedTest = isSpeedTest ? (Number(der.penalties?.speedTest) || 0) : 0;
+    const repairBridgeBonus = (kind === "action" && act.key === "emergencyRep") ? (Number(der.combat?.repairTechBonus) || 0) : 0;
+    const augurRangeBonus = (kind === "action" && (act.key === "activeAugury" || act.key === "focusedAugury"))
+      ? (Number(der.combat?.effectiveDistance?.augur) || 0) : 0;
+    const shipMod = (act.shipStat === "mn" ? (Number(chars.manoeuvrability) || 0)
       : act.shipStat === "dt" ? (Number(chars.detection) || 0)
       : act.shipStat === "cmd" ? penCmd
       : act.shipStat === "cr" ? Math.floor(cr / 10) * 5
-      : 0;
+      : 0) + penSpeedTest + repairBridgeBonus;
+    const extraChips = [];
+    if (augurRangeBonus) extraChips.push(["Дальн. авгуров", `+${augurRangeBonus} ПЕ`]);
+    if (repairBridgeBonus) extraChips.push(["Боевой мостик", `+${repairBridgeBonus}`]);
     this._orderDialog({
       title: `${kind === "maneuver" ? "Манёвр" : "Действие"}: ${act.name}`,
       gi: kind === "maneuver" ? "compass" : "sliders",
       name: act.name, sub: `${who} · ${act.test}`,
-      chips: [[act.shipStat ? act.shipStat.toUpperCase() : "Мод", shipMod + (act.mod || 0)]],
+      chips: [[act.shipStat ? act.shipStat.toUpperCase() : "Мод", shipMod + (act.mod || 0)], ...extraChips],
       fields: this._odField("ba-base", `База (${who})`, base)
         + this._odField("ba-ship", "Бонус корабля (MN/DT/CR/мораль)", shipMod)
         + this._odField("ba-mod", "Сложность / прочее", act.mod || 0),
@@ -386,14 +403,23 @@ export const ShipActionsCombatMixin = {
 
   /** Орбитальный обстрел планеты (Книга Битв, стр. 15, 19). */
   _showOrbitalBombardDialog() {
-    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const der = this.actor.system.derived || {};
+    const cr = this._effectiveCR();
     const helm = resolveOfficerStat(this.actor, /рулев|штурман|пилот|капитан/i, "ag", { fallback: cr });
     const gun  = resolveOfficerStat(this.actor, /канонир/i, "bs", { fallback: cr, preferRe: /мастер/i });
-    const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
+    const penBS = Number(der.penalties?.bs) || 0;
+    const orbBonus = Number(der.combat?.orbitalStrikeBonus) || 0;
+    const hasDeathFromSky = [...(this.actor.items || [])].some(i =>
+      i.type === "component" && i.system?.kind === "weapon" && !isNodeDown(i.system)
+      && (i.system.shipProps || []).some(p => p.key === "deathFromSky")
+    );
+    const chips = [["CR", cr]];
+    if (orbBonus) chips.push(["Орбит. удар", `+${orbBonus}`]);
+    if (hasDeathFromSky) chips.push(["Смерть с небес", "бомбардировочн."]);
     this._orderDialog({
       title: `Орбитальный обстрел — ${this.actor.name}`,
       gi: "meteor", name: "Орбитальный обстрел планеты", sub: "Книга Битв, стр. 15, 19",
-      chips: [["CR", cr]],
+      chips,
       fields: this._odField("ob-type", "Тип батареи", "macro", {
           wide: true,
           options: [
@@ -402,10 +428,10 @@ export const ShipActionsCombatMixin = {
           ]
         })
         + this._odField("ob-op", "Operate (Voidships) −40", helm.value - 40, { note: helm.name })
-        + this._odField("ob-bs", "BS канонира −40", gun.value - 40 + penBS, { note: gun.name }),
+        + this._odField("ob-bs", `BS канонира −40${orbBonus ? ` +${orbBonus} орб.` : ""}`, gun.value - 40 + penBS + orbBonus, { note: gun.name }),
       totalLabel: "Порог BS",
       total: v => ({ total: v("#ob-bs"), parts: [["BS", v("#ob-bs")]] }),
-      rules: "Два теста (−40): выход на орбиту (Operate) и наведение (BS). При провале снос 2d10 + СП км. Пережившие обстрел формирования без теста Command −40 обращаются в бегство.",
+      rules: `Два теста (−40): выход на орбиту (Operate) и наведение (BS${orbBonus ? `, учтён бонус Орбитального удара +${orbBonus}` : ""}). При провале снос 2d10 + СП км.${hasDeathFromSky ? " Бомбардировочное орудие («Смерть с небес») усиливает орбитальную бомбардировку." : ""} Пережившие обстрел формирования без теста Command −40 обращаются в бегство.`,
       fireLabel: "Огонь с орбиты!", fireIcon: "fa-meteor",
       reopen: () => this._showOrbitalBombardDialog(),
       onFire: async html => {

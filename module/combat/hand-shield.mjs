@@ -91,20 +91,53 @@ export function parseShieldZones(zones, shieldHand = "left") {
 export const isHandShield = (item) =>
   item?.type === "weapon" && ((Number(item.system?.shieldAP) || 0) > 0 || !!String(item.system?.shieldZones ?? "").trim());
 
-/** Быстрое чтение shieldApMod/shieldBlastDouble только из weaponMod-предметов (без 3× скана и psy/tech eval). */
+/** Быстрое чтение shieldApMod/shieldBlastDouble из weaponMod и укреплений armorMod (вкл. Аблативную). */
 function _shieldWeaponMods(actor, item) {
   let shieldApMod = 0;
   let shieldBlastDouble = false;
   const hostId = item?.id ?? item?._id;
   if (!actor?.items || !hostId) return { shieldApMod, shieldBlastDouble };
   for (const m of actor.items) {
-    if (m?.type !== "weaponMod" || m.system?.installedOn !== hostId) continue;
-    const e = m.system?.effects || m.system;
-    if (!e) continue;
-    shieldApMod += Number(e.shieldApMod) || 0;
-    if (e.shieldBlastDouble) shieldBlastDouble = true;
+    if (!m || m.system?.installedOn !== hostId) continue;
+    if (m.type === "weaponMod") {
+      const e = m.system?.effects || m.system;
+      if (!e) continue;
+      shieldApMod += Number(e.shieldApMod) || 0;
+      if (e.shieldBlastDouble) shieldBlastDouble = true;
+    } else if (m.type === "armorMod") {
+      if (m.system?.activatable && !m.system?.active) continue;
+      const e = m.system?.effects || {};
+      const isAbl = Boolean(e.ablativeAp || /^Аблативная(?![а-яё])|^Ablative\b/i.test(String(m.name || "")));
+      if (isAbl) {
+        const degraded = Math.max(0, Number(
+          typeof m.getFlag === "function" ? m.getFlag("warhammer-dbc", "ablativeDegraded") : m.flags?.["warhammer-dbc"]?.ablativeDegraded
+        ) || 0);
+        const baseAbl = Number(e.apAll) > 0 ? Number(e.apAll) : 5;
+        shieldApMod += Math.max(0, baseAbl - degraded);
+      } else {
+        shieldApMod += Number(e.apAll) || 0;
+      }
+    }
   }
   return { shieldApMod, shieldBlastDouble };
+}
+
+/** Прикрывает ли данный ручной щит указанную локацию брони (с учётом руки и поднятого щита/защитной стойки). */
+export function shieldCoversLocation(actor, item, armorKey) {
+  if (!isHandShield(item) || !item.system?.equipped) return false;
+  if (!armorKey) return true;
+  const inDefStance = actor?.system?.meleeStance === "defensive";
+  const hand   = item.getFlag?.("warhammer-dbc", "shieldHand") || item.flags?.["warhammer-dbc"]?.shieldHand || "left";
+  const raised = Boolean(item.getFlag?.("warhammer-dbc", "shieldRaised") ?? item.flags?.["warhammer-dbc"]?.shieldRaised) || inDefStance;
+  const z = parseShieldZones(item.system.shieldZones, hand);
+  if (z.full.includes(armorKey)) return true;
+  if (!raised) return false;
+  if (z.partial.includes(armorKey)) return true;
+  const pick = Number((item.getFlag?.("warhammer-dbc", "shieldVariant") ?? item.flags?.["warhammer-dbc"]?.shieldVariant) ?? 0);
+  for (const v of z.variants) {
+    if ((v[pick] || v[0] || []).includes(armorKey)) return true;
+  }
+  return false;
 }
 
 /**

@@ -23,6 +23,7 @@ const ELDAR_EXTRA_REACT_RACES = new Set(["azuriane", "drukhari", "ynnari", "exod
 const ELDAR_EXTRA_REACT_TRAIT_RE = /Eldarten|Эльдартен|Эльдарское Тело|Druchiiten|Друкхиитен|Друкхарийское Тело|Oteshii|Отешии|Серые Люди/i;
 const ACROBATIC_MASTERY_RE = /Acrobatic Mastery|Акробатическое Мастерство/i;
 const CRUEL_DESIRE_RE = /Cruel Desire|Жестокое Желание/i;
+const COGNITION_OF_DANCE_RE = /Cognition of Dance|Познание Танца/i;
 
 /** Проверить, активна ли на акторе Ярость (Frenzy). */
 export function isFrenziedActor(actor) {
@@ -139,6 +140,11 @@ export function calcDetailedReactions(actor) {
     pattern: CRUEL_DESIRE_RE,
     types: ["talent", "ability"]
   });
+  const hasCognitionOfDance = hasItemBySlugOrPattern(actor, {
+    slug: "cognition-of-dance",
+    pattern: COGNITION_OF_DANCE_RE,
+    types: ["talent", "ability"]
+  });
 
   const stepAsideItems = items.filter(i => (i?.type === "talent" || i?.type === "ability") && (
     String(i.system?.slug || "").toLowerCase() === "step-aside"
@@ -172,11 +178,12 @@ export function calcDetailedReactions(actor) {
   if (hasAcrobaticMastery) notes.push("Acrobatic Mastery: +2 базовые Реакции");
   else if (hasEldarExtraReact) notes.push("Eldarten/Druchiiten/Oteshii: +1 базовая Реакция");
   if (danceOfDeathReact) notes.push("Dance of Death / Танец Смерти (Лёгкий Покров): +1 Реакция на Избегание");
+  if (hasCognitionOfDance) notes.push("Cognition of Dance / Познание Танца: +1 Реакция (только Уклонение)");
   if (hasCruelDesire) notes.push("Cruel Desire / Жестокое Желание: +1 Реакция Боли (только таланты Боли)");
 
   const base = 1 + racialReact + extra.base + hrReact;
   let evadeOnly = stepAsideBonus + defStanceReact + danceOfDeathReact + extra.evadeOnly;
-  let dodgeOnly = extra.dodgeOnly + vehSwerveReact;
+  let dodgeOnly = extra.dodgeOnly + vehSwerveReact + (hasCognitionOfDance ? 1 : 0);
   let parryOnly = extra.parryOnly;
   const painOnly = hasCruelDesire ? 1 : 0;
 

@@ -79,6 +79,18 @@ export function bindAdvanceMeta(html) {
     }
   });
 
+  html.find(".implant-mode-toggle-btn").on("click", async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (!item || (item.type !== "implant" && item.type !== "cybernetic")) return;
+    const { implantMech, isImplantToggleActive } = await import("../../../constants/implant-mechanics.mjs");
+    const mech = implantMech(item.name, item.system?.category);
+    const cur = isImplantToggleActive(item, mech);
+    await item.setFlag("warhammer-dbc", "techActive", !cur);
+    ui.notifications?.info(`${item.name}: ${mech?.toggle?.label || "режим"} — ${!cur ? "ВКЛ" : "ВЫКЛ"}`);
+  });
+
   // Пикеры Черт / Талантов / Снаряжения / Мутаций / Даров Богов.
   html.find(".trait-add-btn").on("click", ev => { ev.preventDefault(); this._openItemPicker("trait"); });
   html.find(".trait-add-btn").on("contextmenu", async ev => {

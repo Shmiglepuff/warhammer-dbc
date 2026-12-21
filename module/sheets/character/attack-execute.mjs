@@ -80,13 +80,17 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
     const c = condModList[parseInt(cb.dataset.idx, 10)];
     if (c) ammoCondSel.push(c);
   });
+  const totalPainCost = ammoCondSel.reduce((n, c) => n + Math.max(0, Number(c?.painCost) || 0), 0);
+  if (totalPainCost > 0) {
+    const curPain = Math.max(0, Number(actor.system?.fate?.value) || 0);
+    if (curPain < totalPainCost) {
+      ui.notifications?.warn(`${item.name}: недостаточно Очков Боли (нужно ${totalPainCost}, доступно ${curPain}).`);
+      return null;
+    }
+    await actor.update({ "system.fate.value": curPain - totalPainCost });
+  }
   qAll(".atk-tal-cb:checked:not(:disabled)").forEach(cb => { modSum += parseInt(cb.dataset.value, 10) || 0; });
   const talentToggles = [...qAll(".atk-tal-toggle:checked")].map(cb => cb.dataset.key);
-  const ammoCondDmg = ammoCondSel.reduce((n, c) => n + (Number(c.dmg) || 0), 0);
-  const ammoCondPen = ammoCondSel.reduce((n, c) => n + (Number(c.pen) || 0), 0);
-  const ammoCondDmgDice = ammoCondSel.reduce((n, c) => n + (Number(c.dmgDice) || 0), 0);
-  const ammoCondProps = ammoCondSel.flatMap(c => c.wp || []);
-  const ammoCondRemove = ammoCondSel.flatMap(c => c.rm || []);
 
   const techPreSwift = !!techniqueOpts.isSwift;
   const techPreLight = !!techniqueOpts.isLightning;
@@ -152,7 +156,8 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
       gripDmgFlat: gripDef ? gripDef.dmgFlat : 0,
       gripSbHalf: gripDef ? gripDef.sbHalf : false,
       gripSecDieDrop: !!(gripDef?.secDieDrop),
-      ammoCondProps, ammoCondRemove, ammoCondDmg, ammoCondPen, ammoCondDmgDice, talentToggles,
+      condMods: ammoCondSel,
+      talentToggles,
       ammoCondLabels: ammoCondSel.map(c => c.label),
       aimingLabel,
       commandPresence: !!cmdAtk.presence.extreme,

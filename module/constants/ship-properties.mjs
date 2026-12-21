@@ -12,6 +12,9 @@
 //       crewPer       : макс. Населения += per × rating
 //       aimer: true   : бонус BS орудия = rating (на узле-орудии — только ему,
 //                       на прочем узле — всем орудиям корабля)
+//       boardingDefFlat : фиксированный бонус защиты от абордажа (напр. Dreadnought +20)
+//       dreadnought     : true → колоссальный корпус (нет потерь CM/CP при HI ≥ 100)
+//       orbitalStrikePer: бонус к BS при орбитальном обстреле += per × rating
 //       repairMod     : штраф к Tech-Use при ремонте (информативно)
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -41,7 +44,7 @@ export const SHIP_PROPERTIES = {
   devastating:     { key:"devastating", label:"Разрушительное", en:"Devastating (X; Y)", rating:true, rating2:true, cat:"weapon",
                      desc:"Все атаки узлов типа Y получают +X к урону." },
   dreadnought:     { key:"dreadnought", label:"Дредноут", en:"Dreadnought", cat:"hull",
-                     desc:"Колоссальный корпус: нет потерь CM/CP от пробоин до HI 100; Internal Defense (+20); нельзя «Проложить курс»/«Манёвр уклонения»." },
+                     desc:"Колоссальный корпус: нет потерь CM/CP от пробоин до HI 100; Internal Defense (+20); нельзя «Проложить курс»/«Манёвр уклонения».", auto:{ boardingDefFlat:20, dreadnought:true } },
   easyToRepair:    { key:"easyToRepair", label:"Лёгкий в починке", en:"Easy to Repair (X)", rating:true, cat:"hull",
                      desc:"Длительный ремонт восстанавливает доп. +X Прочности корпуса при успехе." , auto:{ repairHiPer:1 } },
   effectiveDistance:{ key:"effectiveDistance", label:"Эффективная дистанция", en:"Effective Distance (X; Y)", rating:true, rating2:true, cat:"weapon",
@@ -95,7 +98,7 @@ export const SHIP_PROPERTIES = {
   multipurpose:    { key:"multipurpose", label:"Многоцелевой Корабль", en:"Multipurpose Craft (X; Y, Z)", rating:true, cat:"misc",
                      desc:"Основное назначение X (Рейтинг Судна); может работать как Y с Рейтингом Z." },
   orbitalStrike:   { key:"orbitalStrike", label:"Орбитальный Удар", en:"Orbital Strike (X)", rating:true, cat:"weapon",
-                     desc:"Тесты BS по целям на поверхности планеты +X." },
+                     desc:"Тесты BS по целям на поверхности планеты +X.", auto:{ orbitalStrikePer:1 } },
   paucity:         { key:"paucity", label:"Малочисленность", en:"Paucity (X)", rating:true, cat:"crew",
                      desc:"Макс. CP −X.", auto:{ crewPer:-1 } },
   penetrating:     { key:"penetrating", label:"Пробивное", en:"Penetrating (X)", rating:true, cat:"weapon",

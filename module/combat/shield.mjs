@@ -9,6 +9,7 @@
 
 import { SHIELD_STATUS } from "../constants/shield-enums.mjs";
 import { applyShieldOverloadQuality, applyShieldRatingQuality } from "../constants/quality.mjs";
+import { resolveImplantShieldStats } from "../constants/implant-mechanics.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { builtInArmorShieldFor, fieldModeEffects } from "../constants/drukhari-armor-fields.mjs";
@@ -40,8 +41,12 @@ export async function _toggleShield(actor, item) {
     ui.notifications?.warn("Имплант не установлен — сначала установите его в Хирургеоне.");
     return;
   }
-  const { sys, p } = _sstate(item);
-  const status = sys.status || "inactive";
+  const isImp = item.type === "implant" || item.type === "cybernetic";
+  const qBoost = Number(actor?.system?.frameState?.qualityBoost) || 0;
+  const impShStats = isImp ? resolveImplantShieldStats(item, qBoost) : null;
+  const { sys: rawSys, p } = _sstate(item);
+  const sys = impShStats ? { ...rawSys, ...impShStats } : rawSys;
+  const status = rawSys.status || "inactive";
 
   // Перегружен/повреждён — только выключить
   if (status === "overloaded" || status === "damaged") {
@@ -107,11 +112,9 @@ export async function _toggleShield(actor, item) {
         "shield-msg-active"
       );
     } else {
-      const effOv = applyShieldOverloadQuality(
-        sys.overloadThreshold || 0,
-        item.type === "forcefield" ? (item.system.quality || "common") : "common",
-        item
-      );
+      const effOv = item.type === "forcefield"
+        ? applyShieldOverloadQuality(sys.overloadThreshold || 0, item.system.quality || "common", item)
+        : (Number(sys.overloadThreshold) || 0);
       await _shieldChatMsg(actor, item,
         `${rollIcon("shield","#4dffa6")}Щит активирован`,
         `${esc(item.name)} — рейтинг <b>1–${rating}</b>${effOv > 0
@@ -125,6 +128,14 @@ export async function _toggleShield(actor, item) {
       [p + "status"]:        "active",
       [p + "currentRating"]: rating
     };
+    if (impShStats) {
+      actPatch[p + "enabled"]           = true;
+      actPatch[p + "shieldNature"]      = impShStats.shieldNature;
+      actPatch[p + "shieldType"]        = impShStats.shieldType;
+      actPatch[p + "ratingMin"]         = impShStats.ratingMin;
+      actPatch[p + "ratingMax"]         = impShStats.ratingMax;
+      actPatch[p + "overloadThreshold"] = impShStats.overloadThreshold;
+    }
     if (p === "system.") actPatch["system.equipped"] = true;
     await item.update(actPatch);
     if ((actor?.type === "daemon" || actor?.type === "demonPrince") && /Sorcerous Barrier|Чародейский Барьер/i.test(item.name || "")) {
@@ -155,6 +166,8 @@ async function _enforceSingleShieldPerNature(actor, newItem, newSys) {
 
   const newDeflector = newSys.shieldType === "deflector";
   const newOverloads = (newSys.overloadThreshold || 0) > 0;
+  const newAllowTechCoexist = Boolean(newSys.allowTechCoexist && nature === "technological");
+  const qBoost = Number(actor?.system?.frameState?.qualityBoost) || 0;
   let selfOverload = false;
 
   const itemUpdates = [];
@@ -162,8 +175,15 @@ async function _enforceSingleShieldPerNature(actor, newItem, newSys) {
 
   for (const other of others) {
     const { sys: os, p: op } = _sstate(other);
+    const otherStats = (other.type === "implant" || other.type === "cybernetic")
+      ? resolveImplantShieldStats(other, qBoost)
+      : null;
+    // Встроенный Рефрактор может быть активен одновременно с другим технологическим щитом без взаимной перегрузки.
+    if (nature === "technological" && (newAllowTechCoexist || otherStats?.allowTechCoexist)) {
+      continue;
+    }
     const otherDeflector = os.shieldType === "deflector";
-    const otherOverloads = (os.overloadThreshold || 0) > 0;
+    const otherOverloads = (otherStats ? otherStats.overloadThreshold : (os.overloadThreshold || 0)) > 0;
     // Дефлектор с любой стороны: не вызывает перегрузки, но по стр. 240 активным
     // остаётся только один щит каждой природы — прежний просто выключается.
     if (newDeflector || otherDeflector) {
@@ -339,16 +359,18 @@ export async function _toggleDaemonSorcerousBarrier(actor) {
 /** Ручной бросок врождённого или встроенного в броню щита (1d100 ≤ рейтинг). */
 export async function _rollInnateShield(actor, kind = "trueForm", itemId = "") {
   let def = INNATE_DAEMON_SHIELDS[kind] || INNATE_DAEMON_SHIELDS.trueForm;
-  const armorItem = itemId ? actor?.items?.get?.(itemId) : null;
-  if (kind === "incubusDeflector" && armorItem) {
-    const bsh = builtInArmorShieldFor(armorItem);
-    if (bsh) {
-      def = { name: bsh.name, rating: bsh.ratingMax, shieldType: bsh.shieldType, shieldNature: bsh.shieldNature, overload: bsh.overloadThreshold || 0 };
-    }
-  } else if (kind === "armorField" && armorItem) {
+  const armorItem = itemId
+    ? actor?.items?.get?.(itemId)
+    : (actor?.items || []).find?.(i => i?.type === "armor" && i.system?.equipped && builtInArmorShieldFor(i, actor)?.key === kind) || null;
+  if (kind === "armorField" && armorItem) {
     const fsh = fieldModeEffects(armorItem).shield;
     if (fsh) {
       def = { name: `${armorItem.name} — Защитное поле`, rating: Number(fsh.ratingMax) || 25, shieldType: "dome", shieldNature: "technological", overload: Number(fsh.overload) || 0 };
+    }
+  } else if (armorItem && kind !== "sorcerousBarrier" && kind !== "trueForm") {
+    const bsh = builtInArmorShieldFor(armorItem, actor);
+    if (bsh) {
+      def = { name: bsh.name, rating: bsh.ratingMax, shieldType: bsh.shieldType, shieldNature: bsh.shieldNature, overload: bsh.overloadThreshold || 0 };
     }
   }
   if (kind === "armorField" && !(armorItem && fieldModeEffects(armorItem).shield)) {

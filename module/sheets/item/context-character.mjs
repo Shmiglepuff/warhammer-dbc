@@ -5,7 +5,7 @@ import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
          GEAR_CATEGORIES, TOOL_CATEGORIES,
          RIG_COMFORT, RIG_SLOT_SIZES }           from "../../constants/items.mjs";
 import { resolveRigProfile, RIG_COMFORT_LABEL }  from "../../constants/rig.mjs";
-import { implantMech, formatImplantAutoChips, resolveActorFrameState } from "../../constants/implant-mechanics.mjs";
+import { implantMech, isImplantToggleActive, formatImplantAutoChips, resolveActorFrameState } from "../../constants/implant-mechanics.mjs";
 import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/disease-meta.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
@@ -39,9 +39,10 @@ export function applyCharacterContext(item, context, addons = {}) {
     const skills = mech?.skills || [];
     const q      = (mech?.q && Object.keys(mech.q).length) ? mech.q : null;
     const note   = mech?.note || "";
-    const any    = Boolean(auto.length || traits.length || skills.length || note || q);
+    const toggle = mech?.toggle ? { label: mech.toggle.label, note: mech.toggle.note || "", active: isImplantToggleActive(item, mech) } : null;
+    const any    = Boolean(auto.length || traits.length || skills.length || note || q || toggle);
     if (any) {
-      context.implantMech = { auto, traits, skills, q, note, any };
+      context.implantMech = { auto, traits, skills, q, note, toggle, any };
     }
     context.hasLegacyCharBonus = Boolean(sys.effects.charBonusStat || Number(sys.effects.charBonusValue));
     context.hasLegacyArmourAll = Boolean(Number(sys.effects.armourAll));

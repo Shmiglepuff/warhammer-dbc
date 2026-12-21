@@ -12,7 +12,10 @@ import {
   COMPARTMENT_HAZARDS,
   pickCritCompartment,
   appendShipDamageLog,
-  isStatusDamagedFlag
+  isStatusDamagedFlag,
+  isIntegralComponent,
+  resolveIntegralParentKind,
+  normalizeCompartmentStatus
 } from "../helpers/ship-damage.mjs";
 
 export const SHIP_SECTOR_RU = Object.freeze({
@@ -51,6 +54,138 @@ function _itemsArray(actor) {
   if (!actor?.items) return [];
   if (Array.isArray(actor.items)) return actor.items;
   return [...(actor.items.values?.() ?? actor.items ?? [])];
+}
+
+function _hasShipProp(item, key) {
+  return (Array.isArray(item?.system?.shipProps) ? item.system.shipProps : []).some(p => p?.key === key);
+}
+
+function _sumShipProp(item, key, defaultRating = 1) {
+  return (Array.isArray(item?.system?.shipProps) ? item.system.shipProps : [])
+    .filter(p => p?.key === key)
+    .reduce((acc, p) => acc + (Number(p.rating) || defaultRating), 0);
+}
+
+function _readFlagMap(actor, key) {
+  let raw = null;
+  try {
+    raw = typeof actor?.getFlag === "function"
+      ? actor.getFlag("warhammer-dbc", key)
+      : actor?.flags?.["warhammer-dbc"]?.[key];
+  } catch {
+    raw = actor?.flags?.["warhammer-dbc"]?.[key];
+  }
+  return (raw && typeof raw === "object" && !Array.isArray(raw)) ? { ...raw } : {};
+}
+
+async function _writeFlagMap(actor, key, value) {
+  if (!actor) return;
+  if (typeof actor.setFlag === "function") {
+    await actor.setFlag("warhammer-dbc", key, value);
+  } else if (typeof actor.update === "function") {
+    await actor.update({ [`flags.warhammer-dbc.${key}`]: value });
+  } else {
+    actor.flags ??= {};
+    actor.flags["warhammer-dbc"] ??= {};
+    actor.flags["warhammer-dbc"][key] = value;
+  }
+}
+
+/**
+ * Разбор боевых свойств конкретного корабельного орудия с учётом узлов-улучшений корабля
+ * (`Devastating`, `Effective Distance`, `Турбобатареи`, `Volkite`, `Havoc`, `Penetrating`,
+ * `Chain Reaction`, `Vapourisation`, `Lifetaker`, `Terminal Penetration`, `Slow Reload`,
+ * `Death From the Sky`, `Дестабилизирующие макробатареи`).
+ */
+export function resolveShipWeaponProperties(weaponItem, shipActor = null) {
+  const sys = weaponItem?.system || {};
+  const w = sys.weapon || {};
+  const wType = String(w.wType || "macrobattery");
+  const name = String(weaponItem?.name || "");
+  const aspects = String(sys.aspects || "");
+  const desc = String(sys.description || "");
+  const props = Array.isArray(sys.shipProps) ? sys.shipProps : [];
+  const combat = shipActor?.system?.derived?.combat || {};
+
+  const isLance = wType === "lance";
+  const isMacro = wType === "macrobattery";
+  const isPlasma = wType !== "torpedo" && wType !== "bay"
+    && /плазм|plasma|гекатер|звёздных пушек|звездных пушек/i.test(name);
+
+  const penMatch = aspects.match(/Penetrating\s*(?:\(\d+\))?\s*[:;]\s*([^.]+)/i);
+  const penText = String(penMatch?.[1] || "");
+  const penetratingArmour = Boolean(penMatch && /armour|armor|брон/i.test(penText));
+  const penetratingShields = Boolean(penMatch && /void\s*shield|щит/i.test(penText));
+  const penetratingHolofields = Boolean(penMatch && /holofield|голопол/i.test(penText));
+
+  const ownDevastating = _sumShipProp(weaponItem, "devastating", 1);
+  const shipDev = combat.devastating || {};
+  const devastatingBonus = ownDevastating
+    + (Number(shipDev.all) || 0)
+    + (isLance ? (Number(shipDev.lance) || 0) : 0)
+    + (isPlasma ? (Number(shipDev.plasma) || 0) : 0)
+    + (isMacro ? (Number(shipDev.macrobattery) || 0) : 0);
+
+  const ownRange = props.filter(p => p?.key === "effectiveDistance").reduce((a, p) => a + (Number(p.rating) || 0), 0);
+  const shipRng = combat.effectiveDistance || {};
+  const rangeBonus = ownRange
+    + (Number(shipRng.all) || 0)
+    + (isLance ? (Number(shipRng.lance) || 0) : 0)
+    + (isPlasma ? (Number(shipRng.plasma) || 0) : 0)
+    + (isMacro ? (Number(shipRng.macrobattery) || 0) : 0);
+
+  const volkite = _hasShipProp(weaponItem, "volkite");
+  const havoc = _sumShipProp(weaponItem, "havoc", 1);
+  const hasVapourisation = _hasShipProp(weaponItem, "vapourisation");
+  const chainAdd = _sumShipProp(weaponItem, "chainReaction", 1);
+  const chainReactionTargets = Math.max(1, hasVapourisation ? 2 : 1, chainAdd > 0 ? 1 + chainAdd : 1);
+  const lifetakerPerHit = _sumShipProp(weaponItem, "lifetaker", 1);
+  const terminalPenetration = props
+    .filter(p => p?.key === "terminalPenetration")
+    .reduce((m, p) => Math.max(m, Number(p.rating) || 0), 0);
+  const slowReload = _hasShipProp(weaponItem, "slowReload");
+  const deathFromSky = _hasShipProp(weaponItem, "deathFromSky");
+  const isIonDestabilizer = /дестабилизирующ/i.test(name) || /ионный\s+взрыв/i.test(desc);
+  const ignoreLongRange = Boolean(isMacro && combat.turboBatteries);
+
+  return {
+    wType,
+    isLance,
+    isMacro,
+    isPlasma,
+    volkite,
+    havoc,
+    penetratingArmour,
+    penetratingShields,
+    penetratingHolofields,
+    devastatingBonus,
+    rangeBonus,
+    chainReactionTargets,
+    lifetakerPerHit,
+    terminalPenetration,
+    slowReload,
+    deathFromSky,
+    isIonDestabilizer,
+    ignoreLongRange
+  };
+}
+
+/** Записать орудие с Slow Reload на перезарядку (по умолчанию 2: пропуск текущего и следующего СХ). */
+export async function markShipWeaponSlowReload(shipActor, weaponId, turns = 2) {
+  if (!shipActor || !weaponId) return {};
+  const map = _readFlagMap(shipActor, "slowReload");
+  map[String(weaponId)] = Math.max(1, Math.floor(Number(turns) || 2));
+  await _writeFlagMap(shipActor, "slowReload", map);
+  return map;
+}
+
+/** Снять статус перезарядки Slow Reload с орудия вручную. */
+export async function clearShipWeaponSlowReload(shipActor, weaponId) {
+  if (!shipActor || !weaponId) return {};
+  const map = _readFlagMap(shipActor, "slowReload");
+  delete map[String(weaponId)];
+  await _writeFlagMap(shipActor, "slowReload", map);
+  return map;
 }
 
 /** Определить относительный пеленг цели (−180; 180] и 90°-сектор относительно носа корабля. */
@@ -148,21 +283,22 @@ export function computeShipArcAndRange(shipActor, attackerToken, targetToken, gr
 
 function _evalWeaponGeo(item, shipActor, relBearing, dist, isVU) {
   const w = item?.system ? effectiveWeapon(item.system) : (item || {});
+  const props = resolveShipWeaponProperties(item, shipActor);
   const arc = String(item?.system?.weapon?.arc || w.arc || "");
-  const range = Number(w.range) || 0;
-  const arcOk = evaluateShipWeaponArc(item, shipActor?.system?.shipType, relBearing);
+  const range = Math.max(0, (Number(w.range) || 0) + props.rangeBonus);
+  const arcOk = evaluateShipWeaponArc(item, shipActor?.system?.derived?.shipType || shipActor?.system?.shipType, relBearing);
   let band = null;
   let outOfRange = false;
   if (isVU && dist != null && range > 0) {
     if (dist > range * 2) {
       outOfRange = true;
-      band = -10;
+      band = props.ignoreLongRange ? 0 : -10;
     } else if (dist <= range / 2) {
       band = 10;
     } else if (dist <= range) {
       band = 0;
     } else {
-      band = -10;
+      band = props.ignoreLongRange ? 0 : -10;
     }
   }
   return {
@@ -170,6 +306,8 @@ function _evalWeaponGeo(item, shipActor, relBearing, dist, isVU) {
     arcAbbr: SHIP_ARC_ABBR[arc] || "",
     arcOk,
     range,
+    rangeBonus: props.rangeBonus,
+    ignoreLongRange: props.ignoreLongRange,
     band,
     outOfRange
   };
@@ -179,6 +317,8 @@ function _evalWeaponGeo(item, shipActor, relBearing, dist, isVU) {
  * Чистый расчёт прохождения залпа через Пустотные щиты и Броню корпуса.
  * Макробатареи (sumDamage=true): щиты гасят слабейшие попадания, броня вычитается из суммы.
  * Лэнсы/Торпеды/Нова (sumDamage=false): броня (если не игнорируется) вычитается из каждого попадания.
+ * Поддерживает `volkite` (удвоение прошедших щиты попаданий), `flickeringShield` (1d10 ≤ 3: щит
+ * локально перегружается и не отменяет попадание) и `isIonDestabilizer` (0 HI, обесточивает 1 узел / 5 урона).
  */
 export function resolveVoidShieldsAndHull({
   rawDamages = [],
@@ -187,7 +327,12 @@ export function resolveVoidShieldsAndHull({
   ignoreArmour = false,
   shieldsApply = true,
   sumDamage = true,
-  critTriggered = false
+  critTriggered = false,
+  volkite = false,
+  flickeringShield = false,
+  flickerRolls = null,
+  rng = Math.random,
+  isIonDestabilizer = false
 } = {}) {
   const hits = (Array.isArray(rawDamages) ? rawDamages : [])
     .map(n => Math.max(0, Number(n) || 0));
@@ -195,29 +340,223 @@ export function resolveVoidShieldsAndHull({
   const arm = Math.max(0, Number(armour) || 0);
 
   const ordered = sumDamage ? [...hits].sort((a, b) => a - b) : [...hits];
-  const shieldsUsed = shieldsApply ? Math.min(vs, ordered.length) : 0;
+  let shieldsUsed = 0;
+  let flickerFailed = 0;
+  const flickerDetails = [];
+  let passed = [];
+
+  if (!shieldsApply || vs <= 0 || ordered.length === 0) {
+    passed = ordered.slice();
+  } else if (!flickeringShield) {
+    shieldsUsed = Math.min(vs, ordered.length);
+    passed = ordered.slice(shieldsUsed);
+  } else {
+    let shieldsLeft = vs;
+    let rollIdx = 0;
+    for (const dmg of ordered) {
+      if (shieldsLeft > 0) {
+        shieldsLeft -= 1;
+        const rVal = Array.isArray(flickerRolls) && flickerRolls[rollIdx] != null
+          ? Number(flickerRolls[rollIdx])
+          : (Math.floor((typeof rng === "function" ? rng() : Math.random()) * 10) + 1);
+        rollIdx += 1;
+        if (rVal <= 3) {
+          flickerFailed += 1;
+          flickerDetails.push({ roll: rVal, failed: true, dmg });
+          passed.push(dmg);
+        } else {
+          shieldsUsed += 1;
+          flickerDetails.push({ roll: rVal, failed: false, dmg });
+        }
+      } else {
+        passed.push(dmg);
+      }
+    }
+  }
+
   const overloaded = Boolean(shieldsApply && vs > 0 && ordered.length >= vs);
-  const passed = ordered.slice(shieldsUsed);
+  let volkiteApplied = false;
+  if (volkite && passed.length > 0) {
+    passed = passed.flatMap(v => [v, v]);
+    volkiteApplied = true;
+  }
 
   let hullDamage = 0;
+  let ionUnpoweredCount = 0;
   if (passed.length > 0) {
-    if (sumDamage) {
-      const total = passed.reduce((acc, v) => acc + v, 0);
+    const total = passed.reduce((acc, v) => acc + v, 0);
+    if (isIonDestabilizer) {
+      hullDamage = 0;
+      ionUnpoweredCount = Math.floor(total / 5);
+    } else if (sumDamage) {
       hullDamage = ignoreArmour ? total : Math.max(0, total - arm);
     } else {
       hullDamage = passed.reduce((acc, v) => acc + (ignoreArmour ? v : Math.max(0, v - arm)), 0);
     }
-    if (critTriggered && hullDamage === 0) hullDamage = 1;
+    if (!isIonDestabilizer && critTriggered && hullDamage === 0) hullDamage = 1;
   }
 
   return {
     hitsTotal: ordered.length,
     shieldsUsed,
+    flickerFailed,
+    flickerDetails,
     overloaded,
+    volkiteApplied,
     hitsAfterShields: passed.length,
     passedDamages: passed,
-    hullDamage
+    hullDamage,
+    ionUnpoweredCount
   };
+}
+
+function _isShipDreadnought(actor) {
+  if (actor?.system?.derived?.combat?.isDreadnought) return true;
+  return _itemsArray(actor).some(i => i?.type === "component" && i.system?.kind === "hull" && _hasShipProp(i, "dreadnought"));
+}
+
+/**
+ * Применить урон Прочности корпуса к кораблю с учётом `Dreadnought` (нет потерь CM/CP, пока HI ≥ 100),
+ * `crewMods` (Enduring/Weak Spirit, Tempered/Weak Flesh, мин. 1 при потере) и `extraCpLoss` (`Lifetaker`).
+ */
+export async function applyShipHullDamageToActor(actor, dmg, {
+  extraCpLoss = 0,
+  ignoreDreadnought = false
+} = {}) {
+  if (!actor || actor.type !== "ship") return { ok: false, reason: "not-ship" };
+  const d = Math.max(0, Number(dmg) || 0);
+  const extraCp = Math.max(0, Number(extraCpLoss) || 0);
+  if (d <= 0 && extraCp <= 0) return { ok: false, reason: "no-damage" };
+
+  const cur = Math.max(0, Number(actor.system?.hullIntegrity?.value) || 0);
+  const next = Math.max(0, cur - d);
+  const lost = cur - next;
+  const isDreadnought = !ignoreDreadnought && _isShipDreadnought(actor);
+  // Дредноут: нет потерь CM/CP от пробоин, пока HI ≥ 100 (если пробой пересёк 100 — считаются только очки ниже 100).
+  const effectiveCrewHit = isDreadnought
+    ? (next >= 100 ? 0 : Math.max(0, Math.min(cur, 100) - next))
+    : lost;
+
+  const cp = Number(actor.system?.crew?.population) || 0;
+  const cm = Number(actor.system?.crew?.morale) || 0;
+  const cMods = actor.system?.derived?.crewMods || {};
+  const cpFromHull = effectiveCrewHit > 0 ? Math.max(1, effectiveCrewHit + (Number(cMods.cpLoss) || 0)) : 0;
+  const cmDelta = effectiveCrewHit > 0 ? Math.max(1, effectiveCrewHit + (Number(cMods.cmLoss) || 0)) : 0;
+  const cpDelta = cpFromHull + extraCp;
+
+  if (typeof actor.update === "function") {
+    await actor.update({
+      "system.hullIntegrity.value": next,
+      "system.crew.population": Math.max(0, cp - cpDelta),
+      "system.crew.morale": Math.max(0, cm - cmDelta)
+    });
+  }
+
+  return {
+    ok: true,
+    cur,
+    next,
+    lost,
+    effectiveCrewHit,
+    dreadnoughtProtected: isDreadnought && lost > effectiveCrewHit,
+    cpDelta,
+    cmDelta,
+    extraCpLoss: extraCp,
+    crippledNow: next === 0
+  };
+}
+
+function _getComponentRobustRating(comp, shipActor) {
+  if (!comp) return 0;
+  let best = 0;
+  for (const p of (Array.isArray(comp.system?.shipProps) ? comp.system.shipProps : [])) {
+    if (p?.key === "robustDesign") {
+      const r = Number(p.rating) || 0;
+      if (r > 0) best = best > 0 ? Math.min(best, r) : r;
+    }
+  }
+  if (comp.system?.kind === "drive") {
+    let ext = Number(shipActor?.system?.derived?.combat?.driveRobustRating) || 0;
+    if (!ext) {
+      for (const c of _itemsArray(shipActor)) {
+        if (c?.type !== "component" || c.system?.kind === "drive" || isShipNodeDown(c.system)) continue;
+        if (!/плазменн|plasma\s*drive/i.test(String(c.system?.aspects || ""))) continue;
+        for (const p of (Array.isArray(c.system?.shipProps) ? c.system.shipProps : [])) {
+          if (p?.key === "robustDesign") {
+            const r = Number(p.rating) || 0;
+            if (r > 0) ext = ext > 0 ? Math.min(ext, r) : r;
+          }
+        }
+      }
+    }
+    if (ext > 0) best = best > 0 ? Math.min(best, ext) : ext;
+  }
+  return best;
+}
+
+/**
+ * Обесточить `count` случайных запитанных узлов (для Дестабилизирующих макробатарей / Ионного взрыва).
+ */
+export async function applyIonDestabilizerUnpower(shipActor, count, {
+  rng = Math.random,
+  robustRoll = null,
+  postChat = true
+} = {}) {
+  if (!shipActor || shipActor.type !== "ship") return { ok: false, reason: "not-ship", unpowered: [], resisted: [] };
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  if (n <= 0) return { ok: true, unpowered: [], resisted: [] };
+
+  const exclude = new Set();
+  const unpowered = [];
+  const resisted = [];
+  for (let i = 0; i < n; i++) {
+    const pool = _itemsArray(shipActor).filter(c =>
+      c?.type === "component"
+      && c.system?.kind !== "hull"
+      && !isIntegralComponent(c)
+      && !isShipNodeDown(c.system)
+      && !exclude.has(c.id)
+    );
+    if (!pool.length) break;
+    const rIdx = Math.min(pool.length - 1, Math.floor((typeof rng === "function" ? rng() : Math.random()) * pool.length));
+    const comp = pool[rIdx];
+    exclude.add(comp.id);
+
+    const robustThr = _getComponentRobustRating(comp, shipActor);
+    if (robustThr > 0) {
+      const rRoll = typeof robustRoll === "function"
+        ? Number(robustRoll(comp, i))
+        : (robustRoll != null ? Number(robustRoll) : (Math.floor((typeof rng === "function" ? rng() : Math.random()) * 10) + 1));
+      if (rRoll >= robustThr) {
+        resisted.push({ id: comp.id, name: comp.name, roll: rRoll, threshold: robustThr });
+        continue;
+      }
+    }
+    if (typeof comp.update === "function") {
+      await comp.update({ "system.status": "unpowered", "system.damaged": true });
+    }
+    unpowered.push({ id: comp.id, name: comp.name });
+    await appendShipDamageLog(shipActor, {
+      ts: Date.now(),
+      compId: comp.id,
+      compName: comp.name,
+      status: "unpowered",
+      critRoll: null,
+      note: "Ионный взрыв: узел обесточен"
+    });
+  }
+
+  if (postChat && (unpowered.length || resisted.length) && globalThis.ChatMessage?.create) {
+    const lines = [];
+    if (unpowered.length) lines.push(`<div class="roll-damage-meta">⚡ Обесточены узлы: <b>${esc(unpowered.map(u => u.name).join(", "))}</b></div>`);
+    if (resisted.length) lines.push(`<div class="roll-damage-meta">🛡 Выдержали (Надёжная конструкция): ${esc(resisted.map(r => `${r.name} (${r.roll}≥${r.threshold})`).join(", "))}</div>`);
+    const payload = {
+      speaker: globalThis.ChatMessage.getSpeaker?.({ actor: shipActor }) || { alias: shipActor.name },
+      content: `<div class="wh-roll-result"><div class="roll-header">⚡ Ионный взрыв — ${esc(shipActor.name)}</div>${lines.join("")}</div>`
+    };
+    await globalThis.ChatMessage.create(globalThis.game ? applyChatMode(payload, chatMode()) : payload);
+  }
+  return { ok: true, unpowered, resisted };
 }
 
 /**
@@ -240,6 +579,8 @@ export function selectShipCritTargetComponent(shipActor, critRoll, rng = Math.ra
 
 /**
  * Применить критический эффект корабля: обновить статус реального отсека,
+ * учесть `Robust Design`, `Fragile Engine`, `Explosive`, `Integral` (каскадное обесточивание
+ * при разрушении родителя) и многоцелевые криты 1–2 (`Vapourisation` / `Chain Reaction`),
  * записать компактную запись (≤ 12) в `flags.warhammer-dbc.damageLog`,
  * оповестить визуальные слушатели через `Hooks.callAll("warhammer-dbc.voidCombatFx", ...)`
  * и при необходимости отправить карточку подтверждения в чат.
@@ -247,73 +588,205 @@ export function selectShipCritTargetComponent(shipActor, critRoll, rng = Math.ra
 export async function applyShipCriticalToActor(shipActor, critRoll, {
   componentId = "",
   attackerId = "",
+  count = 1,
   rng = Math.random,
+  robustRoll = null,
+  explosiveRoll = null,
+  explosiveDmgRoll = null,
   postChat = true
 } = {}) {
   if (!shipActor || shipActor.type !== "ship") return { ok: false, reason: "not-ship" };
-  const plan = selectShipCritTargetComponent(shipActor, critRoll, rng);
-  let targetComp = plan.component;
-  if (componentId) {
-    const explicit = _itemsArray(shipActor).find(i => i.id === componentId && i.type === "component");
-    if (explicit) targetComp = explicit;
-  }
+  const rollVal = Math.max(1, Math.min(12, Math.floor(Number(critRoll) || 1)));
+  const critEntry = getShipCrit(Math.min(11, rollVal));
+  const effectiveCount = (rollVal === 1 || rollVal === 2) ? Math.max(1, Math.floor(Number(count) || 1)) : 1;
 
-  const nextStatus = plan.nextStatus;
-  const shouldMarkDamaged = isStatusDamagedFlag(nextStatus);
-
-  if (targetComp && typeof targetComp.update === "function") {
-    await targetComp.update({
-      "system.status": nextStatus,
-      "system.damaged": shouldMarkDamaged
-    });
-  }
-
-  const extraUpdates = {};
+  const excludeIds = new Set();
+  const appliedTargets = [];
+  const cascadedUnpowered = [];
+  const explosions = [];
   const effects = [];
-  if (plan.rollVal === 9 || plan.rollVal === 10) {
+  let firstPlan = null;
+
+  const drawInt = (max) => Math.floor((typeof rng === "function" ? rng() : Math.random()) * max) + 1;
+
+  for (let idx = 0; idx < effectiveCount; idx++) {
+    const picked = pickCritCompartment(shipActor, rollVal, rng, { excludeIds });
+    if (!firstPlan) firstPlan = picked;
+    let targetComp = picked.component;
+    if (idx === 0 && componentId) {
+      const explicit = _itemsArray(shipActor).find(i => i.id === componentId && i.type === "component");
+      if (explicit) targetComp = explicit;
+    }
+    if (!targetComp) {
+      if (idx === 0) {
+        await appendShipDamageLog(shipActor, {
+          ts: Date.now(),
+          compId: "",
+          compName: critEntry?.name || `Крит #${rollVal}`,
+          status: picked.nextStatus,
+          critRoll: rollVal,
+          note: picked.note || critEntry?.name || picked.hazardLabel
+        });
+      }
+      break;
+    }
+    excludeIds.add(targetComp.id);
+
+    let nextStatus = picked.nextStatus;
+    const robustThr = _getComponentRobustRating(targetComp, shipActor);
+    let resisted = false;
+    if (robustThr > 0) {
+      const rVal = typeof robustRoll === "function"
+        ? Number(robustRoll(targetComp, idx))
+        : (robustRoll != null ? Number(robustRoll) : drawInt(10));
+      if (rVal >= robustThr) {
+        resisted = true;
+        effects.push(`🛡 Надёжная конструкция (${robustThr}+): 1d10=${rVal} — «${targetComp.name}» выдержал крит`);
+        appliedTargets.push({
+          componentId: targetComp.id,
+          componentName: targetComp.name,
+          status: normalizeCompartmentStatus(targetComp.system),
+          hazardLabel: COMPARTMENT_HAZARDS[normalizeCompartmentStatus(targetComp.system)]?.label || "Исправен",
+          resisted: true,
+          robustRoll: rVal,
+          robustThreshold: robustThr
+        });
+        continue;
+      }
+    }
+
+    // Fragile Engine: криты по двигателям (4, 6, 11, 12) всегда разрушают двигатель.
+    if (targetComp.system?.kind === "drive" && _hasShipProp(targetComp, "fragileEngine") && [4, 6, 11, 12].includes(rollVal)) {
+      nextStatus = "destroyed";
+      effects.push(`💥 Хрупкий двигатель: «${targetComp.name}» полностью разрушен`);
+    }
+
+    const shouldMarkDamaged = isStatusDamagedFlag(nextStatus);
+    if (typeof targetComp.update === "function") {
+      await targetComp.update({
+        "system.status": nextStatus,
+        "system.damaged": shouldMarkDamaged
+      });
+    }
+
+    // Explosive: при повреждении/уничтожении — 10% взрыв (узел уничтожен + 2d5 HI кораблю).
+    if ((nextStatus === "damaged" || nextStatus === "destroyed") && _hasShipProp(targetComp, "explosive")) {
+      const eRoll = typeof explosiveRoll === "function"
+        ? Number(explosiveRoll(targetComp, idx))
+        : (explosiveRoll != null ? Number(explosiveRoll) : drawInt(100));
+      if (eRoll <= 10) {
+        if (nextStatus !== "destroyed") {
+          nextStatus = "destroyed";
+          if (typeof targetComp.update === "function") {
+            await targetComp.update({ "system.status": "destroyed", "system.damaged": true });
+          }
+        }
+        let expDmg;
+        if (typeof explosiveDmgRoll === "function") {
+          expDmg = Math.max(0, Number(explosiveDmgRoll(targetComp, idx)) || 0);
+        } else if (explosiveDmgRoll != null) {
+          expDmg = Math.max(0, Number(explosiveDmgRoll) || 0);
+        } else if (typeof globalThis.Roll === "function") {
+          const er = await (new globalThis.Roll("2d5")).evaluate();
+          expDmg = Number(er.total) || 0;
+        } else {
+          expDmg = drawInt(5) + drawInt(5);
+        }
+        await applyShipHullDamageToActor(shipActor, expDmg);
+        explosions.push({ componentId: targetComp.id, componentName: targetComp.name, roll: eRoll, damage: expDmg });
+        effects.push(`💥 Взрывоопасный узел (1d100=${eRoll}≤10): «${targetComp.name}» сдетонировал — уничтожен, кораблю −${expDmg} HI`);
+      }
+    }
+
+    // Integral cascade: при уничтожении родительского узла (если живых аналогов не осталось) все Integral-улучшения обесточиваются.
+    if (nextStatus === "destroyed") {
+      const destroyedKind = String(targetComp.system?.kind || "");
+      const hasOtherParentAlive = _itemsArray(shipActor).some(c =>
+        c?.type === "component"
+        && c.id !== targetComp.id
+        && c.system?.kind === destroyedKind
+        && normalizeCompartmentStatus(c.system) !== "destroyed"
+      );
+      if (destroyedKind && !hasOtherParentAlive) {
+        for (const c of _itemsArray(shipActor)) {
+          if (c?.type !== "component" || c.id === targetComp.id) continue;
+          if (!isIntegralComponent(c)) continue;
+          if (resolveIntegralParentKind(c) !== destroyedKind) continue;
+          const st = normalizeCompartmentStatus(c.system);
+          if (st === "destroyed" || st === "unpowered") continue;
+          if (typeof c.update === "function") {
+            await c.update({ "system.status": "unpowered", "system.damaged": true });
+          }
+          cascadedUnpowered.push({ id: c.id, name: c.name, parentKind: destroyedKind });
+          effects.push(`⚡ Встроенный узел «${c.name}» обесточен (родитель уничтожен)`);
+        }
+      }
+    }
+
+    const hazardMeta = COMPARTMENT_HAZARDS[nextStatus];
+    const hazardLabel = hazardMeta?.label || picked.hazardLabel || nextStatus;
+    appliedTargets.push({
+      componentId: targetComp.id,
+      componentName: targetComp.name,
+      status: nextStatus,
+      hazardLabel,
+      resisted
+    });
+
+    await appendShipDamageLog(shipActor, {
+      ts: Date.now(),
+      compId: targetComp.id,
+      compName: targetComp.name,
+      status: nextStatus,
+      critRoll: rollVal,
+      note: picked.note || critEntry?.name || hazardLabel
+    });
+
+    try {
+      globalThis.Hooks?.callAll?.("warhammer-dbc.voidCombatFx", {
+        kind: "criticalHit",
+        attackerId: String(attackerId || ""),
+        targetId: String(shipActor.id || ""),
+        critStatus: nextStatus,
+        critRoll: rollVal,
+        componentId: targetComp.id,
+        componentName: targetComp.name
+      });
+    } catch { /* non-blocking visual hook */ }
+  }
+
+  const allResisted = appliedTargets.length > 0 && appliedTargets.every(t => t.resisted);
+  if ((rollVal === 9 || rollVal === 10) && !allResisted) {
     const cp = Number(shipActor.system?.crew?.population) || 0;
     const cm = Number(shipActor.system?.crew?.morale) || 0;
-    extraUpdates["system.crew.population"] = Math.floor(cp / 2);
-    extraUpdates["system.crew.morale"] = Math.floor(cm / 2);
+    const extraUpdates = {
+      "system.crew.population": Math.floor(cp / 2),
+      "system.crew.morale": Math.floor(cm / 2)
+    };
     effects.push(`CP ${cp} → ${extraUpdates["system.crew.population"]}, CM ${cm} → ${extraUpdates["system.crew.morale"]}`);
-  }
-  if (Object.keys(extraUpdates).length && typeof shipActor.update === "function") {
-    await shipActor.update(extraUpdates);
+    if (typeof shipActor.update === "function") {
+      await shipActor.update(extraUpdates);
+    }
   }
 
-  const hazardMeta = COMPARTMENT_HAZARDS[nextStatus];
-  const hazardLabel = hazardMeta?.label || plan.hazardLabel || nextStatus;
-  const logEntry = {
-    ts: Date.now(),
-    compId: targetComp?.id || "",
-    compName: targetComp?.name || plan.critEntry?.name || `Крит #${plan.rollVal}`,
-    status: nextStatus,
-    critRoll: plan.rollVal,
-    note: plan.note || plan.critEntry?.name || hazardLabel
-  };
-  await appendShipDamageLog(shipActor, logEntry);
-
-  try {
-    globalThis.Hooks?.callAll?.("warhammer-dbc.voidCombatFx", {
-      kind: "criticalHit",
-      attackerId: String(attackerId || ""),
-      targetId: String(shipActor.id || ""),
-      critStatus: nextStatus,
-      critRoll: plan.rollVal,
-      componentId: targetComp?.id || "",
-      componentName: targetComp?.name || ""
-    });
-  } catch { /* non-blocking visual hook */ }
+  const primary = appliedTargets[0] || null;
+  const finalStatus = primary ? primary.status : (firstPlan?.nextStatus || "damaged");
+  const finalHazardLabel = primary
+    ? primary.hazardLabel
+    : (COMPARTMENT_HAZARDS[finalStatus]?.label || firstPlan?.hazardLabel || finalStatus);
 
   if (postChat && globalThis.ChatMessage?.create) {
+    const compLines = appliedTargets.map(t =>
+      `<div class="roll-damage-meta">Отсек: <b>${esc(t.componentName)}</b> → ${t.resisted ? `<b>выдержал</b> (Надёжная конструкция)` : `статус <b>${esc(t.hazardLabel)}</b>`}</div>`
+    ).join("");
     const payload = {
       speaker: globalThis.ChatMessage.getSpeaker?.({ actor: shipActor }) || { alias: shipActor.name },
       content: `<div class="wh-roll-result">
-        <div class="roll-header">⚡ Крит корабля (${plan.rollVal}) — ${esc(shipActor.name)}</div>
-        <div class="roll-threshold"><b>${esc(plan.critEntry?.name || `Крит #${plan.rollVal}`)}</b></div>
-        ${targetComp ? `<div class="roll-damage-meta">Отсек: <b>${esc(targetComp.name)}</b> → статус <b>${esc(hazardLabel)}</b></div>` : ""}
+        <div class="roll-header">⚡ Крит корабля (${rollVal})${effectiveCount > 1 ? ` ×${effectiveCount}` : ""} — ${esc(shipActor.name)}</div>
+        <div class="roll-threshold"><b>${esc(critEntry?.name || `Крит #${rollVal}`)}</b></div>
+        ${compLines}
         ${effects.length ? `<div class="roll-damage-meta">${esc(effects.join(" · "))}</div>` : ""}
-        <div class="roll-distort-desc">${esc(plan.critEntry?.text || plan.note)}</div>
+        <div class="roll-distort-desc">${esc(critEntry?.text || firstPlan?.note || "")}</div>
       </div>`
     };
     await globalThis.ChatMessage.create(globalThis.game ? applyChatMode(payload, chatMode()) : payload);
@@ -321,12 +794,16 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
 
   return {
     ok: true,
-    rollVal: plan.rollVal,
-    critName: plan.critEntry?.name || "",
-    componentId: targetComp?.id || "",
-    componentName: targetComp?.name || "",
-    status: nextStatus,
-    hazardLabel,
+    rollVal,
+    critName: critEntry?.name || "",
+    componentId: primary?.componentId || "",
+    componentName: primary?.componentName || "",
+    status: finalStatus,
+    hazardLabel: finalHazardLabel,
+    resisted: allResisted,
+    targets: appliedTargets,
+    cascadedUnpowered,
+    explosions,
     effects
   };
 }
@@ -336,15 +813,19 @@ export const applyShipCriticalHit = applyShipCriticalToActor;
 /**
  * Автоматика начала Стратегического Хода корабля:
  * 1) Восстанавливает схлопнутые Пустотные Щиты, если генератор щитов исправен;
- * 2) Проверяет горящие и разгерметизированные узлы и выводит сводку в чат.
+ * 2) Обновляет счётчики Медленной Перезарядки (`Slow Reload`);
+ * 3) Проверяет горящие и разгерметизированные узлы и выводит сводку в чат.
  */
 export async function resolveShipTurnStart(shipActor, { postChat = true } = {}) {
-  if (!shipActor || shipActor.type !== "ship") return { recharged: false, fires: [], depressurized: [] };
+  if (!shipActor || shipActor.type !== "ship") {
+    return { recharged: false, fires: [], depressurized: [], stillReloading: [], reloadedReady: [] };
+  }
   const comps = _itemsArray(shipActor).filter(i => i?.type === "component");
   const vsNodes = comps.filter(c => c.system?.kind === "voidShield");
+  const vsBase = Number(shipActor.system?.derived?.voidShieldsBase ?? shipActor.system?.derived?.chars?.voidShields) || 0;
   const vsWorking = vsNodes.length
     ? vsNodes.some(c => !isShipNodeDown(c.system))
-    : (Number(shipActor.system?.derived?.chars?.voidShields) || 0) > 0;
+    : vsBase > 0;
 
   let recharged = false;
   if (shipActor.system?.voidShieldsDown && vsWorking && typeof shipActor.update === "function") {
@@ -352,12 +833,39 @@ export async function resolveShipTurnStart(shipActor, { postChat = true } = {}) 
     recharged = true;
   }
 
+  // Slow Reload cooldown tick: 2 → 1 (пропускает этот СХ) → 0 (готово к бою).
+  const slowMap = _readFlagMap(shipActor, "slowReload");
+  const nextSlow = {};
+  const stillReloading = [];
+  const reloadedReady = [];
+  let slowChanged = false;
+  for (const [id, rawTurns] of Object.entries(slowMap)) {
+    const turns = Math.floor(Number(rawTurns) || 0);
+    if (turns <= 0) { slowChanged = true; continue; }
+    const comp = comps.find(c => c.id === id);
+    const label = comp?.name || id;
+    const rem = turns - 1;
+    slowChanged = true;
+    if (rem > 0) {
+      nextSlow[id] = rem;
+      stillReloading.push(label);
+    } else {
+      reloadedReady.push(label);
+    }
+  }
+  if (slowChanged) {
+    await _writeFlagMap(shipActor, "slowReload", nextSlow);
+  }
+
   const fires = comps.filter(c => c.system?.status === "fire").map(c => c.name);
   const depressurized = comps.filter(c => c.system?.status === "depressurized").map(c => c.name);
 
-  if (postChat && (recharged || fires.length || depressurized.length) && globalThis.ChatMessage?.create) {
+  if (postChat && (recharged || fires.length || depressurized.length || stillReloading.length || reloadedReady.length) && globalThis.ChatMessage?.create) {
     const lines = [];
-    if (recharged) lines.push(`<div class="roll-outcome"><span class="roll-success">🛡 Пустотные щиты восстановлены (${Number(shipActor.system?.derived?.chars?.voidShields) || 0} VS).</span></div>`);
+    const vsRestored = Number(shipActor.system?.derived?.voidShieldsBase ?? shipActor.system?.derived?.chars?.voidShields) || vsBase;
+    if (recharged) lines.push(`<div class="roll-outcome"><span class="roll-success">🛡 Пустотные щиты восстановлены (${vsRestored} VS).</span></div>`);
+    if (reloadedReady.length) lines.push(`<div class="roll-outcome"><span class="roll-success">✅ Перезарядка завершена: ${esc(reloadedReady.join(", "))}</span></div>`);
+    if (stillReloading.length) lines.push(`<div class="roll-damage-meta">⏳ Медленная перезарядка (пропускает этот СХ): <b>${esc(stillReloading.join(", "))}</b></div>`);
     if (fires.length) lines.push(`<div class="dmg-critical-block"><b>🔥 Пожар на борту (${fires.length}):</b> ${esc(fires.join(", "))} — если не потушить за СХ, узел повредится и огонь распространится (CP −1d5, CM −1d10).</div>`);
     if (depressurized.length) lines.push(`<div class="roll-damage-meta">💨 Разгерметизация: <b>${esc(depressurized.join(", "))}</b> — работает только в пустотных костюмах.</div>`);
     await globalThis.ChatMessage.create(applyChatMode({
@@ -366,7 +874,7 @@ export async function resolveShipTurnStart(shipActor, { postChat = true } = {}) 
     }, chatMode()));
   }
 
-  return { recharged, fires, depressurized };
+  return { recharged, fires, depressurized, stillReloading, reloadedReady };
 }
 
 /**

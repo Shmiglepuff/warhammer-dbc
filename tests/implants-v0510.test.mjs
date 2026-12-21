@@ -227,11 +227,18 @@ test("v0.5.10 Implants: Quality scaling, Synthmuscle floor, Maximus sizeMin & Cr
 });
 
 test("v0.5.10 Implants: Cross-faction isolation, GM edit preservation, uninstalled gates & UI context", () => {
-  // 1. Cross-faction implantMech isolation
-  assert.equal(implantMech("Flesh-Crafted Cortex / Биологический Кортикальный Имплант", "bioimplant"), null);
-  assert.equal(implantMech("Folding Respirator Mask / Складная Маска-Респиратор", "bioimplant"), null);
-  assert.equal(implantMech("Voidskin / Пустотная Кожа", "bioimplant"), null);
-  assert.equal(implantMech("Эльдарская Психокостяная Бионическая Рука", "bionic"), null);
+  // 1. Cross-faction implantMech isolation: bioimplants & wraithbone resolve to their OWN faction entries (never Imperial bleed-through)
+  const bioCortex = implantMech("Flesh-Crafted Cortex / Биологический Кортикальный Имплант", "bioimplant");
+  assert.equal(bioCortex?.category, "bioimplant", "Flesh-Crafted Cortex matches bioimplant entry, not Imperial Cortical Implant");
+  assert.ok(!/Haywire отключает/i.test(bioCortex?.note || ""), "Bioimplant cortex does not inherit Imperial Haywire note");
+  const bioResp = implantMech("Folding Respirator Mask / Складная Маска-Респиратор", "bioimplant");
+  assert.equal(bioResp?.category, "bioimplant");
+  const bioVoid = implantMech("Voidskin / Пустотная Кожа", "bioimplant");
+  assert.equal(bioVoid?.category, "bioimplant");
+  assert.ok(/вакуум до 1 ч/i.test(bioVoid?.note || ""), "Bioimplant Voidskin matches Drukhari bio entry, not Imperial cybernetic");
+  const wbArm = implantMech("Эльдарская Психокостяная Бионическая Рука", "bionic");
+  assert.equal(wbArm?.allowWraithbone, true, "Wraithbone Arm matches dedicated Wraithbone entry, not Imperial Bionic Arm");
+  assert.ok(/Варп-оружия/i.test(wbArm?.note || ""));
   assert.ok(implantMech("Neuroconnector Crown / Корона Нейроннекторов", "cybernetic"));
 
   // 2. GM manual edits on system.effects are preserved (never silently overridden by quality rule)

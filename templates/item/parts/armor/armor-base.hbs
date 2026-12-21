@@ -30,7 +30,7 @@
   {{#if fieldSuit}}
   {{!-- Встроенный генератор поля: одновременно активен ровно один режим --}}
   <div class="wr-row wr-field-modes">
-    <label class="wr-label">Поле брони</label>
+    <label class="wr-label">{{#if fieldSuitLabel}}{{fieldSuitLabel}}{{else}}Поле брони{{/if}}</label>
     <div class="wr-field-list">
       {{#each fieldModes as |m|}}
       <button type="button" class="wr-field-mode{{#if m.active}} is-on{{/if}}{{#if m.locked}} is-locked{{/if}}"
@@ -45,12 +45,11 @@
   {{/if}}
 
   {{#if builtInArmorShield}}
-  {{!-- Постоянный встроенный щит брони (Латы Инкуба / Клинковый Доспех Инкуба) --}}
+  {{!-- Постоянный встроенный щит брони --}}
   <div class="armor-power-block" style="margin-top:6px;">
-    <div class="armor-power-title"><i class="fa-solid fa-microchip" aria-hidden="true"></i> {{builtInArmorShield.shortName}} — {{builtInArmorShield.ratingMin}}–{{builtInArmorShield.ratingMax}}/–</div>
+    <div class="armor-power-title"><i class="fa-solid fa-microchip" aria-hidden="true"></i> {{builtInArmorShield.shortName}} — {{builtInArmorShield.ratingMin}}–{{builtInArmorShield.ratingMax}}/{{#if builtInArmorShield.overloadThreshold}}{{builtInArmorShield.overloadThreshold}}{{else}}–{{/if}}</div>
     <div class="armor-power-note">
-      {{builtInArmorShield.note}} Активен всегда, пока броня надета: показывается в «Силовых полях», на вкладке «Бой» и в HUD,
-      автоматически бросается при попадании (Дефлектор — работает и против атак, игнорирующих купола; без перегрузки).
+      {{builtInArmorShield.note}} Активен, пока броня надета: показывается в «Силовых полях», на вкладке «Бой» и в HUD, автоматически бросается при попадании.
     </div>
   </div>
   {{/if}}

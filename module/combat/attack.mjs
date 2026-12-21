@@ -10,7 +10,7 @@ export async function _executeAttackRoll(actor, item, charKey, threshold, rofMod
   const ctx = { charKey, threshold, rofMode, aimTarget, opts };
 
   // 1. Эффективный профиль оружия (свойства, моды, боеприпасы, таланты, качество, режимы)
-  const profile = buildAttackProfile(actor, item, rofMode, opts);
+  const profile = buildAttackProfile(actor, item, rofMode, { ...opts, aimTarget });
 
   // 2. Бросок попадания, проверка заклинивания/перегрева, локация, число попаданий и расход патронов
   const hitResult = await resolveAttackHit(actor, item, profile, ctx);

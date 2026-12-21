@@ -201,6 +201,8 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
   const atkSizeRaw = parryBtn?.dataset.attackerSize;
   const attackerSize = (atkSizeRaw !== undefined && atkSizeRaw !== "") ? parseInt(atkSizeRaw, 10) : null;
   const attackerPowerField = parryBtn?.dataset.powerField === "1";
+  const attackerFlexible = parryBtn?.dataset.flexible === "1";
+  const attackerUnarmedWarrior = parryBtn?.dataset.unarmedWarrior === "1";
 
   let lastRes = null;
   const updatedTargets = {};
@@ -247,7 +249,7 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
       const defChoice = canReact ? chooseAccurateBestDefense(actor, {
         canDodge: !!dodgeBtn,
         canParry: !!parryBtn,
-        dodgeMod, parryMod, attackerSize, unarmedAttack,
+        dodgeMod, parryMod, attackerSize, unarmedAttack, attackerFlexible,
         commandDodgeBonus: cmdDodge,
         commandParryBonus: cmdParry,
         parrySizeBonus: cmdParrySize,
@@ -256,7 +258,10 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
       const pick = defChoice.pick;
 
       if (pick === "parry") {
-        const r = await _performParry(actor, parryMod, hits.length, evCost, { unarmedAttack, attackerSize, attackerPowerField });
+        const r = await _performParry(actor, parryMod, hits.length, evCost, {
+          unarmedAttack, attackerSize, attackerPowerField, attackerFlexible,
+          unarmedWarrior: attackerUnarmedWarrior
+        });
         if (r?.ok) {
           await spendReaction(actor, 1, "parry");
           evaded = r.evaded || 0;

@@ -4,6 +4,7 @@ import { WhActorSheetBase, claimDropEvent } from "./v2/legacy-sheet.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
 import { ensureShipTemplates } from "../helpers/template-loader.mjs";
 import { ensureStyles } from "../helpers/lazy-css.mjs";
+import { resolveHullShipType } from "../constants/ship-tokens.mjs";
 
 const SHIP_NATIVE_TYPES = new Set(["component", "cargo", "torpedo", "smallCraft"]);
 
@@ -91,11 +92,19 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     const created = await super._onDropItem(event, data);
     const first = Array.isArray(created) ? created[0] : created;
     if (first) {
-      if (first.type === "component" && first.system?.kind === "hull" && !hadHull) {
-        const hiMax = Number(first.system?.hull?.hullIntegrity) || 0;
-        if (hiMax > 0 && (Number(this.actor.system?.hullIntegrity?.value) || 0) <= 0) {
-          await this.actor.update({ "system.hullIntegrity.value": hiMax });
+      if (first.type === "component" && first.system?.kind === "hull") {
+        const hullPatch = {};
+        const resolvedType = resolveHullShipType(first, this.actor.system?.shipType || "");
+        if (resolvedType && resolvedType !== this.actor.system?.shipType) {
+          hullPatch["system.shipType"] = resolvedType;
         }
+        if (!hadHull) {
+          const hiMax = Number(first.system?.hull?.hullIntegrity) || 0;
+          if (hiMax > 0 && (Number(this.actor.system?.hullIntegrity?.value) || 0) <= 0) {
+            hullPatch["system.hullIntegrity.value"] = hiMax;
+          }
+        }
+        if (Object.keys(hullPatch).length) await this.actor.update(hullPatch);
       } else if (!SHIP_NATIVE_TYPES.has(first.type)) {
         ui.notifications?.info(`«${first.name}» помещён на бортовой склад (вкладка «Трюм»).`);
       } else if (first.type === "smallCraft" && !this.actor.items.some(i => i.type === "component" && i.system.kind === "weapon" && i.system.weapon?.wType === "bay")) {

@@ -225,7 +225,9 @@ export function prepareResources(ctx) {
     const psyPain = system.isPsyker ? 2 * (Number(system.psyker?.rating) || 0) : 0;
     const archMult = (/Архонт|Archon|Повелитель Боли|Master of Pain/i.test(String(system.archetype || ""))
       || hasElite(actor, /Архонт|Archon|Повелитель Боли|Master of Pain/i)) ? 2 : 1;
-    system.fate.max = Math.max(0, (wb * (1 + bottomless) + touchedPain + psyPain) * archMult);
+    // Насос Страданий Best #1: +T.b к лимиту Очков Боли.
+    const agonyTbAdd = ctx.implantPainLimitTb ? (chars.t?.bonus ?? 0) : 0;
+    system.fate.max = Math.max(0, (wb * (1 + bottomless) + touchedPain + psyPain) * archMult + agonyTbAdd);
     if ((system.fate.value ?? 0) > system.fate.max) system.fate.value = system.fate.max;
     system.painActive  = true;
     system.fateMaxAuto = true;

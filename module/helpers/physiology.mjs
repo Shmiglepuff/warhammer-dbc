@@ -8,6 +8,7 @@ import { GENE_SEED_ORGANS, PRIMARIS_GENE_ORGANS, resolveGeneMuts } from "../cons
 import { getLegionMin, getChapterGeneSeedMin } from "../constants/legion-geneseed-index.mjs";
 import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 import { hasSicarianBattleArmour } from "./mechanicum.mjs";
+import { fieldModeEffects } from "../constants/drukhari-armor-fields.mjs";
 
 // Расы, которые по книге «лечатся как Космодесантник».
 const MARINE_HEAL = new Set(["squat", "naga", "replicant", "yigori", "sslyth"]);
@@ -153,12 +154,14 @@ export function effectiveNimble(actor, phys = physiology(actor), opts = null) {
   // Фрейм Максимус (DoomBC Core, стр. 274): даёт Трейт Nimble (10).
   const frameNimble = (opts?.frameState || resolveActorFrameState(actor)).nimbleRating;
   if (frameNimble > 0) base = Math.max(base, frameNimble);
-  // Боевые Латы Сикарийца (Аегиум): даёт Nimble (+10).
-  if (hasSicarianBattleArmour(actor)) base = Math.max(base, 10);
+  const worn = opts?.equippedArmor || (actor.items ?? []).filter(i => i.type === "armor" && i.system?.equipped);
+  // Боевые Латы Сикарийца (Аегиум) и Драконья Чешуя (Механикум): дают Nimble (+10).
+  if (hasSicarianBattleArmour(actor) || worn.some(i => /Dragon\s*Scale|Драконья\s+Чешуя/i.test(String(i.name || "")))) {
+    base = Math.max(base, 10);
+  }
   if (!base) return { value: 0, note: "" };
   let value = Math.max(0, base + (p.astartes ? p.delta.nimble : 0));
   let note = "";
-  const worn = opts?.equippedArmor || (actor.items ?? []).filter(i => i.type === "armor" && i.system?.equipped);
   const nonAeldariWorn = worn.filter(i => !isAeldariNimblePreservingArmor(i));
   const power = nonAeldariWorn.find(i => i.system.armorType === "terminator" || i.system.armorType === "exosuit")
     || nonAeldariWorn.find(i => ARMOR_POWER.has(i.system.armorType));
@@ -166,16 +169,18 @@ export function effectiveNimble(actor, phys = physiology(actor), opts = null) {
     const s = power.system;
     const isTermOrExo = s.armorType === "terminator" || s.armorType === "exosuit";
     const isDragonScale = /Dragon\s*Scale|Драконья Чешуя/i.test(power.name);
+    const fldSuppressNimble = Boolean(fieldModeEffects(power).suppressNimble);
     // Книга Трона Revised (стр. 201, 214): Броня Аурамита сохраняет Nimble (10) Кустодия без Чёрного Панциря (терминатор Аллари — нет).
     const isAuramiteStd = (!!s.auramite || /Броня Аурамита|Auramite/i.test(power.name)) && !isTermOrExo && s.apSecond?.kind !== "super";
-    const heavy = !isDragonScale && !isAuramiteStd && (isTermOrExo || s.apSecond?.kind === "super" || (Number(s.unS) || 0) > 0 || (Number(s.sizeMin) || 0) > 1);
+    const heavy = !isDragonScale && !isAuramiteStd && (fldSuppressNimble || isTermOrExo || s.apSecond?.kind === "super" || (Number(s.unS) || 0) > 0 || (Number(s.sizeMin) || 0) > 1);
     if (isDragonScale) {
       note = "Драконья Чешуя сохраняет Nimble (стр. 233)";
     } else if (isAuramiteStd) {
       note = "Броня Аурамита сохраняет Nimble (10) без Чёрного Панциря (Книга Трона, гл. VIII)";
     } else if (heavy || !p.carapaceNimble) {
       value = 0;
-      note = heavy ? "Терминаторская броня / Экзо-Костюм: Nimble теряется"
+      note = fldSuppressNimble ? "Мк X Гравис: Чёрный Панцирь не сохраняет Nimble"
+           : heavy ? "Терминаторская броня / Экзо-Костюм: Nimble теряется"
            : p.astartes && p.has("carapace") ? "Чёрный Панцирь не удерживает Nimble (мутация ордена)"
            : "Силовая броня: Nimble теряется (нет Чёрного Панциря)";
     } else note = "Чёрный Панцирь сохраняет Nimble в силовой броне";

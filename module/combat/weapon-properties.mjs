@@ -39,7 +39,7 @@ export function aggregateAuto(props) {
     razorSharp: false, meltaShort: false, mightySB: false, containedSB: false,
     fellingRating: 0, primitive: false, flexible: false, defensive: false,
     powerField: false, reinforced: false, reliabilityScore: 0, recharge: false,
-    extraHits: null, storm: false, twinLinked: false, multiStrike: false,
+    extraHits: null, storm: false, twinLinked: false, quad: false, multiStrike: false,
     multiStrikeRating: 0, ammoMult: 1, scatter: false, resonant: false,
     maximal: false, ignoreShield: false, lance: false, taintedCorB: false,
     spray: false, forcePR: false, deflagrate: false, deflagrateRating: 0,
@@ -48,7 +48,7 @@ export function aggregateAuto(props) {
     // текстовыми напоминаниями и на расчёты не влияли.
     ordnance: false, otherAttacksMod: 0, doubleDamageRoll: false,
     devastatingRating: 0, wreckerRating: 0, hefty: false, heftyType: "",
-    recoilRating: 0, carbine: false, antiAir: false, gyroStabilized: false,
+    recoilRating: 0, drawMin: 0, drawMax: 0, carbine: false, antiAir: false, gyroStabilized: false,
     independent: false, wrist: false, crunch: false, cheapShot: false,
     smokeRating: 0, lingerRating: 0, lingerDrift: 0, revolver: false,
     combi: false, cognis: false, arcing: false, arcRating: 0, arcDamage: 0,
@@ -92,9 +92,11 @@ export function aggregateAuto(props) {
       a.extraHits = au.extraHits;
       if (au.extraHits === "multiStrike") { a.multiStrike = true; a.multiStrikeRating = Math.max(a.multiStrikeRating, r); }
       if (au.extraHits === "twinLinked")  a.twinLinked = true;
+      if (au.extraHits === "quad")        { a.quad = true; a.twinLinked = true; }
       // Шторм (X): ×X попаданий и ×X расход ТОЛЬКО на очередях (учитывается в hit-roll.mjs, не на одиночных).
       if (au.extraHits === "storm") { a.storm = true; a.stormRating = Math.max(a.stormRating, r || 2); }
     }
+    if (p.key === "quad") { a.quad = true; a.twinLinked = true; }
     if (au.ammoMult === null)            a.ammoMult *= Math.max(1, r || 1);
     else if (typeof au.ammoMult === "number") a.ammoMult *= au.ammoMult;
     if (au.scatter)       a.scatter = true;
@@ -116,6 +118,18 @@ export function aggregateAuto(props) {
     if (au.devastating !== undefined) a.devastatingRating = Math.max(a.devastatingRating, r);
     if (au.wrecker !== undefined)     a.wreckerRating    = Math.max(a.wreckerRating, r);
     if (au.recoil !== undefined)      a.recoilRating     = Math.max(a.recoilRating, r);
+    if (au.draw !== undefined || p.key === "draw") {
+      const rawR1 = String(p.rating ?? "").trim();
+      const dashM = rawR1.match(/^(\d+)\s*[-–—]\s*(\d+|∞|inf\w*)$/i);
+      const dMin = dashM ? Number(dashM[1]) : r;
+      const rawR2 = dashM ? dashM[2] : String(p.rating2Text ?? p.rating2 ?? "").trim();
+      if (Number.isFinite(dMin) && dMin > 0) a.drawMin = Math.max(a.drawMin, dMin);
+      if (rawR2 === "∞" || /^inf/i.test(rawR2)) a.drawMax = Infinity;
+      else if (a.drawMax !== Infinity) {
+        const dMax = Number(rawR2) || r2 || dMin;
+        if (Number.isFinite(dMax) && dMax > 0) a.drawMax = Math.max(a.drawMax, dMax);
+      }
+    }
     if (au.smoke !== undefined)       a.smokeRating      = Math.max(a.smokeRating, r);
     if (au.linger !== undefined) {
       a.lingerRating = Math.max(a.lingerRating, r);

@@ -68,7 +68,7 @@ export function renderAttackDialogContent(m) {
   } = m;
 
   const aimHtml = aimTargets.map(t => {
-    const pen = (t.precise && csMod) ? Math.min(0, t.penalty + csMod) : t.penalty;
+    const pen = t.penalty;
     const lbl = t.value ? `${t.label.replace(/\s*\(.*\)\s*$/, "")} (${pen})` : t.label;
     return `<option value="${esc(t.value)}" data-penalty="${pen}">${esc(lbl)}</option>`;
   }).join("");
@@ -122,14 +122,15 @@ export function renderAttackDialogContent(m) {
         }).join("")}
       </div>` : "";
 
-  const talentHtml = (tCtx.hit.length || tCtx.toggles.length || tCtx.rerolls.length) ? `
+  const talentHtml = (tCtx.hit.length || tCtx.toggles.length || tCtx.rerolls.length || (tCtx.notes || []).length) ? `
       <div class="av-ammo-cond a3-talents">
-        <div class="av-sec-lbl">${rollIcon("crown","#ffd36b")}Таланты</div>
+        <div class="av-sec-lbl">${rollIcon("crown","#ffd36b")}Таланты и особенности</div>
         ${tCtx.hit.map(h => `<label class="avc-row"><input type="checkbox" class="atk-tal-cb" data-value="${h.mod}"
             data-auto="${h.auto ? 1 : 0}" data-rof="${(h.rof || []).join(",")}" ${h.auto && !h.rof ? "checked" : ""}/>
             <span class="avc-lbl">${fmtTalLbl(h.label)}</span><span class="avc-val ${h.mod < 0 ? "is-neg" : ""}">${h.mod > 0 ? "+" : ""}${h.mod}</span></label>`).join("")}
         ${tCtx.toggles.map(g => `<label class="avc-row"><input type="checkbox" class="atk-tal-toggle" data-key="${esc(g.key)}"/>
             <span class="avc-lbl">${fmtTalLbl(g.label)}</span></label>`).join("")}
+        ${(tCtx.notes || []).map(n => `<div class="avc-row avc-row-note">${esc(n)}</div>`).join("")}
         ${tCtx.rerolls.map(r => `<div class="avc-row avc-row-note">Переброс — ${esc(r)}</div>`).join("")}
       </div>` : "";
 

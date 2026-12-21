@@ -25,6 +25,8 @@ const isKnife = (w) => /(^|;)\s*Нож/.test(String(w.system?.special || "")) ||
 const isBlast = (props) => props.some(p => p.key === "blast" || p.key === "spray");
 
 import { physioTestMods, physioRerolls } from "../helpers/physiology.mjs";
+import { TALENT_MECH_AELDARI } from "./talent-mech-aeldari.mjs";
+import { TALENT_MECH_CORE_EXT } from "./talent-mech-core-ext.mjs";
 
 /** Внешние поставщики модификаторов (регистрируются модулями, напр. module/nightlords, module/loyalists). */
 export const TEST_MOD_PROVIDERS = [];
@@ -189,15 +191,24 @@ export const TALENT_MECH = {
 
   // ── Аэльдари / Друкхари / Арлекины («Книга Аэльдари» и «Ответвления») ─────
   "Eldanesh Technique": {
+    roll: ({ actor, isMelee, weapon }) => {
+      const agB = bonus(actor, "ag");
+      const sB = bonus(actor, "s");
+      if (agB <= sB) return null;
+      const isThrownOrBow = weapon?.system?.weaponClass === "thrown"
+        || (weapon?.system?.weaponProps || []).some(p => (typeof p === "string" ? p : p?.key) === "draw");
+      if (!isMelee && !isThrownOrBow) return null;
+      return {
+        useAgForSb: true,
+        label: `Техника Эльданеша: A.b (${agB}) вместо S.b (${sB})`
+      };
+    },
     toggle: {
-      melee: true,
-      label: "Техника Эльданеша: A.b вместо S.b в урон оружия (разница A.b − S.b)",
-      fx: (a) => {
-        const d = bonus(a, "ag") - bonus(a, "s");
-        return d > 0
-          ? { dmg: d, label: `Техника Эльданеша: A.b вместо S.b (+${d} Dmg)` }
-          : { label: "Техника Эльданеша: A.b вместо S.b" };
-      }
+      label: "Техника Эльданеша: A.b вместо S.b в расчёте оружия (учитывает Mighty и метание/луки)",
+      fx: (a) => ({
+        useAgForSb: true,
+        label: `Техника Эльданеша: A.b (${bonus(a, "ag")}) вместо S.b (${bonus(a, "s")})`
+      })
     }
   },
   "Eldar Agility": {
@@ -275,7 +286,9 @@ export const TALENT_MECH = {
       mod: 0,
       note: "Тренировка Кабалита: владение всеми специализациями Melee Training и Weapon Training для вооружения Друкхари (без штрафа −20)."
     }]
-  }
+  },
+  ...TALENT_MECH_AELDARI,
+  ...TALENT_MECH_CORE_EXT
 };
 
 // ── Таланты актора: имя (EN до « / »), специализация, число взятий ─────────────
@@ -370,10 +383,15 @@ export function talentRerolls(actor) {
 
 /**
  * Окно атаки: модификаторы к попаданию, условные эффекты броска и правки штрафов.
- * @returns {{hit:[], toggles:[], aimReduce:number, range:Set<string>, rerolls:string[]}}
+ * @returns {{hit:[], toggles:[], aimReduce:number, jointAimMod:number, eyeAimMod:number, headAimMod:number, noJointPenalty:boolean, range:Set<string>, rerolls:string[], notes:string[]}}
  */
-export function talentAttackContext(actor, weapon, { isMelee }) {
-  const res = { hit: [], toggles: [], aimReduce: 0, range: new Set(), rerolls: [] };
+export function talentAttackContext(actor, weapon, opts = {}) {
+  const { isMelee = false, techniqueOpts = null } = opts || {};
+  const res = {
+    hit: [], toggles: [], aimReduce: 0,
+    jointAimMod: 0, eyeAimMod: 0, headAimMod: 0, noJointPenalty: false,
+    range: new Set(), rerolls: [], notes: []
+  };
   const wType = weapon?.system?.weaponType || "";
   for (const t of ownedTalents(actor).values()) {
     const m = t.mech; if (!m) continue;
@@ -381,46 +399,83 @@ export function talentAttackContext(actor, weapon, { isMelee }) {
       if ((h.melee && !isMelee) || (h.ranged && isMelee)) continue;
       if (h.wType && !h.wType.includes(wType)) continue;
       const when = val(h.when, actor, t);
-      res.hit.push({ key: `${t.en}#${i}`, label: h.label || (when ? `${t.ru}: ${when}` : t.ru), mod: h.mod, auto: !!h.auto, rof: h.rof || null });
+      const hMod = val(h.mod, actor, t) || 0;
+      res.hit.push({ key: `${t.en}#${i}`, label: h.label || (when ? `${t.ru}: ${when}` : t.ru), mod: hMod, auto: !!h.auto, rof: h.rof || null });
     }
     if (m.toggle) {
       const g = m.toggle;
       if (!((g.melee && !isMelee) || (g.ranged && isMelee) || (g.wType && !g.wType.includes(wType))))
         res.toggles.push({ key: t.en, label: g.label });
     }
-    if (m.aim) res.aimReduce += (isMelee ? m.aim.melee : m.aim.ranged) || 0;
+    if (m.aim) {
+      res.aimReduce += (isMelee ? m.aim.melee : m.aim.ranged) || 0;
+      if (m.aim.joint) res.jointAimMod += val(m.aim.joint, actor, t) || 0;
+      if (m.aim.eye) res.eyeAimMod += val(m.aim.eye, actor, t) || 0;
+      if (m.aim.head && (isMelee || m.aim.ranged !== undefined)) res.headAimMod += val(m.aim.head, actor, t) || 0;
+      if (m.aim.noJointPenalty && (isMelee || m.aim.ranged !== undefined)) res.noJointPenalty = true;
+    }
     if (m.range) res.range.add(m.range);
     if (m.reroll && (m.roll || m.hit || m.toggle || m.combatReroll)) res.rerolls.push(`${t.ru}: ${m.reroll}`);
   }
-  for (const p of ATTACK_CTX_PROVIDERS) { try { p(actor, weapon, { isMelee }, res); } catch (e) { console.error(e); } }
+  for (const p of ATTACK_CTX_PROVIDERS) { try { p(actor, weapon, { isMelee, techniqueOpts }, res); } catch (e) { console.error(e); } }
   return res;
 }
 
 /**
- * Бросок атаки: суммарные эффекты талантов.
- * ctx: { actor, weapon, isMelee, rofMode, maximal, props (resolved), hit, toggles:[en] }
+ * Бросок атаки: суммарные эффекты талантов и особых правил оружия.
+ * ctx: { actor, weapon, isMelee, rofMode, maximal, props (resolved), hit, toggles:[en], aimTarget, pointBlank, shortRange, aimed, gripKey, deg }
  */
 export function talentRollFx(ctx) {
   const fx = {
-    dmg: 0, pen: 0, deg: 0, reliability: 0, props: [], tearingExtra: 0,
-    critBonus: 0, bonusDice: 0, bonusFormulas: [], targetEvadeMod: 0, shieldRatingPenalty: 0, notes: []
+    dmg: 0, pen: 0, deg: 0, reliability: 0, props: [], removeProps: [], tearingExtra: 0,
+    critBonus: 0, extraExtremeLevel: 0, bonusDice: 0, bonusFormulas: [], targetEvadeMod: 0, shieldRatingPenalty: 0,
+    damageType: "", damageSubtype: "",
+    useAgForSb: false, useWpbForSb: false, noForcePen: false,
+    halfTargetTb: false, tripleNetDamage: false, soakWithWp: false, ignoreOrganicTb: false,
+    ignoreArmor: false, ignoreShield: false, bypassMeltaPen: 0,
+    rerollDmgBest: false, dieAdd: 0, dmgMult: 1, unarmedD10: false, unarmedWarrior: false,
+    sniperAssassin: false, penMult: 1,
+    notes: [], cardNotes: []
   };
   const add = (e, label, additiveCrit = false) => {
     if (!e) return;
     fx.dmg += e.dmg || 0; fx.pen += e.pen || 0; fx.deg += e.deg || 0; fx.reliability += e.reliability || 0;
     fx.bonusDice += e.bonusDice || 0;
+    fx.extraExtremeLevel += e.extraExtremeLevel || 0;
     fx.targetEvadeMod += e.targetEvadeMod || 0;
     fx.shieldRatingPenalty += e.shieldRatingPenalty || 0;
     if (e.bonusFormula) fx.bonusFormulas.push(String(e.bonusFormula));
+    if (e.damageType) fx.damageType = e.damageType;
+    if (e.damageSubtype) fx.damageSubtype = e.damageSubtype;
     fx.tearingExtra = Math.max(fx.tearingExtra, e.tearingExtra || 0);
     fx.critBonus = additiveCrit ? (fx.critBonus + (e.critBonus || 0)) : Math.max(fx.critBonus, e.critBonus || 0);
-    fx.props.push(...(e.props || []));
+    if (Array.isArray(e.props)) fx.props.push(...e.props);
+    if (Array.isArray(e.removeProps)) fx.removeProps.push(...e.removeProps);
+    if (e.useAgForSb) fx.useAgForSb = true;
+    if (e.useWpbForSb) fx.useWpbForSb = true;
+    if (e.noForcePen) fx.noForcePen = true;
+    if (e.halfTargetTb) fx.halfTargetTb = true;
+    if (e.tripleNetDamage) fx.tripleNetDamage = true;
+    if (e.soakWithWp) fx.soakWithWp = true;
+    if (e.ignoreOrganicTb) fx.ignoreOrganicTb = true;
+    if (e.ignoreArmor) fx.ignoreArmor = true;
+    if (e.ignoreShield) fx.ignoreShield = true;
+    if (e.bypassMeltaPen > 0) fx.bypassMeltaPen = fx.bypassMeltaPen > 0 ? Math.min(fx.bypassMeltaPen, e.bypassMeltaPen) : e.bypassMeltaPen;
+    if (e.rerollDmgBest) fx.rerollDmgBest = true;
+    if (e.dieAdd) fx.dieAdd += Number(e.dieAdd) || 0;
+    if (e.dmgMult && Number(e.dmgMult) > 1) fx.dmgMult *= Number(e.dmgMult);
+    if (e.penMult && Number(e.penMult) > 1) fx.penMult *= Number(e.penMult);
+    if (e.unarmedD10) fx.unarmedD10 = true;
+    if (e.unarmedWarrior) fx.unarmedWarrior = true;
+    if (e.sniperAssassin) fx.sniperAssassin = true;
     if (e.label || label) fx.notes.push(e.label || label);
+    if (Array.isArray(e.cardNotes)) fx.cardNotes.push(...e.cardNotes);
+    else if (e.cardNote) fx.cardNotes.push(String(e.cardNote));
   };
   for (const t of ownedTalents(ctx.actor).values()) {
     const m = t.mech; if (!m) continue;
     if (m.roll) add(m.roll(ctx));
-    if (m.toggle && (ctx.toggles || []).includes(t.en)) add(m.toggle.fx(ctx.actor), m.toggle.label);
+    if (m.toggle && (ctx.toggles || []).includes(t.en)) add(m.toggle.fx(ctx.actor, ctx), m.toggle.label);
   }
   for (const p of ROLL_FX_PROVIDERS) {
     try {
@@ -434,7 +489,7 @@ export function talentRollFx(ctx) {
 
 /** Психосила: эффекты талантов на манифестацию. */
 export function talentPsyFx(actor, power, opts = {}) {
-  const fx = { testMod: 0, phenMod: 0, perilsMod: 0, pushPR: 0, restraint: false, twoPhen: false, notes: [] };
+  const fx = { testMod: 0, phenMod: 0, perilsMod: 0, pushPR: 0, ePR: 0, restraint: false, twoPhen: false, notes: [] };
   const pn = String(power?.name || "").toLowerCase();
   const isPush = opts?.mode === "push";
   for (const t of ownedTalents(actor).values()) {
@@ -466,13 +521,33 @@ export function talentPsyFx(actor, power, opts = {}) {
   return fx;
 }
 
-/** Входящий урон: поправки цели (Hardened Soul, True Grit). */
+/** Входящий урон: поправки цели (Hardened Soul, True Grit, Superagility, Determination To Fight, Экзархи, Ведьмины клинки). */
 export function talentDamageIn(actor) {
-  const fx = { warpSoak: 0, trueGrit: false };
+  const fx = {
+    warpSoak: 0, trueGrit: false, superagility: false, determinationToFight: false,
+    apVsWarpWeapon: false, fireDragonAp: false, rollingWithPunches: false,
+    painIsAnIllusion: false, oneAgainstAHundred: false, snakeEater: false,
+    immortolatorActive: false, witchbladeOfIsha: false
+  };
   for (const t of ownedTalents(actor).values()) {
     const d = t.mech?.dmgIn; if (!d) continue;
     fx.warpSoak += val(d.warpSoak, actor, t) || 0;
     if (d.trueGrit) fx.trueGrit = true;
+    if (d.superagility) fx.superagility = true;
+    if (d.determinationToFight) fx.determinationToFight = true;
+    if (d.apVsWarpWeapon) fx.apVsWarpWeapon = true;
+    if (d.fireDragonAp) fx.fireDragonAp = true;
+    if (d.rollingWithPunches) fx.rollingWithPunches = true;
+    if (d.painIsAnIllusion) fx.painIsAnIllusion = true;
+    if (d.oneAgainstAHundred) fx.oneAgainstAHundred = true;
+    if (d.snakeEater) fx.snakeEater = true;
+  }
+  // Активное экипированное особое оружие Аэльдари, дающее защитные свойства владельцу.
+  for (const it of actor?.items ?? []) {
+    if (it.type !== "weapon" || !it.system?.equipped) continue;
+    const nm = String(it.name || "");
+    if (/Самосожжение|Immortolator/i.test(nm) && actor?.system?.isPsyker) fx.immortolatorActive = true;
+    if (/Ведьмин Клинок Иши|Witchblade of Isha/i.test(nm)) fx.witchbladeOfIsha = true;
   }
   return fx;
 }

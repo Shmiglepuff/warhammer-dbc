@@ -44,7 +44,13 @@ export const STATIC_TWIN_BY_NAME = Object.freeze({
   "Pteraxii Talons / Когти Птераксии": "Когти Птераксии (имплант)",
   "Prehensile Dataspike / Цепкий Даташип": "Цепкий Даташип (имплант)",
   "Mnemonic Inload Spike / Мнемонический Загрузочный Шип": "Mnemonic Inload Spike (имплант) / Мнемонический Загрузочный Шип (имплант)",
-  "Metalican Lung / Металиканские Лёгкие": "Metalican Lung Exhale / Активный Выдох Металиканских Лёгких"
+  "Metalican Lung / Металиканские Лёгкие": "Metalican Lung Exhale / Активный Выдох Металиканских Лёгких",
+  "Somatic Arsenal / Соматический Арсенал": "Соматический Арсенал (биооружие)",
+  "Living Blood / Живая Кровь": "Кровавое Оружие (Живая Кровь)",
+  "Grasping Talons / Хватающие Когти": "Хватающие Когти (биоимплант)",
+  "Monoclaws / Монокогти": "Монокогти (биоимплант)",
+  "Razorwing Wings / Крылья Бритвокрыла": "Крылья Бритвокрыла (метание перьев)",
+  "Beak Sprayer / Клюв-Разбрызгиватель": "Клюв-Разбрызгиватель (биоимплант)"
 });
 
 function _twinLinkByName(name) {

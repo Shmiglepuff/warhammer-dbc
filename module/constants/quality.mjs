@@ -315,10 +315,10 @@ export function applyShieldRatingQuality(baseRating, overloadThreshold = 0, q = 
 }
 
 const INLINE_Q_TAGS = Object.freeze({
-  poor:    /^(?:Poor\.Q|Низкое)\s*:\s*(.+)$/i,
-  good:    /^(?:Good\.Q|Хорошее)\s*:\s*(.+)$/i,
-  best:    /^(?:Best\.Q|Высшее)\s*:\s*(.+)$/i,
-  artisan: /^(?:Arts\.Q|Ремесленное)\s*:\s*(.+)$/i
+  poor:    /^(?:Poor\.Q|Низкое)\s*(?:\([^)]*\))?\s*(?::|(?=\+))\s*(.+)$/i,
+  good:    /^(?:Good\.Q|Хорошее)\s*(?:\([^)]*\))?\s*(?::|(?=\+))\s*(.+)$/i,
+  best:    /^(?:Best\.Q|Высшее)\s*(?:\([^)]*\))?\s*(?::|(?=\+))\s*(.+)$/i,
+  artisan: /^(?:Arts\.Q|Ремесленное)\s*(?:\([^)]*\))?\s*(?::|(?=\+))\s*(.+)$/i
 });
 
 /** Извлекает строку конкретного качества (Poor.Q:/Good.Q:/Best.Q:) из многострочного текста эффекта (биоимпланты и др.). */
@@ -912,6 +912,35 @@ export function parseItemQualityVariantOptions(rawText, { item = null, quality =
   if (item) {
     const bulletParsed = _parseBulletMechanisms(item, quality);
     if (bulletParsed) return bulletParsed;
+
+    // 9) Выбор подвида/типа/доставки при имплантации (Живая Татуировка, Феромонная Железа, Ядовитые Железы)
+    const eff = String(item?.system?.effect || "");
+    if (eff) {
+      const mSub = eff.match(/При имплантации выбор подвида\s*:\s*([^\n]+?)(?:\.\s+Дефект|\n|$)/i);
+      if (mSub && mSub[1]) {
+        const rawOpts = _splitTopLevel(mSub[1].replace(/[.\s]+$/, ""), /\s+\/\s+/);
+        const options = rawOpts.map((o, i) => _makeVariantOption(i, o)).filter(Boolean);
+        if (options.length >= 2) {
+          return { title: "Подвид имплантации", prefixNote: "", pickCount: 1, options };
+        }
+      }
+      const mType = eff.match(/при имплантации выбор типа\s*[—–-]\s*([^\n.]+)/i);
+      if (mType && mType[1]) {
+        const rawOpts = _splitTopLevel(mType[1], /\s+или\s+/i);
+        const options = rawOpts.map((o, i) => _makeVariantOption(i, o)).filter(Boolean);
+        if (options.length >= 2) {
+          return { title: "Тип имплантации", prefixNote: "", pickCount: 1, options };
+        }
+      }
+      const mDel = eff.match(/При имплантации выбор доставки\s*:\s*([^\n]+?)(?:\.\s+Дефект|\n|$)/i);
+      if (mDel && mDel[1]) {
+        const rawOpts = _splitTopLevel(mDel[1].replace(/[.\s]+$/, ""), /\s+или\s+/i);
+        const options = rawOpts.map((o, i) => _makeVariantOption(i, o)).filter(Boolean);
+        if (options.length >= 2) {
+          return { title: "Способ доставки", prefixNote: "", pickCount: 1, options };
+        }
+      }
+    }
   }
 
   return null;

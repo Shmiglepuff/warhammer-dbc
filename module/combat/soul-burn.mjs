@@ -9,6 +9,7 @@ import { esc } from "../helpers/html.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
 import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { sendGmRequest } from "../helpers/socket-auth.mjs";
+import { collectActorPsyMatrices } from "./psy-matrices.mjs";
 
 /**
  * Через Боль (Друкхари, Ответвления #79): при Выжигании Души сначала выжигаются
@@ -128,9 +129,20 @@ async function _executeSoulBurn(attacker, target, targetTok = null, { attackMess
   }
   const burned = net > 0;
 
+  const sbMat = collectActorPsyMatrices(attacker).soulBurn || {};
+  const sbMatNotes = [];
+  if (sbMat.witchMatrix) sbMatNotes.push("Ведьмина Матрица: бесплатное Выжигание Души вне лимита (макс. 2d10).");
+  if (sbMat.aspera) sbMatNotes.push("Матрица Аспера: эффект Выжигания Души усиливается по правилу матрицы.");
+  if (sbMat.nova) sbMatNotes.push("Матрица Нова: волна Выжигания Души по области вокруг цели.");
+  if (sbMat.echo) sbMatNotes.push("Матрица Эхо: отголосок Выжигания Души сохраняется на следующий ход.");
+  if (sbMat.semerkhet) sbMatNotes.push("Матрица Семерхет: модифицирует Выжигание Души по условиям матрицы.");
+  if (sbMat.tracker) sbMatNotes.push("Матрица Преследователь: метка на душу цели для выслеживания.");
+  if (sbMat.pankration) sbMatNotes.push("Матрица Панкратион: модифицирует рукопашное применение Психосилового оружия.");
+
   let dmgNote = "";
   if (burned) {
-    const dRoll = await new Roll(`${net}d10`).evaluate(); allRolls.push(dRoll);
+    const diceCount = sbMat.witchMatrix ? Math.min(net, 2) : net;
+    const dRoll = await new Roll(`${diceCount}d10`).evaluate(); allRolls.push(dRoll);
     const dmg   = dRoll.total;
     const painSoak = (target.type !== "horde" && target.type !== "vehicle")
       ? computeDrukhariPainSoak(target, dmg)
@@ -179,7 +191,7 @@ async function _executeSoulBurn(attacker, target, targetTok = null, { attackMess
       : "";
     dmgNote = `
       <div class="roll-damage-section">
-        <div class="roll-damage-label">${rollIcon("fire","#ff8a3a")}Непоглощаемый E урон: <b>${dmg}</b> (${net}d10 за ${net} Успех(ов))${relayTag}</div>
+        <div class="roll-damage-label">${rollIcon("fire","#ff8a3a")}Непоглощаемый E урон: <b>${dmg}</b> (${diceCount}d10 за ${net} Успех(ов)${sbMat.witchMatrix && net > 2 ? ", лимит Ведьминой Матрицы 2d10" : ""})${relayTag}</div>
         ${painLine}
         ${target.type === "horde"
           ? `<div class="roll-threshold">Орда: −1 Магнитуды</div>`
@@ -202,6 +214,7 @@ async function _executeSoulBurn(attacker, target, targetTok = null, { attackMess
         <div class="roll-outcome">${burned
           ? `<span class="roll-failure">Душа выжжена — ${net} чист. Успех(ов)!</span>`
           : `<span class="roll-success">Цель устояла</span>`}</div>
+        ${sbMatNotes.length ? `<div class="roll-threshold">${sbMatNotes.map(esc).join("<br>")}</div>` : ""}
         ${dmgNote}
         <details class="roll-dice-details"><summary>Показать кубы</summary>${(await Promise.all(allRolls.map(r => r.render()))).join("")}</details>
       </div>`,

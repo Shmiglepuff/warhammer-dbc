@@ -316,6 +316,7 @@ function getThemeMenuClass() {
       return super.render(options, _options);
     }
     async _renderHTML() {
+      await ensureStyle("settings");
       const cur = currentTheme(), acc = currentAccent(), scr = currentScreenMode();
       const accColor = ACCENTS[acc]?.[1] || ACCENTS.khorne[1];
       const scrMeta = SCREEN_MODES.find(m => m.key === scr) || SCREEN_MODES[0];

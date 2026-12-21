@@ -162,16 +162,34 @@ export function getModEffects(actor, weapon) {
     singleDmgMod: 0, semiDmgMod: 0, fullDmgMod: 0,
     reloadMod: 0, reloadMult: 1, pointBlankRange: 0,
     critFailMod: 0, critBonus: 0, targetEvadeMod: 0, shieldRatingPenalty: 0,
+    painOnPierced: 0, painOnPiercedLiving: 0, painBonusOnPain: 0,
+    extraSwiftHit: 0, avgDamage: false, powerFieldChance: 0,
+    shockingPenPerMono: 0, resonanceDouble: false, noForcePen: false, galateaForce: false,
+    sightsWithoutAim: false, ignoreLongRangeAim: false, ignoreDarknessAim: false,
+    ignoreSmokeAim: false, ignoreSpeedAim: false,
+    shieldDeflector: 0, defensiveDomeShield: 0, safeGuardArmAp: 0, stealthPenalty: 0,
     weightPct: 0,
     damageType: "", damageSubtype: "",
     addProps: [], removeProps: [], propDeltas: [], condMods: [], names: []
   };
+  // Бонусы от Материалов (modGroup === "materials") по правилам не складываются — берётся наибольший Dmg/Pen.
+  let matDmgMax = 0, matPenMax = 0, matDmgMin = 0, matPenMin = 0;
   for (const mod of getInstalledMods(actor, weapon)) {
     const e = mod.system?.effects || {};
+    const isMaterial = mod.system?.modGroup === "materials";
     fx.attackMod           += Number(e.attackMod)           || 0;
-    fx.damageMod           += Number(e.damageMod)           || 0;
+    const dMod = Number(e.damageMod) || 0;
+    const pMod = Number(e.penMod) || 0;
+    if (isMaterial) {
+      if (dMod > 0) matDmgMax = Math.max(matDmgMax, dMod);
+      else if (dMod < 0) matDmgMin = Math.min(matDmgMin, dMod);
+      if (pMod > 0) matPenMax = Math.max(matPenMax, pMod);
+      else if (pMod < 0) matPenMin = Math.min(matPenMin, pMod);
+    } else {
+      fx.damageMod         += dMod;
+      fx.penMod            += pMod;
+    }
     fx.dmgDiceMod          += Number(e.dmgDiceMod)          || 0;
-    fx.penMod              += Number(e.penMod)              || 0;
     fx.rangeMod            += Number(e.rangeMod)            || 0;
     fx.rangeMult           *= (Number(e.rangeMult) > 0 ? Number(e.rangeMult) : 1);
     fx.clipMod             += Number(e.clipMod)             || 0;
@@ -196,9 +214,28 @@ export function getModEffects(actor, weapon) {
     fx.critBonus           += Number(e.critBonus)           || 0;
     fx.targetEvadeMod      += Number(e.targetEvadeMod)      || 0;
     fx.shieldRatingPenalty += Number(e.shieldRatingPenalty) || 0;
+    fx.painOnPierced       += Number(e.painOnPierced)       || 0;
+    fx.painOnPiercedLiving += Number(e.painOnPiercedLiving) || 0;
+    fx.painBonusOnPain     += Number(e.painBonusOnPain)     || 0;
+    fx.extraSwiftHit       += Number(e.extraSwiftHit)       || 0;
+    fx.powerFieldChance     = Math.max(fx.powerFieldChance, Number(e.powerFieldChance) || 0);
+    fx.shockingPenPerMono  += Number(e.shockingPenPerMono)  || 0;
+    fx.shieldDeflector      = Math.max(fx.shieldDeflector, Number(e.shieldDeflector) || 0);
+    fx.defensiveDomeShield  = Math.max(fx.defensiveDomeShield, Number(e.defensiveDomeShield) || 0);
+    fx.safeGuardArmAp       = Math.max(fx.safeGuardArmAp, Number(e.safeGuardArmAp) || 0);
+    fx.stealthPenalty      += Number(e.stealthPenalty)      || 0;
     fx.weightPct           += Number(e.weightPct)           || 0;
 
     if (e.shieldBlastDouble) fx.shieldBlastDouble = true;
+    if (e.avgDamage)         fx.avgDamage = true;
+    if (e.resonanceDouble)   fx.resonanceDouble = true;
+    if (e.noForcePen)        fx.noForcePen = true;
+    if (e.galateaForce)      fx.galateaForce = true;
+    if (e.sightsWithoutAim)  fx.sightsWithoutAim = true;
+    if (e.ignoreLongRangeAim) fx.ignoreLongRangeAim = true;
+    if (e.ignoreDarknessAim) fx.ignoreDarknessAim = true;
+    if (e.ignoreSmokeAim)    fx.ignoreSmokeAim = true;
+    if (e.ignoreSpeedAim)    fx.ignoreSpeedAim = true;
 
     if (Number(e.clipSet) > 0) fx.clipSet = Number(e.clipSet);
     if (e.rofSemiSet !== undefined && e.rofSemiSet !== null && Number(e.rofSemiSet) >= 0) {
@@ -239,6 +276,13 @@ export function getModEffects(actor, weapon) {
         dmg:     Number(cm.dmg) || 0,
         pen:     Number(cm.pen) || 0,
         dmgDice: Number(cm.dmgDice) || 0,
+        painCost: Number(cm.painCost) || 0,
+        critBonus: Number(cm.critBonus) || 0,
+        targetEvadeMod: Number(cm.targetEvadeMod) || 0,
+        evadeCost: Number(cm.evadeCost) || 0,
+        penMult: Number(cm.penMult) || 0,
+        extraSwiftHit: Number(cm.extraSwiftHit) || 0,
+        reliabilityMod: Number(cm.reliabilityMod) || 0,
         wp:      Array.isArray(cm.wp) ? cm.wp : [],
         rm:      Array.isArray(cm.rm) ? cm.rm : [],
         note:    cm.note || "",
@@ -247,6 +291,8 @@ export function getModEffects(actor, weapon) {
     }
     fx.names.push(mod.name);
   }
+  fx.damageMod += matDmgMax + matDmgMin;
+  fx.penMod    += matPenMax + matPenMin;
 
   // ── Усиление от поддерживаемых психосил (PR-масштабируемый weaponBuff) ──
   const seenPowerNames = new Set();

@@ -3,6 +3,7 @@
 // Феномены/Прорывы вынесены в psy-execute-phenomena.mjs, сборка урона/карточки — в psy-execute-card.mjs.
 
 import { evaluatePsyEffects } from "../../combat/psy-effects.mjs";
+import { recordPsyMemoryCast } from "../../combat/psy-matrices.mjs";
 import { evaluateActorWarpZones } from "../../regions/tactical-regions.mjs";
 import { toadBprOn } from "../../helpers/toad-rules.mjs";
 import { PSY_NATURES, PSY_PATHS } from "../../constants/psyker.mjs";
@@ -25,6 +26,10 @@ export async function executePsychotest(sheet, item, opts) {
   const NAT0 = PSY_NATURES[nature] || PSY_NATURES.bound;
   const PATH0 = PSY_PATHS[opts.path] || PSY_PATHS[""];
 
+  if (actor.system?.implantBlocksPsy || actor.system?.implantPariah) {
+    ui.notifications.error("Манифестация невозможна: установленный имплант (Ментальная Цитадель / Нуль-Паразит) полностью блокирует психосилы.");
+    return;
+  }
   const runeCheck = validateRunePowerWay(opts.path, sys, Number(psy.rating) || 0);
   if (!runeCheck.ok) {
     ui.notifications.warn(runeCheck.reason);
@@ -46,11 +51,19 @@ export async function executePsychotest(sheet, item, opts) {
     extraTestMod: 0
   });
 
-  const { NAT, PATH, MODE, tpfx, cast, fatKey, prMod, mPR, pushBonus, pushPart, splitOn,
+  const { NAT, PATH, MODE, tpfx, psyMatrices, cast, fatKey, prMod, mPR, pushBonus, pushPart, splitOn,
     variant, variantMod, nativeSoilBonus, nativeSoilNote, astroDistObj, astroIntObj,
     astroTestMod, astroDistMod, powerMod, fatigueMod, eldarCorPen, drukhariPain, aeldariDisc } = plan;
 
   const effMode = plan.effMode;
+  if (psyMatrices?.safeOnly && effMode !== "safe") {
+    ui.notifications.warn("Матрица Безопасного Пути позволяет манифестацию ТОЛЬКО в Безопасном режиме.");
+    return;
+  }
+  if (psyMatrices?.blockFrenzyCast && actor.system?.conditions?.frenzy) {
+    ui.notifications.warn("Матрица Безопасного Пути запрещает манифестацию в состоянии Ярости.");
+    return;
+  }
   let ePR = plan.fullEPR;
   let phenMod = plan.phenMod;
   const eldarOverload = opts.eldar ? checkEldarNonSeerOverload(actor, sys.prRequired || 1) : { active: false, phenomenaMod: 0, perilMax: 100, note: "" };
@@ -77,16 +90,24 @@ export async function executePsychotest(sheet, item, opts) {
   }
 
   // Проверка Телесной Конверсии: недоступна Астартес, демонам и одержимым (стр. 291).
+  // Матрица Тантал открывает Телесную Конверсию Астартес/Одержимым/Демонхостам (1d10 и ½▲ СУ), а обычным кастерам снижает урон до 1d5.
   let corpusAllowed = !!PATH0.corpusConversion;
   let corpusBlockNote = "";
+  let tantalusHalfDeg = false;
   if (corpusAllowed) {
     const raceK = actor.system.race || "";
+    const isPossessedOrHost = actor.items.some(i => i.type === "trait" && /Possessed|Одержим|Daemonhost|Демонхост/i.test(i.name || ""));
+    const isPureDaemon = (actor.type === "daemon" || actor.type === "demonPrince") && !isPossessedOrHost;
     const isDaemonOrAstartes = raceK === "astartes" || actor.type === "daemon" || actor.type === "demonPrince"
-      || actor.items.some(i => i.type === "trait" && /Daemonic|Демон|Possessed|Одержим|Black Carapace/i.test(i.name || ""));
+      || actor.items.some(i => i.type === "trait" && /Daemonic|Демон|Possessed|Одержим|Daemonhost|Демонхост|Black Carapace/i.test(i.name || ""));
     if (isDaemonOrAstartes) {
-      corpusAllowed = false;
-      corpusBlockNote = "Телесная Конверсия недоступна Астартес, демонам и одержимым — эффект Пути не применён.";
-      ui.notifications.warn(corpusBlockNote);
+      if (psyMatrices?.tantalusActive && !isPureDaemon) {
+        tantalusHalfDeg = true;
+      } else {
+        corpusAllowed = false;
+        corpusBlockNote = "Телесная Конверсия недоступна Астартес, демонам и одержимым — эффект Пути не применён.";
+        ui.notifications.warn(corpusBlockNote);
+      }
     }
   }
 
@@ -197,11 +218,18 @@ export async function executePsychotest(sheet, item, opts) {
   const rangePR = clampPR(opts.rangePR || 0);
   const aspectsDiffer = damagePR !== ePR || rangePR !== ePR;
 
-  const roll = await new Roll("1d100").evaluate();
+  let roll = await new Roll("1d100").evaluate();
+  let orpheusRoll = null;
+  if (psyMatrices?.orpheusAdv) {
+    orpheusRoll = await new Roll("1d100").evaluate();
+    if (orpheusRoll.total < roll.total) [roll, orpheusRoll] = [orpheusRoll, roll];
+  }
   const rv = roll.total;
   const unKey = cast.key === "cor" ? null : (cast.key === "psyniscience" ? "per" : fatKey);
 
   const loyalNotes = [];
+  if (orpheusRoll) loyalNotes.push(`Матрица Орфей (Преимущество): броски <b>${roll.total}</b> и ${orpheusRoll.total} (выбран лучший).`);
+  for (const mn of (psyMatrices?.notes || [])) loyalNotes.push(esc(mn));
   if (eldarCorPen) loyalNotes.push(`Порча Аэльдари: штраф <b>${eldarCorPen}</b> к Древнему Мастерству (−Cor.b×10)`);
   if (drukhariPain.active) loyalNotes.push(`Псайкер-Друкхари (${drukhariPain.painPoints} Боли): <b>+${drukhariPain.manifestBonus}</b> к манифестации, <b>+${drukhariPain.phenBonus}</b> к Феноменам`);
   for (const dn of aeldariDisc.notes) loyalNotes.push(esc(dn));
@@ -252,7 +280,10 @@ export async function executePsychotest(sheet, item, opts) {
   }
 
   let { success, deg } = evalTest(rv, threshold, { ...testOpts(actor, fatKey), unnatural: unKey ? unnaturalRating(actor, unKey) : 0 });
-  if (opts.eldar && effMode === "safe") {
+  if (psyMatrices?.infiniteCycleSafe && effMode === "safe") {
+    success = true;
+    deg = Math.max(1, mPR);
+  } else if (opts.eldar && effMode === "safe") {
     success = true;
     deg = Math.max(1, Math.ceil(mPR / 2));
   }
@@ -265,19 +296,20 @@ export async function executePsychotest(sheet, item, opts) {
       );
     }
   }
-  const allRolls = focusRoll ? [roll, focusRoll] : [roll];
+  const allRolls = [roll, ...(orpheusRoll ? [orpheusRoll] : []), ...(focusRoll ? [focusRoll] : [])];
 
   allRolls.push(...await resolveLoyalAndAstralEffects({
     actor, item, sys, isLoyal, curCorVal, success, deg,
     astroDistObj, astroIntObj, astroDistMod, actorUpdates, corAcc, loyalNotes
   }));
 
-  let corpusTDmg = 0, corpusAddDeg = 0;
+  let corpusTDmg = 0, corpusAddDeg = 0, corpusDiceLabel = "1d10";
   if (corpusAllowed && success) {
     const tbVal = actor.system.characteristics?.t?.bonus ?? 0;
-    corpusAddDeg = tbVal;
+    corpusAddDeg = tantalusHalfDeg ? Math.ceil(tbVal / 2) : tbVal;
     deg += corpusAddDeg;
-    const cRoll = await new Roll("1d10").evaluate();
+    corpusDiceLabel = (psyMatrices?.tantalusActive && !tantalusHalfDeg) ? "1d5" : "1d10";
+    const cRoll = await new Roll(corpusDiceLabel).evaluate();
     allRolls.push(cRoll);
     corpusTDmg = cRoll.total;
     actorUpdates["system.charDamage.t"] = (Number(actor.system.charDamage?.t) || 0) + corpusTDmg;
@@ -309,21 +341,25 @@ export async function executePsychotest(sheet, item, opts) {
         : Math.ceil((actor.system.characteristics?.int?.bonus ?? 0) / 2);
       const freeCapLabel = opts.eldar ? "W.b" : "½I.b";
       const runeFateFree = opts.path === "runeFate" && opts.runeFateFree !== false;
-      const cycleFree = runeFateFree || (cyc > 0 && ePR >= cyc && (minor || freeUsed < freeMax));
+      const runeBattleSustainReduce = (opts.path === "runeBattle") ? Math.abs(Number(psyMatrices?.runeBattleSustainDelta) || 0) : 0;
+      const effSustainCost = Math.max(0, (Number(sys.sustainCost ?? 1)) - runeBattleSustainReduce);
+      const cycleFree = runeFateFree || (cyc > 0 && ePR >= cyc && (minor || freeUsed < freeMax)) || (runeBattleSustainReduce > 0 && effSustainCost === 0);
       await item.update({
         "system.isSustained": true, "system.cycleFree": cycleFree,
         "system.manifestedEPR": ePR, "system.manifestedBPR": basePR, "system.manifestedDoS": deg
       });
-      const sustainCostNow = cycleFree ? 0 : (sys.sustainCost ?? 1);
+      const sustainCostNow = cycleFree ? 0 : effSustainCost;
       const nextCurPR = curPR - sustainCostNow;
       const negWarn = (opts.eldar && nextCurPR < 0)
         ? ` · <span style="color:#ff8a7a;"><b>тPR ${nextCurPR} &lt; 0: 1 непоглощаемый E/ход до 0 Ран!</b></span>`
         : "";
       sustainLine = `<div class="roll-threshold" style="font-size:0.85em;">${rollIcon("spark","#c98bff")}Поддерживается${runeFateFree
         ? " <b>бесплатно (0 PR)</b> — Руна Судьбы (на 1 манифестацию)"
-        : cycleFree
-          ? ` <b>бесплатно</b> — Цикл (${cyc}${eldarPushCycle && !baseCyc ? ", Древнее Мастерство" : ""})${minor ? ", Малая" : `, ${freeUsed + 1}/${freeMax} по ${freeCapLabel}`}`
-          : ` — тPR −${sys.sustainCost ?? 1}${cyc > 0 ? ` (Цикл ${cyc}: ${ePR < cyc ? `нужен эPR ${cyc}+` : `лимит ${freeCapLabel} = ${freeMax} занят`})` : ""}`}${negWarn}. Снять — в листе или HUD.</div>`;
+        : (runeBattleSustainReduce > 0 && effSustainCost === 0)
+          ? " <b>бесплатно (0 PR)</b> — Матрица Руны Битвы"
+          : cycleFree
+            ? ` <b>бесплатно</b> — Цикл (${cyc}${eldarPushCycle && !baseCyc ? ", Древнее Мастерство" : ""})${minor ? ", Малая" : `, ${freeUsed + 1}/${freeMax} по ${freeCapLabel}`}`
+            : ` — тPR −${effSustainCost}${runeBattleSustainReduce > 0 ? " (Матрица Руны Битвы)" : ""}${cyc > 0 ? ` (Цикл ${cyc}: ${ePR < cyc ? `нужен эPR ${cyc}+` : `лимит ${freeCapLabel} = ${freeMax} занят`})` : ""}`}${negWarn}. Снять — в листе или HUD.</div>`;
     } else {
       await item.update({
         "system.manifestedEPR": ePR, "system.manifestedBPR": basePR, "system.manifestedDoS": deg
@@ -342,12 +378,15 @@ export async function executePsychotest(sheet, item, opts) {
   if (corpusBlockNote) {
     conversionLine = `<div class="roll-threshold" style="font-size:0.85em;color:#ffb84d;">⚠️ ${esc(corpusBlockNote)}</div>`;
   } else if (corpusTDmg > 0) {
-    conversionLine = `<div class="roll-threshold" style="font-size:0.85em;color:#ff7a6b;">${rollIcon("blood","#ff6b6b")}Телесная Конверсия: <b>+${corpusAddDeg} Успехов</b> ценой <b>${corpusTDmg}</b> урона в T (1d10).</div>`;
+    conversionLine = `<div class="roll-threshold" style="font-size:0.85em;color:#ff7a6b;">${rollIcon("blood","#ff6b6b")}Телесная Конверсия: <b>+${corpusAddDeg} Успехов</b> ценой <b>${corpusTDmg}</b> урона в T (${corpusDiceLabel}${psyMatrices?.tantalusActive ? ", Матрица Тантал" : ""}).</div>`;
   } else if (PATH.woundCost) {
     conversionLine = `<div class="roll-threshold" style="font-size:0.85em;color:#ff7a6b;">${rollIcon("blood","#ff6b6b")}Телесная Конверсия: −${PATH.woundCost} Раны.</div>`;
   }
 
   if (Object.keys(actorUpdates).length) await actor.update(actorUpdates);
+  if (psyMatrices?.hasPathMemory) {
+    await recordPsyMemoryCast(actor, item.id);
+  }
   if (corAcc.failure > 0) {
     const baseCorNow = Number(actor.system.corruption?.value) || 0;
     await actor.update({ "system.corruption.value": baseCorNow + corAcc.failure }, { whFailureCor: true });

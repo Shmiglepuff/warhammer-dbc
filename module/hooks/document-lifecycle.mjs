@@ -376,4 +376,24 @@ export function registerDocumentLifecycleHooks() {
   Hooks.on("preUpdateUser", (_user, changes) => {
     return guardUserCharacterUpdate(changes, globalThis.game?.actors);
   });
+
+  // Сброс боевых счётчиков модов (Робы Мучения, Болевой Проводник) по завершении боя.
+  Hooks.on("deleteCombat", async (combat) => {
+    if (!game.user?.isGM || game.users?.activeGM?.id !== game.user.id) return;
+    const seen = new Set();
+    const actors = [];
+    const add = (a) => { if (a && !seen.has(a)) { seen.add(a); actors.push(a); } };
+    for (const c of combat?.combatants ?? []) add(c.actor);
+    for (const a of game.actors ?? []) add(a);
+    for (const a of actors) {
+      const hasTorment = (Number(a.getFlag?.("warhammer-dbc", "tormentStacks")) || 0) > 0;
+      const hasCond = Array.isArray(a.getFlag?.("warhammer-dbc", "painConductorTargets"))
+        && a.getFlag("warhammer-dbc", "painConductorTargets").length > 0;
+      if (!hasTorment && !hasCond) continue;
+      const patch = {};
+      if (hasTorment) patch["flags.warhammer-dbc.tormentStacks"] = 0;
+      if (hasCond) patch["flags.warhammer-dbc.painConductorTargets"] = [];
+      try { await a.update(patch); } catch { /* ignore */ }
+    }
+  });
 }

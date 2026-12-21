@@ -2,6 +2,7 @@
 // 7-темное реликвийное окно «История изменений» Warhammer DBC (ApplicationV2).
 
 import { esc } from "../helpers/html.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 import { CHANGELOG_RELEASES, GITHUB_RELEASES_URL } from "../constants/changelogs.mjs";
 
@@ -38,6 +39,7 @@ export class WarhammerChangelogApp extends ApplicationV2 {
     super(options);
     this._selectedVersion = options.version || CHANGELOG_RELEASES[0]?.version || "";
     this._showAll = Boolean(options.showAll);
+    this._railScrollTop = 0;
   }
 
   _installedVersion() {
@@ -45,6 +47,7 @@ export class WarhammerChangelogApp extends ApplicationV2 {
   }
 
   async _renderHTML() {
+    await ensureStyle("settings");
     const installed = this._installedVersion();
     const list = CHANGELOG_RELEASES;
     const active = list.find(r => r.version === this._selectedVersion) || list[0];
@@ -117,14 +120,18 @@ export class WarhammerChangelogApp extends ApplicationV2 {
   _onRender(context, options) {
     super._onRender?.(context, options);
     decorateCogFrame(this.element);
+    const rail = this.element.querySelector(".whcl-rail-list");
+    if (rail && this._railScrollTop > 0) rail.scrollTop = this._railScrollTop;
     this.element.querySelectorAll("[data-cl-ver]").forEach(btn => {
       btn.addEventListener("click", () => {
+        this._railScrollTop = rail ? rail.scrollTop : 0;
         this._showAll = false;
         this._selectedVersion = btn.dataset.clVer || "";
         this.render({ force: false });
       });
     });
     this.element.querySelector("[data-cl-all]")?.addEventListener("click", () => {
+      this._railScrollTop = rail ? rail.scrollTop : 0;
       this._showAll = !this._showAll;
       this.render({ force: false });
     });

@@ -54,6 +54,18 @@ export function applyDamageFormulaDiceMods(formula, { bonusDice = 0, dieSizeOver
 }
 
 /**
+ * Перераспределитель Кинетики (Аэльдари): заменяет каждый куб NdX на среднее значение N×⌊X/2⌋
+ * (например, «1d10 + 5» → «5 + 5» = 10).
+ */
+export function applyAverageDamageFormula(formula) {
+  return String(formula || "").replace(/(\d+)d(\d+)(?![a-z])/gi, (_m, nStr, facesStr) => {
+    const n = Math.max(0, parseInt(nStr, 10) || 0);
+    const faces = Math.max(1, parseInt(facesStr, 10) || 1);
+    return String(n * Math.floor(faces / 2));
+  });
+}
+
+/**
  * Рассчитывает итоговое пробитие, формулу урона и бросает урон для каждого попадания,
  * включая Экстремальный урон, Выгорание, Меткое, Артиллерию, Спрей-клин и бонусы талантов.
  */
@@ -96,11 +108,18 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   const { roll, twinRoll, hit, deg, hitsCount, targetIsVehicle, locForHit } = hitResult;
 
   // Психосиловое (стр. 167): +бPR (БАЗОВЫЙ Пси-Рейтинг, не текущий) к урону и Pen, макс +10.
+  // Истощающий/Беспощадный Ведьмин Клинок и Empyreal Lance: +бPR только к урону (noForcePen).
   const pr         = actor.system.psyker?.rating ?? 0;
   const forceBonus = (wp.forcePR && isPsyker) ? Math.min(pr, 10) : 0;
+  const forcePen   = (tfx.noForcePen || profile.noForcePen) ? 0 : forceBonus;
 
   const condPen = Number(profile.condPen ?? opts.ammoCondPen) || 0;
   let pen = Math.max(0, effPen0 + (isMelee ? 0 : ammoPenMod) + (modFx?.penMod || 0) + condPen + offPenMod + (qAuto.penMod || 0));
+  if ((Number(tfx.penMult) || 1) > 1) pen = Math.round(pen * Number(tfx.penMult));
+  const condPenMult = Number(profile.condPenMult);
+  if (Number.isFinite(condPenMult) && condPenMult > 0 && condPenMult !== 1) {
+    pen = Math.floor(pen * condPenMult);
+  }
   // Бритвенно острое: 3+ СУ → ×2 Пробитие (Эльдарская Бритвенная Заточка — только одиночные атаки) | Мельта: короткая дист. → ×2 Пробитие
   const isSingleAttack = isMelee
     ? (!opts.isSwift && !opts.isLightning && !(wp.multiStrikeRating > 0))
@@ -109,27 +128,45 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   const meltaDoubled = Boolean(wp.meltaShort && (shortRange || pointBlank));
   const penBeforeMelta = pen;
   if (meltaDoubled) pen *= 2;
-  const postMeltaPenAdd = (maximalOn ? 2 : 0) + (Number(band?.pen) || 0) + forceBonus + tfx.pen;
+  const postMeltaPenAdd = (maximalOn ? 2 : 0) + (Number(band?.pen) || 0) + forcePen + tfx.pen;
   pen = Math.max(0, pen + postMeltaPenAdd);
   const basePenetration = meltaDoubled ? Math.max(0, penBeforeMelta + postMeltaPenAdd) : pen;
 
   const dtLabel = DAMAGE_TYPES[ammoDmgType || effDmgType] || ammoDmgType || effDmgType;
   const sbRaw   = chars.s?.bonus ?? 0;
   const agbRaw  = chars.ag?.bonus ?? 0;
-  // Смертоносная Грация (Dance of Death, Лёгкий Покров): A.b вместо S.b для рукопашного и метательного.
-  const useAgGrace = hasDanceOfDeath(actor) && hasLightShroud(actor) && agbRaw > sbRaw;
-  const sb      = useAgGrace ? agbRaw : sbRaw;
+  const wpbRaw  = chars.wp?.bonus ?? 0;
+  // Смертоносная Грация (Dance of Death, Лёгкий Покров) ИЛИ Техника Эльданеша: A.b вместо S.b.
+  // Ведьмин Клинок Иши: W.b вместо S.b / A.b.
+  const useAgGrace = (hasDanceOfDeath(actor) && hasLightShroud(actor) && agbRaw > sbRaw)
+    || (Boolean(tfx.useAgForSb) && agbRaw > sbRaw);
+  const sb      = tfx.useWpbForSb ? wpbRaw : (useAgGrace ? agbRaw : sbRaw);
 
-  // Бонус Силы (или Ловкости по Танцу Смерти) в рукопашной: Могучее ×2, Сдержанное = 0
+  // Бонус Силы (или Ловкости/Воли) в рукопашной: Могучее ×2, Сдержанное = 0
   let sbEff = sb;
   if (wp.mightySB)    sbEff = sb * 2;
   if (wp.containedSB) sbEff = 0;
-  // Обратный хват и приём «Пила»: только ½S.b (окр.▲), не суммируются (стр. 38-39).
+  // Обратный хват, приём «Пила» и Хруст (кроме Скорпионьей Клешни): только ½S.b (окр.▲), не суммируются (стр. 38-39, 167).
   // Удар с Хода (Dance of Death) игнорирует штраф Обратного Хвата к Dmg.
   const dashIgnoresRevGrip = hasDanceOfDeath(actor) && hasLightShroud(actor)
     && Array.isArray(opts.talentToggles) && opts.talentToggles.includes("dc-dash-strike");
-  if (((opts.gripSbHalf && !dashIgnoresRevGrip) || opts.techniqueOpts?.sbHalf) && sbEff > 0) {
+  const crunchHalvesSb = Boolean(profile.crunchActive) && !/Скорпионья Клешня/i.test(String(item.name || ""));
+  if (((opts.gripSbHalf && !dashIgnoresRevGrip) || opts.techniqueOpts?.sbHalf || crunchHalvesSb) && sbEff > 0) {
     sbEff = Math.ceil(sbEff / 2);
+  }
+
+  // Луки со свойством Draw (X–Y) (стр. 167): ограничивают S.b значением Y (+мод. качества: Poor −1, Good +1, Best +2).
+  let drawSbAdjust = 0;
+  if (!isMelee && wp.drawMin > 0) {
+    const qRaw = String(item.system?.quality || "common").toLowerCase();
+    const qDrawMod = qRaw === "poor" ? -1 : qRaw === "good" ? 1 : (qRaw === "best" || qRaw === "artisan") ? 2 : 0;
+    const effDrawMax = wp.drawMax === Infinity ? Infinity : Math.max(wp.drawMin, (Number(wp.drawMax) || wp.drawMin) + qDrawMod);
+    const desiredBowSb = Math.min(sb, effDrawMax);
+    if (/\bS\.b\b/i.test(String(effDamage || ""))) {
+      drawSbAdjust = desiredBowSb - sbRaw;
+    } else {
+      drawSbAdjust = desiredBowSb;
+    }
   }
 
   // Порча: +Cor.b владельца к урону
@@ -148,13 +185,20 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   const modeDmgMod  = Number(profile.modeDmgMod) || 0;
   const bandDmg     = Number(band?.dmg) || 0;
   const addSb       = isMelee || (isThrown && !isGrenade);
-  const flatBonus   = tfx.dmg + (addSb ? sbEff : 0) + taintedAdd + bftbgBonus
+  // Для метательного оружия с явным "+S.b" в формуле не прибавляем sbEff дважды — корректируем лишь дельту (напр. Техника Эльданеша).
+  const formulaHasSb = /\bS\.b\b/i.test(String(effDamage || ""));
+  const sbFlatAdd    = !addSb ? 0 : (formulaHasSb ? (sbEff - sbRaw) : sbEff);
+  const flatBonus   = tfx.dmg + sbFlatAdd + drawSbAdjust + taintedAdd + bftbgBonus
     + (isMelee ? 0 : ammoDmgMod) + condDmg + modeDmgMod + forceBonus + bandDmg + offDmgMod
     + (modFx?.damageMod || 0) + (qAuto.damageMod || 0);
 
   // Защита: убираем тип урона, если он по ошибке попал в формулу ("1d10+4 R",
   // "1d10+3 E(Ls)", "1d10 C" → "1d10+4" / "1d10+3" / "1d10"), иначе new Roll() падает.
   let rawDmg = String(effDamage || "").replace(/\s+[REIXCРЕИ](?:\([^)]*\))?\s*$/i, "").trim();
+  // Unarmed Warrior / Master: безоружные атаки 1d5 → 1d10.
+  if (tfx.unarmedD10 && /\b1d5\b/i.test(rawDmg)) {
+    rawDmg = rawDmg.replace(/\b1d5\b/i, "1d10");
+  }
 
   // Одноручный (1р) как вторичный хват двуручного (стр. 39): −1 кубик урона (или −4, если кубик один).
   let secGripPenalty = 0;
@@ -206,13 +250,21 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
     Number(profile.tearingExtra) || 0
   );
   const effWp = tearingExtra > (Number(wp?.tearingExtra) || 0) ? { ...wp, tearingExtra } : wp;
-  dmgFormula = applyDamageDiceMods(dmgFormula, effWp);
+  dmgFormula = profile.avgDamage
+    ? applyAverageDamageFormula(dmgFormula)
+    : applyDamageDiceMods(dmgFormula, effWp);
 
   let accurateDice = 0;
   let eldarAccExtremeDice = 0;
-  // Меткое (стр. 166) / Эльдарское Меткое (3 СУ +1d10, 4 СУ +2d10, 5 СУ 1-й куб экстр., 6 СУ оба куба экстр.).
+  // Меткое (стр. 166) / Эльдарское Меткое (3 СУ +1d10, 4 СУ +2d10, 5 СУ 1-й куб экстр., 6 СУ оба куба экстр.)
+  // Снайпер-Убийца (Sniper Assassin): до 4 кубов на 3, 5, 7, 9 СУ.
   if (wp.accurate && rofMode === "single" && hit && opts.aimed) {
-    if (wp.eldarAccurate) {
+    if (tfx.sniperAssassin) {
+      if (deg >= 9) accurateDice += 4;
+      else if (deg >= 7) accurateDice += 3;
+      else if (deg >= 5) accurateDice += 2;
+      else if (deg >= 3) accurateDice += 1;
+    } else if (wp.eldarAccurate) {
       if (deg >= 4) accurateDice += 2;
       else if (deg >= 3) accurateDice += 1;
       if (deg >= 6) eldarAccExtremeDice = 2;
@@ -236,9 +288,11 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       let dmgRoll = await new Roll(dmgFormula).evaluate();
       allRolls.push(dmgRoll);
 
-      // Артиллерия (стр. 169) ИЛИ Эльдарская Бритвенная Заточка (только одиночная атака) по Сочленению:
+      // Артиллерия (стр. 169), Эльдарская Бритвенная Заточка по Сочленению, Пронзатель (S.b>4) или Экзарх Варп-Пауков:
       // бросает урон 2 раза и выбирает лучший результат.
-      const rerollDmgBest = wp.doubleDamageRoll || (wp.eldarRazorSharp && isSingleAttack && locForHit(i) === "Сочленение / Шея");
+      const rerollDmgBest = wp.doubleDamageRoll
+        || Boolean(tfx.rerollDmgBest)
+        || (wp.eldarRazorSharp && isSingleAttack && locForHit(i) === "Сочленение / Шея");
       if (rerollDmgBest) {
         const second = await new Roll(dmgFormula).evaluate();
         allRolls.push(second);
@@ -266,7 +320,10 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
 
       let hasExtreme    = false;
       let deflagrateHit = false;
+      let arcTriggers   = 0;
+      let dieAddBonus   = 0;
       let lowestDie     = Infinity;
+      const dieAddVal   = Math.max(0, Number(tfx.dieAdd) || 0);
       if (dmgRoll.terms) {
         for (const term of dmgRoll.terms) {
           if (term.faces && term.results) {
@@ -274,9 +331,12 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
             const thr = wp.extremeThreshold < 10 ? wp.extremeThreshold : term.faces;
             for (const r of term.results) {
               if (!r.active) continue;
-              if (r.result >= thr) hasExtreme = true;
-              if (r.result >= 7)   deflagrateHit = true;
-              if (r.result < lowestDie) lowestDie = r.result;
+              const effRes = dieAddVal > 0 ? Math.min(term.faces, r.result + dieAddVal) : r.result;
+              if (effRes > r.result) dieAddBonus += (effRes - r.result);
+              if (effRes >= thr) hasExtreme = true;
+              if (r.result >= 7) deflagrateHit = true;
+              if (wp.arcRating > 0 && r.result >= wp.arcRating) arcTriggers += 1;
+              if (effRes < lowestDie) lowestDie = effRes;
             }
           }
         }
@@ -284,7 +344,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
 
       // Доп. кубы Меткого — только к первому попаданию.
       // Эльдарское Меткое: на 5 СУ 1-й доп. куб может дать Экстремальный урон, на 6+ СУ — оба.
-      let total     = dmgRoll.total + hitTalentFormulaDmg;
+      let total     = dmgRoll.total + dieAddBonus + hitTalentFormulaDmg;
       let bonusNote = 0;
       if (i === 0 && accurateDice > 0) {
         const bRoll = await new Roll(`${accurateDice}d${accDieFaces}`).evaluate();
@@ -300,15 +360,32 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
         }
       }
 
+      // Множитель урона от талантов (Coup de Grace, One Will Go Down: ×2).
+      if ((Number(tfx.dmgMult) || 1) > 1) {
+        total = Math.round(total * Number(tfx.dmgMult));
+      }
+
       // Выгорание (X) (стр. 167): на 7–10 куба урона все в радиусе X м, КРОМЕ
-      // самой цели, получают 1d10+X X(Fr) Pen 0 (как от Взрыва). Если у цели в
-      // этой части тела AP < 2 — она сама получает X непоглощаемого E.
-      // К урону цели не прибавляется.
+      // самой цели, получают 1d10+X X(Fr) Pen 0 (как от Взрыва).
       let deflagrateNote = 0;
       if (wp.deflagrate && deflagrateHit) {
         const dRoll = await new Roll(`1d10 + ${wp.deflagrateRating}`).evaluate();
         allRolls.push(dRoll);
         deflagrateNote = dRoll.total;
+      }
+
+      // Дуга (Arc X/Y) (стр. 166): при выпадении X+ на кубе урона выпускает эл. дугу Y E(El) Pen 0 по ближайшему в 5 м.
+      let arcNote = 0;
+      let arcFormulaUsed = "";
+      if (wp.arcRating > 0 && arcTriggers > 0) {
+        const specArc = String(item.system?.special || "").match(/Arc\s*\(2\)\s*:\s*(\d+d\d+(?:\s*[+-]\s*\d+)?)/i)?.[1];
+        const rawArcF = (typeof wp.arcDamage === "string" && wp.arcDamage.trim())
+          ? wp.arcDamage.trim()
+          : (specArc || (Number(wp.arcDamage) > 0 ? `${Number(wp.arcDamage)}d10` : "2d10"));
+        arcFormulaUsed = rawArcF;
+        const aRoll = await new Roll(rawArcF).evaluate();
+        allRolls.push(aRoll);
+        arcNote = aRoll.total;
       }
 
       // Мульти-удар (стр. 169): каждое попадание после первого получает
@@ -323,11 +400,19 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       // Маловажные NPC не наносят Экстремальный Урон (стр. 34), кроме оружия Extreme.
       if (actor.system?.minorNpc && !(wp.extremeThreshold < 10) && !opts.commandPresence) hasExtreme = false;
 
-      let extremeLevel = 0, critEffect = null;
+      let extremeLevel = 0, critEffect = null, nightMaskApplied = false;
       if (hasExtreme) {
         const exRoll = await new Roll("1d5").evaluate();
         allRolls.push(exRoll);
-        extremeLevel = exRoll.total;
+        if (actor.system?.harlequinMaskPassive?.nightMaskActive) {
+          const maskNightDmg = isMelee ? (chars.ws?.bonus ?? 0) : (chars.bs?.bonus ?? 0);
+          if (maskNightDmg > 0) {
+            total += maskNightDmg;
+            nightMaskApplied = true;
+            bonusNote.push(`Маска Ночи +${maskNightDmg}`);
+          }
+        }
+        extremeLevel = exRoll.total + (Number(profile.extraExtremeLevel) || 0);
         // У техники Экстремальный урон переводится в её Критический Эффект через
         // отрицательную Структуру (при применении урона), а не по таблице существ.
         if (!targetIsVehicle) {
@@ -341,6 +426,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       const dosSwapGain = (Number.isFinite(lowestDie) && deg > lowestDie) ? (deg - lowestDie) : 0;
       damageRolls.push({
         total, extremeLevel, hasExtreme, critEffect, bonusNote, deflagrateNote,
+        arcNote, arcTriggers, arcFormulaUsed, nightMaskApplied,
         msPenalty, dosSwapGain, talentBonusRolls: hitTalentRolls
       });
     }

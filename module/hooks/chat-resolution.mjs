@@ -144,8 +144,11 @@ export function bindChatResolutionHandlers(message, html) {
         const attackerSize = ds.attackerSize !== undefined && ds.attackerSize !== "" ? parseInt(ds.attackerSize, 10) : null;
         const defRes = await _performParry(defender, extraMod, evHits, evCost, {
           unarmedAttack: ds.unarmedAttack === "1",
+          unarmedWarrior: ds.unarmedWarrior === "1",
+          attackerFlexible: ds.flexible === "1",
           attackerSize: Number.isFinite(attackerSize) ? attackerSize : null,
-          attackerPowerField: ds.powerField === "1"
+          attackerPowerField: ds.powerField === "1",
+          attackerPowerFieldChance: parseInt(ds.powerFieldChance || "75", 10) || 75
         });
         if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "parry");
       } finally {

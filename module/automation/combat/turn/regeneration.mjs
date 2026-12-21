@@ -96,7 +96,7 @@ function detectFromStructuredDamage(data) {
   return null;
 }
 
-/** Получить рейтинг Регенерации: Math.max(черта Regeneration (X), haemActive.regen). */
+/** Получить рейтинг Регенерации: Math.max(черта Regeneration (X), haemActive.regen, implantRegen). */
 export function getRegenerationRating(actor) {
   if (!actor) return 0;
   const traitItems = findItemsBySlugOrPattern(actor, {
@@ -111,7 +111,8 @@ export function getRegenerationRating(actor) {
     traitRating = Math.max(traitRating, r);
   }
   const haemRegen = Math.max(0, Number(actor.system?.haemActive?.regen) || 0);
-  return Math.max(traitRating, haemRegen);
+  const implantRegen = Math.max(0, Number(actor.system?.implantRegen) || 0);
+  return Math.max(traitRating, haemRegen, implantRegen);
 }
 
 /** Выставить флаг подавления Регенерации (после урона огнём/кислотой/варпом). */
@@ -304,7 +305,8 @@ export async function resolveRegenerationTick(actor, opts = {}) {
   const tChar = actor.system?.characteristics?.t || {};
   const tTotal = Number(tChar.total ?? tChar.value ?? 0) || 0;
   const haemPen = -5 * (Number(actor.system?.conditions?.haemorrhagingLevel) || 0);
-  const threshold = tTotal + haemPen + (Number(opts.mod) || 0);
+  const implantRegenMod = Number(actor.system?.implantRegenMod) || 0;
+  const threshold = tTotal + haemPen + implantRegenMod + (Number(opts.mod) || 0);
   const daemonicTb = Number(actor.system?.daemonicTb) || 0;
   const legacyUnT = Math.max(
     0,

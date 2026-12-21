@@ -15,7 +15,7 @@ export function prepareEncumbranceAndMovement(ctx) {
   const {
     actor, system, items, itemsById, buckets, chars, tb,
     armorModFxByArmor, armorCarrySBonus, armorSize,
-    armorNoRun, armorNoMove, armorModFlyer,
+    armorNoRun, armorNoMove, armorModFlyer, armorSpeedMod = 0,
     traitSizeMod, traitSizeCategory, traitSizeMin, traitSpeedMod, traitInitMod,
     itemFlyerRating, itemFlyerAgMult = 0, psyFlyerRating, techFlyerRating = 0, hrAstartes, frameState
   } = ctx;
@@ -86,6 +86,7 @@ export function prepareEncumbranceAndMovement(ctx) {
         spdMod: lightMaskBonus,
         initMod: lightMaskBonus,
         swiftLightningExtraHit: roleMaskObj.id === "light" ? 1 : 0,
+        nightMaskActive: roleMaskObj.id === "night",
         short: roleMaskObj.short,
         benefit: roleMaskObj.benefit
       }
@@ -117,6 +118,7 @@ export function prepareEncumbranceAndMovement(ctx) {
   let { spd, halfMove, move, charge, run } = calcMovement(agBonus, sizeForSpd);
 
   if (traitSpeedMod) spd = Math.max(0.5, spd + traitSpeedMod);
+  if (armorSpeedMod) spd = Math.max(0.5, spd + armorSpeedMod);
   if (lightMaskBonus) spd = Math.max(0.5, spd + lightMaskBonus);
   if (items.some(i => itemHasMech(i, "quadruped"))) spd *= 2;
   if (items.some(i => itemHasMech(i, "amorphous"))) spd = Math.max(0.5, Math.ceil(spd / 2));

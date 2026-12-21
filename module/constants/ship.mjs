@@ -188,7 +188,7 @@ export const CREW_MORALE_TABLE = [
   { t: 50, mutiny: false, fx: "Все тесты Command (корабль/экипаж) становятся −15." },
   { t: 40, mutiny: true,  fx: "−10 к MN; BS при Стрельбе −10; попытка бунта." },
   { t: 20, mutiny: false, fx: "Нельзя Абордаж/Ударил-отступил; в порту CP −1d5 (дезертирство)." },
-  { t: 10, mutiny: true,  fx: "Command −30; −10 к MN/SPD/DT; попытка бунта." },
+  { t: 10, mutiny: true,  fx: "Command −30; −10 к MN, DT и тестам скорости (SPD); попытка бунта." },
   { t: 0,  mutiny: false, fx: "Восстание: экипаж убивает облечённых властью и захватывает корабль." }
 ];
 export const CREW_RATING_TABLE = [

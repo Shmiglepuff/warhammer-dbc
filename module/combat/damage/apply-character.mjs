@@ -10,6 +10,7 @@ import { chatMode, applyChatMode, actorItemsArray, getSystemSetting } from "../.
 import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { isHelmetOffEffective, resolveActorPowerArmour } from "../../constants/power-armour-history.mjs";
+import { isHandShield, shieldCoversLocation } from "../hand-shield.mjs";
 import { rollActiveShield } from "./shield-roll.mjs";
 import { LOCATION_TO_ARMOR, SIDE_RU, vehicleSideFrom, calculateDamageAbsorption } from "./absorption.mjs";
 import { applyDamageToHorde, resolveDamageAttacker } from "./apply-horde.mjs";
@@ -29,6 +30,7 @@ export function registerAblativeDamageConsumer(fn) {
 
 function _actorHasRegeneration(actor) {
   if ((Number(actor?.system?.haemActive?.regen) || 0) > 0) return true;
+  if ((Number(actor?.system?.implantRegen) || 0) > 0) return true;
   const types = new Set(["trait", "ability", "mutation"]);
   for (const it of actorItemsArray(actor)) {
     if (!types.has(it.type)) continue;
@@ -117,12 +119,46 @@ export async function applyDamageToActor(actor, damageData = {}) {
 
   const system     = actor.system || {};
   const absorption = system.absorption || {};
-  const armorKeyPre = LOCATION_TO_ARMOR[hitLocation] || "body";
-  const isJointPre  = hitLocation === "Сочленение / Шея";
-  const isEyePre    = hitLocation === "Глаз (Голова)";
+  let effectiveHitLocation = hitLocation;
+  const preRedirectNotes = [];
+  const armorKeyInit = LOCATION_TO_ARMOR[effectiveHitLocation] || "body";
+  const isJointInit  = effectiveHitLocation === "Сочленение / Шея";
+  const isEyeInit    = effectiveHitLocation === "Глаз (Голова)";
 
-  let rearAttack = damageData.rearAttack;
-  if (!unsoakable && !warpSoak && !damageData.ignoreArmor && absorption.rear && !isJointPre && !isEyePre && rearAttack === undefined) {
+  // Перенаправление попадания в Голову в Торс: закрытый горжет Мк X Гравис / поле смещения Парагон / Горжет (X) на случайном попадании.
+  if (armorKeyInit === "head" && !isJointInit && !isEyeInit && !damageData.calledShot && !damageData.faceShot && !unsoakable) {
+    if (absorption.headRedirectToBody) {
+      effectiveHitLocation = "Торс";
+      preRedirectNotes.push(`${absorption.headRedirectSource || "Защита головы"}: попадание в Голову перенаправлено в Торс`);
+    } else if ((Number(absorption.gorgetRating) || 0) > 0) {
+      const gThr = Number(absorption.gorgetRating);
+      let gRoll = Number(damageData.gorgetRoll);
+      if (!Number.isFinite(gRoll) || gRoll < 1 || gRoll > 10) {
+        if (typeof globalThis.Roll === "function") {
+          const r = await new Roll("1d10").evaluate();
+          gRoll = r.total;
+        } else {
+          gRoll = Math.floor(Math.random() * 10) + 1;
+        }
+      }
+      if (gRoll >= gThr) {
+        effectiveHitLocation = "Торс";
+        preRedirectNotes.push(`Горжет (${gThr}): 1d10 = ${gRoll} ≥ ${gThr} — удар в Голову перенаправлен в Торс`);
+      } else {
+        preRedirectNotes.push(`Горжет (${gThr}): 1d10 = ${gRoll} < ${gThr} — попадание прошло в Голову`);
+      }
+    }
+  }
+
+  const effDamageData = effectiveHitLocation === hitLocation
+    ? damageData
+    : { ...damageData, hitLocation: effectiveHitLocation };
+  const armorKeyPre = LOCATION_TO_ARMOR[effectiveHitLocation] || "body";
+  const isJointPre  = effectiveHitLocation === "Сочленение / Шея";
+  const isEyePre    = effectiveHitLocation === "Глаз (Голова)";
+
+  let rearAttack = effDamageData.rearAttack;
+  if (!unsoakable && !warpSoak && !effDamageData.ignoreArmor && absorption.rear && !isJointPre && !isEyePre && rearAttack === undefined) {
     const DialogV2 = getDialogV2();
     if (DialogV2?.confirm) {
       rearAttack = await DialogV2.confirm({
@@ -137,7 +173,8 @@ export async function applyDamageToActor(actor, damageData = {}) {
   }
 
   // ── Чистый расчёт поглощения (стр. 42, 240: Силовой щит катится ПОСЛЕ Поглощения) ──
-  const calc = calculateDamageAbsorption(actor, damageData, { rearAttack: Boolean(rearAttack) });
+  const calc = calculateDamageAbsorption(actor, effDamageData, { rearAttack: Boolean(rearAttack) });
+  if (preRedirectNotes.length) calc.armorNotes.unshift(...preRedirectNotes);
   const {
     armorKey, sub, phys, rawDamage,
     tb, armorAP, effArmorAP, effectivePenetration, totalAbsorption,
@@ -152,6 +189,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
         skipWarp: sanctified,
         warpWeapon: warpSoak,
         ignoreDome,
+        ignoreHandShield: Boolean(damageData.ignoreHandShield),
         distortionRating: distRating,
         shieldRatingPenalty,
         armorKey,
@@ -159,6 +197,63 @@ export async function applyDamageToActor(actor, damageData = {}) {
       })
     : null;
   if (shieldResult?.blocked) return { netDamage: 0, blocked: true };
+
+  // Аблативная модификация брони/щита (+5 AP, −1 за каждое попадание по прикрытой зоне; приоритет щиту).
+  if (!unsoakable && !damageData.ignoreArmor && !warpSoak && !isJointPre && !isEyePre && rawDamage > 0) {
+    const itemsList = actorItemsArray(actor);
+    const isAblMod = (m) => m?.type === "armorMod"
+      && !(m.system?.activatable && !m.system?.active)
+      && Boolean(m.system?.effects?.ablativeAp || /^Аблативная(?![а-яё])|^Ablative\b/i.test(String(m.name || "")));
+    const remForAbl = (m) => {
+      const deg = Math.max(0, Number(
+        typeof m.getFlag === "function" ? m.getFlag("warhammer-dbc", "ablativeDegraded") : m.flags?.["warhammer-dbc"]?.ablativeDegraded
+      ) || 0);
+      const base = Number(m.system?.effects?.apAll) > 0 ? Number(m.system.effects.apAll) : 5;
+      return { deg, base, rem: Math.max(0, base - deg) };
+    };
+    let ablTargetMod = null;
+    let ablHostName = "";
+    // 1) Приоритет — экипированный ручной щит, прикрывающий локацию (если щит не проигнорирован).
+    if (!damageData.ignoreHandShield) {
+      for (const w of itemsList) {
+        if (!isHandShield(w) || !w.system?.equipped || !shieldCoversLocation(actor, w, armorKey)) continue;
+        const wId = w.id ?? w._id;
+        const m = itemsList.find(it => isAblMod(it) && it.system?.installedOn === wId && remForAbl(it).rem > 0);
+        if (m) { ablTargetMod = m; ablHostName = w.name || "щит"; break; }
+      }
+    }
+    // 2) Иначе — надетая броня, прикрывающая эту локацию.
+    if (!ablTargetMod) {
+      for (const a of itemsList) {
+        if (a.type !== "armor" || !a.system?.equipped) continue;
+        if (armorKey === "head" && isHelmetOffEffective(a)) continue;
+        if (!((Number(a.system?.[armorKey]) || 0) > 0)) continue;
+        const aId = a.id ?? a._id;
+        const m = itemsList.find(it => isAblMod(it) && it.system?.installedOn === aId && remForAbl(it).rem > 0);
+        if (m) { ablTargetMod = m; ablHostName = a.name || "броня"; break; }
+      }
+    }
+    if (ablTargetMod) {
+      const { deg, rem } = remForAbl(ablTargetMod);
+      const nextDeg = deg + 1;
+      const nextRem = Math.max(0, rem - 1);
+      if (typeof ablTargetMod.setFlag === "function") {
+        await ablTargetMod.setFlag("warhammer-dbc", "ablativeDegraded", nextDeg);
+      } else if (typeof ablTargetMod.update === "function") {
+        await ablTargetMod.update({ "flags.warhammer-dbc.ablativeDegraded": nextDeg });
+      } else {
+        ablTargetMod.flags ??= {};
+        ablTargetMod.flags["warhammer-dbc"] ??= {};
+        ablTargetMod.flags["warhammer-dbc"].ablativeDegraded = nextDeg;
+      }
+      armorNotes.push(`Аблативная (${esc(ablHostName)}): слой повреждён (+${rem} → +${nextRem} AP${nextRem === 0 ? ", модификация утрачена" : ""})`);
+    }
+  }
+
+  // Латы Ржавчины (Нургл): попадание рукопашного оружия — разрушение 1–75 как Power Field или Corrosive (3) по атакующему.
+  if (absorption.chaosRust && damageData.isMelee && rawDamage > 0) {
+    armorNotes.push("Латы Ржавчины (Нургл): проверка разрушения рукопашного оружия атакующего (1–75 как Power Field); если уцелело — атакующий получает Corrosive (3) (Уклонение как от Blast (1))");
+  }
 
   if (baneRating > 0 && netDamage > 0) {
     armorNotes.push(`Погибель (${baneRating}): тест T−${baneRating * 10} или Провалы непоглощаемого C-урона`);
@@ -215,7 +310,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
     const consumerDamageData = armorAblativeSnapshot.length
       ? { ...damageData, armorAblativeSnapshot }
       : damageData;
-    const ablRes = await _ablativeConsumer({ actor, netDamage, hitLocation, damageData: consumerDamageData });
+    const ablRes = await _ablativeConsumer({ actor, netDamage, hitLocation: effectiveHitLocation, damageData: consumerDamageData });
     if (ablRes && typeof ablRes === "object") {
       if (ablRes.undoSnapshotId) ablUndoSnapshotId = String(ablRes.undoSnapshotId);
       const absorbed = Math.max(0, Number(ablRes.absorbed) || 0);
@@ -234,6 +329,11 @@ export async function applyDamageToActor(actor, damageData = {}) {
 
   // Таланты и силовая броня атакующего/цели при уходе Ран в минус — после Аблативных Ран.
   const attackerActor = resolveDamageAttacker(damageData);
+  const defTalentIn = talentDamageIn(actor);
+  if (defTalentIn.oneAgainstAHundred && attackerActor?.type === "horde" && netDamage > 10) {
+    armorNotes.push(`Один Против Сотни: урон от Орды ограничен 10 (было ${netDamage})`);
+    netDamage = 10;
+  }
   const paAttackerCrit = attackerActor ? (resolveActorPowerArmour(attackerActor).critDamageBonus || 0) : 0;
   const hasExplicitCritBonus = damageData.critBonus !== undefined && damageData.critBonus !== null && damageData.critBonus !== "";
   const effCritBonus = hasExplicitCritBonus ? (Number(critBonus) || 0) : paAttackerCrit;
@@ -243,7 +343,15 @@ export async function applyDamageToActor(actor, damageData = {}) {
       const critSrc = (!hasExplicitCritBonus && paAttackerCrit > 0) ? "Наслаждение смертью" : "талант / броня атакующего";
       armorNotes.push(`Раны в минус: ${effCritBonus > 0 ? "+" : ""}${effCritBonus} урона (${critSrc})`);
     }
-    if (talentDamageIn(actor).trueGrit) {
+    if (!damageData.nightMaskApplied && attackerActor?.system?.harlequinMaskPassive?.nightMaskActive) {
+      const aChars = attackerActor.system?.characteristics || {};
+      const nightAdd = damageData.isMelee ? (aChars.ws?.bonus ?? 0) : (aChars.bs?.bonus ?? 0);
+      if (nightAdd > 0) {
+        netDamage += nightAdd;
+        armorNotes.push(`Маска Ночи: +${nightAdd} урона при Критическом эффекте`);
+      }
+    }
+    if (defTalentIn.trueGrit) {
       const tbv = system.characteristics?.t?.bonus ?? 0;
       const reduced = Math.max(1, netDamage - tbv, currentWounds + 1);
       if (reduced < netDamage) {
@@ -258,19 +366,46 @@ export async function applyDamageToActor(actor, damageData = {}) {
 
   let extremeCritLevel = 0;
   if (netDamage > 0) {
-    const isLegHit = armorKey === "leftLeg" || armorKey === "rightLeg";
+    const isLegHit  = armorKey === "leftLeg" || armorKey === "rightLeg";
+    const isArmHit  = armorKey === "leftArm" || armorKey === "rightArm";
+    const isHeadHit = armorKey === "head";
+    const isBodyHit = armorKey === "body";
     const legCritMod = (isLegHit && !damageData.calledShot) ? (Number(absorption.critLegMod) || 0) : 0;
+    const frenzyCritReduce = Math.max(0, Number(absorption.frenzyCritReduce) || 0);
+    const hollowCritMod = (sub === "cr") ? (Number(absorption.hollowBonesCritMod) || 0) : 0;
+    const implantZoneCritMod = (isHeadHit ? (Number(absorption.critHeadMod) || 0) : 0)
+      + (isBodyHit ? (Number(absorption.critBodyMod) || 0) : 0)
+      + ((isArmHit || isLegHit) ? (Number(absorption.critLimbsMod) || 0) : 0);
+    const normDT = damageType === "explosive" ? "blast" : damageType;
+    const implantTypeCritMod = ((normDT === "impact" || normDT === "blast") ? (Number(absorption.critIxMod) || 0) : 0)
+      + (normDT === "rending" ? (Number(absorption.critRMod) || 0) : 0);
+    const totalImplantCritDelta = hollowCritMod + implantZoneCritMod + implantTypeCritMod;
+
+    const headCritIgnored = (lvl) => isHeadHit && (
+      absorption.ignoreHeadCrit
+      || ((Number(absorption.ignoreHeadCritMax) || 0) > 0 && lvl <= Number(absorption.ignoreHeadCritMax))
+    );
+
     if (currentWounds >= netDamage) {
       newWounds = currentWounds - netDamage;
       const rawExtremeLvl = Math.max(0, Number(extremeLevel) || 0);
       if (calcExtreme && rawExtremeLvl > 0) {
-        extremeCritLevel = Math.max(0, rawExtremeLvl + legCritMod);
+        extremeCritLevel = Math.max(0, rawExtremeLvl + legCritMod + hollowCritMod - frenzyCritReduce);
+        if (frenzyCritReduce > 0) {
+          armorNotes.push(`Сбруя Ярости (Кхорн / Ярость): Экстр. Крит. Эффект −${frenzyCritReduce} (ур. ${extremeCritLevel})`);
+        }
         if (legCritMod !== 0) {
           armorNotes.push(`Защита ног (Экстр. Крит. Эффект): ${legCritMod > 0 ? "+" : ""}${legCritMod} (ур. ${rawExtremeLvl} → ${extremeCritLevel})`);
         }
-        if (extremeCritLevel > 0) {
+        if (hollowCritMod !== 0) {
+          armorNotes.push(`Полые Кости (I(Cr) Экстр.): +${hollowCritMod} (ур. ${extremeCritLevel})`);
+        }
+        if (headCritIgnored(extremeCritLevel)) {
+          critEffect = null;
+          armorNotes.push("Распределённый Мозг: крит-эффект в голову проигнорирован");
+        } else if (extremeCritLevel > 0) {
           const { getCriticalEffect } = await import("../../constants/critical-tables.mjs");
-          critEffect = getCriticalEffect(damageType, hitLocation, extremeCritLevel);
+          critEffect = getCriticalEffect(damageType, effectiveHitLocation, extremeCritLevel);
         } else {
           critEffect = null;
         }
@@ -281,14 +416,28 @@ export async function applyDamageToActor(actor, damageData = {}) {
       newCritical    = currentCritical + overflow;
       gotCritical    = true;
 
-      let critEffectLevel = newCritical;
+      let critEffectLevel = Math.max(0, newCritical + legCritMod + totalImplantCritDelta - frenzyCritReduce);
+      if (frenzyCritReduce > 0) {
+        armorNotes.push(`Сбруя Ярости (Кхорн / Ярость): Крит. Эффект −${frenzyCritReduce} (ур. ${critEffectLevel})`);
+      }
       if (legCritMod !== 0) {
-        critEffectLevel = Math.max(0, newCritical + legCritMod);
         armorNotes.push(`Защита ног (Крит. Эффект): ${legCritMod > 0 ? "+" : ""}${legCritMod} (ур. ${newCritical} → ${critEffectLevel})`);
       }
-      if (critEffectLevel > 0) {
+      if (hollowCritMod !== 0) {
+        armorNotes.push(`Полые Кости (I(Cr) Крит.): +${hollowCritMod}`);
+      }
+      if (implantZoneCritMod !== 0) {
+        armorNotes.push(`Имплантная защита (Крит. Эффект): ${implantZoneCritMod > 0 ? "+" : ""}${implantZoneCritMod}`);
+      }
+      if (implantTypeCritMod !== 0) {
+        armorNotes.push(`Дефект скелета (Крит. Эффект): +${implantTypeCritMod}`);
+      }
+      if (headCritIgnored(critEffectLevel)) {
+        critEffect = null;
+        armorNotes.push("Распределённый Мозг: крит-эффект в голову проигнорирован");
+      } else if (critEffectLevel > 0) {
         const { getCriticalEffect } = await import("../../constants/critical-tables.mjs");
-        critEffect = getCriticalEffect(damageType, hitLocation, critEffectLevel);
+        critEffect = getCriticalEffect(damageType, effectiveHitLocation, critEffectLevel);
       } else {
         critEffect = null;
       }
@@ -298,8 +447,72 @@ export async function applyDamageToActor(actor, damageData = {}) {
     actorUpdate["system.wounds.critical"] = newCritical;
     actorUpdate["system.wounds.firstAidUsed"] = false;
 
+    // Робы Мучения (Слаанеш): каждый полученный удар с уроном даёт +5 к WS/BS/S/A до конца боя (макс. 6 стеков = +30).
+    if (absorption.chaosTorment) {
+      const curStacks = Math.max(0, Math.min(6, Number(
+        typeof actor.getFlag === "function" ? actor.getFlag("warhammer-dbc", "tormentStacks") : actor.flags?.["warhammer-dbc"]?.tormentStacks
+      ) || 0));
+      const nextStacks = Math.min(6, curStacks + 1);
+      if (nextStacks > curStacks) {
+        actorUpdate["flags.warhammer-dbc.tormentStacks"] = nextStacks;
+      }
+      armorNotes.push(`Робы Мучения: +${nextStacks * 5} к WS/BS/S/A до конца боя (${nextStacks}/6)`);
+    }
+
     if (resolveActorPowerArmour(actor).pristineActive) {
       armorNotes.push("Первозданная броня повреждена — отметьте «Запятнана»");
+    }
+    if ((gotCritical || extremeCritLevel > 0) && critEffect && defTalentIn.painIsAnIllusion) {
+      armorNotes.push("Боль — Лишь Иллюзия: тест W+0 уменьшает уровень Критического Эффекта на Успехи (мин. 1)");
+    }
+  }
+
+  // Болевые модификации оружия Друкхари (Болевые Каналы / Похититель Боли / Болевой Проводник) при нанесении непоглощённого урона.
+  if (pierced > 0 && attackerActor) {
+    const painOnHit = Math.max(0, Number(damageData.painOnHit) || 0);
+    const painOnLiving = Math.max(0, Number(damageData.painOnLiving) || 0);
+    const painBonus = Math.max(0, Number(damageData.painBonus) || 0);
+    const isNonLivingTarget = actor.type === "vehicle" || actor.type === "horde"
+      || actor.type === "daemon" || actor.type === "demonPrince"
+      || actorItemsArray(actor).some(i => i.type === "trait" && /^(?:Machine|Daemonic|Машина|Демоническ)/i.test(String(i.name || "")));
+    let painGain = painOnHit + (isNonLivingTarget ? 0 : painOnLiving);
+    let conductorTriggered = false;
+    const targetTrackKey = String(actor.id || actor.uuid || actor.name || "");
+    let nextConductorTargets = null;
+    if (painGain > 0 && painBonus > 0 && targetTrackKey) {
+      const prevTargets = Array.isArray(
+        typeof attackerActor.getFlag === "function"
+          ? attackerActor.getFlag("warhammer-dbc", "painConductorTargets")
+          : attackerActor.flags?.["warhammer-dbc"]?.painConductorTargets
+      ) ? [...(typeof attackerActor.getFlag === "function"
+          ? attackerActor.getFlag("warhammer-dbc", "painConductorTargets")
+          : attackerActor.flags?.["warhammer-dbc"]?.painConductorTargets)] : [];
+      if (!prevTargets.includes(targetTrackKey)) {
+        painGain += painBonus;
+        conductorTriggered = true;
+        prevTargets.push(targetTrackKey);
+        nextConductorTargets = prevTargets;
+      }
+    }
+    const attackerUsesPain = attackerActor.system?.race === "drukhari" || Boolean(attackerActor.system?.painActive);
+    if (painGain > 0 && attackerUsesPain) {
+      const curPain = Math.max(0, Number(attackerActor.system?.fate?.value) || 0);
+      const maxPain = Math.max(curPain + painGain, Number(attackerActor.system?.fate?.max) || 99);
+      const nextPain = Math.min(maxPain, curPain + painGain);
+      const atkPatch = { "system.fate.value": nextPain };
+      if (nextConductorTargets) atkPatch["flags.warhammer-dbc.painConductorTargets"] = nextConductorTargets;
+      if (attackerActor.isOwner !== false && typeof attackerActor.update === "function") {
+        await attackerActor.update(atkPatch);
+      } else {
+        attackerActor.system.fate ??= { value: 0, max: 99 };
+        attackerActor.system.fate.value = nextPain;
+        if (nextConductorTargets) {
+          attackerActor.flags ??= {};
+          attackerActor.flags["warhammer-dbc"] ??= {};
+          attackerActor.flags["warhammer-dbc"].painConductorTargets = nextConductorTargets;
+        }
+      }
+      armorNotes.push(`Болевые моды: ${esc(attackerActor.name)} получает +${painGain} Очк. Боли (${curPain} → ${nextPain})${conductorTriggered ? " [Болевой Проводник]" : ""}`);
     }
   }
 
@@ -395,7 +608,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
         <div class="roll-header">Урон → ${esc(actor.name)}</div>
         <div class="roll-damage-meta">
           Источник: <b>${esc(attackerName || "?")}</b>${weaponName ? ` (${esc(weaponName)})` : ""}
-          · Место: <b>${esc(hitLocation)}</b> · Тип: <b>${esc(dtLabel)}</b> · Урон: <b>${rawDamage}</b>
+          · Место: <b>${esc(effectiveHitLocation)}${effectiveHitLocation !== hitLocation ? ` (из: ${esc(hitLocation)})` : ""}</b> · Тип: <b>${esc(dtLabel)}</b> · Урон: <b>${rawDamage}</b>
         </div>
         ${armorBreakdown}
         ${shieldFailNote}

@@ -23,6 +23,7 @@ import {
 } from "./constants.mjs";
 import { buildApothecarionContext } from "./apothecarion-context.mjs";
 import { buildActorWalletVM } from "../../apps/trade/wallet-ui.mjs";
+import { resolveShipWeaponProperties } from "../../combat/void-combat.mjs";
 
 /** Сборка полного контекста шаблона ship-sheet.hbs. */
 export function buildShipContext(sheet, context) {
@@ -99,19 +100,24 @@ export function buildShipContext(sheet, context) {
 
   // Орудия для вкладки «Бой».
   const shipAimer = context.derived.aimer || 0;
+  const slowReloadMap = context.derived.combat?.slowReloadMap || {};
   context.weapons = weaponCompItems
     .map(i => {
       const props = i.system.shipProps || [];
       const w  = effectiveWeapon(i.system);   // профиль с учётом качества узла
+      const wp = resolveShipWeaponProperties(i, actor);
       const qm = shipQualityMods(i.system);
       const ownAimer = props.filter(p => p.key === "aimer").reduce((a, p) => a + (Number(p.rating) || 0), 0);
       const arcKey = SHIP_WEAPON_ARCS[w.arc] ? w.arc : "";
+      const effRange = Math.max(0, (Number(w.range) || 0) + wp.rangeBonus);
+      const slowReloadLeft = Number(slowReloadMap[i.id]) || 0;
       return {
         id: i.id, name: i.name, img: resolveShipWeaponIcon(i), damaged: isNodeDown(i.system),
         wKey: w.wType || "other", wIcon: WTYPE_ICONS[w.wType] || "fa-burst",
         wType: WTYPE_LABELS[w.wType] || w.wType || "—",
         strength: w.strength || 0, damage: w.wType === "torpedo" ? "боеголовка" : (w.damage || "—"),
-        crit: w.crit || 0, range: w.range || 0,
+        crit: w.crit || 0, range: effRange, rangeBonus: wp.rangeBonus,
+        slowReloadLeft,
         arcKey, arc: SHIP_WEAPON_ARCS[arcKey] || "— не назначено —",
         bsBonus: ownAimer + shipAimer,
         quality: i.system.quality, qualityLabel: QUALITY_LABELS[i.system.quality] || "",
@@ -120,9 +126,10 @@ export function buildShipContext(sheet, context) {
       };
     });
   context.shipArcs = SHIP_WEAPON_ARCS;
-  const wcRaw = context.derived.wc || { positions: [], over: false, unassigned: 0 };
+  const wcRaw = context.derived.wc || { positions: [], over: false, unassigned: 0, locationWarnings: [] };
   context.wc = {
     over: wcRaw.over, unassigned: wcRaw.unassigned,
+    locationWarnings: wcRaw.locationWarnings || [],
     positions: (wcRaw.positions || []).map(p => {
       const pips = [];
       const total = Math.max(p.max, p.used);
@@ -343,6 +350,7 @@ export function buildShipContext(sheet, context) {
   if (D.supplies?.empty) alerts.push({ cls: "crit", icon: "fa-wheat-awn", text: "Запасы кончились", tip: "Пополните запасы на вкладке «Трюм»" });
   else if (D.supplies?.low) alerts.push({ cls: "warn", icon: "fa-wheat-awn", text: "Мало запасов", tip: `${D.supplies.value} мес.` });
   if (D.lc?.over) alerts.push({ cls: "warn", icon: "fa-boxes-stacked", text: "Трюм переполнен", tip: "" });
+  if (context.wc.locationWarnings?.length) alerts.push({ cls: "warn", icon: "fa-crosshairs", text: `Неверные слоты (${context.wc.locationWarnings.length})`, tip: context.wc.locationWarnings.map(w => `${w.name}: ${w.arcLabel} (нужно: ${w.allowedLabels.join("/")})`).join("; ") });
   if (D.defilement?.isDaemon) alerts.push({ cls: "crit", icon: "fa-skull-crossbones", text: "Демонический корабль", tip: "100+ DP" });
 
   // Узлы по видам: корпус первым, дальше в порядке KIND_LABELS.

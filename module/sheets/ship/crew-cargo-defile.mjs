@@ -81,7 +81,7 @@ export const ShipCrewCargoDefileMixin = {
   },
 
   _rollMutiny() {
-    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const cr = crewRatingSkill(this.actor.system.crew?.rating) + (Number(this.actor.system.derived?.combat?.crBonus) || 0);
     const cap = resolveOfficerStat(this.actor, /капитан|старпом|комиссар/i, "fel", { fallback: cr, preferRe: /капитан/i });
     const penCmd = Number(this.actor.system.derived?.penalties?.command) || 0;
     const defCmd = Math.max(0, cap.value + penCmd);
@@ -442,7 +442,7 @@ export const ShipCrewCargoDefileMixin = {
     const sys = this.actor.system;
     const d   = sys.derived || {};
     const hasHold = this.actor.items.some(i => i.type === "component" && i.system.kind === "hold" && !i.system.damaged && (!i.system.status || i.system.status === "intact" || i.system.status === "depressurized"));
-    const cr = crewRatingSkill(sys.crew?.rating);
+    const cr = crewRatingSkill(sys.crew?.rating) + (Number(d.combat?.crBonus) || 0);
     const cargoItems = this.actor.items.filter(i => i.type === "cargo");
     const exposedPerish = cargoItems.filter(i => i.system.perishable && !i.system.inHold);
     const exposedVolatile = cargoItems.filter(i => i.system.volatile && !i.system.inHold);
@@ -749,7 +749,7 @@ export const ShipCrewCargoDefileMixin = {
         <span class="mq-way-note">${a.note}</span>
       </label>`).join("");
 
-    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const cr = crewRatingSkill(this.actor.system.crew?.rating) + (Number(this.actor.system.derived?.combat?.crBonus) || 0);
     const cap = resolveOfficerStat(this.actor, /капитан|старпом|комиссар/i, "fel", { fallback: cr, preferRe: /капитан/i });
     new Dialog({
       title: "Подавление бунта",

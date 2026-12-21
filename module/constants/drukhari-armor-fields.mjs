@@ -49,12 +49,42 @@ const GHOST_MODES = [
     text: "Носитель блёкнет в потустороннем свете: черта Blunted (1), вражеские психотесты против него получают −20." }
 ];
 
-/** Брони с генератором поля: имя (по вхождению) → набор режимов. */
+// ─────────────────────────── Мк X Примарис (модульная) ──────────────────────
+const MKX_MODES = [
+  { key: "tacticus", label: "Тактикус", need: "poor",
+    apAll: 1, addProps: ["gorget"], propRatings: { gorget: 6 },
+    text: "Тактикус: +1 AP всем зонам, Gorget (6), целеуказатель в авточувствах как Mk IV, +20 на обслуживание/ремонт." },
+  { key: "gravis", label: "Гравис", need: "poor",
+    apAll: 3, addProps: ["gorget"], propRatings: { gorget: 5 }, agPenalty: 15, suppressNimble: true, ablativeBonus: 10,
+    text: "Гравис: +3 AP всем зонам, Gorget (5), +10 аблативных Ран, Auto-Stabilized, −15 к Ловкости, Чёрный Панцирь без Nimble." },
+  { key: "gravisClosed", label: "Гравис (горжет закрыт)", need: "poor",
+    apAll: 3, addProps: ["gorget"], propRatings: { gorget: 5 }, agPenalty: 15, suppressNimble: true, ablativeBonus: 10, headToBody: true,
+    text: "Гравис с закрытым горжетом: попадания в голову перенаправляются в торс; нет бонуса обзора >90°, теряется Auto-Stabilized." },
+  { key: "phobos", label: "Фобос", need: "poor",
+    addProps: ["stealthed"], noStealthPenalty: true,
+    text: "Фобос: авточувства +15, нет штрафа Stealth, Stealthed (+10 Stealth, скрыт от тепловизора/аускультации)." }
+];
+
+// ──────────────────── Режимы щитов Звёздного Одеяния и Брони Фортуны ────────
+const STARMIST_MODES = [
+  { key: "starmist90", label: "В движении (1–90/–)", need: "poor",
+    text: "В прошлом раунде носитель совершал действие или избегал: Щит-Дефлектор усилен до 1–90/– (базово 1–50/–)." }
+];
+
+const FORTUNE_MODES = [
+  { key: "fortuneShared", label: "Передан союзнику (1–25/–)", need: "poor",
+    text: "Щит 1–(10+PR×5)/– передан союзнику в поле зрения; на носителе остаётся чародейский дефлектор 1–25/–." }
+];
+
+/** Брони с переключаемыми режимами поля / конфигурации: имя (по вхождению) → набор режимов. */
 export const ARMOR_FIELD_SUITS = [
-  { match: /Психокостяной Тканый|Wraithbone Woven/i, key: "wraith",    label: "Психокостяной Тканый Костюм", modes: WRAITH_MODES },
-  { match: /Призрачная Броня|Ghostplate/i,           key: "ghost",     label: "Призрачная Броня",            modes: GHOST_MODES },
-  { match: /Пиявочные Латы|Leechbite Plate/i,        key: "leechbite", label: "Пиявочные Латы",              modes: WRAITH_MODES },
-  { match: /Броня Страданий|Armour of Misery/i,      key: "misery",    label: "Броня Страданий",             modes: WRAITH_MODES }
+  { match: /Психокостяной Тканый|Wraithbone Woven/i, key: "wraith",    label: "Психокостяной Тканый Костюм", uiLabel: "Поле брони",          modes: WRAITH_MODES },
+  { match: /Призрачная Броня|Ghostplate/i,           key: "ghost",     label: "Призрачная Броня",            uiLabel: "Поле брони",          modes: GHOST_MODES },
+  { match: /Пиявочные Латы|Leechbite Plate/i,        key: "leechbite", label: "Пиявочные Латы",              uiLabel: "Поле брони",          modes: WRAITH_MODES },
+  { match: /Броня Страданий|Armour of Misery/i,      key: "misery",    label: "Броня Страданий",             uiLabel: "Поле брони",          modes: WRAITH_MODES },
+  { match: /Мк\s*[XХ]\s+Примарис|Mk\s*X\s+Primaris/i,key: "mkx",       label: "Мк X Примарис",               uiLabel: "Конфигурация Mk X",   modes: MKX_MODES },
+  { match: /Зв[ёе]здное\s+Одеяние|Starmist\s+Raiment/i, key: "starmist", label: "Звёздное Одеяние",          uiLabel: "Режим щита",          modes: STARMIST_MODES },
+  { match: /Броня\s+Фортуны|Armou?r\s+of\s+Fortune/i,   key: "fortune",  label: "Броня Фортуны",             uiLabel: "Режим щита",          modes: FORTUNE_MODES }
 ];
 
 /** Какой набор режимов у этой брони (или null). */
@@ -87,24 +117,33 @@ export function activeFieldMode(item) {
 
 /**
  * Машинные эффекты активного режима: щит, Nimble, Blunted, штраф чужим
- * психотестам, Protective. Пустой объект, если режим не активен.
+ * психотестам, Protective, а также модульные эффекты Mk X Примарис.
+ * Пустой объект, если режим не активен.
  */
 export function fieldModeEffects(item) {
   const m = activeFieldMode(item);
   if (!m) return {};
   const fx = {};
-  if (m.shield)     fx.shield     = { ...m.shield };
-  if (m.nimble)     fx.nimble     = m.nimble;
-  if (m.blunted != null) fx.blunted = m.blunted;
-  if (m.psyMod)     fx.psyMod     = m.psyMod;
-  if (m.protective) fx.protective = m.protective;
+  if (m.shield)           fx.shield           = { ...m.shield };
+  if (m.nimble)           fx.nimble           = m.nimble;
+  if (m.blunted != null)  fx.blunted          = m.blunted;
+  if (m.psyMod)           fx.psyMod           = m.psyMod;
+  if (m.protective)       fx.protective       = m.protective;
+  if (m.apAll)            fx.apAll            = m.apAll;
+  if (m.agPenalty)        fx.agPenalty        = m.agPenalty;
+  if (m.suppressNimble)   fx.suppressNimble   = true;
+  if (m.ablativeBonus)    fx.ablativeBonus    = m.ablativeBonus;
+  if (m.headToBody)       fx.headToBody       = true;
+  if (m.noStealthPenalty) fx.noStealthPenalty = true;
+  if (Array.isArray(m.addProps) && m.addProps.length) fx.addProps = [...m.addProps];
+  if (m.propRatings && typeof m.propRatings === "object") fx.propRatings = { ...m.propRatings };
   return fx;
 }
 
 // ──────────────────── ПОСТОЯННЫЕ ВСТРОЕННЫЕ ЩИТЫ БРОНИ ──────────────────────
-// Латы Инкуба и Клинковый Доспех Инкуба («работают как Латы Инкуба») имеют
-// неперегружаемый технологический Щит-Дефлектор 1–20/–, всегда активный, пока
-// броня надета (Боевой Костюм Инкуба / Incubus Battlesuit сюда не входит).
+// Постоянные встроенные силовые поля доспехов: Латы Инкуба, Терминаторы (Катафракт,
+// Индомитус, Тартарос, Эгида), Звёздное Одеяние, Броня Фортуны, Немезис Дреднайт,
+// Доспех Веры Астартес.
 export const ARMOR_BUILTIN_SHIELDS = Object.freeze([
   {
     key: "incubusDeflector",
@@ -116,16 +155,108 @@ export const ARMOR_BUILTIN_SHIELDS = Object.freeze([
     ratingMin: 1,
     ratingMax: 20,
     overloadThreshold: 0,
+    zones: "all",
     note: "Неперегружаемый технологический Щит-Дефлектор 1–20/–, отображающий прочность брони."
+  },
+  {
+    key: "cataphractiiDome",
+    match: /Мк\s*II\s+Катафракт|Cataphractii/i,
+    shortName: "Щит-Купол (Катафракт)",
+    shieldNature: "technological",
+    shieldType: "dome",
+    shieldTypeLabel: "Купол · Терминатор",
+    ratingMin: 1,
+    ratingMax: 50,
+    overloadThreshold: 0,
+    zones: "all",
+    note: "Встроенный неперегружаемый технологический Щит-Купол 1–50/– терминаторской брони Мк II Катафракт."
+  },
+  {
+    key: "terminatorDeflector",
+    match: /Мк\s*III\s+Индомитус|Мк\s*IV\s+Тартарос|Терминатор\s+Эгида|Indomitus|Tartaros|Aegis\s+Terminator/i,
+    shortName: "Щит-Дефлектор (Терминатор)",
+    shieldNature: "technological",
+    shieldType: "deflector",
+    shieldTypeLabel: "Дефлектор · Терминатор",
+    ratingMin: 1,
+    ratingMax: 35,
+    overloadThreshold: 0,
+    zones: "all",
+    note: "Встроенный неперегружаемый технологический Щит-Дефлектор 1–35/– терминаторской брони."
+  },
+  {
+    key: "starmistDeflector",
+    match: /Зв[ёе]здное\s+Одеяние|Starmist\s+Raiment/i,
+    shortName: "Щит-Дефлектор (Звёздное Одеяние)",
+    shieldNature: "technological",
+    shieldType: "deflector",
+    shieldTypeLabel: "Дефлектор · Арлекин",
+    ratingMin: 1,
+    ratingMax: 50,
+    overloadThreshold: 0,
+    zones: "all",
+    resolveRating: (item) => (item?.system?.fieldMode === "starmist90" ? 90 : 50),
+    note: "Неперегружаемый Щит-Дефлектор 1–50/– (усиливается до 1–90/–, если в прошлом раунде носитель действовал или избегал)."
+  },
+  {
+    key: "fortuneDeflector",
+    match: /Броня\s+Фортуны|Armou?r\s+of\s+Fortune/i,
+    shortName: "Колдовской Дефлектор (Фортуна)",
+    shieldNature: "warp",
+    shieldType: "deflector",
+    shieldTypeLabel: "Дефлектор · Рунная",
+    ratingMin: 1,
+    ratingMax: 25,
+    overloadThreshold: 0,
+    zones: "all",
+    resolveRating: (item, actor) => {
+      if (item?.system?.fieldMode === "fortuneShared") return 25;
+      const pr = Math.max(0, Number(actor?.system?.psyker?.rating) || Number(actor?.system?.psyker?.currentRating) || 0);
+      return Math.min(95, 10 + pr * 5);
+    },
+    note: "Неперегружаемый чародейский Щит-Дефлектор 1–(10+PR×5)/– (1–25/–, если передан союзнику в поле видимости)."
+  },
+  {
+    key: "dreadknightDisplacement",
+    match: /Немезис\s+Дреднайт|Nemesis\s+Dreadknight/i,
+    shortName: "Поле Смещения (Голова)",
+    shieldNature: "technological",
+    shieldType: "deflector",
+    shieldTypeLabel: "Смещение · Голова",
+    ratingMin: 1,
+    ratingMax: 75,
+    overloadThreshold: 0,
+    zones: "head",
+    note: "Неперегружаемое поле смещения 1–75/–, прикрывающее Голову пилота с передней и боковых арок."
+  },
+  {
+    key: "armourOfFaithShield",
+    match: /Доспех\s+Веры|Armour\s+of\s+Faith/i,
+    shortName: "Силовое Поле (Доспех Веры)",
+    shieldNature: "technological",
+    shieldType: "dome",
+    shieldTypeLabel: "Купол · Доспех Веры",
+    ratingMin: 1,
+    ratingMax: 35,
+    overloadThreshold: 5,
+    zones: "all",
+    isActive: (_item, actor) => !actor || (Number(actor.system?.corruption?.value) || 0) <= 20,
+    note: "Встроенное силовое поле 1–35/5 реликвии Чемпиона Императора (действует при Порче ≤ 20)."
   }
 ]);
 
 /** Возвращает описание постоянного встроенного щита брони (или null). */
-export function builtInArmorShieldFor(item) {
+export function builtInArmorShieldFor(item, actor = null) {
   if (!item || (item.type && item.type !== "armor")) return null;
+  const effActor = actor || item.parent || null;
   const name = String(item.name || "");
   const def = ARMOR_BUILTIN_SHIELDS.find(s => s.match.test(name));
   if (!def) return null;
+  if (typeof def.isActive === "function" && !def.isActive(item, effActor)) return null;
+  const ratingMax = typeof def.resolveRating === "function"
+    ? Math.max(0, Number(def.resolveRating(item, effActor)) || 0)
+    : def.ratingMax;
+  if (ratingMax <= 0) return null;
   return {
     key: def.key,
     name: `${name} — ${def.shortName}`,
@@ -134,9 +265,10 @@ export function builtInArmorShieldFor(item) {
     shieldType: def.shieldType,
     shieldTypeLabel: def.shieldTypeLabel,
     ratingMin: def.ratingMin,
-    ratingMax: def.ratingMax,
-    currentRating: def.ratingMax,
+    ratingMax,
+    currentRating: ratingMax,
     overloadThreshold: def.overloadThreshold,
+    zones: def.zones || "all",
     canToggle: false,
     note: def.note
   };
@@ -144,20 +276,21 @@ export function builtInArmorShieldFor(item) {
 
 /**
  * Щиты надетой брони в едином виде для листа, HUD, Колеса действий и экспорта:
- *  • постоянный встроенный щит (Латы Инкуба — Щит-Дефлектор 1–20/–);
+ *  • постоянные встроенные щиты (Латы Инкуба, Терминаторы, Звёздное Одеяние, Броня Фортуны, Дреднайт, Доспех Веры);
  *  • активный режим «Защитное поле» генератора друкхарийской брони.
  * innateKind совпадает с ключами _rollInnateShield (combat/shield.mjs).
  */
-export function equippedArmorShieldEntries(items) {
+export function equippedArmorShieldEntries(items, actor = null) {
   const out = [];
   for (const a of items || []) {
     if (a?.type !== "armor" || !a.system?.equipped) continue;
-    const bsh = builtInArmorShieldFor(a);
+    const bsh = builtInArmorShieldFor(a, actor || a.parent || null);
     if (bsh) {
       out.push({
         item: a, innateKind: bsh.key, name: bsh.name, shortName: bsh.shortName,
         shieldNature: bsh.shieldNature, shieldType: bsh.shieldType, shieldTypeLabel: bsh.shieldTypeLabel,
-        ratingMin: bsh.ratingMin, ratingMax: bsh.ratingMax, overloadThreshold: 0, note: bsh.note
+        ratingMin: bsh.ratingMin, ratingMax: bsh.ratingMax, overloadThreshold: bsh.overloadThreshold || 0,
+        zones: bsh.zones || "all", note: bsh.note
       });
     }
     const fsh = fieldModeEffects(a).shield;
@@ -167,7 +300,7 @@ export function equippedArmorShieldEntries(items) {
       out.push({
         item: a, innateKind: "armorField", name: `${a.name} — Защитное поле`, shortName: "Защитное поле",
         shieldNature: "technological", shieldType: "dome", shieldTypeLabel: "Купол · Поле брони",
-        ratingMin: Number(fsh.ratingMin) || 1, ratingMax: r, overloadThreshold: ov,
+        ratingMin: Number(fsh.ratingMin) || 1, ratingMax: r, overloadThreshold: ov, zones: "all",
         note: `Режим «Защитное поле» генератора брони: щит-купол 1–${r}/${ov || "−"}. Режим переключается в листе брони; при перегрузке поле отключается на минуту.`
       });
     }

@@ -11,6 +11,7 @@ import { qualityEffects, applyDamageFormulaMod } from "../../constants/quality.m
 import { getCommandModifiers } from "../../combat/command.mjs";
 import { computeAimBonus, computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
 import { vehicleTargetAttackMods } from "../../combat/vehicle-defense.mjs";
+import { matchesAspectPath, missingAspectArmors } from "../../constants/aspect-path.mjs";
 import { esc } from "../../helpers/html.mjs";
 
 export { computeAimBonus };
@@ -87,13 +88,42 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   applyFeralOldWays(entries, actor);
   const wProps = resolveWeaponPropsList(entries);
   const wp = aggregateAuto(wProps);
-  const tCtx = talentAttackContext(actor, item, { isMelee });
+  const tCtx = talentAttackContext(actor, item, { isMelee, techniqueOpts });
   const qAuto = qualityEffects(item).auto;
   const qTestMod = isMelee ? (qAuto.testMod || 0) : 0;
   const meleeQualityMod = qAuto.testMod || 0;
   const wpAttackMod = (wp.attackMod || 0) + (modFx.attackMod || 0) + qTestMod;
   const wantShortBox = !isMelee && (wp.meltaShort || wp.scatter);
   const wantMaximal = !isMelee && wp.maximal;
+
+  // ── Автоматизация свойств оружия в окне атаки (Witch's Edge, Prisma, Crunch, Aspect) ──
+  if (isMelee && wp.witchsEdge) {
+    const hasSeerSec = actor?.items?.some?.(i => i.type === "talent" && /Secrets of the Seer|Секреты Видящих/i.test(i.name || ""));
+    if (!hasSeerSec) {
+      tCtx.notes.push("Колдовское Лезвие: требуется талант «Секреты Видящих» (Secrets of the Seer).");
+    }
+    tCtx.toggles.push({
+      key: "wp-witchs-edge-martial",
+      label: "Колдовское Лезвие: боевой режим (Dueling, Reinforced, Power Field, Precise, Mighty вместо +бPR Force)"
+    });
+  }
+  if (!isMelee && wp.prismaRating > 0) {
+    const hasSpectreEx = actor?.items?.some?.(i => i.type === "talent" && /Exarch of the Shadow Spectres|Экзарх Теневых Фантомов/i.test(i.name || ""));
+    const maxP = wp.prismaRating + (hasSpectreEx ? 1 : 0);
+    tCtx.toggles.push({
+      key: "wp-prisma-max",
+      label: `Призма (макс. заряд ${maxP}): +1d10 урона, +4 Проб. (Крит/Экстр. +${Math.floor(maxP / 2)})`
+    });
+  }
+  if (isMelee && wp.crunch) {
+    const keepsFullSb = /Скорпионья Клешня/i.test(String(item.name || ""));
+    tCtx.toggles.push({
+      key: "wp-crunch",
+      label: keepsFullSb
+        ? "Хруст (в Борьбе): свободное автопопадание (Скорпионья Клешня сохраняет полный S.b)"
+        : "Хруст (в Борьбе): свободное автопопадание (S.b ÷ 2 ▲)"
+    });
+  }
 
   const stance = actor.system.meleeStance || "standard";
   const stanceDef = MELEE_STANCES[stance];
@@ -103,7 +133,10 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   const ammoAtkMod = ammoSys?.attackMod ?? 0;
   const extraAimMod = (modFx.aimMod || 0) + (!isMelee ? (Number(ammoSys?.aimMod) || 0) : 0);
   const currentAiming = actor.system.aiming || "none";
-  const aimingBonus = computeAimBonus(currentAiming, wp, isMelee ? "melee" : "single", { extraAimMod });
+  const sightsActive = currentAiming !== "none" || Boolean(modFx.sightsWithoutAim);
+  const aimingBonus = (currentAiming === "none" && modFx.sightsWithoutAim && (Number(modFx.aimMod) || 0) > 0)
+    ? Number(modFx.aimMod)
+    : computeAimBonus(currentAiming, wp, isMelee ? "melee" : "single", { extraAimMod });
 
   const targets = [...(game.user?.targets ?? [])];
   const targetTok = targets[0] || null;
@@ -111,6 +144,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   const tgtIsVehicle = tgtActor?.type === "vehicle";
   const tgtDeathWorld = deathWorldNoSurprise(tgtActor);
   const tgtJointAimMod = tgtActor?.system?.armorQualityMods?.jointAimMod ?? 0;
+  const tgtHeadAimMod  = tgtActor?.system?.armorQualityMods?.headAimMod ?? 0;
   const isLaserAttack = !isMelee && (
     String((!isMelee && ammoSys?.damageSubtype) || modFx.damageSubtype || atkProfile?.damageSubtype || sys.damageSubtype || "").toLowerCase() === "ls"
     || sys.weaponType === "laser" || sys.weaponType === "las"
@@ -180,7 +214,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
         { value: "torso", label: "Торс (−10)",      penalty: -10 },
         { value: "leg",   label: "Нога (−15)",      penalty: -15 },
         { value: "arm",   label: "Рука (−20)",      penalty: -20 },
-        { value: "head",  label: "Голова (−20)",    penalty: -20 },
+        { value: "head",  label: tgtHeadAimMod ? `Голова (${-20 + tgtHeadAimMod})` : "Голова (−20)", penalty: -20 + tgtHeadAimMod },
         { value: "joint", label: "Сочленение/Шея",  penalty: -40 + tgtJointAimMod, precise: true },
         { value: "eye",   label: "Глаз",            penalty: -50 + tgtJointAimMod, precise: true }
       ];
@@ -190,10 +224,25 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     aimTargets = [{ value: "head", label: "Голова (в приёме)", penalty: 0 }];
   }
   const totalAimReduce = (tCtx.aimReduce || 0) + (modFx.calledShotMod || 0);
-  if (totalAimReduce && !techniqueOpts.forceHead) {
+  if (!techniqueOpts.forceHead) {
     for (const t of aimTargets) {
       if (!t.value) continue;
-      t.penalty = totalAimReduce > 0 ? Math.min(0, t.penalty + totalAimReduce) : (t.penalty + totalAimReduce);
+      if (totalAimReduce) {
+        t.penalty = totalAimReduce > 0 ? Math.min(0, t.penalty + totalAimReduce) : (t.penalty + totalAimReduce);
+      }
+      // Precise (+20) / Eldar Precise (+20 как Precise и дополнительно +20 по Сочленениям = итого +40 по Сочленениям).
+      if (t.precise && csMod) {
+        t.penalty = Math.min(0, t.penalty + csMod);
+      }
+      if (t.value === "joint") {
+        if (wp.eldarPrecise) t.penalty = Math.min(0, t.penalty + 20);
+        if (tCtx.jointAimMod) t.penalty = Math.min(0, t.penalty + tCtx.jointAimMod);
+        if (tCtx.noJointPenalty) t.penalty = 0;
+      } else if (t.value === "eye" && tCtx.eyeAimMod) {
+        t.penalty = Math.min(0, t.penalty + tCtx.eyeAimMod);
+      } else if (t.value === "head" && tCtx.headAimMod) {
+        t.penalty = Math.min(0, t.penalty + tCtx.headAimMod);
+      }
     }
   }
 
@@ -238,7 +287,45 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     { label: "Скрытая атака", value: 30, note: "цель не знает" }
   ];
 
+  // Проверка свойства Aspect (X) у оружия (−30) и надетой брони (−20) без нужного Пути Аэльдари.
+  let aspectMissingLabel = "";
+  if (wp.aspect) {
+    const specTxt = String(sys.special || "");
+    const mAsp = specTxt.match(/Aspect\s*:\s*([^.;\n]+)/i);
+    const reqPathRaw = (mAsp?.[1] || "").trim();
+    const hasAdaptMod = actor?.items?.some?.(i => i.type === "weaponMod" && i.system?.installedOn === item.id && /Адаптац|Adapt/i.test(i.name || ""));
+    if (reqPathRaw && !hasAdaptMod && !matchesAspectPath(actor, reqPathRaw)) {
+      aspectMissingLabel = reqPathRaw;
+    }
+  }
+  const missingAspectArmorList = missingAspectArmors(actor);
+  const aspectArmorMissingLabel = missingAspectArmorList.length ? missingAspectArmorList[0].reqPath : "";
+  const eqArmorsForAtk = (actor?.items || []).filter?.(i => i?.type === "armor" && i.system?.equipped) || [];
+  const hasChampionRobe = eqArmorsForAtk.some(a => /Роба\s+Чемпиона|Champion.?s\s+Robe/i.test(String(a.name || "")));
+  const hasSoulWardenPlate = eqArmorsForAtk.some(a => /Пластина\s+Стража\s+Душ|Soul\s*Warden/i.test(String(a.name || "")));
+  const actorSbEff = Math.max(
+    actor.system?.characteristics?.s?.bonus ?? 0,
+    actor.items?.some?.(i => i.type === "talent" && /Eldanesh Technique|Техника Эльданеша/i.test(i.name || ""))
+      ? (actor.system?.characteristics?.ag?.bonus ?? 0)
+      : 0
+  );
+  const recoilShortfall = (!isMelee && wp.recoilRating > 0 && actorSbEff < wp.recoilRating) ? (wp.recoilRating - actorSbEff) : 0;
+  const drawShortfall = (!isMelee && wp.drawMin > 0 && actorSbEff < wp.drawMin) ? (wp.drawMin - actorSbEff) : 0;
+
+  const isBladeWeapon = isMelee && (
+    sys.weaponType === "blade"
+    || /меч|клинок|нож|кинжал|сабл|кл[эе]йв|шпаг|рапир|катана|топор|коса|гладиус|фальшион|лезви|blade|sword|knife|dagger|glaive|klaive/i.test(String(item.name || ""))
+  );
+  const tgtSpikedVsBlade = Boolean(isBladeWeapon && tgtActor?.system?.absorption?.spikedArmor);
+
   const specificMods = isMelee ? [
+    ...(wp.stepByStep ? [{ label: "Шаг За Шагом (продолжение ближнего боя)", value: 10 }] : []),
+    ...(wp.duelingWeapon ? [{ label: "Дуэлянтское (дуэль 1 на 1)", value: 5 }] : []),
+    ...(tgtSpikedVsBlade ? [{ label: "Шипы цели (атака клинком)", value: 10, autoCheck: true }] : []),
+    ...(aspectMissingLabel ? [{ label: `Аспект (${aspectMissingLabel}): нет нужного Пути`, value: -30, autoCheck: true }] : []),
+    ...(aspectArmorMissingLabel ? [{ label: `Броня Аспекта (${aspectArmorMissingLabel}): нет нужного Пути`, value: -20, autoCheck: true }] : []),
+    ...(hasChampionRobe ? [{ label: "Роба Чемпиона (+10 атака)", value: 10, autoCheck: true }] : []),
+    ...(hasSoulWardenPlate ? [{ label: "Пластина Стража Душ (+10 WS/BS)", value: 10, autoCheck: true }] : []),
     { label: "Трудный ландшафт", value: -10 },
     { label: "Очень трудный ландшафт", value: -20 },
     { label: "Числ. перевес 2к1", value: 10 },
@@ -248,6 +335,13 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     { label: "Бой несколькими руками", value: -20, note: "осн./неосн. рука" },
     ...(tgtStance?.meleeAttackedMod ? [{ label: `Цель: ${tgtStance.label} стойка`, value: tgtStance.meleeAttackedMod, autoCheck: true }] : [])
   ] : [
+    ...(aspectMissingLabel ? [{ label: `Аспект (${aspectMissingLabel}): нет нужного Пути`, value: -30, autoCheck: true }] : []),
+    ...(aspectArmorMissingLabel ? [{ label: `Броня Аспекта (${aspectArmorMissingLabel}): нет нужного Пути`, value: -20, autoCheck: true }] : []),
+    ...(hasChampionRobe ? [{ label: "Роба Чемпиона (+10 атака)", value: 10, autoCheck: true }] : []),
+    ...(hasSoulWardenPlate ? [{ label: "Пластина Стража Душ (+10 WS/BS)", value: 10, autoCheck: true }] : []),
+    ...(wp.antiAir ? [{ label: "Зенитное (против быстрой / воздушной цели)", value: 20, note: "снимает −20 скорости/высоты" }] : []),
+    ...(recoilShortfall > 0 ? [{ label: `Отдача (${wp.recoilRating}): S.b ${actorSbEff} ниже порога`, value: -20, note: "нестабильная стрельба" }] : []),
+    ...(drawShortfall > 0 ? [{ label: `Натяжение (${wp.drawMin}): S.b ${actorSbEff} ниже минимума`, value: -20, note: "не хватает силы натянуть лук" }] : []),
     { label: "Подавлен огнём", value: -20, autoCheck: !!actor.system.conditions?.pinned },
     { label: "Стрельба в рукопашную", value: -20 },
     { label: "Дистанция в упор", value: 30 },
@@ -265,7 +359,29 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     const zero = (tCtx.range.has("noLongPenalty") && /Дальняя|Экстремальная/.test(m.label))
       || (tCtx.range.has("noTerrain") && /ландшафт/.test(m.label))
       || (tCtx.range.has("noUnbraced") && m.label === "Не закреплено");
-    if (zero) { m.value = 0; m.note = "Талант"; m.autoCheck = false; }
+    if (zero) { m.value = 0; m.note = "Талант"; m.autoCheck = false; continue; }
+    if (!isMelee && sightsActive && modFx.ignoreLongRangeAim && /Дальняя|Экстремальная/.test(m.label)) {
+      m.value = 0;
+      m.note = modFx.sightsWithoutAim ? "Прицел (Порты Авточувств)" : "Прицел";
+      m.autoCheck = false;
+    }
+  }
+  if (!isMelee && sightsActive) {
+    for (const m of commonMods) {
+      if (modFx.ignoreDarknessAim && (m.label === "Слабый свет" || m.label === "Тьма")) {
+        m.value = 0;
+        m.note = "Прицел (Термальный / Омни)";
+        m.autoCheck = false;
+      } else if (modFx.ignoreSmokeAim && m.label === "Дым / туман") {
+        m.value = 0;
+        m.note = "Прицел (Джинн / Омни)";
+        m.autoCheck = false;
+      } else if (modFx.ignoreSpeedAim && m.label === "Цель бежит" && m.value < 0) {
+        m.value = 0;
+        m.note = "Предсказатель движения";
+        m.autoCheck = false;
+      }
+    }
   }
 
   const modConds = Array.isArray(modFx?.condMods) ? modFx.condMods : [];

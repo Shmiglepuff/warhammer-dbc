@@ -10,6 +10,7 @@
 //  Применяется ТОЛЬКО для установленных имплантов (флаг).
 //  Ключ — regex по имени (ru/en). Первое совпадение побеждает.
 // ════════════════════════════════════════════════════════════════════════
+import { IMPLANT_MECH_EXTRA } from "./implant-mech-extra.mjs";
 
 // traits: [ ... ] — дарованные трейты (показ; влияние — вручную/через трейт-предмет).
 // skills: [ ... ] — бонусы навыков (показ).
@@ -423,10 +424,10 @@ export const IMPLANT_MECH = [
   { re: /noospheric uplink|ноосферн[а-яё]* (?:подключен|аплинк)/i, ironFocus: true,
     note: "Свободным действием подключение/отключение от Ноосферы; удалённый доступ к данным, кибернетике и силовой броне с воксом/ноосферой.",
     q: { poor: "−10 на тесты работы с Ноосферой.", good: "+5 на тесты работы с Ноосферой.", best: "+10 на тесты работы с Ноосферой." } },
-  { re: /lex inviolate|лекс неприкоснов/i,
+  { re: /lex inviolate|лекс (?:неприкоснов|инвиолат)/i,
     note: "Защитные контуры Скитариев: −20 на вражеские Техночудеса, нацеленные на бионику и кибернетику носителя.",
     q: { poor: "−10 вместо −20.", good: "−30 вместо −20.", best: "−40 вместо −20." } },
-  { re: /scrapcode fracture|излом скрапкод/i,
+  { re: /scrapcode fracture|излом скрапкод|скрапкодов[а-яё]* разлом/i,
     note: "Иммунитет к кодам командования Механикум; носитель может игнорировать Техночудеса, нацеленные на его собственную бионику и кибернетику." },
   { re: /prehensile dataspike|цепк[а-яё]* даташип/i,
     note: "При рукопашном попадании союзные техножрецы в Ноосфере получают приоритетный Ноосферный Контроль над бионикой, кибернетикой и силовой бронёй цели." },
@@ -580,6 +581,7 @@ export const IMPLANT_MECH = [
     q: { poor: "3⚡/5⚙.", good: "2⚡/1⚙.", best: "1⚡/0⚙." } },
 
   { re: /cage of elder taxiarch|клеть старца такси/i,
+    toggle: { label: "Гаол-поле усилено (1⚡: ×2 Haywire, аура 3 м)", defaultActive: false, note: "Раз/Ход Свободным действием 1⚡ (Good: без траты Реакций): удвоить снижение Haywire для себя (−4 / Best −6) и раздать базовое (−2/−3) союзникам в 3 м." },
     note: "R:3. Любой Haywire −2. Раз/Ход свободным действием 1⚡ → удвоить для себя (−4 Haywire) и расширить обычный эффект на всех в 3м до начала следующего Хода.",
     q: { poor: "только пассивный эффект.", good: "активируется вне Хода как реакция на попадание в Haywire, без траты Реакций.", best: "как Good.Q, −3/−6 Haywire." } },
 
@@ -704,7 +706,10 @@ export const IMPLANT_MECH = [
 
   // ── БРОНЯ AP-ИМПЛАНТЫ (числовые) ────────────────────────────────────────
   { re: /skitarii war plate|боевые латы скитарии|латы скитарии/i,
-    note: "R:1. Интегрированная броня 6/7/7/5/5 + технологический дефлектор (1–10). Актуаторные Банки работают как Потенциа-Коил на 1⚡ и дают иммунитет к Усталости от бега/марша; встроенный Ноосферный Фид и Черепные Цепи." }
+    note: "R:1. Интегрированная броня 6/7/7/5/5 + технологический дефлектор (1–10). Актуаторные Банки работают как Потенциа-Коил на 1⚡ и дают иммунитет к Усталости от бега/марша; встроенный Ноосферный Фид и Черепные Цепи." },
+
+  // ── ДОПОЛНЕНИЯ (Гемункульские, Друкхари, Бичеватель, Некрокузнец, Психокость, Мехадендриты, ядро) ──
+  ...IMPLANT_MECH_EXTRA
 ];
 
 const _implantMechCache = new Map();
@@ -778,18 +783,18 @@ export const IMPLANT_QUALITY_RULES = [
   {
     re: /cranial armou?r|черепн[а-яё]* брон/i,
     excludeCategory: "bioimplant",
-    poor:   { apHead: 1, charValueBonuses: { int: -1, fel: -1 } },
-    common: { apHead: 1, charValueBonuses: {} },
-    good:   { apHead: 1, charValueBonuses: {} },
-    best:   { apHead: 2, charValueBonuses: {} }
+    poor:   { apHead: 1, charValueBonuses: { int: -1, fel: -1 }, critHeadMod: 0 },
+    common: { apHead: 1, charValueBonuses: {}, critHeadMod: 0 },
+    good:   { apHead: 1, charValueBonuses: {}, critHeadMod: -1 },
+    best:   { apHead: 2, charValueBonuses: {}, critHeadMod: -1 }
   },
   {
     re: /subdermal armou?r|подкожн[а-яё]* брон/i,
     excludeCategory: "bioimplant",
-    poor:   { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: { ag: -10 } },
-    common: { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: {} },
-    good:   { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: {} },
-    best:   { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: {} }
+    poor:   { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: { ag: -10 }, critBodyMod: 0, critLimbsMod: 0 },
+    common: { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: {}, critBodyMod: 0, critLimbsMod: 0 },
+    good:   { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: {}, critBodyMod: 0, critLimbsMod: 0 },
+    best:   { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: {}, critBodyMod: -1, critLimbsMod: -2 }
   },
   {
     re: /protector servomatrix|сервоматриц[а-яё]* протектор/i,
@@ -855,6 +860,94 @@ export const IMPLANT_QUALITY_RULES = [
     good:   { flyer: 6, sizeMin: 1 },
     best:   { flyer: 7, sizeMin: 1 }
   },
+  {
+    re: /neuroconnector crown|корона нейрон?(?:ко)?ннектор/i,
+    excludeCategory: "bioimplant",
+    poor:   { charValueBonuses: { int: -10, fel: -10 }, armorAgReduce: 10, armorMaxAgBonus: 10 },
+    common: { charValueBonuses: {}, armorAgReduce: 10, armorMaxAgBonus: 10 },
+    good:   { charValueBonuses: {}, armorAgReduce: 10, armorMaxAgBonus: 10 },
+    best:   { charValueBonuses: {}, armorAgReduce: 15, armorMaxAgBonus: 15 }
+  },
+  {
+    re: /voidskin|пустотн[а-яё]* кож/i,
+    excludeCategory: "bioimplant",
+    poor:   { charValueBonuses: { ag: -5 } },
+    common: { charValueBonuses: {} },
+    good:   { charValueBonuses: {} },
+    best:   { charValueBonuses: {} }
+  },
+  {
+    re: /tertia interface|терция интерфейс/i,
+    excludeCategory: "bioimplant",
+    poor:   { charValueBonuses: { ag: -10 } },
+    common: { charValueBonuses: {} },
+    good:   { charValueBonuses: {} },
+    best:   { charValueBonuses: {} }
+  },
+  {
+    re: /mindwitch harness|обвязка мыслеведьм/i,
+    excludeCategory: "bioimplant",
+    poor:   { charValueBonuses: { ag: -10 } },
+    common: { charValueBonuses: { ag: -10 } },
+    good:   { charValueBonuses: { ag: -10 } },
+    best:   { charValueBonuses: { ag: -10 } }
+  },
+  {
+    re: /blessed autosimulacra|благословенн[а-яё]* автосимулякр/i,
+    excludeCategory: "bioimplant",
+    poor:   { regeneration: 1, regenTestMod: 0 },
+    common: { regeneration: 1, regenTestMod: 0 },
+    good:   { regeneration: 1, regenTestMod: 20 },
+    best:   { regeneration: 2, regenTestMod: 20 }
+  },
+  {
+    re: /cage of elder taxiarch|клеть старца такси/i,
+    excludeCategory: "bioimplant",
+    poor:   { haywireReduce: 2 },
+    common: { haywireReduce: 2 },
+    good:   { haywireReduce: 2 },
+    best:   { haywireReduce: 3 }
+  },
+  {
+    re: /bionics of veneration|бионика почтения/i,
+    excludeCategory: "bioimplant",
+    poor:   { haywireReduce: 0 },
+    common: { haywireReduce: 0 },
+    good:   { haywireReduce: 2 },
+    best:   { haywireReduce: 2 }
+  },
+  {
+    re: /autosangu|автосангв/i,
+    excludeCategory: "bioimplant",
+    poor:   { immuneBleeding: true },
+    common: { immuneBleeding: true },
+    good:   { immuneBleeding: true },
+    best:   { immuneBleeding: true }
+  },
+  {
+    re: /pain ward|болеогражд/i,
+    excludeCategory: "bioimplant",
+    poor:   { immuneBurnPanic: true },
+    common: { immuneBurnPanic: true },
+    good:   { immuneBurnPanic: true },
+    best:   { immuneBurnPanic: true }
+  },
+  {
+    re: /internal bio-?monitor|внутренний био-?монитор/i,
+    excludeCategory: "bioimplant",
+    poor:   { autoClearStun: true },
+    common: { autoClearStun: true },
+    good:   { autoClearStun: true },
+    best:   { autoClearStun: true }
+  },
+  {
+    re: /aether veins|эфирн[а-яё]* жил/i,
+    excludeCategory: "bioimplant",
+    poor:   { freeSustainCount: 1 },
+    common: { freeSustainCount: 1 },
+    good:   { freeSustainCount: 1 },
+    best:   { freeSustainCount: 1 }
+  },
 
   // ── Биоимпланты Друкхари (строго category === "bioimplant") ──────────────
   {
@@ -892,10 +985,18 @@ export const IMPLANT_QUALITY_RULES = [
   {
     re: /reinforced skeleton|усиленн[а-яё]* скелет/i,
     category: "bioimplant",
-    poor:   { tbAbsorption: 1, speedMod: -2 },
-    common: { tbAbsorption: 1, speedMod: -1 },
-    good:   { tbAbsorption: 1, speedMod: 0 },
-    best:   { tbAbsorption: 1, speedMod: 0 }
+    poor:   { tbAbsorption: 1, speedMod: -2, critIxMod: 1 },
+    common: { tbAbsorption: 1, speedMod: -1, critIxMod: 0 },
+    good:   { tbAbsorption: 1, speedMod: 0, critIxMod: 0 },
+    best:   { tbAbsorption: 1, speedMod: 0, critIxMod: 0 }
+  },
+  {
+    re: /spined skeleton|шипаст[а-яё]* скелет/i,
+    category: "bioimplant",
+    poor:   { critRMod: 1 },
+    common: { critRMod: 1 },
+    good:   { critRMod: 1 },
+    best:   { critRMod: 0 }
   },
   {
     re: /ribcage carapace|р[её]берн[а-яё]* панцир/i,
@@ -918,7 +1019,7 @@ export const IMPLANT_QUALITY_RULES = [
     category: "bioimplant",
     poor:   { speedMod: -3, initMod: -5 },
     common: { speedMod: -2, initMod: -3 },
-    good:   { speedMod: -2, initMod: 0 },
+    good:   { speedMod: -2, initMod: -3 },
     best:   { speedMod: 0, initMod: 0 }
   },
   {
@@ -964,10 +1065,116 @@ export const IMPLANT_QUALITY_RULES = [
   {
     re: /distributed brain|распредел[её]нн[а-яё]* мозг/i,
     category: "bioimplant",
-    poor:   { initMod: -10 },
-    common: { initMod: -6 },
-    good:   { initMod: 0 },
-    best:   { initMod: 0 }
+    poor:   { initMod: -10, ignoreHeadCrit: false, ignoreHeadCritMax: 4 },
+    common: { initMod: -6, ignoreHeadCrit: true, ignoreHeadCritMax: 0 },
+    good:   { initMod: 0, ignoreHeadCrit: true, ignoreHeadCritMax: 0 },
+    best:   { initMod: 0, ignoreHeadCrit: true, ignoreHeadCritMax: 0 }
+  },
+  {
+    re: /toxic skin|ядовит[а-яё]* кож/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { ag: -10 } },
+    common: { charValueBonuses: { ag: -5 } },
+    good:   { charValueBonuses: {} },
+    best:   { charValueBonuses: {} }
+  },
+  {
+    re: /sandhide|песчан[а-яё]* шкур/i,
+    category: "bioimplant",
+    poor:   { vsSub: { Ls: 4 } },
+    common: { vsSub: { Ls: 4 } },
+    good:   { vsSub: { Ls: 6 } },
+    best:   { vsSub: { Ls: 6 } }
+  },
+  {
+    re: /mind shield|ментальн[а-яё]* щит/i,
+    category: "bioimplant",
+    poor:   { psyResistBonus: 10 },
+    common: { psyResistBonus: 20 },
+    good:   { psyResistBonus: 20 },
+    best:   { psyResistBonus: 20 }
+  },
+  {
+    re: /heat-?resistant feathers|термостойк[а-яё]* перь/i,
+    category: "bioimplant",
+    poor:   { naturalArmour: 1, vsType: { energy: 2 }, vsSub: { Fl: 4 } },
+    common: { naturalArmour: 1, vsType: { energy: 2 }, vsSub: { Fl: 4 } },
+    good:   { naturalArmour: 1, vsType: { energy: 2 }, vsSub: { Fl: 4 } },
+    best:   { naturalArmour: 1, vsType: { energy: 2 }, vsSub: { Fl: 4 } }
+  },
+  {
+    re: /hollow bones|полые кост/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { s: -10, t: -10 }, hollowBonesCritMod: 3 },
+    common: { charValueBonuses: { s: -10, t: -10 }, hollowBonesCritMod: 3 },
+    good:   { charValueBonuses: { s: -10, t: -10 }, hollowBonesCritMod: 3 },
+    best:   { charValueBonuses: { s: -10, t: -10 }, hollowBonesCritMod: 3 }
+  },
+  {
+    re: /modified muscles|модифицированн[а-яё]* мышц/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { s: 10 }, hollowBonesCritReduce: 2 },
+    common: { charValueBonuses: { s: 10 }, hollowBonesCritReduce: 2 },
+    good:   { charValueBonuses: { s: 10 }, hollowBonesCritReduce: 2 },
+    best:   { charValueBonuses: { s: 10 }, hollowBonesCritReduce: 2 }
+  },
+  {
+    re: /dragon'?s wings|крылья дракон/i,
+    category: "bioimplant",
+    poor:   { rearApBonus: 4 },
+    common: { rearApBonus: 4 },
+    good:   { rearApBonus: 4 },
+    best:   { rearApBonus: 4 }
+  },
+  {
+    re: /\bwings\b|крыль[яь]/i,
+    category: "bioimplant",
+    excludeNameRe: /dragon'?s wings|крылья дракон/i,
+    poor:   { rearApBonus: 1 },
+    common: { rearApBonus: 1 },
+    good:   { rearApBonus: 1 },
+    best:   { rearApBonus: 1 }
+  },
+  // ── Гемункульские импланты (R4–R5) ──────────────────────────────────────
+  {
+    re: /cellular carapace|клеточн[а-яё]* брон/i,
+    category: "bioimplant",
+    poor:   { regeneration: 2, tbMult: 2 },
+    common: { regeneration: 2, tbMult: 2 },
+    good:   { regeneration: 2, tbMult: 2 },
+    best:   { regeneration: 2, tbMult: 2 }
+  },
+  {
+    re: /ossified engine|окостенел[а-яё]* двигател/i,
+    category: "bioimplant",
+    poor:   { tbAbsorption: 3, protectiveTb: true },
+    common: { tbAbsorption: 3, protectiveTb: true },
+    good:   { tbAbsorption: 3, protectiveTb: true },
+    best:   { tbAbsorption: 3, protectiveTb: true }
+  },
+  {
+    re: /living blood|живая кров/i,
+    category: "bioimplant",
+    poor:   { immuneBleeding: true },
+    common: { immuneBleeding: true },
+    good:   { immuneBleeding: true },
+    best:   { immuneBleeding: true }
+  },
+  {
+    re: /mental citadel|ментальн[а-яё]* цитадел/i,
+    category: "bioimplant",
+    poor:   { blocksPsy: true, psyResistBonus: 30, grantsPsychicHood: false },
+    common: { blocksPsy: true, psyResistBonus: 30, grantsPsychicHood: false },
+    good:   { blocksPsy: true, psyResistBonus: 30, grantsPsychicHood: false },
+    best:   { blocksPsy: true, psyResistBonus: 30, grantsPsychicHood: true }
+  },
+  {
+    re: /null parasite|нуль-?паразит/i,
+    category: "bioimplant",
+    poor:   { isPariah: true, blocksPsy: true },
+    common: { isPariah: true, blocksPsy: true },
+    good:   { isPariah: true, blocksPsy: true },
+    best:   { isPariah: true, blocksPsy: true }
   },
   {
     re: /agony pump|насос[а-яё]* страдан/i,
@@ -980,7 +1187,7 @@ export const IMPLANT_QUALITY_RULES = [
   {
     re: /warp eye|варп-?глаз/i,
     category: "bioimplant",
-    poor:   { charValueBonuses: { wp: -10 } },
+    poor:   { charValueBonuses: { wp: -10, bs: -5 } },
     common: { charValueBonuses: { wp: -10 } },
     good:   { charValueBonuses: { wp: -5 } },
     best:   { charValueBonuses: {} }
@@ -1057,23 +1264,44 @@ export const IMPLANT_QUALITY_RULES = [
   }
 ];
 
-const _MAP_KEYS = new Set(["charBonuses", "unnaturalFloor", "charValueBonuses"]);
-const _SCALAR_KEYS = [
+const _MAP_KEYS = new Set(["charBonuses", "unnaturalFloor", "charValueBonuses", "vsType", "vsSub"]);
+const _SCHEMA_EFFECT_KEYS = new Set([
+  "charBonuses", "unnaturalFloor", "charValueBonuses", "naturalArmourLoc",
   "armourAll", "apAll", "naturalArmour", "machine",
   "apHead", "apBody", "apArms", "apLegs",
   "tbAbsorption", "tbAbsorptionBody",
   "fearRating", "sizeMod", "sizeMin",
   "initMod", "speedMod", "woundsBonus",
   "flyer", "reactionsMod"
+]);
+const _BOOL_KEYS = new Set([
+  "protectiveTb", "halfTbAp", "immuneFl", "halfFlPostSoak",
+  "immuneBleeding", "immuneBurnPanic", "autoClearStun",
+  "blocksPsy", "isPariah", "grantsPsychicHood",
+  "painLimitTb", "ignoreHeadCrit", "ossifiedUnarmoredUnnatT"
+]);
+const _SCALAR_KEYS = [
+  "armourAll", "apAll", "naturalArmour", "machine",
+  "apHead", "apBody", "apArms", "apLegs",
+  "tbAbsorption", "tbAbsorptionBody", "tbAbsorptionLimbsBody",
+  "fearRating", "sizeMod", "sizeMin",
+  "initMod", "speedMod", "woundsBonus",
+  "flyer", "reactionsMod",
+  "regeneration", "regenTestMod", "tbMult",
+  "psyResistBonus", "freeSustainCount", "haywireReduce",
+  "armorAgReduce", "armorMaxAgBonus",
+  "rearApBonus", "rearTbBonus",
+  "critHeadMod", "critBodyMod", "critLimbsMod", "critIxMod", "critRMod",
+  "ignoreHeadCritMax", "hollowBonesCritMod", "hollowBonesCritReduce"
 ];
 const _LOC_KEYS = ["head", "body", "arms", "legs"];
 
-function _normMap(obj) {
+function _normMap(obj, { preserveCase = false } = {}) {
   const res = {};
   if (!obj || typeof obj !== "object") return res;
   for (const [k, v] of Object.entries(obj)) {
     const n = Number(v) || 0;
-    if (n !== 0) res[String(k).trim().toLowerCase()] = n;
+    if (n !== 0) res[preserveCase ? String(k).trim() : String(k).trim().toLowerCase()] = n;
   }
   return res;
 }
@@ -1099,7 +1327,8 @@ function _locEqual(a, b) {
 
 function _fieldEquals(key, cur, expected) {
   if (_MAP_KEYS.has(key)) return _mapsEqual(cur, expected);
-  if (key === "naturalArmourLoc") return _locEqual(cur, expected);
+  if (key === "naturalArmourLoc" || key === "superAP") return _locEqual(cur, expected);
+  if (_BOOL_KEYS.has(key)) return Boolean(cur) === Boolean(expected);
   return (Number(cur) || 0) === (Number(expected) || 0);
 }
 
@@ -1108,7 +1337,10 @@ function _isResolvedEmpty(out) {
   if (Object.keys(out.unnaturalFloor).length) return false;
   if (Object.keys(out.charValueBonuses).length) return false;
   for (const lk of _LOC_KEYS) if (out.naturalArmourLoc[lk]) return false;
-  for (const sk of _SCALAR_KEYS) if (out[sk]) return false;
+  for (const sk of _SCALAR_KEYS) {
+    if (!_SCHEMA_EFFECT_KEYS.has(sk)) continue;
+    if (out[sk]) return false;
+  }
   return true;
 }
 
@@ -1133,15 +1365,80 @@ function _findQualityRule(name, category) {
 }
 
 const _VARIANT_INLINE_Q_RE = Object.freeze({
-  poor:    /^(?:Poor\.Q|Низкое)\s*:\s*(.+)$/i,
-  good:    /^(?:Good\.Q|Хорошее)\s*:\s*(.+)$/i,
-  best:    /^(?:Best\.Q|Высшее)\s*:\s*(.+)$/i,
-  artisan: /^(?:Arts\.Q|Ремесленное)\s*:\s*(.+)$/i
+  poor:    /^(?:Poor\.Q|Низкое)\s*(?:\([^)]*\))?\s*[:+—–-]?\s*(.+)$/i,
+  good:    /^(?:Good\.Q|Хорошее)\s*(?:\([^)]*\))?\s*[:+—–-]?\s*(.+)$/i,
+  best:    /^(?:Best\.Q|Высшее)\s*(?:\([^)]*\))?\s*[:+—–-]?\s*(.+)$/i,
+  artisan: /^(?:Arts\.Q|Ремесленное)\s*(?:\([^)]*\))?\s*[:+—–-]?\s*(.+)$/i
 });
 
-function _extractImplantQualityChoiceOptions(item, effQ) {
+function _splitTopLevelImpl(str, regex) {
+  const text = String(str || "");
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  const re = new RegExp(regex.source, regex.flags.includes("g") ? regex.flags : `${regex.flags}g`);
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0) {
+      re.lastIndex = i;
+      const m = re.exec(text);
+      if (m && m.index === i) {
+        parts.push(text.slice(start, i));
+        start = i + m[0].length;
+        i = start - 1;
+      }
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.map(p => p.trim()).filter(Boolean);
+}
+
+function _stripOuterParensImpl(str) {
+  let depth = 0, out = "";
+  for (const ch of String(str || "")) {
+    if (ch === "(") { depth++; continue; }
+    if (ch === ")") { depth = Math.max(0, depth - 1); continue; }
+    if (depth === 0) out += ch;
+  }
+  return out;
+}
+
+function _parseNumberedVariantsImpl(text) {
+  const s = String(text || "");
+  const firstIdx = s.search(/(?:^|[\s:;—–-])1\)\s+/);
+  if (firstIdx < 0) return null;
+  const startPos = s.indexOf("1)", firstIdx);
+  if (startPos < 0) return null;
+  const body = s.slice(startPos);
+  let depth = 0;
+  const starts = [];
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0) {
+      const m = body.slice(i).match(/^(\d{1,2})\)\s+/);
+      if (m && (i === 0 || /[\s;.]/.test(body[i - 1]))) {
+        starts.push({ num: Number(m[1]), pos: i, len: m[0].length });
+        i += m[0].length - 1;
+      }
+    }
+  }
+  if (starts.length < 2) return null;
+  const items = [];
+  for (let i = 0; i < starts.length; i++) {
+    const from = starts[i].pos + starts[i].len;
+    const to = i + 1 < starts.length ? starts[i + 1].pos : body.length;
+    const chunk = body.slice(from, to).trim().replace(/[;.\s]+$/, "");
+    if (chunk) items.push(chunk);
+  }
+  return items.length >= 2 ? items : null;
+}
+
+function _readQualityRawTextForImplant(item, q) {
   const sys = item?.system || {};
-  const q = effQ === "artisan" ? "artisan" : (effQ || "common");
   let raw = String(sys.qualityEffects?.[q] || "").trim();
   if (!raw) {
     const mech = implantMech(item?.name, sys.category);
@@ -1151,41 +1448,335 @@ function _extractImplantQualityChoiceOptions(item, effQ) {
     const re = _VARIANT_INLINE_Q_RE[q];
     if (re) {
       for (const line of String(sys.effect).split(/\r?\n/)) {
-        const m = line.trim().match(re);
+        const trimmed = line.trim();
+        const m = trimmed.match(re);
         if (m && m[1]) { raw = m[1].trim(); break; }
       }
     }
   }
-  if (!raw) return [];
-  // Разбор типовых конструкций: «выбор: A / B / C», «2 на выбор: ...», «A ИЛИ B», «1) ... 2) ...»
-  let body = raw;
-  const colonIdx = raw.search(/выбор\s*:/i);
-  if (colonIdx >= 0) {
-    body = raw.slice(raw.indexOf(":", colonIdx) + 1).trim();
-  }
-  const hasOr = /\s+(?:ИЛИ|или|OR)\s+/.test(body);
-  const parts = hasOr
-    ? body.split(/\s+(?:ИЛИ|или|OR)\s+/)
-    : (colonIdx >= 0 ? body.split(/\s*(?:\/|;|,(?=\s*[+\-−\d]))\s*/) : []);
-  return parts
-    .map(s => s.replace(/^\d+\)\s*/, "").replace(/[.;,\s]+$/, "").trim())
-    .filter(Boolean)
-    .map((label, idx) => ({ key: `v${idx}`, label }));
+  return raw;
 }
 
-function _applyQualityVariantTextToEffects(out, label) {
+function _parseImplantationChoiceText(effectText) {
+  const eff = String(effectText || "");
+  if (!eff) return [];
+  // Ink Parasite: «При имплантации выбор подвида: A / B / C.»
+  const mSub = eff.match(/При имплантации выбор подвида\s*:\s*([^\n]+?)(?:\.\s+Дефект|\n|$)/i);
+  if (mSub && mSub[1]) {
+    const rawOpts = _splitTopLevelImpl(mSub[1].replace(/[.\s]+$/, ""), /\s+\/\s+/);
+    if (rawOpts.length >= 2) return rawOpts;
+  }
+  // Pheromone Gland: «при имплантации выбор типа — A или B.»
+  const mType = eff.match(/при имплантации выбор типа\s*[—–-]\s*([^\n.]+)/i);
+  if (mType && mType[1]) {
+    const rawOpts = _splitTopLevelImpl(mType[1], /\s+или\s+/i);
+    if (rawOpts.length >= 2) return rawOpts;
+  }
+  // Poison Glands: «При имплантации выбор доставки: A или B.»
+  const mDel = eff.match(/При имплантации выбор доставки\s*:\s*([^\n]+?)(?:\.\s+Дефект|\n|$)/i);
+  if (mDel && mDel[1]) {
+    const rawOpts = _splitTopLevelImpl(mDel[1].replace(/[.\s]+$/, ""), /\s+или\s+/i);
+    if (rawOpts.length >= 2) return rawOpts;
+  }
+  return [];
+}
+
+function _extractImplantQualityChoiceOptions(item, effQ, _depth = 0) {
+  if (_depth > 2) return [];
+  const sys = item?.system || {};
+  const q = effQ === "artisan" ? "artisan" : (effQ || "common");
+  const raw = _readQualityRawTextForImplant(item, q);
+  if (raw) {
+    // 1) Нумерованный список «1) ...; 2) ...; 3) ...» (Гемункульские и Друкхари Best.Q)
+    const numbered = _parseNumberedVariantsImpl(raw);
+    if (numbered) {
+      return numbered.map((label, idx) => ({ key: `v${idx}`, label }));
+    }
+    // 2) Ссылка «N эффекта Good.Q» (Бинарная Кора Best.Q)
+    const mRef = raw.match(/(\d+)\s+эффект(?:а|ов)?\s+Good\.Q/i);
+    if (mRef && q !== "good") {
+      const goodOpts = _extractImplantQualityChoiceOptions(item, "good", _depth + 1);
+      if (goodOpts.length >= 2) return goodOpts;
+    }
+    // 3) «один из: A / B / C»
+    const mOneOf = raw.match(/^(.*?)один\s+из\s*:\s*(.+)$/i);
+    if (mOneOf) {
+      const parts = _splitTopLevelImpl(mOneOf[2], /\s+\/\s+/);
+      if (parts.length >= 2) return parts.map((label, idx) => ({ key: `v${idx}`, label }));
+    }
+    // 4) «выбор: A ИЛИ B»
+    const mChoice = raw.match(/^(.*?)выбор\s*:\s*(.+)$/i);
+    if (mChoice) {
+      const parts = _splitTopLevelImpl(mChoice[2], /\s+ИЛИ\s+/);
+      if (parts.length >= 2) return parts.map((label, idx) => ({ key: `v${idx}`, label }));
+    }
+    // 5) Скобки с « ИЛИ »: «штраф Init −1 + (A ИЛИ B ИЛИ C)»
+    const mParenOr = raw.match(/^(.*?)\(([^()]*\s+ИЛИ\s+[^()]*)\)(.*)$/);
+    if (mParenOr) {
+      const parts = _splitTopLevelImpl(mParenOr[2], /\s+ИЛИ\s+/);
+      if (parts.length >= 2) return parts.map((label, idx) => ({ key: `v${idx}`, label }));
+    }
+    // 6) Внешнее « ИЛИ » (в т.ч. «убирается штраф SPD ИЛИ инициативы»)
+    if (/\s+ИЛИ\s+/.test(_stripOuterParensImpl(raw))) {
+      const clauses = _splitTopLevelImpl(raw, /(?:(?<=[.;])\s+)/);
+      const orIdx = clauses.findIndex(c => /\s+ИЛИ\s+/.test(_stripOuterParensImpl(c)));
+      if (orIdx >= 0) {
+        const target = clauses[orIdx];
+        const mShort = target.match(/^(убирается\s+штраф)\s+(.+?)\s+ИЛИ\s+(.+?)(?:\s*\(на выбор\))?\.?$/i);
+        const parts = mShort
+          ? [`Убрать штраф ${mShort[2].trim()}`, `Убрать штраф ${mShort[3].trim()}`]
+          : _splitTopLevelImpl(target.replace(/\s*\(на выбор\)\.?$/i, ""), /\s+ИЛИ\s+/);
+        if (parts.length >= 2) return parts.map((label, idx) => ({ key: `v${idx}`, label }));
+      }
+    }
+  }
+  // 7) Выбор при имплантации (Живая Татуировка, Феромонная Железа, Ядовитые Железы)
+  const implOpts = _parseImplantationChoiceText(sys.effect);
+  if (implOpts.length >= 2) {
+    return implOpts.map((label, idx) => ({ key: `v${idx}`, label }));
+  }
+  return [];
+}
+
+const _STAT_LETTER_MAP = Object.freeze({
+  ws: "ws", bs: "bs", s: "s", t: "t", a: "ag", ag: "ag",
+  i: "int", int: "int", p: "per", per: "per", w: "wp", wp: "wp", f: "fel", fel: "fel"
+});
+
+function _applyQualityVariantTextToEffects(out, label, { item = null, effQ = "common" } = {}) {
   if (!label) return;
   const s = String(label);
+
+  // Убрать штраф SPD / инициативы (Мышцы-Амортизаторы Good.Q)
+  if (/убрать\s+штраф\s+spd/i.test(s)) {
+    if (out.speedMod < 0) out.speedMod = 0;
+    return;
+  }
+  if (/убрать\s+штраф\s+инициатив/i.test(s)) {
+    if (out.initMod < 0) out.initMod = 0;
+    return;
+  }
+
+  // Аурамитовое Улучшение Best #1: «Живой оплот (+4 AP всем частям, сверхброня 2/3/2/2)»
+  const supM = /сверхброня\s+(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/i.exec(s);
+  if (supM) {
+    out.superAP = {
+      head: Math.max(out.superAP.head, Number(supM[1]) || 0),
+      body: Math.max(out.superAP.body, Number(supM[2]) || 0),
+      arms: Math.max(out.superAP.arms, Number(supM[3]) || 0),
+      legs: Math.max(out.superAP.legs, Number(supM[4]) || 0)
+    };
+  }
+
+  // Живая Кровь Best #1: «Кровавый доспех (+½ (окр.▼) T.b AP)»
+  if (/кровавый\s+доспех|[+＋]\s*(?:½|1\/2)[^;]*T\.b\s*AP/i.test(s)) {
+    out.halfTbAp = true;
+  }
+
+  // Живая Кровь Best #3: «Алхимическая лава (E(Fl) урон после поглощения ÷2)»
+  if (/E\(Fl\)\s+урон\s+после\s+поглощения\s*÷\s*2/i.test(s)) {
+    out.halfFlPostSoak = true;
+  }
+
+  // Био-Плавильня Best #2: «Термальная броня (иммунитет к E(Fl) атакам, +4 AP)»
+  if (/иммунитет\s+к\s+E\(Fl\)/i.test(s)) {
+    out.immuneFl = true;
+  }
+
+  // Окостенелый Двигатель Best #2: «Несокрушимый скелет (Unnatural T(+2), до (+4) без брони с AP>3)»
+  if (/несокрушимый\s+скелет/i.test(s)) {
+    out.ossifiedUnarmoredUnnatT = true;
+  }
+
+  // Усиленная гидравлика (Unnatural S до 6)
+  const unnatToM = /Unnatural\s+(WS|BS|S|T|A|Ag|I|Int|P|Per|W|WP|F|Fel)\s+до\s+(\d+)/i.exec(s);
+  if (unnatToM) {
+    const sk = _STAT_LETTER_MAP[unnatToM[1].toLowerCase()];
+    const target = Number(unnatToM[2]) || 0;
+    if (sk && target > 0) out.charBonuses[sk] = Math.max(out.charBonuses[sk] || 0, target);
+  } else {
+    // Unnatural S(+2), Unnatural T(+2), etc.
+    const unnatM = /Unnatural\s+(WS|BS|S|T|A|Ag|I|Int|P|Per|W|WP|F|Fel)\s*\(\s*[+＋]?(\d+)\s*\)/i.exec(s);
+    if (unnatM) {
+      const sk = _STAT_LETTER_MAP[unnatM[1].toLowerCase()];
+      const val = Number(unnatM[2]) || 0;
+      if (sk && val > 0) out.charBonuses[sk] = (out.charBonuses[sk] || 0) + val;
+    }
+  }
+
+  // Natural Armour (+N)
+  const naM = /Natural\s+Armour\s*\(\s*[+＋]?(\d+)\s*\)/i.exec(s);
+  if (naM) {
+    out.naturalArmour = Math.max(out.naturalArmour, Number(naM[1]) || 0);
+  }
+
+  // Regeneration (+N) / Regeneration (N)
+  const regM = /Regeneration\s*\(\s*[+＋]?(\d+)\s*\)/i.exec(s);
+  if (regM) {
+    out.regeneration = Math.max(out.regeneration, Number(regM[1]) || 0);
+  }
+
+  // Fear (+N) / Fear (N) (кроме «как Fear(2)» для активного крика Voice Resonator и «Усиленная паника (Fear(3))» — только пассивная аура или активный тоггл)
+  if (/аура\s+страха/i.test(s)) {
+    const fM = /Fear\s*\(\s*[+＋]?(\d+)\s*\)/i.exec(s);
+    if (fM) out.fearRating = Math.max(out.fearRating, Number(fM[1]) || 0);
+  }
+
+  // Реакции
   const rxRe = /[+＋]\s*(\d+)\s*Реакц/i.exec(s);
   if (rxRe) out.reactionsMod += Number(rxRe[1]) || 0;
-  const apRe = /[+＋]\s*(\d+)\s*AP\b/i.exec(s);
-  if (apRe) out.apAll += Number(apRe[1]) || 0;
+
+  // Узкоспециализированные AP против подтипов (напр. Огнеупорная плёнка +6 AP против E(Fl))
+  const apFlM = /[+＋]\s*(\d+)\s*AP\s+против\s+E\(Fl\)/i.exec(s);
+  if (apFlM) {
+    out.vsSub.Fl = (out.vsSub.Fl || 0) + (Number(apFlM[1]) || 0);
+  } else if (!/против\s+выбранного/i.test(s) && !/1\/день\s+Реакцией/i.test(s) && !/в\s+тусклом/i.test(s)) {
+    // Общее +N AP (не условное 1/день Реакцией и не теневой тоггл)
+    const apRe = /[+＋]\s*(\d+)\s*AP\b/i.exec(s);
+    if (apRe) out.apAll += Number(apRe[1]) || 0;
+  }
+
+  // T.b поглощения (задняя арка / торс и конечности / все части)
+  const rearTbM = /[+＋]\s*(\d+)\s*T\.b\s+поглощения\s+с\s+задней\s+арки/i.exec(s);
+  if (rearTbM) {
+    out.rearTbBonus = Math.max(out.rearTbBonus, Number(rearTbM[1]) || 0);
+  } else if (/[+＋]\s*(\d+)\s*к\s*эфф\.\s*T\.b\s+торса\s+и\s+конечностей/i.test(s)) {
+    const m = /[+＋]\s*(\d+)\s*к\s*эфф\.\s*T\.b\s+торса\s+и\s+конечностей/i.exec(s);
+    out.tbAbsorptionLimbsBody += Number(m[1]) || 0;
+  } else if (/усиленный\s+каркас/i.test(s)) {
+    // Усиленный Скелет Best #2: +2 к T.b всех частей (вместо базового +1)
+    out.tbAbsorption = Math.max(out.tbAbsorption, 2);
+  }
+
+  // Насос Страданий Best #1: «Накопление боли (+T.b к лимиту Очков Боли)»
+  if (/[+＋]\s*T\.b\s+к\s+лимиту\s+Очков\s+Боли/i.test(s)) {
+    out.painLimitTb = true;
+  }
+
+  // Кровососущий Плащ Best #2: «Жертвенный щит (чародейский щит-купол 1–25/5)»
+  if (/жертвенный\s+щит|чародейский\s+щит-?купол\s+1[–-]25\/5/i.test(s)) {
+    out.shieldGrant = {
+      enabled: true,
+      shieldNature: "warp",
+      shieldType: "dome",
+      ratingMin: 1,
+      ratingMax: 25,
+      overloadThreshold: 5,
+      isSpecialRating: false
+    };
+  }
+
+  // Ментальный Щит Best #3: «Усиленная изоляция (+30 W, Таланты Jaded и Nerves of Steel)»
+  if (/усиленная\s+изоляция/i.test(s)) {
+    out.psyResistBonus = Math.max(out.psyResistBonus, 30);
+  }
+
+  // Иммунитет к кровотечению / авто-стоп кровотечения (Кровяной Брат Best #3, Пустотная Кожа Best #2)
+  if (/иммунитет\s+к\s+кровотечению|авто-?стоп\s+кровотечения/i.test(s)) {
+    out.immuneBleeding = true;
+  }
+
+  // Раны
   const wndRe = /[+＋]\s*(\d+)\s*(?:к\s*)?Ран/i.exec(s);
   if (wndRe) out.woundsBonus += Number(wndRe[1]) || 0;
+
+  // Инициатива («Мгновенная реакция (+8 инициатива)» заменяет базовые +4 у Скоростных Мышц!)
   const initRe = /[+＋]\s*(\d+)\s*(?:к\s*)?Инициатив/i.exec(s);
-  if (initRe) out.initMod += Number(initRe[1]) || 0;
-  const spdRe = /[+＋]\s*(\d+)\s*(?:SPD|к\s*скорост)/i.exec(s);
-  if (spdRe) out.speedMod += Number(spdRe[1]) || 0;
+  if (initRe) {
+    const iv = Number(initRe[1]) || 0;
+    if (/мгновенная\s+реакция/i.test(s)) out.initMod = Math.max(out.initMod, iv);
+    else out.initMod += iv;
+  }
+
+  // SPD (не условное 1/день при получении урона)
+  if (!/в\s+след\.\s*раунде|на\s+2\s+раунда/i.test(s)) {
+    const spdRe = /[+＋]\s*(\d+)\s*(?:SPD|к\s*скорост)/i.exec(s);
+    if (spdRe) out.speedMod += Number(spdRe[1]) || 0;
+  }
+
+  // Живая Татуировка: Усиливающая (+3 S и A)
+  const inkBoostM = /усиливающ[а-яё]*\s*\(\s*[+＋](\d+)\s*S\s*и\s*A\s*\)/i.exec(s);
+  if (inkBoostM) {
+    const bv = Number(inkBoostM[1]) || 0;
+    if (bv > 0) {
+      out.charValueBonuses.s = (out.charValueBonuses.s || 0) + bv;
+      out.charValueBonuses.ag = (out.charValueBonuses.ag || 0) + bv;
+    }
+  }
+}
+
+/**
+ * Разрешить эффективные параметры встроенного щита импланта с учётом Качества и выбранных вариантов.
+ * Возвращает null, если у импланта нет встроенного/дарованного щита.
+ */
+export function resolveImplantShieldStats(item, qualityBoost = 0) {
+  if (!item || (item.type !== "implant" && item.type !== "cybernetic")) return null;
+  const nm = String(item.name || "");
+  const sys = item.system || {};
+  const baseSh = sys.shield || {};
+  const effQ = effectiveImplantQuality(item, qualityBoost);
+  const q = effQ === "artisan" ? "best" : effQ;
+
+  // Встроенный Рефрактор: Poor 1–35/20, Common 1–35/10, Good 1–40/5, Best 1–45/1
+  if (/embedded refractor|встроен[а-яё]* рефрактор/i.test(nm)) {
+    const byQ = {
+      poor:   { ratingMax: 35, overloadThreshold: 20 },
+      common: { ratingMax: 35, overloadThreshold: 10 },
+      good:   { ratingMax: 40, overloadThreshold: 5 },
+      best:   { ratingMax: 45, overloadThreshold: 1 }
+    }[q] || { ratingMax: 35, overloadThreshold: 10 };
+    return {
+      enabled: true,
+      shieldNature: "technological",
+      shieldType: "dome",
+      ratingMin: 1,
+      ratingMax: byQ.ratingMax,
+      overloadThreshold: byQ.overloadThreshold,
+      isSpecialRating: false,
+      allowTechCoexist: true,
+      rearRatingMax: 0
+    };
+  }
+
+  // Крылья Элиндраха: 1–40 со всех направлений, 1–75 с тыла (не перегружается)
+  if (/aelindrach wings|крылья элиндрах/i.test(nm)) {
+    return {
+      enabled: true,
+      shieldNature: "warp",
+      shieldType: "deflector",
+      ratingMin: 1,
+      ratingMax: 40,
+      rearRatingMax: 75,
+      overloadThreshold: 0,
+      isSpecialRating: false,
+      allowTechCoexist: false
+    };
+  }
+
+  // Кровососущий Плащ Best.Q с вариантом #2 (Жертвенный щит 1–25/5)
+  if (sys.category === "bioimplant" && /sanguine mantle|кровососущ[а-яё]* плащ/i.test(nm)) {
+    const fx = resolveImplantEffects(item, { qualityBoost });
+    if (fx.shieldGrant?.enabled) {
+      return {
+        ...fx.shieldGrant,
+        rearRatingMax: 0,
+        allowTechCoexist: false
+      };
+    }
+  }
+
+  if (!baseSh.enabled) return null;
+  return {
+    enabled: true,
+    shieldNature: baseSh.shieldNature || "technological",
+    shieldType: baseSh.shieldType || "dome",
+    ratingMin: Number(baseSh.ratingMin ?? 1) || 1,
+    ratingMax: Number(baseSh.ratingMax) || 0,
+    rearRatingMax: 0,
+    overloadThreshold: Number(baseSh.overloadThreshold) || 0,
+    isSpecialRating: Boolean(baseSh.isSpecialRating),
+    allowTechCoexist: false
+  };
 }
 
 /**
@@ -1205,6 +1796,7 @@ export function resolveImplantEffects(item, opts = {}) {
     apHead: 0, apBody: 0, apArms: 0, apLegs: 0,
     tbAbsorption: 0,
     tbAbsorptionBody: 0,
+    tbAbsorptionLimbsBody: 0,
     fearRating: 0,
     sizeMod: 0,
     sizeMin: 0,
@@ -1213,6 +1805,41 @@ export function resolveImplantEffects(item, opts = {}) {
     woundsBonus: 0,
     flyer: 0,
     reactionsMod: 0,
+    regeneration: 0,
+    regenTestMod: 0,
+    tbMult: 1,
+    protectiveTb: false,
+    halfTbAp: false,
+    superAP: { head: 0, body: 0, arms: 0, legs: 0 },
+    vsType: {},
+    vsSub: {},
+    immuneFl: false,
+    halfFlPostSoak: false,
+    immuneBleeding: false,
+    immuneBurnPanic: false,
+    autoClearStun: false,
+    blocksPsy: false,
+    isPariah: false,
+    psyResistBonus: 0,
+    grantsPsychicHood: false,
+    freeSustainCount: 0,
+    haywireReduce: 0,
+    armorAgReduce: 0,
+    armorMaxAgBonus: 0,
+    painLimitTb: false,
+    rearApBonus: 0,
+    rearTbBonus: 0,
+    critHeadMod: 0,
+    critBodyMod: 0,
+    critLimbsMod: 0,
+    critIxMod: 0,
+    critRMod: 0,
+    ignoreHeadCrit: false,
+    ignoreHeadCritMax: 0,
+    hollowBonesCritMod: 0,
+    hollowBonesCritReduce: 0,
+    ossifiedUnarmoredUnnatT: false,
+    shieldGrant: null,
     selectedVariants: []
   };
   if (!item) return out;
@@ -1291,12 +1918,10 @@ export function resolveImplantEffects(item, opts = {}) {
     }
   }
 
-  // 4) Правило масштабирования по Качеству (только если не переопределено вручную ГМом)
+  // 4) Правило масштабирования по Качеству (с сохранением ручных правок ГМа по полям схемы)
   const rule = _findQualityRule(item.name, sys.category);
   if (rule) {
     if (rule.synthmuscle) {
-      // Synthmuscle: unnaturalFloor.s = 2 (poor/common) или 4 (good/best) + ag −10 (только good),
-      // если ГМ не задал явный charBonuses/charBonusStat для s вручную.
       if (!out.charBonuses.s) {
         const floorS = (q === "good" || q === "best") ? 4 : 2;
         out.unnaturalFloor.s = Math.max(out.unnaturalFloor.s || 0, floorS);
@@ -1319,36 +1944,44 @@ export function resolveImplantEffects(item, opts = {}) {
       rule._managedKeys = managedKeys;
     }
 
-    const matchesCommon = managedKeys.every(k => _fieldEquals(k, out[k], rule.common?.[k]));
+    const schemaKeys = managedKeys.filter(k => _SCHEMA_EFFECT_KEYS.has(k));
+    const ruleOnlyKeys = managedKeys.filter(k => !_SCHEMA_EFFECT_KEYS.has(k));
+    const matchesCommon = schemaKeys.every(k => _fieldEquals(k, out[k], rule.common?.[k]));
     const isEmpty = _isResolvedEmpty(out);
+    const ov = rule[q] ?? rule.common ?? {};
+
+    const applyKey = (k) => {
+      if (_MAP_KEYS.has(k)) {
+        out[k] = _normMap(ov[k], { preserveCase: k === "vsSub" });
+      } else if (k === "naturalArmourLoc" || k === "superAP") {
+        const loc = ov[k] || {};
+        out[k] = {
+          head: Number(loc.head) || 0,
+          body: Number(loc.body) || 0,
+          arms: Number(loc.arms) || 0,
+          legs: Number(loc.legs) || 0
+        };
+      } else if (_BOOL_KEYS.has(k)) {
+        out[k] = Boolean(ov[k]);
+      } else {
+        out[k] = Number(ov[k]) || (k === "tbMult" ? 1 : 0);
+      }
+    };
 
     if (matchesCommon || isEmpty) {
-      const ov = rule[q] ?? rule.common ?? {};
-      for (const k of managedKeys) {
-        if (_MAP_KEYS.has(k)) {
-          out[k] = _normMap(ov[k]);
-        } else if (k === "naturalArmourLoc") {
-          const loc = ov.naturalArmourLoc || {};
-          out.naturalArmourLoc = {
-            head: Number(loc.head) || 0,
-            body: Number(loc.body) || 0,
-            arms: Number(loc.arms) || 0,
-            legs: Number(loc.legs) || 0
-          };
-        } else {
-          out[k] = Number(ov[k]) || 0;
-        }
-      }
+      for (const k of schemaKeys) applyKey(k);
     }
+    for (const k of ruleOnlyKeys) applyKey(k);
   }
 
   // Абейянт: если отключён от техножреца — не даёт Flyer и не повышает Размер.
-  if (_ABEYANT_NAME_RE.test(String(item.name || "")) && _readItemFlag(item, "techActive") === false) {
+  const nm = String(item.name || "");
+  if (_ABEYANT_NAME_RE.test(nm) && _readItemFlag(item, "techActive") === false) {
     out.flyer = 0;
     out.sizeMin = 0;
   }
 
-  // 5) Применение выбранных пользователем вариантов качества (system.qualityVariant, напр. Бинарная Кора → +1 Реакция)
+  // 5) Применение выбранных пользователем вариантов качества (system.qualityVariant)
   const rawVariant = String(sys.qualityVariant || "").trim();
   if (rawVariant) {
     const pickedKeys = new Set(rawVariant.split(",").map(x => x.trim()).filter(Boolean));
@@ -1356,7 +1989,52 @@ export function resolveImplantEffects(item, opts = {}) {
     for (const opt of optsList) {
       if (!pickedKeys.has(opt.key)) continue;
       out.selectedVariants.push(opt.label);
-      _applyQualityVariantTextToEffects(out, opt.label);
+      _applyQualityVariantTextToEffects(out, opt.label, { item, effQ });
+    }
+  } else if (q === "good" && sys.category === "bioimplant" && /shock-?absorbing muscles|мышц[а-яё]*-?амортизатор/i.test(nm)) {
+    // Совместимость: если на Good.Q Мышц-Амортизаторов вариант ещё не выбран — снимаем штраф инициативы по умолчанию.
+    if (out.initMod < 0) out.initMod = 0;
+  }
+
+  // 6) Активные переключатели (flag "techActive") для боевых/временных режимов имплантов
+  const mech = implantMech(nm, sys.category);
+  const toggleOn = mech?.toggle ? isImplantToggleActive(item, mech) : Boolean(_readItemFlag(item, "techActive"));
+  if (toggleOn) {
+    if (sys.category === "bioimplant") {
+      // Метаболический Двигатель: Выброс Биомассы (+4 SPD, +30 S на 1 час)
+      if (/metabolic engine|метаболическ[а-яё]* двигател/i.test(nm)) {
+        out.speedMod += 4;
+        out.charValueBonuses.s = (out.charValueBonuses.s || 0) + 30;
+      }
+      // Клеточная Броня Best #1: Активная оборона (+8 AP всем частям на 1 раунд)
+      if (/cellular carapace|клеточн[а-яё]* брон/i.test(nm) && q === "best"
+          && out.selectedVariants.some(v => /активная\s+оборона/i.test(v))) {
+        out.apAll += 8;
+      }
+      // Железа Страха: 1/день Fear (2) (Poor 1, Best #2 → Fear 3)
+      if (/terror gland|желез[а-яё]* страх/i.test(nm)) {
+        const hasBest3 = q === "best" && out.selectedVariants.some(v => /усиленная\s+паника/i.test(v));
+        const activeFear = hasBest3 ? 3 : (q === "poor" ? 1 : 2);
+        out.fearRating = Math.max(out.fearRating, activeFear);
+      }
+      // Паразит Зависимости: прилив (+10 S/T/A; Poor +5 S/T; Best #1 +15 S/T/A)
+      if (/addiction worm|паразит зависимост/i.test(nm)) {
+        const hasBest1 = q === "best" && out.selectedVariants.some(v => /усиленный\s+прилив/i.test(v));
+        const val = hasBest1 ? 15 : (q === "poor" ? 5 : 10);
+        out.charValueBonuses.s = (out.charValueBonuses.s || 0) + val;
+        out.charValueBonuses.t = (out.charValueBonuses.t || 0) + val;
+        if (q !== "poor") out.charValueBonuses.ag = (out.charValueBonuses.ag || 0) + val;
+      }
+      // Теневой Симбиот Best #3: Живой покров (+2 AP в тусклом / +4 в тьме)
+      if (/shadow symbiote|тенев[а-яё]* симбиот/i.test(nm) && q === "best"
+          && out.selectedVariants.some(v => /живой\s+покров/i.test(v))) {
+        out.apAll += 2;
+      }
+    } else {
+      // Клеть Старца Таксиарха: активное Гаол-поле (1⚡) удваивает снижение Haywire (−4 / Best −6)
+      if (/cage of elder taxiarch|клеть старца такси/i.test(nm) && q !== "poor" && out.haywireReduce > 0) {
+        out.haywireReduce *= 2;
+      }
     }
   }
 
@@ -1389,8 +2067,12 @@ export function formatImplantAutoChips(item, opts = {}) {
   for (const [k, v] of Object.entries(fx.charValueBonuses)) {
     if (v) chips.push(`${sgn(v)} к ${abbr(k)}`);
   }
+  if (fx.tbMult > 1)       chips.push(`×${fx.tbMult} T.b поглощения физ. урона`);
   if (fx.tbAbsorption)     chips.push(`${sgn(fx.tbAbsorption)} T.b поглощения`);
   if (fx.tbAbsorptionBody) chips.push(`${sgn(fx.tbAbsorptionBody)} T.b поглощения (торс)`);
+  if (fx.tbAbsorptionLimbsBody) chips.push(`${sgn(fx.tbAbsorptionLimbsBody)} T.b поглощения (торс/конечности)`);
+  if (fx.protectiveTb)     chips.push("Protective (T.b) все зоны");
+  if (fx.halfTbAp)         chips.push("+½ T.b (▼) AP все зоны");
   if (fx.machine > 0)      chips.push(`Machine (+${fx.machine})`);
   if (fx.naturalArmour > 0) chips.push(`Natural Armour (${fx.naturalArmour})`);
   const natParts = [];
@@ -1405,6 +2087,32 @@ export function formatImplantAutoChips(item, opts = {}) {
   if (fx.apBody)           chips.push(`${sgn(fx.apBody)} AP тело`);
   if (fx.apArms)           chips.push(`${sgn(fx.apArms)} AP руки`);
   if (fx.apLegs)           chips.push(`${sgn(fx.apLegs)} AP ноги`);
+  if (fx.superAP && (fx.superAP.head || fx.superAP.body || fx.superAP.arms || fx.superAP.legs)) {
+    chips.push(`Сверхброня ${fx.superAP.head}/${fx.superAP.body}/${fx.superAP.arms}/${fx.superAP.legs}`);
+  }
+  for (const [tk, tv] of Object.entries(fx.vsType || {})) {
+    if (tv) chips.push(`${sgn(tv)} AP vs ${tk === "energy" ? "E" : tk}`);
+  }
+  for (const [sk, sv] of Object.entries(fx.vsSub || {})) {
+    if (sv) chips.push(`${sgn(sv)} AP vs (${sk})`);
+  }
+  if (fx.rearApBonus > 0)  chips.push(`+${fx.rearApBonus} погл. с задней арки`);
+  if (fx.rearTbBonus > 0)  chips.push(`+${fx.rearTbBonus} T.b с задней арки`);
+  if (fx.regeneration > 0) chips.push(`Regeneration (${fx.regeneration})${fx.regenTestMod ? ` (+${fx.regenTestMod} T)` : ""}`);
+  if (fx.immuneFl)         chips.push("Иммунитет к E(Fl)");
+  if (fx.halfFlPostSoak)   chips.push("E(Fl) после погл. ÷2 ▲");
+  if (fx.immuneBleeding)   chips.push("Иммунитет к кровотечению");
+  if (fx.immuneBurnPanic)  chips.push("Авто-успех vs паника Горения");
+  if (fx.autoClearStun)    chips.push("Авто-снятие Оглушения (конец хода)");
+  if (fx.isPariah)         chips.push("Пария (Нуль-поле)");
+  if (fx.psyResistBonus)   chips.push(`+${fx.psyResistBonus} W против пси/варпа`);
+  if (fx.grantsPsychicHood) chips.push("Пси-Капюшон (+30 W)");
+  if (fx.blocksPsy && !fx.isPariah) chips.push("Блокирует свои психосилы");
+  if (fx.freeSustainCount) chips.push(`−${fx.freeSustainCount} штраф тPR поддержания`);
+  if (fx.haywireReduce)    chips.push(`−${fx.haywireReduce} Haywire`);
+  if (fx.armorAgReduce || fx.armorMaxAgBonus) chips.push(`Силовая броня: −${fx.armorAgReduce} штр. A / +${fx.armorMaxAgBonus} Max.A`);
+  if (fx.painLimitTb)      chips.push("+T.b к лимиту Очков Боли");
+  if (fx.ossifiedUnarmoredUnnatT) chips.push("Unnatural T (+2 / +4 без брони >3 AP)");
   if (fx.woundsBonus)      chips.push(`${sgn(fx.woundsBonus)} Ран`);
   if (fx.initMod)          chips.push(`Инициатива ${sgn(fx.initMod)}`);
   if (fx.speedMod)         chips.push(`SPD ${sgn(fx.speedMod)}`);
@@ -1413,6 +2121,7 @@ export function formatImplantAutoChips(item, opts = {}) {
   if (fx.sizeMin > 0)      chips.push(`Мин. Размер ${fx.sizeMin}`);
   if (fx.fearRating > 0)   chips.push(`Fear (${fx.fearRating})`);
   if (fx.reactionsMod)     chips.push(`Реакции ${sgn(fx.reactionsMod)}`);
+  if (fx.shieldGrant?.enabled) chips.push(`Щит ${fx.shieldGrant.ratingMin}–${fx.shieldGrant.ratingMax}/${fx.shieldGrant.overloadThreshold}`);
   for (const sv of (fx.selectedVariants || [])) {
     const label = `Выбор: ${sv}`;
     if (!chips.includes(label)) chips.push(label);

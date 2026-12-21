@@ -313,6 +313,7 @@ export const VOID_VEHICLE_ITEM_DEFAULTS = {
     "modValue": 0,
     "shipProps": [],
     "hull": {
+      "shipType": "",
       "spaceMax": 0,
       "powerGen": 0,
       "turnArc": "90°",

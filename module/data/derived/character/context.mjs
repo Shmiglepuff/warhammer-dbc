@@ -151,6 +151,14 @@ export function buildCharacterContext(actor, system = actor.system) {
       psySustainedCost += (it.system.sustainCost ?? 1);
     }
   }
+  // Эфирные Жилы (Псибернетика): поддержание 1 психосилы без штрафа к тPR.
+  const hasAetherVeins = buckets.installedImplants.some(it =>
+    String(it.system?.category || "").toLowerCase() !== "bioimplant"
+    && /aether veins|эфирн[а-яё]* жил/i.test(String(it.name || ""))
+  );
+  if (hasAetherVeins && psySustainedCost > 0) {
+    psySustainedCost = Math.max(0, psySustainedCost - 1);
+  }
   const psyCurPR = ancientMastery
     ? (psyBasePR - psySustainedCost)
     : Math.max(0, psyBasePR - psySustainedCost);
