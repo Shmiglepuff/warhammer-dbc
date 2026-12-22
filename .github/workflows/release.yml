@@ -85,10 +85,10 @@ jobs:
             const notes = [
               `# Warhammer DBC \`${tag}\``,
               "",
-              "Релизная сборка системы **Warhammer DBC** для **Foundry VTT v13–v14** (оптимизирована под Radmin VPN: esbuild ESM code-splitting, 2 базовых + 14 ленивых CSS-бандлов и сжатые WebP-ассеты).",
+              "Система для **Foundry VTT v13–v14**. Для установки используйте манифест или архив **warhammer-dbc.zip** из раздела Assets.",
               "",
-              "### Установка в Foundry VTT (1 клик)",
-              "В меню **Игровые системы → Установить систему → URL манифеста** вставьте:",
+              "### Установка в Foundry VTT",
+              "Откройте **Игровые системы → Установить систему** и вставьте эту ссылку в поле **URL манифеста**.",
               "```text",
               `https://github.com/${repo}/releases/latest/download/system.json`,
               "```",
