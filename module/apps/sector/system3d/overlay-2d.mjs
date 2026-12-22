@@ -606,9 +606,12 @@ export function renderSystemOverlay2D(S3D, {
     const p = cam.projectWorld(it.pos[0], it.pos[1], it.pos[2], _pA);
     if (!p.visible) continue;
     const px = p.x, py = p.y;
+    // Custom GLBs are rendered ~1.5 times the orbital radius, plus focus scale.
+    const hull = S3D.gl && !it.isMasked && it.spec?.customGlbUrl;
+    const frameScale = hull ? (D.body === it.id || S3D.hoverId === it.id ? 1.67 : 1.54) : 1;
     const sr = it.isWarpRift && it.hasRiftPath
       ? Math.max(14, Math.min(34, (it.riftWidth || 56) * p.scale * 0.36))
-      : Math.max(it.isMoon ? 7 : 12, it.r * p.scale);
+      : Math.max(it.isMoon ? 7 : 12, it.r * p.scale * frameScale);
     byBodyScreen.set(it.id, { x: px, y: py, sr, worldPos: it.pos, worldR: it.r });
     const selB = D.body === it.id;
     const hovB = S3D.hoverId === it.id;

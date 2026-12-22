@@ -260,7 +260,9 @@ export function autoConnectDioramaLinks(data, { density = "balanced", defaultTyp
   if (!Array.isArray(data.links)) data.links = [];
 
   const connectables = data.nodes.filter(n => n.archetype !== "ilmaea_sun");
-  const pool = connectables.length >= 2 ? connectables : data.nodes;
+  const pool = data.id === "commorragh"
+    ? connectables.filter(n => !["khaines_gate", "dysjunction_chasm"].includes(n.archetype))
+    : connectables.length >= 2 ? connectables : data.nodes;
   const byId = new Map(pool.map(n => [n.id, n]));
 
   const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -293,6 +295,7 @@ export function autoConnectDioramaLinks(data, { density = "balanced", defaultTyp
   for (let i = 0; i < pool.length; i++) {
     for (let j = i + 1; j < pool.length; j++) {
       const a = pool[i], b = pool[j];
+      if (data.id === "commorragh" && a.realm !== b.realm) continue;
       const pk = pairKey(a.id, b.id);
       if (existing.has(pk)) continue;
       const dist = Math.hypot(a.x - b.x, (a.y - b.y) * 1.15, a.z - b.z);
@@ -485,6 +488,7 @@ export function generateDioramaLayout({
  */
 export function stampDioramaCluster(data, {
   stampKey = "aeldari_port",
+  realm = "",
   x = 0,
   y = null,
   z = 0,
@@ -508,6 +512,7 @@ export function stampDioramaCluster(data, {
   let nearest = null, bestD = 58;
   if (autoLink && data.nodes.length) {
     for (const n of data.nodes) {
+      if (realm && (n.realm !== realm || ["ilmaea_sun", "khaines_gate", "dysjunction_chasm"].includes(n.archetype))) continue;
       const d = Math.hypot(n.x - x, (n.y - baseY) * 0.9, n.z - z);
       if (d < bestD) { bestD = d; nearest = n; }
     }
@@ -523,7 +528,7 @@ export function stampDioramaCluster(data, {
     const node = {
       id: makeDioramaId("dn"),
       archetype: p.archetype,
-      glbFile: p.glbFile,
+      ...(realm ? {realm} : {glbFile: p.glbFile}),
       glbScale: p.glbScale || 9.0,
       glbYOff: p.glbYOff ?? -0.5,
       name: uniqueName(p.name, usedNames),

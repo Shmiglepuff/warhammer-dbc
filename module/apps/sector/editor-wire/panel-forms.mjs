@@ -227,7 +227,7 @@ export function wirePanelFormEvents(el) {
           await b.update({ "system.bodySize": String(ev.target.value || "") });
           holoWake();
         } else if (bodyF === "sectorModel") {
-          await b.update({ "flags.warhammer-dbc.sectorModel": ev.target.value });
+          await b.update({ "flags.warhammer-dbc.sectorModel": ev.target.value, "flags.warhammer-dbc.sectorModelManual": true });
         } else if (ev.target.type === "checkbox") {
           await b.update({ [`system.${bodyF}`]: !!ev.target.checked });
         } else {

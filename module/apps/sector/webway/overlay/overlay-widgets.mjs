@@ -190,6 +190,20 @@ export function rectsOverlap(a, b) {
   return !(a.x2 < b.x1 || b.x2 < a.x1 || a.y2 < b.y1 || b.y2 < a.y1);
 }
 
+/** Центр и радиус общего экранного контура для подписи и попадания
+ * мышью. Высокую арку рассматриваем целиком, включая верхний шпиль. */
+export function projectMonument(cam, W, node, out) {
+  const scale = nodeWorldScale(node);
+  const gate = node.kind === "webwayGate";
+  const wy = nodeWorldY(node, W);
+  const pr = cam.projectAtlas(node.x, node.y, wy + scale * (gate ? 1.50 : 0.48), out);
+  if (pr.visible) {
+    const radius = scale * pr.scale * (gate ? 2.10 : 1.17);
+    pr.radius = Math.max(9, Math.min(gate ? 210 : 98, radius));
+  }
+  return pr;
+}
+
 /** Точный 3D хит-тест в экранных пикселях: Плашка подписи узла → 3D Узел → 3D-арка Коридора → Зона. */
 export function hitTestWebway3D(sx, sy, cam, W, view, labelBoxes = null, layers = null) {
   if (!cam || !W || !view) return null;
@@ -215,11 +229,9 @@ export function hitTestWebway3D(sx, sy, cam, W, view, labelBoxes = null, layers 
   let bestNodeDepth = Infinity;
   for (let i = 0; i < view.nodes.length; i++) {
     const n = view.nodes[i];
-    const wy = nodeWorldY(n, W);
-    const sc = nodeWorldScale(n);
-    cam.projectAtlas(n.x, n.y, wy + sc * 0.45, _hitScrA);
+    projectMonument(cam, W, n, _hitScrA);
     if (!_hitScrA.visible) continue;
-    const screenR = Math.max(18, Math.min(52, sc * _hitScrA.scale * 1.24));
+    const screenR = Math.max(14, _hitScrA.radius);
     if (Math.hypot(sx - _hitScrA.x, sy - _hitScrA.y) <= screenR && _hitScrA.depth < bestNodeDepth) {
       bestNode = n;
       bestNodeDepth = _hitScrA.depth;

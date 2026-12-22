@@ -1,3 +1,4 @@
+import { planetSource } from "./webgl/planet-presets.mjs";
 // ════════════════════════════════════════════════════════════════════════
 //  КАРТОГРАФ СЕКТОРА — инспектор правой панели (досье и режим правки).
 // ════════════════════════════════════════════════════════════════════════
@@ -137,15 +138,7 @@ export function renderInspector(ctx) {
         }
       }
       const heroInnerHtml = (hasSphereHero || heroGlbUrl)
-        ? renderPlanetHero3D({
-          id: b.id, name: b.name, bodyType: bt, starClass: b.system.starClass,
-          starColorPreset: b.system.starColorPreset, starCustomColor: b.system.starCustomColor, starSize: b.system.starSize,
-          worldClass: b.system.worldClass, worldEnv: b.system.worldEnv, climate: b.system.climate,
-          bodySize: b.system.bodySize, riftTier: b.system.riftTier,
-          shattered: Boolean(b.system.shattered || b.system.worldClass === "shattered"),
-          atmosphereType: b.system.atmosphereType, habitability: b.system.habitability,
-          description: b.system.description, orbitalFeatures: b.system.orbitalFeatures
-        }, { asStar: bt === "star", previewSize: bt === "star", glbUrl: heroGlbUrl, glbLodUrl: heroGlbLodUrl, previewUrl: heroPreviewUrl })
+        ? renderPlanetHero3D(planetSource(b), { asStar: bt === "star", previewSize: bt === "star", glbUrl: heroGlbUrl, glbLodUrl: heroGlbLodUrl, previewUrl: heroPreviewUrl })
         : "";
       const heroHtml = heroInnerHtml ? `<div class="dx-body-hero">${heroInnerHtml}</div>` : "";
       return sysEdHtml + heroHtml + bodyDossierHTML(b, {
@@ -370,7 +363,7 @@ function inspSystem(s, ctx) {
   const heroBody = worlds[0];
   const heroIsStar = !heroBody && (SINGULARITY_STARS.has(s.starClass) || EXOTIC_STARS.has(s.starClass));
   const heroSrc = heroBody
-    ? { id: heroBody.id, name: heroBody.name, bodyType: heroBody.system.bodyType, worldClass: heroBody.system.worldClass, worldEnv: heroBody.system.worldEnv, climate: heroBody.system.climate, shattered: Boolean(heroBody.system.shattered || heroBody.system.worldClass === "shattered"), atmosphereType: heroBody.system.atmosphereType, habitability: heroBody.system.habitability, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, description: heroBody.system.description, orbitalFeatures: heroBody.system.orbitalFeatures }
+    ? planetSource(heroBody)
     : { id: s.id, name: s.name, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, bodyType: heroIsStar ? "star" : "" };
   const sysModelId = resolveSectorModelId(s, A) || (heroBody ? resolveBodySectorModelId(heroBody) : null);
   const heroHtml = renderPlanetHero3D(heroSrc, {

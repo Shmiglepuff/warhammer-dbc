@@ -27,7 +27,7 @@ import {
   buildCorridorBuffers, buildVolZoneBuffers, buildAuraAndPhenomBuffers, buildPlumbLineBuffer
 } from "./webgl/webgl-geometry.mjs";
 import {
-  computeCamAtmo, renderSculptedProps, renderChamberMembranes,
+  computeCamAtmo, renderSculptedProps, renderChamberMembranes, drawWebwayAsset, detailedModel,
   disposeBloomFbos, ensureBloomFbos, runBloomComposite
 } from "./webgl/webgl-passes.mjs";
 
@@ -55,6 +55,8 @@ export class WebwayHololithWebGL {
     this._camAtmo = new Float32Array([0.95, 0.86, 0.62, 0.0]);
     this._projScratch = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
     this._fallbackNodes = [];
+    this._detailedNodes = new Set();
+    this._nextDetailedNodes = new Set();
     this._drawOpts = {
       camEye: null,
       lightDir: this._wwLightDir,
@@ -124,6 +126,7 @@ export class WebwayHololithWebGL {
     this._dustSizeSig = "";
 
     this._bloomOk = false;
+    this._msaa = null;
     this._bloomW = 0;
     this._bloomH = 0;
     this._sceneFbo = null;
@@ -177,6 +180,7 @@ export class WebwayHololithWebGL {
     this._dustCount = 0;
     this._dustSizeSig = "";
     this._bloomOk = false;
+    this._msaa = null;
     this._bloomW = 0;
     this._bloomH = 0;
     this._sceneFbo = this._sceneTex = this._sceneDepth = null;
@@ -215,7 +219,7 @@ export class WebwayHololithWebGL {
       const uOf = (prog, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
       this.progs = {
         bg: { prog: pBg, u: uOf(pBg, ["uCamEye", "uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY", "uHalfSize", "uTime", "uCamAtmo", "uSkyTex", "uHasSkyTex", "uShowStrata"]) },
-        cor: { prog: pCor, u: uOf(pCor, ["uViewProj", "uCamEye", "uTime", "uDistScale"]) },
+        cor: { prog: pCor, u: uOf(pCor, ["uViewProj", "uCamEye", "uTime", "uDistScale", "uFocusCircle"]) },
         chm: { prog: pChm, u: uOf(pChm, ["uViewProj", "uTranslate", "uScale", "uCamEye", "uColor", "uTime", "uStyle"]) },
         vz: { prog: pVz, u: uOf(pVz, ["uViewProj", "uCamEye", "uTime"]) },
         mon: { prog: pMon, u: uOf(pMon, ["uViewProj", "uTranslate", "uScale", "uRotY", "uCamEye", "uAlpha", "uHighlight", "uBreached"]) },
@@ -409,14 +413,14 @@ export class WebwayHololithWebGL {
     const pathSet = state.pathEdgeSet || new Set(state.pathResult?.edgeIds || []);
     const intelSet = state.intelHighlight?.edgeIds || null;
     const sig = fastKey || (
-      `${cw}x${ch}|${layerTag}|${selId}|${hovId}|${[...pathSet].join(",")}|${intelSet ? [...intelSet].join(",") : ""}|`
+      `${cw}x${ch}|${layerTag}|${selId}|${hovId}|${state.pathResult?.nodeIds?.[0] || ""}|${[...pathSet].join(",")}|${intelSet ? [...intelSet].join(",") : ""}|`
       + view.edges.map(e => `${e.id}:${e.a}:${e.b}:${e.widthClass}:${e.stability}:${e.isNexusLink ? 1 : 0}:${e.bend || 0}`).join(";")
       + "|" + view.nodes.map(n => `${n.id}:${n.x}:${n.y}:${n.z ?? ""}:${n.kind}:${n.owner || ""}`).join(";")
     );
     if (sig === this._corridorSig) return;
     this._corridorSig = sig;
 
-    const built = buildCorridorBuffers(W, view, { selId, hovId, showArt, showSec, showBrk, pathSet, intelSet });
+    const built = buildCorridorBuffers(W, view, { selId, hovId, showArt, showSec, showBrk, pathSet, intelSet, pathNodes: state.pathResult?.nodeIds });
     this._corridorRibs = built.ribs;
     this._corridorSeals = built.seals;
 
@@ -533,7 +537,7 @@ export class WebwayHololithWebGL {
     this.dpr = dpr;
 
     const useBloom = ensureBloomFbos(this, gl, pw, ph);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, useBloom ? this._sceneFbo : null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, useBloom ? this._msaa?.fbo || this._sceneFbo : null);
     gl.viewport(0, 0, pw, ph);
     gl.clearColor(0.03, 0.05, 0.07, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -624,9 +628,11 @@ export class WebwayHololithWebGL {
     drawOpts.time = timeSec;
     drawOpts.fogCol = null;
 
+    let focusX = 0, focusY = 0, focusRadius = 0, focusWeight = 0;
     const fallbackNodes = this._fallbackNodes;
     fallbackNodes.length = 0;
     if (this.glb && !this.glb.disposed) {
+      this._nextDetailedNodes.clear();
       this.glb.beginBatch(cam.viewProj, cam.eye, timeSec);
       renderSculptedProps(this, cam, W, cw, ch, view, timeSec, drawOpts);
       for (let i = 0; i < view.nodes.length; i++) {
@@ -646,9 +652,25 @@ export class WebwayHololithWebGL {
         const baseScale = nScale * (WEBWAY_GLB_SCALE_MULT[glbKind] || 1.52) * distBoost;
         const scale = baseScale * (n.id === selNodeId ? 1.16 : (n.id === hovNodeId ? 1.08 : 1.0));
         const rotSpeed = (n.kind === "nexus" || n.kind === "terminal" || n.kind === "pocket") ? 0.28 : 0.06;
-        const rotY = (i * 0.85) + timeSec * rotSpeed;
+        // У врат узкий профиль. Плавно качаем арку вокруг оси, чтобы
+        // при начальном ракурсе был виден проём. Орбита камеры остаётся свободной.
+        const rotY = glbKind === "webwayGate"
+          ? -0.15 + Math.sin(timeSec * 0.14 + i * 0.87) * 0.30
+          : (i * 0.85) + timeSec * rotSpeed;
+        if (n.id === selNodeId && proj.scale * scale > 44) {
+          const centerY = wy + (glbKind === "webwayGate" ? scale * 0.88 : nScale * 0.62);
+          cam.projectWorld(wx, centerY, wz, proj);
+          if (proj.visible) {
+            focusX = proj.x * dpr;
+            focusY = (cssH - proj.y) * dpr;
+            focusRadius = Math.min(0.42 * cssH, proj.scale * scale * 1.17) * dpr;
+            focusWeight = Math.min(1, (proj.scale * scale - 44) / 64);
+          }
+        }
 
-        const wantHero = cam.dist <= 1350 || n.id === selNodeId || n.id === hovNodeId;
+        const wantHero = n.id === selNodeId || n.id === hovNodeId
+          || detailedModel(proj.scale * scale, this._detailedNodes.has(n.id));
+        if (wantHero) this._nextDetailedNodes.add(n.id);
         const lodUrl = webwayGlbUrl(glbKind, { lod: true });
         const heroUrl = webwayGlbUrl(glbKind, { lod: false });
         const fAura = nodeFactionAuraId(n);
@@ -656,27 +678,18 @@ export class WebwayHololithWebGL {
         drawOpts.atmoCol = (fAura > 0 && FACTION_ATMO_RGB[fAura])
           ? FACTION_ATMO_RGB[fAura]
           : (n.stability === "breached" ? this._wwBreachAtmo : this._wwAtmoCol);
-        drawOpts.highlight = (n.id === selNodeId || pathNodes?.has(n.id) || intelNodes?.has(n.id)) ? 0.52 : (n.id === hovNodeId ? 0.28 : 0.0);
+        drawOpts.highlight = n.id === selNodeId ? 0.19 : n.id === hovNodeId ? 0.14
+          : (pathNodes?.has(n.id) || intelNodes?.has(n.id)) ? 0.08 : 0.0;
 
         composeModelMat4(wx, wy, wz, rotY, scale, this._modelMat);
-        let drawn = false;
-        if (wantHero && heroUrl && this.glb.isReady(heroUrl)) {
-          drawn = this.glb.draw(heroUrl, cam.viewProj, this._modelMat, drawOpts);
-        } else if (lodUrl && this.glb.isReady(lodUrl)) {
-          drawn = this.glb.draw(lodUrl, cam.viewProj, this._modelMat, drawOpts);
-          if (wantHero && heroUrl && !this.glb.isFailed(heroUrl)) {
-            this.glb.ensureLoaded(heroUrl, { priority: n.id === selNodeId });
-          }
-        } else {
-          if (lodUrl && !this.glb.isFailed(lodUrl)) {
-            this.glb.ensureLoaded(lodUrl, { priority: true });
-          } else if (heroUrl && !this.glb.isFailed(heroUrl)) {
-            this.glb.ensureLoaded(heroUrl, { priority: n.id === selNodeId });
-          }
-        }
+        const drawn = drawWebwayAsset(this.glb, cam, this._modelMat, drawOpts,
+          lodUrl, heroUrl, wantHero, n.id === selNodeId);
         if (!drawn) fallbackNodes.push(n, i, wx, wy, wz);
       }
       this.glb.endBatch();
+      const lastDetailed = this._detailedNodes;
+      this._detailedNodes = this._nextDetailedNodes;
+      this._nextDetailedNodes = lastDetailed;
     } else {
       for (let i = 0; i < view.nodes.length; i++) {
         const n = view.nodes[i];
@@ -743,6 +756,7 @@ export class WebwayHololithWebGL {
       gl.uniform3fv(cor.u.uCamEye, cam.eye);
       gl.uniform1f(cor.u.uTime, timeSec);
       gl.uniform1f(cor.u.uDistScale, corDistScale);
+      gl.uniform4f(cor.u.uFocusCircle, focusX, focusY, focusRadius, focusWeight);
       gl.bindVertexArray(this._corridorVao);
       gl.drawElements(gl.TRIANGLES, this._corridorIdxCount, gl.UNSIGNED_INT, 0);
       gl.disable(gl.CULL_FACE);
@@ -760,6 +774,7 @@ export class WebwayHololithWebGL {
       gl.uniform3fv(cor.u.uCamEye, cam.eye);
       gl.uniform1f(cor.u.uTime, timeSec);
       gl.uniform1f(cor.u.uDistScale, corDistScale);
+      gl.uniform4f(cor.u.uFocusCircle, focusX, focusY, focusRadius, focusWeight);
       gl.bindVertexArray(this._ghostCorridorVao);
       gl.drawElements(gl.TRIANGLES, this._ghostCorridorIdxCount, gl.UNSIGNED_INT, 0);
       gl.disable(gl.CULL_FACE);

@@ -559,7 +559,7 @@ test("Silence Reach Meshy hero GLBs, full-PBR renderer, and 4K sector map assets
   assert.equal(SECTOR_MODEL_IDS["gate-mandeville"], undefined, "Non-canonical gate-mandeville must not exist");
 
   const activeIds = Object.keys(SECTOR_MODEL_IDS).filter(id => id !== "bastion-defense");
-  assert.equal(activeIds.length, 22, `Expected 22 active Meshy PBR GLBs, got ${activeIds.length}`);
+  assert.equal(activeIds.length, 23, `Expected 23 active PBR GLBs, got ${activeIds.length}`);
   assert.ok(fs.existsSync(path.join(ROOT, "assets/sector/models/silence-reach/bastion-defense.glb")));
   const srModelsDir = path.join(ROOT, "assets/sector/models/silence-reach");
 
@@ -668,6 +668,7 @@ test("Silence Reach canonical per-body Meshy placements, spoiler masking, orbita
     }
 
     const expectedCanonical = {
+      "Кольцо Десятины": "dock-tithe",
       "Станция «Сумеречный Крюк»": "outpost-asteroid",
       "Башня Влавствующих": "citadel-navigator",
       "Кладбище «Меча и Когтя»": "cruiser-wreck",
@@ -863,7 +864,7 @@ test("Sector Cartographer boot & drawer ESM entry points import cleanly and GlbM
 });
 
 test("LOD GLBs, Silence Reach diversity (19 systems), orbital motion math, and star zone baking", () => {
-  // 1. All 23 LOD GLBs exist, resolve via sectorModelUrl({ lod: true }), parse cleanly, and fit <= 6000 tris
+  // 1. All 24 LOD GLBs exist, resolve via sectorModelUrl({ lod: true }), parse cleanly, and fit <= 6000 tris
   for (const [id, spec] of Object.entries(SECTOR_MODEL_IDS)) {
     assert.ok(sectorModelUrl(id).endsWith(`/${spec.file}`));
     assert.ok(sectorModelUrl(id, { lod: true }).endsWith(`/lod/${spec.file}`));

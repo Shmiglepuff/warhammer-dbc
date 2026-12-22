@@ -1,6 +1,7 @@
 // module/apps/sector/webgl/planet-presets.mjs
 // Палитры пресетов 3D-сфер (планеты, гиганты, звёзды, сингулярности) и детерминированный подбор пресета.
 
+import { resolvePlanetArt } from "../planet-art.mjs";
 import { hashStr } from "../geometry.mjs";
 import { resolveStarAppearance } from "../../../constants/star-appearance.mjs";
 
@@ -98,9 +99,77 @@ export const PLANET_VARIANT_BANKS = Object.freeze({
   ]
 });
 
+// The same physical surface must survive a change of view, orbital order or era.
+// Class describes what has been built. Environment describes what it was built on.
+export const PLANET_CLASS = Object.freeze({
+  hive: 1, forge: 2, agri: 3, civilised: 4, industrial: 5, mining: 6, quarry: 7,
+  shattered: 8, fortress: 9, knight: 10, shrine: 11, cardinal: 12, cemetery: 13,
+  pleasure: 14, feudal: 15, feral: 16, frontier: 17, research: 18, penal: 19,
+  warZone: 20, quarantine: 21
+});
+
+export function planetSource(body) {
+  const d = body?.system ?? {};
+  return {
+    id: body?.id || body?._id, name: body?.name, bodyType: d.bodyType, bodySize: d.bodySize,
+    starClass: d.starClass, starColorPreset: d.starColorPreset, starCustomColor: d.starCustomColor, starSize: d.starSize,
+    worldClass: d.worldClass, worldEnv: d.worldEnv, climate: d.climate, habitability: d.habitability,
+    zone: d.zone, atmosphereType: d.atmosphereType, atmospherePresence: d.atmospherePresence,
+    shattered: d.shattered, exotic: d.exotic, modelVariant: d.modelVariant, riftTier: d.riftTier,
+    description: d.description, orbitalFeatures: d.orbitalFeatures,
+    planetArt: body?.flags?.["warhammer-dbc"]?.planetArt ?? null
+  };
+}
+
+const CLASS_KEY = Object.freeze({
+  capital: "hive", hive: "hive", forge: "forge", industrial: "forge",
+  fortress: "fortress", warzone: "fortress", shrine: "shrine", cardinal: "shrine",
+  mining: "barren", quarry: "barren", cemetery: "barren", penal: "barren",
+  dead: "barren", tomb: "barren", shipyard: "barren", beacon: "barren",
+  pleasure: "ocean", ocean: "ocean", ice: "ice", desert: "desert",
+  death: "lava", lava: "lava", daemon: "lava", shattered: "lava",
+  agri: "terra", knight: "terra", civilised: "terra", feudal: "terra",
+  frontier: "terra", feral: "terra", quarantine: "terra", research: "ice"
+});
+
+function surfaceKey(src, role, env, type, climate, name, seed) {
+  if (type === "gasgiant" || role === "gas") {
+    if (src.exotic || /варп|фиолет|пурпур/i.test(name)) return "gasWarp";
+    if (["cold", "ice"].includes(climate) || (!climate && /холод|лед|борей/i.test(name))) return "gasCold";
+    return "gas";
+  }
+  if (env === "ice" || env === "desert" || env === "ocean") return env;
+  if (env === "jungle") return "terra";
+  if (env === "dead") return climate === "burning" ? "lava" : "barren";
+  if (env === "death") return climate === "ice" ? "ice" : "lava";
+  const city = ["capital", "hive", "forge", "industrial", "fortress", "shrine", "cardinal", "warzone"].includes(role);
+  if (env === "temperate") return city ? CLASS_KEY[role] : "terra";
+  if (["cold", "ice"].includes(climate)) return "ice";
+  if (climate === "burning") return "lava";
+  if (climate === "hot") return "desert";
+  if (Object.hasOwn(CLASS_KEY, role)) return CLASS_KEY[role];
+  if (type === "moon" || type === "planetoid" || src.bodySize === "planetoid" || src.atmospherePresence === "none") return "barren";
+  if (climate === "temperate" || ["liquidWater", "limitedEcosystem", "verdant"].includes(src.habitability)) return "terra";
+
+  // Legacy campaign markers only. A name must never replace a GM's chosen environment.
+  if (/марс|кузн|риза|стиги|метал|грай|люций|феррум/i.test(name)) return "forge";
+  if (/терра|армагеддон|некромунда|рэнос/i.test(name)) return "hive";
+  if (/кадия|титан|вигилус|криг|мракодол|мордия/i.test(name)) return "fortress";
+  if (/офелия|макрагг|венец|собор|жатва|калт|катачан/i.test(name)) return "terra";
+  if (/океан|затон|каллиста|вердант|горизонт/i.test(name)) return "ocean";
+  if (/фенрис|валхал|востро|инвит|лед|хлад|нокс|аквилон|осколок|рубеж|саван/i.test(name)) return "ice";
+  if (/ноктюрн|баал|горнило|лавов|тартар|вулкан|шлак/i.test(name)) return "lava";
+  if (/талларн|пустын|песок|ржавчин|кровопад|котёл|пепел/i.test(name)) return "desert";
+  if (/луна|планетоид|гидрафур|бакка|верф|маяк|сепулькр|гробниц|кандал/i.test(name)) return "barren";
+  const pool = src.zone === "innerCauldron" ? ["lava", "desert", "barren"]
+    : src.zone === "outerReaches" ? ["ice", "barren", "ocean"]
+    : ["terra", "desert", "ice", "ocean", "barren", "lava", "fortress"];
+  return pool[seed % pool.length];
+}
+
 /** Подбирает 3D-пресет сферы по данным системы, мира или небесного тела. */
 export function resolvePlanet3DSpec(src = {}, opts = {}) {
-  const role = String(src.role || src.worldClass || src.planetKind || "").toLowerCase();
+  const role = String(src.worldClass || src.role || src.planetKind || "").toLowerCase();
   const starClass = String(src.starClass || "").toLowerCase();
   const nameTxt = String(src.name || "").toLowerCase();
   const bodyType = String(src.bodyType || "").toLowerCase();
@@ -132,7 +201,8 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
   }
 
   let key = "";
-  if (bodyType === "star" || opts.asStar || ["blackhole", "whitehole", "redhole"].includes(starClass)) {
+  const isStarSpec = bodyType === "star" || opts.asStar || (!bodyType && !role && ["blackhole", "whitehole", "redhole"].includes(starClass));
+  if (isStarSpec) {
     if (starClass === "blackhole") key = "blackHole";
     else if (starClass === "whitehole") key = "whiteHole";
     else if (starClass === "redhole") key = "redHole";
@@ -147,58 +217,40 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     else if (["orangedwarf", "orangegiant", "subgiant"].includes(starClass)) key = "starOrange";
     else if (["reddwarf", "redgiant", "redsupergiant", "flarestar", "protostar", "browndwarf"].includes(starClass)) key = "starRed";
     else key = "starGold";
-  } else if (bodyType === "gasgiant" || role === "gas") {
-    key = climate === "ice" || /холод|лед|борей/i.test(nameTxt) ? "gasCold"
-      : /варп|фиолет|пурпур/i.test(nameTxt) ? "gasWarp" : "gas";
-  } else if (role === "forge" || /марс|кузн|риза|стиги|метал|грай|люций|феррум/i.test(nameTxt)) {
-    key = "forge";
-  } else if (role === "hive" || role === "capital" || /терра|армагеддон|некромунда|рэнос/i.test(nameTxt)) {
-    key = "hive";
-  } else if (role === "fortress" || /кадия|титан|вигилус|криг|мракодол|мордия/i.test(nameTxt)) {
-    key = "fortress";
-  } else if (role === "shrine" || role === "cardinal" || /офелия|макрагг|венец|собор/i.test(nameTxt)) {
-    key = (role === "shrine" || role === "cardinal") ? "shrine" : "terra";
-  } else if (role === "agri" || role === "pleasure" || role === "feudal" || role === "knight" || /жатва|калт|катачан/i.test(nameTxt)) {
-    key = "terra";
-  } else if (worldEnv === "ocean" || role === "ocean" || /океан|затон|мор|каллиста|вердант|горизонт/i.test(nameTxt)) {
-    key = "ocean";
-  } else if (worldEnv === "ice" || climate === "ice" || climate === "cold" || /фенрис|валхал|востро|инвит|лед|хлад|нокс|аквилон|осколок|рубеж|саван/i.test(nameTxt)) {
-    key = "ice";
-  } else if (role === "plague" || role === "quarantine" || /чум|гнил|мор|скверн|токсич/i.test(nameTxt) || ["toxic", "corrosive"].includes(String(src.atmosphereType || "").toLowerCase())) {
-    key = "lava";
-  } else if (worldEnv === "death" || climate === "burning" || role === "death" || role === "daemon" || /ноктюрн|баал|горнило|лавов|тартар|вулкан|шлак/i.test(nameTxt)) {
-    key = "lava";
-  } else if (worldEnv === "desert" || climate === "hot" || /талларн|пустын|песок|ржавчин|кровопад|котёл|пепел/i.test(nameTxt)) {
-    key = "desert";
-  } else if (worldEnv === "temperate" || worldEnv === "jungle" || role === "civilised" || role === "frontier" || role === "feral") {
-    key = "terra";
-  } else if (role === "mining" || role === "quarry" || role === "dead" || role === "penal" || role === "tomb" || role === "shipyard" || role === "beacon" || bodyType === "moon" || bodyType === "planetoid" || /луна|планетоид|гидрафур|бакка|верф|маяк|сепулькр|гробниц|кандал/i.test(nameTxt)) {
-    key = (climate === "ice" || worldEnv === "ice") ? "ice" : "barren";
-  } else if (shattered) {
-    key = "lava";
   } else {
-    // Детерминированное разнообразие, если класс и среда не заданы (больше не сводится всё в один жёлтый Улей!)
-    const fallbackPool = ["terra", "desert", "ice", "ocean", "barren", "lava", "fortress"];
-    key = fallbackPool[hashStr(String(src.id || src.name || "world")) % fallbackPool.length];
+    key = surfaceKey(src, role, worldEnv, bodyType, climate, nameTxt, hashStr(String(src.id || src.name || "world")));
   }
 
-  const isStarSpec = bodyType === "star" || opts.asStar || ["blackhole", "whitehole", "redhole"].includes(starClass);
   const base = PLANET_PRESETS[key] || PLANET_PRESETS.barren;
   const h = hashStr(String(src.id || src.name || key));
   const seed = (h % 9973) + 17;
   const bank = PLANET_VARIANT_BANKS[base.kind];
-  let varIdx = bank
-    ? (Number.isInteger(opts.variantIndex) ? ((opts.variantIndex % bank.length) + bank.length) % bank.length : (h % bank.length))
-    : (base.variant ?? 0);
+  const manual = Number.isInteger(opts.variantIndex) ? opts.variantIndex
+    : /^\d+$/.test(String(src.modelVariant ?? "")) ? Number(src.modelVariant) : null;
+  let varIdx = bank ? h % bank.length : (base.variant ?? 0);
+  if (bank && Number.isSafeInteger(manual)) varIdx = ((manual % bank.length) + bank.length) % bank.length;
+  else if (key === "gasWarp") varIdx = 3;
+  else if (key === "gasCold") varIdx = h % 2 ? 1 : 4;
+  else if (key === "gas") varIdx = ["burning", "hot"].includes(climate) ? 2 : 0;
   const variant = bank ? bank[varIdx] : null;
   const ringText = `${src.description || ""} ${src.orbitalFeatures || ""}`;
-  const hasRing = opts.hasRing != null
-    ? (opts.hasRing ? 1 : 0)
-    : ((variant?.ring ?? base.ring) || (/кольц|ring/i.test(ringText) ? 1 : 0));
+  const hasRing = isStarSpec || isPlanetoid ? 0
+    : opts.hasRing != null ? Number(Boolean(opts.hasRing))
+    : /кольц|\brings?\b/i.test(ringText) ? 1 : (variant?.ring ?? base.ring);
+  const classKey = role === "capital" ? "hive" : role === "warzone" ? "warZone" : role;
+  const classId = Object.hasOwn(PLANET_CLASS, classKey) ? PLANET_CLASS[classKey]
+    : key === "hive" ? PLANET_CLASS.hive : key === "forge" ? PLANET_CLASS.forge : 0;
+  const density = { none: 0, thin: 0.32, moderate: 0.78, heavy: 1.18 };
+  const air = Object.hasOwn(density, src.atmospherePresence) ? density[src.atmospherePresence] : undefined;
+  const atmosphere = isPlanetoid ? 0 : base.kind === 6 ? 1 : air ?? (base.kind === 9 || bodyType === "moon" ? 0 : 0.8);
+  const toxic = ["corrosive", "toxic"].includes(src.atmosphereType) || role === "plague";
+  const biome = worldEnv === "jungle" ? 1 : worldEnv === "death" ? 2 : worldEnv === "dead" ? 3 : 0;
+  // uSurface is intentionally numeric: class, air density, biome and surface flags.
+  const surface = [classId, atmosphere, biome, (toxic ? 1 : 0) | (bodyType === "moon" ? 2 : 0)];
   const out = {
     ...base,
     ...(variant || {}),
-    key,
+    key, surface,
     variantIdx: varIdx,
     seed,
     ring: hasRing,
@@ -206,6 +258,18 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     shattered: shattered ? 1 : 0,
     isPlanetoid: (!isStarSpec && isPlanetoid) ? 1 : 0
   };
+  if (!isStarSpec && src.planetArt && ["", "planet", "gasgiant", "moon", "planetoid"].includes(bodyType)) {
+    const art = resolvePlanetArt(src.planetArt);
+    if (art) {
+      out.art = art;
+      out.seed = art.seed;
+      out.colA = art.palette;
+      out.colB = art.land;
+      out.atmo = art.air;
+      out.ring = out.hasRing = Number(art.rings[0] !== 0 && art.rings[1] > 0);
+      if (art.anomaly[0] === 6 && art.anomaly[1] > 0) out.shattered = 1;
+    }
+  }
   if (isStarSpec) {
     const app = resolveStarAppearance({
       starClass: src.starClass || "yellowDwarf",
@@ -227,4 +291,17 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     if (opts.previewSize) out.sizeScale = app.previewScale;
   }
   return out;
+}
+
+/** A single lookup for the classic map and the WebGL-free dossier. */
+export function planetTextureKind(spec) {
+  if (spec.kind === 6) return ["gas-tan", "gas-cold", "gas-warm", "gas-violet", "gas-cold"][spec.variantIdx] || "gas-tan";
+  if (spec.shattered) return "lava";
+  const biome = spec.surface?.[2];
+  if (biome === 1) return "jungle";
+  if (biome === 2 && spec.key !== "ice") return "death";
+  if (biome === 3 && spec.key === "barren") return "dead";
+  if (["ice", "ocean", "desert", "hive", "forge", "lava"].includes(spec.key)) return spec.key;
+  if (spec.surface?.[3] & 1) return "toxic";
+  return spec.key === "barren" ? "barren" : "terra";
 }

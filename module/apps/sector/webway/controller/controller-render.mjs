@@ -2,12 +2,14 @@
 // Цикл отрисовки 3D/2D Паутины и Уровня 2 (3D-диорамы), синхронизация DOM-хрома и публичные хуки камеры.
 
 import { captureScroll } from "../../../../helpers/scroll-keeper.mjs";
+import { cityRail, cityInspector, cityTop } from "../commorragh/panel.mjs";
 import { D, activeAtlasId } from "../../state-storage.mjs";
+import { findWebwayPath } from "../webway-model.mjs";
 import { renderWebwayCanvas, fitWebwayCamera } from "../webway-canvas.mjs";
 import { renderWebwayOverlay2D } from "../webway-overlay2d.mjs";
 import { renderDioramaOverlay2D } from "../webway-diorama-webgl.mjs";
 import {
-  renderWebwayTopbar, renderWebwayRail, renderWebwayInspector, renderOverviewListsHtml,
+  renderWebwayTopbar, renderWebwayRail, renderWebwayInspector, renderOverviewListsHtml, renderRouteSteps,
   renderWebwayEmptyOverlay,
   renderDioramaTopbar, renderDioramaRail, renderDioramaStrataRail, renderDioramaInspector
 } from "../webway-inspector.mjs";
@@ -19,7 +21,7 @@ import {
   stageHintText, activeDioramaBannerHtml, activeModeBannerHtml,
   syncStageCtlButtons, ensureScaffold
 } from "./controller-hud.mjs";
-import { syncActiveDioramaFromWebway } from "./controller-diorama.mjs";
+import { closeDioramaView, mountDiorama, syncActiveDioramaFromWebway } from "./controller-diorama.mjs";
 
 export function drawFrame(overrideW = null) {
   const host = ST.host;
@@ -37,6 +39,7 @@ export function drawFrame(overrideW = null) {
     ST.diorama.render(ST.dioramaCam, {
       stageW: vw,
       stageH: vh,
+      plan: ST.city?.plan, path: ST.city?.path,
       timeSec: ST.timeSec,
       dysjunction: ST.dioramaDysjCur,
       visibleStrata: ST.dioramaStrata,
@@ -47,8 +50,11 @@ export function drawFrame(overrideW = null) {
     ST.dioramaLabelBoxes = renderDioramaOverlay2D(ov, ST.dioramaCam, ST.dioramaData, {
       stageW: vw,
       stageH: vh,
+      plan: ST.city?.plan, path: ST.city?.path,
       showLabels: ST.dioramaShowLabels,
+      gallery: ST.inspCollapsed,
       showHidden: Boolean(isGM2 && !ST.asPlayer),
+      showTerritories: ST.dioramaShowTerritories,
       visibleStrata: ST.dioramaStrata,
       selectedId: ST.dioramaSelId,
       hoveredId: ST.dioramaHovId,
@@ -114,6 +120,7 @@ export function drawFrame(overrideW = null) {
     stageW: vw,
     stageH: vh,
     plumbKey: baseKey,
+    hudHeight: ST.hudHeight,
     geomKey,
     ovKey,
     forceOverlay: isOverride || ST.dirtyFrame || Boolean(ST.ghost3d) || Boolean(ST.drag)
@@ -135,7 +142,7 @@ export function drawFrame(overrideW = null) {
   const canvas2d = host.querySelector(".ww-canvas");
   if (!canvas2d) return;
   if (!ST.cam2d) ST.cam2d = fitWebwayCamera(W, vw, vh);
-  renderWebwayCanvas(canvas2d, W, view, { ...renderState, cam: ST.cam2d });
+  ST.webwayLabelBoxes = renderWebwayCanvas(canvas2d, W, view, { ...renderState, cam: ST.cam2d }) || [];
   ST.dirtyFrame = false;
 }
 
@@ -151,7 +158,14 @@ export function startLoop() {
   }
   if (typeof document !== "undefined" && document.hidden) return;
   if (ST.raf) return;
-  if (isAnimOff()) { drawFrame(); return; }
+  if (isAnimOff()) {
+    if (ST.level===2) {
+      ST.dioramaCam.dist=ST.dioramaCam.targetDist;
+      ST.dioramaCam.updateMatrices();
+      ST.dioramaDysjCur=ST.dioramaDysjunction?1:0;
+    }
+    drawFrame(); return;
+  }
   ST.lastTick = performance.now();
   const tick = now => {
     if (!D.open || D.tab !== "webway" || (typeof document !== "undefined" && document.hidden)) {
@@ -234,16 +248,26 @@ export function renderChromeAndCanvas(host, ctx) {
     ST.pathResult = null;
     ST.undo = [];
     ST.redo = [];
-    ST.level = 1;
-    ST.dioramaSelId = "";
-    ST.dioramaHovId = "";
-    ST.dioramaLabelBoxes = [];
+    closeDioramaView({releaseContext: host.dataset.wwHydrated !== "1"});
     invalidateWebwayCache();
   }
 
   ensureScaffold(host);
+  if (ST.level === 2 && !ST.diorama && !mountDiorama(host)) closeDioramaView();
   const W = currentWebway(ctx?.A);
   const view = getProjectedView(W, isGM, ST.asPlayer);
+  // При смене режима видимости, удалении узлов или перемене габарита
+  // сверяем путь с текущей картой до отрисовки подписей и досье.
+  if (!ST.pathMode || (ST.pathFrom && !view.nodes.some(n => n.id === ST.pathFrom))) {
+    ST.pathFrom = null;
+    ST.pathTo = null;
+    ST.pathResult = null;
+  } else if (ST.pathFrom && ST.pathTo) {
+    if (!view.nodes.some(n => n.id === ST.pathTo)) ST.pathTo = null;
+    ST.pathResult = ST.pathTo ? findWebwayPath(W, ST.pathFrom, ST.pathTo, {
+      minWidth: ST.pathWidth, isGM, asPlayer: ST.asPlayer
+    }) : null;
+  }
   if (ST.asPlayer && ST.sel) {
     if (ST.sel.kind === "node" && !view.nodes.some(n => n.id === ST.sel.id)) ST.sel = null;
     else if (ST.sel.kind === "edge" && !view.edges.some(e => e.id === ST.sel.id)) ST.sel = null;
@@ -258,6 +282,10 @@ export function renderChromeAndCanvas(host, ctx) {
       ST.dioramaSelId = "";
     }
   }
+  const city = isDio && ST.dioramaKey === "commorragh";
+  host.classList.toggle("is-commorragh",city);
+  host.classList.toggle("cc-builder",Boolean(city && !isPlayerView && ST.city.builder));
+  host.classList.toggle("cc-plan",Boolean(city && ST.city.plan));
   const dioIsCustom = Boolean(isDio && ST.dioramaKey && W.dioramas && W.dioramas[ST.dioramaKey]);
   const dioEditOpen = Boolean(isDio && !isPlayerView && ST.dioramaEditMode);
   const dioEditCollapsed = Boolean(isDio && !isPlayerView && !ST.dioramaEditMode);
@@ -271,7 +299,7 @@ export function renderChromeAndCanvas(host, ctx) {
 
   const topSlot = host.querySelector(".ww-top-slot");
   if (topSlot) {
-    topSlot.innerHTML = isDio
+    topSlot.innerHTML = city ? cityTop(ST,isGM) : isDio
       ? renderDioramaTopbar({ data: ST.dioramaData, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length })
       : renderWebwayTopbar({ W, view, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length });
   }
@@ -280,7 +308,7 @@ export function renderChromeAndCanvas(host, ctx) {
   if (railSlot) {
     const prevRail = host.querySelector(".ww-rail");
     const rScroll = prevRail ? prevRail.scrollTop : 0;
-    railSlot.innerHTML = isDio
+    railSlot.innerHTML = city && !ST.city.builder ? "" : isDio
       ? renderDioramaRail({ data: ST.dioramaData, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length, isCustom: dioIsCustom })
       : renderWebwayRail({ W, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length });
     const nextRail = host.querySelector(".ww-rail");
@@ -289,7 +317,7 @@ export function renderChromeAndCanvas(host, ctx) {
 
   const strataSlot = host.querySelector(".ww-strata-slot");
   if (strataSlot) {
-    strataSlot.innerHTML = isDio ? renderDioramaStrataRail({ visibleStrata: ST.dioramaStrata }) : "";
+    strataSlot.innerHTML = city ? cityRail(ST) : isDio ? renderDioramaStrataRail({ visibleStrata: ST.dioramaStrata }) : "";
   }
 
   const insp = host.querySelector(".ww-insp");
@@ -297,17 +325,29 @@ export function renderChromeAndCanvas(host, ctx) {
     if (isDio) {
       const restore = captureScroll(insp);
       insp.classList.toggle("is-collapsed", Boolean(ST.inspCollapsed));
-      insp.innerHTML = renderDioramaInspector({
+      const previousTab = insp.querySelector(".cc-body");
+      const sameTab = city && previousTab?.dataset.citytab === ST.city.tab;
+      const offset = sameTab ? previousTab.scrollTop : 0;
+      const opened = sameTab ? [...previousTab.querySelectorAll("details[open]")].map(d=>d.dataset.ccSection) : [];
+      insp.innerHTML = city ? cityInspector(ST,isGM,W) : renderDioramaInspector({
         data: ST.dioramaData, selectedId: ST.dioramaSelId,
         isGM, asPlayer: ST.asPlayer, uiState: ST, isCustom: dioIsCustom
       });
       restore?.();
+      if (sameTab) {
+        const body = insp.querySelector(".cc-body");
+        if (body) {
+          for (const item of body.querySelectorAll("details")) item.open = opened.includes(item.dataset.ccSection);
+          body.scrollTop = offset;
+        }
+      }
     } else {
       const activeSearch = document.activeElement?.matches?.("#wh-sector [data-wwsearch]");
       if (!activeSearch) {
         const restore = captureScroll(insp);
         insp.classList.toggle("is-collapsed", Boolean(ST.inspCollapsed));
-        insp.innerHTML = renderWebwayInspector({ W, view, sel: ST.sel, isGM, asPlayer: ST.asPlayer, ctx, uiState: ST });
+        insp.innerHTML = renderRouteSteps(view, ST)
+          + renderWebwayInspector({ W, view, sel: ST.sel, isGM, asPlayer: ST.asPlayer, ctx, uiState: ST });
         restore?.();
       } else {
         const resBox = insp.querySelector(".ww-overview-results");
@@ -327,7 +367,7 @@ export function renderChromeAndCanvas(host, ctx) {
   if (hintEl) hintEl.textContent = stageHintText(isGM);
 
   const bannerSlot = host.querySelector(".ww-banner-slot");
-  if (bannerSlot) bannerSlot.innerHTML = isDio ? activeDioramaBannerHtml(ST.dioramaData, isGM, W) : activeModeBannerHtml(W, isGM);
+  if (bannerSlot) bannerSlot.innerHTML = isDio ? activeDioramaBannerHtml(ST.dioramaData, isGM, W) : activeModeBannerHtml(W, isGM, view);
 
   const emptySlot = host.querySelector(".ww-empty-slot");
   if (emptySlot) {
@@ -358,13 +398,7 @@ export function focusWebwayNode(nodeId) {
   const W = currentWebway();
   const node = W.nodes.find(n => n.id === nodeId);
   if (!node) return;
-  if (ST.level === 2) {
-    ST.level = 1;
-    ST.drag = null;
-    ST.dioramaHovId = "";
-    ST.dioramaLabelBoxes = [];
-    if (ST.diorama) { try { ST.diorama.dispose(); } catch { /* ignore */ } ST.diorama = null; ST.dioramaLoadedSig = ""; }
-  }
+  closeDioramaView();
   ST.livePreviewW = null;
   ST.sel = { kind: "node", id: node.id };
   if (is3DActive()) {

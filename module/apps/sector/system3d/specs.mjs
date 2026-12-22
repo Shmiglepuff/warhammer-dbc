@@ -9,7 +9,7 @@ import {
 } from "../../../constants/star-system-extended.mjs";
 import { resolveStarAppearance } from "../../../constants/star-appearance.mjs";
 import { CX, CY, masked, bodySize, STAR_SIZE, hashStr, BODY_3D_MODELS } from "../system-look.mjs";
-import { resolvePlanet3DSpec, PLANET_VARIANT_BANKS } from "../planet-3d.mjs";
+import { resolvePlanet3DSpec, planetSource } from "../webgl/planet-presets.mjs";
 import { resolveBodySectorModelId, sectorModelUrl, SPHERICAL_BODY_TYPES, isPlanetarySectorModel } from "../sector-models.mjs";
 
 const _routeRel = rel => (typeof globalThis.foundry?.utils?.getRoute === "function"
@@ -137,7 +137,7 @@ function pickModelVariant(kind, count, explicitRaw, preferredIdx, hash, usedFing
 }
 
 /** Обогащает 3D-спецификацию любого небесного тела/объекта и гарантирует разнообразие всех 21 3D-моделей и планет. */
-export function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4, usedFingerprints = null, prevKind = -1) {
+export function resolveDiverseBodySpec(b, orbIndex = 0, _totalOrbs = 4, usedFingerprints = null) {
   const s = b?.system || {};
   const bt = s.bodyType || "planet";
   const h = hashStr(`${b?.id || ""}:${b?.name || ""}:${orbIndex}`);
@@ -259,62 +259,10 @@ export function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4, usedFinge
     return attachBodySectorModel({ kind: 16, variantIdx, ...pals[variantIdx], ring: 0, shattered: 0, seed, key: BODY_3D_MODELS.field[variantIdx].key }, b);
   }
 
-  const isShatteredFlag = Boolean(s.shattered || s.worldClass === "shattered");
-  const isPlanetoidFlag = Boolean(bt === "planetoid" || s.bodySize === "planetoid");
-  let base = resolvePlanet3DSpec({
-    id: b.id, name: b.name, bodyType: s.bodyType, bodySize: s.bodySize, starClass: s.starClass,
-    starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize,
-    worldClass: s.worldClass, worldEnv: s.worldEnv, climate: s.climate,
-    shattered: isShatteredFlag,
-    isPlanetoid: isPlanetoidFlag,
-    description: s.description, orbitalFeatures: s.orbitalFeatures
-  }, { asStar: bt === "star" });
-
-  if ((bt === "planet" || bt === "planetoid") && !s.worldClass) {
-    const zKey = s.zone || (orbIndex === 0 ? "innerCauldron" : orbIndex >= totalOrbs - 1 ? "outerReaches" : "primaryBiosphere");
-    const zoneKinds = bt === "planetoid"
-      ? [9, 3, 5]
-      : zKey === "innerCauldron" ? [4, 5, 9, 2]
-      : zKey === "outerReaches" ? [3, 9, 7, 8]
-      : [0, 7, 5, 8, 3];
-    let pickedKind = zoneKinds[(h + orbIndex) % zoneKinds.length];
-    if (pickedKind === prevKind) {
-      pickedKind = zoneKinds[(zoneKinds.indexOf(pickedKind) + 1) % zoneKinds.length];
-    }
-    const bank = PLANET_VARIANT_BANKS[pickedKind];
-    if (bank) {
-      const vIdx = (h + orbIndex) % bank.length;
-      const ringAuto = (bt === "planet" && zKey === "outerReaches" && pickedKind === 3 && (h % 3 === 0)) ? 1 : base.ring;
-      base = { ...base, ...bank[vIdx], kind: pickedKind, variantIdx: vIdx, ring: ringAuto, hasRing: ringAuto };
-    }
-  }
-
-  if (usedFingerprints && base.kind <= 9) {
-    const bank = PLANET_VARIANT_BANKS[base.kind];
-    if (bank && bank.length > 1) {
-      let chosenIdx = Number.isInteger(base.variantIdx) ? base.variantIdx : (h % bank.length);
-      for (let step = 0; step < bank.length; step++) {
-        const tryIdx = (chosenIdx + step) % bank.length;
-        const fp = `${base.kind}:${tryIdx}`;
-        if (!usedFingerprints.has(fp)) {
-          chosenIdx = tryIdx;
-          break;
-        }
-      }
-      const v = bank[chosenIdx];
-      const ringVal = (bt === "gasGiant")
-        ? (v.ring != null ? v.ring : ((orbIndex + chosenIdx) % 2 === 0 ? 1 : 0))
-        : (base.ring || (/кольц|ring/i.test(`${s.description || ""} ${s.orbitalFeatures || ""}`) ? 1 : 0));
-      base = { ...base, ...v, variantIdx: chosenIdx, ring: ringVal, hasRing: ringVal };
-    }
-    usedFingerprints.add(`${base.kind}:${base.variantIdx ?? 0}`);
-  }
-  if (isShatteredFlag && bt !== "star") {
-    base = { ...base, shattered: 1, shatteredShardsUrl: resolveShatteredShardsGlbUrl() };
-  }
-  if (isPlanetoidFlag && bt !== "star") {
-    base = { ...base, isPlanetoid: 1 };
-  }
+  // Use one physical seed and palette across the orrery, sector and dossier.
+  // Never randomise a planet's biome because another body moved in front of it.
+  const base = resolvePlanet3DSpec(planetSource(b), { asStar: bt === "star" });
+  if (base.shattered && bt !== "star") base.shatteredShardsUrl = resolveShatteredShardsGlbUrl();
   return attachBodySectorModel(base, b);
 }
 
@@ -326,15 +274,13 @@ export function rebuildSystemSpecs(S3D, lay) {
     gr.stars.forEach((st, si) => {
       S3D._systemSpecs.set(st.id, resolveDiverseBodySpec(st, si, gr.stars.length));
     });
-    let prevKind = -1;
     const totalOrbs = Math.max(1, gr.orbits.length);
     gr.orbits.forEach((o, oi) => {
-      const sp = resolveDiverseBodySpec(o.b, oi, totalOrbs, used, prevKind);
-      prevKind = sp.kind;
+      const sp = resolveDiverseBodySpec(o.b, oi, totalOrbs, used);
       S3D._systemSpecs.set(o.b.id, sp);
       for (let mi = 0; mi < (o.moons || []).length; mi++) {
         const m = o.moons[mi];
-        S3D._systemSpecs.set(m.b.id, resolveDiverseBodySpec(m.b, mi, o.moons.length, used, prevKind));
+        S3D._systemSpecs.set(m.b.id, resolveDiverseBodySpec(m.b, mi, o.moons.length, used));
       }
     });
   }
@@ -349,7 +295,7 @@ export function getCachedSpec(S3D, b, orbIdx, totalOrbs) {
   if (pre) return pre;
   const gSig = b.system.graveyard ? JSON.stringify(b.system.graveyard) : "";
   const rSig = b.system.bodyType === "warpRift" ? `${b.system.riftWidth || 56}:${b.system.riftPalette || "cicatrix"}:${JSON.stringify(b.system.riftPath || [])}` : "";
-  const k = `${b.id}:${b.system.bodyType}:${b.system.bodySize || ""}:${b.system.modelVariant ?? ""}:${b.system.allegiance || ""}:${b.system.starClass || ""}:${b.system.starColorPreset || ""}:${b.system.starCustomColor || ""}:${b.system.starSize ?? 0}:${b.system.worldClass || ""}:${b.system.shattered ? 1 : 0}:${b.system.riftTier || 0}:${rSig}:${b.system.climate || ""}:${b.system.exotic ? 1 : 0}:${gSig}:${resolveBodySectorModelId(b) || ""}:${orbIdx}`;
+  const k = JSON.stringify([planetSource(b), b.system.allegiance, rSig, gSig, resolveBodySectorModelId(b), orbIdx]);
   let sp = S3D._specCache.get(k);
   if (!sp) {
     sp = resolveDiverseBodySpec(b, orbIdx, totalOrbs);
@@ -370,6 +316,13 @@ function starWorldRadius3D(st) {
 export function orbitDur3D(r) {
   return Math.max(180, Math.round(340 * Math.pow(Math.max(80, Number(r) || 150) / 150, 1.15)));
 }
+
+// Shared, non-identifying render data. Never forward a hidden palette, mesh or
+// city map to the renderer or reuse the GM's cached material on a signal.
+const SIGNAL_SPEC = Object.freeze({
+  kind: 12, variantIdx: 0, seed: 17, ring: 0, shattered: 0, isMasked: true,
+  colA: [0.52, 0.78, 0.96], colB: [0.18, 0.34, 0.52], atmo: [0.46, 0.74, 0.96]
+});
 
 export function collectBodies3D(S3D, lay, isGM) {
   const bodies3D = [];
@@ -439,8 +392,8 @@ export function collectBodies3D(S3D, lay, isGM) {
         : isSphere
           ? Math.max(15, Math.min(34, (bodySize(b.system, false) || 24) * 0.72))
           : 19.5;
-      const spec = getCachedSpec(S3D, b, oi, totalOrbs);
       const msk = masked(b, isGM);
+      const spec = msk ? SIGNAL_SPEC : getCachedSpec(S3D, b, oi, totalOrbs);
       const hasRing = Boolean(!msk && (spec?.ring || spec?.hasRing || spec?.sectorModelId === "gasgiant-ringed"));
       bodies3D.push({
         id: b.id, name: msk ? "Неизвестный объект" : b.name,
@@ -469,7 +422,7 @@ export function collectBodies3D(S3D, lay, isGM) {
           id: m.b.id, name: mMsk ? "Спутник" : m.b.name,
           sub: mMsk ? "Не разведано" : (BODY_TYPES[m.b.system.bodyType]?.label || "Спутник"),
           pos: mPos, r: Math.max(mIsSphere ? 6.0 : 10.5, rad * (mIsSphere ? 0.34 : 0.54)),
-          spec: getCachedSpec(S3D, m.b, oi, 4),
+          spec: mMsk ? SIGNAL_SPEC : getCachedSpec(S3D, m.b, oi, 4),
           is3D: true, isSphere: mIsSphere, isMoon: true, isMasked: mMsk,
           parentPos: [wx, wy, wz], moonOrbR: mRadOrb, moonTiltPhase: mTiltPhase, moonTiltY: mTiltY, body: m.b
         });

@@ -7,21 +7,22 @@
 export const SECTOR_MODELS_DIR = "systems/warhammer-dbc/assets/sector/models/silence-reach";
 
 export const SECTOR_MODEL_IDS = Object.freeze({
-  "world-hive":        Object.freeze({ file: "world-hive.glb",        label: "Мир-улей (устаревший меш)" }),
-  "world-forge":       Object.freeze({ file: "world-forge.glb",       label: "Мир-кузница (устаревший меш)" }),
-  "world-tomb":        Object.freeze({ file: "world-tomb.glb",        label: "Мёртвый мир (устаревший меш)" }),
-  "world-shrine":      Object.freeze({ file: "world-shrine.glb",      label: "Мир-собор (устаревший меш)" }),
-  "world-agri":        Object.freeze({ file: "world-agri.glb",        label: "Агримир (устаревший меш)" }),
-  "world-ocean":       Object.freeze({ file: "world-ocean.glb",       label: "Океанический мир (устаревший меш)" }),
-  "world-penal":       Object.freeze({ file: "world-penal.glb",       label: "Каторжный мир (устаревший меш)" }),
-  "world-plague":      Object.freeze({ file: "world-plague.glb",      label: "Чумной мир (устаревший меш)" }),
-  "world-fortress":    Object.freeze({ file: "world-fortress.glb",    label: "Мир-крепость (устаревший меш)" }),
-  "world-ice":         Object.freeze({ file: "world-ice.glb",         label: "Ледяной мир (устаревший меш)" }),
-  "world-desert":      Object.freeze({ file: "world-desert.glb",      label: "Пустошный мир (устаревший меш)" }),
-  "gasgiant-ringed":   Object.freeze({ file: "gasgiant-ringed.glb",   label: "Газовый гигант (устаревший меш)" }),
-  "star-binary":       Object.freeze({ file: "star-binary.glb",       label: "Двойная звезда (устаревший меш)" }),
+  "world-hive":        Object.freeze({ file: "world-hive.glb",        label: "Мир-улей (архивная модель)" }),
+  "world-forge":       Object.freeze({ file: "world-forge.glb",       label: "Мир-кузница (архивная модель)" }),
+  "world-tomb":        Object.freeze({ file: "world-tomb.glb",        label: "Мёртвый мир (архивная модель)" }),
+  "world-shrine":      Object.freeze({ file: "world-shrine.glb",      label: "Мир-собор (архивная модель)" }),
+  "world-agri":        Object.freeze({ file: "world-agri.glb",        label: "Агримир (архивная модель)" }),
+  "world-ocean":       Object.freeze({ file: "world-ocean.glb",       label: "Океанический мир (архивная модель)" }),
+  "world-penal":       Object.freeze({ file: "world-penal.glb",       label: "Каторжный мир (архивная модель)" }),
+  "world-plague":      Object.freeze({ file: "world-plague.glb",      label: "Чумной мир (архивная модель)" }),
+  "world-fortress":    Object.freeze({ file: "world-fortress.glb",    label: "Мир-крепость (архивная модель)" }),
+  "world-ice":         Object.freeze({ file: "world-ice.glb",         label: "Ледяной мир (архивная модель)" }),
+  "world-desert":      Object.freeze({ file: "world-desert.glb",      label: "Пустошный мир (архивная модель)" }),
+  "gasgiant-ringed":   Object.freeze({ file: "gasgiant-ringed.glb",   label: "Газовый гигант (архивная модель)" }),
+  "star-binary":       Object.freeze({ file: "star-binary.glb",       label: "Двойная звезда (архивная модель)" }),
   "fortress-naval":    Object.freeze({ file: "fortress-naval.glb",    label: "Звёздная крепость класса «Рамилиес»" }),
   "citadel-navigator": Object.freeze({ file: "citadel-navigator.glb", label: "Цитадель Дома Навигаторов" }),
+  "dock-tithe":        Object.freeze({ file: "dock-tithe.glb",        label: "Кольцо Десятины · Рэнос" }),
   "dock-void":         Object.freeze({ file: "dock-void.glb",         label: "Имперская орбитальная верфь" }),
   "outpost-asteroid":  Object.freeze({ file: "outpost-asteroid.glb",  label: "Астероидный аванпост" }),
   "bastion-defense":   Object.freeze({ file: "bastion-defense.glb",   label: "Орбитальная оборонная платформа" }),
@@ -44,7 +45,7 @@ export const SILENCE_REACH_BODY_MODEL_BY_NAME = Object.freeze({
   "«Ночной Плач»":                "cruiser-wreck",     // curze_crypt (derelict, masked)
   "Бастион Ночи":                 "bastion-defense",   // curze_crypt (GM-hidden)
   // II. Марка Рэнос
-  "Кольцо Десятины":              "dock-void",         // renos
+  "Кольцо Десятины":              "dock-tithe",         // renos
   "Колокол Веры":                 "citadel-navigator", // aquila_crown
   "«Свет Мучеников»":             "cruiser-wreck",     // aquila_crown (derelict, masked)
   "Фактория «Золотой Якорь»":    "dock-void",         // northern_harvest
@@ -176,12 +177,22 @@ export function resolveSectorModelId(s, A = null) {
   return null;
 }
 
+/** Старый пресет использовал общую верфь. Не изменяем документы при чтении.
+ * Выбор через редактор всегда приоритетнее совместимости с пресетом. */
+export function readBodyModelFlag(body) {
+  const flag = readExplicitSectorModelFlag(body, { unwrapActor: false });
+  if (flag === "dock-void" && !body?.flags?.["warhammer-dbc"]?.sectorModelManual &&
+      body?.name === "Кольцо Десятины" && body.system?.bodyType === "station" &&
+      body.system.stationType === "Орбитальный порт и склады Десятины") return "dock-tithe";
+  return flag;
+}
+
 /** Определяет явный ID 3D-модели сооружения для конкретного небесного тела (`flags.warhammer-dbc.sectorModel`). Сферические тела (звёзды, планеты, луны, гиганты) не подменяются. */
 export function resolveBodySectorModelId(body) {
   if (!body || typeof body !== "object") return null;
   const bt = body.system?.bodyType || body.bodyType || "";
   if (SPHERICAL_BODY_TYPES.has(bt)) return null;
-  const flag = readExplicitSectorModelFlag(body, { unwrapActor: false });
+  const flag = readBodyModelFlag(body);
   if (!flag || flag === "none" || isPlanetarySectorModel(flag)) return null;
   return SECTOR_MODEL_IDS[flag] ? flag : null;
 }

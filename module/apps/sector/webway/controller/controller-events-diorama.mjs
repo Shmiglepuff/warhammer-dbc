@@ -111,6 +111,7 @@ export async function handleDioramaPointerDown(ev, surf, stage, host, flushFocus
       newNode.glbYOff = glbPreset.yOff;
     }
     const near = ST.dioramaAutoLink ? findNearestDioramaNode(data, pos.x, pos.y, pos.z) : null;
+    if (data.id === "commorragh") newNode.realm = ST.city.realm || "Сердце города";
     data.nodes.push(newNode);
     if (near) {
       const lType = COMMORRAGH_LINK_TYPES[ST.dioramaLinkType] ? ST.dioramaLinkType : "webway";
@@ -135,6 +136,7 @@ export async function handleDioramaPointerDown(ev, surf, stage, host, flushFocus
     const pos = ST.dioramaCam.screenToStratumPoint(sx, sy, stInfo.elevationY);
     const stamped = stampDioramaCluster(data, {
       stampKey: ST.dioramaStampKey,
+      realm: data.id === "commorragh" ? ST.city.realm || "Сердце города" : "",
       x: pos.x,
       y: pos.y,
       z: pos.z,
@@ -273,12 +275,12 @@ export function handleDioramaPointerMove(ev, surf, stage) {
       if (liveNode) {
         if (ST.drag.altY || ev.altKey) {
           const pxPerUnit = Math.max(1.5, ST.dioramaCam.vh / (2 * ST.dioramaCam.tanHalfY * Math.max(12, ST.dioramaCam.dist)));
-          liveNode.y = Math.max(-48, Math.min(48, Math.round((ST.drag.origY - (sy - ST.drag.sy) / pxPerUnit) * 10) / 10));
+          liveNode.y = Math.max(-52, Math.min(52, Math.round((ST.drag.origY - (sy - ST.drag.sy) / pxPerUnit) * 10) / 10));
         } else {
           const [px, py, pz] = ST.dioramaCam.intersectCameraPlane(sx, sy, ST.drag.origX, ST.drag.origY, ST.drag.origZ);
-          liveNode.x = Math.max(-84, Math.min(84, Math.round((px - ST.drag.ox) * 10) / 10));
-          liveNode.y = Math.max(-48, Math.min(48, Math.round((py - ST.drag.oy) * 10) / 10));
-          liveNode.z = Math.max(-84, Math.min(84, Math.round((pz - ST.drag.oz) * 10) / 10));
+          liveNode.x = Math.max(-92, Math.min(92, Math.round((px - ST.drag.ox) * 10) / 10));
+          liveNode.y = Math.max(-52, Math.min(52, Math.round((py - ST.drag.oy) * 10) / 10));
+          liveNode.z = Math.max(-92, Math.min(92, Math.round((pz - ST.drag.oz) * 10) / 10));
         }
         ST.diorama?.syncNodeTransform(liveNode.id);
         ST.dirtyFrame = true;

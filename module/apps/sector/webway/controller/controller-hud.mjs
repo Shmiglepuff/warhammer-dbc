@@ -62,7 +62,7 @@ function webwayPlayerViewBannerHtml(W, isGM) {
     : "";
   return `<div class="ww-stage-banner is-pview" role="status" aria-live="polite">
     <i class="fa-solid fa-user-check"></i>
-    <span><b>Вид игрока</b> · скрыты нексус-нити, туман, gmOnly и нераскрытые тупики</span>
+    <span><b>Вид игрока</b> · видны только открытые объекты</span>
     ${hiddenTabWarn}
     <button type="button" class="ww-banner-exit" data-wwact="toggle-as-player" data-tooltip="Вернуться в обычный режим Мастера"><i class="fa-solid fa-rotate-left"></i> Вид ГМа</button>
   </div>`;
@@ -113,40 +113,38 @@ export function activeDioramaBannerHtml(data, isGM, W = null) {
   return "";
 }
 
-export function pathBannerHtml(W) {
+export function pathBannerHtml(view) {
   if (!ST.pathMode) return "";
-  const widthChips = `<span class="ww-chips" role="group" aria-label="Габарит отряда" style="margin-left:4px">${Object.values(CORRIDOR_WIDTHS).map(cw => `<a class="ww-chip ${ST.pathWidth === cw.key ? "is-on" : ""}" data-wwact="set-path-width" data-val="${esc(cw.key)}" data-tooltip="${esc(cw.capacity)}"><i class="fa-solid ${esc(cw.icon)}"></i>${esc(cw.short)}</a>`).join("")}</span>`;
-  if (!ST.pathFrom || !ST.pathTo) {
-    const prompt = !ST.pathFrom ? "Выберите начальный узел" : "Выберите конечный узел";
-    return `<div class="ww-stage-banner">
-      <i class="fa-solid fa-compass"></i>
-      <span>${prompt}</span>
-      ${widthChips}
-      <a data-wwact="toggle-path-mode" style="cursor:pointer;margin-left:4px" data-tooltip="Закрыть режим маршрута"><i class="fa-solid fa-xmark"></i></a>
-    </div>`;
-  }
-  const byId = new Map(W.nodes.map(n => [n.id, n]));
-  const a = byId.get(ST.pathFrom), b = byId.get(ST.pathTo);
-  const wDef = CORRIDOR_WIDTHS[ST.pathWidth] || CORRIDOR_WIDTHS.narrow;
-  if (!ST.pathResult) {
-    return `<div class="ww-stage-banner is-danger">
-      <i class="fa-solid fa-triangle-exclamation"></i>
-      <span>Нет пути для «${esc(wDef.short)}» (${esc(a?.name || "?")} → ${esc(b?.name || "?")})</span>
-      ${widthChips}
-      <a data-wwact="clear-path" style="cursor:pointer;margin-left:4px"><i class="fa-solid fa-xmark"></i></a>
-    </div>`;
-  }
-  const r = ST.pathResult;
-  return `<div class="ww-stage-banner">
-    <i class="fa-solid fa-route"></i>
-    <span>${esc(a?.name || "?")} → ${esc(b?.name || "?")}: <b>${r.hops} перех.</b>${r.breachedCount ? ` · ⚠ наруш.: ${r.breachedCount}` : ""}${r.nexusHops ? ` · Нексус: ${r.nexusHops}` : ""}</span>
-    ${widthChips}
-    <a data-wwact="clear-path" style="cursor:pointer;margin-left:4px"><i class="fa-solid fa-xmark"></i></a>
+  const byId = view._nodeMap || new Map(view.nodes.map(n => [n.id, n]));
+  const from = byId.get(ST.pathFrom), to = byId.get(ST.pathTo);
+  const route = ST.pathResult;
+  const complete = Boolean(from && to);
+  const failed = complete && !route;
+  const width = CORRIDOR_WIDTHS[ST.pathWidth] || CORRIDOR_WIDTHS.narrow;
+  const chips = Object.values(CORRIDOR_WIDTHS).map(cw =>
+    `<button type="button" class="ww-chip ${width === cw ? "is-on" : ""}" data-wwact="set-path-width"
+       data-val="${esc(cw.key)}" aria-pressed="${width === cw}" data-tooltip="${esc(cw.capacity)}">
+       <i class="fa-solid ${esc(cw.icon)}"></i>${esc(cw.short)}
+     </button>`).join("");
+  const message = !from ? "Выберите начало маршрута" : !to ? "Выберите конечный узел"
+    : failed ? "Нет пути для выбранного габарита"
+    : `Переходов ${route.hops}${route.breachedCount ? ` · Прорывов ${route.breachedCount}` : ""}${route.nexusHops ? ` · Нексус ${route.nexusHops}` : ""}`;
+  const endpoints = complete ? from.name + " → " + to.name : from?.name || "";
+  const action = complete ? "clear-path" : "toggle-path-mode";
+  const tip = complete ? "Сбросить маршрут" : "Закрыть режим маршрута";
+  return `<div class="ww-stage-banner is-route ${failed ? "is-danger" : ""}">
+    <span class="ww-route-summary" role="status" data-tooltip="${esc(endpoints)}">
+      <i class="fa-solid ${failed ? "fa-triangle-exclamation" : "fa-route"}"></i> ${esc(message)}
+    </span>
+    <span class="ww-chips" role="group" aria-label="Габарит отряда">${chips}</span>
+    <button type="button" class="ww-ico-btn" data-wwact="${action}" data-tooltip="${tip}" aria-label="${tip}">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
   </div>`;
 }
 
-export function activeModeBannerHtml(W, isGM) {
-  if (ST.pathMode) return pathBannerHtml(W);
+export function activeModeBannerHtml(W, isGM, view) {
+  if (ST.pathMode) return pathBannerHtml(view);
   if (isGM && ST.asPlayer) return webwayPlayerViewBannerHtml(W, isGM);
   if (!isGM || ST.asPlayer || ST.tool === "select") return "";
   const exitBtn = `<button type="button" class="ww-banner-exit" data-wwtool="select" data-tooltip="Вернуться к инструменту «Выбор» (Esc)"><i class="fa-solid fa-xmark"></i> Выбор (Esc)</button>`;
@@ -227,6 +225,7 @@ export function syncStageCtlButtons(host) {
     const k = b.dataset.wwlayer;
     if (k && Object.prototype.hasOwnProperty.call(ST.layers, k)) {
       b.classList.toggle("is-off", !ST.layers[k]);
+      b.setAttribute("aria-pressed", String(Boolean(ST.layers[k])));
     }
   });
 }
@@ -235,7 +234,7 @@ export function ensureScaffold(host) {
   if (host.dataset.wwHydrated === "1") return;
   // Освобождаем прежние WebGL2-контексты и ResizeObserver при пересборке DOM (исключает утечку GPU-памяти!)
   if (ST.gl) { ST.gl.dispose(); ST.gl = null; }
-  if (ST.diorama) { ST.diorama.dispose(); ST.diorama = null; }
+  if (ST.diorama) { ST.diorama.dispose({ releaseContext: true }); ST.diorama = null; }
   if (ST.resizeObs) { ST.resizeObs.disconnect(); ST.resizeObs = null; }
   ST.stageW = 0;
   ST.stageH = 0;
@@ -250,15 +249,17 @@ export function ensureScaffold(host) {
       <canvas class="ww-dio-gl"></canvas>
       <canvas class="ww-ov2d"></canvas>
       <canvas class="ww-canvas"></canvas>
-      <div class="ww-legend" role="group" aria-label="Фильтры слоёв Паутины">
-        <button type="button" class="ww-leg-item" data-wwlayer="arterial" data-tooltip="Переключить главные золотые артерии"><i class="ww-leg-swatch is-giant" style="--c:#f6c453"></i>Артерии</button>
-        <button type="button" class="ww-leg-item" data-wwlayer="secondary" data-tooltip="Переключить бирюзовые ветви и капилляры"><i class="ww-leg-swatch is-med" style="--c:#38e8ff"></i>Ветви</button>
-        <button type="button" class="ww-leg-item" data-wwlayer="breached" data-tooltip="Переключить прорывы Варпа и нарушенные пути"><i class="ww-leg-swatch is-med" style="--c:#c448ff"></i>Прорывы</button>
-        <button type="button" class="ww-leg-item ww-3d-only" data-wwlayer="rings" data-tooltip="Переключить орбитальные рунные кольца"><i class="ww-leg-swatch is-narrow" style="--c:#f2cf78"></i>Кольца</button>
-        <button type="button" class="ww-leg-item ww-3d-only" data-wwlayer="strata" data-tooltip="Переключить сферы и сетку эшелонов"><i class="ww-leg-swatch is-narrow" style="--c:#5ce6f2"></i>Слои</button>
-        <button type="button" class="ww-leg-item" data-wwlayer="labels" data-tooltip="Показать / скрыть подписи узлов и зон (L)"><i class="fa-solid fa-tags" style="font-size:10px;opacity:0.86"></i>Подписи</button>
+      <div class="ww-stage-top">
+        <div class="ww-legend" role="group" aria-label="Фильтры слоёв Паутины">
+          <button type="button" class="ww-leg-item" data-wwlayer="arterial" data-tooltip="Переключить главные артерии"><i class="ww-leg-swatch is-giant" style="--c:#78c1d9"></i>Артерии</button>
+          <button type="button" class="ww-leg-item" data-wwlayer="secondary" data-tooltip="Переключить ветви и капилляры"><i class="ww-leg-swatch is-med" style="--c:#6b91b9"></i>Ветви</button>
+          <button type="button" class="ww-leg-item" data-wwlayer="breached" data-tooltip="Переключить прорывы Варпа и нарушенные пути"><i class="ww-leg-swatch is-med" style="--c:#ff638a"></i>Прорывы</button>
+          <button type="button" class="ww-leg-item" data-wwlayer="rings" data-tooltip="Переключить орбитальные рунные кольца"><i class="ww-leg-swatch is-narrow" style="--c:#82b5e0"></i>Кольца</button>
+          <button type="button" class="ww-leg-item" data-wwlayer="strata" data-tooltip="Переключить сферы и сетку эшелонов"><i class="ww-leg-swatch is-narrow" style="--c:#5ce6f2"></i>Слои</button>
+          <button type="button" class="ww-leg-item" data-wwlayer="labels" data-tooltip="Показать / скрыть подписи узлов и зон (L)"><i class="fa-solid fa-tags" style="font-size:10px;opacity:0.86"></i>Подписи</button>
+        </div>
+        <div class="ww-banner-slot"></div>
       </div>
-      <div class="ww-banner-slot"></div>
       <div class="ww-empty-slot"></div>
       <div class="ww-strata-slot"></div>
       <div class="ww-stage-hint"></div>
@@ -295,6 +296,7 @@ export function ensureScaffold(host) {
       if (w >= 20 && h >= 20 && (w !== ST.stageW || h !== ST.stageH)) {
         ST.stageW = w;
         ST.stageH = h;
+        ST.hudHeight = (stageEl.querySelector(".ww-stage-top")?.offsetHeight || 30) + 18;
         ST.stageRect = null;
         ST.camCfgKey = "";
         ST.dirtyFrame = true;

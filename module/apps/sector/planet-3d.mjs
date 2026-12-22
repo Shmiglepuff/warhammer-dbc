@@ -4,7 +4,10 @@
 // тенью планеты на кольцах, Френель-атмосферой и трещинами расколотых миров).
 
 import { GlbMeshRenderer, buildAxialModelMatrix } from "./glb-mesh-gl.mjs";
+import { DossierRaster } from "./webgl/planet-raster.mjs";
 import { FULLSCREEN_VS, PLANET_FS } from "./webgl/planet-3d-shaders.mjs";
+import { setPlanetArtUniforms } from "./webgl/planet-art-shaders.mjs";
+import { createPlanetLightMap, bindPlanetLightMap, NEUTRAL_SURFACE, PLANET_LIGHT_UNIT } from "./webgl/planet-lights.mjs";
 import { createNoise3DTexture } from "./webgl/noise-textures-gl.mjs";
 import { PLANET_PRESETS, PLANET_VARIANT_BANKS, resolvePlanet3DSpec } from "./webgl/planet-presets.mjs";
 import { resolveShatteredShardsGlbUrl } from "../../constants/star-system-extended.mjs";
@@ -34,6 +37,7 @@ const SHARED_PLANET_GL = {
   prog: null,
   u: null,
   vao: null,
+  planetLightMap: null,
   noise3DTex: null
 };
 
@@ -55,7 +59,7 @@ function getSharedPlanetGL() {
   if (SHARED_PLANET_GL.ready) return SHARED_PLANET_GL.gl ? SHARED_PLANET_GL : null;
   if (SHARED_PLANET_GL.failed || typeof document === "undefined") return null;
   try {
-    const off = document.createElement("canvas");
+    const off = SHARED_PLANET_GL.canvas || document.createElement("canvas");
     off.width = 340;
     off.height = 176;
     const gl = off.getContext("webgl2", { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: "low-power" });
@@ -69,38 +73,43 @@ function getSharedPlanetGL() {
     gl.deleteShader(vs);
     gl.deleteShader(fs);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const info = gl.getProgramInfoLog(prog) || "dossier shader link error";
       gl.deleteProgram(prog);
-      SHARED_PLANET_GL.failed = true;
-      return null;
+      throw new Error(info);
     }
     const vao = gl.createVertexArray();
     const noise3DTex = createNoise3DTexture(gl);
-    const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPlanetoid", "uWriteDepth", "uCenterDepth", "uColA", "uColB", "uAtmoCol", "uSizeScale", "uNoise3D"];
+    const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPlanetoid", "uWriteDepth", "uCenterDepth", "uColA", "uColB", "uAtmoCol", "uSizeScale", "uNoise3D", "uSurface", "uCityMap", "uHasArt", "uArt[0]"];
     const u = Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
-    off.addEventListener("webglcontextlost", ev => {
-      ev.preventDefault();
-      SHARED_PLANET_GL.glb?.markContextLost?.();
-      SHARED_PLANET_GL.ready = false;
-      SHARED_PLANET_GL.gl = null;
-      SHARED_PLANET_GL.glb = null;
-      SHARED_PLANET_GL.prog = null;
-      SHARED_PLANET_GL.u = null;
-      SHARED_PLANET_GL.vao = null;
-      SHARED_PLANET_GL.noise3DTex = null;
-    });
-    off.addEventListener("webglcontextrestored", () => {
-      SHARED_PLANET_GL.failed = false;
-      SHARED_PLANET_GL.canvas = null;
-      for (const inst of _liveGlobes) {
-        if (!inst.disposed && inst.canvas.isConnected && inst.canvas.offsetParent !== null) {
-          inst.renderOnce(0, true);
+    // Rebuild on the restored canvas itself, with one listener pair per context.
+    if (!SHARED_PLANET_GL.canvas) {
+      off.addEventListener("webglcontextlost", ev => {
+        ev.preventDefault();
+        SHARED_PLANET_GL.glb?.markContextLost?.();
+        SHARED_PLANET_GL.ready = false;
+        SHARED_PLANET_GL.failed = true;
+        SHARED_PLANET_GL.gl = null;
+        SHARED_PLANET_GL.glb = null;
+        SHARED_PLANET_GL.prog = null;
+        SHARED_PLANET_GL.u = null;
+        SHARED_PLANET_GL.vao = null;
+        SHARED_PLANET_GL.noise3DTex = null;
+        SHARED_PLANET_GL.planetLightMap = null;
+      });
+      off.addEventListener("webglcontextrestored", () => {
+        SHARED_PLANET_GL.failed = false;
+        for (const inst of _liveGlobes) {
+          if (!inst.disposed && inst.canvas.isConnected && inst.canvas.offsetParent !== null) {
+            inst.renderOnce(0, true);
+          }
         }
-      }
-    });
+      });
+    }
     const glb = new GlbMeshRenderer(gl);
     glb.maxTexSize = 512;
     glb.onAssetReady = () => {
       for (const inst of _liveGlobes) {
+        if (!inst.spec?.shattered && !inst.spec?.glbUrl && !inst.spec?.glbLodUrl) continue;
         if (!inst.disposed && inst.canvas.isConnected && inst.canvas.offsetParent !== null) {
           inst.renderOnce(0, true);
         }
@@ -113,6 +122,7 @@ function getSharedPlanetGL() {
     SHARED_PLANET_GL.u = u;
     SHARED_PLANET_GL.vao = vao;
     SHARED_PLANET_GL.noise3DTex = noise3DTex;
+    SHARED_PLANET_GL.planetLightMap = createPlanetLightMap(gl);
     SHARED_PLANET_GL.ready = true;
     return SHARED_PLANET_GL;
   } catch (err) {
@@ -160,7 +170,7 @@ export class DossierPlanet3D {
   _wireDrag() {
     const c = this.canvas;
     this._onDown = ev => {
-      if (ev.button !== 0) return;
+      if (this.staticPreview || ev.button !== 0) return;
       this.drag = { x: ev.clientX, y: ev.clientY, spin: this.spinOffset, tilt: this.tiltOffset };
       c.setPointerCapture?.(ev.pointerId);
     };
@@ -177,11 +187,17 @@ export class DossierPlanet3D {
     c.addEventListener("pointercancel", this._onUp);
   }
 
-  setSpec(spec) {
+  setSpec(spec, { preserveView = false, staticPreview = false } = {}) {
     this._clearHeroTimer();
-    this.spinOffset = 0;
-    this.tiltOffset = 0.18;
+    this.staticPreview = staticPreview;
+    this.editingArt = preserveView && !staticPreview && !!spec?.art;
+    if (staticPreview) this.stop();
+    if (!preserveView) {
+      this.spinOffset = 0;
+      this.tiltOffset = 0.18;
+    }
     this.spec = { ...PLANET_PRESETS.hive, ...(spec || {}) };
+    this.raster = null;
     _liveGlobes.add(this);
     _ensurePlanetVisHook();
     this.renderOnce(0, true);
@@ -191,8 +207,12 @@ export class DossierPlanet3D {
   renderOnce(dt = 0, force = false) {
     if (this.disposed || !this.canvas.isConnected) { this.stop(); return; }
     if (!force && (this.canvas.offsetParent === null || (typeof document !== "undefined" && document.hidden))) return;
-    const cssW = Math.max(120, Math.min(480, Math.round(this.canvas.clientWidth || 320)));
-    const cssH = Math.max(90, Math.min(260, Math.round(this.canvas.clientHeight || 160)));
+    // Bound the *pair* of dimensions, preserving aspect ratio and HiDPI detail.
+    const width = this.canvas.clientWidth || 320;
+    const height = this.canvas.clientHeight || 160;
+    const pixelRatio = this.staticPreview ? 1 : Math.min(960 / width, 520 / height, 2, Math.max(1.25, globalThis.devicePixelRatio || 1));
+    const cssW = Math.max(1, Math.round(width * pixelRatio));
+    const cssH = Math.max(1, Math.round(height * pixelRatio));
     if (!force && (this.canvas.clientWidth < 10 || this.canvas.clientHeight < 10)) return;
     if (this.canvas.width !== cssW || this.canvas.height !== cssH) {
       this.canvas.width = cssW;
@@ -201,11 +221,16 @@ export class DossierPlanet3D {
     const reduced = document.documentElement?.classList?.contains("wh-anim-off");
     if (!reduced && !this.drag) this.time = (this.time + dt) % 3600;
 
+    if (this.spec?.isMasked) {
+      this.ctx2d?.clearRect(0, 0, cssW, cssH);
+      return;
+    }
     const shared = getSharedPlanetGL();
     if (!shared || !this.ctx2d) {
       this._renderFallback2D(cssW, cssH);
       return;
     }
+    this.raster = null;
     const { canvas: off, gl, glb, prog, u, vao } = shared;
     if (off.width !== cssW || off.height !== cssH) {
       off.width = cssW;
@@ -287,6 +312,10 @@ export class DossierPlanet3D {
       gl.uniform1i(u.uNoise3D, 3);
     }
     gl.bindVertexArray(vao);
+    bindPlanetLightMap(gl, shared.planetLightMap);
+    gl.uniform1i(u.uCityMap, PLANET_LIGHT_UNIT);
+    gl.uniform4fv(u.uSurface, s.surface || NEUTRAL_SURFACE);
+    setPlanetArtUniforms(gl, u, s);
     gl.uniform2f(u.uRes, cssW, cssH);
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1f(u.uSeed, s.seed || 42);
@@ -336,6 +365,26 @@ export class DossierPlanet3D {
     ctx.fillStyle = "#06080f";
     ctx.fillRect(0, 0, w, h);
     const s = this.spec;
+    if (this.raster?.spec !== s) {
+      this.raster = new DossierRaster(s, raster => {
+        if (!this.disposed && this.raster === raster && this.canvas.isConnected) this.renderOnce(0, true);
+      }, this.staticPreview ? 128 : this.editingArt ? 256 : 512);
+      if (this.editingArt) {
+        // Keep software previews responsive during slider input. Resolve the
+        // full sphere once the user pauses, unless it has already been replaced.
+        this._heroTimer = setTimeout(() => {
+          this._heroTimer = 0;
+          if (this.disposed || !this.canvas.isConnected || this.raster?.spec !== s) return;
+          this.editingArt = false;
+          this.raster = null;
+          this.renderOnce(0, true);
+        }, 170);
+      }
+    }
+    if (this.raster.draw(ctx, w, h, this.spinOffset + this.time * 0.055, this.tiltOffset)) {
+      this._syncHostState(true, false);
+      return;
+    }
     const r = Math.min(w, h) * 0.42;
     const cx = w * 0.5, cy = h * 0.54;
     const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
@@ -349,7 +398,7 @@ export class DossierPlanet3D {
   }
 
   start() {
-    if (this.raf || this.disposed) return;
+    if (this.staticPreview || this.raf || this.disposed) return;
     if (document.documentElement?.classList?.contains("wh-anim-off")) return;
     if (typeof document !== "undefined" && document.hidden) {
       _liveGlobes.add(this);
@@ -393,6 +442,7 @@ export class DossierPlanet3D {
 
   dispose() {
     this.disposed = true;
+    this.raster = null;
     this._clearHeroTimer();
     _liveGlobes.delete(this);
     this.stop();

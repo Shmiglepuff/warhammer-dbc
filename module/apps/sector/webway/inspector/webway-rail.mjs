@@ -80,7 +80,7 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
         <div class="ww-sec-hd"><span>Выбранный объект</span><small>${selNode ? "Узел" : (selEdge ? "Коридор" : "Зона")}</small></div>
         <div class="ww-sel-name">${esc(targetName)}</div>
         <div class="ww-qacts">
-          ${selNode ? `<button type="button" class="ww-btn is-sm" data-wwact="start-corridor-from" data-id="${esc(selNode.id)}" data-tooltip="Провести коридор от этого узла к другому"><i class="fa-solid fa-route"></i><span>Коридор отсюда</span></button>` : ""}
+          ${selNode ? `<button type="button" class="ww-btn is-sm" data-wwact="start-corridor-from" data-id="${esc(selNode.id)}" data-tooltip="Провести коридор от этого узла к другому"><i class="fa-solid fa-route"></i><span>Коридор</span></button>` : ""}
           ${selNode ? `<button type="button" class="ww-btn is-sm" data-wwact="duplicate-node" data-id="${esc(selNode.id)}" data-tooltip="Создать копию узла рядом"><i class="fa-solid fa-copy"></i><span>Дубль</span></button>` : ""}
           ${selNode ? `<button type="button" class="ww-btn is-sm" data-wwact="route-from-node" data-id="${esc(selNode.id)}" data-tooltip="Проложить маршрут от этого узла"><i class="fa-solid fa-compass"></i><span>Маршрут</span></button>` : ""}
           <button type="button" class="ww-btn is-sm" data-wwact="quick-toggle-fog" data-tooltip="Переключить видимость игрокам"><i class="fa-solid ${isRev ? "fa-eye-slash" : "fa-eye"}"></i><span>${isRev ? "Скрыть" : "Открыть"}</span></button>

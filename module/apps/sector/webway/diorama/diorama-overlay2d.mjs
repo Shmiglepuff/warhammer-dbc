@@ -2,6 +2,8 @@
 // 2D-оверлей меток и хит-тест Уровня 2 (3D-диорама Комморрага и узлов Паутины).
 
 import { COMMORRAGH_ARCHETYPE_META, COMMORRAGH_FACTIONS, COMMORRAGH_LINK_TYPES } from "../webway-diorama-data.mjs";
+import { cityBounds } from "./commorragh-assets.mjs";
+import { metalTint, paintRoutes } from "./commorragh-plan.mjs";
 
 const MAJOR_ARCHETYPES = new Set([
   "black_heart_citadel", "grand_crucibael", "khaines_gate", "ilmaea_sun", "aelindrach_rift", "webway_gate"
@@ -11,6 +13,54 @@ const PRIMARY_DIORAMA_ARCHETYPES = new Set([
 ]);
 const _dioOvCache = new WeakMap();
 const _dioTwCache = new Map();
+
+// Пока камера поворачивается, у подписи есть несколько фиксированных мест
+// привязки. Предпочитаем свободное небо над шпилем, затем пространство сбоку.
+function fitLabel(c, placed, bodies, width, height, plan) {
+  const { w,h } = c;
+  const side = c.x < width*.5 ? -1 : 1;
+  const span = w*.5+c.radius+9;
+  const candidates = [
+    [0, -h-8], [side*span, -h*.5], [-side*span, -h*.5],
+    [0, c.bottom-c.y+6], [side*span, -h-14], [-side*span,-h-14]
+  ];
+  let best = null, cost = Infinity;
+  for (let i=0;i<candidates.length;i++) {
+    const [dx,dy] = candidates[i];
+    const x1 = Math.max(5,Math.min(width-w-6,Math.round(c.x+dx-w*.5)))+.5;
+    const y1 = Math.max(6,Math.min(height-h-6,Math.round(c.y+dy)))+.5;
+    const x2=x1+w, y2=y1+h;
+    if (placed.some(b=>x1<b.x2+5 && x2>b.x1-5 && y1<b.y2+4 && y2>b.y1-4)) continue;
+    let score = i*.09;
+    for (const body of bodies) {
+      if (x1>=body.x2 || x2<=body.x1 || y1>=body.y2 || y2<=body.y1) continue;
+      const overlapX=Math.min(x2,body.x2)-Math.max(x1,body.x1);
+      const overlapY=Math.min(y2,body.y2)-Math.max(y1,body.y1);
+      score += overlapX*overlapY/(w*h)*(plan ? 22 : 4);
+    }
+    if (score<cost) {
+      best={x1,y1,x2,y2}; cost=score;
+      if (cost===0) break;
+    }
+  }
+  return best;
+}
+
+function leader(ctx, c, {x1,y1,x2,y2}) {
+  const x = Math.min(x2,Math.max(x1,c.x));
+  const y = Math.min(y2,Math.max(y1,c.anchor));
+  if (Math.hypot(x-c.x, y-c.anchor)<16) return;
+  ctx.save();
+  ctx.strokeStyle = c.isSel || c.inPath ? "#dbac68ba" : "#cabc9e91";
+  ctx.lineWidth = .85;
+  ctx.beginPath();
+  ctx.moveTo(c.x,c.anchor);
+  ctx.lineTo(x,y);
+  ctx.stroke();
+  ctx.fillStyle = c.color;
+  ctx.fillRect(Math.round(c.x)-1,Math.round(c.anchor)-1,3,3);
+  ctx.restore();
+}
 
 function drawDioEditorPill(ctx, x, y, text, cssW, cssH, {
   bg = "rgba(12, 8, 24, 0.94)",
@@ -59,12 +109,14 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
     state.forceOverlay || state.ghost || state.linkFrom || state.draggingId || tool !== "select"
   );
   const strataKey = visStrata ? [...visStrata].sort().join(",") : "all";
-  const stateKey = `${data.id || ""}|${state.dataRev || 0}|${data.nodes?.length || 0}|${selId}|${hovId}|${showLbl ? 1 : 0}|${showHidden ? 1 : 0}|${tool}|${strataKey}|${pw}x${ph}`;
+  const plan = Boolean(cam.plan);
+  const path = new Set(state.path?.ids);
+  const stateKey = `${data.id || ""}|${state.dataRev || 0}|${data.nodes?.length || 0}|${selId}|${hovId}|${showLbl ? 1 : 0}|${showHidden ? 1 : 0}|${tool}|${strataKey}|${pw}x${ph}|${plan}|${state.path?.edges?.join(",") || ""}|${[...path].join(",")}|${state.showTerritories}`;
 
   if (!resized && !hasInteractive) {
     const prev = _dioOvCache.get(canvas);
     if (
-      prev && prev.stateKey === stateKey
+      prev && prev.data === data && prev.stateKey === stateKey
       && Math.abs(prev.tx - cam.tx) < 1e-3 && Math.abs(prev.ty - cam.ty) < 1e-3 && Math.abs(prev.tz - cam.tz) < 1e-3
       && Math.abs(prev.dist - cam.dist) < 1e-3 && Math.abs(prev.yaw - cam.yaw) < 1e-4 && Math.abs(prev.pitch - cam.pitch) < 1e-4
     ) {
@@ -79,8 +131,10 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
   if (!ctx) return [];
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
+  ctx.letterSpacing="0px";
 
   const byId = new Map((data.nodes || []).map(n => [n.id, n]));
+  paintRoutes(ctx, cam, data, byId, state, cssW, cssH);
   const pr = { x: 0, y: 0, depth: 0, visible: false, scale: 0 };
 
   // ── 0a. Призрачный 3D-прицел постановки объекта или квартала (+ авто-связь и отвес к ярусу Y=0) ──
@@ -243,18 +297,29 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
 
   if (!showLbl && !hovId && !state.linkFrom) {
     const empty = [];
-    if (!hasInteractive) _dioOvCache.set(canvas, { stateKey, tx: cam.tx, ty: cam.ty, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitch: cam.pitch, hitBoxes: empty });
+    if (!hasInteractive) _dioOvCache.set(canvas, { data, stateKey, tx: cam.tx, ty: cam.ty, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitch: cam.pitch, hitBoxes: empty });
     return empty;
   }
 
   // Прогрессивный зум-LOD: при сильном отдалении — только главные ориентиры; при приближении раскрываются все районы
-  const isFarOut = cam.dist > 108;
+  const isFarOut = cam.dist > 132;
   const isOverview = cam.dist > 74 && !isFarOut;
   const isMidZoom = cam.dist > 46 && !isFarOut && !isOverview;
-  const maxAmbient = isFarOut ? 6 : (isOverview ? 9 : (isMidZoom ? 18 : 64));
+  const compact = plan || data.nodes.length <= 18;
+  const budget = Math.max(4, Math.floor(cssW*cssH/72000));
+  const atlas = data.id==="commorragh";
+  const landscape=atlas && !plan;
+  const maxAmbient = landscape ? (path.size ? 1 : (cam.dist>74 ? 4 : 2)) : atlas && plan ? Math.max(6,Math.floor(cssW*cssH/76500)) : compact ? 54 : isFarOut ? Math.min(9,budget) :
+    (isOverview ? Math.min(11,budget) : Math.min(isMidZoom ? 18 : 24,budget+4));
 
   const candidates = [];
-  ctx.font = '600 11px "WH Philosopher", "Segoe UI", sans-serif';
+  const bodies = [];
+  if (atlas && state.gallery && !plan) {
+    bodies.push({x1:cssW-190,x2:cssW,y1:cssH*.5-155,y2:cssH*.5+155,depth:-120});
+    bodies.push({x1:0,x2:Math.min(450,cssW*.35),y1:cssH-192,y2:cssH,depth:-120});
+  }
+  ctx.font = landscape ? '500 14px "WH Cormorant SC", Georgia, serif' : '600 12px "Segoe UI", sans-serif';
+  if(landscape) ctx.letterSpacing="1.15px";
 
   for (const n of (data.nodes || [])) {
     if (visStrata && !visStrata.has(n.stratum)) continue;
@@ -263,29 +328,41 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
     if (!showLbl && !isHov && !isSel) continue;
     const isMajor = MAJOR_ARCHETYPES.has(n.archetype);
     const isPrimary = PRIMARY_DIORAMA_ARCHETYPES.has(n.archetype);
-    if (showLbl && !isSel && !isHov) {
-      if (isFarOut && !isMajor) continue;
-      if (isOverview && !isPrimary) continue;
-    }
-    const meta = COMMORRAGH_ARCHETYPE_META[n.archetype] || { height: 10 };
-    const yOff = n.inverted ? -Math.min(5, meta.height * 0.3) : Math.min(13, meta.height * 0.65) * (n.scale || 1);
+    const meta = COMMORRAGH_ARCHETYPE_META[n.archetype] || { height: 10, footprint: 4 };
+    const sc = n.scale || 1;
+    const bounds=landscape ? cityBounds(n) : null;
+    const yOff = bounds ? (bounds.top-n.y) : n.inverted ? -Math.min(5, meta.height * 0.3)*sc : Math.min(18,meta.height*.72)*sc;
     cam.projectWorld(n.x, n.y + yOff, n.z, pr);
     if (!pr.visible) continue;
-    if (pr.x < 48 || pr.x > cssW - 48 || pr.y < 54 || pr.y > cssH - 64) continue;
-    const rawLbl = n.name.length > 26 ? `${n.name.slice(0, 24).trimEnd()}…` : n.name;
-    const label = (showHidden && n.gmOnly) ? `[ГМ] ${rawLbl}` : rawLbl;
+    const base=cam.projectWorld(n.x,n.y,n.z);
+    if (base.depth <= 0) continue;
+    const radius=plan ? Math.max(11, Math.min(21, Math.sqrt(base.scale)*4*sc)) :
+      Math.max(8,Math.min(92,meta.footprint*base.scale*sc*.85));
+    const high = Math.min(pr.y,base.y) - radius * (plan?1:.22);
+    const low = bounds ? cam.projectWorld(n.x,bounds.low,n.z).y : Math.max(pr.y,base.y) + radius * (plan?1:.5);
+    bodies.push({x1:base.x-radius,x2:base.x+radius,y1:high,y2:low,depth:base.depth});
+    if (pr.x < 16 || pr.x > cssW - 16 || pr.y < 14 || pr.y > cssH - 15) continue;
+    const landmark = ({ "corespur-black-heart":"Коршпур", "port-lost-souls":"Порт Заблудших Душ", "crucibael-arena":"Крусибаэль", "khaines-gate-core":"Врата Кхейна","aelindrach-shadow":"Элиндрах","iron-thorn-pandaimon":"Пандаймон","sec-maegra":"Сек-Мегра" })[n.id];
+    if(landscape && !isSel && !isHov && !path.has(n.id) && n.archetype==="ilmaea_sun") continue;
+    const rawLbl = landscape && !isHov && landmark ? landmark : !isHov && !isSel && n.name.length > 26 ? `${n.name.slice(0, 24).trimEnd()}…` : n.name;
+    const control = state.showTerritories && Number.isFinite(n.influence) &&
+      n.archetype!=="ilmaea_sun" && (n.influence<100 || isSel || isHov) ? ` · ${n.influence}%` : "";
+    const txt = ((showHidden && n.gmOnly) ? `[ГМ] ${rawLbl}` : rawLbl) + control;
+    const label=landscape ? txt.toLocaleUpperCase("ru") : txt;
     let tw = _dioTwCache.get(label);
     if (tw === undefined) {
       tw = ctx.measureText(label).width;
       if (_dioTwCache.size > 400) _dioTwCache.clear();
       _dioTwCache.set(label, tw);
     }
-    const w = tw + 26, h = 22;
+    const w = Math.min(cssW-16, Math.ceil(tw)+26), h = landscape?26:23;
     const fac = COMMORRAGH_FACTIONS[n.factionId] || { color: "#25f4c8" };
     candidates.push({
-      id: n.id, label, x: pr.x, y: pr.y, w, h,
-      isSel, isHov, isHidden: Boolean(showHidden && n.gmOnly), color: fac.color,
-      priority: (isSel ? 10000 : 0) + (isHov ? 2500 : 0) + (isMajor ? 460 : (isPrimary ? 240 : 0)) - pr.depth
+      id: n.id, label, x: pr.x, y: high, bottom: low, radius, w, h, depth: base.depth,
+      anchor: plan ? high : Math.max(6,Math.min(cssH-6,pr.y)),
+      isSel, isHov, isHidden: Boolean(showHidden && n.gmOnly), color: metalTint(fac.color),
+      inPath: path.has(n.id),
+      priority: (landscape&&landmark?480:0) + (isSel ? 10000 : 0) + (isHov ? 2500 : 0) + (path.has(n.id) ? 1400 : 0) + (isMajor ? 460 : (isPrimary ? 240 : 0)) - pr.depth
     });
   }
 
@@ -295,44 +372,67 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
   let ambientPlaced = 0;
 
   for (const c of candidates) {
-    if (!c.isSel && !c.isHov && ambientPlaced >= maxAmbient) continue;
-    const x1 = c.x - c.w * 0.5, y1 = c.y - c.h - 4;
-    const x2 = x1 + c.w, y2 = y1 + c.h;
-    const gap = isFarOut || isOverview ? 8 : 4;
-    const padBox = { x1: x1 - gap, y1: y1 - gap * 0.75, x2: x2 + gap, y2: y2 + gap * 0.75 };
-    if (!c.isSel && !c.isHov && placed.some(b => padBox.x1 < b.x2 && padBox.x2 > b.x1 && padBox.y1 < b.y2 && padBox.y2 > b.y1)) {
-      continue;
-    }
-    placed.push(padBox);
+    if (!c.isSel && !c.isHov && !c.inPath && ambientPlaced >= maxAmbient) continue;
+    if (c.w > cssW - 16) continue;
+    if (!plan && !c.isSel && !c.isHov && !c.inPath && bodies.some(b =>
+      b.depth+8<c.depth && c.x>b.x1 && c.x<b.x2 && c.anchor>b.y1 && c.anchor<b.y2
+    )) continue;
+    const box = fitLabel(c,placed,bodies,cssW,cssH,plan);
+    if (!box || (landscape && bodies.some(r=>r.depth<0&&box.x2>r.x1&&box.x1<r.x2&&box.y1<r.y2&&box.y2>r.y1))) continue;
+    placed.push({...box,c});
     if (!c.isSel && !c.isHov) ambientPlaced++;
-    hitBoxes.push({ id: c.id, x1, y1, x2, y2 });
-
+    hitBoxes.push({ id: c.id, ...box });
+  }
+  for (const box of placed) leader(ctx,box.c,box);
+  for (const {c,x1,y1,x2,y2} of placed) {
     ctx.save();
     if (c.isHidden) ctx.globalAlpha = 0.80;
-    ctx.fillStyle = c.isSel ? "rgba(18, 12, 36, 0.96)" : (c.isHov ? "rgba(26, 18, 48, 0.94)" : "rgba(8, 5, 16, 0.84)");
-    ctx.strokeStyle = (c.isHov && tool === "erase") ? "#ff5c84" : (c.isSel ? "#25f4c8" : (c.isHidden ? "#a8bcff" : (c.isHov ? c.color : "rgba(154, 138, 198, 0.38)")));
+    if (landscape) {
+      const active=c.isSel||c.isHov||c.inPath;
+      const cx=(x1+x2)/2,cy=(y1+y2)/2;
+      ctx.fillStyle=active?"#100e0cd9":"#090a0d99";
+      ctx.shadowColor="#020305";
+      ctx.shadowBlur=10;
+      ctx.fillRect(x1,y1,x2-x1,y2-y1);
+      ctx.shadowBlur=0;
+      ctx.strokeStyle=active?"#d3b889":"#ac9b7955";
+      ctx.lineWidth=1;
+      ctx.beginPath();
+      ctx.moveTo(x1+4,y2);ctx.lineTo(x2-4,y2);
+      ctx.stroke();
+      ctx.fillStyle=active?"#ffdfa9":"#e7ded0";
+      ctx.textAlign="center";
+      ctx.textBaseline="middle";
+      ctx.fillText(c.label,cx,cy+1,c.w-18);
+      ctx.restore();
+      continue;
+    }
+    ctx.fillStyle = c.isSel ? "#382519f5" : (c.isHov ? "#252529f4" : "#0a0c10e8");
+    ctx.strokeStyle = (c.isHov && tool === "erase") ? "#ec8068" : (c.isSel || c.inPath ? "#d6ac72" : (c.isHidden ? "#a98b97" : (c.isHov ? c.color : "#73695d94")));
     ctx.lineWidth = c.isSel || (c.isHov && tool === "erase") ? 1.6 : 1.0;
     if (c.isHidden) ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    ctx.roundRect(x1, y1, c.w, c.h, 4);
+    ctx.moveTo(x1, y1+5); ctx.lineTo(x1+5,y1); ctx.lineTo(x2,y1);
+    ctx.lineTo(x2,y2-5); ctx.lineTo(x2-5,y2); ctx.lineTo(x1,y2);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Цветная левая полоска фракции + точка-маркер
+    // Марка контролирующей фракции.
     ctx.fillStyle = c.color;
-    ctx.fillRect(x1 + 0.5, y1 + 1, 3, c.h - 2);
     ctx.beginPath();
-    ctx.arc(x1 + 10.5, y1 + c.h * 0.5, 2.8, 0, Math.PI * 2);
+    ctx.moveTo(x1+9,y1+5);ctx.lineTo(x1+12,y1+11.5);
+    ctx.lineTo(x1+9,y2-5);ctx.lineTo(x1+6,y1+11.5);ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = "#f4effa";
+    ctx.fillStyle = c.isSel || c.inPath ? "#f8d49f" : "#e4dfd4";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(c.label, x1 + 17, y1 + c.h * 0.5 + 0.5);
+    ctx.fillText(c.label, x1 + 17, y1 + c.h * 0.5 + 0.5, c.w-23);
     ctx.restore();
   }
-  if (!hasInteractive) _dioOvCache.set(canvas, { stateKey, tx: cam.tx, ty: cam.ty, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitch: cam.pitch, hitBoxes });
+  if (!hasInteractive) _dioOvCache.set(canvas, { data, stateKey, tx: cam.tx, ty: cam.ty, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitch: cam.pitch, hitBoxes });
   return hitBoxes;
 }
 
@@ -349,10 +449,23 @@ export function hitTestDiorama(sx, sy, cam, data, labelBoxes = [], visibleStrata
     if (visibleStrata && !visibleStrata.has(n.stratum)) continue;
     const meta = COMMORRAGH_ARCHETYPE_META[n.archetype] || { footprint: 4, height: 12 };
     const sc = n.scale || 1;
+    const bounds=data.id==="commorragh" && !cam.plan && cityBounds(n);
+    if(bounds) {
+      const a=cam.projectWorld(n.x,bounds.top,n.z), b=cam.projectWorld(n.x,bounds.low,n.z);
+      if(a.depth<=0||b.depth<=0)continue;
+      const t=Math.max(0,Math.min(1,(sy-a.y)/(b.y-a.y||1)));
+      const r=Math.max(13,bounds.radius*(a.scale+(b.scale-a.scale)*t)*(.55+.4*Math.sin(t*Math.PI)));
+      const depth=a.depth+(b.depth-a.depth)*t;
+      if(Math.hypot(sx-(a.x+t*(b.x-a.x)),sy-(a.y+t*(b.y-a.y)))<=r && depth<bestDepth){
+        bestId=n.id;bestDepth=depth;
+      }
+      continue;
+    }
     const cy = n.y + (n.inverted ? -meta.height * 0.32 : meta.height * 0.34) * sc;
     cam.projectWorld(n.x, cy, n.z, pr);
     if (!pr.visible) continue;
-    const rPx = Math.max(16, Math.min(64, Math.max(meta.footprint, meta.height * 0.42) * sc * pr.scale));
+    const rPx = cam.plan ? Math.max(14, Math.min(20, Math.sqrt(pr.scale) * 4 * sc)) :
+      Math.max(16, Math.min(64, Math.max(meta.footprint, meta.height * 0.42) * sc * pr.scale));
     if (Math.hypot(sx - pr.x, sy - pr.y) <= rPx && pr.depth < bestDepth) {
       bestDepth = pr.depth;
       bestId = n.id;

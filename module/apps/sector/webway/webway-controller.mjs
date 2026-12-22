@@ -38,6 +38,16 @@ const READ_ONLY_ACTIONS = new Set([
 ]);
 
 async function handleWebwayAction(act, el, host) {
+  if (act?.startsWith("cc-")) {
+    try {
+      const {cityAction} = await import("./commorragh/actions.mjs");
+      await cityAction(act, el, host);
+    } catch (error) {
+      console.error("DBC | Комморра", error);
+      ui.notifications?.error(error.message);
+    }
+    return;
+  }
   const isGM = Boolean(game.user?.isGM);
   const W = READ_ONLY_ACTIONS.has(act) ? currentWebway() : editableWebway();
 
@@ -76,6 +86,18 @@ async function handleWebwayAction(act, el, host) {
   }
 }
 
+if (globalThis.game?.user && !game.user.isGM && globalThis.indexedDB) {
+  import("./commorragh/personal.mjs").then(({preparePersonal})=>preparePersonal());
+}
+// Recompute timed passage availability only on a deadline crossing, including clock rewinds.
+globalThis.Hooks?.on?.("updateWorldTime", (time, delta) => {
+  if (ST.level !== 2 || ST.dioramaKey !== "commorragh" || !ST.host?.isConnected) return;
+  if (ST.city.source?.links?.some(l => l.expiresAt > 0 && (l.expiresAt <= time) !== (l.expiresAt <= time - delta))) {
+    renderChromeAndCanvas(ST.host, ST.ctx);
+    ST.dirtyFrame = true;
+    drawFrame();
+  }
+});
 CTRL_HOOKS.drawFrame = drawFrame;
 CTRL_HOOKS.startLoop = startLoop;
 CTRL_HOOKS.stopWebwayLoop = stopWebwayLoop;

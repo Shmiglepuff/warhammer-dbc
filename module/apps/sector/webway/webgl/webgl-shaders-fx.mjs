@@ -290,7 +290,7 @@ void main() {
   }
 
   if (alpha < 0.01) discard;
-  outColor = vec4(col, alpha);
+  outColor = vec4(col, alpha * 0.72);
 }
 `;
 
@@ -376,7 +376,7 @@ void main() {
   }
 
   if (alpha < 0.01) discard;
-  outColor = vec4(col, alpha);
+  outColor = vec4(col, alpha * 0.72);
 }
 `;
 
@@ -467,7 +467,7 @@ void main() {
     else if (vMode < 1.5) col = mix(vec3(0.78, 0.18, 1.00), vec3(1.00, 0.26, 0.58), core);
     else if (vMode < 2.5) col = mix(vec3(0.98, 0.48, 0.18), vec3(1.0, 0.86, 0.48), core);
     else if (vMode < 3.5) col = mix(vec3(0.96, 0.84, 0.46), vec3(0.68, 0.98, 1.0), core);
-    else if (vMode < 4.5) col = mix(vec3(1.00, 0.90, 0.56), vec3(1.00, 1.00, 0.96), core);
+    else if (vMode < 4.5) col = mix(vec3(0.42, 1.0, 0.93), vec3(1.00, 1.00, 0.96), core);
     else col = mix(vec3(0.22, 0.92, 1.00), vec3(0.92, 1.00, 1.00), core);
   }
 

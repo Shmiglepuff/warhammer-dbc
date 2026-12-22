@@ -12,7 +12,7 @@ import { renderStarClassOptionsHTML, renderStarColorPresetOptionsHTML } from "..
 import { esc } from "../../helpers/html.mjs";
 import { D } from "./state-storage.mjs";
 import { ZONE_ORDER, isStar, modelsForBodyType } from "./system-look.mjs";
-import { STRUCTURE_SECTOR_MODEL_IDS, SPHERICAL_BODY_TYPES, readExplicitSectorModelFlag } from "./sector-models.mjs";
+import { STRUCTURE_SECTOR_MODEL_IDS, SPHERICAL_BODY_TYPES, readBodyModelFlag } from "./sector-models.mjs";
 import {
   SYS_TOOLS, SYS_TOOL_BY_KEY, SYS_TOOL_HOTKEYS,
   canHostSatellite, sysToolHint, computeOrbitPlacement, parentOptionsHTML
@@ -81,7 +81,7 @@ export function renderSystemEditorPanel(actor, selectedBody = null) {
     const canMoon = canHostSatellite(selectedBody);
     const modelList = modelsForBodyType(s.bodyType);
     const curVar = s.modelVariant !== undefined && s.modelVariant !== null ? String(s.modelVariant) : "";
-    const curSectorModel = readExplicitSectorModelFlag(selectedBody, { unwrapActor: false });
+    const curSectorModel = readBodyModelFlag(selectedBody);
     const centralStarsCount = actor.items.filter(i => i.type === "celestialBody" && isStar(i) && (Number(i.system?.starGroup) || 0) === 0).length;
     const showBinaryInteraction = starMode && (Number(s.starGroup) || 0) === 0 && centralStarsCount >= 2;
     const binMode = actor.system?.binaryInteraction || "none";
@@ -153,6 +153,8 @@ export function renderSystemEditorPanel(actor, selectedBody = null) {
               <select data-body-f="parentId">${parentOptionsHTML(actor, s.parentId || "", selectedBody.id)}</select>
             </label>
           </div>
+          ${(planetish || s.bodyType === "gasGiant") && game.user?.isGM && !D.asPlayer ? `
+            <div class="sx-btns"><button type="button" data-act="sys-planet-art" data-body="${esc(selectedBody.id)}"><i class="fa-solid fa-layer-group"></i>Конструктор планеты</button></div>` : ""}
           ${planetish ? `
           <div class="sx-sys-ed-row2">
             <label class="sx-fld"><span>Класс мира</span>

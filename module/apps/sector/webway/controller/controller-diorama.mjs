@@ -1,6 +1,8 @@
+import { cityBounds } from "../diorama/commorragh-assets.mjs";
 // module/apps/sector/webway/controller/controller-diorama.mjs
 // Уровень 2 Паутины: переходы, сохранение, редактирование полей и действия 3D-диорамы.
 
+import { cityState, cityView } from "../commorragh/panel.mjs";
 import { WhDialog } from "../../../../helpers/dialog.mjs";
 import { nodeWorldY } from "../webway-meshes-gl.mjs";
 import {
@@ -21,6 +23,80 @@ import {
 } from "./controller-state.mjs";
 
 const waitMs = ms => new Promise(res => setTimeout(res, ms));
+const motionOff = () => isAnimOff() || Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+const allDecks = () => new Set(COMMORRAGH_STRATA.map(s => s.id));
+
+// Смена яруса меняет только вид уже доступных мест, не данные города или маршрута.
+function showDecks(decks, host, focus) {
+  const nodes = ST.dioramaData.nodes.filter(n => decks.has(n.stratum));
+  if (!nodes.length && ST.dioramaData.nodes.length) return;
+  const cam = ST.dioramaCam;
+  const animate = !motionOff();
+  ST.dioramaStrata = decks;
+  if (!nodes.some(n => n.id === ST.dioramaSelId)) {
+    ST.dioramaSelId = nodes.find(n => n.archetype !== "ilmaea_sun")?.id || nodes[0]?.id || "";
+    ST.city.edge = "";
+  }
+  ST.dioramaHovId = ST.dioramaLinkFrom = "";
+  ST.dioramaGhost = ST.drag = null;
+  ST.dioramaLabelBoxes = [];
+  ST.dioZoomOutAcc = 0;
+  if (decks.size === 1) ST.dioramaPlaceStratum = [...decks][0];
+  if (focus) ST.dioramaTool = "select";
+  cam.fitNodes(nodes, { animated: animate, padding: ST.inspCollapsed ? 1.07 : 1.12, duration: cam.plan ? .42 : .64 });
+  CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
+  if (focus && animate) {
+    // Угасание короткое, не перехватывает мышь и не переживает повторный выбор.
+    for (const layer of host.querySelectorAll(".ww-dio-gl, .ww-ov2d")) {
+      for (const effect of layer.getAnimations?.() || []) if (effect.id === "cc-deck") effect.cancel();
+      layer.animate?.([{opacity: .3}, {opacity: 1}], {id: "cc-deck", duration: 310, easing: "ease-out"});
+    }
+  }
+}
+
+export function focusCityDeck(id, host, multiple=false) {
+  if (ST.level !== 2 || ST.dioramaKey !== "commorragh" || !ST.dioramaData || !host) return;
+  if (id !== "all" && !Object.hasOwn(COMMORRAGH_STRATA_MAP, id)) return;
+  const decks = id === "all" ? allDecks() : multiple ? new Set(ST.dioramaStrata) : new Set([id]);
+  if (multiple && id !== "all") {
+    if (!decks.delete(id)) decks.add(id);
+    if (!decks.size) return;
+  }
+  showDecks(decks, host, true);
+}
+
+/** После замены холста при перерисовке окна требуется новая загрузка геометрии. */
+export function mountDiorama(host) {
+  const canvas = host.querySelector(".ww-dio-gl");
+  if (!ST.diorama && canvas) {
+    ST.dioramaLoadedSig = "";
+    ST.diorama = new WebwayDioramaWebGL(canvas, {
+      onAssetReady: () => { ST.dirtyFrame = true; if (ST.paused || isAnimOff()) CTRL_HOOKS.drawFrame?.(); }
+    });
+  }
+  return Boolean(ST.diorama?.ok);
+}
+
+/** Единый выход по кнопке, ссылке на узел или при смене сектора. */
+export function closeDioramaView({releaseContext = false} = {}) {
+  if (ST.level !== 2) return;
+  ST.level = 1;
+  if (ST.dioramaKey === "commorragh") {
+    ST.inspCollapsed = Boolean(ST.city.previousInspector);
+    ST.dioramaEditMode = false;
+    ST.dioramaCam.setPlan(false);
+    ST.city = cityState();
+  }
+  ST.dioramaCam.fly = null;
+  ST.drag = ST.dioramaGhost = ST.dioramaReturnView = null;
+  ST.dioramaSourceNode = ST.dioramaData = null;
+  ST.dioramaKey = ST.dioramaSelId = ST.dioramaHovId = ST.dioramaLinkFrom = "";
+  ST.dioramaLabelBoxes = [];
+  ST.dioZoomOutAcc = ST.dioZoomOutAt = 0;
+  try { ST.diorama?.dispose({releaseContext}); } catch {}
+  ST.diorama = null;
+  ST.dioramaLoadedSig = "";
+}
 
 /** Подтянуть актуальную 3D-диораму из `W.dioramas` (автоматически синхронизирует Undo, Redo, «Игрок» и правки ГМа). */
 export function syncActiveDioramaFromWebway(W, isGM, { forceReload = false } = {}) {
@@ -29,7 +105,19 @@ export function syncActiveDioramaFromWebway(W, isGM, { forceReload = false } = {
     ? null
     : (W?.nodes?.find(n => n.id === ST.dioramaKey) || ST.dioramaSourceNode || null);
   const fullData = resolveOrGenerateDioramaForNode(W, srcNode);
-  const viewData = projectDioramaView(fullData, { isGM, asPlayer: ST.asPlayer });
+  const city = ST.dioramaKey === "commorragh";
+  const viewData = city ? cityView(fullData, ST, isGM) : projectDioramaView(fullData, { isGM, asPlayer: ST.asPlayer });
+  if (city) {
+    const storm = fullData.campaign?.events?.some(e => e.active && e.kind === "dysjunction") || fullData.skyMood === "breach";
+    ST.dioramaDysjunction = Boolean(storm);
+    // После смены игрока, отмены изменения или разворота маршрута цель может попасть на другой ярус.
+    const sel = viewData.nodes.find(n => n.id === ST.dioramaSelId);
+    if (sel && !ST.dioramaStrata.has(sel.stratum)) {
+      if (ST.dioramaStrata.size === 1) ST.dioramaStrata.clear();
+      ST.dioramaStrata.add(sel.stratum);
+      ST.dioramaCam.fitNodes(viewData.nodes.filter(n => ST.dioramaStrata.has(n.stratum)), {animated: !motionOff()});
+    }
+  }
   const sig = `${ST.dataRev}|${ST.dioramaKey}|${isGM ? 1 : 0}|${ST.asPlayer ? 1 : 0}|${JSON.stringify(viewData)}`;
   if (forceReload || sig !== ST.dioramaLoadedSig) {
     ST.dioramaData = viewData;
@@ -55,13 +143,14 @@ export function editableDiorama() {
 }
 
 /** Сохранить отредактированную 3D-диораму в `atlas.webway.dioramas[key]` с поддержкой Undo и синхронизацией игрокам. */
-export async function persistDiorama(nextDioData, { recordUndo = true } = {}) {
+export async function persistDiorama(nextDioData, { recordUndo = true, forceCity = false } = {}) {
   if (!ST.dioramaKey) return;
   const W = editableWebway();
   if (!W.dioramas || typeof W.dioramas !== "object") W.dioramas = {};
+  if (ST.dioramaKey === "commorragh") nextDioData = {...nextDioData, id:"commorragh"};
   W.dioramas[ST.dioramaKey] = normalizeDioramaData(nextDioData, ST.dioramaKey);
   ST.dioramaLoadedSig = "";
-  await persistWebway(W, { recordUndo });
+  return await persistWebway(W, { recordUndo, forceCity });
 }
 
 /** Найти ближайший объект диорамы для авто-связи при постановке нового объекта. */
@@ -69,6 +158,7 @@ export function findNearestDioramaNode(data, x, y, z, maxDist = 42) {
   if (!data?.nodes?.length) return null;
   let best = null, bestD = maxDist;
   for (const n of data.nodes) {
+    if (data.id === "commorragh" && (n.realm !== (ST.city.realm || "Сердце города") || ["ilmaea_sun", "khaines_gate", "dysjunction_chasm"].includes(n.archetype))) continue;
     const d = Math.hypot(n.x - x, (n.y - y) * 0.8, n.z - z);
     if (d < bestD) { bestD = d; best = n; }
   }
@@ -76,10 +166,12 @@ export function findNearestDioramaNode(data, x, y, z, maxDist = 42) {
 }
 
 export async function enterDiorama(nodeOrNull, host) {
-  if (ST.transitioning || !host) return;
+  if (ST.transitioning || ST.level !== 1 || !host) return;
   ST.transitioning = true;
   const flash = host.querySelector(".ww-warp-flash");
-  const animOff = isAnimOff();
+  const animOff = motionOff();
+  const atlasId = ST.atlasId;
+  ST.dioramaReturnView = null;
   try {
     const W = currentWebway();
     const isGM = Boolean(game.user?.isGM);
@@ -87,6 +179,8 @@ export async function enterDiorama(nodeOrNull, host) {
     const fullData = resolveOrGenerateDioramaForNode(W, nodeOrNull);
     const data = projectDioramaView(fullData, { isGM, asPlayer: ST.asPlayer });
     if (ST.level === 1 && is3DActive() && !animOff) {
+      const {tx, ty, tz, yaw, pitch, dist} = ST.cam3d;
+      ST.dioramaReturnView = {tx, ty, tz, yaw, pitch, dist};
       if (nodeOrNull) {
         const [tx, tz] = ST.cam3d.atlasToWorld(nodeOrNull.x, nodeOrNull.y);
         const ty = nodeWorldY(nodeOrNull, W);
@@ -100,19 +194,24 @@ export async function enterDiorama(nodeOrNull, host) {
       flash.classList.add("is-on");
       await waitMs(250);
     }
+    if (ST.host !== host || ST.atlasId !== atlasId || host.isConnected === false) return;
 
-    const dioCanvas = host.querySelector(".ww-dio-gl");
-    if (!ST.diorama && dioCanvas) {
-      ST.diorama = new WebwayDioramaWebGL(dioCanvas, {
-        onAssetReady: () => { ST.dirtyFrame = true; if (ST.paused || isAnimOff()) CTRL_HOOKS.drawFrame?.(); }
-      });
-    }
-    if (!ST.diorama?.ok) {
+    if (!mountDiorama(host)) {
       ui.notifications?.warn("WebGL2 недоступен — 3D-диорама не может быть открыта.");
       return;
     }
 
     ST.dioramaKey = key;
+    ST.city = cityState();
+    ST.dioramaCam.setPlan?.(false);
+    if (key === "commorragh") {
+      ST.city.previousInspector = ST.inspCollapsed;
+      ST.inspCollapsed = true;
+      ST.dioramaEditMode = false;
+      ST.dioramaPlaceGlb = "";
+      ST.dioramaPlaceFaction = "black_heart";
+      ST.dioramaPlaceArchetype = "kabal_spire";
+    }
     ST.dioramaSourceNode = nodeOrNull ? { ...nodeOrNull } : null;
     ST.diorama.loadDiorama(data);
     ST.dioramaData = data;
@@ -122,7 +221,7 @@ export async function enterDiorama(nodeOrNull, host) {
     ST.dioramaTool = "select";
     ST.dioramaLinkFrom = "";
     ST.dioramaGhost = null;
-    ST.dioramaStrata = new Set(COMMORRAGH_STRATA.map(s => s.id));
+    ST.dioramaStrata = allDecks();
     ST.dioramaDysjunction = data.skyMood === "breach";
     ST.dioramaDysjCur = ST.dioramaDysjunction ? 1 : 0;
     ST.dioramaLabelBoxes = [];
@@ -134,17 +233,39 @@ export async function enterDiorama(nodeOrNull, host) {
     ST.draftZone = null;
 
     const isComm = key === "commorragh";
-    if (animOff) {
-      ST.dioramaCam.jumpTo({ tx: 0, ty: isComm ? 5 : 3, tz: isComm ? 2 : 0, yaw: 0.68, pitch: isComm ? 0.36 : 0.40, dist: isComm ? 96 : 68 });
+    const overview = {
+      tx: 0, ty: isComm ? 8 : 3, tz: isComm ? 2 : 0,
+      yaw: isComm ? 0 : 0.68, pitch: isComm ? .31 : 0.40, dist: isComm ? 122 : 68
+    };
+    if (animOff || isComm) {
+      ST.dioramaCam.jumpTo(overview);
       ST.dioramaCam.autoRotate = false;
     } else {
-      ST.dioramaCam.jumpTo({ tx: 0, ty: isComm ? 22 : 14, tz: 0, yaw: 0.45, pitch: 0.54, dist: isComm ? 148 : 108 });
-      ST.dioramaCam.flyTo({ tx: 0, ty: isComm ? 5 : 3, tz: isComm ? 2 : 0, yaw: 0.68, pitch: isComm ? 0.36 : 0.40, dist: isComm ? 96 : 68 }, 0.85);
+      ST.dioramaCam.jumpTo({ tx: 0, ty: 14, tz: 0, yaw: 0.45, pitch: 0.54, dist: 108 });
+      ST.dioramaCam.flyTo(overview, 0.85);
     }
 
     CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
+    if (isComm) {
+      // Перед выбором траектории измеряем полноэкранную область города.
+      const cam = ST.dioramaCam;
+      const area=host.querySelector(".ww-stage");
+      if (area?.clientWidth) cam.resize(area.clientWidth,area.clientHeight);
+      cam.fitNodes(ST.dioramaData.nodes, {padding: 1.07});
+      if (!animOff && ST.dioramaData.nodes.length) {
+        const view = cam.pose();
+        cam.jumpTo({...view, yaw: view.yaw - .1, pitch: view.pitch + .065, dist: view.dist * 1.18});
+        cam.flyTo(view, .74);
+      }
+      ST.dirtyFrame = true;
+      CTRL_HOOKS.drawFrame?.();
+    }
     if (flash && !animOff) await waitMs(60);
   } finally {
+    if (ST.level === 1 && ST.atlasId === atlasId && ST.dioramaReturnView) {
+      ST.cam3d.jumpTo(ST.dioramaReturnView);
+      ST.dioramaReturnView = null;
+    }
     if (flash) flash.classList.remove("is-on");
     ST.transitioning = false;
   }
@@ -154,23 +275,19 @@ export async function exitDiorama(host) {
   if (ST.transitioning || ST.level !== 2 || !host) return;
   ST.transitioning = true;
   const flash = host.querySelector(".ww-warp-flash");
-  const animOff = isAnimOff();
+  const animOff = motionOff();
+  const atlasId = ST.atlasId;
   try {
     if (flash && !animOff) {
       flash.classList.add("is-on");
       await waitMs(220);
     }
-    ST.level = 1;
-    ST.drag = null;
-    ST.dioramaHovId = "";
-    ST.dioramaLabelBoxes = [];
-    ST.dioZoomOutAcc = 0;
-    ST.dioZoomOutAt = 0;
-    if (ST.diorama) {
-      try { ST.diorama.dispose(); } catch {}
-      ST.diorama = null;
-      ST.dioramaLoadedSig = "";
+    if (ST.host !== host || ST.atlasId !== atlasId || ST.level !== 2) return;
+    if (ST.dioramaReturnView) {
+      if (animOff) ST.cam3d.jumpTo(ST.dioramaReturnView);
+      else ST.cam3d.animateTo(ST.dioramaReturnView, 480);
     }
+    closeDioramaView();
     CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
     if (flash && !animOff) await waitMs(50);
   } finally {
@@ -183,13 +300,21 @@ export function selectDioramaNode(nodeId, host, { fly = true } = {}) {
   const n = ST.dioramaData?.nodes?.find(x => x.id === nodeId);
   if (!n) return;
   ST.dioramaSelId = n.id;
+  if (!ST.inspCollapsed && ST.dioramaKey === "commorragh" && ST.city.tab === "atlas") ST.city.tab = "place";
+  const changeDeck = ST.dioramaKey === "commorragh" && !ST.dioramaStrata.has(n.stratum);
+  if (changeDeck && ST.dioramaStrata.size === 1) ST.dioramaStrata.clear();
   ST.dioramaStrata.add(n.stratum);
-  if (fly) {
+  if (fly || changeDeck) {
     const meta = COMMORRAGH_ARCHETYPE_META[n.archetype] || { footprint: 4, height: 12 };
     const sc = n.scale || 1;
     const aimY = n.y + (n.inverted ? -meta.height * 0.25 : meta.height * 0.30) * sc;
     const flyDist = Math.max(20, Math.min(48, Math.max(meta.footprint * 4.2, meta.height * 1.9) * sc));
-    ST.dioramaCam.flyTo({ tx: n.x, ty: aimY, tz: n.z, pitch: 0.34, dist: flyDist }, isAnimOff() ? 0.05 : 0.72);
+    const cam = ST.dioramaCam;
+    const box=ST.dioramaKey==="commorragh" && !cam.plan && cityBounds(n);
+    const dist=box?Math.max(20,(box.top-box.low)*1.69,box.radius*3.85):flyDist;
+    const target = { tx: n.x, ty: box ? box.center : aimY, tz: n.z, yaw: cam.yaw, pitch: cam.plan ? cam.pitch : box ? .24 : .34, dist };
+    if (motionOff()) cam.jumpTo(target);
+    else cam.flyTo(target, cam.plan ? .42 : .72, {arc: true});
   }
   CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
 }
@@ -209,11 +334,12 @@ export async function commitDioramaLink(fromId, toId, host) {
   if (exists) {
     ST.dioramaSelId = nB.id;
     ST.dioramaLinkFrom = ST.dioramaLinkChain !== false ? nB.id : "";
+    if (data.id === "commorragh" && !ST.dioramaLinkFrom) ST.dioramaTool = "select";
     ui.notifications?.info(`Связь «${nA.name} ↔ ${nB.name}» уже существует.`);
     CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
     return false;
   }
-  const lType = COMMORRAGH_LINK_TYPES[ST.dioramaLinkType] ? ST.dioramaLinkType : "webway";
+  const lType = nA.realm === nB.realm && COMMORRAGH_LINK_TYPES[ST.dioramaLinkType] ? ST.dioramaLinkType : "webway";
   data.links.push({
     id: makeDioramaId("dl"),
     fromId: nA.id,
@@ -223,6 +349,7 @@ export async function commitDioramaLink(fromId, toId, host) {
   });
   ST.dioramaSelId = nB.id;
   ST.dioramaLinkFrom = ST.dioramaLinkChain !== false ? nB.id : "";
+  if (data.id === "commorragh" && !ST.dioramaLinkFrom) ST.dioramaTool = "select";
   await persistDiorama(data);
   return true;
 }
@@ -347,7 +474,12 @@ export async function handleDioramaAction(act, el, host, W, isGM) {
     }
     case "diorama-toggle-stratum": {
       const sid = el?.dataset?.val;
-      if (sid) {
+      if (!Object.hasOwn(COMMORRAGH_STRATA_MAP, sid)) return true;
+      if (ST.dioramaKey === "commorragh") {
+        const decks = new Set(ST.dioramaStrata);
+        if (!decks.delete(sid)) decks.add(sid);
+        if (decks.size) showDecks(decks, host, false);
+      } else {
         if (ST.dioramaStrata.has(sid)) ST.dioramaStrata.delete(sid);
         else ST.dioramaStrata.add(sid);
         CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
@@ -365,6 +497,13 @@ export async function handleDioramaAction(act, el, host, W, isGM) {
       return true;
     }
     case "diorama-toggle-edit": {
+      if (ST.dioramaKey === "commorragh" && isGM && !ST.asPlayer) {
+        ST.city.builder = !ST.city.builder;
+        ST.dioramaTool = "select";
+        ST.dioramaLinkFrom = "";
+        CTRL_HOOKS.renderChromeAndCanvas?.(host,ST.ctx);
+        return true;
+      }
       if (!isGM || ST.asPlayer) return true;
       ST.dioramaEditMode = !ST.dioramaEditMode;
       if (!ST.dioramaEditMode) {
@@ -501,7 +640,7 @@ export async function handleDioramaAction(act, el, host, W, isGM) {
       const preset = DIORAMA_QUICK_PRESETS.find(p => p.key === el?.dataset?.val);
       if (preset) {
         ST.dioramaPlaceArchetype = preset.archetype;
-        ST.dioramaPlaceGlb = preset.glbFile;
+        ST.dioramaPlaceGlb = ST.dioramaKey === "commorragh" ? "" : preset.glbFile;
         ST.dioramaPlaceStratum = preset.stratum;
         ST.dioramaPlaceFaction = preset.factionId;
       }

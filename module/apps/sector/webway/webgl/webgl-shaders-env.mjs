@@ -160,18 +160,18 @@ void main() {
 
   vec2 spP = vec2(sin(angSky) * 0.85 + cos(angSky) * 0.28, clamp(elev * 1.45, -1.35, 1.35));
   vec3 abyssVortex = evalWebwayVortex(spP, uTime, 0.55);
-  float downDepth = smoothstep(0.10, -0.88, elev);
+  float downDepth = 1.0 - smoothstep(-0.88, 0.10, elev);
   vec2 warpSwirlUv = vec2(rd.x, rd.z) * (2.4 / max(0.35, abs(rd.y) + 0.35));
   float deepMist = fbm(warpSwirlUv * 1.15 + vec2(uTime * 0.022, -uTime * 0.016));
   float deepVeins = ridgeFbm(warpSwirlUv * 1.80 - vec2(uTime * 0.018, uTime * 0.024));
 
-  vec3 sanctumDark  = vec3(0.016, 0.028, 0.052);
-  vec3 sanctumMid   = vec3(0.042, 0.072, 0.105);
+  vec3 sanctumDark  = vec3(0.008, 0.015, 0.041);
+  vec3 sanctumMid   = vec3(0.014, 0.026, 0.062);
   vec3 sanctumWarm  = vec3(0.14, 0.11, 0.07);
   vec3 col = mix(sanctumMid, sanctumDark, clamp(abs(elev) * 1.15, 0.0, 0.94));
-  col += abyssVortex * vec3(0.10, 0.10, 0.08) * (0.50 - downDepth * 0.22);
-  col += vec3(0.03, 0.10, 0.13) * deepMist * 0.48;
-  col += vec3(0.20, 0.14, 0.06) * pow(deepVeins, 2.4) * (0.24 + downDepth * 0.20);
+  col += abyssVortex * vec3(0.04, 0.08, 0.13) * (0.50 - downDepth * 0.22);
+  col += vec3(0.02, 0.07, 0.13) * deepMist * 0.36;
+  col += vec3(0.10, 0.09, 0.24) * pow(deepVeins, 2.4) * (0.24 + downDepth * 0.20);
 
   float sphereR = max(uHalfSize.x, uHalfSize.y) * 1.12;
   if (rd.y < -0.02) {
@@ -183,8 +183,8 @@ void main() {
       float pr = length(plinthXZ) / max(400.0, sphereR);
       float plinthGlow = exp(-pr * pr * 2.2) * smoothstep(0.02, 0.20, -rd.y);
       float plinthRing = exp(-abs(pr - 0.62) * 24.0) * smoothstep(0.02, 0.20, -rd.y);
-      col += vec3(0.46, 0.33, 0.12) * plinthGlow * 0.62;
-      col += vec3(0.75, 0.58, 0.24) * plinthRing * 0.30;
+      col += vec3(0.11, 0.14, 0.24) * plinthGlow * 0.30;
+      col += vec3(0.32, 0.54, 0.89) * plinthRing * 0.08;
     }
   }
 
@@ -193,8 +193,8 @@ void main() {
   float sHash = hash21(sCell);
   if (sHash > 0.962) {
     vec2 sf = fract(starUv * 7.0) - 0.5;
-    float sp = exp(-dot(sf, sf) * 62.0) * (0.55 + 0.45 * sin(uTime * 1.1 + sHash * 90.0));
-    col += mix(vec3(0.55, 0.86, 0.98), vec3(1.00, 0.90, 0.65), fract(sHash * 17.3)) * sp * 0.38;
+    float sp = exp(-dot(sf, sf) * 248.0) * (0.55 + 0.45 * sin(uTime * 1.1 + sHash * 90.0));
+    col += mix(vec3(0.55, 0.86, 0.98), vec3(1.00, 0.90, 0.65), fract(sHash * 17.3)) * sp * 0.48;
   }
 
   if (uShowStrata > 0.5 && abs(rd.y) > 0.015) {
@@ -337,6 +337,7 @@ in vec3 vNorm;
 in vec2 vUv;
 in vec4 vMeta;
 in float vBoost;
+uniform vec4 uFocusCircle;
 uniform vec3 uCamEye;
 uniform float uTime;
 out vec4 outColor;
@@ -418,45 +419,30 @@ void main() {
       ? vec3(1.00, 0.82, 0.36)
       : (wRank < 0.5 ? vec3(0.88, 0.28, 0.96) : vec3(0.28, 0.90, 0.98));
     col = mix(tendrilCol, vec3(1.0, 0.99, 0.94), innerCore * 0.6 + pulse * 0.45);
-    alpha = clamp((0.28 + fres * 0.42 + innerCore * 0.38) * tEnd, 0.0, 0.76);
+    alpha = clamp((0.28 + fres * 0.42 + innerCore * 0.38) * tEnd, 0.0, 0.24);
   } else if (abs(mode - 3.0) < 0.25) {
     float shimmer = 0.76 + 0.24 * sin(u * 16.0 - uTime * 1.4 + phase * 10.0);
     float bead = exp(-pow((fract(u * 5.0 - uTime * 0.14 + phase) - 0.5) * 14.0, 2.0));
-    vec3 threadCol = mix(vec3(0.96, 0.80, 0.36), vec3(0.64, 0.96, 1.00), 0.38 + bead * 0.50);
+    vec3 threadCol = mix(vec3(0.32, 0.35, 0.74), vec3(0.48, 0.68, 0.90), 0.38 + bead * 0.50);
     col = mix(threadCol, vec3(1.0, 0.99, 0.92), clamp(innerCore * 0.65 + bead * 0.70 + pulse * 0.4, 0.0, 1.0));
     alpha = clamp((0.30 + innerCore * 0.28 + fres * 0.22 + bead * 0.30) * shimmer * endFade, 0.0, 0.74);
   } else if (abs(mode - 0.0) < 0.25) {
-    if (wRank >= 2.5) {
-      vec3 amberWall = mix(vec3(0.72, 0.44, 0.08), vec3(1.00, 0.84, 0.36), 0.38 + NdotL1 * 0.62);
-      vec3 coreGold  = mix(vec3(1.00, 0.78, 0.26), vec3(1.00, 0.97, 0.82), innerCore * stream);
-      col = mix(coreGold, amberWall, clamp(fres * 0.72 + rib * 0.55, 0.0, 1.0));
-      col += vec3(1.00, 0.92, 0.64) * (rib * 0.48 + spiralVein * 0.36 + spec * 0.34);
-      col += vec3(1.00, 0.86, 0.44) * fres * 0.52;
-      col += vec3(0.52, 0.42, 0.16) * pulse * (0.6 + innerCore * 0.7);
-      alpha = clamp((0.46 + fres * 0.52 + innerCore * 0.44 + rib * 0.30) * endFade, 0.0, 0.95);
-    } else if (wRank >= 1.5) {
-      vec3 tealWall  = mix(vec3(0.05, 0.44, 0.58), vec3(0.28, 0.92, 0.98), 0.35 + NdotL1 * 0.65);
-      vec3 coreAzure = mix(vec3(0.14, 0.78, 0.90), vec3(0.86, 1.00, 1.00), innerCore * stream);
-      col = mix(coreAzure, tealWall, clamp(fres * 0.74, 0.0, 1.0));
-      col = mix(col, vec3(0.98, 0.82, 0.42), rib * 0.62);
-      col += vec3(0.54, 0.96, 1.00) * (spiralVein * 0.38 + fres * 0.50 + spec * 0.32);
-      col += vec3(0.32, 0.54, 0.60) * pulse * (0.6 + innerCore * 0.65);
-      alpha = clamp((0.42 + fres * 0.52 + innerCore * 0.42 + rib * 0.28) * endFade, 0.0, 0.93);
-    } else {
-      vec3 aquaCol = mix(vec3(0.16, 0.72, 0.88), vec3(0.78, 0.98, 1.00), clamp(innerCore * 0.72 + fres * 0.52 + pulse * 0.45, 0.0, 1.0));
-      col = aquaCol + vec3(0.45, 0.94, 1.00) * (spiralVein * 0.25 + spec * 0.25);
-      alpha = clamp((0.44 + fres * 0.46 + innerCore * 0.38) * endFade, 0.0, 0.88);
-    }
+    vec3 pearl = mix(vec3(0.30, 0.50, 0.72), vec3(0.38, 0.82, 0.84), wRank * 0.31);
+    vec3 edge = pearl * (0.32 + NdotL1 * 0.58);
+    col = mix(edge, pearl, 0.24 + innerCore * 0.60 + stream * 0.16);
+    col += vec3(0.70, 0.86, 0.98) * (rib * 0.14 + spiralVein * 0.12 + spec * 0.22 + fres * 0.28);
+    col += pearl * pulse * 0.21;
+    alpha = clamp((0.42 + wRank * 0.10 + innerCore * 0.18 + fres * 0.12) * endFade, 0.0, 0.94);
   } else if (abs(mode - 1.0) < 0.25) {
     vec2 crackUv = vec2(u * worldLen * 0.022 + phase * 9.0, th * 3.0);
     float warpN = tFbm(crackUv + vec2(-uTime * 0.18, uTime * 0.12));
     float ridge = 1.0 - abs(tNoise(crackUv * 2.2 + vec2(warpN * 1.6, -uTime * 0.24)) * 2.0 - 1.0);
     float crack = pow(ridge, 4.8) * 1.2 + smoothstep(0.56, 0.88, warpN) * 0.68;
     vec3 abyssCore = mix(vec3(0.08, 0.02, 0.14), vec3(0.36, 0.10, 0.52), 0.30 + NdotL1 * 0.55);
-    vec3 warpFire  = mix(vec3(0.68, 0.14, 0.96), vec3(1.00, 0.22, 0.56), clamp(warpN * 1.25, 0.0, 1.0));
+    vec3 warpFire  = mix(vec3(0.75, 0.08, 0.25), vec3(1.00, 0.27, 0.46), clamp(warpN * 1.25, 0.0, 1.0));
     col = mix(abyssCore, warpFire * (1.08 + 0.35 * pulse), clamp(crack, 0.0, 0.96));
     col += vec3(1.00, 0.72, 0.96) * pow(clamp(crack, 0.0, 1.0), 2.8) * 0.62;
-    col += vec3(0.78, 0.24, 1.00) * fres * 0.62;
+    col += vec3(1.0, 0.24, 0.40) * fres * 0.62;
     alpha = clamp((0.76 + fres * 0.24 + crack * 0.20) * endFade, 0.0, 0.98);
   } else if (abs(mode - 2.0) < 0.25) {
     float sealFreq = max(4.0, worldLen / 74.0);
@@ -469,15 +455,25 @@ void main() {
     alpha = clamp((0.56 + fres * 0.34 + wardBand * 0.42) * endFade, 0.0, 0.96);
   } else if (abs(mode - 4.0) < 0.25) {
     float flowWave = pow(0.5 + 0.5 * sin(u * max(8.0, worldLen / 38.0) - uTime * 3.2), 4.0);
-    vec3 goldWhite = mix(vec3(1.00, 0.84, 0.38), vec3(1.00, 0.99, 0.92), clamp(innerCore * 0.75 + flowWave * 0.45 + pulse * 0.55, 0.0, 1.0));
-    col = goldWhite + vec3(0.45, 0.94, 1.00) * fres * 0.48;
-    alpha = clamp((0.62 + fres * 0.38 + innerCore * 0.34) * endFade, 0.0, 0.98);
+    col = mix(vec3(0.04, 0.79, 0.75), vec3(0.67, 1.00, 0.96), innerCore);
+    col += vec3(0.42, 0.57, 0.60) * (flowWave * 0.35 + fres * 0.28 + rib * 0.10);
+    alpha = endFade * 0.99;
   } else {
     col = mix(vec3(0.20, 0.80, 0.92), vec3(0.92, 1.00, 1.00), innerCore * 0.65 + fres * 0.45 + pulse * 0.40);
     alpha = clamp((0.50 + fres * 0.42 + innerCore * 0.30) * endFade, 0.0, 0.92);
   }
 
-  col += vec3(0.32, 0.26, 0.12) * vBoost;
+  if (vBoost < 0.0) {
+    alpha *= mode > 0.5 && mode < 2.5 ? 0.68 : 0.42;
+  } else if (vBoost > 0.50) {
+    col = mix(col, vec3(1.0, 0.82, 0.49), vBoost * 0.72);
+    alpha = max(alpha, endFade * 0.94);
+  }
+  // Fade foreground tunnels only where they obscure a close-up monument.
+  if (uFocusCircle.w > 0.0) {
+    float dist = length(gl_FragCoord.xy - uFocusCircle.xy) / max(1.0, uFocusCircle.z);
+    alpha *= 1.0 - uFocusCircle.w * (1.0 - smoothstep(0.52, 1.04, dist)) * 0.95;
+  }
   if (alpha < 0.01) discard;
   outColor = vec4(col, alpha);
 }
@@ -530,7 +526,7 @@ void main() {
       + exp(-abs(abs(vLocalPos.y) - 0.50) * 62.0) * 0.65
       + exp(-abs(abs(vLocalPos.y) - 0.82) * 70.0) * 0.45;
     float grid = clamp(merid * 0.65 + lat * 0.85, 0.0, 1.0);
-    vec3 rimCol = mix(vec3(0.44, 0.94, 1.00), vec3(1.00, 0.86, 0.44), smoothstep(0.35, -0.78, vLocalPos.y));
+    vec3 rimCol = mix(vec3(0.38, 0.31, 0.70), uColor.rgb, smoothstep(-0.78, 0.35, vLocalPos.y));
     vec3 col = mix(rimCol, vec3(1.0, 0.99, 0.92), grid * 0.55 + fres * 0.42);
     float alpha = clamp((fres * 0.62 + grid * 0.26 * (0.30 + 0.70 * fres)) * uColor.a, 0.0, 0.68);
     if (alpha < 0.012) discard;
@@ -651,7 +647,7 @@ void main() {
 
   if (kind == 1) {
     float glow = exp(-rW * rW * 2.6);
-    float ring = pow(0.5 + 0.5 * sin(rW * 16.0 - uTime * 0.9), 5.0) * smoothstep(0.95, 0.15, rW);
+    float ring = pow(0.5 + 0.5 * sin(rW * 16.0 - uTime * 0.9), 5.0) * (1.0 - smoothstep(0.15, 0.95, rW));
     col = mix(vec3(1.0, 0.90, 0.54), vec3(1.0, 0.98, 0.88), glow);
     alpha = (glow * 0.24 + ring * 0.16 + selRing * 0.72) * viewAlign;
   } else if (kind == 2) {
@@ -699,10 +695,10 @@ void main() {
     float tick = exp(-abs(fract(ang / 6.2831853 * 12.0) - 0.5) * 55.0) * smoothstep(0.82, 0.87, r) * (1.0 - smoothstep(0.96, 1.01, r));
     vec3 ringTint = abs(sliceId - 1.0) < 0.3
       ? vec3(0.22, 0.91, 1.00)
-      : (sliceId > 1.5 ? vec3(1.00, 0.62, 0.18) : vec3(1.00, 0.76, 0.24));
-    vec3 goldCol = mix(ringTint, vec3(1.00, 0.98, 0.92), clamp(outerRail * 0.7 + innerRail * 0.6 + rune * 0.85, 0.0, 1.0));
-    col = goldCol;
-    alpha = clamp((outerRail * 0.72 + innerRail * 0.62 + midTrack + inBand * 0.11 + rune * 0.62 + tick * 0.52) * (0.30 + 0.70 * viewAlign), 0.0, 0.82);
+      : (sliceId > 1.5 ? vec3(0.36, 0.47, 0.91) : vec3(0.33, 0.60, 0.86));
+    vec3 ringCol = mix(ringTint, vec3(0.66, 0.84, 0.96), clamp(outerRail * 0.7 + innerRail * 0.6 + rune * 0.85, 0.0, 1.0));
+    col = ringCol;
+    alpha = clamp((outerRail * 0.72 + innerRail * 0.62 + midTrack + inBand * 0.11 + rune * 0.62 + tick * 0.52) * (0.054 + 0.115 * viewAlign), 0.0, 0.21);
   } else {
     vec2 aEl = abs(el);
     float octR = max(max(aEl.x, aEl.y), (aEl.x + aEl.y) * 0.7071068);

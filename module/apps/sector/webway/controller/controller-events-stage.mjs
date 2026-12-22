@@ -45,6 +45,11 @@ export function wireWebwayStageEvents(host) {
 
   const hitTestAt = (sx, sy, world, W, view) => {
     if (is3DActive()) return hitTestWebway3D(sx, sy, ST.cam3d, W, view, ST.webwayLabelBoxes, ST.layers);
+    const box = ST.webwayLabelBoxes?.find(b => sx >= b.x1 && sx <= b.x2 && sy >= b.y1 && sy <= b.y2);
+    if (box) {
+      const item = view._nodeMap?.get(box.id) || view.nodes.find(n => n.id === box.id);
+      if (item) return { kind: "node", id: item.id, item };
+    }
     return hitTestWebway(world.x, world.y, view, ST.cam2d?.zoom || 1, ST.layers);
   };
 

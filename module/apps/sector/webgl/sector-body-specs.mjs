@@ -4,7 +4,7 @@
 import { STAR_COLOR } from "../state-storage.mjs";
 import { atlasSize } from "../atlas-geometry.mjs";
 import { hashStr } from "../geometry.mjs";
-import { resolvePlanet3DSpec } from "../planet-3d.mjs";
+import { resolvePlanet3DSpec, planetSource } from "./planet-presets.mjs";
 import { resolveBodySectorModelId } from "../sector-models.mjs";
 import { masked } from "../system-look.mjs";
 import { resolveStarAppearance } from "../../../constants/star-appearance.mjs";
@@ -151,18 +151,7 @@ export function collectSectorSystemOrbiters(s, { isGM = false } = {}) {
       if (alt) modelId = alt;
     }
     if (modelId) usedModels.add(modelId);
-    const planetSpec = resolvePlanet3DSpec({
-      id: bid,
-      name: b.name || s?.name,
-      bodyType: bt,
-      worldClass: b.system?.worldClass,
-      worldEnv: b.system?.worldEnv,
-      climate: b.system?.climate,
-      shattered: Boolean(b.system?.shattered || b.system?.worldClass === "shattered"),
-      description: b.system?.description,
-      orbitalFeatures: b.system?.orbitalFeatures,
-      role: isMain ? s?.role : ""
-    });
+    const planetSpec = resolvePlanet3DSpec({ ...planetSource(b), id: bid });
     const childList = childrenByParent.get(bid) || [];
     const c0 = childList[0];
     const moonChild = c0 ? {
@@ -170,13 +159,7 @@ export function collectSectorSystemOrbiters(s, { isGM = false } = {}) {
       name: c0.name || "Спутник",
       bodyType: c0.system?.bodyType || "moon",
       modelId: resolveBodySectorModelId(c0),
-      planetSpec: resolvePlanet3DSpec({
-        id: c0.id || c0._id || `${bid}-m0`,
-        name: c0.name || "Спутник",
-        bodyType: c0.system?.bodyType || "moon",
-        worldClass: c0.system?.worldClass,
-        climate: c0.system?.climate
-      })
+      planetSpec: resolvePlanet3DSpec({ ...planetSource(c0), id: c0.id || c0._id || `${bid}-m0`, bodyType: c0.system?.bodyType || "moon" })
     } : null;
     return {
       id: bid,
@@ -269,12 +252,12 @@ export function resolveSectorStarSpec(s, { lost = false } = {}) {
   const starSize = actorStar?.system?.starSize ?? s.starSize ?? 0;
   if (starCls === "blackHole" || starCls === "whiteHole" || starCls === "redHole") {
     return resolvePlanet3DSpec({
-      id: actorStar?.id || s.id, name: actorStar?.name || s.name, bodyType: "star",
+      id: actorStar?.id || actorStar?._id || s.id, name: actorStar?.name || s.name, bodyType: "star",
       starClass: starCls, starColorPreset, starCustomColor, starSize
     }, { asStar: true, lost: false });
   }
   const spec = resolvePlanet3DSpec({
-    id: actorStar?.id || s.id,
+    id: actorStar?.id || actorStar?._id || s.id,
     name: actorStar?.name || s.name,
     bodyType: "star",
     starClass: lost ? "redDwarf" : starCls,
@@ -289,7 +272,7 @@ export function resolveSectorStarSpec(s, { lost = false } = {}) {
 }
 
 /** Определяет выразительный 3D-визуал небесного тела системы на карте сектора (главная планета при приближении, газовый гигант с кольцами, звезда или чёрная дыра). */
-export function resolveSectorBodySpec(s, { lost = false } = {}) {
+export function resolveSectorBodySpec(s, { lost = false, isGM = false } = {}) {
   const actorStar = s.actor?.items && typeof s.actor.items.find === "function"
     ? s.actor.items.find(i => i?.type === "celestialBody" && i.system?.bodyType === "star")
     : null;
@@ -312,24 +295,13 @@ export function resolveSectorBodySpec(s, { lost = false } = {}) {
   // Если в системе есть разведанные ключевые планеты — берём главную планету (или газовый гигант)
   const actorItems = s.actor?.items;
   if (actorItems && typeof actorItems.filter === "function") {
-    const bodies = actorItems.filter(i => i?.type === "celestialBody" && (i.system?.bodyType === "planet" || i.system?.bodyType === "gasGiant"));
+    const bodies = actorItems.filter(i => i?.type === "celestialBody" && (i.system?.bodyType === "planet" || i.system?.bodyType === "gasGiant") && !masked(i, isGM));
     const mainPlanet = bodies.find(b => b.system?.worldClass && ["hive", "forge", "shrine", "cardinal", "fortress", "agri", "death", "ocean", "feudal", "feral"].includes(b.system.worldClass))
       || bodies.find(b => b.system?.bodyType === "planet")
       || bodies.find(b => b.system?.bodyType === "gasGiant")
       || bodies[0];
     if (mainPlanet && (s.role || s.capital || s.key || bodies.length >= 2)) {
-      const spec = resolvePlanet3DSpec({
-        id: mainPlanet.id || s.id,
-        name: mainPlanet.name || s.name,
-        bodyType: mainPlanet.system.bodyType,
-        worldClass: mainPlanet.system.worldClass,
-        climate: mainPlanet.system.climate,
-        description: mainPlanet.system.description,
-        role: s.role,
-        starClass: starCls
-      });
-      if (mainPlanet.system.bodyType === "gasGiant") return { ...spec, ring: 1 };
-      return spec;
+      return resolvePlanet3DSpec(planetSource(mainPlanet));
     }
   }
   // Системы с ярко выраженной ролью планеты показываем как крупную 3D-планету

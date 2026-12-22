@@ -40,22 +40,39 @@ export function computeCamAtmo(out, cam, W, zones) {
   }
 }
 
+// Общая политика LOD для обеих сцен. Между порогами удерживаем текущий
+// уровень, чтобы при покачивании камеры модель не переключалась на каждом кадре.
+export function detailedModel(projectedSize, detailed) {
+  return projectedSize >= (detailed ? 76 : 96);
+}
+
+/** Пока загружается нужный уровень, рисуем уже готовый. Если файл
+ * недоступен, подгружаем его парный вариант даже для далёких объектов. */
+export function drawWebwayAsset(glb, cam, mat, opts, lodUrl, heroUrl, wantHero, selected = false) {
+  if (wantHero && heroUrl && glb.isReady(heroUrl)) return glb.draw(heroUrl, cam.viewProj, mat, opts);
+  if (lodUrl && glb.isReady(lodUrl)) {
+    if (wantHero && heroUrl && !glb.isFailed(heroUrl)) glb.ensureLoaded(heroUrl, { priority: selected });
+    return glb.draw(lodUrl, cam.viewProj, mat, opts);
+  }
+  if (lodUrl && !glb.isFailed(lodUrl)) {
+    glb.ensureLoaded(lodUrl, { priority: true });
+  } else if (heroUrl && !glb.isFailed(heroUrl)) {
+    glb.ensureLoaded(heroUrl, { priority: selected });
+  }
+  return Boolean(heroUrl && glb.isReady(heroUrl) && glb.draw(heroUrl, cam.viewProj, mat, opts));
+}
+
 /** Скульптурные 3D-формы Blender & Meshy: печати Провидцев, клетки Илмеа, астролябии и пилоны Некронов. */
 export function renderSculptedProps(renderer, cam, W, cw, ch, view, timeSec, drawOpts) {
   if (!renderer.glb || renderer.glb.disposed) return;
   const proj = renderer._projScratch;
-  const useLod = cam.dist > 1450;
   const drawProp = (key, mat, atmo, hi = 0.0) => {
-    const pUrl = webwayGlbUrl(key, { lod: useLod });
-    const aUrl = webwayGlbUrl(key, { lod: !useLod });
+    const size = Math.hypot(mat[0], mat[1], mat[2]) * proj.scale;
     drawOpts.fogCol = null;
     drawOpts.atmoCol = atmo;
-    drawOpts.highlight = hi;
-    let ok = pUrl ? renderer.glb.draw(pUrl, cam.viewProj, mat, drawOpts) : false;
-    if (!ok && aUrl && renderer.glb.cache.get(aUrl)?.state === "ready") {
-      ok = renderer.glb.draw(aUrl, cam.viewProj, mat, drawOpts);
-    }
-    return ok;
+    drawOpts.highlight = hi * 0.42;
+    return drawWebwayAsset(renderer.glb, cam, mat, drawOpts,
+      webwayGlbUrl(key, { lod: true }), webwayGlbUrl(key), size >= 68);
   };
 
   // 1. 3D Рунные Печати Провидцев, физически запирающие Запечатанные коридоры
@@ -80,7 +97,7 @@ export function renderSculptedProps(renderer, cam, W, cw, ch, view, timeSec, dra
     if (n.kind === "webwayGate") {
       cam.projectWorld(wx, wy, wz, proj);
       if (proj.visible) {
-        composeTiltedMat4(wx, wy + sc * 0.15, wz, (i * 0.85) + timeSec * 0.06, Math.PI * 0.5, 0.0, sc * 1.15, renderer._modelMat);
+        composeTiltedMat4(wx, wy - sc * 0.20, wz, (i * 0.85) + timeSec * 0.06, Math.PI * 0.5, 0.0, sc * 0.93, renderer._modelMat);
         drawProp("tunnelRib", renderer._modelMat, FACTION_ATMO_RGB[5], 0.22);
       }
     }
@@ -200,21 +217,59 @@ export function renderChamberMembranes(renderer, cam, W, cw, ch, view, timeSec, 
     gl.uniform3f(chm.u.uTranslate, 0.0, 0.0, 0.0);
     gl.uniform1f(chm.u.uStyle, 4.0);
     gl.uniform1f(chm.u.uScale, sphR * 0.36);
-    gl.uniform4f(chm.u.uColor, 0.96, 0.80, 0.44, 0.22);
+    gl.uniform4f(chm.u.uColor, 0.76, 0.62, 1.00, 0.063);
     gl.drawElements(gl.TRIANGLES, renderer._sphereCount, gl.UNSIGNED_SHORT, 0);
     gl.uniform1f(chm.u.uScale, sphR * 0.68);
-    gl.uniform4f(chm.u.uColor, 0.44, 0.90, 0.98, 0.34);
+    gl.uniform4f(chm.u.uColor, 0.34, 0.78, 0.98, 0.094);
     gl.drawElements(gl.TRIANGLES, renderer._sphereCount, gl.UNSIGNED_SHORT, 0);
     gl.uniform1f(chm.u.uScale, sphR * 1.00);
-    gl.uniform4f(chm.u.uColor, 0.88, 0.96, 1.00, 0.72);
+    gl.uniform4f(chm.u.uColor, 0.59, 0.79, 1.00, 0.145);
     gl.drawElements(gl.TRIANGLES, renderer._sphereCount, gl.UNSIGNED_SHORT, 0);
   } else {
     gl.disable(gl.CULL_FACE);
   }
 }
 
+// antialias контекста действует только на штатный буфер. При постобработке
+// сглаживаем геометрию в отдельной цели и разрешаем её до выборки sampler2D.
+function releaseMsaa(gl, target) {
+  if (!target) return;
+  gl.deleteFramebuffer(target.fbo);
+  gl.deleteRenderbuffer(target.color);
+  gl.deleteRenderbuffer(target.depth);
+}
+
+function createMsaa(gl, pw, ph) {
+  // При высоком DPR или большом холсте приоритет отдаём нативному разрешению.
+  if (pw * ph > 1800000 || globalThis.devicePixelRatio >= 1.75) return null;
+  const colors = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA8, gl.SAMPLES);
+  const depths = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gl.SAMPLES);
+  const samples = colors?.find(n => n > 1 && n <= 4 && depths?.includes(n));
+  if (!samples) return null;
+  const target = { fbo: gl.createFramebuffer(), color: gl.createRenderbuffer(), depth: gl.createRenderbuffer() };
+  if (target.fbo && target.color && target.depth) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    for (const [buffer, format, slot] of [
+      [target.color, gl.RGBA8, gl.COLOR_ATTACHMENT0],
+      [target.depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]
+    ]) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, pw, ph);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, slot, gl.RENDERBUFFER, buffer);
+    }
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    if (ok) return target;
+  }
+  releaseMsaa(gl, target);
+  return null;
+}
+
 export function disposeBloomFbos(renderer, gl) {
   if (!gl) return;
+  releaseMsaa(gl, renderer._msaa);
+  renderer._msaa = null;
   if (renderer._sceneFbo) gl.deleteFramebuffer(renderer._sceneFbo);
   if (renderer._sceneTex) gl.deleteTexture(renderer._sceneTex);
   if (renderer._sceneDepth) gl.deleteRenderbuffer(renderer._sceneDepth);
@@ -269,6 +324,7 @@ export function ensureBloomFbos(renderer, gl, pw, ph) {
   gl.bindRenderbuffer(gl.RENDERBUFFER, null);
 
   if (okScene && okA && okB) {
+    renderer._msaa = createMsaa(gl, pw, ph);
     renderer._bloomOk = true;
     renderer._bloomW = pw;
     renderer._bloomH = ph;
@@ -278,7 +334,12 @@ export function ensureBloomFbos(renderer, gl, pw, ph) {
   return false;
 }
 
-export function runBloomComposite(renderer, gl, pw, ph) {
+export function runBloomComposite(renderer, gl, pw, ph, strength = 0.36) {
+  if (renderer._msaa) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, renderer._msaa.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, renderer._sceneFbo);
+    gl.blitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  }
   const bw = Math.max(64, pw >> 2), bh = Math.max(64, ph >> 2);
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
@@ -315,6 +376,12 @@ export function runBloomComposite(renderer, gl, pw, ph) {
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, renderer._bloomTexA);
   gl.uniform1i(renderer.progs.bCm.u.uBloomTex, 1);
-  gl.uniform1f(renderer.progs.bCm.u.uStrength, 0.62);
+  gl.uniform1f(renderer.progs.bCm.u.uStrength, strength);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // Текстура сцены снова станет целью записи на следующем кадре. Даже у
+  // материала без карты активен sampler2D, поэтому убираем обе привязки.
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, null);
 }

@@ -9,6 +9,8 @@ import {
 import { buildModelMatrix, buildAxialModelMatrix, buildShipModelMatrix } from "../glb-mesh-gl.mjs";
 import { normalizeRiftPath, sampleRiftSpline } from "../../../constants/star-system-extended.mjs";
 import { createSystem3DPrograms } from "./shaders.mjs";
+import { setPlanetArtUniforms } from "../webgl/planet-art-shaders.mjs";
+import { createPlanetLightMap, bindPlanetLightMap, NEUTRAL_SURFACE, PLANET_LIGHT_UNIT } from "../webgl/planet-lights.mjs";
 import { createNoise2DTexture, createNoise3DTexture } from "../webgl/noise-textures-gl.mjs";
 import { buildRiftRibbonGeometry } from "./rift-ribbon.mjs";
 import { resolveGlbModelUrl } from "./specs.mjs";
@@ -179,6 +181,7 @@ function _setupGLObjects(S3D, gl, createGlbRenderer) {
   S3D.bodyFxProg = progs.bodyFxProg;
   S3D.noise2DTex = createNoise2DTexture(gl);
   S3D.noise3DTex = createNoise3DTexture(gl);
+  S3D.planetLightMap = createPlanetLightMap(gl);
   S3D._riftMeshes = new Map();
 
   S3D.emptyVao = gl.createVertexArray();
@@ -219,6 +222,7 @@ function _deleteGLObjects(S3D, releaseContext = false) {
       if (S3D.bodyFxProg?.prog) gl.deleteProgram(S3D.bodyFxProg.prog);
       if (S3D.noise2DTex) gl.deleteTexture(S3D.noise2DTex);
       if (S3D.noise3DTex) gl.deleteTexture(S3D.noise3DTex);
+      if (S3D.planetLightMap) gl.deleteTexture(S3D.planetLightMap);
       if (S3D._riftMeshes) {
         for (const rm of S3D._riftMeshes.values()) {
           if (rm.vao) gl.deleteVertexArray(rm.vao);
@@ -246,6 +250,7 @@ function _deleteGLObjects(S3D, releaseContext = false) {
   S3D.bodyFxProg = null;
   S3D.noise2DTex = null;
   S3D.noise3DTex = null;
+  S3D.planetLightMap = null;
   S3D._riftMeshes = null;
   S3D.emptyVao = null;
   S3D.quadVao = null;
@@ -320,9 +325,9 @@ export function renderSystemSceneGL(S3D, {
 
   const shaderTime = (S3D.time || 0) % 86400;
 
-  // Привязываем аппаратные 2D/3D шумовые текстуры в выделенные слоты 4 и 5 (не конфликтуют с GLB 0..2)
+  // Привязываем аппаратные 2D/3D шумовые текстуры в слоты 7 и 5, оставляя 0..4 материалам GLB и 6 огням планет
   if (S3D.noise2DTex) {
-    gl.activeTexture(gl.TEXTURE4);
+    gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D, S3D.noise2DTex);
   }
   if (S3D.noise3DTex) {
@@ -333,7 +338,7 @@ export function renderSystemSceneGL(S3D, {
   // 1a. Космический фон в настроении системы + зодиакальная пыль + корона звезды
   const ps = S3D.skyProg;
   gl.useProgram(ps.prog);
-  if (ps.u.uNoise2D !== null && ps.u.uNoise2D !== undefined) gl.uniform1i(ps.u.uNoise2D, 4);
+  if (ps.u.uNoise2D !== null && ps.u.uNoise2D !== undefined) gl.uniform1i(ps.u.uNoise2D, 7);
   gl.bindVertexArray(S3D.emptyVao);
   gl.uniform3fv(ps.u.uCamEye, S3D.cam.eye);
   gl.uniform3fv(ps.u.uCamFwd, S3D.cam.forward);
@@ -392,7 +397,7 @@ export function renderSystemSceneGL(S3D, {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(pz.prog);
-    if (pz.u.uNoise2D !== null && pz.u.uNoise2D !== undefined) gl.uniform1i(pz.u.uNoise2D, 4);
+    if (pz.u.uNoise2D !== null && pz.u.uNoise2D !== undefined) gl.uniform1i(pz.u.uNoise2D, 7);
     gl.bindVertexArray(S3D.quadVao);
     gl.uniformMatrix4fv(pz.u.uViewProj, false, S3D.cam.viewProj);
     gl.uniform1f(pz.u.uTime, shaderTime);
@@ -450,7 +455,7 @@ export function renderSystemSceneGL(S3D, {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(pbin.prog);
-    if (pbin.u.uNoise2D !== null && pbin.u.uNoise2D !== undefined) gl.uniform1i(pbin.u.uNoise2D, 4);
+    if (pbin.u.uNoise2D !== null && pbin.u.uNoise2D !== undefined) gl.uniform1i(pbin.u.uNoise2D, 7);
     gl.bindVertexArray(S3D.quadVao);
     gl.uniformMatrix4fv(pbin.u.uViewProj, false, S3D.cam.viewProj);
     gl.uniform2f(pbin.u.uMidXZ, midX, midZ);
@@ -478,7 +483,7 @@ export function renderSystemSceneGL(S3D, {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(prf.prog);
-      if (prf.u.uNoise2D !== null && prf.u.uNoise2D !== undefined) gl.uniform1i(prf.u.uNoise2D, 4);
+      if (prf.u.uNoise2D !== null && prf.u.uNoise2D !== undefined) gl.uniform1i(prf.u.uNoise2D, 7);
       gl.uniformMatrix4fv(prf.u.uViewProj, false, S3D.cam.viewProj);
       gl.uniform3fv(prf.u.uCamEye, S3D.cam.eye);
       gl.uniform1f(prf.u.uTime, shaderTime);
@@ -540,7 +545,7 @@ export function renderSystemSceneGL(S3D, {
     if (!it.spec || (!it.isStar && !it.is3D)) continue;
     const pr = S3D.cam.projectWorld(it.pos[0], it.pos[1], it.pos[2], _projTmp);
     if (!pr.visible || pr.depth <= 10) continue;
-    draw3D.push({ it, depth: pr.depth });
+    draw3D.push({ it, depth: pr.depth, diameter: it.r * pr.scale * 3 });
   }
   draw3D.sort((a, b) => b.depth - a.depth);
 
@@ -560,6 +565,10 @@ export function renderSystemSceneGL(S3D, {
     gl.disable(gl.CULL_FACE);
     gl.useProgram(target.prog);
     if (target.u.uNoise3D !== null && target.u.uNoise3D !== undefined) gl.uniform1i(target.u.uNoise3D, 5);
+    if (target.u.uCityMap != null) {
+      bindPlanetLightMap(gl, S3D.planetLightMap);
+      gl.uniform1i(target.u.uCityMap, PLANET_LIGHT_UNIT);
+    }
     gl.bindVertexArray(S3D.quadVao);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -583,12 +592,19 @@ export function renderSystemSceneGL(S3D, {
     const hi = (activeBodyId === it.id) ? 1.0 : (S3D.hoverId === it.id ? 0.6 : 0.0);
     const customHeroUrl = (!it.isStar && !it.isMasked && sp.customGlbUrl) ? sp.customGlbUrl : null;
     const customLodUrl = (!it.isStar && !it.isMasked && sp.customGlbLodUrl) ? sp.customGlbLodUrl : null;
-    const activeCustomUrl = (customHeroUrl && S3D.glb?.isReady(customHeroUrl))
-      ? customHeroUrl
-      : (customLodUrl && S3D.glb?.isReady(customLodUrl) ? customLodUrl : null);
+    // CSS pixels, with hysteresis so camera easing near a boundary cannot flicker.
+    const lodFailed = customLodUrl && S3D.glb?.isFailed?.(customLodUrl);
+    const detailed = customHeroUrl && (hi > 0 || !customLodUrl || lodFailed ||
+      draw3D[i].diameter >= (S3D.detailBodies?.has(it.id) ? 92 : 128));
+    if (detailed) S3D.detailBodies?.add(it.id);
+    else S3D.detailBodies?.delete(it.id);
+    const heroReady = customHeroUrl && S3D.glb?.isReady(customHeroUrl);
+    const lodReady = customLodUrl && S3D.glb?.isReady(customLodUrl);
+    const activeCustomUrl = heroReady && (detailed || !lodReady)
+      ? customHeroUrl : lodReady ? customLodUrl : null;
     const customUrl = customHeroUrl || customLodUrl;
     const glbUrl = (!it.isStar && !it.isMasked && S3D.glb)
-      ? (activeCustomUrl || customLodUrl || customHeroUrl || resolveGlbModelUrl(sp.kind, sp.variantIdx))
+      ? (activeCustomUrl || (!lodFailed && customLodUrl) || customHeroUrl || resolveGlbModelUrl(sp.kind, sp.variantIdx))
       : null;
 
     let lx = mainStarPos[0] - it.pos[0];
@@ -699,6 +715,8 @@ export function renderSystemSceneGL(S3D, {
       gl.uniform1f(pbd.u.uWorldRadius, bbRad);
       gl.uniform1f(pbd.u.uQuadScale, quadScale);
       gl.uniform1i(pbd.u.uKind, bbKind);
+      setPlanetArtUniforms(gl, pbd.u, it.isMasked ? null : sp);
+      if (pbd.u.uSurface != null) gl.uniform4fv(pbd.u.uSurface, it.isMasked ? NEUTRAL_SURFACE : (sp.surface || NEUTRAL_SURFACE));
       if (pbd.u.uVariant) gl.uniform1i(pbd.u.uVariant, it.isMasked ? 0 : (Number(sp.variantIdx) || 0));
       if (pbd.u.uHasRing) gl.uniform1i(pbd.u.uHasRing, bbRing);
       if (pbd.u.uShattered) gl.uniform1i(pbd.u.uShattered, bbShattered);
@@ -801,8 +819,8 @@ export function renderSystemSceneGL(S3D, {
           highlight: hi,
           time: shaderTime
         });
-        if (customHeroUrl && glbUrl === customLodUrl && !S3D.glb.isReady(customHeroUrl) && !S3D.glb.isFailed?.(customHeroUrl)) {
-          S3D.glb.ensureLoaded(customHeroUrl, { priority: false });
+        if (detailed && glbUrl === customLodUrl && !S3D.glb.isReady(customHeroUrl) && !S3D.glb.isFailed?.(customHeroUrl)) {
+          S3D.glb.ensureLoaded(customHeroUrl, { priority: hi > 0 });
         }
       } else {
         const nextUrl = (customLodUrl && !S3D.glb.isFailed?.(customLodUrl)) ? customLodUrl : glbUrl;

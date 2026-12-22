@@ -7,17 +7,17 @@
 import { webwaySphereRadius, nodeWorldY } from "./webway-meshes-gl.mjs";
 
 const INSET_RADIUS = 50;
-const INSET_MARGIN_X = 18;
-const INSET_MARGIN_BOTTOM = 50;
+const INSET_MARGIN_X = 30;
+const INSET_MARGIN_BOTTOM = 72;
 
 /** Защитные зоны для левой и правой голографических врезок (чтобы подписи узлов никогда их не перекрывали). */
 export function getWebwayInsetSafeZones(cssW, cssH) {
-  if (cssW < 700 || cssH < 440) return [];
+  if (cssW < 750 || cssH < 490) return [];
   const r = INSET_RADIUS;
   const cxL = INSET_MARGIN_X + r + 10;
   const cxR = cssW - INSET_MARGIN_X - r - 10;
   const cy = cssH - INSET_MARGIN_BOTTOM - r - 6;
-  const padX = r + 24, padY = r + 20;
+  const padX = r + 34, padY = r + 22;
   return [
     { x1: cxL - padX, y1: cy - padY, x2: cxL + padX, y2: cy + padY + 8 },
     { x1: cxR - padX, y1: cy - padY, x2: cxR + padX, y2: cy + padY + 8 }
@@ -116,17 +116,17 @@ function drawHoloRingFrame(ctx, cx, cy, r, accent, glowRgb, title, subtitle, tim
   ctx.globalAlpha = 1;
 
   // Верхняя воздушная голографическая подпись
-  ctx.font = '700 8.5px "WH Cormorant SC", Georgia, serif';
+  ctx.font = '600 11px "Segoe UI", sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineWidth = 2.8;
   ctx.strokeStyle = "rgba(6, 12, 16, 0.88)";
-  ctx.strokeText(title, cx, cy - r - 11);
+  ctx.strokeText(title, cx, cy - r - 13);
   ctx.fillStyle = "rgba(242, 228, 186, 0.92)";
-  ctx.fillText(title, cx, cy - r - 11);
+  ctx.fillText(title, cx, cy - r - 13);
 
   // Нижняя телеметрическая строка с тонкой рунной чертой
-  ctx.font = '700 8.5px "WH Philosopher", "Segoe UI", sans-serif';
+  ctx.font = '600 10.5px "Segoe UI", sans-serif';
   ctx.strokeText(subtitle, cx, cy + r + 12);
   ctx.fillStyle = accent;
   ctx.fillText(subtitle, cx, cy + r + 12);
@@ -170,7 +170,7 @@ function drawCorridorCutawayInset(ctx, cx, cy, r, edge, timeSec) {
     subtitle = "КАПИЛЛЯР · ПЕХОТА";
   }
 
-  drawHoloRingFrame(ctx, cx, cy, r, accent, glowRgb, "СЕЧЕНИЕ ПСИХОКОСТИ", subtitle, timeSec);
+  drawHoloRingFrame(ctx, cx, cy, r, accent, glowRgb, "Сечение психокости", subtitle, timeSec);
 
   ctx.save();
   ctx.beginPath();
@@ -324,7 +324,7 @@ function drawGateStatusInset(ctx, cx, cy, r, node, timeSec, W = null) {
   }
 
   const stratumTag = masked ? "СЛОЙ ?" : (wy >= maxSpan * 0.24 ? "ВЕРХ" : (wy <= -maxSpan * 0.24 ? "ГЛУБЬ" : "ЯДРО"));
-  drawHoloRingFrame(ctx, cx, cy, r, accent, glowRgb, "РЕЗОНАНС ВРАТ", `${statusText} · ${stratumTag}`, timeSec);
+  drawHoloRingFrame(ctx, cx, cy, r, accent, glowRgb, "Резонанс врат", `${statusText} · ${stratumTag}`, timeSec);
 
   ctx.save();
   ctx.beginPath();
@@ -441,7 +441,7 @@ function drawGateStatusInset(ctx, cx, cy, r, node, timeSec, W = null) {
 
 /** Отрисовка левой и правой парящих голографических врезок поверх 3D-проекции Паутины. */
 export function renderWebwayCutawayInsets(ctx, cssW, cssH, view, state, W = null) {
-  if (cssW < 700 || cssH < 440) return;
+  if (cssW < 750 || cssH < 490) return;
   const r = INSET_RADIUS;
   const cxL = INSET_MARGIN_X + r + 10;
   const cxR = cssW - INSET_MARGIN_X - r - 10;
@@ -450,6 +450,6 @@ export function renderWebwayCutawayInsets(ctx, cssW, cssH, view, state, W = null
 
   const focusEdge = resolveFocusEdge(view, state);
   const focusNode = resolveFocusNode(view, state);
-  drawCorridorCutawayInset(ctx, cxL, cy, r, focusEdge, timeSec);
-  drawGateStatusInset(ctx, cxR, cy, r, focusNode, timeSec, W);
+  if (focusEdge) drawCorridorCutawayInset(ctx, cxL, cy, r, focusEdge, timeSec);
+  if (focusNode) drawGateStatusInset(ctx, cxR, cy, r, focusNode, timeSec, W);
 }

@@ -10,6 +10,7 @@ import { atlasSize } from "./atlas-geometry.mjs";
 import { resolveActiveEra, resolveEraNodeState } from "./holo-visual.mjs";
 import { GlbMeshRenderer } from "./glb-mesh-gl.mjs";
 import { createNoise3DTexture } from "./webgl/noise-textures-gl.mjs";
+import { PLANET_STAR_GLSL } from "./webgl/planet-surface.mjs";
 import {
   SECTOR_ORRERY_HIDE_DIST,
   SECTOR_ORRERY_FULL_DIST,
@@ -123,6 +124,8 @@ vec3 rotX(vec3 p, float a) {
   return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
 }
 
+${PLANET_STAR_GLSL}
+
 void main() {
   // Орто-перспективный луч в локальном пространстве сферы (радиус сферы = 1.0)
   vec3 ro = vec3(vLocal, 3.6);
@@ -140,8 +143,8 @@ void main() {
       // Белая дыра: ослепительное ядро, расходящиеся волны и исходящий диск
       float core = 1.0 - smoothstep(0.42, 0.56, dist2d);
       float burst = exp(-dist2d * 1.95) * 1.35;
-      float w1 = exp(-pow((dist2d - (0.62 + fract(uTime * 0.30) * 1.35)) * 10.0, 2.0)) * 0.72;
-      float w2 = exp(-pow((dist2d - (0.62 + fract(uTime * 0.30 + 0.5) * 1.35)) * 10.0, 2.0)) * 0.55;
+      float w1 = exp(-pow(abs((dist2d - (0.62 + fract(uTime * 0.30) * 1.35)) * 10.0), 2.0)) * 0.72;
+      float w2 = exp(-pow(abs((dist2d - (0.62 + fract(uTime * 0.30 + 0.5) * 1.35)) * 10.0), 2.0)) * 0.55;
       float rayAng = atan(vLocal.y, vLocal.x);
       float rays = pow(max(0.0, 0.5 + 0.5 * sin(rayAng * 8.0 + uTime * 0.6)), 4.0) * exp(-dist2d * 1.2) * 0.85;
       float ax = exp(-abs(vLocal.y) * 20.0) * exp(-abs(vLocal.x) * 1.15);
@@ -265,34 +268,7 @@ void main() {
   float tSphere = (h >= 0.0) ? (-b - sqrt(h)) : 1e5;
   float sphereEdge = smoothstep(0.0, 0.014, h);
 
-  // Кольца планет (задняя и передняя половины + тень сферы на кольце)
-  vec4 ringBack = vec4(0.0);
-  vec4 ringFront = vec4(0.0);
-  if (uHasRing == 1) {
-    float tiltA = 0.30 + fract(uSeed * 0.17) * 0.24;
-    vec3 ringN = normalize(vec3(0.24 * (fract(uSeed * 0.31) - 0.5), cos(tiltA), sin(tiltA)));
-    float denom = dot(rd, ringN);
-    if (abs(denom) > 0.002) {
-      float tR = -dot(ro, ringN) / denom;
-      if (tR > 0.0) {
-        vec3 rp = ro + rd * tR;
-        float rr = length(rp);
-        if (rr > 1.24 && rr < 2.15) {
-          float bands = sin(rr * 34.0 + uSeed) * 0.5 + 0.5;
-          float fine = fbm3(vec3(rr * 9.0, atan(rp.z, rp.x) * 0.6, uSeed * 0.1));
-          float env = smoothstep(1.24, 1.38, rr) * (1.0 - smoothstep(1.88, 2.15, rr));
-          float cassini = 1.0 - (1.0 - smoothstep(0.015, 0.065, abs(rr - 1.68))) * 0.72;
-          float bSh = dot(rp, lightDir);
-          float cSh = dot(rp, rp) - 1.0;
-          float inSh = (bSh < 0.0 && (bSh * bSh - cSh) > 0.0) ? 0.18 : 1.0;
-          vec3 rCol = mix(uColB * 0.78, uAtmoCol * 1.18, bands * 0.55 + fine * 0.45) * (0.42 + 0.78 * inSh);
-          float rA = clamp(env * cassini * (0.42 + bands * 0.34 + fine * 0.22), 0.0, 0.88);
-          if (tR < tSphere) ringFront = vec4(rCol, rA);
-          else ringBack = vec4(rCol, rA);
-        }
-      }
-    }
-  }
+  // Only stars and singularities are drawn at sector scale.
 
   // Внешнее свечение короны (звезда) или атмосферного ореола (планета) — точный стык с касательной сферы (0.776)
   vec3 haloCol = vec3(0.0);
@@ -320,14 +296,14 @@ void main() {
     }
     vec3 corTint = mix(uAtmoCol, vec3(1.0, 0.98, 0.94), 0.18);
     if (uVariant == 3) {
-      float eclRing = exp(-pow((dist2d - limbR - 0.04) * 18.0, 2.0)) * 1.45;
+      float eclRing = exp(-pow(abs((dist2d - limbR - 0.04) * 18.0), 2.0)) * 1.45;
       corona = eclRing + corona * 0.45;
       flare *= 0.45;
     } else if (uVariant == 5) {
       float ph = atan(vLocal.y, vLocal.x) * 2.0 + dist2d * 3.0 - uTime * 0.9;
       corTint = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
     } else if (uVariant == 6) {
-      float shell = exp(-pow((dist2d - 1.32) * 8.0, 2.0)) * 0.58;
+      float shell = exp(-pow(abs((dist2d - 1.32) * 8.0), 2.0)) * 0.58;
       corona += shell;
     }
     haloCol = corTint * (corona * rays + flare);
@@ -343,140 +319,22 @@ void main() {
     vec3 hitP = ro + rd * tSphere;
     vec3 N = normalize(hitP);
     vec3 V = -rd;
-    vec3 P = rotY(rotX(N, 0.22), uTime * (uKind == 10 ? 0.10 : 0.16) + uSeed);
-    float ndl = dot(N, lightDir);
-    float diff = smoothstep(-0.16, 0.92, ndl);
-    float night = 1.0 - smoothstep(-0.24, 0.16, ndl);
-    float ndv = clamp(dot(N, V), 0.0, 1.0);
-    float fres = pow(max(1e-4, 1.0 - ndv), 2.8);
-
-    if (uKind == 10) {
-      // 3D спектральная звезда + экзотические подтипы (uVariant)
-      float gran = fbm3(P * 5.4 + seedVec + vec3(uTime * 0.22, -uTime * 0.15, 0.0));
-      float flareN = ridged3(P * 3.6 - vec3(uTime * 0.18));
-      float limb = pow(max(1e-4, ndv), 0.56);
-      float coreHot = pow(max(1e-4, ndv), 2.4);
-      if (uVariant == 3) {
-        float cracks = pow(max(1e-4, ridged3(P * 5.2 + seedVec)), 4.0);
-        sphereCol = vec3(0.025, 0.028, 0.048) + uColA * cracks * 1.65 + uAtmoCol * pow(max(1e-4, 1.0 - ndv), 2.4) * 1.55;
-      } else if (uVariant == 5) {
-        float ph = (P.x * 2.4 + P.y * 3.0 + gran * 2.6) - uTime * 0.7;
-        vec3 spCol = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
-        vec3 sc = mix(spCol, vec3(1.0, 0.99, 0.96), clamp(coreHot * 0.48, 0.0, 0.80));
-        sphereCol = sc * (0.64 + 0.90 * limb) + spCol * fres * 0.92;
-      } else {
-        vec3 sc = mix(uColB, uColA, clamp(gran * 0.78 + flareN * 0.36, 0.0, 1.0));
-        vec3 hotTint = mix(uColA, vec3(1.0, 0.99, 0.96), 0.72);
-        sc = mix(sc, hotTint, clamp(coreHot * 0.56 + smoothstep(0.72, 0.98, gran + flareN * 0.26) * 0.28, 0.0, 0.85));
-        sphereCol = sc * (0.58 + 0.96 * limb) + uAtmoCol * fres * 0.68;
-      }
-    } else if (uKind == 6) {
-      // Газовый гигант: пропускаем 3 лишних FBM до ветвления (экономия ~64–120 hash31 на пиксель)
-      float turb = fbm3(P * 4.2 + seedVec + vec3(uTime * 0.05, 0.0, 0.0));
-      float lat = 0.5 + 0.5 * sin((P.y * 8.2 + turb * 2.2) * 1.6);
-      vec3 surf = mix(uColA, uColB, smoothstep(0.18, 0.86, lat));
-      vec3 H = normalize(lightDir + V);
-      float spec = pow(max(1e-4, clamp(dot(N, H), 0.0, 1.0)), 24.0);
-      vec3 lit = surf * (0.08 + diff * 1.14) + vec3(1.0, 0.96, 0.90) * spec * 0.08 * diff;
-      lit += uAtmoCol * fres * (0.28 + diff * 0.82 + uHighlight * 0.25);
-      sphereCol = lit;
-    } else {
-      float f0 = fbm3(P * 3.2 + seedVec);
-      float f1 = fbm3(P * 8.4 + seedVec * 1.3);
-      float ridge = ridged3(P * 4.5 + seedVec * 0.8);
-      vec3 H = normalize(lightDir + V);
-      float spec = pow(max(1e-4, clamp(dot(N, H), 0.0, 1.0)), 24.0);
-      vec3 surf = uColA;
-      vec3 emis = vec3(0.0);
-      float specMask = 0.08;
-      float cloudAmt = 0.0;
-
-      if (uKind == 1) {
-        // Мир-улей / Столица: пепельные континенты + концентрированные шпили-агломерации на ночной стороне
-        surf = mix(uColA * 0.62, uColB * 1.02, smoothstep(0.32, 0.72, f0 * 0.70 + f1 * 0.30));
-        float metro = smoothstep(0.52, 0.78, f0);
-        float spires = smoothstep(0.60, 0.86, f1) * metro;
-        float web = pow(max(1e-4, clamp(ridged3(P * 10.6 + seedVec), 0.0, 1.0)), 4.6) * metro;
-        vec3 cityCol = mix(vec3(1.0, 0.76, 0.36), uAtmoCol * 1.18, 0.48);
-        emis = cityCol * (spires * 1.35 + web * 1.05) * (night * 1.15 + 0.16);
-        cloudAmt = 0.22;
-      } else if (uKind == 2) {
-        // Мир-кузница: ржавые каньоны + пылающие жерла кузниц
-        surf = mix(uColA * 0.78, uColB * 1.14, smoothstep(0.28, 0.76, f0 * 0.7 + ridge * 0.3));
-        float vents = pow(max(1e-4, clamp(ridged3(P * 9.5 + seedVec), 0.0, 1.0)), 4.4);
-        emis = vec3(1.0, 0.44, 0.14) * vents * (night * 1.25 + 0.36);
-        cloudAmt = 0.12;
-      } else if (uKind == 3) {
-        // Ледяной мир
-        surf = mix(uColA * 0.82, uColB * 1.20, smoothstep(0.30, 0.74, f0));
-        specMask = 0.38;
-        cloudAmt = 0.22;
-      } else if (uKind == 4) {
-        // Вулканический / Мир смерти
-        surf = mix(uColA * 0.50, uColB * 0.80, smoothstep(0.30, 0.72, f0));
-        float lava = pow(max(1e-4, clamp(ridged3(P * 6.5 + seedVec + vec3(uTime * 0.02)), 0.0, 1.0)), 3.2);
-        emis = vec3(1.0, 0.36, 0.10) * lava * 1.85;
-      } else if (uKind == 5) {
-        // Пустынный
-        float dune = fbm3(vec3(P.x * 5.0, P.y * 9.0, P.z * 5.0) + seedVec);
-        surf = mix(uColA * 0.84, uColB * 1.16, smoothstep(0.28, 0.78, dune * 0.65 + f0 * 0.35));
-      } else if (uKind == 6) {
-        // Газовый гигант: широтные вихри
-        float turb = fbm3(P * 4.2 + seedVec + vec3(uTime * 0.05, 0.0, 0.0));
-        float lat = 0.5 + 0.5 * sin((P.y * 8.2 + turb * 2.2) * 1.6);
-        surf = mix(uColA, uColB, smoothstep(0.18, 0.86, lat));
-      } else if (uKind == 7 || uKind == 0) {
-        // Живой океанический / Агримир: океаны, зелёные континенты, полярные шапки и облака
-        float sea = (uKind == 7) ? 0.60 : 0.46;
-        float land = smoothstep(sea - 0.04, sea + 0.05, f0 * 0.75 + f1 * 0.25);
-        float polar = smoothstep(0.74, 0.90, abs(P.y) + (f0 - 0.5) * 0.14);
-        surf = mix(uColA * 0.95, uColB * 1.18, land);
-        surf = mix(surf, vec3(0.90, 0.94, 0.98), polar * 0.82);
-        specMask = mix(0.45, 0.06, land);
-        cloudAmt = 0.36;
-      } else if (uKind == 8) {
-        // Крепость / Святыня
-        surf = mix(uColA * 0.80, uColB * 1.12, smoothstep(0.28, 0.74, f0 * 0.65 + ridge * 0.35));
-        emis = uAtmoCol * pow(max(1e-4, clamp(f1, 0.0, 1.0)), 4.4) * (night * 0.85 + 0.20);
-        cloudAmt = 0.18;
-      } else {
-        // Каменный / Базальтовый мир
-        surf = mix(uColA * 0.75, uColB * 1.10, smoothstep(0.25, 0.80, f0 * 0.6 + ridge * 0.4));
-      }
-
-      if (uShattered == 1) {
-        float crack = pow(max(1e-4, clamp(ridged3(P * 5.0 + seedVec * 0.7), 0.0, 1.0)), 4.4);
-        surf *= 0.66;
-        emis += vec3(1.0, 0.28, 0.16) * crack * 2.5;
-      }
-
-      vec3 lit = surf * (0.08 + diff * 1.14) + vec3(1.0, 0.96, 0.90) * spec * specMask * diff + emis;
-      if (cloudAmt > 0.01) {
-        vec3 Pc = rotY(P, uTime * 0.04);
-        float cl = smoothstep(0.48, 0.80, fbm3(Pc * 4.4 + seedVec * 1.9));
-        lit = mix(lit, vec3(0.95, 0.97, 1.0) * (0.08 + diff * 1.04), cl * cloudAmt);
-      }
-      lit += uAtmoCol * fres * (0.28 + diff * 0.82 + uHighlight * 0.25);
-      sphereCol = lit;
-    }
+    vec3 P = planetCoords(N, planetAxis(0.0), planetSpin());
+    float detail = 1.0 - smoothstep(0.013, 0.056, max(length(dFdx(P)), length(dFdy(P))));
+    sphereCol = planetStar(P, seedVec, saturatePlanet(dot(N,V)), detail);
   }
 
   // Композитинг слоёв: ореол -> задняя половина кольца -> 3D-сфера -> передняя половина кольца
   vec3 col = haloCol;
   float a = haloA;
-  if (ringBack.a > 0.005) {
-    col = mix(col, ringBack.rgb, ringBack.a);
-    a = max(a, ringBack.a);
-  }
+
   if (sphereEdge > 0.005) {
     col = mix(col, sphereCol, sphereEdge);
     a = max(a, sphereEdge);
   }
-  if (ringFront.a > 0.005) {
-    col = mix(col, ringFront.rgb, ringFront.a);
-    a = max(a, ringFront.a);
-  }
 
+
+  col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
   float finalA = clamp(a * uAlpha, 0.0, 1.0);
   if (finalA < 0.008) discard;
   outColor = vec4(col, finalA);

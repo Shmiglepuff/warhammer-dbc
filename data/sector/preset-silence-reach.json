@@ -2614,7 +2614,7 @@
           "_parentIdx": 0,
           "flags": {
             "warhammer-dbc": {
-              "sectorModel": "dock-void"
+              "sectorModel": "dock-tithe"
             }
           },
           "img": "systems/warhammer-dbc/assets/rogue-trader/hud-icons/star/star-station.webp",

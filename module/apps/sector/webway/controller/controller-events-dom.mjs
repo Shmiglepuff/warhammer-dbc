@@ -67,7 +67,7 @@ export function wireWebwayKeyboard() {
     const tag = ev.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.target?.isContentEditable) return;
     const isGM = Boolean(game.user?.isGM);
-    const canEdit = isGM && !ST.asPlayer;
+    const canEdit = isGM && !ST.asPlayer && !(ST.level===2 && ST.dioramaKey==="commorragh" && ST.inspCollapsed);
 
     if (ev.key === "Escape") {
       ev.preventDefault();
@@ -243,6 +243,7 @@ export function wireWebwayDomEvents(host) {
     const act = actEl.dataset.wwact;
     if (actEl.tagName === "INPUT" || actEl.tagName === "SELECT") return;
     ev.preventDefault();
+    if (act === "cc-level") ST.city.multiLayer = ev.shiftKey;
     await CTRL_HOOKS.handleWebwayAction?.(act, actEl, host);
   });
 

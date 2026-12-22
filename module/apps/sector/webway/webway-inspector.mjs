@@ -22,6 +22,32 @@ export {
   renderDioramaStrataRail, renderDioramaInspector
 };
 
+/** Маршрут строится по видимой проекции. Скрытые тупики сохраняют
+ * нейтральное имя и не раскрывают свойства исходного узла. */
+export function renderRouteSteps(view, uiState) {
+  const path = uiState.pathResult;
+  if (uiState.inspCollapsed || !uiState.pathMode || !path?.nodeIds?.length) return "";
+  const nodes = view._nodeMap || new Map(view.nodes.map(n => [n.id, n]));
+  const edges = new Map(view.edges.map(e => [e.id, e]));
+  if (!path.nodeIds.every(id => nodes.has(id)) || !path.edgeIds.every(id => edges.has(id))) return "";
+  const steps = path.nodeIds.map((id, i) => {
+    const node = nodes.get(id);
+    const edge = edges.get(path.edgeIds[i - 1]);
+    const danger = edge?.stability === "breached";
+    const note = !edge ? "Начало" : danger ? "Прорыв" : edge.isNexusLink ? "Нексус" : CORRIDOR_WIDTHS[edge.widthClass]?.short;
+    const active = uiState.sel?.kind === "node" && uiState.sel.id === id;
+    return `<li><button type="button" class="ww-route-step${danger ? " is-breached" : ""}"
+      data-wwact="select-item" data-kind="node" data-id="${esc(id)}" aria-current="${active ? "step" : "false"}"
+      data-tooltip="${esc(node.name)}">
+      <b>${i + 1}</b><span>${esc(node.name)}</span><small>${esc(note || "")}</small>
+    </button></li>`;
+  }).join("");
+  return `<section class="ww-route">
+    <header><span>Маршрут</span><button type="button" data-wwact="clear-path">Сбросить</button></header>
+    <ol aria-label="Узлы маршрута">${steps}</ol>
+  </section>`;
+}
+
 /** Верхняя реликвариевая лента управления Паутины (компактная, без горизонтального переполнения). */
 export function renderWebwayTopbar({ W, view, isGM, uiState, undoLen, redoLen }) {
   const showAll = Boolean(isGM && !uiState.asPlayer);
@@ -77,8 +103,8 @@ export function renderWebwayTopbar({ W, view, isGM, uiState, undoLen, redoLen })
       ${breachCnt ? `<span class="ww-metric-pill is-bad"><i class="ww-dot is-bad"></i>Наруш. <b>${breachCnt}</b></span>` : `<span class="ww-metric-pill"><i class="ww-dot is-teal"></i>Стаб. <b>${stableCnt}</b></span>`}
     </div>
     <div class="ww-top-actions">
-      <button type="button" class="ww-btn is-commorragh" data-wwact="enter-commorragh" data-tooltip="Открыть 3D-диораму Комморрага (6 ярусов, 34 локации, Великая Дисъюнкция)">
-        <i class="fa-solid fa-crown"></i><span>Комморраг</span>
+      <button type="button" class="ww-btn is-commorragh" data-wwact="enter-commorragh" data-tooltip="Редактор Тёмного города • карта владений, переходы, влияние и дисъюнкция">
+        <i class="fa-solid fa-crown"></i><span>Комморра</span>
       </button>
       <button type="button" class="ww-btn ${pathOn ? "is-on" : ""}" data-wwact="toggle-path-mode" data-tooltip="Проложить кратчайший маршрут между двумя узлами с учётом габарита отряда">
         <i class="fa-solid fa-compass"></i><span>Маршрут${pathOn ? ` · ${esc(wDef.short)}` : ""}</span>

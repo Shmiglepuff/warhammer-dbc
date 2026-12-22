@@ -16,14 +16,76 @@ in vec2 vUv;
 uniform vec3 uCamFwd, uCamRight, uCamUp;
 uniform float uAspect, uTanHalfY, uTime, uDysjunction, uMood;
 out vec4 outColor;
+uniform sampler2D uPanorama;
+uniform float uCity;
+float soot(vec2 p) {
+  vec3 a = fract(vec3(p.xyx) * vec3(0.1031,0.1137,0.1371));
+  a += dot(a,a.yzx+33.33);
+  return fract((a.x+a.y)*a.z);
+}
+float smoke(vec2 p){
+  vec2 i=floor(p),u=fract(p);
+  u=u*u*(3.0-2.0*u);
+  return mix(mix(soot(i),soot(i+vec2(1,0)),u.x),
+             mix(soot(i+vec2(0,1)),soot(i+vec2(1,1)),u.x),u.y);
+}
+
+vec3 oldCity(vec2 ndc) {
+  // Удалённая панорама следует за азимутом, крен даёт мягкий параллакс.
+  float yaw=atan(uCamFwd.x, -uCamFwd.z)+0.68;
+  float lift=clamp(-uCamFwd.y-.352,-.7,.7);
+  float heading=yaw+atan(ndc.x*uAspect*uTanHalfY);
+  vec2 xy=vec2(heading/3.14159265+.5,(1.0-vUv.y)*.86+.085+lift*.19);
+  vec2 screen=vec2(ndc.x*uAspect,ndc.y);
+  vec2 tintCoord=vec2(cos(heading),sin(heading));
+  vec2 f=(tintCoord*3.1+vec2(0.,xy.y*7.0))+vec2(uTime*.004,0.);
+  float clouds=smoke(f)*.54+smoke(f*2.03)*.26+smoke(f*4.18)*.14+smoke(f*9.19)*.06;
+  vec2 plume=vec2(heading*3.1,xy.y*18.)+clouds*2.7;
+  float stratus=.7*smoke(plume)+.3*smoke(plume*3.7);
+  float fog=.43+clouds*.68+stratus*.5;
+  vec3 zenith=vec3(.02,.031,.048);
+  vec3 horizon=mix(vec3(.215,.255,.305),vec3(.314,.133,.105),uDysjunction);
+  vec3 sky=mix(zenith,horizon,exp(-abs(xy.y-.47)*4.5))*fog;
+  // Закатное зарево. При наличии светил на карте их диски рисуются в 3D.
+  float offset=atan(sin(yaw+.37),cos(yaw+.37));
+  vec2 q=vec2(screen.x+offset*2.37,screen.y-.56-lift*.56);
+  float d=length(q);
+  vec3 rust=vec3(.46,.065,.018);
+  sky+=rust*(.26+clouds*.71+stratus*.58)*exp(-d*3.1)*(uCity>1.5 ? 1. : .68);
+  if(uCity>1.5 && d<.48) {
+    vec2 v=q/max(d,.0001);
+    float strand=smoke(v*41.+uTime*.009)*.65+smoke(v*116.-d)*.35;
+    float flare=abs(d-.131);
+    vec3 vein=vec3(.93,.255,.092);
+    sky+=vein*(exp(-flare*(28.-strand*18.))*.45*strand + .6*exp(-flare*162.));
+    float face=smoke(q*52.)*.32+smoke(q*11.)*.68;
+    vec3 star=vec3(.035,.014,.017)+vec3(.24,.044,.015)*face*face
+              + vein*exp(-flare*87.)*(.44+strand*.46);
+    sky=mix(sky,star,1.-smoothstep(.128,.133,d));
+  }
+  vec4 towers=texture(uPanorama,xy);
+  vec3 haze=mix(vec3(.105,.142,.186),vec3(.14,.062,.047),uDysjunction)*clouds;
+  float depth=exp(-abs(xy.y-.52)*7.);
+  vec3 col=mix(sky,towers.rgb*.62+haze*(.31+depth),towers.a);
+  col+=vec3(.058,.084,.101)*smoothstep(.27,.93,stratus)*depth;
+  col+=mix(vec3(.024,.037,.045),rust*.085,uDysjunction)
+       *smoothstep(.48,.95,xy.y)*fog;
+  float grain=soot(gl_FragCoord.xy)-.5;
+  col+=grain*.017;
+  return col*(1.-smoothstep(.42,1.52,length(ndc))*.52);
+}
 void main() {
   vec2 ndc = vUv * 2.0 - 1.0;
+  if (uCity > .5) {
+    outColor=vec4(oldCity(ndc),1.);
+    return;
+  }
   vec3 dir = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfY) + uCamUp * (ndc.y * uTanHalfY));
   float h = dir.y;
   // Настроение неба: 0=Комморраг (багровые сумерки), 1=Варп-прорыв, 2=Некрон (изумруд), 3=Аэльдари (золотисто-бирюзовое святилище)
-  vec3 horiz = vec3(0.15, 0.038, 0.082);
+  vec3 horiz = vec3(0.14, 0.052, 0.13);
   vec3 topC  = vec3(0.025, 0.015, 0.058);
-  vec3 botC  = vec3(0.018, 0.008, 0.036);
+  vec3 botC  = vec3(0.012, 0.024, 0.052);
   if (uMood > 2.5) {
     horiz = vec3(0.07, 0.12, 0.14); topC = vec3(0.02, 0.035, 0.065); botC = vec3(0.05, 0.035, 0.02);
   } else if (uMood > 1.5) {
@@ -81,6 +143,7 @@ uniform vec3 uCamEye;
 uniform float uTime;
 uniform float uDysjunction;
 uniform float uHighlight;
+uniform float uCity;
 out vec4 outColor;
 
 float hash21(vec2 p) {
@@ -143,6 +206,12 @@ void main() {
     baseCol = vec3(0.32, 0.88, 0.96);
     emissive = vec3(0.16, 0.65, 0.78) * (0.45 + fres * 1.25);
     alpha = 0.58;
+  } else if (vMat > 5.5) {
+    float t = uTime*.65;
+    float flow = sin(vWorldPos.x*3.1-vWorldPos.z*5.+t) * cos(vWorldPos.z*2.7-t*.76);
+    float eddy = sin(vWorldPos.y*9.+vWorldPos.x+flow*2.+t);
+    baseCol = vCol * (.25 + .16*flow);
+    emissive = vCol * (.38 + .18*eddy + .22*flow) + vec3(.14,.16,.17)*smoothstep(.76,1.,flow);
   } else {
     // 5: Чистое сияние (энерго-полосы, кристаллы, тонкие виадуки и маршруты)
     emissive = vCol * max(0.22, vEm);
@@ -154,22 +223,35 @@ void main() {
   vec3 specCol = vec3(1.0, 0.78, 0.58) * spec1 * 0.65 + vec3(0.24, 0.96, 0.82) * spec2 * 0.42;
   vec3 col = baseCol * (amb + diff) + specCol + emissive;
   // Сумеречный обсидиановый блеск по краю силуэта
-  col += mix(vec3(0.42, 0.18, 0.58), vec3(0.16, 0.88, 0.74), hemi) * fres * 0.28;
+  if(uCity>.5){
+    vec3 fill=vec3(.092,.127,.167)*(.65+hemi);
+    vec3 key=vec3(.83,.88,.93)*NdotL1+vec3(.41,.19,.09)*NdotL2;
+    col=baseCol*(fill+key)+vec3(.3,.35,.37)*spec1+vec3(.28,.136,.07)*spec2;
+    col+=mix(vec3(.11,.061,.041),vec3(.085,.126,.159),hemi)*fres;
+    col+=.79*emissive;
+  } else {
+    col += mix(vec3(0.42, 0.18, 0.58), vec3(0.16, 0.88, 0.74), hemi) * fres * 0.28;
+  }
   if (uDysjunction > 0.02) {
     float flash = 0.5 + 0.5 * sin(uTime * 8.5 + vWorldPos.y * 0.18);
-    col += vec3(0.65, 0.12, 0.82) * uDysjunction * (0.14 + 0.22 * flash) * (0.4 + fres);
+    vec3 flare=uCity>.5?vec3(.65,.12,.064):vec3(.65,.12,.82);
+    col += flare * uDysjunction * (0.14 + 0.22 * flash) * (0.4 + fres);
   }
   if (uHighlight > 0.01) {
-    col += vec3(0.22, 0.96, 0.82) * uHighlight * (0.28 + fres * 0.65);
+    col += vec3(0.91, 0.64, 0.34) * uHighlight * (0.28 + fres * 0.65);
   } else if (uHighlight < -0.01) {
     float dim = clamp(1.0 + uHighlight, 0.20, 1.0);
     col *= dim;
     alpha *= mix(0.28, 0.88, dim);
   }
+  // Тёмная окалина на металле мостов и отражение тусклых светил.
+  vec3 metalTint=uCity>.5 ? vec3(.92,.983,1.04) : vec3(1.,.945,.84);
+  col = mix(vec3(dot(col, vec3(.24,.62,.14))) * metalTint, col, .53);
   // Сумеречный экспоненциальный туман Комморрага (FogExp2 density=0.0028)
   float dist = length(uCamEye - vWorldPos);
   float fogF = 1.0 - exp(-pow(dist * 0.0028, 2.0));
   vec3 fogCol = mix(vec3(0.048, 0.024, 0.095), vec3(0.14, 0.028, 0.18), uDysjunction * 0.55);
+  if (uCity>.5) fogCol=vec3(.115,.142,.174);
   col = mix(col, fogCol, clamp(fogF, 0.0, 0.92));
   outColor = vec4(col, alpha);
 }`;
@@ -202,6 +284,7 @@ in vec3 vNorm;
 in vec2 vUv;
 uniform vec3 uCamEye;
 uniform vec3 uTint;
+uniform float uCity;
 uniform float uTime;
 uniform float uDysjunction;
 uniform float uKind; // 0=IlmaeaSun, 1=WebwayPortal, 2=KhainesSeal, 3=AelindrachVoid, 4=AcidPool, 5=RingOverlay
@@ -235,19 +318,19 @@ void main() {
 
   if (uKind < 0.5) {
     // 0: Пленённое Солнце Ильмеа (кипящая плазма FBM + корона Френеля + импульсы Дисъюнкции)
-    vec3 p = normalize(vLocalPos + vec3(0.0001)) * 2.4;
+    vec3 p = normalize(vLocalPos + vec3(0.0001)) * 3.8;
     float n1 = fbm3(p + vec3(uTime * 0.18, -uTime * 0.11, uTime * 0.09));
     float n2 = fbm3(p * 2.2 - vec3(uTime * 0.25, uTime * 0.16, 0.0));
-    float plasma = clamp(n1 * 0.65 + n2 * 0.55, 0.0, 1.0);
-    vec3 col = mix(vec3(0.16, 0.02, 0.05), vec3(0.88, 0.14, 0.18), smoothstep(0.22, 0.52, plasma));
-    col = mix(col, mix(vec3(1.0, 0.62, 0.18), uTint, 0.45), smoothstep(0.48, 0.75, plasma));
-    col = mix(col, vec3(1.0, 0.94, 0.72), smoothstep(0.75, 0.96, plasma));
-    col += fresnel * vec3(1.2, 0.35, 0.22) * 1.15;
+    float plasma = clamp(n1 * 0.60 + n2 * 0.42, 0.0, 1.0);
+    vec3 col = mix(vec3(0.029, 0.012, 0.019), vec3(0.44, 0.061, 0.032), smoothstep(0.30, 0.66, plasma));
+    col = mix(col, vec3(0.76, 0.21, 0.065), smoothstep(0.65, 0.84, plasma));
+    col += smoothstep(0.65,0.94,n2)*vec3(.21,.081,.021);
+    col += fresnel * (uCity>.5 ? vec3(.79,.24,.073)*(.93+n1) : vec3(.89,.43,.18)*(1.45+n1));
     if (uDysjunction > 0.01) {
       float pulse = 0.5 + 0.5 * sin(uTime * 7.5 + n1 * 9.0);
-      col = mix(col, vec3(0.95, 0.18, 0.85) * 1.4, uDysjunction * pulse * 0.42);
+      col = mix(col, vec3(0.95, 0.18, uCity>.5?.08:.85) * 1.4, uDysjunction * pulse * 0.42);
     }
-    outColor = vec4(clamp(col * 1.25, 0.0, 2.2), 1.0);
+    outColor = vec4(clamp(col * 1.05, 0.0, 1.4), 1.0);
   } else if (uKind < 1.5) {
     // 1: Портал Паутины (изумрудно-бирюзовый вихрь)
     vec2 p = vUv * 2.0 - 1.0;
@@ -258,8 +341,9 @@ void main() {
     float rings = sin(r * 16.0 - uTime * 3.8) * 0.5 + 0.5;
     float edge = 1.0 - smoothstep(0.78, 1.0, r);
     float rim = smoothstep(0.6, 0.92, r) * edge;
-    vec3 baseCol = mix(uTint, vec3(0.85, 0.15, 0.95), uDysjunction * 0.65);
-    vec3 col = baseCol * (0.55 + 0.75 * swirl * rings) + vec3(0.75, 1.0, 0.95) * rim * 1.3;
+    vec3 baseCol = mix(vec3(.17,.37,.4), vec3(.69,.14,.08), uDysjunction * 0.65);
+    vec3 col = baseCol * (0.25 + 0.6 * swirl * rings) + vec3(0.47, 0.71, 0.76) * rim * .86;
+    if(uCity>.5) col*=vec3(.75,.56,.58);
     outColor = vec4(clamp(col * 1.2, 0.0, 2.0), clamp(edge * (0.52 + 0.48 * swirl), 0.0, 1.0));
   } else if (uKind < 2.5) {
     // 2: Врата Кхейна / Пропасть Дисъюнкции (трещины Варпа)
@@ -271,16 +355,17 @@ void main() {
     float cracks = clamp(c1 + c2 * 0.85, 0.0, 1.0);
     float pulse = 0.65 + 0.35 * sin(uTime * (2.5 + uDysjunction * 7.0) - r * 6.0);
     float mask = 1.0 - smoothstep(0.82, 1.0, r);
-    vec3 warpGlow = mix(vec3(0.85, 0.12, 0.55), vec3(1.0, 0.25, 0.98), uDysjunction);
+    vec3 warpGlow = mix(vec3(0.79, 0.11, 0.062), vec3(0.83, 0.27, 0.39), uDysjunction);
     vec3 col = mix(vec3(0.05, 0.01, 0.08), warpGlow * (1.2 + uDysjunction * 1.4), cracks * pulse);
-    col += vec3(1.0, 0.72, 0.98) * (cracks * cracks * cracks) * (0.9 + uDysjunction * 1.3);
+    vec3 bolt=uCity>.5 ? vec3(.69,.31,.14) : vec3(1.,.72,.98);
+    col += bolt * (cracks * cracks * cracks) * (0.9 + uDysjunction * 1.3);
     col += warpGlow * (0.20 + uDysjunction * 0.45) * max(1.0 - r, 0.0);
     outColor = vec4(clamp(col, 0.0, 2.2), clamp(mask * (0.85 + cracks * 0.15), 0.0, 1.0));
   } else if (uKind < 3.5) {
     // 3: Элиндрах (бессветная сфера живых теней)
     float wave = sin(vLocalPos.y * 3.5 + uTime * 2.2) * cos(vLocalPos.x * 3.1 - uTime * 1.7);
     float tendril = smoothstep(0.1, 0.9, fresnel + wave * 0.18);
-    vec3 rimPurple = mix(vec3(0.45, 0.08, 0.85), vec3(0.95, 0.15, 0.95), uDysjunction * 0.5);
+    vec3 rimPurple = mix(vec3(0.27, 0.2, 0.38), vec3(0.74, 0.22, 0.31), uDysjunction * 0.5);
     vec3 col = mix(vec3(0.01, 0.004, 0.025), rimPurple * 1.5, tendril * fresnel);
     outColor = vec4(clamp(col, 0.0, 2.0), 1.0);
   } else if (uKind < 4.5) {
@@ -290,16 +375,19 @@ void main() {
     if (r > 1.0) discard;
     float ripple = sin(r * 12.0 - uTime * 2.5) * 0.5 + 0.5;
     float bubble = sin(p.x * 14.0 + uTime * 1.8) * cos(p.y * 14.0 - uTime * 1.3) * 0.5 + 0.5;
-    vec3 col = uTint * (0.55 + 0.65 * ripple + 0.35 * bubble);
+    vec3 col = mix(uTint,vec3(.25,.38,.28),.87) * (0.55 + 0.65 * ripple + 0.35 * bubble);
     outColor = vec4(clamp(col * 1.15, 0.0, 2.0), clamp((1.0 - smoothstep(0.85, 1.0, r)) * 0.92, 0.0, 1.0));
   } else {
     // 5: Кольцо зоны фракции / кольцо выделения
     vec2 p = vUv * 2.0 - 1.0;
     float r = length(p);
-    float band = smoothstep(0.72, 0.78, r) * (1.0 - smoothstep(0.95, 1.0, r));
+    float width = max(.01, fwidth(r)*.75);
+    float band = 1.-smoothstep(.0,width*1.65,abs(r-.87));
+    float mark = smoothstep(.83,.88,cos(atan(p.y,p.x)*16.));
+    band += mark*(1.-smoothstep(.016,width+.024,abs(r-.95)));
     if (band < 0.02) discard;
-    float a = uDysjunction > 0.5 ? 0.88 : 0.42;
-    outColor = vec4(uTint * 1.25, band * a);
+    float a = uCity>.5 ? .56 : uDysjunction > .5 ? .88 : .42;
+    outColor = vec4(uTint, band * a);
   }
 }`;
 
@@ -342,7 +430,7 @@ export const BOLT_FS = `#version 300 es
 precision highp float;
 uniform float uAlpha;
 out vec4 outColor;
-void main() { outColor = vec4(0.95, 0.34, 1.0, uAlpha); }`;
+void main() { outColor = vec4(0.97, 0.58, 0.42, uAlpha); }`;
 
 export const BLOOM_EXTRACT_FS = `#version 300 es
 precision highp float;
@@ -378,11 +466,20 @@ in vec2 vUv;
 uniform sampler2D uSceneTex;
 uniform sampler2D uBloomTex;
 uniform float uStrength;
+uniform float uCityGrade;
 out vec4 outColor;
 void main() {
   vec3 base = texture(uSceneTex, vUv).rgb;
   vec3 glow = texture(uBloomTex, vUv).rgb * uStrength;
   vec3 col = base + glow * (1.0 - base * 0.44);
+  if (uCityGrade > .5) {
+    // Собираем отражения в холодную сталь, сохраняем медные огни.
+    float luma = dot(col,vec3(.24,.64,.12));
+    float fire = smoothstep(.06,.32,col.r-max(col.b,col.g));
+    vec3 steel = vec3(.89,.983,1.06)*luma;
+    col = mix(steel,col,.52+.37*fire);
+    col = max(col-.022,vec3(0.))*1.07;
+  }
   outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 

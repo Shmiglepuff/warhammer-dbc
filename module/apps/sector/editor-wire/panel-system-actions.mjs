@@ -36,6 +36,16 @@ export async function handleSystemPanelAction(act, { el, t, getA, sysA }) {
       openGenerateSystemDialog(targetActor);
       return true;
     }
+    case "sys-planet-art": {
+      if (!isGmView() || D.layer !== "system") return true;
+      const actor = game.actors.get(D.sysId);
+      const body = actor?.items.get(t.dataset.body || D.body);
+      if (actor?.type === "starSystem" && body?.type === "celestialBody") {
+        const { openPlanetStudio } = await import("../planet-studio.mjs");
+        openPlanetStudio(body, () => { holoWake(); CB.refresh(); });
+      }
+      return true;
+    }
     case "sys-star-gen": {
       if (!game.user.isGM) return true;
       const targetActor = game.actors.get(D.layer === "system" ? D.sysId : D.sel?.id);

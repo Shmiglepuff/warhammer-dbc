@@ -189,8 +189,8 @@ void main() {
   float terminator = smoothstep(-0.25, 0.25, rawDotL) * (1.0 - smoothstep(0.05, 0.55, rawDotL));
   vec3 rimTint = mix(uAtmoCol, vec3(1.0, 0.92, 0.76), 0.35);
   vec3 rimHi = (uLinearOutput == 1)
-    ? rimTint * fres * (0.22 + terminator * 0.22 + uHighlight * 0.85)
-    : uAtmoCol * fres * (0.18 + terminator * 0.22 + uHighlight * 0.72);
+    ? rimTint * fres * (0.22 + terminator * 0.22 + uHighlight * 0.34)
+    : uAtmoCol * fres * (0.18 + terminator * 0.22 + uHighlight * 0.16);
 
   if (uLinearOutput == 1) {
     vec3 lit = direct * 1.14 + fillLit * 0.92 + ibl * 1.06 + rimHi * 1.12;
@@ -200,7 +200,7 @@ void main() {
     if (uFogCol.a > 0.002) finalCol = mix(finalCol, uFogCol.rgb, clamp(uFogCol.a, 0.0, 0.96));
     outColor = vec4(finalCol, alpha);
   } else {
-    vec3 col = direct * 1.22 + fillLit * 0.94 + ibl * 1.08 + emis * 0.90 + rimHi * 1.18;
+    vec3 col = direct * 1.16 + fillLit * 0.78 + ibl * 0.83 + emis * 1.03 + rimHi * 0.81;
     vec3 mapped = aces(col);
     // sRGB OETF to match Blender AgX/sRGB brightness for linear glTF PBR materials
     vec3 displayCol = pow(max(vec3(1e-4), mapped), vec3(1.0 / 2.2));
@@ -638,7 +638,9 @@ export class GlbMeshRenderer {
 
       const bindSlot = (slot, tex, hasLoc) => {
         const has = tex ? 1 : 0;
-        if (tex && (!batched || this._boundTex[slot] !== tex)) {
+        // Even a disabled material channel has an active sampler. A previous
+        // post-process target on that unit must never be sampled while attached.
+        if (!batched || this._boundHasTex[slot] < 0 || this._boundTex[slot] !== tex) {
           gl.activeTexture(gl.TEXTURE0 + slot);
           gl.bindTexture(gl.TEXTURE_2D, tex);
           this._boundTex[slot] = tex;

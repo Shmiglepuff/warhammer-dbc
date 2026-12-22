@@ -426,7 +426,13 @@ function renderFrame(now, dt) {
     S3D.time += dt;
   }
 
-  const glDpr = Math.min(window.devicePixelRatio || 1, S3D.glDprCap);
+  // A static inspection frame can afford supersampling. Cap backing-store area
+  // on large displays and resume adaptive resolution when animation resumes.
+  const inspecting = !D.spin && !S3D.drag && !S3D.cam.fly && !S3D._moving && !S3D._hasFlyingShip;
+  const targetDpr = inspecting
+    ? Math.max(1.25, Math.min(window.devicePixelRatio || 1, 1.75))
+    : Math.min(window.devicePixelRatio || 1, S3D.glDprCap);
+  const glDpr = Math.min(targetDpr, Math.sqrt(4200000 / (vw * vh)));
   const ovDpr = Math.min(window.devicePixelRatio || 1, 2.0);
   const pw = Math.round(vw * glDpr), ph = Math.round(vh * glDpr);
   const ow = Math.round(vw * ovDpr), oh = Math.round(vh * ovDpr);
@@ -543,6 +549,8 @@ function tick(now) {
   const camMoving = Boolean(S3D.cam.fly || Math.hypot(S3D.cam.vx, S3D.cam.vz) > 0.5
     || Math.abs(S3D.cam.zoomVel) > 1e-4 || Math.abs(S3D.cam.targetDist - S3D.cam.dist) > 0.35
     || Math.abs(S3D.cam.yawVel) > 1e-4 || Math.abs(S3D.cam.pitchVel) > 1e-4);
+  if (S3D._moving && !camMoving) S3D._dirty = true;
+  S3D._moving = camMoving;
   const hasPings = getActiveSystemPings(now, S3D.actorId).length > 0;
   const hasVoidFx = hasActiveVoidFx(now, S3D.actorId);
   if (!D.spin && !camMoving && !S3D._hasFlyingShip && !hasPings && !hasVoidFx && !S3D._dirty) {
@@ -579,6 +587,7 @@ export function mountSystem3D(host, actor, ctx) {
     if (icon) icon.className = `fa-solid ${D.spin ? "fa-pause" : "fa-play"}`;
   }
   S3D.ctx = ctx;
+  S3D.detailBodies = new Set();
   const isNewActor = S3D.actorId !== actor.id;
   S3D.actorId = actor.id;
   const lay = layoutSystem(actor, isGmView());
@@ -588,7 +597,10 @@ export function mountSystem3D(host, actor, ctx) {
   S3D.shipsCtxRef = null;
   rebuildSystemSpecs(S3D, lay);
   if (S3D.glb) {
-    for (const sp of S3D._systemSpecs.values()) {
+    const gm = isGmView();
+    for (const [id, sp] of S3D._systemSpecs) {
+      // Unsurveyed signals do not need any GLB, including wreck variants.
+      if (!gm && !lay.byId.get(id)?.system?.scouted) continue;
       if (sp?.kind === 18 && sp.graveyardCfg) {
         for (const fk of WRECK_FACTION_ORDER) {
           if ((sp.graveyardCfg.mix?.[fk] || 0) > 0 || (fk === "hulk" && sp.graveyardCfg.includeHulks)) {
@@ -600,7 +612,7 @@ export function mountSystem3D(host, actor, ctx) {
       if (sp?.shattered && sp.shatteredShardsUrl) {
         S3D.glb.ensureLoaded(sp.shatteredShardsUrl, { priority: true });
       }
-      const url = sp?.customGlbUrl || resolveGlbModelUrl(sp?.kind, sp?.variantIdx);
+      const url = sp?.customGlbLodUrl || sp?.customGlbUrl || resolveGlbModelUrl(sp?.kind, sp?.variantIdx);
       if (url) S3D.glb.ensureLoaded(url);
     }
     const sysShips = fleetList(ctx?.A).filter(f => f.sys === actor.id && !f.inWarp);

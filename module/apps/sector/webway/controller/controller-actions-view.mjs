@@ -349,7 +349,7 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
         const fit = computeWebwayFit3D(W, { pitch: 84 * DEG, yaw: 0 });
         ST.cam3d.animateTo(fit, 460);
       } else {
-        const fit = computeWebwayFit3D(W, { pitch: 20 * DEG, yaw: -18 * DEG });
+        const fit = computeWebwayFit3D(W);
         ST.cam3d.animateTo(fit, 480);
       }
       syncStageCtlButtons(host);
@@ -489,6 +489,15 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
       if (!isGM) return true;
       const nextOn = setPlayerViewMode(!D.asPlayer);
       ST.asPlayer = nextOn;
+      if (ST.level===2 && ST.dioramaKey==="commorragh") {
+        ST.dioramaEditMode = !nextOn && !ST.inspCollapsed;
+        ST.dioramaTool = "select";
+        ST.city.builder = false;
+        ST.city.access = "";
+        ST.city.user = "";
+        ST.city.tab = "atlas";
+        ST.city.realm = "";
+      }
       ST.corridorFrom = null;
       ST.dioramaLinkFrom = "";
       if (nextOn) {
@@ -518,14 +527,22 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
       if (!isGM || !ST.undo.length) return true;
       const prev = JSON.parse(ST.undo.pop());
       ST.redo.push(JSON.stringify(W));
-      await persistWebway(prev, { recordUndo: false });
+      if (!await persistWebway(prev, { recordUndo: false })) {
+        ST.redo.pop();
+        ST.undo.push(JSON.stringify(prev));
+        CTRL_HOOKS.renderChromeAndCanvas?.(ST.host, ST.ctx);
+      }
       return true;
     }
     case "redo": {
       if (!isGM || !ST.redo.length) return true;
       const next = JSON.parse(ST.redo.pop());
       ST.undo.push(JSON.stringify(W));
-      await persistWebway(next, { recordUndo: false });
+      if (!await persistWebway(next, { recordUndo: false })) {
+        ST.undo.pop();
+        ST.redo.push(JSON.stringify(next));
+        CTRL_HOOKS.renderChromeAndCanvas?.(ST.host, ST.ctx);
+      }
       return true;
     }
     default:

@@ -1,0 +1,211 @@
+/* Commorragh inside the native Webway scaffold. */
+#wh-sector:has(.sx-webway.is-commorragh) .sx-head {
+ --sx-head-0:#21171a;
+ --sx-head-1:#0c0a0c;
+ --sx-acc:#c6a575;
+ --sx-acc-hi:#dfc092;
+ --sx-acc-dim:#74543b44;
+ --sx-ink-dim:#b9a68e;
+ --sx-edge-soft:#493b32;
+ --sx-edge:#58412f;
+ --sx-edge-hi:#c4aa80;
+ --sx-on-bg:linear-gradient(180deg,#562630,#25151a);
+ --sx-on-fg:#faead2;
+ --sx-well:#100d10;
+}
+#wh-sector .sx-webway.is-diorama.is-commorragh {
+ --cc-ink: #e4d7bf;
+ --cc-gold: #c4a474;
+ --cc-mute: #a79e92;
+ --cc-hair: #4c4034;
+ --cc-dark: #100e11;
+ --cc-wine: #612530;
+ --cc-wash: #1c181b;
+ --sx-edge: #463c34;
+ --sx-jade: #c3a274;
+ --sx-ink: #e1d6c6;
+ --sx-bg-0: #0c0b0d;
+ --sx-bg-1: #171316;
+ --sx-gold: #d3b27e;
+ --cc-panel: clamp(302px,25vw,365px);
+ grid-template-columns:0 minmax(0,1fr) var(--cc-panel);
+ background:#080709;
+ color:var(--cc-ink);
+ font-family: "WH PT Sans Narrow","Segoe UI",sans-serif;
+}
+#wh-sector .sx-webway.is-commorragh.cc-builder { grid-template-columns:clamp(240px,19vw,296px) minmax(0,1fr) var(--cc-panel) }
+#wh-sector .sx-webway.is-commorragh.is-insp-collapsed { --cc-panel:0px }
+#wh-sector .sx-webway.is-commorragh.is-insp-collapsed .ww-insp {display:none!important}
+#wh-sector .is-commorragh:not(.cc-builder) .ww-rail,
+#wh-sector .is-commorragh .ww-stage-hint,
+#wh-sector .is-commorragh .ww-banner-slot{display:none!important}
+#wh-sector .is-commorragh .ww-insp {
+ overflow:hidden; padding:0;gap:0; background:
+ repeating-linear-gradient(108deg,#e1ca9f03 0 1px,transparent 1px 5px),
+ radial-gradient(130% 80% at 45% -20%,#3f2828,transparent),#100f11;
+ border-left:1px solid #67503a;
+}
+#wh-sector .is-commorragh .cc-top {
+ position:relative;grid-column:1/-1;grid-row:1;display:flex;align-items:center;
+ padding:5px 12px;gap:5px;min-width:0;
+ background:linear-gradient(90deg,#120f12 0%,#28191d 22%,#151216 62%,#0d0b0f);
+ border-top:1px solid #877055;border-bottom:1px solid #766045;
+}
+#wh-sector .is-commorragh .cc-mark{display:flex;align-items:center;gap:12px;min-width:0;margin:0 auto 0 9px}
+#wh-sector .is-commorragh .cc-mark svg{width:37px;height:40px;color:#d4ad74;flex-shrink:0}
+#wh-sector .is-commorragh .cc-mark>div{min-width:0;overflow:hidden}
+#wh-sector .is-commorragh .cc-mark b{display:block;color:#ecd1a5;font:600 19px/1.14 'WH Cormorant SC',Georgia,serif;text-transform:uppercase;letter-spacing:3.5px}
+#wh-sector .is-commorragh .cc-mark small{display:block;color:#b5a28b;font:12px/1.3 Georgia,serif;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#wh-sector .is-commorragh .cc-cap{padding:14px 14px 0;border-bottom:1px solid #67503a;flex:none;min-width:0}
+#wh-sector .is-commorragh .cc-body{padding:13px 15px 22px;flex:1;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#776042 #100e10;overscroll-behavior:contain}
+#wh-sector .is-commorragh .cc-row{display:flex;align-items:end;gap:7px;min-width:0}
+#wh-sector .is-commorragh .cc-row>* {flex:1 1 0;min-width:0}
+#wh-sector .is-commorragh .cc-body h3{margin:5px 0 12px;border:0;color:#e4cda9;background:none;font:21px/1.1 'WH Cormorant SC',Georgia,serif;overflow-wrap:anywhere;letter-spacing:.35px}
+#wh-sector .is-commorragh .cc-kicker{display:flex;align-items:center;gap:10px;font:600 11px/1.25 'Segoe UI',sans-serif;letter-spacing:1.55px;color:var(--cc-gold);text-transform:uppercase;margin:4px 0 11px}
+#wh-sector .is-commorragh .cc-kicker:after {content:"";flex:1;height:1px;background:linear-gradient(90deg,#8c704a,transparent)}
+#wh-sector .is-commorragh .cc-kicker:before {content:"";width:6px;height:6px;transform:rotate(45deg);border:1px solid #cea66a;background:#651b20}
+#wh-sector .is-commorragh .cc-btn{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ min-width:30px;width:auto;max-width:100%; min-height:32px;height:auto;
+ margin:0;padding:6px 9px;border-radius:1px;
+ color:#d5c7af;background:linear-gradient(#282125,#181417);
+ border:1px solid #53453b;box-shadow:inset 0 0 0 1px #0e0b0c;
+ font:600 13px/1.24 "WH PT Sans Narrow","Segoe UI",sans-serif;
+ letter-spacing:.35px;white-space:normal;cursor:pointer;text-shadow:none;
+}
+#wh-sector .is-commorragh .cc-btn i{margin:0;font-size:12px;color:#c5a77b}
+#wh-sector .is-commorragh .cc-top .cc-btn{white-space:nowrap;min-width:33px;padding:7px 9px;background:#100e1133;border-color:transparent;box-shadow:none}
+#wh-sector .is-commorragh .cc-top .cc-btn:first-child{border-right-color:#594431;padding-right:14px}
+#wh-sector .is-commorragh .cc-btn:disabled{opacity:.42;pointer-events:none}
+#wh-sector .is-commorragh .cc-btn span{overflow-wrap:anywhere;min-width:0}
+#wh-sector .is-commorragh .cc-btn:is(:hover,.lit,:focus-visible){color:#f8e6c6;border-color:#947548;background-color:#3a2c25;background-image:linear-gradient(#493629,#221b18)}
+#wh-sector .is-commorragh .cc-btn.primary{background:linear-gradient(180deg,#642532,#3b1319);border-color:#a5734e;color:#ffe5bd}
+#wh-sector .is-commorragh .cc-btn.red{color:#e59b8c;border-color:#80483d}
+#wh-sector .is-commorragh .cc-btn.list{width:100%;justify-content:start;padding:7px 8px;text-align:left;background-color:transparent;border:0;border-bottom:1px solid #473a31;box-shadow:none;margin:0}
+#wh-sector .is-commorragh .cc-btn.list i{font-size:9px}
+#wh-sector .is-commorragh .cc-btn.primary:hover{background:#7c2d33}
+#wh-sector .is-commorragh .cc-body .cc-btn{width:100%;margin-bottom:8px}
+#wh-sector .is-commorragh .cc-cap nav{display:flex;flex-flow:row nowrap;justify-content:space-between;margin:9px -10px 0;gap:0;min-width:0;padding:0;border:0}
+#wh-sector .is-commorragh .cc-cap nav button{border:0;border-bottom:2px solid transparent;padding:8px 4px;box-shadow:none;flex:1;white-space:nowrap;background:none;min-width:0;}
+#wh-sector .is-commorragh .cc-cap nav button:is(.on,:hover){border-bottom-color:#dbb37c;color:#f5d6a0;background:linear-gradient(0deg,#63303499,transparent)}
+#wh-sector .is-commorragh .cc-cap .cc-row .cc-btn{flex:0 0 32px;margin:0 0 8px}
+#wh-sector .is-commorragh :is(.cc-body,.cc-cap) label {display:block;text-align:left;margin:0 0 8px;color:#b2a593;font:13px/1.2 "WH PT Sans Narrow","Segoe UI",sans-serif;min-width:0;white-space:normal}
+#wh-sector .is-commorragh :is(.cc-body,.cc-cap) :is(select,input:not([type=checkbox]),textarea){
+ width:100%;min-width:0;max-width:100%;display:block;height:32px;min-height:30px;line-height:1.2;margin:4px 0 0;padding:4px 8px;
+ border:1px solid #4e423a;border-radius:1px;color:#e1d6c0;background-color:#100e11;
+ font:14px/1.25 "WH PT Sans Narrow","Segoe UI",sans-serif;box-shadow:inset 0 1px 4px #0007;color-scheme:dark;
+}
+#wh-sector .is-commorragh :is(.cc-body,.cc-cap) select {padding-right:21px;text-overflow:ellipsis}
+#wh-sector .is-commorragh :is(.cc-body,.cc-cap) option {background:#171315;color:#e7d5bb}
+#wh-sector .is-commorragh :is(.cc-body,.cc-cap) :is(input,textarea,select):focus{outline:1px solid #af8e64}
+#wh-sector .is-commorragh .cc-body textarea {height:72px;resize:vertical;min-height:50px}
+#wh-sector .is-commorragh .cc-body .cc-check{display:flex;align-items:center;gap:6px;line-height:1.2;cursor:pointer;min-height:26px;margin:4px 0;color:#d7c8b3}
+#wh-sector .is-commorragh .cc-body input[type=checkbox]{flex:none;width:15px;height:15px;margin:0;accent-color:#c49b63}
+#wh-sector .is-commorragh .cc-tip{font-size:13px;color:var(--cc-mute);line-height:1.37;margin:6px 0 12px;white-space:pre-line;overflow-wrap:anywhere}
+#wh-sector .is-commorragh .cc-census{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 13px;padding:10px 0;border-bottom:1px solid #514435}
+#wh-sector .is-commorragh .cc-census>div{display:grid;text-align:center;border-right:1px solid var(--cc-hair);color:#ab9a85;letter-spacing:.6px}
+#wh-sector .is-commorragh .cc-census>div:last-child{border:none}
+#wh-sector .is-commorragh .cc-census b{color:#dfc59c;font:23px/1.22 Georgia,serif;font-variant-numeric:tabular-nums}
+#wh-sector .is-commorragh .cc-body details{border-top:1px solid var(--cc-hair);margin:5px 0 10px;padding:2px 0}
+#wh-sector .is-commorragh .cc-body summary {color:#d8b98d;cursor:pointer;padding:7px 0;line-height:1.25;font-size:14px}
+#wh-sector .is-commorragh :is(.cc-trail,.cc-event,.cc-house){border-left:2px solid #8e6942;background:#241d1c;margin:8px 0 12px;padding:10px;overflow-wrap:anywhere;line-height:1.45}
+#wh-sector .is-commorragh .cc-house small{display:block;color:#b3a78e}
+#wh-sector .is-commorragh .cc-house meter{width:100%;accent-color:#b2905f}
+#wh-sector .is-commorragh .cc-block{margin:12px 0}
+#wh-sector .is-commorragh .cc-body .cc-event button{font-size:12px;padding-inline:5px}
+@media(max-width:1250px){
+ #wh-sector .is-commorragh .cc-top .cc-btn{padding:7px;min-width:27px}
+ #wh-sector .is-commorragh .cc-top .cc-mark{gap:7px;margin-left:4px}
+ #wh-sector .is-commorragh .cc-top .cc-mark b{font-size:16px;letter-spacing:2px}
+}
+@media(max-width:980px){
+ #wh-sector .is-commorragh .cc-top .cc-btn span{display:none}
+ #wh-sector .is-commorragh .cc-mark svg{display:none}
+}
+
+/* Exploration opens with one toolbar and a stage-sized atlas. */
+#wh-sector:has(.sx-body[data-tab="webway"] .is-commorragh) .sx-head { display:none }
+#wh-sector .sx-webway.is-diorama.is-commorragh.is-insp-collapsed {
+ grid-template-columns:0 minmax(0,1fr) 0!important;
+}
+#wh-sector .is-commorragh .cc-top {
+ padding:0 20px;
+ border-top:0;
+ background:linear-gradient(100deg,#111014 0%,#21191a 25%,#101013 60%,#0c0d11);
+ border-bottom:1px solid #554331;
+ box-shadow:0 4px 26px #050507a6;
+ z-index:9;
+}
+#wh-sector .is-commorragh .cc-top .cc-btn.cc-edit {
+ color:#f1d3a6;
+ border:1px solid #876547;
+ background:linear-gradient(120deg,#4a2527,#28171b);
+ padding-inline:17px;
+ margin-inline:6px;
+}
+#wh-sector .is-commorragh .cc-mark small {font:13px/1.3 "WH PT Sans Narrow",sans-serif;letter-spacing:1px}
+#wh-sector .is-commorragh .ww-strata-slot{
+ width:100%;height:100%;pointer-events:none;max-width:none;transform:none;
+ left:0;top:0;bottom:auto;
+}
+#wh-sector .is-commorragh .cc-levels {
+ position:absolute;right:26px;top:50%;transform:translateY(-50%);
+ display:grid;gap:4px;pointer-events:auto;
+}
+#wh-sector .is-commorragh .cc-levels button{
+ --button-size:34px;
+ position:relative;display:flex;align-items:center;justify-content:end;gap:10px;
+ background:linear-gradient(90deg,transparent 0%,#08090cb3 55%,#090a0d99);
+ border:none;box-shadow:none;padding:0 19px 0 8px;
+ border-right:1px solid #806c54b0;outline:none;
+ width:100%;height:34px;min-height:0;
+ font:500 14px/1 "WH PT Sans Narrow",sans-serif;
+ color:#d5c6ae;text-shadow:0 1px 5px #000;white-space:nowrap;letter-spacing:.6px;
+}
+#wh-sector .is-commorragh .cc-levels button::after{
+ content:"";position:absolute;right:-3px;top:15px;width:5px;height:5px;
+ transform:rotate(45deg);background:#716149;
+}
+#wh-sector .is-commorragh .cc-levels small {font:12px Georgia,serif;color:#b29c7b}
+#wh-sector .is-commorragh .cc-levels button:is(.active,:hover,:focus-visible){
+ color:#ffdda0;background:linear-gradient(90deg,transparent,#67453187);
+ border-right-color:#e7bc7a
+}
+#wh-sector .is-commorragh .cc-levels button:is(.active,:hover)::after{background:#ffdfa3;box-shadow:0 0 9px #ffa240;width:7px;height:7px;right:-4px}
+#wh-sector .is-commorragh .cc-levels button:disabled{opacity:.35}
+#wh-sector .is-commorragh .cc-focus{
+ position:absolute;bottom:0;left:0;padding:52px 0 34px 36px;
+ width:min(35%,460px);
+ background:radial-gradient(ellipse at 13% 88%,#08090b 0%,#080a0dbc 42%,transparent 72%);
+ text-shadow:0 1px 6px black;
+}
+#wh-sector .is-commorragh .cc-focus strong{
+ display:block;color:#f8e6c6;
+ font:500 clamp(26px,2.4vw,41px)/1.07 "WH Cormorant SC",Georgia,serif;
+ letter-spacing:1px;overflow-wrap:anywhere;margin:6px 0;
+}
+#wh-sector .is-commorragh .cc-focus>span{
+ display:block;color:#c0b9ad;font:16px/1.4 "WH PT Sans Narrow",sans-serif;
+ letter-spacing:.45px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;
+}
+#wh-sector .is-commorragh .cc-focus>div:last-child{display:flex;gap:8px;margin-top:18px}
+#wh-sector .is-commorragh .cc-focus .cc-btn{
+ pointer-events:auto;padding:7px 13px;border:1px solid #745e43a6;
+ background:#161516bf;box-shadow:none;min-height:35px;font-size:14px;
+}
+#wh-sector .is-commorragh .cc-focus .cc-btn:hover{color:#f7d8a2;background:#372329}
+#wh-sector .is-commorragh:not(.is-insp-collapsed) .cc-levels,
+#wh-sector .is-commorragh.cc-plan .cc-levels{
+ top:auto;bottom:10px;transform:translateX(50%);right:50%;
+ display:flex;align-items:center;justify-content:center;gap:0;max-width:99%;
+ background:#100e10e8;border:1px solid #6f563b;box-shadow:0 5px 16px #01010296;
+}
+#wh-sector .is-commorragh:is(:not(.is-insp-collapsed),.cc-plan) .cc-levels button{
+ width:auto;justify-content:center;padding-inline:12px;font-size:13px;
+}
+#wh-sector .is-commorragh:is(:not(.is-insp-collapsed),.cc-plan) .cc-levels button::after,
+#wh-sector .is-commorragh:is(:not(.is-insp-collapsed),.cc-plan) .cc-levels small {display:none}
+@container (max-width:675px){
+ #wh-sector .is-commorragh .cc-levels{flex-wrap:wrap;width:96%}
+ #wh-sector .is-commorragh:is(:not(.is-insp-collapsed),.cc-plan) .cc-levels button{padding-inline:7px;height:26px}
+}

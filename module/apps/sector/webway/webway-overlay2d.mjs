@@ -5,14 +5,16 @@
 
 import { WEBWAY_NODE_KINDS, WEBWAY_STABILITY, WEBWAY_ZONE_KINDS } from "./webway-catalog.mjs";
 import { canConnectNexusLink } from "./webway-model.mjs";
-import { nodeWorldY, nodeWorldScale, zoneWorldY } from "./webway-meshes-gl.mjs";
+import { nodeWorldY, zoneWorldY } from "./webway-meshes-gl.mjs";
 import { corridor3DPoint, corridorArchHeight } from "./webway-webgl.mjs";
 import { getWebwayInsetSafeZones, renderWebwayCutawayInsets } from "./webway-insets2d.mjs";
 import {
-  measureCached, ZONE_PILL_COLORS, nodeGemColor,
+  measureCached, ZONE_PILL_COLORS,
   drawAeldariCartouche, drawEditorPill, drawHiddenEyeBadge,
-  rectsOverlap, hitTestWebway3D
+  rectsOverlap, hitTestWebway3D, projectMonument
 } from "./overlay/overlay-widgets.mjs";
+
+import { projectNode, drawNodeTarget, layoutLabels, paintLabels, drawHazard } from "./overlay/node-labels.mjs";
 
 export { hitTestWebway3D };
 
@@ -77,12 +79,9 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
   const tool = state.tool || "select";
   const isDrawingTool = Boolean(tool && tool !== "select");
   const byId = view._nodeMap || new Map(view.nodes.map(n => [n.id, n]));
-  const pathNodes = state.pathNodeSet || (state.pathResult?.nodeIds?.length ? new Set(state.pathResult.nodeIds) : null);
-  const intelNodes = state.intelHighlight?.nodeIds || null;
-
   // Защитные зоны UI (легенда, подсказка, панель камеры и врезки — во время рисования врезки скрыты, чтобы не мешать!)
   const uiSafeZones = [
-    { x1: 0, y1: 0, x2: Math.min(cssW, 470), y2: 42 },
+    { x1: 0, y1: 0, x2: cssW, y2: state.hudHeight || 46 },
     { x1: 0, y1: Math.max(0, cssH - 46), x2: Math.min(cssW, 470), y2: cssH },
     { x1: Math.max(0, cssW - 360), y1: Math.max(0, cssH - 46), x2: cssW, y2: cssH },
     ...(isDrawingTool ? [] : getWebwayInsetSafeZones(cssW, cssH))
@@ -334,77 +333,39 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
     }
   }
 
+  // Цвет активного маршрута перекрывает материал трубы. Разрыв или
+  // печать обозначаются знаком в точке реальной 3D-дуги.
+  const pathEdges = state.pathEdgeSet || new Set(state.pathResult?.edgeIds || []);
+  for (const edge of view.edges) {
+    if (edge.stability !== "breached" && edge.stability !== "sealed") continue;
+    const onPath = pathEdges.has(edge.id), selected = sel?.kind === "edge" && sel.id === edge.id;
+    if (!selected && !onPath) {
+      if (pathEdges.size || cam.dist > 2100) continue;
+      if (edge.stability === "breached" && state.layers?.breached === false) continue;
+      if (edge.stability === "sealed" && !edge.isNexusLink &&
+        state.layers?.[edge.widthClass === "giant" ? "arterial" : "secondary"] === false) continue;
+    }
+    const a = byId.get(edge.a), b = byId.get(edge.b);
+    if (!a || !b) continue;
+    const h = corridorArchHeight(edge, Math.hypot(a.x - b.x, a.y - b.y));
+    const point = corridor3DPoint(a, b, edge.bend, h, 0.5, W.width, W.height);
+    const mid = cam.projectWorld(...point);
+    if (!mid.visible) continue;
+    drawHazard(ctx, mid.x, mid.y, edge.stability === "sealed");
+    uiSafeZones.push({ x1: mid.x - 7, y1: mid.y - 7, x2: mid.x + 7, y2: mid.y + 7 });
+  }
+
   // ── 3. Проекции всех узлов, кольца выбора и бейджи M/★/? ──
   const projected = [];
   for (const n of view.nodes) {
-    const wy = nodeWorldY(n, W);
-    const sc = nodeWorldScale(n);
-    const pr = cam.projectAtlas(n.x, n.y, wy + sc * 0.48);
-    if (!pr.visible) continue;
-    const isSel = sel?.kind === "node" && sel.id === n.id;
-    const isHov = hover?.kind === "node" && hover.id === n.id;
-    const isFrom = state.corridorFrom === n.id;
-    const inPath = Boolean(pathNodes?.has(n.id));
-    const inIntel = Boolean(intelNodes?.has(n.id));
-    const screenR = Math.max(11, Math.min(44, sc * pr.scale * 1.08));
-    const priority = (isSel ? 1000 : 0) + (isHov ? 800 : 0) + (inPath ? 500 : 0)
-      + (n.kind === "nexus" ? 300 : n.kind === "city" || n.kind === "special" ? 220 : n.kind === "pocket" || n.kind === "webwayGate" ? 160 : n.kind === "junction" ? 10 : 80);
-    projected.push({ n, pr, screenR, isSel, isHov, isFrom, inPath, inIntel, priority });
+    const pr = projectMonument(cam, W, n);
+    if (pr.visible) projected.push(projectNode(n, pr, pr.radius, state));
   }
 
-  // 3D-рамки выбора/маршрута/разведки + заметные маркеры тумана войны ГМа + бейджи M/★/?
   for (const it of projected) {
-    const { n, pr, screenR, isSel, isHov, isFrom, inPath, inIntel } = it;
-    const hiddenToPlayers = n.gmOnly || (!n.revealed && !n.scoutedByTerminal);
+    const { n, pr, screenR, isSel, isHov, inPath, hidden: hiddenToPlayers } = it;
     const isDraggedNode = state.dragMode === "node" && state.dragTargetId === n.id;
-
-    // Недвусмысленный маркер «Скрыто от игроков» для ГМа (пунктирное кольцо + значок перечёркнутого глаза!)
-    if (showHidden && hiddenToPlayers) {
-      ctx.save();
-      ctx.strokeStyle = "rgba(164, 184, 255, 0.86)";
-      ctx.lineWidth = tool === "fog" ? 2.2 : 1.55;
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      ctx.arc(pr.x, pr.y, screenR + 4, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      drawHiddenEyeBadge(ctx, pr.x - screenR * 0.86, pr.y - screenR * 0.72, 7.5);
-    }
-
-    // Кольцо выделения / наведения / маршрута / разведки / активной кисти
-    if (isSel || isHov || isFrom || inPath || inIntel) {
-      ctx.save();
-      let ringCol = isFrom ? "#5ce0ec" : inPath ? "#6ce4f0" : inIntel ? "#52d8e4" : "#f7dc92";
-      if (isHov && tool === "erase") ringCol = "#ff5c84";
-      else if (isHov && tool === "fog") ringCol = "#a8bcff";
-      else if (isHov && tool === "stability") ringCol = WEBWAY_STABILITY[state.stability]?.color || ringCol;
-      const rr = screenR + (isSel ? 7 : 5);
-      // Тонкий тёмный контрастный контур под светящимся золотым/бирюзовым кольцом
-      ctx.strokeStyle = "rgba(22, 15, 7, 0.78)";
-      ctx.lineWidth = (isSel || isFrom ? 2.6 : 1.9) + 2.2;
-      ctx.beginPath();
-      ctx.arc(pr.x, pr.y, rr, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = ringCol;
-      ctx.lineWidth = isSel || isFrom ? 2.4 : 1.8;
-      ctx.beginPath();
-      ctx.arc(pr.x, pr.y, rr, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Эльдарские уголки-прицелы на выбранном узле
-      if (isSel) {
-        const b = rr + 5;
-        ctx.lineWidth = 2.2;
-        for (let k = 0; k < 4; k++) {
-          const a = k * Math.PI * 0.5 + Math.PI * 0.25;
-          ctx.beginPath();
-          ctx.arc(pr.x, pr.y, b, a - 0.18, a + 0.18);
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-    }
+    drawNodeTarget(ctx, it, state);
 
     // При перетаскивании узла в 3D — отвес к экватору и плашка с живыми координатами/высотой!
     if (isDraggedNode) {
@@ -489,65 +450,7 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
   // ── 4. Прогрессивный зум-LOD подписей + тумблер скрытия подписей (L / кнопка «Подписи») ──
   const showLabels = state.layers?.labels !== false;
   const occupiedBoxes = [...uiSafeZones];
-  projected.sort((a, b) => (b.priority - a.priority) || (a.pr.depth - b.pr.depth));
-  const isFarOut = cam.dist > 2650;
-  const isOverview = cam.dist > 1950 && !isFarOut;
-  const isMidZoom = cam.dist > 1250 && !isFarOut && !isOverview;
-  const maxAmbientLabels = isFarOut ? 5 : (isOverview ? 7 : (isMidZoom ? 14 : 60));
-  let ambientLabelsPlaced = 0;
-  const nodeLabelOps = [];
-
-  for (const it of projected) {
-    const { n, pr, screenR, isSel, isHov, inPath } = it;
-    if (n._maskedDeadEnd) continue;
-    if (!showLabels && !isHov) continue;
-    const pinned = isSel || isHov || inPath;
-    if (!pinned) {
-      if (n.kind === "junction" && cam.dist > 1050) continue;
-      if (isFarOut && !["nexus", "city"].includes(n.kind)) continue;
-      if (isOverview && !["nexus", "city", "special", "pocket"].includes(n.kind)) continue;
-      if (ambientLabelsPlaced >= maxAmbientLabels) continue;
-    }
-    if (pr.x < -30 || pr.x > cssW + 30 || pr.y < -20 || pr.y > cssH + 20) continue;
-
-    const label = n.name;
-    if (!label) continue;
-    const fs = isSel || isHov ? 11.5 : (n.kind === "nexus" || n.kind === "city" ? 11 : 10);
-    const fontStr = `600 ${fs}px "WH Philosopher", "Segoe UI", sans-serif`;
-    const tw = measureCached(ctx, fontStr, label);
-    const padX = 7.5, padY = 2.5;
-    const w = tw + padX * 2;
-    const h = fs + padY * 2;
-    const tip = Math.min(7.5, h * 0.34);
-    const totalW = w + tip * 2;
-    const lx = Math.max(totalW * 0.5 + 8, Math.min(cssW - totalW * 0.5 - 8, pr.x));
-    const hasSub = (cam.dist < 1350 || isSel || isHov) && Boolean(n.special?.category || (n.deadEnd && showHidden && !n.deadEndRevealed));
-    const padGap = (isFarOut || isOverview) ? 10 : 3;
-    const mkBox = y => ({ x1: lx - totalW * 0.5 - padGap, y1: y - h * 0.5 - padGap, x2: lx + totalW * 0.5 + padGap, y2: y + h * 0.5 + (hasSub ? 14 : padGap) });
-    let ly = pr.y + screenR + h * 0.62 + 3;
-    let box = mkBox(ly);
-    const lyAbove = pr.y - screenR - h * 0.62 - (hasSub ? 16 : 4);
-    if (isSel || isHov) {
-      if (uiSafeZones.some(b => rectsOverlap(b, box)) && lyAbove > h * 0.5 + 8) {
-        const altBox = mkBox(lyAbove);
-        if (!uiSafeZones.some(b => rectsOverlap(b, altBox))) {
-          ly = lyAbove;
-          box = altBox;
-        }
-      }
-    } else if (occupiedBoxes.some(b => rectsOverlap(b, box))) {
-      const altBox = mkBox(lyAbove);
-      if (lyAbove > h * 0.5 + 8 && !occupiedBoxes.some(b => rectsOverlap(b, altBox))) {
-        ly = lyAbove;
-        box = altBox;
-      } else {
-        continue;
-      }
-    }
-    occupiedBoxes.push(box);
-    if (!pinned) ambientLabelsPlaced++;
-    nodeLabelOps.push({ it, label, fs, w, h, lx, ly, hasSub });
-  }
+  const nodeLabelOps = layoutLabels(ctx, projected, cssW, cssH, state, occupiedBoxes, cam.dist < 1700);
 
   // Заголовки 3D-зон появляются при приближении или выборе (и полностью скрыты при отключённых подписях)
   for (const z of (view.zones || [])) {
@@ -610,40 +513,7 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
   }
 
   // Подписи узлов поверх заголовков зон — резные эльдарские плашки с камнем душ
-  const labelBoxes = [];
-  for (const op of nodeLabelOps) {
-    const { it: { n, isSel }, label, fs, w, h, lx, ly, hasSub } = op;
-    const tip = Math.min(9.5, h * 0.39);
-    labelBoxes.push({ id: n.id, x1: lx - w * 0.5 - tip - 2, y1: ly - h * 0.5 - 2, x2: lx + w * 0.5 + tip + 2, y2: ly + h * 0.5 + 2 });
-    const hiddenToPlayers = n.gmOnly || (!n.revealed && !n.scoutedByTerminal);
-    ctx.save();
-    ctx.font = `700 ${fs}px "WH Philosopher", "Segoe UI", sans-serif`;
-    if (showHidden && hiddenToPlayers) ctx.globalAlpha = 0.80;
-    const gemCol = nodeGemColor(n);
-    drawAeldariCartouche(ctx, lx, ly, w, h, {
-      fillTop: isSel ? "rgba(52, 37, 17, 0.96)" : "rgba(30, 21, 11, 0.88)",
-      fillBot: isSel ? "rgba(26, 18, 8, 0.98)" : "rgba(15, 10, 5, 0.92)",
-      stroke: isSel ? "#f8e29c" : (n.stability === "breached" ? "rgba(232, 82, 120, 0.78)" : "rgba(224, 182, 92, 0.66)"),
-      gemColor: gemCol,
-      isSel,
-      isZone: false
-    });
-
-    ctx.fillStyle = isSel ? "#fff8e0" : (n.stability === "breached" ? "#ffadc2" : "#f7ebd0");
-    ctx.fillText(label, lx, ly + 0.5);
-
-    if (hasSub) {
-      const sub = n.deadEnd && !n.deadEndRevealed ? "ТУПИК (скрыт)" : n.special.category;
-      ctx.font = `700 9.5px "WH Cormorant SC", Georgia, serif`;
-      const sy = ly + h * 0.5 + 8.5;
-      ctx.lineWidth = 3.0;
-      ctx.strokeStyle = "rgba(14, 10, 4, 0.92)";
-      ctx.strokeText(sub.toUpperCase(), lx, sy);
-      ctx.fillStyle = n.deadEnd ? "#ff94b0" : "#f6da8a";
-      ctx.fillText(sub.toUpperCase(), lx, sy);
-    }
-    ctx.restore();
-  }
+  const labelBoxes = paintLabels(ctx, nodeLabelOps);
 
   // ── 5. Парящие круговые голографические врезки (скрываются при активных инструментах рисования, чтобы не загораживать карту) ──
   if (!isDrawingTool) renderWebwayCutawayInsets(ctx, cssW, cssH, view, state, W);

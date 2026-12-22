@@ -1,6 +1,8 @@
 // module/apps/sector/system-look.mjs
 // Внешний вид небесных тел, спрайты объектов, фоны туманностей и общие константы слоя системы.
 
+import { classicPlanetPortrait } from "./webgl/planet-raster.mjs";
+import { resolvePlanet3DSpec, planetSource, planetTextureKind } from "./webgl/planet-presets.mjs";
 import { BODY_TYPES, ZONES, WORLD_CLASSES } from "../../constants/star-system.mjs";
 import { ownerInfo } from "../../constants/star-view.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -157,8 +159,6 @@ export const CLOUD_SPRITE = {
   gravityRiptide: () => `${ART}/sprites/riptide-0.webp`
 };
 
-const LIVABLE = ["liquidWater", "limitedEcosystem", "verdant"];
-
 export function rng(seed) {
   let s = seed >>> 0 || 1;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -184,39 +184,11 @@ export const orbitDur = r => Math.max(180, Math.round(240 * Math.pow(Math.max(80
 /** Отрицательная задержка анимации от абсолютного времени: фаза не сбрасывается при перерисовке. */
 export const phaseDelay = (dur, seed) => -(((Date.now() / 1000) + (seed % 997) / 997 * dur) % dur).toFixed(2);
 
-/** Ключ текстуры поверхности (assets/sector/planets/<kind>-<v>.webp). */
-function texKind(s, id) {
-  const h = hashStr(id);
-  if (s.bodyType === "gasGiant") {
-    if (s.exotic) return "gas-violet";
-    if (["burning", "hot"].includes(s.climate)) return "gas-warm";
-    if (["cold", "ice"].includes(s.climate)) return "gas-cold";
-    return h % 4 === 0 ? "gas-violet" : "gas-tan";
-  }
-  if (s.worldClass === "hive") return "hive";
-  if (s.worldClass === "forge") return "forge";
-  if (s.climate === "burning" && (!s.worldEnv || ["desert", "dead", "death"].includes(s.worldEnv))) return "lava";
-  if (s.allegiance === "chaos" && ["toxic", "corrosive"].includes(s.atmosphereType)) return "toxic";
-  if (s.atmospherePresence === "heavy" && ["toxic", "corrosive"].includes(s.atmosphereType) && !["ocean", "ice"].includes(s.worldEnv)) return "toxic";
-  const env = s.worldEnv;
-  if (env === "ice") return "ice";
-  if (env === "desert") return "desert";
-  if (env === "jungle") return "jungle";
-  if (env === "ocean") return "ocean";
-  if (env === "death") return "death";
-  if (env === "temperate") return LIVABLE.includes(s.habitability) ? "terra" : "barren";
-  if (s.climate === "burning") return "lava";
-  if (s.climate === "hot") return h % 2 ? "desert" : "barren";
-  if (s.climate === "ice" || s.climate === "cold") return h % 3 === 0 ? "dead" : "ice";
-  if (LIVABLE.includes(s.habitability)) return "terra";
-  if (env === "dead") return h % 2 ? "dead" : "barren";
-  return ["dead", "barren", "dead"][h % 3];
-}
-
 /** Полный «облик» тела для разметки и иконок. */
-export function bodyLook(s, id = "") {
+export function bodyLook(s, id = "", planetArt = null) {
   const h = hashStr(id || s.bodyType);
-  const kind = texKind(s, id);
+  const spec = resolvePlanet3DSpec({ ...planetSource({ system: s, id }), planetArt });
+  const kind = planetTextureKind(spec);
   const tex = `${ART}/planets/${kind}-${h % 3}.webp`;
   const atmP = s.atmospherePresence;
   const hasAtm = (atmP && atmP !== "none") || s.bodyType === "gasGiant";
@@ -230,12 +202,11 @@ export function bodyLook(s, id = "") {
   const atm = s.bodyType === "gasGiant" ? ({ "gas-warm": "#e0a060", "gas-cold": "#9fc0d8", "gas-violet": "#b89ac8" }[kind] || "#d8c090")
     : kind === "lava" ? "#e06a38"
     : ["toxic", "corrosive"].includes(s.atmosphereType) ? "#b8b04a" : s.atmosphereType === "deadly" ? "#c06040" : "#8fb8e0";
-  const ringHint = /кольц|ring/i.test(`${s.description || ""} ${s.orbitalFeatures || ""}`);
   return {
     kind, tex, atm: hasAtm ? atm : "",
     clouds: clouds ? `${ART}/planets/clouds-${h % 3}.webp` : "", cloudOp: atmP === "heavy" ? 0.85 : atmP === "thin" ? 0.35 : 0.6,
     lights: lights ? `${ART}/planets/lights-${lights}-${h % 2}.webp` : "",
-    ring: (s.bodyType === "gasGiant" && (ringHint || h % 2 === 0)) || (kind === "forge" && (h % 2 === 0 || /верф|кольц|кузн/i.test(`${s.description || ""} ${s.presence || ""}`))),
+    ring: Boolean(spec.hasRing),
     spin: 70 + (h % 90)
   };
 }
@@ -277,6 +248,10 @@ export function planetSprite(b, isGM) {
     return starAnimSprite(s.starClass || "yellowDwarf");
   }
   if (["planet", "planetoid", "moon", "gasGiant"].includes(s.bodyType)) {
+    if (b.flags?.["warhammer-dbc"]?.planetArt) {
+      const portrait = classicPlanetPortrait(resolvePlanet3DSpec(planetSource(b)));
+      if (portrait) return portrait;
+    }
     const idSeed = b?.id || b?.name || s.bodyType;
     const h = hashStr(idSeed);
     const lk = bodyLook(s, idSeed);

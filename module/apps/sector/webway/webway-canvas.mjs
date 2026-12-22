@@ -4,6 +4,7 @@
 // скрытых нексус-нитей, замаскированных тупиков, зон стабильности и маршрутизации.
 
 import { WEBWAY_NODE_KINDS, WEBWAY_STABILITY, WEBWAY_ZONE_KINDS } from "./webway-catalog.mjs";
+import { drawNodeTarget, layoutLabels, paintLabels } from "./overlay/node-labels.mjs";
 import { canConnectNexusLink } from "./webway-model.mjs";
 import {
   edgeControlPoint, quadPoint, distToEdge,
@@ -40,7 +41,7 @@ export function renderWebwayCanvas(canvas, W, view, state = {}) {
   const cam = state.cam || fitWebwayCamera(W, cw, ch);
   const timeSec = state.timeSec || 0;
 
-  drawBackdrop(ctx, cw, ch, cam, W, timeSec);
+  drawBackdrop(ctx, cw, ch, cam, W, timeSec, state.layers);
 
   ctx.save();
   ctx.translate(cw * 0.5, ch * 0.5);
@@ -159,20 +160,14 @@ export function renderWebwayCanvas(canvas, W, view, state = {}) {
     screenPill = { x: ps.x, y: ps.y - 22, text: `${def.short} · ${Math.round(dz.rx)}×${Math.round(dz.ry)}`, border: def.stroke };
   }
 
-  drawNodes(ctx, view, {
-    sel: state.sel,
-    hover: state.hover,
-    corridorFrom: state.corridorFrom,
-    pathResult: state.pathResult,
-    intelHighlight: state.intelHighlight,
-    showHidden,
-    showLabels,
-    cam,
-    tool,
-    stability: state.stability
-  });
-
+  const projected = drawNodes(ctx, view, cam, cw, ch, state);
   ctx.restore();
+  for (const it of projected) drawNodeTarget(ctx, it, state);
+  const occupied = [
+    { x1: 0, y1: 0, x2: cw, y2: state.hudHeight || 46 },
+    { x1: 0, y1: ch - 46, x2: cw, y2: ch }
+  ];
+  const labelBoxes = paintLabels(ctx, layoutLabels(ctx, projected, cw, ch, state, occupied, cam.zoom > 0.52));
 
   // Чёткая экранная подсказка активной кисти (Ластик / Туман / Стабильность) поверх 2D-схемы
   if (!screenPill && state.hover && ["erase", "fog", "stability"].includes(tool)) {
@@ -228,4 +223,5 @@ export function renderWebwayCanvas(canvas, W, view, state = {}) {
   if (screenPill) {
     drawEditorPill2D(ctx, screenPill.x, screenPill.y, screenPill.text, cw, ch, screenPill);
   }
+  return labelBoxes;
 }

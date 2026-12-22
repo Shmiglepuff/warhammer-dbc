@@ -102,7 +102,23 @@ void main() {
   float wisp = smoothstep(0.26, 0.86, n1 * 0.62 + n2 * 0.38);
 
   vec3 nebCol = mix(uMoodA, uMoodB, smoothstep(0.28, 0.78, n2));
-  vec3 col = uBgColor * 0.88 + nebCol * wisp * (0.045 + 0.065 * eqBand);
+  vec3 col = uBgColor * 0.90 + nebCol * wisp * (0.070 + 0.077 * eqBand);
+  // A cool, folded dust lane in direction space. No poles or screen-space scroll.
+  float lane = dot(skyRd, normalize(vec3(0.52, 0.41, -0.75))) + (n1 - 0.5) * 0.42;
+  float haze = exp(-abs(lane) * 4.8);
+  float veil = noise2(31.0 * skyUv + vec2(n1, n2) * 8.0);
+  col += vec3(0.018, 0.031, 0.056) * (0.52 + wisp * haze * (1.3 + veil));
+  col *= 1.0 - 0.42 * haze * smoothstep(0.50, 0.73, n2 + veil * 0.09);
+  // Background pinpoints use a 3D cell grid, stable under camera rotation.
+  vec3 dome = skyRd * 82.0 + vec3(uSeed * 0.07);
+  vec3 cell = floor(dome);
+  vec3 hash = fract(cell * vec3(0.1031, 0.11369, 0.13787));
+  hash += dot(hash, hash.yzx + 19.19);
+  vec3 jitter = fract((hash.xxy + hash.yxx) * hash.zyx);
+  vec3 off = fract(dome) - (0.13 + jitter * 0.74);
+  float pin = exp(-dot(off, off) * 275.0);
+  col += mix(vec3(0.42, 0.61, 0.96), vec3(1.0, 0.84, 0.65), jitter.x)
+       * pin * (0.25 + 0.22 * haze + 0.26 * jitter.z);
 
   // Деликатный зодиакальный пылевой диск без молочного засвета (приглушается в бесзвёздной системе)
   float starPresence = clamp(uHasStar, 0.0, 1.0);

@@ -1,7 +1,8 @@
 // module/apps/sector/webway/controller/controller-state.mjs
 // Разделяемое состояние контроллера Паутины, кэши, история Undo/Redo, сохранение и 3D-математика.
 
-import { atlas, atlasRaw, saveAtlas } from "../../state-storage.mjs";
+import { loadCity, publishCity, primeCity } from "../commorragh/archive.mjs";
+import { atlas, atlasRaw, saveAtlas, activeAtlasId } from "../../state-storage.mjs";
 import { HololithCamera } from "../../map-cam3d.mjs";
 import {
   blankWebway, normalizeWebway, projectWebwayView
@@ -83,6 +84,7 @@ export const ST = {
   dirtyFrame: true,
   stageW: 0,
   stageH: 0,
+  hudHeight: 0,
   stageRect: null,
   stageRectAt: 0,
   lastDrawAt: 0,
@@ -103,8 +105,10 @@ export const ST = {
   // ── Уровень 2: 3D-Диорама Комморрага и внутренних узлов Паутины ──
   level: 1,
   transitioning: false,
+  city: {},
   diorama: null,
   dioramaCam: new DioramaCamera(),
+  dioramaReturnView: null,
   dioramaKey: "",
   dioramaSourceNode: null,
   dioramaData: null,
@@ -146,7 +150,11 @@ export function isAnimOff() {
 export function currentWebway(A = null) {
   const rawRef = A ? (A.webway ?? null) : (atlasRaw()?.webway ?? null);
   if (ST.cacheW && rawRef === ST.cacheRawRef) return ST.cacheW;
-  const clean = normalizeWebway(rawRef || blankWebway());
+  const clean = loadCity(normalizeWebway(rawRef || blankWebway()));
+  primeCity(clean, () => {
+    invalidateWebwayCache();
+    if (ST.host?.isConnected) CTRL_HOOKS.renderChromeAndCanvas?.(ST.host, ST.ctx);
+  });
   ST.cacheRawRef = rawRef;
   ST.cacheW = clean;
   ST.cacheViewKey = "";
@@ -156,7 +164,7 @@ export function currentWebway(A = null) {
 
 /** Вернуть независимую копию Паутины для безопасной мутации и сохранения. */
 export function editableWebway() {
-  return normalizeWebway(atlas()?.webway || blankWebway());
+  return loadCity(normalizeWebway(atlas()?.webway || blankWebway()));
 }
 
 export function getProjectedView(W, isGM, asPlayer, isOverride = false) {
@@ -203,16 +211,39 @@ export function pushUndoSnapshot(W) {
   ST.redo = [];
 }
 
-export async function persistWebway(W, { recordUndo = true, mutateAtlas = null } = {}) {
-  const A = atlas();
-  if (recordUndo) pushUndoSnapshot(normalizeWebway(A.webway || blankWebway()));
+let saving = false;
+export async function persistWebway(W, options = {}) {
+  if (saving) { ui.notifications?.warn("Идёт запись карты. Повторите действие."); return null; }
+  saving = true;
+  try { return await saveWebwayRevision(W, options); }
+  catch (e) {
+    invalidateWebwayCache();
+    if (ST.host) CTRL_HOOKS.renderChromeAndCanvas?.(ST.host, ST.ctx);
+    ui.notifications?.error("Карта не сохранена. " + e.message);
+    return null;
+  } finally { saving = false; }
+}
+
+async function saveWebwayRevision(W, { recordUndo = true, mutateAtlas = null, forceCity = false } = {}) {
+  const aid = activeAtlasId(), A = atlas();
+  const before = normalizeWebway(A.webway || blankWebway());
+  const current = before.dioramas?.commorragh;
+  const snapshot = loadCity(before);
   const clean = normalizeWebway(W);
+  const check = await publishCity(clean, current, aid, forceCity);
+  check?.();
+  if (aid !== activeAtlasId() || (atlasRaw()?.webway?.dioramas?.commorragh?.campaign?.rev || "") !== (current?.campaign?.rev || "")) {
+    throw new Error("Сектор изменился во время записи.");
+  }
+  const stacks = recordUndo ? {undo:ST.undo.slice(), redo:ST.redo.slice()} : null;
+  if (recordUndo) pushUndoSnapshot(snapshot);
   A.webway = clean;
   if (typeof mutateAtlas === "function") mutateAtlas(A, clean);
   ST.livePreviewW = null;
   invalidateWebwayCache();
   const epochBefore = ST.renderEpoch;
-  await saveAtlas(A);
+  try { await saveAtlas(A, { atlasId: aid }); }
+  catch (e) { if (stacks) Object.assign(ST, stacks); throw e; }
   // saveAtlas() в Foundry вызывает onChange -> CB.refresh() -> renderChromeAndCanvas();
   // если он уже перерисовал вкладку (epoch вырос), не делаем дублирующий перерендер DOM!
   if (ST.host && ST.renderEpoch === epochBefore) CTRL_HOOKS.renderChromeAndCanvas?.(ST.host, ST.ctx);
@@ -326,10 +357,11 @@ export function computeIntelHighlight(W, isGM) {
   };
 }
 
-export function computeWebwayFit3D(W, { pitch = 20 * DEG, yaw = -18 * DEG } = {}) {
+export function computeWebwayFit3D(W, { pitch = 32 * DEG, yaw = -18 * DEG } = {}) {
   const sphR = webwaySphereRadius(W);
-  // Вписываем ВСЮ голографическую сферу + 3 внешних рунических кольца (радиус ~1.22*sphR) с воздухом по краям!
-  const outerR = sphR * 1.24;
+  // В обзор вписывается рабочий объём (радиус 0.84 R) с запасом на перспективу.
+  // Декоративные внешние кольца могут уходить за край.
+  const outerR = sphR * 0.85;
   const aspect = ST.cam3d.vw / Math.max(120, ST.cam3d.vh);
   const needH = (outerR * 1.12) / ST.cam3d.tanHalfY;
   const needW = (outerR * 1.12) / (ST.cam3d.tanHalfY * aspect);
@@ -345,6 +377,7 @@ export function measureStage(stage) {
   if (vw >= 20 && vh >= 20) {
     ST.stageW = vw;
     ST.stageH = vh;
+    ST.hudHeight = (stage.querySelector(".ww-stage-top")?.offsetHeight || 30) + 18;
     ST.stageRect = rect;
     ST.stageRectAt = performance.now();
   }
@@ -384,7 +417,7 @@ export function configureCam3D(W, stage) {
     ST.camCfgKey = cfgKey;
   }
   if (!ST.cam3dFitted) {
-    const pose = computeWebwayFit3D(W, { pitch: 20 * DEG, yaw: -18 * DEG });
+    const pose = computeWebwayFit3D(W);
     ST.cam3d.jumpTo(pose);
     ST.cam3dFitted = true;
     ST.camPreset = "overview";

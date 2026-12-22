@@ -94,11 +94,11 @@ function planetHTML(b, size, opts, up = true) {
     const art = objectSprite(b, isGM);
     return `<span class="sv-glyph art g-${t} own-${ownK} ${rotCls}" style="--sz0:${size}px"><img src="${art}" alt="" draggable="false"/></span>`;
   }
-  const lk = bodyLook(s, b.id);
+  const lk = bodyLook(s, b.id, b.flags?.["warhammer-dbc"]?.planetArt);
   const art = planetSprite(b, isGM);
   const exoCls = t === "gasGiant" && s.exotic ? "is-exotic" : "";
   const shCls = (s.shattered || s.worldClass === "shattered") ? "is-shattered" : "";
-  const ringedCls = (art.includes("-ring.webp") || art.includes("planet-forge-0.webp")) ? "is-ringed" : "";
+  const ringedCls = lk.ring ? "is-ringed" : "";
   return `<span class="sv-glyph art pl-art k-${lk.kind} ${t === "gasGiant" ? "is-gas" : ""} ${t === "planetoid" ? "is-planetoid" : ""} ${shCls} ${ringedCls} ${exoCls} ${isGM && !s.scouted ? "unsc" : ""} ${rotCls}" style="--sz0:${size}px;--atm:${lk.atm || "transparent"}">
     <img src="${art}" alt="" draggable="false"/>
   </span>`;
@@ -132,7 +132,7 @@ export function systemLayerHTML(actor, opts = {}) {
   const binMode = String(actor.system?.binaryInteraction || "none");
   const sig = JSON.stringify([actor.id, binMode, L.bodies.map(b => {
     const s = b.system;
-    return [b.id, b.name, s.bodyType, s.starClass, s.starColorPreset || "", s.starCustomColor || "", s.starSize || 0, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.shattered ? 1 : 0, s.riftTier || 0, s.riftWidth || 56, s.riftPalette || "cicatrix", s.riftPath?.length ? JSON.stringify(s.riftPath) : "", s.graveyard ? JSON.stringify(s.graveyard) : "", s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType, s.orbitOrder, s.orbitAngle, s.orbitPos, b.flags?.["warhammer-dbc"]?.sectorModel || ""];
+    return [b.id, b.name, s.bodyType, s.starClass, s.starColorPreset || "", s.starCustomColor || "", s.starSize || 0, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.shattered ? 1 : 0, s.riftTier || 0, s.riftWidth || 56, s.riftPalette || "cicatrix", s.riftPath?.length ? JSON.stringify(s.riftPath) : "", s.graveyard ? JSON.stringify(s.graveyard) : "", s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType, s.orbitOrder, s.orbitAngle, s.orbitPos, b.flags?.["warhammer-dbc"]?.sectorModel || "", masked(b, isGM) ? null : b.flags?.["warhammer-dbc"]?.planetArt || null];
   }), (L.systemZones || []).map(z => [z.id, z.name, z.kind, z.shape, z.palette, z.customColor, z.x, z.z, z.rx, z.rz, z.rot, z.rIn, z.rOut, z.aStart, z.aEnd, z.density, z.intensity, z.hidden]), ships.map(x => [x.id, x.body, x.name, x.color]), isGM, selZone]);
   const g0 = L.groups[0];
   const st0 = g0.stars[0] || null;
@@ -343,7 +343,7 @@ export function systemLayerHTML(actor, opts = {}) {
     const own = (isGM || s.scouted) && !masked(b, isGM) ? ownerInfo(s) : null;
     const major = o.main || ((isGM || s.scouted) && !masked(b, isGM) && !!(s.worldClass || s.population?.size || ["planet", "gasGiant", "station"].includes(s.bodyType)));
     const isPlanetish = ["planet", "gasGiant"].includes(s.bodyType) && !masked(b, isGM);
-    const isRingedBody = isPlanetish && bodyLook(s, b.id).ring;
+    const isRingedBody = isPlanetish && bodyLook(s, b.id, b.flags?.["warhammer-dbc"]?.planetArt).ring;
     const umbraHTML = (isPlanetish && gr.gi === 0) ? `<i class="sv-umbra" style="rotate:${a0Deg.toFixed(1)}deg" aria-hidden="true"></i>` : "";
     const meta = (isPlanetish && gr.gi === 0) ? bodyCatalogMeta(b, isGM) : null;
     const cogHTML = meta
@@ -497,7 +497,7 @@ export function bodyDossierHTML(b, opts = {}) {
     ? ixNote("Физически расколотый мир: кора разорвана до пылающей мантии, в пустоте дрейфуют континентальные осколки. Невозможна стандартная высадка без скафандров и грав-стабилизации.", "call")
     : "";
   const moons = actor.items.filter(i => i.type === "celestialBody" && i.system.parentId === b.id);
-  const lk = planetish ? bodyLook(s, b.id) : null;
+  const lk = planetish ? bodyLook(s, b.id, b.flags?.["warhammer-dbc"]?.planetArt) : null;
 
   const objArt = !planetish ? objectSprite(b, isGM) : "";
   const isStockBodyArt = !b.img
@@ -514,6 +514,7 @@ export function bodyDossierHTML(b, opts = {}) {
       : objArt ? `<div class="ix-art-card t-${esc(s.bodyType)}"><img src="${objArt}" alt=""/></div>` : ""}
     ${s.presence && s.presence !== WORLD_CLASSES[s.worldClass] && !(s.description || "").startsWith(s.presence) ? ixNote(esc(s.presence)) : ""}
     ${s.description ? `<div class="sx-desc">${esc(s.description)}</div>` : ""}
+    ${isGM && planetish ? `<div class="sx-btns"><button type="button" data-act="sys-planet-art" data-body="${esc(b.id)}"><i class="fa-solid fa-layer-group"></i>Конструктор планеты</button></div>` : ""}
     ${shatteredHtml}${riftHtml}${gyHtml}
     ${planetish ? ixSec("Мир", `<div class="sv-kvs">
       ${row("Размер", BODY_SIZES[s.bodySize])}${row("Гравитация", GRAVITY[s.gravity])}

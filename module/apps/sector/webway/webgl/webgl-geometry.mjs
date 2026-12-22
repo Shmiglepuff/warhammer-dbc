@@ -214,7 +214,7 @@ export function buildDustCloudData(w, h) {
 }
 
 /** Построить буферы 3D-коридоров (твёрдых и сияющих), искр потока, печатей и вихрей разломов. */
-export function buildCorridorBuffers(W, view, { selId, hovId, showArt, showSec, showBrk, pathSet, intelSet }) {
+export function buildCorridorBuffers(W, view, { selId, hovId, showArt, showSec, showBrk, pathSet, intelSet, pathNodes = [] }) {
   const cw = W.width || 2400, ch = W.height || 1500;
   const byId = new Map(view.nodes.map(n => [n.id, n]));
   const verts = [];
@@ -247,7 +247,12 @@ export function buildCorridorBuffers(W, view, { selId, hovId, showArt, showSec, 
     targetArr.push({ px: p[0], py: p[1], pz: p[2], nx, ny, nz, bx, by, bz, tx, ty, tz, scale, ...extra });
   };
 
-  for (let ei = 0; ei < view.edges.length; ei++) {
+  // Прозрачные трубы не пишут глубину. Накладываем выбранный маршрут
+  // последним и анимируем искры от начала маршрута к цели.
+  const order = Array.from(view.edges.keys());
+  const steps = new Map(pathNodes.map((id, i) => [id, i]));
+  if (pathSet.size) order.sort((a, b) => Number(pathSet.has(view.edges[a].id)) - Number(pathSet.has(view.edges[b].id)));
+  for (const ei of order) {
     const e = view.edges[ei];
     const nA = byId.get(e.a), nB = byId.get(e.b);
     if (!nA || !nB) continue;
@@ -278,18 +283,19 @@ export function buildCorridorBuffers(W, view, { selId, hovId, showArt, showSec, 
     const baseRad = e.isNexusLink
       ? 2.1
       : e.widthClass === "giant"
-        ? 10.2
+        ? 6.3
         : e.widthClass === "medium"
-          ? 5.5
+          ? 4.2
           : 2.7;
-    const radius = inPath ? (e.isNexusLink ? 3.8 : Math.max(baseRad, 7.2)) : baseRad;
-    const boost = isSel ? 1.0 : (isHov ? 0.55 : (inPath ? 0.45 : 0));
+    const radius = inPath ? (Math.max(baseRad, 6.6)) : baseRad;
+    const boost = isSel ? 1.0 : (isHov ? 0.55 : (inPath ? 0.45 : (pathSet.size && !inIntel ? -1 : 0)));
     const phase = ((ei * 0.371) % 1);
 
     const pts = [];
     for (let s = 0; s <= SEGS; s++) {
       pts.push(corridor3DPoint(nA, nB, e.bend, archH, s / SEGS, cw, ch));
     }
+    if (inPath && steps.get(e.b) < steps.get(e.a)) pts.reverse();
     const worldLen = Math.hypot(distLen, nodeWorldY(nB, W) - nodeWorldY(nA, W));
     if (mode === 1 || mode === 2) {
       vBase = extrudeTube3D(pts, radius, worldLen, mode, phase, wRank, boost, verts, idx, vBase, {
@@ -307,7 +313,7 @@ export function buildCorridorBuffers(W, view, { selId, hovId, showArt, showSec, 
       });
     }
 
-    if (!e.isNexusLink && e.stability !== "sealed" && (e.widthClass === "giant" || e.widthClass === "medium") && worldLen > 165) {
+    if (boost >= 0 && !e.isNexusLink && e.stability !== "sealed" && (e.widthClass === "giant" || e.widthClass === "medium") && worldLen > 165) {
       const strandCnt = e.widthClass === "giant" ? 2 : 1;
       const tRank = e.stability === "breached" ? 0.0 : (e.widthClass === "giant" ? 3.0 : 2.0);
       const orbitR = radius * 1.48;
@@ -355,10 +361,10 @@ export function buildCorridorBuffers(W, view, { selId, hovId, showArt, showSec, 
     const cx = 2 * pMid[0] - 0.5 * (pStart[0] + pEnd[0]);
     const cy = 2 * pMid[1] - 0.5 * (pStart[1] + pEnd[1]);
     const cz = 2 * pMid[2] - 0.5 * (pStart[2] + pEnd[2]);
-    const sparkCnt = inPath ? 6 : (e.widthClass === "giant" ? 5 : (e.stability === "sealed" ? 2 : 3));
+    const sparkCnt = inPath ? 3 : (boost < 0 || e.stability === "sealed" ? 0 : (e.widthClass === "giant" ? 2 : 1));
     const sparkMode = inPath ? 4 : (inIntel ? 5 : (mode === 0 ? (wRank >= 2.5 ? 0 : 5) : mode));
     const baseSpeed = e.stability === "sealed" ? 0.05 : (inPath ? 0.24 : (e.stability === "breached" ? 0.16 : 0.12));
-    const baseSz = e.widthClass === "giant" ? 6.6 : (inPath ? 6.8 : 4.6);
+    const baseSz = inPath ? 7.0 : (e.widthClass === "giant" ? 4.6 : 3.6);
     for (let k = 0; k < sparkCnt; k++) {
       const dir = (k % 2 === 0 || inPath) ? 1 : -1;
       const pA = dir > 0 ? pStart : pEnd;
