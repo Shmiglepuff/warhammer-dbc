@@ -5,10 +5,37 @@ import { WebwayDioramaWebGL } from "../module/apps/sector/webway/webway-diorama-
 import { buildCorridorBuffers } from "../module/apps/sector/webway/webgl/webgl-geometry.mjs";
 import { projectNode, layoutLabels } from "../module/apps/sector/webway/overlay/node-labels.mjs";
 import { hitTestWebway3D, rectsOverlap } from "../module/apps/sector/webway/overlay/overlay-widgets.mjs";
-import { renderRouteSteps } from "../module/apps/sector/webway/webway-inspector.mjs";
+import { renderHead } from "../module/apps/sector/map-chrome.mjs";
+import { D } from "../module/apps/sector/state-storage.mjs";
+import { renderRouteSteps, renderWebwayTopbar } from "../module/apps/sector/webway/webway-inspector.mjs";
 import { projectWebwayView } from "../module/apps/sector/webway/webway-model.mjs";
 import { activeModeBannerHtml } from "../module/apps/sector/webway/controller/controller-hud.mjs";
 import { ST } from "../module/apps/sector/webway/controller/controller-state.mjs";
+
+describe("Возврат из Паутины в сектор", () => {
+  for (const isGM of [false, true]) {
+    it(`Переход в Комморраг не включает режим города в верхней панели (${isGM ? "ГМ" : "игрок"})`, t => {
+      const previous = { game: globalThis.game, tab: D.tab };
+      t.after(() => {
+        if (previous.game === undefined) delete globalThis.game;
+        else globalThis.game = previous.game;
+        D.tab = previous.tab;
+      });
+      globalThis.game = { user: { isGM }, settings: { get: () => "" } };
+      const webway = { nodes: [{ id: "gate" }], edges: [] };
+      const ctx = { sectorName: "Сектор", systems: [], A: { subsectors: [], webway } };
+      D.tab = "webway";
+      const topbar = renderWebwayTopbar({ W: webway, view: webway, isGM, uiState: {} });
+      assert.match(topbar, /data-wwact="enter-commorragh"/);
+      // The city state belongs only to the open diorama. A descendant with this
+      // class used to match the fullscreen :has() rule and hide the entire header.
+      assert.doesNotMatch(topbar, /\bis-commorragh\b/);
+      assert.match(renderHead(ctx), /data-tab="map"[^>]*>.*К сектору<\/a>/);
+      D.tab = "map";
+      assert.match(renderHead(ctx), /data-tab="map"[^>]*>.*Карта<\/a>/);
+    });
+  }
+});
 
 describe("Паутина и диорамы — WebGL2", () => {
   it("releases diorama resources on every exit and the shared canvas only when removed", () => {

@@ -149,7 +149,9 @@ export function renderHead(ctx) {
     <div class="sx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-f="search" placeholder="Поиск системы, объекта…" value="${esc(D.search)}" list="sx-sys-list"/>
       <datalist id="sx-sys-list">${systems.map(s => `<option value="${esc(s.name)}">`).join("")}${collectLocalObjectEntries(systems, { isGM }).map(b => `<option value="${esc(b.name)}" label="${esc(b.roleLabel)}">`).join("")}</datalist></div>
     <nav class="sx-tabs">
-      <a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>
+      ${D.tab === "webway"
+        ? '<a data-tab="map" data-tooltip="Вернуться на карту сектора"><i class="fa-solid fa-arrow-left"></i>К сектору</a>'
+        : `<a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>`}
       ${isWebwayTabVisible(A) ? `<a class="sx-tab-webway ${D.tab === "webway" ? "active" : ""}" data-tab="webway" data-tooltip="Атлас и Генератор Паутины Древних"><i class="fa-solid fa-dharmachakra"></i>Паутина</a>` : ""}
       ${protOn ? (() => { const cm = getActiveCampaignTabMeta(); return `<a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot" data-tooltip="${esc(cm.label)}"><i class="fa-solid ${cm.icon}"></i>${esc(cm.tabLabel)}</a>`; })() : ""}
       <a data-act="open-downtime" data-tooltip="Хаб Межсессионки и Варп-перелёта отряда"><i class="fa-solid fa-hourglass-half"></i>Перелёт</a>

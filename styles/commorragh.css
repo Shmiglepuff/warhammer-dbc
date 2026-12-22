@@ -124,7 +124,7 @@
 }
 
 /* Exploration opens with one toolbar and a stage-sized atlas. */
-#wh-sector:has(.sx-body[data-tab="webway"] .is-commorragh) .sx-head { display:none }
+#wh-sector:has(.sx-body[data-tab="webway"] > .sx-webway.is-diorama.is-commorragh) .sx-head { display:none }
 #wh-sector .sx-webway.is-diorama.is-commorragh.is-insp-collapsed {
  grid-template-columns:0 minmax(0,1fr) 0!important;
 }

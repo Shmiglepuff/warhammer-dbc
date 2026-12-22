@@ -77,11 +77,13 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
     const getA = () => (_A ??= atlas());
     if (t.dataset.tab) {
       if (D.tab === t.dataset.tab) return;
+      const leaveSystem = D.tab === "webway" && t.dataset.tab === "map" && D.layer === "system";
       cancelViewAnim();
       D.returnTab = "";
       D.tab = t.dataset.tab;
       try { game.tooltip?.deactivate?.(); } catch (err) { console.debug("warhammer-dbc | sector tooltip deactivate:", err); }
-      CB.refresh();
+      if (leaveSystem) await exitSystem({ animate: false });
+      else CB.refresh();
       return;
     }
     if (t.dataset.tool) {

@@ -255,19 +255,19 @@
   width: 100%;
   height: 36px;
 }
-#wh-sector .ww-btn.is-commorragh,
+#wh-sector .ww-btn.ww-commorragh-entry,
 #wh-sector .ww-btn.is-warp-on,
 #wh-sector .ww-btn.is-danger {
   border-color: color-mix(in srgb, var(--sx-danger) 55%, var(--sx-edge-soft));
   background: var(--sx-danger-bg);
   color: var(--sx-danger);
 }
-#wh-sector .ww-btn.is-commorragh i,
+#wh-sector .ww-btn.ww-commorragh-entry i,
 #wh-sector .ww-btn.is-warp-on i,
 #wh-sector .ww-btn.is-danger i {
   color: var(--sx-danger);
 }
-#wh-sector .ww-btn.is-commorragh:hover:not(:disabled),
+#wh-sector .ww-btn.ww-commorragh-entry:hover:not(:disabled),
 #wh-sector .ww-btn.is-warp-on:hover:not(:disabled),
 #wh-sector .ww-btn.is-danger:hover:not(:disabled) {
   border-color: var(--sx-danger);

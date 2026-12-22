@@ -103,7 +103,7 @@ export function renderWebwayTopbar({ W, view, isGM, uiState, undoLen, redoLen })
       ${breachCnt ? `<span class="ww-metric-pill is-bad"><i class="ww-dot is-bad"></i>Наруш. <b>${breachCnt}</b></span>` : `<span class="ww-metric-pill"><i class="ww-dot is-teal"></i>Стаб. <b>${stableCnt}</b></span>`}
     </div>
     <div class="ww-top-actions">
-      <button type="button" class="ww-btn is-commorragh" data-wwact="enter-commorragh" data-tooltip="Редактор Тёмного города • карта владений, переходы, влияние и дисъюнкция">
+      <button type="button" class="ww-btn ww-commorragh-entry" data-wwact="enter-commorragh" data-tooltip="Редактор Тёмного города • карта владений, переходы, влияние и дисъюнкция">
         <i class="fa-solid fa-crown"></i><span>Комморра</span>
       </button>
       <button type="button" class="ww-btn ${pathOn ? "is-on" : ""}" data-wwact="toggle-path-mode" data-tooltip="Проложить кратчайший маршрут между двумя узлами с учётом габарита отряда">
