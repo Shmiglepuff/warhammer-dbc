@@ -131,7 +131,7 @@ export function registerNightlordsAndImplantSeeders() {
     const { IMPLANT_LIBRARY } = await import("../../constants/implants.mjs");
     if (!game.user.isGM) return;
     const pack = game.packs.get("warhammer-dbc.implants");
-    if (!pack) { console.warn("Warhammer DBC | Компендиум 'implants' не найден."); return; }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'implants' не найден.");
 
     const MECH = "Адептус Механикус";
     const IMPL_PATHS = {

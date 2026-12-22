@@ -1,6 +1,7 @@
 // module/apps/protectorate/controller.mjs
 // Обработчики кликов, изменений полей и сабмита форм вкладки «Протекторат».
 
+import { worldKey, worldMeta } from "./state.mjs";
 import { RESOURCE_TYPES } from "../../constants/star-system.mjs";
 import {
   WARRANT_AGES, pickProtectorateEvent, CONTRACT_STYLES, CONTRACT_STATUSES, clampStanding,
@@ -201,9 +202,9 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
         if (ev.immediate.orderDelta) {
           const allWorlds = snap.systems.flatMap(s => s.bodies.filter(b => b.isColony));
           for (const w of allWorlds) {
-            const cur = st.worlds[w.id]?.order ?? w.order;
+            const cur = worldMeta(st, w.sysId, w.id).order ?? w.order;
             const nextOrder = Math.max(0, Math.min(100, cur + Number(ev.immediate.orderDelta || 0)));
-            st.worlds[w.id] = { ...(st.worlds[w.id] || {}), tier: st.worlds[w.id]?.tier || w.tierKey, order: nextOrder };
+            st.worlds[worldKey(w.sysId, w.id)] = { ...worldMeta(st, w.sysId, w.id), tier: w.permanentTier, order: nextOrder };
           }
         }
         st.history = [{
@@ -306,7 +307,7 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
       render(); return;
     }
     case "tier-up": if (isGM && sysActor && bodyItem) { await upgradeColonyTier(sysActor, bodyItem); render(); } return;
-    case "pacify": if (isGM) { await pacifyWorld(btn.dataset.body); render(); } return;
+    case "pacify": if (isGM) { await pacifyWorld(btn.dataset.body, { sysId: btn.dataset.sys }); render(); } return;
     case "world-meta": if (isGM && bodyItem) openWorldMetaDialog(bodyItem, render); return;
     case "colonize": if (isGM && sysActor && bodyItem) openColonizeDialog(sysActor, bodyItem, render); return;
     case "tithe": if (canEditBody && sysActor && bodyItem) openTitheDialog(sysActor, bodyItem, () => { invalidateProtectorateCache(); render(); }); return;

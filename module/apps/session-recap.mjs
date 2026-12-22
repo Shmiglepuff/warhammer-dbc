@@ -45,7 +45,7 @@ function stripHtml(html) {
 }
 
 function extractTagText(html, className) {
-  const re = new RegExp(`<div[^>]*class="[^"]*\\b${className}\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/div>`, "i");
+  const re = new RegExp(`<(?:div|span)[^>]*class="[^"]*\\b${className}\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/(?:div|span)>`, "i");
   const m = String(html || "").match(re);
   return m ? stripHtml(m[1]) : "";
 }
@@ -204,6 +204,11 @@ export function classifyChatMessageForRecap(msg) {
   // Игнорируем GM-дубликат карточки варп-перехода, чтобы не дублировать событие.
   if (/Варп-переход\s*[—–-]\s*для\s*Мастера/i.test(header || plain)) return null;
 
+  const strategy = extractTagText(content, "wh-cc-head");
+  if (/^(Летопись цикла|Приобретение)/i.test(strategy)) {
+    return { category: "note", title: cleanText(strategy, 180), detail: cleanText(plain, 240), actorName, ts };
+  }
+
   // 1. Ауспекс-разведка планет / систем → travel
   if (/Ауспекс-разведка|Ауспекс-скан|Сканирование успешно/i.test(header || plain)) {
     return {
@@ -345,7 +350,7 @@ export function logSessionRecapEvent(entry) {
   const op = async () => {
     const cur = readSessionRecap();
     const next = appendRecapEntry(cur, entry);
-    if (next === cur || next.entries.length === cur.entries.length) return cur;
+    if (next.entries.at(-1)?.id === cur.entries.at(-1)?.id && next.entries.length === cur.entries.length) return cur;
     await globalThis.game.settings.set(NS, SESSION_RECAP_SETTING, next);
     return next;
   };

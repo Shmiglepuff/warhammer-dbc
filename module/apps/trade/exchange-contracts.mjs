@@ -311,6 +311,8 @@ export async function fulfillContract(app, c) {
   if (c.status === "completed") {
     return globalThis.ui?.notifications?.warn?.("Этот контракт уже исполнен.");
   }
+  const revision = value => JSON.stringify(value, (key, v) => key === "updatedAt" ? undefined : v);
+  const snapshot = revision(c);
   app._busyFulfill = true;
   try {
     const ship = globalThis.game?.actors?.get?.(c.shipId) || listAvailableShips()[0] || null;
@@ -328,7 +330,12 @@ export async function fulfillContract(app, c) {
     if (fresh?.status === "completed") {
       return globalThis.ui?.notifications?.warn?.("Этот контракт уже исполнен.");
     }
-    const targetC = fresh || c;
+    if (!fresh || revision(fresh) !== snapshot || revision(c) !== snapshot) {
+      app._loadFromWorld();
+      app.render();
+      return globalThis.ui?.notifications?.warn?.("Контракт изменён или удалён. Проверьте получателя и награду.");
+    }
+    const targetC = fresh;
     const res = await executeContractFulfill({ contract: targetC, ship, recip, requester: globalThis.game?.user });
     if (!res.ok) {
       globalThis.ui?.notifications?.warn?.(res.error || "Не удалось исполнить контракт.");

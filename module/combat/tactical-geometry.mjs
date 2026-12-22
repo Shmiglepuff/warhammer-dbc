@@ -3,6 +3,7 @@
 // укрытия, шаблоны (Взрыв/Конус/Линия) и Подавляющий огонь (Suppressive Fire).
 // Все чистые математические функции работают в Node без глобалов Foundry.
 
+import { actionCostForRof, spendAP } from "./auto-combat/budget.mjs";
 import { esc } from "../helpers/html.mjs";
 import { evalTest, testNotes, testOpts } from "../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../helpers/utils.mjs";
@@ -622,12 +623,19 @@ export function resolveCanvasTemplateTargets({
   const excludeTokenId = (source === "virtual" && shape.type === "cone") ? _tokenId(atkTok) : null;
   const matches = collectTokensInTemplate(shape, allTokens, { ...g, excludeTokenId });
 
-  if (applyTargets && globalThis.game?.user?.updateTokenTargets) {
-    const ids = matches.map(m => m.id).filter(Boolean);
-    globalThis.game.user.updateTokenTargets(ids);
+  let applied = false;
+  const user = globalThis.game?.user;
+  if (applyTargets && user && matches.length) {
+    const wanted = new Set(matches.map(m => m.token));
+    const changes = [...(user.targets || [])].filter(t => !wanted.has(t));
+    changes.push(...[...wanted].filter(t => !user.targets?.has?.(t)));
+    if (changes.every(t => typeof t?.setTarget === "function")) {
+      changes.forEach((t, i) => t.setTarget(wanted.has(t), { releaseOthers: false, groupSelection: i + 1 < changes.length }));
+    } else user.updateTokenTargets?.(matches.map(m => m.id));
+    applied = user.targets?.size === wanted.size && [...wanted].every(t => user.targets.has(t));
   }
 
-  return { source, shape, matches, count: matches.length };
+  return { source, shape, matches, count: matches.length, applied };
 }
 
 /** Число попаданий Подавляющего огня: 1 попадание за каждые 2 Успеха (нечётные СУ: 1, 3, 5…), до maxHits. */
@@ -749,6 +757,10 @@ export function buildSuppressiveChatHtml(plan, evalRes, {
 /** Выполняет Подавляющий огонь (BS −20, расход патронов, карточка чата с кнопками WP −20). */
 export async function executeSuppressiveFire(actor, weapon, { attackerToken = null, targetTokens = null, extraMod = 0 } = {}) {
   if (!actor || !weapon) return null;
+  if (weapon.system?.needsRecharge) {
+    globalThis.ui?.notifications?.warn?.(`${weapon.name}: оружие на подзарядке в этот Ход.`);
+    return { ok: false, reason: "recharge" };
+  }
   const atkTok = attackerToken || actor.getActiveTokens?.()?.[0] || null;
   let targets = targetTokens != null ? [...targetTokens] : [...(globalThis.game?.user?.targets ?? [])];
 
@@ -784,6 +796,7 @@ export async function executeSuppressiveFire(actor, weapon, { attackerToken = nu
     await weapon.update?.({ "system.magazineCur": magAfter });
   }
 
+  await spendAP(actor, actionCostForRof("suppression"));
   const content = buildSuppressiveChatHtml(plan, res, {
     actorName: actor.name,
     weaponName: weapon.name,
@@ -840,6 +853,7 @@ async function _resolvePinningTargetActor(btn) {
   } catch { /* ignore */ }
   const resolved = doc?.actor ?? doc ?? null;
   if (resolved) return resolved;
+  if (tokUuid || actUuid) return null;
   return globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? null;
 }
 

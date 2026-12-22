@@ -140,8 +140,10 @@ function selectedCopies() {
 
 function generate() {
   const g = state.gen, seed = g.seed || foundry.utils.randomID(12);
-  if (g.role || g.preset === "random") return generateBestiary(catalog(), { ...g, seed });
-  return generateSquad(catalog(), { ...g, seed });
+  const roll = g.role || g.preset === "random" ? generateBestiary : generateSquad;
+  const records = roll(catalog(), { ...g, seed });
+  if (!records.length) ui.notifications.warn("Нет подходящих профилей. Проверьте происхождение, роль и предел угрозы.");
+  return records;
 }
 
 function select(id) {

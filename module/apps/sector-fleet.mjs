@@ -443,9 +443,9 @@ export async function orbitShip(ctx, shipId, sysActor, bodyId) {
   try { await game.time.advance(hours * 3600); } catch (err) { /* нет времени мира */ }
   let protDaysAdded = false;
   try {
-    if (travelDays > 0 && ship.system?.shipRelation === "player") {
+    if (hours > 0 && ship.system?.shipRelation === "player") {
       const eng = await import("./protectorate-engine.mjs");
-      protDaysAdded = await eng.addDaysToCycle(travelDays, { fromTravel: true });
+      protDaysAdded = await eng.addDaysToCycle(0, { fromTravel: true, hours });
     }
   } catch (err) { console.warn("warhammer-dbc | orbitShip protectorate addDaysToCycle:", err); }
   const body = bodyId ? sysActor.items.get(bodyId) : null;
@@ -454,7 +454,7 @@ export async function orbitShip(ctx, shipId, sysActor, bodyId) {
     : "Точка Мандевилля";
   await ChatMessage.create({ speaker: { alias: "Навигация" }, rolls: [r],
     content: `<div class="wh-roll-result wh-warp-card sx-jump-card"><div class="roll-header">⟁ ${esc(ship.name)}: ${body ? "выход на орбиту" : "возврат к точке прыжка"}</div>
-      <div class="roll-threshold">${esc(sysActor.name)} · ${esc(bodyLabel)} · в пути <b>${dz ? `${travelDays} сут.` : `${hours} ч`}</b>${protDaysAdded ? ` · Протекторат: <b>+${travelDays} сут.</b>` : ""}</div></div>` });
+      <div class="roll-threshold">${esc(sysActor.name)} · ${esc(bodyLabel)} · в пути <b>${dz ? `${travelDays} сут.` : `${hours} ч`}</b>${protDaysAdded ? ` · Протекторат: <b>+${protDaysAdded} сут.</b>` : ""}</div></div>` });
 }
 
 const ROUTE_UPGRADE = { uncharted: "perilous", perilous: "unstable", unstable: "stable" };

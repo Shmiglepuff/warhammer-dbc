@@ -1,6 +1,7 @@
 // module/apps/protectorate/dialogs-lore.mjs
 // Диалоги рукописных Контрактов/Хартий, Дипломатии Протектората и авторских Событий/Кризисов.
 
+import { worldKey, worldMeta } from "./state.mjs";
 import { RESOURCE_TYPES, RESOURCE_ICONS } from "../../constants/star-system.mjs";
 import {
   CONTRACT_STYLES, CONTRACT_STATUSES,
@@ -509,7 +510,7 @@ export function openCrisisEditorDialog(crisis = null, { snap = null, contracts =
     systems.map(s => `<option value="${esc(s.id)}" ${cr.sysId === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("");
   const allBodies = systems.flatMap(s => s.bodies.map(b => ({ ...b, sysId: s.id, sysName: s.name })));
   const bodyOpts = `<option value="">— Вся система —</option>` +
-    allBodies.map(b => `<option value="${esc(b.id)}" data-sys="${esc(b.sysId)}" ${cr.bodyId === b.id ? "selected" : ""}>${esc(b.name)} (${esc(b.sysName)})</option>`).join("");
+    allBodies.map(b => `<option value="${esc(b.id)}" data-sys="${esc(b.sysId)}" ${cr.bodyId === b.id && (!cr.sysId || cr.sysId === b.sysId) ? "selected" : ""}>${esc(b.name)} (${esc(b.sysName)})</option>`).join("");
   const contractOpts = `<option value="">— Без договора —</option>` +
     (contracts || []).map(c => `<option value="${esc(c.id)}" ${cr.linkedContractId === c.id ? "selected" : ""}>${esc(c.name || "Контракт")}</option>`).join("");
 
@@ -589,10 +590,11 @@ export function openCrisisEditorDialog(crisis = null, { snap = null, contracts =
           const q = (n) => root?.querySelector?.(`[name="${n}"]`);
           const title = (q("title")?.value || "").trim();
           if (!title) { ui.notifications?.warn("Укажите заголовок кризиса."); return; }
-          const sysId = q("sysId")?.value || "";
-          const sysObj = systems.find(s => s.id === sysId);
           const bodyId = q("bodyId")?.value || "";
-          const bodyObj = allBodies.find(b => b.id === bodyId);
+          const parentId = q("bodyId")?.selectedOptions?.[0]?.dataset.sys;
+          const sysId = parentId || q("sysId")?.value || "";
+          const sysObj = systems.find(s => s.id === sysId);
+          const bodyObj = allBodies.find(b => b.id === bodyId && b.sysId === sysId);
           const effect = {};
           const om = Number(q("outputMul")?.value);
           if (Number.isFinite(om) && om !== 1) effect.outputMul = om;
@@ -755,8 +757,8 @@ export function openCustomEventDialog(entry = null, { entryIndex = -1, snap = nu
             }
             if (ordD && snap?.systems?.length) {
               for (const w of snap.systems.flatMap(s => s.bodies.filter(b => b.isColony))) {
-                const curOrd = st.worlds[w.id]?.order ?? w.order;
-                st.worlds[w.id] = { ...(st.worlds[w.id] || {}), tier: st.worlds[w.id]?.tier || w.tierKey, order: clamp(curOrd + ordD, 0, 100) };
+                const curOrd = worldMeta(st, w.sysId, w.id).order ?? w.order;
+                st.worlds[worldKey(w.sysId, w.id)] = { ...worldMeta(st, w.sysId, w.id), tier: w.permanentTier, order: clamp(curOrd + ordD, 0, 100) };
               }
             }
             st.history = [nextEntry, ...st.history].slice(0, 24);

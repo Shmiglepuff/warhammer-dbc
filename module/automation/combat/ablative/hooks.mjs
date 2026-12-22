@@ -63,17 +63,23 @@ function resolveReconcileActor(effect) {
  * И текущие аблативные слои / AE-пул / аблативные Раны брони), списывает аблативные пулы
  * и возвращает `{ absorbed, remaining, undoSnapshotId, log, details }`.
  */
-export async function consumeDamageWithAblative({ actor, netDamage, hitLocation = "Торс", damageData = {} } = {}) {
+export async function consumeDamageWithAblative({ actor, netDamage, priorCoating = null, hitLocation = "Торс", damageData = {} } = {}) {
   if (!actor || actor.type === "vehicle" || actor.type === "ship" || actor.type === "horde") return null;
   const incoming = Math.max(0, Math.floor(Number(netDamage) || 0));
   const hasArmorAbl = Array.isArray(damageData?.armorAblativeSnapshot) && damageData.armorAblativeSnapshot.length > 0;
-  if (incoming <= 0 && !hasArmorAbl) return null;
+  if (incoming <= 0 && !hasArmorAbl && !priorCoating) return null;
 
   return enqueueActorLayerOp(actor, async () => {
     const enableUndo = Boolean(getSetting("enableUndoDamage", true));
     const autoAbsorb = !damageData?.unsoakable && Boolean(getSetting("autoAbsorbAblative", true));
     const snapshot = enableUndo ? captureActorDamageState(actor) : null;
 
+    if (snapshot && priorCoating?.id) {
+      snapshot.itemSnapshots.push({
+        id: priorCoating.id,
+        patch: { "flags.warhammer-dbc.ablativeDegraded": priorCoating.degraded }
+      });
+    }
     if (snapshot && Array.isArray(damageData?.armorAblativeSnapshot)) {
       const list = Array.isArray(snapshot.armorAblative) ? snapshot.armorAblative : [];
       for (const entry of damageData.armorAblativeSnapshot) {
@@ -283,12 +289,16 @@ export function registerAblativeHooks() {
       if (key && seen.has(key)) continue;
       if (key) seen.add(key);
       if (getAblativeLayers(actor).some(l => l.expiresRound !== null)) {
-        await expireAblativeLayers(actor, nextRound);
+        await expireAblativeLayers(actor, nextRound, combat.id);
       }
     }
   });
 
-  hooks.on("deleteCombat", (combat) => {
+  hooks.on("deleteCombat", async (combat) => {
     if (combat?.id) _lastCombatRound.delete(String(combat.id));
+    if (!isActiveGM() || !combat?.id) return;
+    const list = combat.combatants?.contents || [...(combat.combatants || [])];
+    const actors = new Set(list.map(c => c.actor).filter(Boolean));
+    for (const actor of actors) await expireAblativeLayers(actor, 0, combat.id, true);
   });
 }

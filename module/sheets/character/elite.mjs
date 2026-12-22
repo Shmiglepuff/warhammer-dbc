@@ -168,7 +168,7 @@ export class EliteMixin {
           const hitIdx = existing.findIndex(e => e.name.toLowerCase() === name.toLowerCase());
           let nextList;
           if (hitIdx >= 0) {
-            const slotIdx = countEscalatingElites(this.actor, { excludeName: existing[hitIdx].name });
+            const slotIdx = countEscalatingElites(this.actor, { beforeName: existing[hitIdx].name });
             const xp = entry ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx }) : (Number(existing[hitIdx].xp) || 0);
             nextList = existing.map((e, i) => i === hitIdx ? { ...e, name, xp } : e);
           } else {

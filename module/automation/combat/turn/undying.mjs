@@ -82,9 +82,12 @@ export async function resolveUndyingStatus(actor, opts = {}) {
   const wounds = Number(actor.system?.wounds?.value) || 0;
   const critical = Number(actor.system?.wounds?.critical) || 0;
   const isLethal = Boolean(opts.lethal)
-    || Boolean(actor.statuses?.has?.("dead"))
-    || Boolean(opts.combatant?.defeated)
-    || Boolean(getAutoFlag(actor, "undyingLethal"))
+    // После стабилизации отметка смерти на токене может ещё не быть снята.
+    || ((critical > 0 || wounds <= 0) && (
+      Boolean(actor.statuses?.has?.("dead"))
+      || Boolean(opts.combatant?.defeated)
+      || Boolean(getAutoFlag(actor, "undyingLethal"))
+    ))
     || critical >= 10;
 
   const storedRaw = opts.undyingRounds !== undefined

@@ -12,6 +12,7 @@ import {
 import { gearNameRu } from "../../../constants/gear-localization.mjs";
 import { stampQualityOriginFlags } from "../../../constants/quality.mjs";
 import { esc } from "../../../helpers/html.mjs";
+import { inOwnerTurn } from "../../../helpers/document-turn.mjs";
 import { packDocs } from "../../../helpers/pack-cache.mjs";
 
 const NS = "warhammer-dbc";
@@ -49,7 +50,12 @@ export function buildActorGearCtx(actor) {
  * Чистый исполнитель обмена 1 предмета на до 3 модификаций ≤ R2 (DoomBC, стр. 23).
  * Принимает `mods`: массив `{ ref: "pack|id", targetId?: string, doc?: object }`.
  */
-export async function executeActorGearModExchange(actor, { itemId, mods = [], gmBypassFaction = false } = {}) {
+export async function executeActorGearModExchange(actor, request = {}) {
+  if (!_canEdit(actor)) return { ok: false, error: "Недостаточно прав для изменения персонажа." };
+  return inOwnerTurn(actor, "gearExchange", () => exchange(actor, request));
+}
+
+async function exchange(actor, { itemId, mods = [], gmBypassFaction = false } = {}) {
   if (!_canEdit(actor)) return { ok: false, error: "Недостаточно прав для изменения персонажа." };
   const traded = actor.items?.get ? actor.items.get(itemId) : (actor.items || []).find(i => i.id === itemId);
   if (!traded || !isExchangeableActorItem(traded)) {
@@ -133,31 +139,40 @@ export async function executeActorGearModExchange(actor, { itemId, mods = [], gm
   const tradedName = gearNameRu(traded.name);
   const stackable = ["gear", "tool", "drug"].includes(traded.type);
   const curQty = Number(traded.system?.quantity);
-  if (stackable && Number.isFinite(curQty) && curQty > 1) {
-    await traded.update({ "system.quantity": curQty - 1 });
-  } else {
-    const stow = typeof actor.getFlag === "function" ? actor.getFlag(NS, "stowage") : actor.flags?.[NS]?.stowage;
-    if (stow && stow[traded.id]) {
-      await actor.update({ [`flags.${NS}.stowage.-=${traded.id}`]: null });
+  const partial = stackable && Number.isFinite(curQty) && curQty > 1;
+  const slot = actor.getFlag(NS, "stowage")?.[traded.id];
+  const remove = [traded], detach = [];
+  if (!partial) {
+    for (const it of actor.items) {
+      if (!["weaponMod", "armorMod"].includes(it.type) || it.system?.installedOn !== traded.id) continue;
+      if (it.getFlag(NS, "builtIn")) remove.push(it);
+      else detach.push({ _id: it.id, "system.installedOn": "" });
     }
-    // Чистим сиротские моды, установленные на обмениваемый предмет (встроенные удаляем, съёмные отвязываем).
-    const orphanBuiltIns = [];
-    const detachMods = [];
-    for (const it of (actor.items || [])) {
-      if (it.id === traded.id) continue;
-      if ((it.type === "weaponMod" || it.type === "armorMod") && it.system?.installedOn === traded.id) {
-        const isBuiltIn = typeof it.getFlag === "function" ? Boolean(it.getFlag(NS, "builtIn")) : Boolean(it.flags?.[NS]?.builtIn);
-        if (isBuiltIn) orphanBuiltIns.push(it.id);
-        else detachMods.push({ _id: it.id, "system.installedOn": "" });
-      }
-    }
-    if (detachMods.length && typeof actor.updateEmbeddedDocuments === "function") {
-      await actor.updateEmbeddedDocuments("Item", detachMods);
-    }
-    await actor.deleteEmbeddedDocuments("Item", [traded.id, ...orphanBuiltIns]);
   }
-
+  const snapshots = remove.map(it => it.toObject());
+  // До подтверждённой выдачи никакие исходные предметы не изменяются.
   const created = await actor.createEmbeddedDocuments("Item", toCreate);
+  try {
+    if (created.length !== toCreate.length) throw Error("Выдача модификаций отменена.");
+    if (partial) {
+      await traded.update({ "system.quantity": curQty - 1 });
+      if (traded.system.quantity !== curQty - 1) throw Error("Списание из стопки отменено.");
+    } else {
+      if (slot != null) await actor.update({ [`flags.${NS}.stowage.-=${traded.id}`]: null });
+      if (detach.length) await actor.updateEmbeddedDocuments("Item", detach);
+      if (detach.some(x => actor.items.get(x._id)?.system.installedOn)) throw Error("Не удалось снять модификации.");
+      await actor.deleteEmbeddedDocuments("Item", remove.map(it => it.id));
+      if (remove.some(it => actor.items.has(it.id))) throw Error("Списание предмета отменено.");
+    }
+  } catch (error) {
+    const missing = snapshots.filter(it => !actor.items.has(it._id));
+    if (missing.length) await actor.createEmbeddedDocuments("Item", missing, { keepId: true });
+    if (partial && traded.system.quantity === curQty - 1) await traded.update({ "system.quantity": curQty });
+    if (detach.length) await actor.updateEmbeddedDocuments("Item", detach.map(x => ({ ...x, "system.installedOn": traded.id })));
+    if (!partial && slot != null) await actor.update({ [`flags.${NS}.stowage.${traded.id}`]: slot });
+    if (created.length) await actor.deleteEmbeddedDocuments("Item", created.map(it => it.id));
+    throw error;
+  }
 
   if (globalThis.ChatMessage?.create) {
     const modItemsHtml = summaryRows.map(m =>

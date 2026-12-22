@@ -11,12 +11,18 @@
         <label class="gmc-small" style="display:inline-flex;align-items:center;gap:4px">
           <input type="checkbox" name="dtShip" {{#if hasShip}}checked{{else}}disabled{{/if}}> Ремонт флагмана
         </label>
+        {{#if hasShip}}
+          <select name="dtFlagship" aria-label="Флагман" style="min-width:0;max-width:180px">
+            {{#if pickShip}}<option value="">Выберите корабль</option>{{/if}}
+            {{#each ships}}<option value="{{id}}">{{name}}</option>{{/each}}
+          </select>
+        {{/if}}
       </div>
     </div>
     <p class="gmc-muted">Выберите занятие для каждого героя на время стоянки или перелёта в Варпе. Итоги применятся автоматически, попадут в чат и в Летопись Хаба.</p>
   </div>
 
-  <div class="gmc-card-box">
+  <div class="gmc-card-box gmc-downtime-roster">
     {{#each heroes}}
     <div class="gmc-list-row" data-dt-actor="{{id}}">
       <img src="{{img}}" alt="" width="28" height="28" style="border-radius:4px;object-fit:cover;border:1px solid var(--gmc-rim)" loading="lazy" decoding="async">

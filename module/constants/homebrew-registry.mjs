@@ -8,8 +8,8 @@ export const HOMEBREW_NS = "warhammer-dbc";
 export const HOMEBREW_SETTING = "homebrewRegistry";
 export const HOMEBREW_SCHEMA_VERSION = 1;
 
-const MAX_ENTRIES_PER_CATEGORY = 500;
-const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+export const MAX_ENTRIES_PER_CATEGORY = 500;
+export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export const HOMEBREW_RACE_OPTIONS = Object.freeze([
@@ -440,8 +440,8 @@ export function parseHomebrewImportJson(jsonText) {
   if (typeof jsonText !== "string" || !jsonText.trim()) {
     return { ok: false, registry: null, count: 0, countsByCategory: {}, error: "Пустой JSON-ввод." };
   }
-  if (jsonText.length > MAX_IMPORT_BYTES) {
-    return { ok: false, registry: null, count: 0, countsByCategory: {}, error: "Файл импорта превышает лимит 2 МБ." };
+  if (new TextEncoder().encode(jsonText).length > MAX_IMPORT_BYTES) {
+    return { ok: false, registry: null, count: 0, countsByCategory: {}, error: "Файл импорта превышает лимит 64 МБ." };
   }
 
   let parsed;
@@ -459,6 +459,9 @@ export function parseHomebrewImportJson(jsonText) {
     ? parsed.categories
     : parsed;
 
+  if (HOMEBREW_CATEGORY_ORDER.some(cat => Array.isArray(sourceObj[cat]) && sourceObj[cat].length > MAX_ENTRIES_PER_CATEGORY)) {
+    return { ok: false, registry: null, count: 0, countsByCategory: {}, error: "В категории больше 500 записей." };
+  }
   const hasKnownCategory = HOMEBREW_CATEGORY_ORDER.some(cat =>
     Object.prototype.hasOwnProperty.call(sourceObj, cat) && Array.isArray(sourceObj[cat])
   );
@@ -560,7 +563,7 @@ export function combineHomebrewRegistries(currentRegistry, incomingRegistry, mod
     const byId = new Map();
     for (const e of cur[cat]) byId.set(e.id, { ...e });
     for (const e of inc[cat]) byId.set(e.id, { ...e });
-    out[cat] = [...byId.values()].slice(0, MAX_ENTRIES_PER_CATEGORY);
+    out[cat] = [...byId.values()];
   }
   return out;
 }
@@ -626,7 +629,9 @@ export function buildFoundryItemDataFromHomebrew(category, rawEntry) {
       description: entry.description
     };
     if (type === "weapon") {
-      baseSys.damage = entry.damage || "1d10";
+      const suffix = entry.damage?.match(/\s+([IXER])$/i);
+      baseSys.damage = (suffix ? entry.damage.slice(0, suffix.index) : entry.damage) || "1d10";
+      if (suffix) baseSys.damageType = { I: "impact", X: "blast", E: "energy", R: "rending" }[suffix[1].toUpperCase()];
       baseSys.penetration = entry.ap;
       baseSys.special = entry.description.slice(0, 200);
     } else if (type === "armor") {

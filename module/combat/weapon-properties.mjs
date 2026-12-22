@@ -8,6 +8,19 @@
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
 import { esc } from "../helpers/html.mjs";
 
+/** Дополнительные попадания по Орде (стр. 54), общие для всех карточек атак. */
+export function extraHordeHits(wProps, wp, sys) {
+  const blastEntry = wProps.find(p => p.key === "blast");
+  const blastRaw = blastEntry?.ratingText ?? blastEntry?.rating ?? 0;
+  const blastHordeHits = Number.isFinite(Number(blastRaw))
+    ? Math.max(0, Number(blastRaw))
+    : (/rng\s*\/\s*5\s*\+\s*1/i.test(String(blastRaw)) ? Math.floor((Number(sys.range) || 0) / 5) + 1 : 0);
+  return blastHordeHits
+    + (wProps.some(p => p.key === "flame") ? 1 : 0)
+    + (wp.powerField ? 1 : 0)
+    + (wp.spray ? Math.floor((Number(sys.range) || 0) / 5) : 0);
+}
+
 /** Разрешает массив записей {key,rating,rating2} в список с .def из реестра. */
 export function resolveWeaponPropsList(list) {
   return (list ?? [])

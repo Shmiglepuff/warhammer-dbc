@@ -122,6 +122,7 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
         let curW = Number(targetActor.system?.wounds?.value) || 0;
         let curC = Number(targetActor.system?.wounds?.critical) || 0;
         const maxW = Number(targetActor.system?.wounds?.max) || 0;
+        const before = curW - curC;
         let rem = healed;
         if (curC > 0) {
           const cut = Math.min(curC, rem);
@@ -129,8 +130,9 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
           rem -= cut;
         }
         if (rem > 0) {
-          curW = maxW > 0 ? Math.min(maxW, curW + rem) : (curW + rem);
+          curW += maxW > 0 ? Math.min(rem, Math.max(0, maxW - curW)) : rem;
         }
+        healed = Math.max(0, curW - curC - before);
         upd["system.wounds.value"] = curW;
         upd["system.wounds.critical"] = curC;
         lines.push(`💚 Восстановлено Ран: <b>${esc(healed)}</b> → Раны: <b>${esc(curW)}${maxW ? `/${esc(maxW)}` : ""}</b>${curC ? ` (Крит: ${esc(curC)})` : ""}.`);
@@ -253,11 +255,18 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
     const oldIds = actorEffectsList(targetActor)
       .filter(e => e?.flags?.[NS]?.psyEffect?.powerName === powerName && e.id)
       .map(e => e.id);
-    if (oldIds.length && typeof targetActor.deleteEmbeddedDocuments === "function") {
-      await targetActor.deleteEmbeddedDocuments("ActiveEffect", oldIds);
-    }
-    if (typeof targetActor.createEmbeddedDocuments === "function") {
-      await targetActor.createEmbeddedDocuments("ActiveEffect", [aeData]);
+    // Сначала убедиться, что Foundry действительно создала новый эффект:
+    // отмена preCreateActiveEffect возвращает пустой массив без исключения.
+    const [created] = await targetActor.createEmbeddedDocuments("ActiveEffect", [aeData]);
+    if (!created) return { ok: false, reason: "Создание эффекта отменено." };
+    if (oldIds.length) {
+      try {
+        await targetActor.deleteEmbeddedDocuments("ActiveEffect", oldIds);
+        if (oldIds.some(id => targetActor.effects?.has?.(id))) throw new Error("Снятие старого эффекта отменено.");
+      } catch (error) {
+        await targetActor.deleteEmbeddedDocuments("ActiveEffect", [created.id]);
+        throw error;
+      }
     }
     if (!payload.silent) {
       const durTxt = durRounds > 0 ? ` на <b>${esc(durRounds)}</b> р.` : "";
@@ -329,8 +338,9 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
         const valSource = cnd.rounds || cnd.level || "";
         const n = valSource ? Math.max(1, Math.min(50, await _rollOrEvalInt(valSource, rolls))) : 1;
         const cur = Number(upd[`system.conditions.${lvlField}`] ?? targetActor.system?.conditions?.[lvlField]) || 0;
-        upd[`system.conditions.${lvlField}`] = Math.max(cur, n);
-        detail = ` (${cnd.rounds ? `${n} р.` : `ур. ${n}`})`;
+        const permanent = lvlField.endsWith("Rounds") && targetActor.system?.conditions?.[key] && cur === 0;
+        upd[`system.conditions.${lvlField}`] = permanent ? 0 : Math.max(cur, n);
+        detail = permanent ? " (бессрочно)" : ` (${cnd.rounds ? `${n} р.` : `ур. ${n}`})`;
       }
       lines.push(`⚠️ Состояние: <b>${esc(label)}${esc(detail)}</b>${cnd.note ? ` — ${esc(cnd.note)}` : ""}.`);
     }
@@ -413,11 +423,11 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
       let nextCog = curCog;
       if (String(payload.cognitionGain).trim().toLowerCase() === "all") {
         nextCog = maxCog > 0 ? Math.max(curCog, maxCog) : curCog;
-        cogGained = Math.max(0, nextCog - curCog);
       } else {
-        cogGained = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.cognitionGain, rolls)));
-        nextCog = maxCog > 0 ? Math.min(maxCog, curCog + cogGained) : (curCog + cogGained);
+        const amount = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.cognitionGain, rolls)));
+        nextCog += maxCog > 0 ? Math.min(amount, Math.max(0, maxCog - curCog)) : amount;
       }
+      cogGained = Math.max(0, nextCog - curCog);
       upd["system.cognition.value"] = nextCog;
       lines.push(`⚙️ Когниция: <b>+${esc(cogGained)}</b> (${esc(curCog)} → <b>${esc(nextCog)}${maxCog > 0 ? `/${esc(maxCog)}` : ""}</b>).`);
     }
@@ -428,11 +438,11 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
       let nextEn = curEn;
       if (String(payload.energyGain).trim().toLowerCase() === "all") {
         nextEn = maxEn > 0 ? Math.max(curEn, maxEn) : curEn;
-        energyGained = Math.max(0, nextEn - curEn);
       } else {
-        energyGained = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.energyGain, rolls)));
-        nextEn = maxEn > 0 ? Math.min(maxEn, curEn + energyGained) : (curEn + energyGained);
+        const amount = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.energyGain, rolls)));
+        nextEn += maxEn > 0 ? Math.min(amount, Math.max(0, maxEn - curEn)) : amount;
       }
+      energyGained = Math.max(0, nextEn - curEn);
       upd["system.energy.value"] = nextEn;
       lines.push(`⚡ Энергия: <b>+${esc(energyGained)}</b> (${esc(curEn)} → <b>${esc(nextEn)}${maxEn > 0 ? `/${esc(maxEn)}` : ""}</b>).`);
     }

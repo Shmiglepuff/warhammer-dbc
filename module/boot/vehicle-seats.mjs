@@ -205,6 +205,15 @@ Hooks.once("ready", () => {
     }
   }
 
+  registerGmRequestHandler("whShipLaunch", async (data, requester) => {
+    if (!requester || typeof data?.itemUuid !== "string" || typeof data.request !== "string") return;
+    const item = await fromUuid(data.itemUuid);
+    const ship = item?.parent;
+    if (item?.type !== "torpedo" || ship?.type !== "ship" || !ship.testUserPermission(requester, "OWNER")) return;
+    const { reserveTorpedoesAsGM } = await import("../helpers/ship-ammo.mjs");
+    await reserveTorpedoesAsGM(item, data);
+  });
+
   registerGmRequestHandler("vehicleStations", async (data, requester) => {
     if (!requester || typeof data?.vehicleUuid !== "string" || !data.vehicleUuid) return;
     const doc = await fromUuid(data.vehicleUuid);

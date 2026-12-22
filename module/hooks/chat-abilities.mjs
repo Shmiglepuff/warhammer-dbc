@@ -71,6 +71,10 @@ export function bindChatAbilityHandlers(message, html) {
       if (!actor.isOwner) return ui.notifications.warn("Бросок делает владелец демона или ГМ.");
       if (btn.disabled) return;
       btn.disabled = true;
+      const pending = () => ds.mockeryId
+        && actor.getFlag("warhammer-dbc", "mockeryId") === ds.mockeryId
+        && actor.system.wounds?.value <= 0 && actor.system.wounds?.critical > 0;
+      if (!pending()) return ui.notifications.warn("Этот спасбросок больше не актуален.");
       try {
         const haemPen = actor.system.conditions?.haemorrhaging
           ? -5 * (Number(actor.system.conditions?.haemorrhagingLevel) || 0)
@@ -78,8 +82,9 @@ export function bindChatAbilityHandlers(message, html) {
         const thr  = (actor.system.characteristics?.t?.total ?? 0) + 10 + haemPen;
         const roll = await new Roll("1d100").evaluate();
         const r    = evalTest(roll.total, thr, testOpts(actor, "t"));
+        if (!pending()) return;
         if (r.success) {
-          await actor.update({ "system.wounds.value": 0, "system.wounds.critical": 0 });
+          await actor.update({ "system.wounds.value": 0, "system.wounds.critical": 0, "flags.warhammer-dbc.-=mockeryId": null });
           if (actor.statuses?.has?.("dead") || actor.effects?.some?.(e => e.statuses?.has?.("dead"))) {
             await actor.toggleStatusEffect?.("dead", { active: false });
           }
@@ -90,8 +95,11 @@ export function bindChatAbilityHandlers(message, html) {
           if (cbs.length && game.user.isGM) {
             await game.combat.updateEmbeddedDocuments("Combatant", cbs.map(c => ({ _id: c.id, defeated: false })));
           }
-        } else if (ds.lethal === "1") {
-          try { await markDead(actor); } catch (e) { console.warn("warhammer-dbc | mockery markDead:", e); }
+        } else {
+          await actor.unsetFlag("warhammer-dbc", "mockeryId");
+          if (ds.lethal === "1") {
+            try { await markDead(actor); } catch (e) { console.warn("warhammer-dbc | mockery markDead:", e); }
+          }
         }
         await ChatMessage.create(applyChatMode({
           speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
@@ -262,12 +270,13 @@ export function bindChatAbilityHandlers(message, html) {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       if (btn.disabled) return;
-      const actor = _resolveAbilityActor(ev.currentTarget.dataset);
+      const actor = _resolveAbilityActor(btn.dataset);
+      const damage = Number(btn.dataset.dmg) || 0;
       if (!actor) return;
       btn.disabled = true;
       try {
         const { applyWarpInstabilityDamage } = await _loadDaemonActions();
-        await applyWarpInstabilityDamage(actor, Number(ev.currentTarget.dataset.dmg) || 0);
+        await applyWarpInstabilityDamage(actor, damage);
       } catch (e) {
         btn.disabled = false;
         throw e;
@@ -275,84 +284,32 @@ export function bindChatAbilityHandlers(message, html) {
     });
   });
 
-  html.querySelectorAll(".wh-daemon-possess-next").forEach(btn => {
-    btn.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      if (btn.disabled) return;
-      const ds = ev.currentTarget.dataset;
-      const daemon = _resolveAbilityActor({ actorUuid: ds.actorUuid });
-      const target = _resolveAbilityActor({ actorUuid: ds.targetUuid });
-      if (!daemon || !target) return ui.notifications?.warn("Не найден актор демона или цели.");
-      if (!daemon.isOwner && !game.user?.isGM) return ui.notifications?.warn("Бросок делает владелец демона или ГМ.");
-      btn.disabled = true;
-      try {
-        const { executePossessionRound } = await _loadDaemonActions();
-        await executePossessionRound(daemon, target, {
-          daemonMod: Number(ds.dmod) || 0,
-          targetMod: Number(ds.tmod) || 0
-        });
-      } catch (e) {
-        btn.disabled = false;
-        throw e;
-      }
+  for (const [selector, command] of Object.entries({
+    ".wh-daemon-possess-next": "next",
+    ".wh-daemon-possess-repel-dmg": "repel",
+    ".wh-daemon-possess-host": "host",
+    ".wh-daemon-possess-leave": "leave"
+  })) {
+    html.querySelectorAll(selector).forEach(btn => {
+      btn.addEventListener("click", async ev => {
+        ev.preventDefault();
+        if (btn.disabled) return;
+        const { actorUuid, targetUuid, cardId } = btn.dataset;
+        const daemon = _resolveAbilityActor({ actorUuid });
+        const target = _resolveAbilityActor({ actorUuid: targetUuid });
+        if (!daemon?.isOwner) return ui.notifications?.warn("Нужен доступ к листу демона.");
+        if (!target || !cardId) return ui.notifications?.warn("Карточка устарела или цель недоступна.");
+        btn.disabled = true;
+        try {
+          const { usePossessionCard } = await _loadDaemonActions();
+          await usePossessionCard(daemon, target, command, cardId);
+        } catch (e) {
+          btn.disabled = false;
+          throw e;
+        }
+      });
     });
-  });
-
-  html.querySelectorAll(".wh-daemon-possess-repel-dmg").forEach(btn => {
-    btn.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      if (btn.disabled) return;
-      const ds = ev.currentTarget.dataset;
-      const daemon = _resolveAbilityActor({ actorUuid: ds.actorUuid });
-      if (!daemon) return;
-      btn.disabled = true;
-      try {
-        const { applyWarpInstabilityDamage } = await _loadDaemonActions();
-        await applyWarpInstabilityDamage(daemon, Number(ds.dmg) || 0, { reason: "Отпор Одержимости (1d10 E)" });
-      } catch (e) {
-        btn.disabled = false;
-        throw e;
-      }
-    });
-  });
-
-  html.querySelectorAll(".wh-daemon-possess-host").forEach(btn => {
-    btn.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      if (btn.disabled) return;
-      const ds = ev.currentTarget.dataset;
-      const daemon = _resolveAbilityActor({ actorUuid: ds.actorUuid });
-      const target = _resolveAbilityActor({ actorUuid: ds.targetUuid });
-      if (!daemon) return;
-      btn.disabled = true;
-      try {
-        const { applyPossessionTakeover } = await _loadDaemonActions();
-        await applyPossessionTakeover(daemon, target, Number(ds.bonusWounds) || 0);
-      } catch (e) {
-        btn.disabled = false;
-        throw e;
-      }
-    });
-  });
-
-  html.querySelectorAll(".wh-daemon-possess-leave").forEach(btn => {
-    btn.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      if (btn.disabled) return;
-      const ds = ev.currentTarget.dataset;
-      const daemon = _resolveAbilityActor({ actorUuid: ds.actorUuid });
-      const target = _resolveAbilityActor({ actorUuid: ds.targetUuid });
-      if (!daemon) return;
-      btn.disabled = true;
-      try {
-        const { leavePossessedHost } = await _loadDaemonActions();
-        await leavePossessedHost(daemon, target);
-      } catch (e) {
-        btn.disabled = false;
-        throw e;
-      }
-    });
-  });
+  }
 
   html.querySelectorAll(".wh-daemon-fear-roll").forEach(btn => {
     btn.addEventListener("click", async (ev) => {

@@ -121,7 +121,7 @@ export function scaleBestiaryRecord(record, { threat = 0, name = "", seed = "", 
   const delta = target - (record.threat || 3);
   const random = seeded(seed || `${record.id}:${target}`);
   for (const [key, char] of Object.entries(result.system?.characteristics || {})) {
-    if (key === "inf") continue;
+    if (key === "inf" || (!delta && !variance) || char.base === 0) continue;
     const jitter = variance ? Math.floor(random() * 5) - 2 : 0;
     char.base = Math.max(1, (Number(char.base) || 0) + delta * 3 + jitter);
     char.total = char.base;
@@ -159,7 +159,6 @@ export function generateBestiary(catalog, {
   const random = seeded(seed || `${Date.now()}:${Math.random()}`);
   let pool = catalog.filter(entry => entry.forge && (!faction || entry.faction === faction)
     && (!origin || entry.subfaction === origin) && (!role || entry.role === role));
-  if (!pool.length) pool = catalog.filter(entry => entry.forge && (!faction || entry.faction === faction));
   if (!pool.length) return [];
   const results = [];
   const amount = Math.max(1, Math.min(20, Number(count) || 1));
@@ -192,14 +191,16 @@ export function generateSquad(catalog, { faction = "", origin = "", threat = 0, 
   // Потолок угрозы — до выбора подфракции, иначе в «патруль до IV» попадают ассасины VI.
   const cap = Number(threat) || 6;
   const capped = pool.filter(e => e.threat <= cap);
-  if (capped.length) pool = capped;
+  if (!capped.length) return [];
+  pool = capped;
   // Одна подфракция на весь отряд: катачанец не стоит в строю с мордианцем.
   // Для Тиранидов и Культа Генокрадов подфракции — это слои одной армии (рой/ударные/лидеры),
   // а родство задаётся variantLabel (один Флот-Улей или одно Кредо Культа).
   const MIXED_ARMY = new Set(["Тираниды", "Культ Генокрадов"]);
   if (origin) {
     const bySub = pool.filter(e => e.subfaction === origin);
-    if (bySub.length) pool = bySub;
+    if (!bySub.length) return [];
+    pool = bySub;
   } else if (MIXED_ARMY.has(faction)) {
     const variants = [...new Set(pool.map(e => e.variantLabel).filter(Boolean))];
     if (variants.length) {
@@ -283,17 +284,25 @@ export async function createBestiaryActor(record, { folder = null, placeToken = 
   };
   const actor = await Actor.create(data);
   if (placeToken && canvas?.ready && canvas.scene) {
-    const pt = position || defaultSceneCenter();
-    const td = typeof actor.getTokenDocument === "function"
-      ? (await actor.getTokenDocument({ x: pt.x, y: pt.y, hidden: false })).toObject()
-      : {
-          name: actor.name, actorId: actor.id, x: pt.x, y: pt.y,
-          width: tokDim, height: tokDim,
-          texture: { src: tokImg }, disposition: -1,
-          actorLink: false, hidden: false
-        };
-    const token = (await canvas.scene.createEmbeddedDocuments("Token", [td]))[0];
-    canvas.tokens?.get(token?.id)?.control?.({ releaseOthers: true });
+    let token;
+    try {
+      const pt = position || defaultSceneCenter();
+      const td = typeof actor.getTokenDocument === "function"
+        ? (await actor.getTokenDocument({ x: pt.x, y: pt.y, hidden: false })).toObject()
+        : {
+            name: actor.name, actorId: actor.id, x: pt.x, y: pt.y,
+            width: tokDim, height: tokDim,
+            texture: { src: tokImg }, disposition: -1,
+            actorLink: false, hidden: false
+          };
+      token = (await canvas.scene.createEmbeddedDocuments("Token", [td]))[0];
+      if (!token) throw Error("Размещение токена отменено.");
+    } catch (error) {
+      // Удаляем только что созданного актёра, если на сцене не осталось его токена.
+      if (!canvas.scene?.tokens?.some(t => t.actorId === actor.id)) await actor.delete();
+      throw error;
+    }
+    canvas.tokens?.get(token.id)?.control?.({ releaseOthers: true });
   }
   return { actor, missing };
 }

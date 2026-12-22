@@ -193,6 +193,7 @@ export async function openEvidenceDialog(caseItem, existing = null, existingItem
     note: ""
   };
   const linkedSet = new Set(Array.isArray(ev.linkedIds) ? ev.linkedIds : []);
+  for (const other of items) if (other?.linkedIds?.includes(ev.id)) linkedSet.add(other.id);
   const otherItems = items.filter(x => x && x.id && x.id !== ev.id);
 
   const threadsBox = otherItems.length

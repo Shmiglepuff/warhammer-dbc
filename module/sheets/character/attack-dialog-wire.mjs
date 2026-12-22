@@ -439,8 +439,10 @@ export function wireAttackDialog(dialog, sheet, m, state) {
       ev.preventDefault();
       const res = computeTpl(true);
       const lbl = q("#a3-tpl-btn-lbl");
-      if (lbl) lbl.textContent = `Цели в шаблоне (${res.count})${res.count ? " ✓" : ""}`;
-      if (res.count > 0) {
+      if (lbl) lbl.textContent = `Цели в шаблоне (${res.count})${res.applied ? " ✓" : ""}`;
+      if (res.count && !res.applied) {
+        ui.notifications?.warn?.("Не удалось отметить все цели в шаблоне.");
+      } else if (res.count > 0) {
         ui.notifications?.info?.(`Отмечено целей в шаблоне: ${res.count} (${res.matches.map(x => x.name).join(", ")})`);
       } else {
         ui.notifications?.warn?.("В зоне шаблона не найдено ни одной цели (разместите MeasuredTemplate или выберите основную цель).");

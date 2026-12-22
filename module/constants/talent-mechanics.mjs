@@ -441,6 +441,9 @@ export function talentRollFx(ctx) {
     if (!e) return;
     fx.dmg += e.dmg || 0; fx.pen += e.pen || 0; fx.deg += e.deg || 0; fx.reliability += e.reliability || 0;
     fx.bonusDice += e.bonusDice || 0;
+    if (e.firstHitDice) fx.firstHitDice = (fx.firstHitDice || 0) + e.firstHitDice;
+    if (e.executionerShot) fx.executionerShot = true;
+    if (e.noDamage) fx.noDamage = true;
     fx.extraExtremeLevel += e.extraExtremeLevel || 0;
     fx.targetEvadeMod += e.targetEvadeMod || 0;
     fx.shieldRatingPenalty += e.shieldRatingPenalty || 0;

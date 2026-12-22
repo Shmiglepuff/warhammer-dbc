@@ -402,6 +402,7 @@ async function onAction(ev, combat) {
   const btn = ev.target.closest("[data-whc]"); if (!btn) return;
   ev.preventDefault(); ev.stopPropagation();
   if (btn.dataset.busy === "1") return;
+  if (btn.closest(".whc-turn")?.dataset.combatantId !== combat?.combatant?.id) return;
   const actor = combat?.combatant?.actor; if (!actor) return;
   btn.dataset.busy = "1";
   try {
@@ -480,9 +481,7 @@ async function _runTrackerAction(btn, actor, combat, ev = null) {
   if (kind === "reload") {
     const item = actor.items.get(btn.dataset.item); if (!item) return;
     if (actor.type === "vehicle") return actor.sheet?._reloadVehicleWeapon?.(item);
-    const reloaded = await _reloadWeapon(actor, item);
-    if (reloaded) await spendAP(actor, 1);
-    return reloaded;
+    return _reloadWeapon(actor, item);
   }
   if (kind === "attack") {
     const item = actor.items.get(btn.dataset.item); if (!item) return;
@@ -592,7 +591,7 @@ export function registerTracker() {
       turnEl.addEventListener("click", ev => onAction(ev, combat));
       turnEl.addEventListener("contextmenu", async ev => {
         const aimBtn = ev.target.closest('[data-whc="aim"]');
-        if (!aimBtn) return;
+        if (!aimBtn || turnEl.dataset.combatantId !== combat.combatant?.id) return;
         ev.preventDefault(); ev.stopPropagation();
         const act = combat?.combatant?.actor;
         if (act && (act.system?.aiming || "none") !== "none") {

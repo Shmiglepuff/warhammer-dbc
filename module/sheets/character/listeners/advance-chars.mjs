@@ -1,3 +1,4 @@
+import { readXpCost } from "../../../helpers/xp-cost.mjs";
 // module/sheets/character/listeners/advance-chars.mjs
 // Слушатели вкладки «Развитие»: характеристики, улучшения и пометки ★ (характеристики/таланты).
 
@@ -95,7 +96,8 @@ export function bindAdvanceChars(html) {
     ev.stopPropagation();
     const el      = ev.currentTarget;
     const charKey = el.dataset.char;
-    const cost    = parseInt(el.value) || 0;
+    const cost    = readXpCost(el, this.actor.system.characteristics[charKey]?.cost);
+    if (cost === null) return;
     this.actor.update({ [`system.characteristics.${charKey}.cost`]: cost });
   });
 

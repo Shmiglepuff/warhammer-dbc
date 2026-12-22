@@ -6,6 +6,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import {
+  MAX_ENTRIES_PER_CATEGORY, MAX_IMPORT_BYTES,
   HOMEBREW_NS,
   HOMEBREW_SETTING,
   HOMEBREW_CATEGORIES,
@@ -300,7 +301,16 @@ export class HomebrewStudioApp extends ApplicationV2 {
     }
     registerHomebrewSetting();
     try {
-      await globalThis.game.settings.set(HOMEBREW_NS, HOMEBREW_SETTING, normalizeHomebrewRegistry(nextReg));
+      if (HOMEBREW_CATEGORY_ORDER.some(k => nextReg[k]?.length > MAX_ENTRIES_PER_CATEGORY)) {
+        globalThis.ui?.notifications?.warn("В категории уже 500 записей. Сохранение отменено.");
+        return false;
+      }
+      const normalized = normalizeHomebrewRegistry(nextReg);
+      if (new TextEncoder().encode(exportHomebrewJson(normalized)).length > MAX_IMPORT_BYTES) {
+        globalThis.ui?.notifications?.warn("Размер экспорта превысит 64 МБ. Сохранение отменено.");
+        return false;
+      }
+      await globalThis.game.settings.set(HOMEBREW_NS, HOMEBREW_SETTING, normalized);
       return true;
     } catch (err) {
       console.error("warhammer-dbc | Ошибка сохранения хоумрулов:", err);
@@ -424,6 +434,16 @@ export class HomebrewStudioApp extends ApplicationV2 {
     if (!el) return;
 
     el.querySelector(".whhb-search")?.addEventListener("input", ev => {
+      const editor = el.querySelector('[data-form="homebrew-edit"]');
+      if (editor && this._draft) {
+        const fields = new FormData(editor);
+        for (const f of HOMEBREW_CATEGORIES[this._category].fields) {
+          const value = String(fields.get(f.key) ?? "");
+          this._draft[f.key] = f.type === "lines" ? value.split(/\r?\n/) : value;
+        }
+        this._draft.enabled = fields.has("enabled");
+        this._draft.source = String(fields.get("source") ?? "");
+      }
       this._search = ev.currentTarget.value;
       this.render();
     });
@@ -504,8 +524,8 @@ export class HomebrewStudioApp extends ApplicationV2 {
       return;
     }
     if (act === "delete-entry") {
-      const reg = readHomebrewRegistry();
-      const orig = reg[this._category]?.find(e => e.id === id);
+      const category = this._category;
+      const orig = readHomebrewRegistry()[category]?.find(e => e.id === id);
       if (!orig) return;
       const ok = await foundry.applications.api.DialogV2.confirm({
         classes: ["warhammer-dbc", "wh-holo"],
@@ -513,7 +533,11 @@ export class HomebrewStudioApp extends ApplicationV2 {
         content: `<p>Удалить запись <b>${esc(orig.name)}</b> из реестра мира?</p>`
       });
       if (!ok) return;
-      reg[this._category] = reg[this._category].filter(e => e.id !== id);
+      const reg = readHomebrewRegistry();
+      if (JSON.stringify(reg[category]?.find(e => e.id === id)) !== JSON.stringify(orig)) {
+        return globalThis.ui?.notifications?.warn("Запись изменилась. Подтвердите удаление заново.");
+      }
+      reg[category] = reg[category].filter(e => e.id !== id);
       if (await this._saveRegistry(reg)) {
         this._selectedId = "";
         globalThis.ui?.notifications?.info(`Удалено: «${orig.name}».`);

@@ -45,8 +45,8 @@ export function collectReferencedActorIds(atlases = [], extraWebways = []) {
     }
     if (Array.isArray(a.routes)) {
       for (const r of a.routes) {
-        if (r?.a) systemIds.add(String(r.a));
-        if (r?.b) systemIds.add(String(r.b));
+        if (r?.a && !worldIds.has(r.a)) systemIds.add(String(r.a));
+        if (r?.b && !worldIds.has(r.b)) systemIds.add(String(r.b));
       }
     }
     if (a.ships && typeof a.ships === "object") {
@@ -254,6 +254,7 @@ export function buildSectorTransferBundle({
         nameIndex.bodies[bid] = {
           name: String(rawIt.name || ""),
           systemId: sid,
+          parentId: String(rawIt.system?.parentId || ""),
           bodyType: String(rawIt.system?.bodyType || "")
         };
       }
@@ -663,11 +664,12 @@ export function remapAtlasForWorld(atlasRaw, {
     out.flags[targetId] = cleanFl;
   }
 
+  const routeEnd = id => worldIds.has(id) ? id : mapLookup(systemIdMap, id) || (!clearDeadLinks ? id : "");
   const seenRouteKeys = new Set();
   for (const r of (src.routes || [])) {
     if (!r || typeof r !== "object") continue;
-    const a = mapLookup(systemIdMap, r.a) || (!clearDeadLinks ? r.a : "");
-    const b = mapLookup(systemIdMap, r.b) || (!clearDeadLinks ? r.b : "");
+    const a = routeEnd(r.a);
+    const b = routeEnd(r.b);
     if (!a || !b || a === b) continue;
     const rk = `${a < b ? `${a}|${b}` : `${b}|${a}`}|${r.kind || "stable"}`;
     if (seenRouteKeys.has(rk)) continue;

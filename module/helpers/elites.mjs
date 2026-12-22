@@ -214,7 +214,7 @@ export function hasAllWychBaseTalents(actor) {
  * - Гладиатор у Бойца Ямы Друкхари (drPitFighter) или Ведьмы: не увеличивает цену других элитных архетипов.
  * - Ведьма со всеми 5 базовыми талантами (кроме Кровавой Невесты): не увеличивает цену остальных элитных архетипов.
  */
-export function countEscalatingElites(actor, { excludeName = "" } = {}) {
+export function countEscalatingElites(actor, { excludeName = "", beforeName = "" } = {}) {
   const pitFighter = isPitFighterActor(actor);
   const isWych = hasElite(actor, /^Ведьма$/i);
   const wychAllTalents = isWych && hasAllWychBaseTalents(actor);
@@ -222,6 +222,7 @@ export function countEscalatingElites(actor, { excludeName = "" } = {}) {
   let count = 0;
   for (const name of actorEliteList(actor)) {
     const low = name.toLowerCase();
+    if (beforeName && low === beforeName.trim().toLowerCase()) break;
     if (excl && low === excl) continue;
     if (/^сибарит$/i.test(name)) continue;
     if (/^феларх$/i.test(name)) continue;
@@ -345,7 +346,7 @@ export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = f
   let scaled = base * eliteMultiplier(idx);
 
   // Сжигание 1 Очка Судьбы (Аэльдарии / Изгнанник): −1500 XP, но не ниже 500 XP.
-  if (burnFate && scaled > 0) {
+  if (burnFate && isChosenFrozen && scaled > 0) {
     scaled = Math.max(500, scaled - 1500);
   }
 

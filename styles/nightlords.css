@@ -1,3 +1,5 @@
+@import url("cog/nightlords-images.css");
+
 /* ════════════════════════════════════════════════════════════════════════
    Liber Noctis — виджет «Ночь», вкладка НОЧЬ, карточки чата и диалоги.
    Палитра Нострамо: полночная синь, кость, кровь, молния.
@@ -19,8 +21,6 @@
 #wh-nl-widget {
   position: fixed; z-index: 58; width: 256px; pointer-events: auto; user-select: none;
   font-family: var(--cs-f-ui, var(--nl-font)); color: var(--rt-bone, var(--nl-bone));
-  border: 9px solid transparent;
-  border-image: var(--rt-chat-panel-url) var(--rt-chat-panel-slice, 78) fill / 10px stretch;
   background: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, #0b1430) 86%, var(--nl-deep)), color-mix(in srgb, var(--cs-bg-0, #05070d) 92%, var(--nl-ink)));
   border-radius: 2px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.82); overflow: hidden;
@@ -30,10 +30,8 @@
 .nlw-head {
   display: flex; align-items: center; gap: 7px; padding: 5px 10px; cursor: grab;
   font-size: calc(11px + var(--wfz, 0px)); letter-spacing: 0.05em; font-weight: 700; color: var(--nl-bolt);
-  border: 3px solid transparent;
   border-left-width: 10px;
   border-right-width: 10px;
-  border-image: var(--cs-sec-bar-url, url("../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 3px 10px stretch;
   background: transparent;
 }
 .nlw-head em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; letter-spacing: 0.04em; color: var(--nl-mute); font-weight: 400; }
@@ -73,8 +71,6 @@
 .nlw-shift {
   flex: 1; min-width: 0; min-height: calc(26px + var(--wfz, 0px)); height: auto;
   font-size: calc(11px + var(--wfz, 0px)); font-family: var(--cs-f-ui);
-  border: 1px solid transparent;
-  border-image: var(--cs-well-slot-url, url("../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 3px 5px stretch;
   background-color: var(--cs-well, var(--nl-deep));
   background-image: var(--cs-chevron-url);
   background-repeat: no-repeat;
@@ -125,11 +121,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .wh-nl-card {
   font-family: var(--cs-f-ui, var(--nl-font));
   font-size: calc(13px + var(--wfz, 0px));
-  border: 8px solid transparent;
-  border-image-source: var(--rt-chat-panel-url);
-  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 9px;
-  border-image-repeat: stretch;
   border-radius: 2px;
   overflow: hidden;
   background: linear-gradient(170deg, color-mix(in srgb, var(--cs-bg-1, #0d1428) 78%, var(--nl-deep)), color-mix(in srgb, var(--cs-bg-0, #05070d) 86%, var(--nl-ink)));
@@ -155,12 +146,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
   flex: 1;
   min-height: 28px;
   padding: 0 10px;
-  border: 5px solid transparent;
   border-radius: 0;
-  border-image-source: var(--rt-chat-btn-url);
-  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
-  border-image-width: 5px 7px;
-  border-image-repeat: stretch;
   background: transparent;
   box-shadow: inset 0 0 10px color-mix(in srgb, var(--nl-blood) 24%, transparent);
   color: var(--nl-bone);
@@ -190,12 +176,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
   min-height: 29px; padding: 0 11px; line-height: 1.15;
   font-family: var(--cs-f-ui, var(--nl-font)); font-weight: 700; font-size: calc(11.5px + var(--wfz, 0px)); letter-spacing: 0.05em;
   color: var(--nl-bone);
-  border: 5px solid transparent;
   border-radius: 0;
-  border-image-source: var(--rt-chat-btn-url);
-  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
-  border-image-width: 5px 7px;
-  border-image-repeat: stretch;
   background: transparent;
   cursor: pointer;
   transition: filter 0.14s ease, color 0.14s ease;
@@ -215,11 +196,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 /* Шапка */
 .nlt-head {
   display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px 14px;
-  border: 9px solid transparent;
-  border-image-source: var(--rt-chat-panel-url);
-  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 10px;
-  border-image-repeat: stretch;
   border-radius: 2px;
   background:
     radial-gradient(120% 160% at 0% 50%, color-mix(in srgb, var(--nl-blood) 20%, var(--cs-bg-1, var(--nl-deep))) 0%, color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 88%, var(--nl-deep)) 56%, var(--cs-bg-0, var(--nl-ink)) 100%);
@@ -264,11 +240,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 /* Сетка карточек */
 .nlt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
 .nlt-card {
-  border: 9px solid transparent;
-  border-image-source: var(--rt-chat-panel-url);
-  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 10px;
-  border-image-repeat: stretch;
   border-radius: 2px;
   background: color-mix(in srgb, var(--cs-bg-0, var(--nl-deep)) 88%, var(--nl-deep));
   min-width: 0; display: flex; flex-direction: column;
@@ -346,10 +317,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 /* ══════════════════════ КОДЕКС НОЧИ (7-темный Reliquary + Нострамо) ══════════════════════ */
 #wh-nl-guide .window-content {
   position: relative; min-height: 0; padding: 0; overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--nl-blood) 14%, transparent), transparent 56%),
-    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 62%, transparent), color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 88%, transparent)),
-    var(--cs-canvas-url) center / cover no-repeat;
 }
 .nlg-root { position: absolute; inset: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0; font-family: var(--cs-f-ui, var(--nl-font)); font-size: calc(13px + var(--wfz, 0px)); color: var(--cs-ink-hi, var(--nl-bone)); }
 .nlg-nav {
@@ -386,11 +353,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlg-tals { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
 .nlg-tal {
   padding: 7px 10px;
-  border: 6px solid transparent;
-  border-image-source: var(--rt-chat-well-url);
-  border-image-slice: 40 50 40 50 fill;
-  border-image-width: 6px 8px;
-  border-image-repeat: stretch;
   background: color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 78%, transparent);
 }
 .nlg-tal div { display: flex; flex-direction: column; }
@@ -419,12 +381,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlg-body button {
   width: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 13px;
   color: var(--nl-bone);
-  border: 5px solid transparent;
   border-radius: 0;
-  border-image-source: var(--rt-chat-btn-url);
-  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
-  border-image-width: 5px 7px;
-  border-image-repeat: stretch;
   background: transparent;
   box-shadow: inset 0 0 12px color-mix(in srgb, var(--nl-blood) 24%, transparent);
   font-family: var(--cs-f-ui, var(--nl-font));
@@ -529,11 +486,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlg-q-interlude { text-align: center; border: 0; background: none; font-family: var(--cs-f-title, var(--nl-font)); font-size: calc(15px + var(--wfz2, 0px)); color: var(--nl-bone); padding: 14px 20px; }
 .nlg-card {
   margin: 8px 0; padding: 8px 12px;
-  border: 6px solid transparent;
-  border-image-source: var(--rt-chat-well-url);
-  border-image-slice: 40 50 40 50 fill;
-  border-image-width: 6px 8px;
-  border-image-repeat: stretch;
   background: color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 82%, transparent);
   box-shadow: inset 3px 0 0 var(--nl-blood);
 }
@@ -544,11 +496,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlg-companies { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
 .nlg-co {
   display: flex; gap: 10px; padding: 7px 10px;
-  border: 6px solid transparent;
-  border-image-source: var(--rt-chat-well-url);
-  border-image-slice: 40 50 40 50 fill;
-  border-image-width: 6px 8px;
-  border-image-repeat: stretch;
   background: color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 82%, transparent);
 }
 .nlg-co > b { flex: 0 0 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--nl-blood); border-radius: 50%; font-family: var(--cs-f-num, var(--nl-font)); color: var(--nl-bone); font-size: calc(12.5px + var(--wfz, 0px)); }
@@ -560,11 +507,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 /* ── Лист корабля: «Охота в пустоте» (7-темный Reliquary + Нострамо) ── */
 .wh-cog .nlv {
   margin-top: 8px;
-  border: 9px solid transparent;
-  border-image-source: var(--rt-chat-panel-url);
-  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 10px;
-  border-image-repeat: stretch;
   background: linear-gradient(180deg, color-mix(in srgb, var(--nl-blood) 10%, var(--cs-bg-1, var(--nl-deep))), color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 88%, transparent));
   box-shadow: inset 3px 0 0 var(--nl-blood);
 }
@@ -609,11 +551,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlt-kpis { display: grid; grid-auto-flow: column; grid-auto-columns: 78px; gap: 6px; align-self: stretch; align-items: stretch; }
 .nlt-kpi {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 6px 4px; cursor: pointer; text-align: center;
-  border: 5px solid transparent;
-  border-image-source: var(--rt-chat-well-url);
-  border-image-slice: 40 50 40 50 fill;
-  border-image-width: 5px 6px;
-  border-image-repeat: stretch;
   border-radius: 2px;
   background: color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 82%, var(--nl-deep));
   color: var(--nl-bone);
@@ -696,11 +633,6 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 /* Протоколы Вмешательства — панель внутри карточки */
 .warhammer-dbc .nlt-root .nlh {
   margin-top: 2px; padding: 9px 11px;
-  border: 6px solid transparent;
-  border-image-source: var(--rt-chat-well-url);
-  border-image-slice: 40 50 40 50 fill;
-  border-image-width: 6px 8px;
-  border-image-repeat: stretch;
   background: linear-gradient(180deg, color-mix(in srgb, var(--wh-ok, #6fe39a) 8%, var(--cs-bg-1, var(--nl-deep))), var(--cs-bg-0, var(--nl-ink)));
 }
 .warhammer-dbc .nlt-root .nlh h5 { font-size: calc(12px + var(--wfz, 0px)); letter-spacing: .06em; }
@@ -845,20 +777,16 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .warhammer-dbc .nlt-root .nlt-mark > i,
 .warhammer-dbc .nlt-root .nlt-mark > svg { opacity: 0; }
 .warhammer-dbc .nlt-root :is(.nlt-row-card, .nlt-vision, .nlt-stage, .nlt-next, .nlt-meter, .nlc-row, .nlh-row) {
-  border: 5px solid transparent;
   border-left-width: 7px;
   border-right-width: 7px;
   border-radius: 0;
-  border-image: var(--cs-mini-plate-url, url("../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 7px stretch;
   background: transparent;
   padding: 5px 8px;
 }
 .warhammer-dbc .nlt-root :is(.clw-order, .nlc-btn, .nlc-seg) {
-  border: 4px solid transparent;
   border-left-width: 6px;
   border-right-width: 6px;
   border-radius: 0;
-  border-image: var(--rt-chat-btn-url, url("../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch;
   background: transparent;
   color: var(--cs-ink-hi, var(--nl-bone));
   font-family: var(--cs-f-ui, var(--nl-font));
@@ -867,9 +795,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .warhammer-dbc .nlt-root .nlt-chip {
   min-height: 22px;
   height: auto;
-  border: 3px solid transparent;
   border-left-width: 5px;
   border-right-width: 5px;
-  border-image: var(--cs-mini-plate-url, url("../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch;
   background: transparent;
 }

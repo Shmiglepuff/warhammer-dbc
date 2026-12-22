@@ -101,7 +101,7 @@ export function getRegenerationRating(actor) {
   if (!actor) return 0;
   const traitItems = findItemsBySlugOrPattern(actor, {
     slug: "regeneration",
-    pattern: /^(?:Regeneration|Регенерация)\b/i,
+    pattern: /^(?:Regeneration|Регенерация)(?![\p{L}\d_])/iu,
     types: ["trait", "ability", "mutation"]
   });
   let traitRating = 0;

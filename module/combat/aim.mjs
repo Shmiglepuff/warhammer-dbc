@@ -121,6 +121,11 @@ export function beginTargeting(actor, weapon, onPick, label = "", onEnd = null) 
     ev?.preventDefault?.();
     ev?.stopPropagation?.();
     endTargeting();
+    if (canvas.tokens?.get && canvas.tokens.get(curTarget.id) !== curTarget) {
+      ui.notifications?.warn("Выбранная цель больше недоступна.");
+      return;
+    }
+    if ([...(game.user?.targets || [])][0] !== curTarget) curTarget.setTarget(true, { releaseOthers: true });
     onPick?.(curTarget);
   };
   const onKey = (ev) => {

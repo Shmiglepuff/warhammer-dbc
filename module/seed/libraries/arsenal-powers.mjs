@@ -158,10 +158,7 @@ export function registerNavigatorPowersSeeder() {
     const { NAVIGATOR_POWER_LIBRARY } = await import("../../constants/navigator-powers.mjs");
     if (!game.user.isGM) return;
     const pack = game.packs.get("warhammer-dbc.navigator-powers");
-    if (!pack) {
-      console.warn("Warhammer DBC | Компендиум 'navigator-powers' не найден.");
-      return;
-    }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'navigator-powers' не найден.");
     const NAV_SYNC_KEYS = [
       "description", "notes", "xpCost", "requirement", "action", "sustainable",
       "testChar", "testMod", "opposed", "range", "powerKind",

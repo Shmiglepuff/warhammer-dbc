@@ -249,7 +249,7 @@ export function buildAvailableSkills(actor, research = false, reqs = []) {
     const entries = Array.isArray(actor?.system?.groupSkills?.[gkey]) ? actor.system.groupSkills[gkey] : [];
     entries.forEach((e, idx) => {
       const spec = e.specialty || e.name || "—";
-      out.push({ value: `group:${gkey}:${idx}`, spec, label: `${gdef.label} (${ruSpecialty(spec)})`,
+      out.push({ value: `group:${gkey}:spec:${spec}`, spec, label: `${gdef.label} (${ruSpecialty(spec)})`,
         total: e.total ?? untr(e.char || gdef.char), rankBonus: rank(e.rank), char: e.char || gdef.char || "int",
         isLore: LORE_GROUPS.includes(gkey), isTrade: gkey === "trade" });
     });

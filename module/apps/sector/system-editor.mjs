@@ -247,7 +247,7 @@ export function renderSystemEditorPanel(actor, selectedBody = null) {
             </select>
           </label>` : ""}
           <div class="sx-edit-checks">
-            ${planetish ? `<label class="sx-check"><input type="checkbox" data-body-f="shattered" ${(s.shattered || s.worldClass === "shattered") ? "checked" : ""}/><span>Расколотый мир</span></label>` : ""}
+            ${planetish ? `<label class="sx-check"><input type="checkbox" data-body-f="shattered" ${s.worldClass === "shattered" ? "checked disabled" : s.shattered ? "checked" : ""}/><span>Расколотый мир${s.worldClass === "shattered" ? " (задан классом)" : ""}</span></label>` : ""}
             <label class="sx-check"><input type="checkbox" data-body-f="scouted" ${s.scouted ? "checked" : ""}/><span>Разведано игрокам</span></label>
             <label class="sx-check"><input type="checkbox" data-body-f="signal" ${s.signal ? "checked" : ""}/><span>Скрыть сигналом</span></label>
           </div>`}

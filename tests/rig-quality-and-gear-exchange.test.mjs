@@ -324,7 +324,14 @@ test("Sheet-level executeActorGearModExchange trades 1 item for up to 3 mods ≤
       { id: "warplate", name: "Skitarii War Plate", type: "armor", system: {} },
       { id: "stk1", name: "Фонарик", type: "gear", system: { quantity: 3 }, async update(p) { this.system.quantity = p["system.quantity"]; } }
     ];
-    items.get = (id) => items.find(i => i.id === id);
+    // Снимки встроенных документов и проверка фактического удаления нужны для отката обмена.
+    for (const item of items) {
+      item.toObject = () => structuredClone({
+        _id: item.id, name: item.name, type: item.type, system: item.system, flags: item.flags
+      });
+    }
+    items.get = (id) => items.find(i => i.id === id && !deletedIds.includes(id));
+    items.has = (id) => Boolean(items.get(id));
 
     const deletedIds = [];
     const createdDocs = [];
@@ -378,6 +385,7 @@ test("Sheet-level executeActorGearModExchange trades 1 item for up to 3 mods ≤
     });
     assert.equal(okRes.ok, true);
     assert.deepEqual(deletedIds, ["wpn1"]);
+    assert.equal(items.has("wpn1"), false);
     assert.equal(actorUpdates.some(u => "flags.warhammer-dbc.stowage.-=wpn1" in u), true);
     assert.equal(createdDocs.length, 2);
     assert.equal(createdDocs[0].system.installedOn, "wpn2");

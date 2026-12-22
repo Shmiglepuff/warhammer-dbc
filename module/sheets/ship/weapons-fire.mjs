@@ -274,6 +274,12 @@ export const ShipWeaponsFireMixin = {
       return ui.notifications.warn(`Торпеды «${torpItem.name}» исчерпаны (0 шт.) — выберите другой боезапас или соберите новые.`);
     }
     const launched   = torp ? Math.max(1, Math.min(o.launchCount || 1, effS, torpAvail)) : 0;
+    if (wt === "torpedo") {
+      const { reserveTorpedoes } = await import("../../helpers/ship-ammo.mjs");
+      if (!torp || !await reserveTorpedoes(torpItem, launched)) {
+        return ui.notifications.warn("Пуск отменён. Проверьте остаток торпед.");
+      }
+    }
     const rawDmg = torp?.dmg || w.damage || "";
     const critN  = torp ? (Number(torp.crit) || 0) : (Number(w.crit) || 0);
     // Terminal Penetration (X) по Книге Пустоты v.2 (стр. 6, 195): однократный переброс кубов урона ≤ X (НЕ вычитание брони!).
@@ -478,11 +484,6 @@ export const ShipWeaponsFireMixin = {
         </div>`,
       rolls: allRolls, sound: CONFIG.sounds.dice
     }, rollMode));
-
-    // Расход торпед из боезапаса.
-    if (torpItem && launched > 0) {
-      await torpItem.update({ "system.quantity": Math.max(0, torpAvail - launched) });
-    }
   },
 
   // ── Залп макробатарей (объединённый огонь) ──────────────────────────────────
@@ -538,8 +539,6 @@ export const ShipWeaponsFireMixin = {
     const halfS = !!this.actor.system.derived?.penalties?.strengthHalved;
     const cleanDmg = (raw) => { const m = String(raw || "").match(/\(?\d*\s*d\s*\d+\s*(?:[+\-]\s*\d+)?\)?\s*(?:[*x×]\s*\d+)?/i); return (m ? m[0] : raw || "1d10").replace(/\s+/g, "").replace(/[x×]/i, "*") || "1d10"; };
     const hits = [];
-    let critEligible = false, maxHavoc = 0, maxCritTargets = 1, maxLifetaker = 0;
-    let anyVolkite = false, allIgnoreArmour = true, allIon = true;
     const lines = [];
     for (const id of ids) {
       const it = this.actor.items.get(id); if (!it || isNodeDown(it.system)) continue;
@@ -556,22 +555,11 @@ export const ShipWeaponsFireMixin = {
       if (!test.success) { lines.push(`<div class="roll-threshold" style="font-size:0.82em;opacity:.8;">${esc(it.name)}: ${roll.total} vs ${thr} — промах</div>`); continue; }
       const deg = test.deg;
       const wHits = Math.min(deg, S);
-      if (!props.isIonDestabilizer) {
-        allIon = false;
-        if (!props.penetratingArmour) allIgnoreArmour = false;
-        if (critN && deg >= critN) {
-          critEligible = true;
-          maxHavoc = Math.max(maxHavoc, props.havoc);
-          maxCritTargets = Math.max(maxCritTargets, props.chainReactionTargets);
-        }
-      }
-      if (props.volkite) anyVolkite = true;
-      if (props.lifetakerPerHit) maxLifetaker = Math.max(maxLifetaker, props.lifetakerPerHit);
       let dmgF = cleanDmg(w.damage);
       if (props.terminalPenetration > 0) dmgF = dmgF.replace(/(\d*d\d+)(?!r)/i, `$1ro<=${props.terminalPenetration}`);
       if (props.devastatingBonus > 0) dmgF = `${dmgF}+${props.devastatingBonus}`;
       const wDmgs = [];
-      for (let i = 0; i < wHits; i++) { let dr; try { dr = await new Roll(dmgF).evaluate(); } catch (e) { dr = await new Roll("1d10").evaluate(); } allRolls.push(dr); wDmgs.push(dr.total); hits.push(dr.total); }
+      for (let i = 0; i < wHits; i++) { let dr; try { dr = await new Roll(dmgF).evaluate(); } catch (e) { dr = await new Roll("1d10").evaluate(); } allRolls.push(dr); wDmgs.push(dr.total); hits.push({ damage: dr.total, formula: dr.formula, props, crit: critN && deg >= critN }); }
       lines.push(`<div class="roll-threshold" style="font-size:0.82em;">${esc(it.name)}: ${deg} ст. → ${wHits} поп. [${wDmgs.join("+")}]${(!props.isIonDestabilizer && critN && deg >= critN) ? ` <b>крит!</b>` : ""}</div>`);
     }
     const targetFlickering = Boolean(o.tgt?.system?.derived?.combat?.flickeringShield);
@@ -584,28 +572,46 @@ export const ShipWeaponsFireMixin = {
         flickerRolls.push(fr.total);
       }
     }
-    const isIonSalvo = hits.length > 0 && allIon;
+    // Сортируем вместе с источником попадания. При равном уроне сохраняем
+    // порядок батарей и знаем, какое именно попадание задержал щит.
+    const ordered = [...hits].sort((a, b) => a.damage - b.damage);
     const salvoRes = resolveVoidShieldsAndHull({
-      rawDamages: hits,
+      rawDamages: ordered.map(h => h.damage),
       voidShields: o.shields,
-      armour: o.armour,
-      ignoreArmour: hits.length > 0 && allIgnoreArmour,
       shieldsApply: true,
       sumDamage: true,
-      critTriggered: !isIonSalvo && critEligible,
-      volkite: anyVolkite,
       flickeringShield: targetFlickering,
-      flickerRolls: flickerRolls.length ? flickerRolls : null,
-      isIonDestabilizer: isIonSalvo
+      flickerRolls
     });
     const shieldsUsed = salvoRes.shieldsUsed;
-    const passed = salvoRes.passedDamages;
-    let totalHI = salvoRes.hullDamage;
-    const extraCpLoss = (!isIonSalvo && maxLifetaker > 0 && passed.length > 0) ? (passed.length * maxLifetaker) : 0;
+    const passed = [];
+    let volkiteExtra = 0;
+    for (const [index, hit] of ordered.entries()) {
+      if (index < o.shields && !salvoRes.flickerDetails[index]?.failed) continue;
+      passed.push(hit);
+      if (hit.props.volkite) {
+        const extra = await new Roll(hit.formula).evaluate();
+        allRolls.push(extra);
+        passed.push({ ...hit, damage: extra.total });
+        volkiteExtra++;
+      }
+    }
+    const kinetic = passed.filter(h => !h.props.isIonDestabilizer);
+    const ion = passed.filter(h => h.props.isIonDestabilizer);
+    const isIonSalvo = ion.length > 0 && !kinetic.length;
+    const sum = group => group.reduce((n, hit) => n + hit.damage, 0);
+    const normal = kinetic.filter(h => !h.props.penetratingArmour);
+    const allIgnoreArmour = !normal.length;
+    let totalHI = sum(kinetic) - Math.min(sum(normal), Math.max(0, o.armour || 0));
+    const extraCpLoss = kinetic.reduce((n, h) => n + (h.props.lifetakerPerHit || 0), 0);
+    const ionUnpoweredCount = Math.floor(sum(ion) / 5);
+    const critical = kinetic.filter(h => h.crit);
+    const maxHavoc = Math.max(0, ...critical.map(h => h.props.havoc || 0));
+    const maxCritTargets = Math.max(1, ...critical.map(h => h.props.chainReactionTargets || 1));
     const cpExtraAttr = extraCpLoss > 0 ? ` data-cp-extra="${extraCpLoss}"` : "";
     const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
     let critSection = "";
-    const doCrit = !isIonSalvo && critEligible && passed.length > 0;
+    const doCrit = critical.length > 0;
     if (doCrit) {
       const cr = await new Roll("1d5").evaluate(); allRolls.push(cr);
       const critVal = Math.min(11, cr.total + maxHavoc);
@@ -617,22 +623,23 @@ export const ShipWeaponsFireMixin = {
     }
     const overloaded = salvoRes.overloaded;
     const vsNote = overloaded ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--wh-warn, #f2b84b);">Щиты перегружены (${hits.length} ≥ ${o.shields}) — схлопнулись.${o.tgt ? ` <button class="wh-ship-vs-btn" type="button"${tgtAttr}>Отметить щиты цели схлопнутыми</button>` : ""}</div>` : "";
-    const dmgBlock = isIonSalvo
+    const ionBlock = ion.length
       ? `<div class="roll-damage-section">
-          <div class="roll-damage-label">⚡ Ионный взрыв: обесточено узлов — <b>${salvoRes.ionUnpoweredCount}</b> (0 HI)</div>
-          ${salvoRes.ionUnpoweredCount > 0 ? `<button class="wh-ship-ion-btn" type="button" data-ion-count="${salvoRes.ionUnpoweredCount}"${tgtAttr}>⚡ Обесточить ${salvoRes.ionUnpoweredCount} узл. → ${esc(o.tgt?.name || "отмеченной цели")}</button>` : ""}
+          <div class="roll-damage-label">⚡ Ионный взрыв: обесточено узлов — <b>${ionUnpoweredCount}</b> (0 HI)</div>
+          ${ionUnpoweredCount > 0 ? `<button class="wh-ship-ion-btn" type="button" data-ion-count="${ionUnpoweredCount}"${tgtAttr}>⚡ Обесточить ${ionUnpoweredCount} узл. → ${esc(o.tgt?.name || "отмеченной цели")}</button>` : ""}
         </div>`
-      : `<div class="roll-damage-section">
+      : "";
+    const dmgBlock = ionBlock + (isIonSalvo ? "" : `<div class="roll-damage-section">
           <div class="roll-damage-label">${ICO.dmg} Урон Прочности: <b>${totalHI}</b>${extraCpLoss ? ` · <b>−${extraCpLoss} CP</b>` : ""}</div>
           ${(totalHI > 0 || doCrit || extraCpLoss > 0) ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}"${cpExtraAttr}${tgtAttr}>${ICO.dmg} Применить ${totalHI} HI${extraCpLoss ? ` + −${extraCpLoss} CP` : ""} → ${esc(o.tgt?.name || "отмеченной цели")}</button>` : ""}
-        </div>`;
+        </div>`);
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result">
         <div class="roll-header">${ICO.crit} Залп макробатарей — ${esc(this.actor.name)}${o.tgt ? ` → ${esc(o.tgt.name)}` : ""}</div>
         <div class="roll-threshold">BS ${o.bs}${o.aim ? ` ${o.aim > 0 ? "+" : ""}${o.aim} приц.` : ""}${o.range ? ` ${o.range > 0 ? "+" : ""}${o.range} дальн.` : ""}${o.mod ? ` ${o.mod > 0 ? "+" : ""}${o.mod}` : ""}${penBS ? ` ${penBS > 0 ? "+" : ""}${penBS} штраф` : ""}</div>
         ${lines.join("")}
-        <div class="roll-threshold">Всего попаданий: <b>${hits.length}</b>${shieldsUsed ? ` ${ICO.shield} −щиты ${shieldsUsed}` : ""}${salvoRes.flickerFailed ? ` (мерцание: ${salvoRes.flickerFailed} пробило)` : ""}${salvoRes.volkiteApplied ? ` · Волкитное ×2` : ""} = <b>${passed.length}</b>${isIonSalvo ? " · Ионный взрыв" : (hits.length && allIgnoreArmour ? " · игнор брони" : ` · броня −${o.armour}`)}</div>
+        <div class="roll-threshold">Всего попаданий: <b>${hits.length}</b>${shieldsUsed ? ` ${ICO.shield} −щиты ${shieldsUsed}` : ""}${salvoRes.flickerFailed ? ` (мерцание: ${salvoRes.flickerFailed} пробило)` : ""}${volkiteExtra ? ` · Волкитное +${volkiteExtra}` : ""} = <b>${passed.length}</b>${isIonSalvo ? " · Ионный взрыв" : (hits.length && allIgnoreArmour ? " · игнор брони" : ` · броня −${o.armour}`)}</div>
         ${dmgBlock}
         ${critSection}${vsNote}
       </div>`,

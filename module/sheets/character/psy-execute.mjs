@@ -346,6 +346,7 @@ export async function executePsychotest(sheet, item, opts) {
       const cycleFree = runeFateFree || (cyc > 0 && ePR >= cyc && (minor || freeUsed < freeMax)) || (runeBattleSustainReduce > 0 && effSustainCost === 0);
       await item.update({
         "system.isSustained": true, "system.cycleFree": cycleFree,
+        "flags.warhammer-dbc.sustainDiscount": runeBattleSustainReduce,
         "system.manifestedEPR": ePR, "system.manifestedBPR": basePR, "system.manifestedDoS": deg
       });
       const sustainCostNow = cycleFree ? 0 : effSustainCost;

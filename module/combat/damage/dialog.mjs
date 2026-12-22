@@ -100,7 +100,7 @@ function renderPreviewHtml(token, dmgData) {
     ${extraBits.length ? `<div class="whd-prev-notes">${extraBits.map(b => `<div>${b}</div>`).join("")}</div>` : ""}`;
 }
 
-export async function showApplyDamageDialog(damageData, { targets: storedTargets = [], attackMessageId = "", forceDialog = false } = {}) {
+export async function showApplyDamageDialog(damageData, { targets: storedTargets = [], attackMessageId = "", forceDialog = false, applyHit = applyDamageToToken } = {}) {
   const candidates = damageCandidates(storedTargets);
 
   if (candidates.length === 0) {
@@ -110,7 +110,7 @@ export async function showApplyDamageDialog(damageData, { targets: storedTargets
 
   // Один токен (и без Shift-превью) — применяем в 1 клик без лишнего модального окна
   if (candidates.length === 1 && !forceDialog) {
-    return Boolean(await applyDamageToToken(candidates[0], damageData, { attackMessageId }));
+    return Boolean(await applyHit(candidates[0], damageData, { attackMessageId }));
   }
 
   const baseLoc = String(damageData.hitLocation || "Торс");
@@ -145,7 +145,7 @@ export async function showApplyDamageDialog(damageData, { targets: storedTargets
         const root = dlg?.element || btn?.form;
         const idx = parseInt(root?.querySelector("#dmg-target")?.value, 10) || 0;
         const effData = buildEffectiveData(root);
-        applied = Boolean(await applyDamageToToken(candidates[idx], effData, { attackMessageId }));
+        applied = Boolean(await applyHit(candidates[idx], effData, { attackMessageId }));
       }
     }
   ];
@@ -159,7 +159,7 @@ export async function showApplyDamageDialog(damageData, { targets: storedTargets
         const effData = buildEffectiveData(root);
         let okAny = false;
         for (const token of candidates) {
-          if (await applyDamageToToken(token, effData, { attackMessageId })) okAny = true;
+          if (await applyHit(token, effData, { attackMessageId })) okAny = true;
         }
         applied = okAny;
       }

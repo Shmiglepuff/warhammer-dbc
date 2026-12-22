@@ -82,14 +82,17 @@ export function createCraftProjectTemplate(mode = "craft", { crafterId = "", cre
   };
 }
 
-function _sanitizeSkillChoices(raw) {
+function _sanitizeSkillChoices(raw, actorId) {
   const out = {};
   if (!isPlainObject(raw)) return out;
   let count = 0;
   for (const [k, v] of Object.entries(raw)) {
     if (PROTO_KEYS.has(k) || !/^\d{1,2}$/.test(k)) continue;
     if (typeof v !== "string") continue;
-    out[k] = v.slice(0, 96);
+    const group = /^group:(\w+):(\d+)$/.exec(v);
+    const skill = group && globalThis.game?.actors?.get?.(actorId)?.system?.groupSkills?.[group[1]]?.[Number(group[2])];
+    const spec = skill?.specialty || skill?.name;
+    out[k] = spec ? `group:${group[1]}:spec:${spec}` : v.slice(0, 240);
     if (++count >= 12) break;
   }
   return out;
@@ -98,6 +101,7 @@ function _sanitizeSkillChoices(raw) {
 function _sanitizeShiftLog(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.slice(-30).filter(isPlainObject).map(e => ({
+    ...(e.request ? { request: _safeId(e.request) } : {}),
     n: _clampInt(e.n, 0, 9999, 0),
     rv: _clampInt(e.rv, 0, 100, 0),
     limit: _clampInt(e.limit, -500, 500, 0),
@@ -170,7 +174,7 @@ export function sanitizeCraftProject(raw, { existing = null, fallbackOwnerId = "
     bioHaem: "bioHaem" in raw ? Boolean(raw.bioHaem) : Boolean(tpl.bioHaem),
     bioCycle: "bioCycle" in raw ? _clampInt(raw.bioCycle, 0, 99, 0) : _clampInt(tpl.bioCycle, 0, 99, 0),
     bioLog: "bioLog" in raw ? _sanitizeBioLog(raw.bioLog) : _sanitizeBioLog(tpl.bioLog),
-    skillChoices: "skillChoices" in raw ? _sanitizeSkillChoices(raw.skillChoices) : _sanitizeSkillChoices(tpl.skillChoices),
+    skillChoices: "skillChoices" in raw ? _sanitizeSkillChoices(raw.skillChoices, raw.crafterId ?? tpl.crafterId) : _sanitizeSkillChoices(tpl.skillChoices, tpl.crafterId),
     project: "project" in raw ? _sanitizeProgress(raw.project, tpl.project) : _sanitizeProgress(tpl.project)
   };
 }
@@ -280,7 +284,9 @@ export function loadCraftProjects() {
 
 function _isBlankPlaceholder(p) {
   if (!p) return true;
-  return !p.title
+  const blank = createCraftProjectTemplate();
+  if (Object.keys(blank).some(key => !["id", "createdBy", "collapsed", "project", "bioLog", "skillChoices"].includes(key) && p[key] !== blank[key])) return false;
+  return !p.title && !Object.keys(p.skillChoices || {}).length && !p.project?.fatigue
     && (Number(p.project?.accumulated) || 0) === 0
     && (Number(p.project?.shifts) || 0) === 0
     && !(p.project?.log?.length)
@@ -359,6 +365,33 @@ export async function applyCraftOpAsGM(req, requester) {
   return enqueueCraftWrite(async () => {
     const list = loadCraftProjects();
 
+    if (op === "shift") {
+      const index = list.findIndex(p => p.id === req.projectId);
+      const project = list[index];
+      const actor = g.actors?.get(project?.crafterId);
+      if (!project || !actor || !canControlCraftActor(actor, requester) || project.crafterId !== req.crafterId) return false;
+      const previous = project.project;
+      if (previous.shifts !== req.expected || !isPlainObject(req.entry)) return false;
+      const [entry] = _sanitizeShiftLog([{ ...req.entry, n: previous.shifts + 1 }]);
+      const next = {
+        accumulated: previous.accumulated + entry.gain,
+        shifts: previous.shifts + 1,
+        fatigue: previous.fatigue + 1,
+        log: [...previous.log, entry].slice(-30)
+      };
+      list[index] = applyCraftPatch(project, { project: next });
+      const fatigue = actor.system.fatigue?.value ?? 0;
+      if (!await actor.update({ "system.fatigue.value": fatigue + 1 })) return false;
+      try {
+        await g.settings.set(NS, CRAFT_SETTING, list);
+      } catch (error) {
+        await actor.update({ "system.fatigue.value": fatigue });
+        throw error;
+      }
+      notifyCraftRefresh();
+      return true;
+    }
+
     if (op === "upsert") {
       if (!isPlainObject(req.project)) return false;
       const reqId = _safeId(req.project.id);
@@ -427,6 +460,24 @@ export async function upsertCraftProject(project) {
   const clean = sanitizeCraftProject(project, { fallbackOwnerId: globalThis.game?.user?.id || "" });
   if (!clean) return false;
   return _dispatchCraftOp({ op: "upsert", project: clean });
+}
+
+/** Смена подтверждается записью с тем же идентификатором в журнале проекта. */
+export async function commitCraftShift(proj, entry) {
+  const request = _genId();
+  const expected = proj.project.shifts;
+  const sent = await _dispatchCraftOp({
+    op: "shift", projectId: proj.id, crafterId: proj.crafterId, expected, entry: { ...entry, request }
+  });
+  if (!sent) return null;
+  const until = Date.now() + 8000;
+  do {
+    const current = loadCraftProjects().find(p => p.id === proj.id)?.project;
+    if (current?.log?.some(e => e.request === request)) return current;
+    if (current && current.shifts !== expected) return null;
+    await new Promise(resolve => setTimeout(resolve, 80));
+  } while (Date.now() < until);
+  return null;
 }
 
 export async function patchCraftProject(projectId, patch) {

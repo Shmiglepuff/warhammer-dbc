@@ -1,6 +1,7 @@
 // module/apps/protectorate/dialogs.mjs
 // Все диалоги Протектората и общие диалоги систем (нативный DOM, без jQuery h[0]).
 
+import { worldKey, worldMeta } from "./state.mjs";
 import {
   RESOURCE_TYPES, RESOURCE_ICONS, TITHE_GRADES, TITHE_RATES, WORLD_CLASSES,
   IMP_CATEGORIES, improvementPool, makeImprovement, improvementOutput, improvementFlow, improvementEffects
@@ -207,8 +208,9 @@ export function openBuildImprovementDialog(sysActor, bodyItem, onDone) {
 export function openWorldMetaDialog(bodyItem, onDone) {
   const st = getProtectorateState();
   const snap = getLiveProtectorate();
-  const bodyView = snap.systems.flatMap(s => s.bodies).find(b => b.id === bodyItem.id);
-  const meta = st.worlds[bodyItem.id] || {};
+  const sysId = bodyItem.parent?.id;
+  const bodyView = snap.systems.find(s => s.id === sysId)?.bodies.find(b => b.id === bodyItem.id);
+  const meta = worldMeta(st, sysId, bodyItem.id);
   const s = bodyItem.system || {};
   const hasPop = !!(s.population?.size || (Number(s.resources?.manpower) || 0) > 0);
   const inferredTier = defaultTierForBody({ bodyType: s.bodyType, worldClass: s.worldClass, hasPop }, false);
@@ -239,8 +241,8 @@ export function openWorldMetaDialog(bodyItem, onDone) {
           const dlgRoot = root?.querySelector?.(".sx-dlg") || root;
           const q = (n) => dlgRoot?.querySelector?.(`[name="${n}"]`);
           const cur = getProtectorateState();
-          cur.worlds[bodyItem.id] = {
-            ...(cur.worlds[bodyItem.id] || {}),
+          cur.worlds[worldKey(sysId, bodyItem.id)] = {
+            ...worldMeta(cur, sysId, bodyItem.id),
             governor: (q("governor")?.value || "").trim(),
             order: Math.max(0, Math.min(100, Math.round(Number(q("order")?.value) || 0))),
             garrison: Math.max(0, Math.min(20, Math.round(Number(q("garrison")?.value) || 0))),

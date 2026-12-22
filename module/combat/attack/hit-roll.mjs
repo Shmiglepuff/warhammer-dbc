@@ -25,7 +25,7 @@ export function calcStormMultiplier(wp, sys, rofMode) {
  * Выполняет бросок попадания, обрабатывает клин/перегрев, вычисляет локацию,
  * число попаданий и списывает боеприпасы из магазина.
  */
-export async function resolveAttackHit(actor, item, profile, { charKey, threshold, rofMode, aimTarget, opts = {} }) {
+export async function resolveAttackHit(actor, item, profile, { charKey, threshold, rofMode, aimTarget, opts = {}, attackTargets = null }) {
   const {
     sys, chars, isThrown, isMelee, tfx, wProps, wp,
     effMagMax, effRofSemi, effRofFull, hasMag, pointBlank, maximalOn
@@ -101,7 +101,7 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     const jamText = overheat
       ? `Перегрев! Вместо Клина оружие бьёт по стрелку — попадание собственным профилем в руку, что его держит (случайную, если держал двумя).`
       : `Оружие заклинило! Нужен Расклин (полное действие, Tech-Use+0 или Trade(Weaponsmith)+0).`;
-    const targetDocs = [...(game.user?.targets ?? [])].map(t => t.document).filter(Boolean);
+    const targetDocs = (attackTargets ?? [...(game.user?.targets ?? [])]).map(t => t.document).filter(Boolean);
     const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
     const { forcedRoll, ...storedOpts } = opts;
     const jamData = applyChatMode({
@@ -166,7 +166,7 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
 
   // Цель — техника: место попадания по таблице машины (реверс броска),
   // либо по указанной части при Избирательной атаке (aimTarget.vehiclePart).
-  const targetIsVehicle = [...(game.user?.targets ?? [])]
+  const targetIsVehicle = (attackTargets ?? [...(game.user?.targets ?? [])])
     .some(t => (t.actor ?? t.document?.actor)?.type === "vehicle");
   let vehPart = null;
   if (targetIsVehicle) {

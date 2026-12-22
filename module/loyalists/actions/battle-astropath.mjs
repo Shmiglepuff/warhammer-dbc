@@ -1,5 +1,6 @@
 // module/loyalists/actions/battle-astropath.mjs
 // Автоматизация кнопок элитного архетипа «Боевой Астропат».
+import { inOwnerTurn } from "../../helpers/document-turn.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
@@ -68,6 +69,10 @@ export async function actBattleVoxNet(actor, engine, spend, opts = {}) {
 }
 
 export async function actBattleTacticalSync(actor, engine, spend, opts = {}) {
+  if (!actor.getFlag?.(SYS, "voxNetActive")) {
+    ui.notifications?.warn("Сначала разверните Психический Вокс-Контур.");
+    return { applied: false, reason: "inactive" };
+  }
   const hasLattice = hasTalent(actor, /Mind-Shield\s+Lattice|Оплетение\s+Щитом/i);
   const mentalBonus = hasLattice ? 20 : 15;
   const tgt = opts.targetActor ? { actor: opts.targetActor } : firstTargetActor();
@@ -93,13 +98,29 @@ export async function actBattleTacticalSync(actor, engine, spend, opts = {}) {
     if (!res || res === "cancel") return { cancelled: true };
     mode = res;
   }
+  if (!["fire", "mental"].includes(mode)) return { cancelled: true };
+  return inOwnerTurn(actor, "voxSync", async () => {
+    if (!actor.getFlag?.(SYS, "voxNetActive")) return { applied: false, reason: "inactive" };
+    const combat = globalThis.game?.combat;
+    const round = combat?.started ? `${combat.id}:${combat.round}` : null;
+    if (round && actor.getFlag(SYS, "voxSyncRound") === round) {
+      ui.notifications?.warn("Тактическая Синхронизация уже применена в этом раунде.");
+      return { applied: false, reason: "round-limit" };
+    }
+    const result = await grantSync(actor, engine, recipient, canEditRecipient, mode, mentalBonus, hasLattice);
+    if (round) await actor.setFlag(SYS, "voxSyncRound", round);
+    return result;
+  });
+}
+
+async function grantSync(actor, engine, recipient, canEditRecipient, mode, mentalBonus, hasLattice) {
   if (!canEditRecipient) {
     globalThis.ui?.notifications?.warn?.(`Нет прав на запись заряда на лист «${recipient.name}» — примените бонус вручную (или через ГМа).`);
   }
   const manualSuffix = canEditRecipient ? "" : " <i>(нет прав редактирования цели — учтите вручную)</i>";
   if (mode === "fire") {
     if (canEditRecipient) {
-      await setChargeSlot(recipient, "atk", { atkHit: 10 }, "Наведение Огня (+10 BS)", engine.id);
+      await setChargeSlot(recipient, "atk", { atkHit: 10, atkChar: "bs" }, "Наведение Огня (+10 BS)", engine.id);
     }
     await postEngineCard(actor, engine, "Тактическая Синхронизация — Наведение Огня", [
       `Боец <b>${esc(recipient.name)}</b> получает заряд на следующую стрельбу: <b>+10 BS</b> и <b>−10</b> штрафа за укрытие/дым.${manualSuffix}`

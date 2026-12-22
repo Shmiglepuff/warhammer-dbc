@@ -392,6 +392,16 @@ export async function pruneDeletedMinionLinks(deletedDoc) {
   return pruned;
 }
 
+// За время ожидания очереди сам владелец мог исчезнуть из мира.
+function removedOwner(owner) {
+  if (owner.isToken) {
+    const token = owner.token;
+    return !!token?.parent?.tokens?.has && !token.parent.tokens.has(token.id);
+  }
+  const actors = globalThis.game?.actors;
+  return !!actors?.has && !actors.has(owner.id);
+}
+
 let _pendingDeletes = [];
 let _deleteFlushTimer = 0;
 
@@ -408,11 +418,18 @@ async function flushPendingMinionPrunes() {
     const quickLinks = getLinkedMinions(owner);
     if (!quickLinks.length) continue;
     pruned += await enqueueOwnerPrune(owner, async () => {
+      if (removedOwner(owner)) return 0;
       const links = getLinkedMinions(owner);
       if (!links.length) return 0;
       const kept = links.filter(m => !docs.some(d => linkMatchesDeletedDoc(d, m.uuid)));
       if (kept.length === links.length) return 0;
-      await setFlag(owner, MODULE_ID, "minions", kept);
+      try {
+        await setFlag(owner, MODULE_ID, "minions", kept);
+      } catch (error) {
+        // Удаление могло завершиться между чтением и ответом сервера.
+        if (!removedOwner(owner)) console.error("DBC | Не удалось обновить список миньонов", owner.uuid, error);
+        return 0;
+      }
       return links.length - kept.length;
     });
   }

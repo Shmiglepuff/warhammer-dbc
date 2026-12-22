@@ -241,7 +241,7 @@ export function buildProjectVM(app, proj, qualityShort) {
     choices.push({ id: crafter.id, name: crafter.name });
   }
   const canEdit = canEditCraftProject(proj);
-  const canRoll = Boolean(crafter && canControlCraftActor(crafter));
+  const canRoll = Boolean(crafter && canControlCraftActor(crafter) && (proj.mode === "bio" || !R.notCraftable));
   const machineMult = R.machineNote ? Math.max(1, R.machineSize + 1) : 1;
   return {
     modeKey: proj.mode,

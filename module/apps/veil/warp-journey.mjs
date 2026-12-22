@@ -134,7 +134,7 @@ export async function rollNavigation(app) {
   const actor = resolveNavigator(app);
   if (!actor) { ui.notifications?.warn("Навигация: выберите навигатора."); return; }
   const base = journeySkillTotal(actor, app.journey.navSkill) ?? -20;
-  const total = veilTotal(readVeil(currentScene()));
+  const total = veilTotal(readVeil(currentScene(), app._uiState?.scope));
   const mod = veilNavMod(total);
   const { active: activeRift } = resolveJourneyRiftHazard(app.journey);
   const riftPen = activeRift.navPenalty || 0;
@@ -223,7 +223,7 @@ export const journeyActions = {
     const { active: activeRift } = resolveJourneyRiftHazard(app.journey);
     const riftHtml = buildRiftBreakdownHtml(activeRift, { showVeil: true, showEnc: true, showNav: loc.key !== "mandeville", gellar: app.journey.gellar });
     if (activeRift.hasHazard && activeRift.veilBonus > 0 && game.user?.isGM) {
-      await veilShift(activeRift.veilBonus, `Вход в варп через разлом/шторм (+${activeRift.veilBonus})`);
+      await veilShift(currentScene(), activeRift.veilBonus, `Вход в варп через разлом/шторм (+${activeRift.veilBonus})`, app._uiState?.scope);
     }
     if (loc.key === "mandeville") {
       await postJourneyCard(`${veilIcon("spiral")} Вход в варп — ${esc(loc.label)}`, activeRift.hasHazard ? "thin" : "stable",
@@ -269,7 +269,7 @@ export const journeyActions = {
     const a = resolveNavigator(app);
     if (!a) { ui.notifications?.warn("Навигация: нет Проводника."); return; }
     const base = journeySkillTotal(a, app.journey.navSkill) ?? -20;
-    const vMod = veilNavMod(veilTotal(readVeil(currentScene())));
+    const vMod = veilNavMod(veilTotal(readVeil(currentScene(), app._uiState?.scope)));
     const { active: activeRift } = resolveJourneyRiftHazard(app.journey);
     const mod = occNavMod(app.journey, activeRift) + vMod;
     const res = await rollNavTest(base + mod);
@@ -290,7 +290,7 @@ export const journeyActions = {
     const row = lookupTable(WARP_ENCOUNTERS, total);
     const tier = total <= 20 ? "stable" : (total >= 71 ? "torn" : "thin");
     if (activeRift.hasHazard && activeRift.veilBonus > 0 && game.user?.isGM) {
-      await veilShift(activeRift.veilBonus, `Варп-столкновение в зоне разлома/шторма (+${activeRift.veilBonus})`);
+      await veilShift(currentScene(), activeRift.veilBonus, `Варп-столкновение в зоне разлома/шторма (+${activeRift.veilBonus})`, app._uiState?.scope);
     }
     const riftHtml = buildRiftBreakdownHtml(activeRift, { showEnc: true, showVeil: true, gellar: app?.journey?.gellar });
     await postJourneyCard(`${veilIcon("warning")} Варп-столкновение — ${esc(row.name)}`, tier,
@@ -311,7 +311,7 @@ export const journeyActions = {
     const a = resolveNavigator(app);
     if (!a) { ui.notifications?.warn("Навигация: нет Проводника."); return; }
     const base = journeySkillTotal(a, app.journey.navSkill) ?? -20;
-    const vMod = veilNavMod(veilTotal(readVeil(currentScene())));
+    const vMod = veilNavMod(veilTotal(readVeil(currentScene(), app._uiState?.scope)));
     const { active: activeRift } = resolveJourneyRiftHazard(app.journey);
     const mod = occNavMod(app.journey, activeRift) + vMod - 20;
     const res = await rollNavTest(base + mod);
@@ -336,7 +336,7 @@ export const journeyActions = {
     const row = WARP_STORMS[r.total - 1] || WARP_STORMS[0];
     const { active: activeRift } = resolveJourneyRiftHazard(app?.journey);
     const veilDelta = row.veil + (activeRift.veilBonus || 0);
-    if (game.user.isGM) await veilShift(veilDelta, `Варп-шторм (сила ${row.s})${activeRift.veilBonus ? ` + разлом (+${activeRift.veilBonus})` : ""}`);
+    if (game.user.isGM) await veilShift(currentScene(), veilDelta, `Варп-шторм (сила ${row.s})${activeRift.veilBonus ? ` + разлом (+${activeRift.veilBonus})` : ""}`, app._uiState?.scope);
     const riftHtml = buildRiftBreakdownHtml(activeRift, { showVeil: true, showEnc: true, gellar: app?.journey?.gellar });
     await postJourneyCard(`${veilIcon("storm")} Варп-шторм — сила ${row.s}`, "infernal",
       `<div class="roll-dice">1d5: <b>${r.total}</b></div><div class="roll-threshold"><b>Астропатия:</b> ${esc(row.astro)}</div><div class="roll-threshold"><b>Путешествия:</b> ${esc(row.travel)}</div><div class="rf-veil">Завеса истончается на +${veilDelta}${activeRift.veilBonus ? ` (шторм +${row.veil}, разлом +${activeRift.veilBonus})` : ""}.</div>${riftHtml}`, [r]);

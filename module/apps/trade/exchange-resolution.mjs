@@ -100,6 +100,8 @@ export async function commitDeal(app) {
   app._busyCommit = true;
   try {
     const d = app._activeDeal();
+    const revision = value => JSON.stringify(value, (key, v) => key === "updatedAt" ? undefined : v);
+    const snapshot = revision(d);
     const ship = app._shipActor(d);
     const pc = app._negotiatorActor(d);
     const recip = app._recipientActor(d);
@@ -162,7 +164,12 @@ export async function commitDeal(app) {
 
     if (!d._draft) {
       const freshDeal = loadTradeDeals({ includeHidden: true }).find(x => x.id === d.id);
-      if (freshDeal && !(freshDeal.offerLots?.length) && !(freshDeal.wantLots?.length) && !freshDeal.offerBonusOc && !freshDeal.wantBonusOc) {
+      if (!freshDeal || revision(freshDeal) !== snapshot || revision(d) !== snapshot) {
+        app._loadFromWorld();
+        app.render();
+        return globalThis.ui?.notifications?.warn?.("Сделка изменилась или удалена. Проверьте условия.");
+      }
+      if (!(freshDeal.offerLots?.length) && !(freshDeal.wantLots?.length) && !freshDeal.offerBonusOc && !freshDeal.wantBonusOc) {
         app._loadFromWorld();
         app.render();
         return;

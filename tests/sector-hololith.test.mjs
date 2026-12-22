@@ -1,4 +1,5 @@
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -54,7 +55,7 @@ import { hitTestOverlay } from "../module/apps/sector/overlay2d/hit-test.mjs";
 import { resolveStableSystemSlot, resolveStableAreaOffset } from "../module/apps/sector/overlay2d/layers-entities.mjs";
 import { adaptiveGridStep, astrolabeSvg } from "../module/apps/sector/map-backdrop.mjs";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("Hololith visual presets & atlas.visual persistence normalize safely", () => {
   const b = blankAtlas();

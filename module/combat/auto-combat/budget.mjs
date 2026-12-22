@@ -60,7 +60,7 @@ export function actionCostForRof(rofMode, { isSwift = false, isLightning = false
 }
 
 export function getCombatantForActor(actor) {
-  const combat = game.combat;
+  const combat = globalThis.game?.combat;
   if (!combat?.started || !actor) return null;
   const isSynthetic = Boolean(actor.isToken || actor.token?.id || String(actor.uuid || "").includes(".Token."));
   const tokUuid = actor.token?.uuid || "";

@@ -9,6 +9,26 @@ import { fateTerm, _degWord, chatMode, applyChatMode } from "../helpers/utils.mj
 
 // Единый обработчик закрытия активного меню: предотвращает утечки слушателей и гонку setTimeout.
 let activeCloseMenu = null;
+const pendingRerolls = new Set();
+
+function fateRestriction(actor, message, action) {
+  if (!actor) return "";
+  const s = actor.system;
+  if (s.race === "drukhari" && action === "bonus") return "Очки Боли нельзя тратить на Усиление.";
+  if (s.conditions?.nullField && fateTerm(s).word === "Судьба") return "В нуль-поле нельзя тратить Очки Судьбы.";
+  if (action !== "reroll") return "";
+  const flags = message.flags?.["warhammer-dbc"];
+  if (pendingRerolls.has(message.id) || flags?.fateRerolled || flags?.attack?.opts?.fateRerolled) {
+    return "На этот тест переброс уже потрачен.";
+  }
+  const meta = extractCardTestMeta(message);
+  const threshold = flags?.attack?.threshold ?? meta.threshold;
+  if (_isD100Roll(message.rolls[0]) && Number.isFinite(threshold)
+    && evaluateFateTest(actor, meta, message.rolls[0].total, threshold).success) {
+    return "Переброс доступен только для проваленного теста.";
+  }
+  return "";
+}
 
 function _resolveAttackActor(atk, fallbackActor) {
   if (atk?.tokenUuid) {
@@ -204,25 +224,27 @@ export function attachFateContextMenu(message, html) {
 
     const isAttackCard = Boolean(message.flags?.["warhammer-dbc"]?.attack);
     const hasDiceRoll  = Boolean(rolls[0]?.dice?.length || (rolls[0]?.formula && /\d*d\d+/i.test(String(rolls[0].formula))));
-    const canReroll    = canSpend && (isAttackCard || hasDiceRoll);
+    const rerollBlock = fateRestriction(actor, message, "reroll");
+    const bonusBlock = fateRestriction(actor, message, "bonus");
+    const canReroll    = canSpend && !rerollBlock && (isAttackCard || hasDiceRoll);
     const rerollTip    = !canSpend ? disabledTip : (!canReroll ? "В карточке нет броска кубиков для переброса" : "");
 
     // Кнопка: Потратить судьбу — переброс
     const btnReroll = _makeFateMenuItem(
       `Переброс (${ft.word}: ${fateVal})`,
       canReroll,
-      rerollTip
+      rerollBlock || rerollTip
     );
     menu.appendChild(btnReroll);
 
-    const canAddBonus  = canSpend && (isAttackCard || _isD100Roll(rolls[0]));
+    const canAddBonus  = canSpend && !bonusBlock && (isAttackCard || _isD100Roll(rolls[0]));
     const bonusTip     = !canSpend ? disabledTip : (!canAddBonus ? "Доступно только для бросков d100" : "");
 
     // Кнопка: Потратить судьбу — +10
     const btnBonus = _makeFateMenuItem(
       `Добавить +10 (${ft.word}: ${fateVal})`,
       canAddBonus,
-      bonusTip
+      bonusBlock || bonusTip
     );
     menu.appendChild(btnBonus);
 
@@ -258,7 +280,7 @@ export function attachFateContextMenu(message, html) {
       ev2.stopPropagation();
       closeMenu();
 
-      if (!canReroll) return;
+      if (!canReroll || fateRestriction(actor, message, "reroll")) return;
       if (!actor?.isOwner) {
         return ui.notifications.warn("⚠️ Нет прав на трату Очков Судьбы этого персонажа.");
       }
@@ -276,14 +298,25 @@ export function attachFateContextMenu(message, html) {
       const curFate = Number(actor.system?.fate?.value ?? fateVal);
       if (curFate <= 0) return;
       const nextFate = curFate - 1;
-      await actor.update({ "system.fate.value": nextFate });
+      pendingRerolls.add(message.id);
+      try {
+        await message.setFlag("warhammer-dbc", "fateRerolled", true);
+        try {
+          await actor.update({ "system.fate.value": nextFate });
+        } catch (e) {
+          await message.unsetFlag("warhammer-dbc", "fateRerolled");
+          throw e;
+        }
+      } finally {
+        pendingRerolls.delete(message.id);
+      }
 
       // Если это была атака — повторяем атаку целиком (новый бросок d100,
       // место попадания, урон, кнопки защиты), не списывая повторно ОД и патроны.
       if (atk && atkItem) {
         await runWithoutAPSpend(atkActor, () =>
           _executeAttackRoll(atkActor, atkItem, atk.charKey, atk.threshold,
-            atk.rofMode, atk.aimTarget, { ...(atk.opts || {}), skipAmmo: true, skipAP: true })
+            atk.rofMode, atk.aimTarget, { ...(atk.opts || {}), fateRerolled: true, skipAmmo: true, skipAP: true })
         );
         ui.notifications.info(
           `✨ ${actor.name} тратит ${ft.one} на переброс атаки! Осталось: ${nextFate}`);
@@ -332,6 +365,7 @@ export function attachFateContextMenu(message, html) {
         sound: CONFIG.sounds.dice,
         flags: {
           "warhammer-dbc": {
+            fateRerolled: true,
             charKey: meta.charKey,
             testMeta: { ...meta }
           }
@@ -350,7 +384,7 @@ export function attachFateContextMenu(message, html) {
       ev2.stopPropagation();
       closeMenu();
 
-      if (!canAddBonus) return;
+      if (!canAddBonus || fateRestriction(actor, message, "bonus")) return;
       if (!actor?.isOwner) {
         return ui.notifications.warn("⚠️ Нет прав на трату Очков Судьбы этого персонажа.");
       }

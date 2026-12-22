@@ -130,15 +130,23 @@ const OP_HANDLERS = {
     }
 
     if (idx >= 0) {
+      const conflict = reg.links.some((l, i) => i !== idx && l.bondScope === clean.bondScope && (
+        (l.fromId === clean.fromId && l.toId === clean.toId)
+        || (clean.mutual && l.mutual && l.fromId === clean.toId && l.toId === clean.fromId)
+      ));
+      const convertingScope = existing.bondScope !== clean.bondScope
+        && existing.fromId === clean.fromId && existing.toId === clean.toId;
+      if (conflict && !convertingScope) {
+        globalThis.ui?.notifications?.warn?.("В этом направлении уже есть связь. Обе записи оставлены без изменений.");
+        return false;
+      }
       reg.links[idx] = clean;
-      reg.links = reg.links.filter((l, i) => {
-        if (i === idx) return true;
-        if (l.bondScope !== clean.bondScope) return true;
-        if (!requester.isGM && !canUserSeeLink(l, reg, requester)) return true;
-        const sameDir = l.fromId === clean.fromId && l.toId === clean.toId;
-        const revDir = clean.mutual && l.mutual && l.fromId === clean.toId && l.toId === clean.fromId;
-        return !(sameDir || revDir);
-      });
+      // Preserve the established scope-conversion rule for the same directed pair.
+      if (convertingScope) {
+        reg.links = reg.links.filter((link, i) => i === idx || link.bondScope !== clean.bondScope
+          || link.fromId !== clean.fromId || link.toId !== clean.toId
+          || (!requester.isGM && !canUserSeeLink(link, reg, requester)));
+      }
     } else {
       const dupIdx = reg.links.findIndex(l =>
         (requester.isGM || canUserSeeLink(l, reg, requester))
@@ -177,6 +185,7 @@ const OP_HANDLERS = {
     const fid = _safeId(req.factionId);
     if (!fid || !reg.factions[fid]) return false;
     delete reg.factions[fid];
+    reg.removedNodes = reg.removedNodes.filter(id => id !== fid);
     reg.links = reg.links.filter(l => l.fromId !== fid && l.toId !== fid);
     delete reg.layout[fid];
     return true;
@@ -248,7 +257,7 @@ const OP_HANDLERS = {
   saveLayout(reg, req, requester) {
     if (!requester.isGM) return false;
     if (req.reset) {
-      reg.layout = {};
+      for (const point of Object.values(reg.layout)) point.pinned = false;
       return true;
     }
     if (Array.isArray(req.removeNodeIds) && req.removeNodeIds.length) {
@@ -287,7 +296,11 @@ const OP_HANDLERS = {
     if (!requester.isGM || !Array.isArray(req.items) || !req.items.length) return false;
     const existingCount = Object.keys(reg.aliases).length;
     let created = 0;
-    for (const rawItem of req.items.slice(0, 60)) {
+    if (existingCount + req.items.length > MAX_ALIASES) {
+      globalThis.ui?.notifications?.warn?.("Недостаточно мест для всех копий. Свободно: " + (MAX_ALIASES - existingCount));
+      return false;
+    }
+    for (const rawItem of req.items) {
       if (!isPlainObject(rawItem)) continue;
       if (existingCount + created >= MAX_ALIASES) break;
       const srcId = _safeId(rawItem.actorId);
@@ -306,7 +319,7 @@ const OP_HANDLERS = {
       }
       created++;
     }
-    return created > 0;
+    return created === req.items.length;
   },
 
   updateAlias(reg, req, requester) {
@@ -334,9 +347,6 @@ const OP_HANDLERS = {
     for (const nid of ids) {
       if (isAliasNodeId(nid)) {
         if (reg.aliases[nid]) { delete reg.aliases[nid]; changed = true; }
-        if (reg.layout[nid]) { delete reg.layout[nid]; changed = true; }
-      } else if (isFactionNodeId(nid)) {
-        if (reg.factions[nid]) { delete reg.factions[nid]; changed = true; }
         if (reg.layout[nid]) { delete reg.layout[nid]; changed = true; }
       } else {
         if (reg.layout[nid]) { delete reg.layout[nid]; changed = true; }

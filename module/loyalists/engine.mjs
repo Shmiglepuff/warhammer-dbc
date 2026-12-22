@@ -544,7 +544,7 @@ export async function takeLoyalEngineCharge(actor, kind = "psy") {
     delete rest.psyName; delete rest.psyEngineId;
   } else if (kind === "atk" && _hasAtkFx(ch)) {
     matched = true;
-    delete rest.atkDice; delete rest.atkDmg; delete rest.atkPen; delete rest.atkHit;
+    delete rest.atkDice; delete rest.atkDmg; delete rest.atkPen; delete rest.atkChar; delete rest.atkHit;
     delete rest.atkName; delete rest.atkEngineId;
   } else if (kind === "def" && _hasDefFx(ch)) {
     matched = true;
@@ -728,7 +728,7 @@ export async function spendEngine(actor, i, engineOrId = null, actionOpts = {}) 
         }
         if (newAtk) {
           if (_hasAtkFx(prevCharge)) replaced.push(prevCharge.atkName || prevCharge.name);
-          delete merged.atkHit; delete merged.atkDmg; delete merged.atkPen; delete merged.atkDice;
+          delete merged.atkChar; delete merged.atkHit; delete merged.atkDmg; delete merged.atkPen; delete merged.atkDice;
           if (fx.atkHit) merged.atkHit = fx.atkHit;
           if (fx.atkDmg) merged.atkDmg = fx.atkDmg;
           if (fx.atkPen) merged.atkPen = fx.atkPen;

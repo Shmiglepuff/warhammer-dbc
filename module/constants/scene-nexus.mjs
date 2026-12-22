@@ -198,6 +198,18 @@ export async function clearSubgroupVeil(groupId, subId) {
 }
 
 // Контейнер Завесы для сцены или явно указанной группы/подгруппы: { kind, id, groupId?, subId?, label, hasOverride?, read(), write(veil), clear?() }.
+function missingVeilScope(opts) {
+  return {
+    kind: "missing", id: null, groupId: opts.groupId, subId: opts.subId,
+    label: "Группа или подгруппа удалена",
+    read: () => defaultVeil(),
+    write: () => {
+      globalThis.ui?.notifications?.warn?.("Завеса не изменена. Выберите существующую группу или подгруппу.");
+      return false;
+    }
+  };
+}
+
 export function resolveVeilContainer(scene, opts = null) {
   if (opts?.groupId && opts?.subId) {
     const found = getSubgroup(opts.groupId, opts.subId);
@@ -215,6 +227,7 @@ export function resolveVeilContainer(scene, opts = null) {
         clear: () => clearSubgroupVeil(group.id, subgroup.id)
       };
     }
+    return missingVeilScope(opts);
   }
   if (opts?.groupId) {
     const g = getGroup(opts.groupId);
@@ -223,6 +236,7 @@ export function resolveVeilContainer(scene, opts = null) {
       read:  () => normalizeVeil(g.veil),
       write: (v) => writeGroupVeil(g.id, v)
     };
+    return missingVeilScope(opts);
   }
   if (scene && isNexusSubgroupControlsOn()) {
     const found = primarySubgroupForScene(scene.id);

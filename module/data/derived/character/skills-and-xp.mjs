@@ -1,3 +1,4 @@
+import { xpCost } from "../../../helpers/xp-cost.mjs";
 // module/data/derived/character/skills-and-xp.mjs
 // Stage 8: навыки (с обязательным сбросом sk.miscBonus = 0 перед Ооазепоксом),
 // групповые навыки, подсчёт опыта и производный ключ/имя родного мира
@@ -50,32 +51,32 @@ export function prepareSkillsAndXp(ctx) {
   // ── Опыт ──────────────────────────────────────────────────────────────
   let autoCharCost = 0;
   for (const char of Object.values(chars)) {
-    autoCharCost += (char.cost || 0);
+    autoCharCost += xpCost(char.cost);
   }
   system.experience.spentChar = autoCharCost;
 
   let autoSkillCost = 0;
-  for (const sk of Object.values(skills)) autoSkillCost += (sk.cost || 0);
+  for (const sk of Object.values(skills)) autoSkillCost += xpCost(sk.cost);
   for (const group of Object.values(groupSkills)) {
     if (Array.isArray(group)) {
-      for (const entry of group) autoSkillCost += (entry.cost || 0);
+      for (const entry of group) autoSkillCost += xpCost(entry.cost);
     }
   }
   system.experience.spentSkills = autoSkillCost;
 
   let autoTalentCost = 0;
   if (Array.isArray(system.advanceTalents)) {
-    for (const t of system.advanceTalents) autoTalentCost += (parseInt(t?.cost) || 0);
+    for (const t of system.advanceTalents) autoTalentCost += xpCost(t?.cost);
   }
   for (const it of buckets.talent) {
-    autoTalentCost += (parseInt(it.system?.cost) || 0);
+    autoTalentCost += xpCost(it.system?.cost);
   }
   system.experience.spentTalents = autoTalentCost;
 
   let autoPsyCost = 0;
-  for (const it of buckets.psychicPower)   autoPsyCost += (parseInt(it.system?.cost) || 0);
-  for (const it of buckets.techPower)      autoPsyCost += (parseInt(it.system?.cost) || 0);
-  for (const it of (buckets.navigatorPower || [])) autoPsyCost += (parseInt(it.system?.xpCost ?? it.system?.cost) || 0);
+  for (const it of buckets.psychicPower)   autoPsyCost += xpCost(it.system?.cost);
+  for (const it of buckets.techPower)      autoPsyCost += xpCost(it.system?.cost);
+  for (const it of (buckets.navigatorPower || [])) autoPsyCost += xpCost(it.system?.xpCost ?? it.system?.cost);
   system.experience.spentPsy = autoPsyCost;
 
   const spentTotal =

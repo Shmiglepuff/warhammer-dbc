@@ -1,6 +1,7 @@
 // module/apps/chargen/commit.mjs
 // Финализация мастера создания персонажа: сбор итогового payload и запись в реестр через sheet._applyCreation().
 
+import { watchRegistration } from "./rollback.mjs";
 import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
 import { walksPaths } from "./constants.mjs";
@@ -12,6 +13,7 @@ export class CharGenCommitMixin {
     const S = this.S;
     const file = this.element?.querySelector(".cg-file");
     file?.classList.add("stamping");
+    let journal;
     try {
       await this._prepareTraining();
       await this._preparePsyPowers();
@@ -23,6 +25,7 @@ export class CharGenCommitMixin {
       if (S.img && S.img !== this.actor.img) upd.img = S.img;
       const nextVirtue = this._needsVirtue() ? (S.virtue || "") : "";
       if (nextVirtue !== (this.actor.system.virtue || "")) upd["system.virtue"] = nextVirtue;
+      journal = watchRegistration(this.actor);
       if (Object.keys(upd).length) await this.actor.update(upd);
       const gearLibraryPicks = new Map((this._gearPlan?.requests || [])
         .map(req => {
@@ -158,6 +161,8 @@ export class CharGenCommitMixin {
           };
         })() : null
       });
+      journal.stop();
+      journal = null;
       this._committing = true;
       clearTimeout(this._draftTimer);
       this._draftTimer = null;
@@ -166,6 +171,13 @@ export class CharGenCommitMixin {
       this.close();
     } catch (e) {
       this._committing = false;
+      if (journal) {
+        try { await journal.undo(); }
+        catch (failure) {
+          console.error("warhammer-dbc | chargen rollback", failure);
+          ui.notifications.error("Откат регистрации выполнен не полностью. Проверьте лист перед повторным сохранением.");
+        } finally { journal.stop(); }
+      }
       console.error("warhammer-dbc | chargen", e);
       ui.notifications.error("Не удалось внести персонажа в реестр — подробности в консоли.");
       file?.classList.remove("stamping");

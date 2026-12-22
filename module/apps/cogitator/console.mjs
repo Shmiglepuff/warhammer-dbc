@@ -122,6 +122,7 @@ export class CogitatorConsole extends WhAppBase {
     const normOwners = getCogOwnerIds(this.draft);
     this.draft.ownerUserIds = normOwners;
     this.draft.ownerUserId = normOwners[0] || "";
+    this._draftBase = foundry.utils.deepClone(this.draft);
     const L = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OBSERVER ?? 2;
     this.draftPrivate = (this.journal?.ownership?.default ?? 0) < L;
     this.editTab = "pages";
@@ -575,9 +576,14 @@ export class CogitatorConsole extends WhAppBase {
         const submitLog = async () => {
           const txt = logInput.value.trim();
           if (!txt) return;
-          logInput.value = "";
-          growLog();
-          await this._saveDiary({ op: "log-add", text: txt });
+          if (this._postingLog) return;
+          this._postingLog = true;
+          try {
+            const saved = await this._saveDiary({ op: "log-add", text: txt });
+            if (saved === false) return;
+            if (logInput.value.trim() === txt) logInput.value = "";
+            growLog();
+          } finally { this._postingLog = false; }
           setTimeout(() => {
             this.element?.querySelector?.(".cog-log-input")?.focus();
           }, 20);
@@ -654,10 +660,40 @@ export class CogitatorConsole extends WhAppBase {
       const nextOwners = getCogOwnerIds(this.draft);
       this.draft.ownerUserIds = nextOwners;
       this.draft.ownerUserId = nextOwners[0] || "";
-      const patch = {
-        name: "Когитатор: " + (this.draft.title || "без имени"),
-        [`flags.${NS}.${FLAG}`]: this.draft
-      };
+      const base = this._draftBase || {}, current = getCog(j) || {};
+      const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+      const patch = {};
+      for (const [key, value] of Object.entries(this.draft)) {
+        if (!changed(value, base[key])) continue;
+        // Never send a stale page array with a title edit. If editing the pages
+        // themselves, preserve diary data by page id and refuse parallel author edits.
+        if (key === "pages" && Array.isArray(base.pages)) {
+          const diaryKeys = ["entries", "inputText", "logEntries", "userLogs"];
+          const authored = pages => pages.map(page => Object.fromEntries(
+            Object.entries(page).filter(([field]) => !diaryKeys.includes(field))
+          ));
+          const latest = normalizePageFolders(foundry.utils.deepClone(current)).pages || [];
+          const deleted = base.pages.filter(page => !value.some(p => p.id === page.id));
+          if (changed(authored(base.pages), authored(latest))
+              || deleted.some(page => changed(page, latest.find(p => p.id === page.id)))) {
+            ui.notifications?.warn("Страницы изменились во время редактирования. Скопируйте правки и откройте актуальную версию.");
+            return;
+          }
+          patch[`flags.${NS}.${FLAG}.pages`] = value.map(page => {
+            const from = latest.find(p => p.id === page.id);
+            if (!from) return page;
+            const updated = { ...page };
+            for (const field of diaryKeys) {
+              if (Object.hasOwn(from, field)) updated[field] = from[field];
+              else delete updated[field];
+            }
+            return updated;
+          });
+        } else {
+          patch[`flags.${NS}.${FLAG}.${key}`] = value;
+        }
+      }
+      if (base.title !== this.draft.title) patch.name = "Когитатор: " + (this.draft.title || "без имени");
       if (game.user.isGM) {
         Object.assign(patch, buildOwnerOwnershipPatch(prevOwners, nextOwners, { makePrivate: Boolean(this.draftPrivate) }));
       }
@@ -710,7 +746,16 @@ if (typeof Hooks !== "undefined") {
       }
     }
     const app = _consoles.get(doc.id);
-    if (app?.rendered && app.mode !== "edit") app.render(false);
+    if (app?.rendered && app.mode !== "edit") {
+      const current = getCog(doc)?.pages?.some(p => p.id === app.currentPageId);
+      const input = app.element?.querySelector?.(".cog-log-input, .cog-input");
+      if (!current && app.currentPageId && input?.value?.trim()) {
+        ui.notifications?.warn("Страница удалена. Скопируйте текст из поля перед переходом на другую страницу.");
+      } else {
+        if (!current) app.currentPageId = null;
+        app.render(false);
+      }
+    }
     if (isCog(doc)) refreshCogManager();
   });
   Hooks.on("deleteJournalEntry", (doc) => {

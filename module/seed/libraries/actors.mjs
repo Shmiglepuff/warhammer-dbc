@@ -26,7 +26,7 @@ export function registerActorSeeders() {
     const { VEHICLE_EQUIPMENT } = await import("../../constants/vehicle-equipment.mjs");
     if (!game.user.isGM) return;
     const pack = game.packs.get("warhammer-dbc.vehicles");
-    if (!pack) { console.warn("Warhammer DBC | Компендиум 'vehicles' не найден."); return; }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'vehicles' не найден.");
 
     const normTok = (s) => String(s || "")
       .replace(/[’‘`]/g, "'")
@@ -354,7 +354,7 @@ export function registerActorSeeders() {
     if (!game.user.isGM) return;
 
     const pack = game.packs.get("warhammer-dbc.bestiary");
-    if (!pack) { console.warn("Warhammer DBC | Компендиум 'bestiary' не найден."); return; }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'bestiary' не найден.");
 
     // Кэш документов исходных компендиумов (для резолва снаряжения).
     const _packCache = {};

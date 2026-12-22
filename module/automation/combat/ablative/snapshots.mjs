@@ -214,6 +214,7 @@ export function appendSnapshotRing(existingList, snapshot, meta = {}) {
     ...(snapshot?.resources && typeof snapshot.resources === "object"
       ? { resources: { ...snapshot.resources } }
       : {}),
+    ...(snapshot?.removeFaithSpirit ? { removeFaithSpirit: true } : {}),
     ...(snapshot && Object.prototype.hasOwnProperty.call(snapshot, "faithSpiritUsed")
       ? { faithSpiritUsed: Boolean(snapshot.faithSpiritUsed) }
       : {}),
@@ -255,6 +256,7 @@ export async function recordDamageSnapshot(actor, snapshot, meta = {}, opts = {}
 export async function recordActionUndoSnapshot(actor, meta = {}, extra = {}) {
   if (!actor) return null;
   const snap = captureActorDamageState(actor);
+  if (extra.trackFaithSpirit && !Object.hasOwn(snap, "faithSpiritUsed")) snap.removeFaithSpirit = true;
   if (Array.isArray(extra?.itemSnapshots) && extra.itemSnapshots.length > 0) {
     snap.itemSnapshots = extra.itemSnapshots
       .map(it => ({ id: String(it.id || ""), patch: { ...(it.patch || {}) } }))
@@ -403,7 +405,9 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
         }
       }
     }
-    if (Object.prototype.hasOwnProperty.call(snapshot, "faithSpiritUsed")) {
+    if (snapshot.removeFaithSpirit) {
+      await actor.unsetFlag?.(MODULE_ID, "faithSpiritUsed");
+    } else if (Object.prototype.hasOwnProperty.call(snapshot, "faithSpiritUsed")) {
       updateData[`flags.${MODULE_ID}.faithSpiritUsed`] = Boolean(snapshot.faithSpiritUsed);
     }
     if (nextUndoRing !== null) {

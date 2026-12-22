@@ -104,7 +104,8 @@ const RANK_ORDER = ["untrained", "knows", "trained", "veteran", "expert"];
 const RANK_IDX = { untrained: 0, knows: 1, trained: 2, veteran: 3, expert: 4 };
 const rankFromBonus = (b) => (b >= 30 ? "expert" : b >= 20 ? "veteran" : b >= 10 ? "trained" : "knows");
 
-async function grantEliteSkills(actor, entry) {
+async function grantEliteSkills(actor, entry, marker, renewed = []) {
+  const skillGrants = [];
   const rawList = [entry?.freeSkills, entry?.freeTalents].filter(Boolean).join("; ");
   if (!rawList) return [];
   const granted = [];
@@ -115,9 +116,20 @@ async function grantEliteSkills(actor, entry) {
     const arr = getGrp(gk);
     const ru = ruSpecialty(specRaw);
     let ent = arr.find(e => specialtyMatches(e.specialty, ru));
+    // Если после выдачи была куплена более высокая ступень, её нельзя
+    // считать новой базой для той же самой бесплатной прибавки.
+    const previous = renewed.find(g => g.group === gk && g.spec === ru);
+    if (previous && ent && RANK_IDX[ent.rank] > RANK_IDX[previous.rank]) {
+      if ((RANK_IDX[ent.grantedRank] || 0) < RANK_IDX[previous.rank]) {
+        ent.grantedRank = previous.rank;
+        skillGrants.push(previous);
+      }
+      return;
+    }
     const maxI = RANK_IDX[maxRank] ?? 4;
     if (!ent) {
       const r = RANK_ORDER[Math.min(maxI, RANK_IDX[minRank] ?? 1)];
+      skillGrants.push({ group: gk, spec: ru, before: null, rank: r });
       arr.push({ specialty: ru, rank: r, grantedRank: r, cost: 0 });
       granted.push(`${ru} (${r === "knows" ? "+0" : `+${(RANK_IDX[r] - 1) * 10}`})`);
       return;
@@ -126,6 +138,7 @@ async function grantEliteSkills(actor, entry) {
     const targetI = stepUp ? Math.min(maxI, Math.max(RANK_IDX[minRank] ?? 1, curI + 1)) : Math.max(curI, RANK_IDX[minRank] ?? 1);
     if (targetI > curI) {
       const nextR = RANK_ORDER[targetI];
+      skillGrants.push({ group: gk, spec: ru, before: foundry.utils.deepClone(ent), rank: nextR });
       ent.rank = nextR;
       if ((RANK_IDX[ent.grantedRank] || 0) < targetI) ent.grantedRank = nextR;
       ent.cost = Number(ent.cost) || 0;
@@ -153,6 +166,7 @@ async function grantEliteSkills(actor, entry) {
     if (/\bLogic\s*\+0\b/i.test(fs)) {
       const cur = actor.system?.skills?.logic?.rank || "untrained";
       if ((RANK_IDX[cur] || 0) < 1) {
+        skillGrants.push({ key: "logic", before: foundry.utils.deepClone(actor.system.skills.logic), rank: "knows" });
         upd["system.skills.logic.rank"] = "knows";
         upd["system.skills.logic.grantedRank"] = "knows";
         upd["system.skills.logic.cost"] = 0;
@@ -167,7 +181,32 @@ async function grantEliteSkills(actor, entry) {
 
   for (const [gk, arr] of Object.entries(grpCache)) upd[`system.groupSkills.${gk}`] = arr;
   if (Object.keys(upd).length) await actor.update(upd);
+  if (marker && skillGrants.length) await marker.update({ [`flags.${NS}.eliteMarker.skills`]: skillGrants });
   return granted;
+}
+
+// Возвращаем ровно выданную ступень. Позднейшее платное развитие остаётся.
+function revokeEliteSkills(system, grants, patch) {
+  for (const grant of [...grants].reverse()) {
+    const { group, spec, key, before, rank } = grant;
+    const path = `system.groupSkills.${group}`;
+    const list = group ? (patch[path] ??= foundry.utils.deepClone(system.groupSkills?.[group] || [])) : null;
+    const i = list?.findIndex(e => specialtyMatches(e.specialty, spec));
+    const skill = group ? list[i] : system.skills?.[key];
+    if (!skill || skill.grantedRank !== rank) continue;
+    const paid = RANK_IDX[skill.rank] > RANK_IDX[rank] || Number(skill.cost) > (Number(before?.cost) || 0);
+    if (!paid && !before && group) {
+      list.splice(i, 1);
+      continue;
+    }
+    const restored = { grantedRank: before?.grantedRank || "untrained" };
+    if (!paid) {
+      restored.rank = before?.rank || "untrained";
+      restored.cost = before?.cost || 0;
+    }
+    if (group) Object.assign(skill, restored);
+    else for (const [k, v] of Object.entries(restored)) patch[`system.skills.${key}.${k}`] = v;
+  }
 }
 
 function safeMergeFlag(baseFlags, flag) {
@@ -249,7 +288,8 @@ export class EliteBecomeMixin {
     const prevNames = [...new Set(prev.map(i => i.getFlag(NS, "eliteGrant")).filter(Boolean))];
     const addIdx = countEscalatingElites(this.actor);
     const addCost = calcEliteXpCost(entry, this.actor, { slotIndex: addIdx });
-    const replaceCost = calcEliteXpCost(entry, this.actor, { slotIndex: 0 });
+    const replaceIdx = countEscalatingElites(this.actor, { beforeName: entry.name });
+    const replaceCost = calcEliteXpCost(entry, this.actor, { slotIndex: existing.some(e => e.name === entry.name) ? replaceIdx : 0 });
     const isPitGladiator = isPitFighterActor(this.actor) && /^Гладиатор$/i.test(String(entry.name || "").trim());
     const chosenLimit = chosenEliteSlotLimit(this.actor);
     const existingChosen = Array.isArray(this.actor.system?.chosenElites)
@@ -462,16 +502,22 @@ export class EliteBecomeMixin {
           const freezeInp = root.querySelector('input[name="freezeSlot"]');
           const freezeCard = root.querySelector("[data-eb-freeze-card]");
           if (freezeInp) {
-            const blocked = modeVal === "add" && chosenFullInAdd;
+            const blocked = modeVal !== "replace" && chosenFullInAdd;
             freezeInp.disabled = blocked;
             if (blocked) freezeInp.checked = false;
             if (freezeCard) freezeCard.style.opacity = blocked ? ".45" : "";
           }
           const freezeSlot = Boolean(freezeInp && !freezeInp.disabled && freezeInp.checked);
-          const burnFate = canBurnFateNow && Boolean(root.querySelector('input[name="burnFate"]')?.checked);
-          const slotIdx = modeVal === "add" ? addIdx : 0;
+          const burn = root.querySelector('input[name="burnFate"]');
+          if (burn) {
+            burn.disabled = !canBurnFateNow || !freezeSlot;
+            if (burn.disabled) burn.checked = false;
+            burn.closest("label").style.opacity = burn.disabled ? ".45" : "";
+          }
+          const burnFate = Boolean(burn?.checked && !burn.disabled);
+          const slotIdx = modeVal === "add" ? addIdx : modeVal === "replaceOne" ? replaceIdx : 0;
           const cost = calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx, freezeSlot, burnFate });
-          const mult = (modeVal !== "add" || isRiteAscension || isPitGladiator || freezeSlot) ? 1 : eliteMultiplier(addIdx);
+          const mult = (isRiteAscension || isPitGladiator || freezeSlot) ? 1 : eliteMultiplier(slotIdx);
           if (valEl) valEl.textContent = cost ? String(cost) : "ГМ";
           if (lblEl) lblEl.textContent = burnFate ? "Цена (сожж. Судьба)" : (mult > 1 ? `Цена ×${mult}` : "Цена Становления");
         };
@@ -515,9 +561,9 @@ export class EliteBecomeMixin {
       ? [...baseChosen, normName]
       : baseChosen;
     const curFateMax = Number(this.actor.system?.fate?.max) || 0;
-    const canBurnFate = Boolean(burnFate) && !!this.actor.system?.fate && curFateMax >= 1;
+    const canBurnFate = chargeXp && effFreezeSlot && Boolean(burnFate) && !!this.actor.system?.fate && curFateMax >= 1;
     if (burnFate && !canBurnFate) {
-      ui.notifications?.warn?.("Недостаточно Очков Судьбы (max < 1) для сжигания — скидка за сжигание Судьбы не применена.");
+      ui.notifications?.warn?.("Сжигание Судьбы требует доступного очка и покупки избранного архетипа за XP.");
     }
     const costOpts = { freezeSlot: effFreezeSlot, burnFate: canBurnFate };
     let nextList;
@@ -527,7 +573,7 @@ export class EliteBecomeMixin {
       nextList = [...existing, { name, xp, order: existing.length }];
     } else if (mode === "replaceOne") {
       const idx = Math.max(0, existing.findIndex(e => e.name === name));
-      const slotIdx = countEscalatingElites(this.actor, { excludeName: name });
+      const slotIdx = countEscalatingElites(this.actor, { beforeName: name });
       const xp = chargeXp ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx, ...costOpts }) : (existing[idx]?.xp || 0);
       nextList = existing.map((e, i) => i === idx ? { ...e, name, xp } : e);
     } else {
@@ -581,16 +627,20 @@ export class EliteBecomeMixin {
     const markers = items.filter(i => i.getFlag(NS, "eliteMarker"));
     const mk = markers.reduce((acc, m) => {
       const d = m.getFlag(NS, "eliteMarker") || {};
+      acc.skills.push(...(d.skills ?? []));
+      acc.xpBonus += Number(d.xpBonus) || 0;
       acc.wounds    += Number(d.wounds)    || 0;
       acc.cor       += Number(d.cor)       || 0;
       acc.ins       += Number(d.ins)       || 0;
       acc.psyRating += Number(d.psyRating) || 0;
       return acc;
-    }, { wounds: 0, cor: 0, ins: 0, psyRating: 0 });
+    }, { wounds: 0, cor: 0, ins: 0, psyRating: 0, xpBonus: 0, skills: [] });
     await this.actor.deleteEmbeddedDocuments("Item", items.map(i => i.id));
     await flushTalentHookQueue(this.actor);
     const s = this.actor.system;
     const upd = {};
+    revokeEliteSkills(s, mk.skills, upd);
+    if (mk.xpBonus) upd["system.experience.total"] = Math.max(0, Number(s.experience?.total || 0) - mk.xpBonus);
     if (mk.wounds) {
       const baseMax = Number(this.actor._source?.system?.wounds?.max ?? s.wounds?.max) || 0;
       const nextBase = Math.max(0, baseMax - mk.wounds);
@@ -605,13 +655,13 @@ export class EliteBecomeMixin {
       upd["system.psyker.rating"] = Math.max(0, basePR - mk.psyRating);
     }
     if (Object.keys(upd).length) await this.actor.update(upd);
+    return mk;
   }
 
   async _applyElite(entry, form, charParts, traitTokens) {
     const mode = form.mode || "replace";
-    if (mode !== "add") {
-      await this._revokeElite(mode === "replaceOne" ? entry.name : null);
-    }
+    const priorWounds = Number(this.actor.system.wounds?.value) || 0;
+    const prior = mode === "add" ? null : await this._revokeElite(mode === "replaceOne" ? entry.name : null);
     const flag = { [NS]: { eliteGrant: entry.name } };
     const log = [];
     if (form.grant) {
@@ -640,7 +690,8 @@ export class EliteBecomeMixin {
       if (wounds) {
         const baseMax = Number(this.actor._source?.system?.wounds?.max ?? s.wounds?.max) || 0;
         upd["system.wounds.max"] = Math.max(0, baseMax + wounds);
-        upd["system.wounds.value"] = Math.max(0, (s.wounds?.value || 0) + wounds);
+        const value = mode === "replaceOne" ? priorWounds - (prior?.wounds || 0) : (s.wounds?.value || 0);
+        upd["system.wounds.value"] = Math.max(0, value + wounds);
       }
       if (cor) upd["system.corruption.value"] = Math.max(0, (s.corruption?.value || 0) + cor);
       if (ins) upd["system.insanity.value"] = Math.max(0, (s.insanity?.value || 0) + ins);
@@ -715,7 +766,7 @@ export class EliteBecomeMixin {
       if (filteredTalentToks.length) {
         const prBefore = Number(this.actor._source?.system?.psyker?.rating ?? this.actor.system?.psyker?.rating) || 0;
         const before = new Set(this.actor.items.map(i => i.id));
-        await this._applyStartingTalents([filteredTalentToks.join(", ")], `Элитный архетип: ${entry.name}`, null, { stackOnExisting: true });
+        await this._applyStartingTalents([filteredTalentToks.join(", ")], `Элитный архетип: ${entry.name}`, null, { stackOnExisting: true, eliteMarker: markerDoc });
         await flushTalentHookQueue(this.actor);
         const added = this.actor.items.filter(i => i.type === "talent" && !before.has(i.id));
         if (added.length) {
@@ -740,7 +791,7 @@ export class EliteBecomeMixin {
         }
       }
 
-      const grantedSkills = await grantEliteSkills(this.actor, entry);
+      const grantedSkills = await grantEliteSkills(this.actor, entry, markerDoc, mode === "replaceOne" ? prior?.skills : []);
       if (grantedSkills.length) log.push(`навыки: ${grantedSkills.join(", ")}`);
       const grantedPowers = await grantElitePowers(this.actor, entry, flag);
       if (grantedPowers.length) log.push(`силы: ${grantedPowers.join(", ")}`);

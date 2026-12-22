@@ -9,6 +9,7 @@
 //  • Серверная валидация techResource / techCast и неразрушающий world-sync.
 
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -44,7 +45,7 @@ import { computeTechActivationPlan, toggleTechSustain } from "../module/sheets/c
 import { buildCanonicalCatalog, planActorSync } from "../module/seed/world-sync.mjs";
 import { ACTOR_SYNC_KEYS } from "../module/seed/world-sync/config.mjs";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function makeTechActor(items = [], overrides = {}) {
   const sys = structuredClone(SYSTEM_DEFAULTS.Actor.character);

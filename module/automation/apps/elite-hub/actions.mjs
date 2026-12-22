@@ -1,6 +1,7 @@
 // module/automation/apps/elite-hub/actions.mjs
 // Мутации состояния двигателей Элитных Архетипов (стадия, счётчики, тумблеры, списки, траты) с проверками прав.
 
+import { inOwnerTurn } from "../../../helpers/document-turn.mjs";
 import { esc, clamp, postChatCard, hasActorTalentMatching } from "../../core/utils.mjs";
 import { canEditActor, actorInstanceKey } from "../../core/actor-access.mjs";
 import { addAblativeLayer } from "../../combat/ablative-undo.mjs";
@@ -191,6 +192,10 @@ export async function spendEngineAction(actor, engineKey, spendIndex, opts = {})
     globalThis.ui?.notifications?.warn?.(`Нет прав для траты ресурсов «${def.name}» у «${actor.name}».`);
     return { ok: false, reason: "no-permission" };
   }
+  return inOwnerTurn(actor, "eliteSpend", () => spendInTurn(actor, def, spendIndex, opts));
+}
+
+async function spendInTurn(actor, def, spendIndex, opts) {
   const spend = def.spends?.[spendIndex];
   if (!spend) return { ok: false, reason: "unknown-spend" };
 
@@ -287,6 +292,18 @@ export async function spendEngineAction(actor, engineKey, spendIndex, opts = {})
 
   const capMain = Number(cur.caps[counterDef?.capKey]) || 0;
   let nextState = cost > 0 ? mutateEngineCounter(cur, counterKey, -cost, capMain) : cur;
+  // Общая Жажда и трата вместо ОБ имеют разные лимиты, но одну запись раунда.
+  if (counterKey === "thirst" && cost && globalThis.game?.combat?.started) {
+    const round = `${game.combat.id}:${game.combat.round}`;
+    const prior = cur.thirstSpent?.round === round ? cur.thirstSpent : {};
+    const total = (Number(prior.total) || 0) + cost;
+    const infamy = (Number(prior.infamy) || 0) + (spend.id === "thirst-as-infamy" ? cost : 0);
+    if (total > cur.caps.thirstPerRound || infamy > cur.caps.thirstAsInfamy) {
+      globalThis.ui?.notifications?.warn?.("Лимит расхода Жажды в этом раунде исчерпан.");
+      return { ok: false, reason: "round-limit", state: cur };
+    }
+    nextState.thirstSpent = { round, total, infamy };
+  }
   const costParts = cost > 0 ? [`−${cost} ${counterDef?.label || counterKey} (${nextState.counters[counterKey]}/${capMain})`] : ["Тактическое действие"];
 
   for (const [ek, ev] of extraCosts) {

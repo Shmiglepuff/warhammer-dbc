@@ -290,10 +290,15 @@ export function graduateCohortBrother(sheet, cohortId) {
     if (!created) return;
     const fresh = normalizeApothecarionState(sheet.actor.system?.apothecarion);
     const idx = fresh.cohorts.findIndex(x => x.id === cohortId);
-    if (idx >= 0) {
-      const curGrad = Math.max(0, Number(fresh.cohorts[idx].graduatedCount) || 0);
-      fresh.cohorts[idx] = { ...fresh.cohorts[idx], graduatedCount: curGrad + 1 };
+    try {
+      if (idx < 0 || (Number(fresh.cohorts[idx].graduatedCount) || 0) !== alreadyGrad) {
+        throw new Error("Состав когорты изменился во время выпуска.");
+      }
+      fresh.cohorts[idx] = { ...fresh.cohorts[idx], graduatedCount: alreadyGrad + 1 };
       await persistApoState(sheet, fresh);
+    } catch (err) {
+      await created.delete();
+      throw err;
     }
     created.sheet?.render(true);
     ui.notifications.info(`Создан Актор Астартес: ${created.name} (${alreadyGrad + 1}/${c.results.survived})`);

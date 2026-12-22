@@ -72,8 +72,31 @@ export async function execSceneTeleport(data, requester) {
 
     console.log("Warhammer DBC | Нексус: приём телепорта", { from: from.name, to: to.name, tokenIds: uniqueIds, by: requester.name });
 
-    const news = [], dels = [];
-    let i = 0, missing = 0, denied = 0, busy = 0;
+    const news = [], dels = [], originals = [];
+    const occupied = Array.from(to.tokens?.values?.() ?? [], t => ({
+      x: t.x, y: t.y, w: (Number(t.width) || 1) * grid, h: (Number(t.height) || 1) * grid
+    }));
+    // Search outwards from the entry point, including cells towards the interior at an edge.
+    const place = (w, h) => {
+      if (w > maxBoundX || h > maxBoundY) return null;
+      const clamp = (v, max) => Math.max(0, Math.min(max, Math.round(v)));
+      const cx = clamp(base.x, maxBoundX - w), cy = clamp(base.y, maxBoundY - h);
+      const limit = Math.ceil(Math.max(maxBoundX, maxBoundY) / grid);
+      for (let r = 0; r <= limit; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          const step = Math.abs(dy) === r ? 1 : r * 2;
+          for (let dx = -r; dx <= r; dx += step) {
+            const x = clamp(cx + dx * grid, maxBoundX - w);
+            const y = clamp(cy + dy * grid, maxBoundY - h);
+            if (occupied.some(t => x < t.x + t.w && x + w > t.x && y < t.y + t.h && y + h > t.y)) continue;
+            occupied.push({ x, y, w, h });
+            return { x, y };
+          }
+        }
+      }
+      return null;
+    };
+    let missing = 0, denied = 0, busy = 0;
     for (const tid of uniqueIds) {
       const lockKey = `${from.id}:${tid}`;
       if (_inFlightTeleport.has(lockKey)) { busy++; continue; }
@@ -98,11 +121,13 @@ export async function execSceneTeleport(data, requester) {
       delete obj._id;
       const tokW = Math.max(1, Number(obj.width) || 1) * grid;
       const tokH = Math.max(1, Number(obj.height) || 1) * grid;
-      const maxX = Math.max(0, maxBoundX - tokW);
-      const maxY = Math.max(0, maxBoundY - tokH);
-      obj.x = Math.max(0, Math.min(maxX, Math.round(base.x + (i % 4) * grid)));
-      obj.y = Math.max(0, Math.min(maxY, Math.round(base.y + Math.floor(i / 4) * grid)));
-      news.push(obj); dels.push(tid); i++;
+      const position = place(tokW, tokH);
+      if (!position) {
+        _nexusNotify(requester, "warn", "Нексус: недостаточно свободного места для всей группы.");
+        return false;
+      }
+      originals.push(tok.toObject());
+      news.push({ ...obj, ...position }); dels.push(tid);
     }
     if (!news.length) {
       if (busy && !denied && !missing) return;
@@ -114,15 +139,30 @@ export async function execSceneTeleport(data, requester) {
     }
 
     const created = await to.createEmbeddedDocuments("Token", news);
+    const undoCopies = async () => {
+      const ids = (created || []).map(t => t.id).filter(Boolean);
+      if (!ids.length) return;
+      await to.deleteEmbeddedDocuments("Token", ids);
+      if (ids.some(id => to.tokens?.has?.(id))) {
+        _nexusNotify(requester, "error", "Нексус: на целевой сцене остались копии. Проверьте жетоны вручную.");
+      }
+    };
+    if (created?.length !== news.length) {
+      await undoCopies();
+      _nexusNotify(requester, "warn", "Нексус: создана только часть жетонов. Перенос отменён.");
+      return false;
+    }
     try {
       await from.deleteEmbeddedDocuments("Token", dels);
-    } catch (delErr) {
-      // Откатываем созданные копии на целевой сцене, чтобы не допустить дублирования токенов.
-      const createdIds = (created || []).map(t => t.id).filter(Boolean);
-      if (createdIds.length) {
-        try { await to.deleteEmbeddedDocuments("Token", createdIds); } catch (rbErr) { console.warn("Нексус: ошибка отката", rbErr); }
-      }
-      throw delErr;
+      if (dels.some(id => from.tokens.has(id))) throw new Error("Не все исходные жетоны удалены.");
+    } catch (err) {
+      // Restore missing originals with their original IDs before removing any copies.
+      const lost = originals.filter(doc => !from.tokens.has(doc._id));
+      if (lost.length) await from.createEmbeddedDocuments("Token", lost, { keepId: true });
+      if (dels.every(id => from.tokens.has(id))) await undoCopies();
+      else _nexusNotify(requester, "error", "Нексус: часть исходных жетонов не восстановлена. Копии сохранены.");
+      _nexusNotify(requester, "warn", "Нексус: переход прерван. " + err.message);
+      return false;
     }
 
     // Дать ПУТЕШЕСТВЕННИКУ (и только ему) право видеть целевую сцену для view().
@@ -159,6 +199,7 @@ export async function execSceneTeleport(data, requester) {
         ui.notifications?.error(`Нексус: токены перенесены на «${to.name}», но не удалось переключить сцену игроку ${requester.name}.`);
       }
     }
+    return true;
   } catch (e) {
     console.error("Warhammer DBC | Нексус телепорт:", e);
     _nexusNotify(requester, "error", `Нексус: ошибка перемещения — ${e?.message || e}`);

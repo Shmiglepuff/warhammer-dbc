@@ -280,26 +280,39 @@ export async function spendBriefingCharge(squadId, {
     ui.notifications?.warn("Нет зарядов Брифинга.");
     return false;
   }
+  if (!game.user.isGM) {
+    return Boolean(await sendGmRequest("whCommandReq", {
+      op: "spendBriefing", squadId, subKind, generalCategory, generalCustom, targetActorId, targetActorUuid
+    }));
+  }
   const def = SHORT_COMMANDS[subKind] || SHORT_COMMANDS.inspire;
-  const dos = Math.max(1, Number(sq.briefingDos) || 1);
-  const bonus = shortCommandBonus(subKind, dos);
   const tgtActor = resolveCmdActor({ uuid: targetActorUuid, id: targetActorId });
   const targetName = tgtActor?.name || "";
-  await mutateSquad(squadId, s => ({
-    ...s,
-    briefingCharges: Math.max(0, (Number(s.briefingCharges) || 0) - 1),
-    activeCommand: {
-      kind: "short", subKind, dos, rawDos: dos,
-      generalCategory, generalCustom,
-      targetActorId: targetActorId || tgtActor?.id || "",
-      targetActorUuid: targetActorUuid || tgtActor?.uuid || "",
-      targetName,
-      fromBriefing: true, issuedAt: Date.now()
-    }
-  }));
+  const spent = await mutateSquad(squadId, s => {
+    if (!(Number(s.briefingCharges) > 0) || !canManageSquad(s)) return false;
+    const dos = Math.max(1, Number(s.briefingDos) || 1);
+    return {
+      ...s,
+      briefingCharges: Number(s.briefingCharges) - 1,
+      activeCommand: {
+        kind: "short", subKind, dos, rawDos: dos,
+        generalCategory, generalCustom,
+        targetActorId: targetActorId || tgtActor?.id || "",
+        targetActorUuid: targetActorUuid || tgtActor?.uuid || "",
+        targetName,
+        fromBriefing: true, issuedAt: Date.now()
+      }
+    };
+  });
+  if (!spent) {
+    ui.notifications?.warn("Заряд Брифинга уже потрачен.");
+    return false;
+  }
+  const dos = spent.activeCommand.dos;
+  const bonus = shortCommandBonus(subKind, dos);
   const actor = resolveCmdActor({ uuid: sq.leaderUuid || sq.commanderUuid, id: sq.leaderId || sq.commanderId });
   await postCommandChat(actor, `Брифинг — ${def.label} (${sq.name})`, [
-    `Потрачен 1 заряд Брифинга (осталось <b>${sq.briefingCharges - 1}</b>).`,
+    `Потрачен 1 заряд Брифинга (осталось <b>${spent.briefingCharges}</b>).`,
     `<b>${esc(def.label)}:</b> +<b>${bonus}</b> (${dos} Усп. от Брифинга)${targetName ? ` для <b>${esc(targetName)}</b>` : ""} на 1 Ход.`
   ]);
   return true;

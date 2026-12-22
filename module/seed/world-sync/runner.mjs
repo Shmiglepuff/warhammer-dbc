@@ -27,11 +27,40 @@ export async function syncActorFromLibraries(actor, {
     || plan.itemDeletes.length > 0;
 
   if (!dryRun && changed) {
-    // Сначала применяем actorPatch (вкл. woundsDelta), и только потом itemUpdates (eliteMarker.wounds),
-    // чтобы частичный сбой записи не мог навсегда потерять дельту Ран.
-    // Помечаем обновления флагом { whWorldSync: true }, чтобы _preUpdate не записывал их в manualFields.
-    if (hasActorPatch) await actor.update(plan.actorPatch, { whWorldSync: true });
-    if (plan.itemUpdates.length) await actor.updateEmbeddedDocuments("Item", plan.itemUpdates, { whWorldSync: true });
+    const opts = { whWorldSync: true };
+    const before = actor._source ?? actor;
+    const restore = Object.fromEntries(Object.keys(plan.actorPatch).map(k => [
+      k, structuredClone(k.split(".").reduce((o, key) => o?.[key], before))
+    ]));
+    const priorItems = plan.itemUpdates.map(({ _id }) => actor.items?.get?.(_id)?.toObject?.()).filter(Boolean);
+    let wroteActor = false;
+    try {
+      if (hasActorPatch) {
+        const updated = await actor.update(plan.actorPatch, opts);
+        if (updated === null || (!updated && actor._source)) throw Error("Обновление персонажа отменено.");
+        wroteActor = true;
+      }
+      if (plan.itemUpdates.length) {
+        const updated = await actor.updateEmbeddedDocuments("Item", plan.itemUpdates, opts);
+        if (Array.isArray(updated) && updated.length !== plan.itemUpdates.length) throw Error("Маркеры обновлены не полностью.");
+      }
+    } catch (error) {
+      // Метка и дельта ран образуют одну операцию. Вернуть только затронутые
+      // поля и документы, прежде чем следующий план снова вычислит дельту.
+      const errors = [error];
+      if (wroteActor) {
+        try { await actor.update(restore, opts); } catch (e) { errors.push(e); }
+      }
+      const changedItems = priorItems.filter(o => {
+        const current = actor.items.get(o._id)?.toObject?.();
+        return current && JSON.stringify(current) !== JSON.stringify(o);
+      });
+      if (changedItems.length) {
+        try { await actor.updateEmbeddedDocuments("Item", changedItems, opts); } catch (e) { errors.push(e); }
+      }
+      if (errors.length > 1) throw new AggregateError(errors, "Не удалось полностью отменить синхронизацию.");
+      throw error;
+    }
     if (plan.itemCreates.length) await actor.createEmbeddedDocuments("Item", plan.itemCreates, { whWorldSync: true });
     if (plan.itemDeletes.length) await actor.deleteEmbeddedDocuments("Item", plan.itemDeletes, { whWorldSync: true });
   }
@@ -47,7 +76,7 @@ export async function syncActorFromLibraries(actor, {
       if (s.eliteTraitsAdded) parts.push(`новых черт: ${s.eliteTraitsAdded}`);
       if (s.eliteTraitsUpdated) parts.push(`обновл. черт: ${s.eliteTraitsUpdated}`);
       if (s.eliteTraitsRemoved) parts.push(`снято устар. черт: ${s.eliteTraitsRemoved}`);
-      globalThis.ui?.notifications?.info(`${actor.name} обновлён (${parts.join(", ") || "данные синхронизированы"}).`);
+      globalThis.ui?.notifications?.info(`${actor.name} ${dryRun ? "требует обновления" : "обновлён"} (${parts.join(", ") || "данные синхронизированы"}).`);
     }
   }
 
@@ -124,7 +153,7 @@ export async function syncWorldActors({
         report.errors++;
         console.error(`Warhammer DBC | Ошибка синхронизации актёра «${actor?.name}»:`, err);
       }
-      await new Promise(r => setTimeout(r, 0));
+      if (report.actorsChecked % 16 === 0) await new Promise(r => setTimeout(r, 0));
     }
 
     // 2. Непривязанные (unlinked) синтетические токены на сценах.
@@ -163,7 +192,11 @@ export async function syncWorldActors({
     );
 
     if (!quiet) {
-      if (totalTouched === 0) {
+      if (report.errors > 0) {
+        globalThis.ui?.notifications?.warn?.(`Warhammer DBC: ошибок синхронизации: ${report.errors}, обработано с изменениями: ${totalTouched}.`);
+      } else if (dryRun) {
+        globalThis.ui?.notifications?.info?.(`Warhammer DBC: предварительный расчёт. Требуют обновления: ${totalTouched}.`);
+      } else if (totalTouched === 0) {
         if (reason === "manual") {
           globalThis.ui?.notifications?.info("Warhammer DBC: все персонажи и элитки уже актуальны.");
         }

@@ -45,6 +45,10 @@ function sanitizeResolutionEntry(raw, { allowByTarget = false } = {}) {
   if (!boolField("applied"))               return { ok: false, reason: "Invalid resolution.applied" };
   if (!boolField("resolved"))              return { ok: false, reason: "Invalid resolution.resolved" };
 
+  if (Array.isArray(raw.appliedHits)) {
+    clean.appliedHits = raw.appliedHits.slice(0, 100).filter(i => Number.isInteger(i) && i >= 0 && i < 100);
+  }
+
   if (allowByTarget && raw.byTarget !== undefined) {
     if (!isPlainObject(raw.byTarget)) {
       return { ok: false, reason: "Invalid resolution.byTarget" };

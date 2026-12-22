@@ -6,7 +6,7 @@
 //  • Сохранённые пресеты волн (gmcEncounterPresets), вызываемые из [[/wave ...]], Тревоги и Хаба кампании!
 
 import {
-  GMC_TPL, safeImg, normName, compareRu, setting, makeAppBase, decorateApp, refuse, randomId, ensureGmcTemplates
+  SYS, GMC_TPL, safeImg, normName, compareRu, setting, makeAppBase, decorateApp, refuse, randomId, ensureGmcTemplates
 } from "./util.mjs";
 import { setWorldSetting } from "./sockets.mjs";
 import { getPartyActors } from "./adapter.mjs";
@@ -105,13 +105,17 @@ export async function deployEncounterRoster(roster, { startCombat = true, waveNa
     // Импортируем актёра из компендиума в мир, если он из пака
     if (actor.pack) {
       if (!folder) folder = await globalThis.Folder.create({ name: "Волны ГМа", type: "Actor" });
-      const existing = globalThis.game.actors.find(a => a.name === actor.name && a.folder?.id === folder.id);
+      const sourceUuid = actor.uuid;
+      const existing = globalThis.game.actors.find(a => a.folder?.id === folder.id
+        && (a.getFlag?.(SYS, "encounterSource") || a._stats?.compendiumSource) === sourceUuid);
       if (existing) {
         actor = existing;
       } else {
         const obj = actor.toObject();
         delete obj._id;
         obj.folder = folder.id;
+        obj.flags ||= {};
+        obj.flags[SYS] = { ...obj.flags[SYS], encounterSource: sourceUuid };
         actor = await globalThis.Actor.create(obj);
       }
     }

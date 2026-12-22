@@ -15,7 +15,8 @@ function _resolveTargetShip(targetUuid = "") {
       const doc = globalThis.fromUuidSync?.(targetUuid);
       const a = doc?.actor ?? doc;
       if (a?.type === "ship") return a;
-    } catch { /* fallback ниже */ }
+    } catch { /* Явная цель исчезла. */ }
+    return null;
   }
   const targeted = [...(game.user?.targets ?? [])]
     .map(t => t.actor ?? t.document?.actor).find(a => a?.type === "ship");

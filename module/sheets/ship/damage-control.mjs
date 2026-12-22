@@ -174,12 +174,15 @@ async function _executeRollAndApply(shipActor, comp, curStatus, actionKey, {
   }
 
   const finalPlan = resolveDamageControlAction(curStatus, actionKey, success ? dos : 0) || basePlan;
-  const nextStatus = (basePlan.instant || success) ? finalPlan.nextStatus : curStatus;
+  const fault = ["fire", "depressurized"].includes(curStatus) && comp.getFlag?.("warhammer-dbc", "underlyingFault");
+  const keepFault = fault && finalPlan.nextStatus === "depressurized";
+  const nextStatus = (basePlan.instant || success) ? (keepFault ? "depressurized" : fault || finalPlan.nextStatus) : curStatus;
 
   if ((basePlan.instant || success) && typeof comp.update === "function") {
     await comp.update({
       "system.status": nextStatus,
-      "system.damaged": isStatusDamagedFlag(nextStatus)
+      "flags.warhammer-dbc.underlyingFault": keepFault ? fault : null,
+      "system.damaged": Boolean(keepFault) || isStatusDamagedFlag(nextStatus)
     });
   }
 

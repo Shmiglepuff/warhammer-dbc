@@ -166,6 +166,7 @@ export class CharGenApp extends ApplicationV2 {
   }
 
   _cleanupTimers() {
+    this._flushDraft();
     clearTimeout(this._draftTimer);
     this._draftTimer = null;
     clearTimeout(this._gpSearchTimer);

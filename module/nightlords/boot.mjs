@@ -218,7 +218,7 @@ ATTACK_CTX_PROVIDERS.push((actor, weapon, { isMelee }, res) => {
   // 1. Повелитель Когтя: Добыча (+20 в 1-м Раунде) + Первый Клинок (+Inf.b Pen, +1d10 по Добыче под действием Страха)
   const claw = actor.getFlag?.(SYS, "nlClaw");
   if (hasElite(actor, "Повелитель Когтя") && claw?.cid === cid() && claw.prey && !claw.fell) {
-    const isPrey = tgt && (claw.prey.uuid === tok?.document?.uuid || claw.prey.name === tgt.name);
+    const isPrey = tgt && (claw.prey.uuid ? claw.prey.uuid === tok?.document?.uuid : claw.prey.name === tgt.name);
     if ((game.combat?.round ?? 1) <= 1)
       res.hit.push({ key: "nl#claw-r1", label: `Добыча (${claw.prey.name}): 1-й Раунд`, mod: 20, auto: !!isPrey });
     if (isMelee) {
@@ -229,12 +229,12 @@ ATTACK_CTX_PROVIDERS.push((actor, weapon, { isMelee }, res) => {
   }
   // 2. Атраментар: Обидчики (+10 к попаданию)
   if (hasElite(actor, "Атраментар") && con.avengers.length) {
-    const match = tok && con.avengers.some(o => o.uuid === tok.document?.uuid || o.name === tgt?.name);
+    const match = tok && con.avengers.some(o => o.uuid ? o.uuid === tok.document?.uuid : o.name === tgt?.name);
     if (match || !tgt) res.hit.push({ key: "nl#at-av", label: "Клятва Первой Роты: Обидчик Подопечного", mod: 10, auto: !!match });
   }
   // 3. Крылатый Ужас: Пике (+10 к атаке и +1d10 Talon Dive)
-  if (hasElite(actor, "Крылатый Ужас") && con.inCombat && con.diveReady === `${cid()}:${game.combat?.round ?? 0}`) {
-    res.hit.push({ key: "nl#wt-dive", label: "Пике с Высоты", mod: 10, auto: true });
+  if (isMelee && hasElite(actor, "Крылатый Ужас") && con.inCombat && con.diveReady === `${cid()}:${game.combat?.round ?? 0}`) {
+    res.hit.push({ key: "nl#wt-dive", label: "Пике с Высоты", mod: 10, auto: true, rof: ["charge"] });
     if (hasTalent(actor, "Talon Dive"))
       res.toggles.push({ key: "nl#wt-talon", label: "Пике Когтей: +1d10 урона первого попадания" });
   }
@@ -282,7 +282,11 @@ ROLL_FX_PROVIDERS.push((ctx) => {
     out.push({ pen: infB, label: `Первый Клинок: +${infB} Pen` });
   }
   if (toggles.includes("nl#first-blade-fear")) out.push({ bonusFormula: "1d10", label: "Первый Клинок (Добыча в Страхе): +1d10 урона" });
-  if (toggles.includes("nl#wt-talon")) out.push({ bonusDice: 1, label: "Пике Когтей: +1d10 урона" });
+  if (isMelee && ctx.rofMode === "charge" && toggles.includes("nl#wt-talon") &&
+      hasElite(actor, "Крылатый Ужас") && hasTalent(actor, "Talon Dive") &&
+      activeCon(actor).diveReady === `${cid()}:${game.combat?.round ?? 0}`) {
+    out.push({ firstHitDice: 1, label: "Пике Когтей: +1d10 урона первого попадания" });
+  }
   if (hasElite(actor, "Свежеватель") && isMelee) {
     const hasAnat = actor.items?.some(i => i.type === "trait" && /^Анатомия Боли/i.test(i.name));
     const anatActive = hasAnat && (ctx.calledShot || toggles.includes("nl#fl-anat"));
@@ -311,7 +315,7 @@ PSY_FX_PROVIDERS.push((actor, power, fx) => {
   }
   const con = activeCon(actor);
   const tok = targetToken(), tgt = targetActor();
-  if (tok && con.marks.some(m => m.uuid === tok.document?.uuid || m.name === tgt?.name)) {
+  if (tok && con.marks.some(m => m.uuid ? m.uuid === tok.document?.uuid : m.name === tgt?.name)) {
     fx.testMod += 5;
     fx.notes.push("Метка Кошмара на цели: +5 к психотесту");
   }
@@ -447,9 +451,13 @@ export function registerNightLordsHooks() {
   Hooks.on("createChatMessage", (msg) => {
     if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
     const atk = msg.getFlag(SYS, "attack");
-    if (!atk || !game.combat?.started) return;
+    if (!atk) return;
     const actor = resolveActor({ uuid: atk.actorUuid || atk.tokenUuid, id: atk.actorId });
-    if (!isNightLord(actor)) return;
+    if (atk.rofMode === "charge" && atk.charKey === "ws" &&
+        activeCon(actor).diveReady === `${cid()}:${game.combat?.round ?? 0}`) {
+      void actor.setFlag(SYS, "nlCon.diveReady", "");
+    }
+    if (!game.combat?.started || !isNightLord(actor)) return;
     const st = sceneState(game.combat.scene || canvas.scene);
     if (!st.acted) applyNightOp(game.combat.scene || canvas.scene, { acted: true });
   });

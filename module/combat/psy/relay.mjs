@@ -47,11 +47,13 @@ export async function dispatchPsyApply({ targetActorUuids = [], payload = {}, me
   }
 
   const localActors = [];
+  const seen = new Set();
   const remoteUuids = [];
   for (const uuid of uuids) {
     const doc = typeof globalThis.fromUuid === "function" ? await fromUuid(uuid).catch(() => null) : null;
     const actor = doc?.actor ?? (doc?.system ? doc : null);
-    if (!actor) continue;
+    if (!actor || seen.has(actor.uuid || actor)) continue;
+    seen.add(actor.uuid || actor);
     if (isGM || actor.isOwner) localActors.push(actor);
     // Сохраняем TokenDocument UUID (uuid), не подменяя его на actor.uuid!
     else remoteUuids.push(uuid);

@@ -41,6 +41,7 @@ export function addVaultBatch(state, entry = {}) {
     && b.source === source
     && b.maturity === maturity
     && b.purity === purity
+    && !!b.assessed === !!entry.assessed
     && (b.organId || "") === organId
     && !b.note
     && !(b.missingOrgans?.length)

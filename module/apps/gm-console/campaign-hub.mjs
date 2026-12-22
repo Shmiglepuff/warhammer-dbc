@@ -73,9 +73,20 @@ export async function saveCampaignHub(data) {
   await setWorldSetting(HUB_SETTING, data);
 }
 
+let pendingHubWrite = Promise.resolve();
+function updateHub(operation) {
+  const write = pendingHubWrite.then(operation);
+  pendingHubWrite = write.catch(() => {});
+  return write;
+}
+
 /** Добавить запись в авто-летопись сессии. */
 export async function appendSessionLog(text, { category = "note", isPublic = true, force = false } = {}) {
   if (!globalThis.game?.user?.isGM) return null;
+  return updateHub(() => appendLogEntry(text, category, isPublic, force));
+}
+
+async function appendLogEntry(text, category, isPublic, force) {
   const hub = readCampaignHub();
   if (!hub.log.recording && !force) return null;
   const clean = String(text ?? "").trim();
@@ -159,6 +170,20 @@ export class CampaignHub extends BaseApp {
   activeTab = "beats";
   npcFilter = "";
   #saveTimer = null;
+  #sessionEdits = null;
+  #flushSession() {
+    clearTimeout(this.#saveTimer);
+    this.#saveTimer = null;
+    const edits = this.#sessionEdits;
+    if (!edits) return pendingHubWrite;
+    this.#sessionEdits = null;
+    return updateHub(async () => {
+      const hub = readCampaignHub();
+      if (edits.number !== hub.session.number) return;
+      Object.assign(hub.session, edits);
+      await saveCampaignHub(hub);
+    });
+  }
   #npcFindTimer = null;
 
   async _prepareContext() {
@@ -234,16 +259,12 @@ export class CampaignHub extends BaseApp {
     if (!el) return;
     decorateApp(el);
 
-    const scheduleSessionSave = () => {
+    const scheduleSessionSave = event => {
+      const field = event.target.name === "hubTitle" ? "title" : "strongStart";
+      this.#sessionEdits ||= { number: ctx.session.number };
+      this.#sessionEdits[field] = event.target.value;
       clearTimeout(this.#saveTimer);
-      this.#saveTimer = setTimeout(async () => {
-        const hub = readCampaignHub();
-        const t = el.querySelector("input[name='hubTitle']");
-        const ss = el.querySelector("textarea[name='hubStrongStart']");
-        if (t) hub.session.title = t.value;
-        if (ss) hub.session.strongStart = ss.value;
-        await saveCampaignHub(hub);
-      }, 450);
+      this.#saveTimer = setTimeout(() => this.#flushSession(), 450);
     };
     el.querySelector("input[name='hubTitle']")?.addEventListener("input", scheduleSessionSave);
     el.querySelector("textarea[name='hubStrongStart']")?.addEventListener("input", scheduleSessionSave);
@@ -269,14 +290,14 @@ export class CampaignHub extends BaseApp {
   }
 
   async close(options) {
-    clearTimeout(this.#saveTimer);
-    this.#saveTimer = null;
+    await this.#flushSession();
     clearTimeout(this.#npcFindTimer);
     this.#npcFindTimer = null;
     return super.close?.(options);
   }
 
-  static #onSetTab(_ev, target) {
+  static async #onSetTab(_ev, target) {
+    await this.#flushSession();
     this.activeTab = target.dataset.tab || "beats";
     this.render();
   }
@@ -375,13 +396,17 @@ export class CampaignHub extends BaseApp {
     const hub = readCampaignHub();
     const b = hub.session.beats.find(x => x.id === target.dataset.id);
     if (!b) return;
-    if (b.sceneId) await transferPartyToScene(b.sceneId, { activate: true });
+    const destination = b.sceneId ? globalThis.game?.scenes?.get(b.sceneId) : globalThis.canvas?.scene;
+    if (b.sceneId && (!destination || !await transferPartyToScene(b.sceneId, { activate: true }))) {
+      globalThis.ui?.notifications?.warn?.("Эпизод не запущен. Проверьте сцену назначения и перенос отряда.");
+      return;
+    }
     if (b.playlistId) {
       const m = await import("./soundboard.mjs");
       await m.playMoodPlaylist(b.playlistId);
     }
     const scId = b.sceneId || globalThis.canvas?.scene?.id;
-    if (b.veilDelta) await veilShift(b.veilDelta, `Эпизод: ${b.title}`);
+    if (b.veilDelta && destination) await veilShift(destination, b.veilDelta, `Эпизод: ${b.title}`);
     if (scId && (b.terror !== "" || b.light)) {
       await applyNightToScenes([scId], {
         ...(b.terror !== "" ? { terror: Number(b.terror) } : {}),
@@ -583,13 +608,41 @@ export class CampaignHub extends BaseApp {
   }
 
   static async #onFinishSession() {
+    if (this._finishing) return;
+    this._finishing = true;
+    try {
+      await this.#flushSession();
+      await this.#finishSession();
+    } finally { this._finishing = false; }
+  }
+
+  async #finishSession() {
     const el = this.element;
     const xp = Number(el?.querySelector("input[name='wizXp']")?.value) || 0;
     const pf = Number(el?.querySelector("input[name='wizPf']")?.value) || 0;
     const nextTitle = el?.querySelector("input[name='wizNextTitle']")?.value?.trim() || "";
     const hub = readCampaignHub();
-    if (xp || pf) {
-      await grantAward(getPartyActors(), { xp, pf, reason: `Итоги сессии #${hub.session.number}: ${hub.session.title}` });
+    if (xp || pf || hub.session.pendingAward) {
+      // Persist the recipient list before the first payment. Each receipt lives in
+      // the same Actor update as XP and PF, so retries skip committed recipients.
+      const reward = hub.session.pendingAward || {
+        id: randomId(16), xp, pf, actors: getPartyActors().map(a => a.id)
+      };
+      if (!hub.session.pendingAward) {
+        hub.session.pendingAward = reward;
+        await saveCampaignHub(hub);
+        if (readCampaignHub().session.pendingAward?.id !== reward.id) return refuse("Не удалось сохранить список наград.");
+      }
+      const party = reward.actors.map(id => game.actors.get(id));
+      if (party.some(a => !a)) return refuse("Получатель награды не найден. Проверьте состав отряда.");
+      await grantAward(party, {
+        xp: reward.xp, pf: reward.pf, rewardId: reward.id,
+        reason: `Итоги сессии #${hub.session.number}: ${hub.session.title}`
+      });
+      if (party.some(a => a.getFlag(SYS, "sessionRewardId") !== reward.id)) {
+        return refuse("Не все награды записаны. При повторе опыт получат только пропущенные участники.");
+      }
+      delete hub.session.pendingAward;
     }
     const carriedSecrets = (hub.session.secrets || []).filter(s => !s.done);
     hub.session.number = (Number(hub.session.number) || 1) + 1;
@@ -599,6 +652,9 @@ export class CampaignHub extends BaseApp {
     hub.log.entries = [];
     hub.log.recording = false;
     await saveCampaignHub(hub);
+    if (readCampaignHub().session.number !== hub.session.number) {
+      return refuse("Не удалось сохранить завершение сессии. Повторите действие.");
+    }
     globalThis.ui?.notifications?.info?.(`Сессия завершена! Подготовлена сессия #${hub.session.number} (перенесено нераскрытых зацепок: ${carriedSecrets.length}).`);
     this.activeTab = "beats";
     this.render();

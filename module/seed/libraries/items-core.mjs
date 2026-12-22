@@ -17,10 +17,7 @@ export function registerCoreItemSeeders() {
     if (!game.user.isGM) return;
 
     const pack = game.packs.get("warhammer-dbc.chemistry");
-    if (!pack) {
-      console.warn("Warhammer DBC | Компендиум 'chemistry' не найден.");
-      return;
-    }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'chemistry' не найден.");
 
     const FOLDER_MAP = {
       medicine: "Медикаменты",
@@ -119,10 +116,7 @@ export function registerCoreItemSeeders() {
     if (!game.user.isGM) return;
 
     const pack = game.packs.get("warhammer-dbc.gear");
-    if (!pack) {
-      console.warn("Warhammer DBC | Компендиум 'gear' не найден.");
-      return;
-    }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'gear' не найден.");
 
     const FOLDER_MAP = { ...GEAR_CATEGORIES }; // key → RU имя папки
     const wantPathFor = (d) => {
@@ -210,10 +204,7 @@ export function registerCoreItemSeeders() {
     if (!game.user.isGM) return;
 
     const pack = game.packs.get("warhammer-dbc.tools");
-    if (!pack) {
-      console.warn("Warhammer DBC | Компендиум 'tools' не найден.");
-      return;
-    }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'tools' не найден.");
 
     const FOLDER_MAP = { ...TOOL_CATEGORIES }; // key → RU имя папки
     const wantPathFor = (d) => {
@@ -316,10 +307,7 @@ export function registerCoreItemSeeders() {
     if (!game.user.isGM) return;
 
     const pack = game.packs.get("warhammer-dbc.traits");
-    if (!pack) {
-      console.warn("Warhammer DBC | Компендиум 'traits' не найден.");
-      return;
-    }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'traits' не найден.");
 
     const BASE_TRAIT_SYNC_KEYS = [
       "description", "benefit", "source", "book", "slug",
@@ -405,7 +393,7 @@ export function registerCoreItemSeeders() {
     if (!game.user.isGM) return;
     const packId = "warhammer-dbc.diseases";
     const pack = game.packs.get(packId);
-    if (!pack) { console.warn("Warhammer DBC | Компендиум 'diseases' не найден."); return; }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'diseases' не найден.");
     const DISEASE_SYNC_KEYS = [
       "diseaseType", "severity", "god", "contagion", "incubation",
       "symptoms", "vectors", "cure", "description", "notes",
@@ -473,7 +461,7 @@ export function registerCoreItemSeeders() {
     const { POWER_ARMOUR_SYSTEMS } = await import("../../constants/power-armour-systems.mjs");
     if (!game.user.isGM) return;
     const pack = game.packs.get("warhammer-dbc.armour-systems");
-    if (!pack) { console.warn("Warhammer DBC | Компендиум 'armour-systems' не найден."); return; }
+    if (!pack) throw new Error("Warhammer DBC | Компендиум 'armour-systems' не найден.");
     const PAS_SYNC_KEYS = [
       "description", "notes", "availability", "weight", "modGroup",
       "category", "requirement", "activatable", "book", "source"

@@ -199,8 +199,11 @@ export async function runCogitatorHack(app) {
 export async function saveCogitatorDiary(app, payload) {
   const j = app.journal; if (!j) return;
   const d = getCog(j);
-  const page = app._page(d, app.currentPageId);
-  if (!page?.input) return;
+  const page = d?.pages?.find(p => p.id === app.currentPageId);
+  if (!page?.input) {
+    ui.notifications?.warn("Страница дневника недоступна. Скопируйте текст и выберите другую страницу.");
+    return false;
+  }
   const shared = !!page.inputShared;
   const req = (payload && typeof payload === "object")
     ? payload
@@ -212,7 +215,7 @@ export async function saveCogitatorDiary(app, payload) {
   if (game.user.isGM || j.isOwner) {
     try {
       const pages = foundry.utils.deepClone(d.pages || []);
-      const pg = pages.find(p => p.id === page.id); if (!pg) return;
+      const pg = pages.find(p => p.id === page.id); if (!pg) return false;
       if (op === "log-add") {
         const entry = {
           ts: Date.now(),
@@ -239,9 +242,11 @@ export async function saveCogitatorDiary(app, payload) {
         else { (pg.entries ||= {})[game.user.id] = val; }
       }
       await j.update({ [`flags.${NS}.${FLAG}.pages`]: pages });
+      return true;
     } catch (err) {
       console.error("warhammer-dbc | cogitatorDiary save:", err);
       ui.notifications?.error("Когитатор: не удалось сохранить запись дневника.");
+      return false;
     }
   } else {
     try {
@@ -255,9 +260,11 @@ export async function saveCogitatorDiary(app, payload) {
       app.cmdMsg = !sent
         ? "> НЕТ АКТИВНОГО ГМ: ИЗМЕНЕНИЕ НЕ СОХРАНЕНО"
         : (op === "log-del" ? "> ЗАПИСЬ УДАЛЕНА" : "> ЗАПИСЬ ОТПРАВЛЕНА");
+      if (!sent) return false;
     } catch (err) {
       console.warn("warhammer-dbc | cogitatorDiary:", err);
       app.cmdMsg = "> ОШИБКА ПЕРЕДАЧИ ЗАПИСИ";
+      return false;
     }
     if (app.rendered) app.render(false);
   }

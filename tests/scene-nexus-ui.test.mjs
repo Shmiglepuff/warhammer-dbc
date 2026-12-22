@@ -1,9 +1,10 @@
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("SceneNexus defaults to spacious responsive dimensions and exposes labeled controls", () => {
   const appSrc = fs.readFileSync(path.join(root, "module/apps/nexus/app.mjs"), "utf8");

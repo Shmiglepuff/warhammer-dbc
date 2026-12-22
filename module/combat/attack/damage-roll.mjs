@@ -250,9 +250,13 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
     Number(profile.tearingExtra) || 0
   );
   const effWp = tearingExtra > (Number(wp?.tearingExtra) || 0) ? { ...wp, tearingExtra } : wp;
-  dmgFormula = profile.avgDamage
-    ? applyAverageDamageFormula(dmgFormula)
-    : applyDamageDiceMods(dmgFormula, effWp);
+  const prepareDice = formula => profile.avgDamage
+    ? applyAverageDamageFormula(formula)
+    : applyDamageDiceMods(formula, effWp);
+  const firstHitFormula = !noDamage && tfx.firstHitDice
+    ? prepareDice(applyDamageFormulaDiceMods(dmgFormula, { bonusDice: tfx.firstHitDice, dieSizeOverride }))
+    : null;
+  dmgFormula = noDamage ? "0" : prepareDice(dmgFormula);
 
   let accurateDice = 0;
   let eldarAccExtremeDice = 0;
@@ -275,6 +279,11 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
     }
   }
 
+  // Кредо не складывается с Метким. Отдельный бросок не вызывает экстремальный урон.
+  const executionerShot = !!(tfx.executionerShot && !isMelee && rofMode === "single" &&
+    opts.aimed && (pointBlank || shortRange) && hit && deg >= 3 && !accurateDice);
+  if (executionerShot) accurateDice = 1;
+
   const damageRolls = [];
   const allRolls    = twinRoll ? [roll, twinRoll] : [roll];
   let sprayJammed   = false;
@@ -285,7 +294,8 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
 
   if (!noDamage && hit && hitsCount > 0 && (effDamage || isMelee)) {
     for (let i = 0; i < hitsCount; i++) {
-      let dmgRoll = await new Roll(dmgFormula).evaluate();
+      const hitFormula = i === 0 && firstHitFormula ? firstHitFormula : dmgFormula;
+      let dmgRoll = await new Roll(hitFormula).evaluate();
       allRolls.push(dmgRoll);
 
       // Артиллерия (стр. 169), Эльдарская Бритвенная Заточка по Сочленению, Пронзатель (S.b>4) или Экзарх Варп-Пауков:
@@ -294,7 +304,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
         || Boolean(tfx.rerollDmgBest)
         || (wp.eldarRazorSharp && isSingleAttack && locForHit(i) === "Сочленение / Шея");
       if (rerollDmgBest) {
-        const second = await new Roll(dmgFormula).evaluate();
+        const second = await new Roll(hitFormula).evaluate();
         allRolls.push(second);
         if (second.total > dmgRoll.total) dmgRoll = second;
       }
@@ -400,7 +410,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       // Маловажные NPC не наносят Экстремальный Урон (стр. 34), кроме оружия Extreme.
       if (actor.system?.minorNpc && !(wp.extremeThreshold < 10) && !opts.commandPresence) hasExtreme = false;
 
-      let extremeLevel = 0, critEffect = null, nightMaskApplied = false;
+      let extremeLevel = 0, critEffect = null, nightMaskApplied = false, nightMaskBonus = 0;
       if (hasExtreme) {
         const exRoll = await new Roll("1d5").evaluate();
         allRolls.push(exRoll);
@@ -409,7 +419,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
           if (maskNightDmg > 0) {
             total += maskNightDmg;
             nightMaskApplied = true;
-            bonusNote.push(`Маска Ночи +${maskNightDmg}`);
+            nightMaskBonus = maskNightDmg;
           }
         }
         extremeLevel = exRoll.total + (Number(profile.extraExtremeLevel) || 0);
@@ -425,8 +435,8 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       // Замена 1 куба урона на число Успехов (стр. 34): подсказываем возможную прибавку.
       const dosSwapGain = (Number.isFinite(lowestDie) && deg > lowestDie) ? (deg - lowestDie) : 0;
       damageRolls.push({
-        total, extremeLevel, hasExtreme, critEffect, bonusNote, deflagrateNote,
-        arcNote, arcTriggers, arcFormulaUsed, nightMaskApplied,
+        total, extremeLevel, hasExtreme, critEffect, bonusNote, executionerShot, deflagrateNote,
+        arcNote, arcTriggers, arcFormulaUsed, nightMaskApplied, nightMaskBonus,
         msPenalty, dosSwapGain, talentBonusRolls: hitTalentRolls
       });
     }

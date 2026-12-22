@@ -1,6 +1,8 @@
 // module/combat/auto-combat/quick-attack.mjs
 // «⚡ Быстрая атака» без диалога (Shift+Клик по оружию).
 
+import { resolveDoomBCRangeBand, unitToMetersFactor } from "../tactical-geometry.mjs";
+import { isHandShield } from "../hand-shield.mjs";
 import { MELEE_STANCES, GRIPS, resolveWeaponGrips, gripEffects } from "../../constants/combat.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "../weapon-properties.mjs";
 import { getModEffects, mergeWeaponPropEntries, effectiveRange, effectiveClip, effectiveRoF } from "../weapon-mods.mjs";
@@ -18,6 +20,11 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const isMelee = sys.weaponClass === "melee";
   const isThrown = sys.weaponClass === "thrown";
   const charKey = isMelee ? "ws" : "bs";
+  const ac = actor.system?.conditions || {};
+  if (ac.unconscious || ac.stunned || ac.stupor || ac.helpless) {
+    return ui.notifications?.warn("Персонаж не может действовать в текущем состоянии.");
+  }
+  if (ac.blinded && !isMelee) return ui.notifications?.warn("Ослеплённый персонаж не может стрелять.");
 
   const modFx = getModEffects(actor, item);
   const loadedAmmo = (!isMelee && sys.loadedAmmoId)
@@ -38,7 +45,8 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
 
   const gripList = isMelee ? resolveWeaponGrips(item) : [];
   const primGrip = gripList[0] || "";
-  const savedGripKey = isMelee ? (item.getFlag?.("warhammer-dbc", "hudGrip") || primGrip) : "";
+  const requestedGrip = isMelee ? item.getFlag?.("warhammer-dbc", "hudGrip") : "";
+  const savedGripKey = GRIPS[requestedGrip] && gripList.includes(requestedGrip) ? requestedGrip : primGrip;
   const gripDef = (isMelee && GRIPS[savedGripKey]) ? gripEffects(savedGripKey, savedGripKey !== primGrip) : null;
   const atkProfiles = Array.isArray(sys.profiles) ? sys.profiles : [];
   const rawProfIdx = item.getFlag?.("warhammer-dbc", "hudProfile");
@@ -55,6 +63,10 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const wp = aggregateAuto(resolveWeaponPropsList(entries));
   const qMod = isMelee ? (qualityEffects(item).auto.testMod || 0) : 0;
   const stance = MELEE_STANCES[actor.system?.meleeStance || "standard"] || {};
+  const shieldAttack = isMelee && stance.noAttack;
+  if (shieldAttack && !actor.items?.some(w => w.system.equipped && isHandShield(w))) {
+    return ui.notifications?.warn("В Защитной стойке для атаки нужен щит.");
+  }
   const stanceBonus = isMelee ? (stance.wsBonus ?? 0) : 0;
   const gripWsMod = isMelee ? (Number(gripDef?.ws) || 0) : 0;
   const curAim = actor.system?.aiming || "none";
@@ -67,24 +79,26 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
     ? talentAttackContext(actor, item, { isMelee })
     : { hit: [], range: new Set() };
   let rangeMod = 0, pointBlank = false, shortRange = false;
-  const atkTok = actor.token?.object ?? actor.getActiveTokens?.()[0] ?? null;
-  if (!isMelee && tgt && atkTok && canvas?.grid?.measurePath) {
+  const atkTok = actor.token?.object ?? canvas?.tokens?.controlled?.find(t => t.actor === actor) ?? actor.getActiveTokens?.()[0] ?? null;
+  if (tgt && atkTok && canvas?.grid?.measurePath) {
     const baseRng = effectiveRange(actor, item, modFx).eff;
     const rng = (isThrown && baseRng <= 0)
       ? Math.max(1, (Number(actor.system?.characteristics?.s?.bonus) || 0) * 3)
       : baseRng;
-    if (rng > 0) {
-      const dist = canvas.grid.measurePath([atkTok.center, tgt.center])?.distance ?? 0;
-      if (dist > rng * 3) {
-        return ui.notifications?.warn(`${item.name}: цель слишком далеко (${Math.round(dist)} м > ${rng * 3} м).`);
+    if (rng > 0 || isMelee || wp.spray) {
+      const sceneDistance = canvas.grid.measurePath([atkTok.center, tgt.center])?.distance;
+      const dist = Number(sceneDistance) * unitToMetersFactor(canvas.scene?.grid?.units);
+      const zone = resolveDoomBCRangeBand(dist, rng, { isMelee, isSpray: wp.spray, isThrown });
+      if (!zone.inRange) return ui.notifications?.warn(`${item.name}: цель вне дальности (${Math.round(dist * 100) / 100} м).`);
+      if (!isMelee) {
+        const pbRange = (Number(modFx.pointBlankRange) > 0) ? Number(modFx.pointBlankRange) : 3;
+        if (dist <= pbRange) { rangeMod = 30; pointBlank = true; }
+        else if (dist <= Math.ceil(rng / 2)) { rangeMod = 10; shortRange = true; }
+        else if (dist > rng * 2) { rangeMod = wp.gyroStabilized ? -10 : -30; }
+        else if (dist > rng) { rangeMod = -10; }
+        if (wp.scatter && (pointBlank || shortRange)) rangeMod += 10;
+        if (rangeMod < 0 && tCtx.range?.has("noLongPenalty")) rangeMod = 0;
       }
-      const pbRange = (Number(modFx.pointBlankRange) > 0) ? Number(modFx.pointBlankRange) : 3;
-      if (dist <= pbRange) { rangeMod = 30; pointBlank = true; }
-      else if (dist <= Math.ceil(rng / 2)) { rangeMod = 10; shortRange = true; }
-      else if (dist > rng * 2) { rangeMod = wp.gyroStabilized ? -10 : -30; }
-      else if (dist > rng) { rangeMod = -10; }
-      if (wp.scatter && (pointBlank || shortRange)) rangeMod += 10;
-      if (rangeMod < 0 && tCtx.range?.has("noLongPenalty")) rangeMod = 0;
     }
   }
 
@@ -101,9 +115,7 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const tgtMod = tgtMods.totalMod;
   const helpless = tgtMods.helpless;
 
-  const ac = actor.system?.conditions || {};
-  let atkCondMod = 0;
-  if (ac.blinded) atkCondMod += isMelee ? -30 : -999;
+  let atkCondMod = ac.blinded ? -30 : 0;
   if (isMelee && ac.prone) atkCondMod -= 20;
   if (!isMelee && ac.pinned) atkCondMod -= 20;
   const isEncumbered = (Number(actor.system?.encumbrance?.current) || 0) > (Number(actor.system?.encumbrance?.max) || Infinity);
@@ -135,6 +147,8 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
     + stanceBonus + gripWsMod + aimBonus + ammoMod + rangeMod + tgtMod + atkCondMod + talentHitMod
     + (cmdAtk.bonus || 0) + fatPen + rofBonus;
 
+  // Документы держим только на время броска, не записываем их в opts карточки.
+  const attackTargets = targetToken ? [targetToken] : [...(game.user?.targets ?? [])];
   if (curAim !== "none") await actor.update({ "system.aiming": "none" });
 
   const quickNote = [
@@ -155,7 +169,8 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
       ? (curAim === "half" ? `Полу-прицеливание (+${aimBonus})` : `Полное прицеливание (+${aimBonus})`)
       : "",
     attackNote: quickNote,
-    commandPresence: !!cmdAtk.presence.extreme
-  });
+    commandPresence: !!cmdAtk.presence.extreme,
+    fullAction: !!shieldAttack
+  }, attackTargets);
   return true;
 }

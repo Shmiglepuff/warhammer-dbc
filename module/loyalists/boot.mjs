@@ -205,7 +205,7 @@ export function registerLoyalistMechanics() {
     // Заряд Элитного Двигателя
     const ch = peekLoyalEngineCharge(actor);
     const atkNm = ch?.atkName || ch?.name || "";
-    if (ch?.atkHit)
+    if (ch?.atkHit && (!ch.atkChar || ch.atkChar === (isMelee ? "ws" : "bs")))
       res.hit.push({ key: "loy-eng-hit", label: `Двигатель (${atkNm})`, mod: ch.atkHit, auto: true });
     if (ch?.atkDice || ch?.atkDmg || ch?.atkPen) {
       const desc = [
@@ -245,7 +245,7 @@ export function registerLoyalistMechanics() {
 
     // Заряд Элитного Двигателя — НЕ сжигаем на превью; списываем только при commit === true либо в createChatMessage!
     const ch = peekLoyalEngineCharge(actor);
-    if (ch && (ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit)) {
+    if (ch && (!ch.atkChar || ch.atkChar === (ctx.isMelee ? "ws" : "bs")) && (ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit)) {
       if (toggles.includes("loy-eng-atk") || ch.atkHit) {
         out.push({
           bonusDice: ch.atkDice || 0,
@@ -302,13 +302,16 @@ export function registerLoyalistMechanics() {
       if (!ch) return;
 
       // 1) Реальная атака (карточка с флагом attack)
-      if (atk && (ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit)) {
+      if (atk && (!ch.atkChar || ch.atkChar === atk.charKey) && (ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit)) {
         const toggles = Array.isArray(atk.opts?.talentToggles) ? atk.opts.talentToggles : [];
         if (toggles.includes("loy-eng-atk") || ch.atkHit) {
           queueChargeTake(actor, "atk");
         }
       }
 
+      // Описание своей атаки содержит ссылки на Уклонение и Подавление.
+      // Они относятся к цели, а не к защитным броскам атакующего.
+      if (atk) return;
       const content = String(msg.content || "");
       // 2) Реальная манифестация психосилы (строго НЕ встречная карточка сопротивления!)
       if (ch.psyEpr || ch.psyPhen || ch.psyTest) {

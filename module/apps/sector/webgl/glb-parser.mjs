@@ -426,6 +426,23 @@ export function parseGlb(input) {
         const idxInfo = prim.indices != null ? readAccessorIndices(gltf, binBytes, prim.indices) : null;
         const mat = prim.material != null ? (materials[prim.material] || {}) : {};
         const pbr = mat.pbrMetallicRoughness || {};
+        // The GLB pass uses one UV buffer. Bake only a transform shared by every
+        // sampled texture, never a base-color transform onto a different normal map.
+        const textures = [pbr.baseColorTexture, pbr.metallicRoughnessTexture,
+          mat.normalTexture, mat.occlusionTexture, mat.emissiveTexture].filter(Boolean);
+        const transforms = textures.map(t => t.extensions?.KHR_texture_transform);
+        const tx = transforms[0];
+        if (tx && textures.every((t, i) => (transforms[i]?.texCoord ?? t.texCoord ?? 0) === 0
+            && JSON.stringify(transforms[i]) === JSON.stringify(tx))) {
+          const [sx, sy] = tx.scale || [1, 1], [ox, oy] = tx.offset || [0, 0];
+          const cos = Math.cos(tx.rotation || 0), sin = Math.sin(tx.rotation || 0);
+          uvs = uvs.slice();
+          for (let k = 0; k < uvs.length; k += 2) {
+            const x = uvs[k] * sx, y = uvs[k + 1] * sy;
+            uvs[k] = ox + cos * x - sin * y;
+            uvs[k + 1] = oy + sin * x + cos * y;
+          }
+        }
         const emStr = Number(mat.extensions?.KHR_materials_emissive_strength?.emissiveStrength) || 1.0;
         const emRaw = Array.isArray(mat.emissiveFactor) ? mat.emissiveFactor : [0, 0, 0];
 

@@ -42,7 +42,7 @@ export function sceneVeilTotal(scene = _currentScene()) {
  *   • `veilShift(scene, delta, note?)` — явная сцена;
  *   • `veilShift(delta, note?)` — текущая сцена (совместимость с apps/veil.mjs и API game.warhammerDBC).
  */
-export async function veilShift(arg1, arg2 = "", arg3 = "") {
+export async function veilShift(arg1, arg2 = "", arg3 = "", scope = null) {
   let scene;
   let delta;
   let note;
@@ -56,8 +56,8 @@ export async function veilShift(arg1, arg2 = "", arg3 = "") {
     note  = String(arg2 || "Сдвиг завесы");
   }
   if (!scene || !globalThis.game?.user?.isGM) return;
-  const v = readVeil(scene);
+  const v = readVeil(scene, scope);
   v.manual = (Number(v.manual) || 0) + delta;
   v.log = [{ delta, note, time: Date.now() }, ...(v.log || [])].slice(0, 30);
-  await writeVeil(scene, v);
+  await writeVeil(scene, v, scope);
 }

@@ -4,6 +4,7 @@
 //  зарядка Электу-Индукторами (стр. 367) и Техномистические таланты (стр. 105–106).
 // ═════════════════════════════════════════════════════════════════════════════
 
+import { inOwnerTurn } from "../../helpers/document-turn.mjs";
 import { ELECTOO_SOURCES } from "../../constants/noosphere-hacking.mjs";
 import { resolveActorFrameState } from "../../constants/implant-mechanics.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
@@ -87,7 +88,30 @@ export async function runNoosphericScan(actor, { quick = false } = {}) {
     return null;
   }
 
-  const doRoll = async ({ extraMod = 0, whisperX = 0, cogOcc = 0, dataquake = false } = {}) => {
+  const doRoll = (options = {}) => inOwnerTurn(actor, "scan", async () => {
+    const def = computeActorCyberDefense(actor);
+    if (!def.connected || !actor.isOwner) {
+      ui.notifications?.warn("Для сканирования нужны подключение к Ноосфере и доступ к листу.");
+      return null;
+    }
+    const combat = game.combat;
+    const round = combat?.started ? `${combat.id}:${combat.round}` : null;
+    const last = actor.getFlag("warhammer-dbc", "scanAttempt");
+    const reroll = round && last?.round === round;
+    if (reroll) {
+      if (!last.retry || !def.hasGlimpseOfOmniscience || !(actor.system.cognition?.value >= 1)) {
+        ui.notifications?.warn("Попытка Ноосферного Сканирования в этом раунде уже использована.");
+        return null;
+      }
+      const repeat = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "Проблеск Всеведенья" },
+        content: "<p>Повторить предыдущий тест Ноосферного Сканирования за 1 ⚙?</p>",
+        rejectClose: false
+      });
+      if (!repeat || round !== `${game.combat?.id}:${game.combat?.round}` ||
+          !computeActorCyberDefense(actor).connected || !(actor.system.cognition?.value >= 1)) return null;
+    }
+    const { extraMod = 0, whisperX = 0, cogOcc = 0, dataquake = false } = reroll ? last.options : options;
     const r1 = await new Roll("1d100").evaluate();
     const rolls = [r1];
     let r2 = null;
@@ -104,9 +128,14 @@ export async function runNoosphericScan(actor, { quick = false } = {}) {
       targetCogOccultaris: cogOcc,
       dataquake
     });
-    if (res.success && actor.isOwner) {
-      await actor.update({ "system.noosphere.scannedRound": true });
-    }
+    const patch = {};
+    if (res.success) patch["system.noosphere.scannedRound"] = true;
+    if (round) patch["flags.warhammer-dbc.scanAttempt"] = {
+      round, options: { extraMod, whisperX, cogOcc, dataquake },
+      retry: !reroll && !res.detected && !!res.canGlimpseReroll
+    };
+    if (reroll) patch["system.cognition.value"] = actor.system.cognition.value - 1;
+    if (Object.keys(patch).length) await actor.update(patch);
     const dice = (await Promise.all(rolls.map(r => r.render()))).join("");
     const modBits = [
       `Tech-Use(P): <b>${res.baseSkill}</b>`,
@@ -117,7 +146,8 @@ export async function runNoosphericScan(actor, { quick = false } = {}) {
     const rollTxt = r2 ? `${r1.total} / ${r2.total} → <b>${res.rollUsed}</b> (Преимущество · Инфо Бдение)` : `<b>${res.rollUsed}</b>`;
     const extras = [];
     if (res.autoIdentify && res.detected) extras.push("Инфо Бдение: засечённое Техночудо полностью распознано.");
-    if (!res.detected && res.canGlimpseReroll) extras.push("Проблеск Всеведенья: можно потратить 1 ⚙ для переброса Ноосферного Сканирования.");
+    if (reroll) extras.push("Проблеск Всеведенья: переброс за 1 ⚙.");
+    if (!reroll && !res.detected && res.canGlimpseReroll) extras.push("Проблеск Всеведенья: можно потратить 1 ⚙ для переброса Ноосферного Сканирования.");
     if (res.detected && !res.autoIdentify && res.canDecompile) extras.push("Декомпиляция: можно потратить 1 ⚙, чтобы распознать неизвестное Техночудо.");
 
     await ChatMessage.create(applyChatMode({
@@ -138,7 +168,7 @@ export async function runNoosphericScan(actor, { quick = false } = {}) {
       </div>`
     }, chatMode()));
     return res;
-  };
+  });
 
   if (quick) return doRoll({});
 
@@ -343,6 +373,10 @@ export function openNoosphericControlDialog(actor) {
         icon: '<i class="fa-solid fa-gamepad"></i>',
         label: "Подключиться (1 ⚙)",
         callback: async (html) => {
+          const def = computeActorCyberDefense(actor);
+          if (!def.connected || !def.uplink.canControl) {
+            return ui.notifications?.warn("Нет подключения или доступа к Ноосферному Контролю.");
+          }
           const cog = Number(actor.system?.cognition?.value) || 0;
           if (cog < 1) return ui.notifications?.warn("Недостаточно Когниции (нужно 1 ⚙).");
           await actor.update({ "system.cognition.value": cog - 1 });
@@ -607,6 +641,58 @@ export function openElectooRechargeDialog(actor) {
   }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "cyh-dialog"], width: 470 }).render(true);
 }
 
+/** Сумма списания, начисления и отчёта всегда одна. */
+function transferAmount(actor, ally, key, requested) {
+  const fail = msg => { ui.notifications?.warn(msg); return 0; };
+  if (!ally?.system?.[key] || ![...game.user.targets].some(t => t.actor?.uuid === ally.uuid)) {
+    return fail("Выберите союзника с подходящим запасом ресурса.");
+  }
+  if (key === "cognition" && (!computeActorCyberDefense(actor).connected || !computeActorCyberDefense(ally).connected)) {
+    return fail("Оба участника должны быть подключены к Ноосфере.");
+  }
+  const pool = ally.system[key];
+  const max = Number(pool.maxTotal ?? pool.max) || 0;
+  const amount = Math.min(requested, Math.max(0, max - Number(pool.value || 0)));
+  if (!amount) return fail("У союзника нет места для этого ресурса.");
+  if (!(actor.system[key]?.value >= amount)) return fail("Недостаточно ресурса для передачи.");
+  return amount;
+}
+
+function transferResource(actor, ally, key, requested) {
+  const apply = async () => {
+    const n = transferAmount(actor, ally, key, requested);
+    if (!n) return 0;
+    const from = Number(actor.system[key].value);
+    const path = `system.${key}.value`;
+    await actor.update({ [path]: from - n });
+    if (Number(actor.system[key].value) !== from - n) {
+      ui.notifications?.warn("Списание отменено, ресурс не передан.");
+      return 0;
+    }
+    if (!ally.isOwner) {
+      ui.notifications?.warn(`Нет прав на лист ${ally.name} — союзник или ГМ должен начислить +${n} вручную.`);
+      return n;
+    }
+    const credited = Number(ally.system[key].value || 0) + n;
+    try {
+      await ally.update({ [path]: credited });
+    } catch (error) {
+      await actor.update({ [path]: from });
+      throw error;
+    }
+    if (Number(ally.system[key].value) !== credited) {
+      await actor.update({ [path]: from });
+      ui.notifications?.warn("Начисление отменено, перевод не выполнен.");
+      return 0;
+    }
+    return n;
+  };
+  if (!ally?.isOwner) return inOwnerTurn(actor, "transfer", apply);
+  // Один порядок блокировок для встречных переводов.
+  const [a, b] = [actor, ally].sort((a, b) => a.uuid.localeCompare(b.uuid));
+  return inOwnerTurn(a, "transfer", () => inOwnerTurn(b, "transfer", apply));
+}
+
 /** 7. Быстрые действия Техномистических талантов: Разгон (Overclock), Облачная Когниция, Мотивное Причастие (стр. 105–106). */
 export async function runTechnomysticAction(actor, kind) {
   if (!actor) return;
@@ -627,11 +713,14 @@ export async function runTechnomysticAction(actor, kind) {
           icon: '<i class="fa-solid fa-fire"></i>',
           label: "Разогнать (1 ⚡)",
           callback: async (html) => {
-            const n = Math.max(1, Math.min(ib, parseInt(html.find("#oc-n").val(), 10) || 1));
+            const current = Number(actor.system?.cognition?.value) || 0;
+            const maxCog = Number(actor.system?.cognition?.max) || 0;
+            const n = Math.min(maxCog - current, ib, Math.max(1, parseInt(html.find("#oc-n").val(), 10) || 1));
+            if (n <= 0) return ui.notifications?.warn("Запас Когниции уже полон.");
             const enNow = Number(actor.system?.energy?.value) || 0;
             if (enNow < 1) return ui.notifications?.warn("Недостаточно Энергии (нужно 1 ⚡).");
             const intDmg = Number(actor.system?.charDamage?.int) || 0;
-            const nextCog = Math.min(maxCog, (Number(actor.system?.cognition?.value) || 0) + n);
+            const nextCog = current + n;
             await actor.update({
               "system.energy.value": enNow - 1,
               "system.cognition.value": nextCog,
@@ -668,24 +757,14 @@ export async function runTechnomysticAction(actor, kind) {
           icon: '<i class="fa-solid fa-share-nodes"></i>',
           label: "Передать ⚙",
           callback: async (html) => {
-            const n = Math.max(1, Math.min(2, parseInt(html.find("#cc-n").val(), 10) || 1));
-            const cogNow = Number(actor.system?.cognition?.value) || 0;
-            if (cogNow < n) return ui.notifications?.warn(`Недостаточно Когниции (${cogNow}/${n}).`);
+            const requested = Math.max(1, Math.min(2, parseInt(html.find("#cc-n").val(), 10) || 1));
+            if (!transferAmount(actor, ally, "cognition", requested)) return;
             const thr = computeActorCyberDefense(actor).techUseTotal;
             const roll = await new Roll("1d100").evaluate();
             const t = evalTest(roll.total, thr, testOpts(actor, "int"));
-            let allyCredited = false;
-            if (t.success) {
-              await actor.update({ "system.cognition.value": cogNow - n });
-              if (ally?.isOwner && ally.system?.cognition) {
-                const am = Number(ally.system.cognition.max) || 0;
-                const av = Number(ally.system.cognition.value) || 0;
-                await ally.update({ "system.cognition.value": am > 0 ? Math.min(am, av + n) : av + n });
-                allyCredited = true;
-              } else if (ally && !ally.isOwner) {
-                ui.notifications?.warn(`Нет прав на лист ${ally.name} — союзник или ГМ должен начислить +${n} ⚙ вручную.`);
-              }
-            }
+            const n = t.success ? await transferResource(actor, ally, "cognition", requested) : 0;
+            if (t.success && !n) return;
+            const allyCredited = ally.isOwner;
             const dice = await roll.render();
             await ChatMessage.create(applyChatMode({
               speaker: ChatMessage.getSpeaker({ actor }),
@@ -723,19 +802,10 @@ export async function runTechnomysticAction(actor, kind) {
           icon: '<i class="fa-solid fa-bolt"></i>',
           label: "Передать ⚡",
           callback: async (html) => {
-            const n = Math.max(1, Math.min(3, parseInt(html.find("#me-n").val(), 10) || 1));
-            const enNow = Number(actor.system?.energy?.value) || 0;
-            if (enNow < n) return ui.notifications?.warn(`Недостаточно Энергии (${enNow}/${n}).`);
-            await actor.update({ "system.energy.value": enNow - n });
-            let allyCredited = false;
-            if (ally?.isOwner && ally.system?.energy) {
-              const am = Number(ally.system.energy.maxTotal ?? ally.system.energy.max) || 0;
-              const av = Number(ally.system.energy.value) || 0;
-              await ally.update({ "system.energy.value": am > 0 ? Math.min(am, av + n) : av + n });
-              allyCredited = true;
-            } else if (ally && !ally.isOwner) {
-              ui.notifications?.warn(`Нет прав на лист ${ally.name} — союзник или ГМ должен начислить +${n} ⚡ вручную.`);
-            }
+            const requested = Math.max(1, Math.min(3, parseInt(html.find("#me-n").val(), 10) || 1));
+            const n = await transferResource(actor, ally, "energy", requested);
+            if (!n) return;
+            const allyCredited = ally.isOwner;
             await ChatMessage.create(applyChatMode({
               speaker: ChatMessage.getSpeaker({ actor }),
               content: `<div class="wh-roll-result wh-tech-chat-card">

@@ -279,16 +279,25 @@ export async function runMoveBatchToCargo(sheet, batchId) {
     const taken = consumeVaultUnits(cur, batchId, qty);
     if (!taken.ok) return;
     const cargoData = buildCargoPayloadFromBatch(taken.consumed, qty);
-    await sheet.actor.createEmbeddedDocuments("Item", [cargoData]);
+    const [cargo] = await sheet.actor.createEmbeddedDocuments("Item", [cargoData]);
+    if (!cargo) throw new Error("Создание груза отменено.");
     const fresh = normalizeApothecarionState(sheet.actor.system?.apothecarion);
     const applied = consumeVaultUnits(fresh, batchId, qty);
-    const baseState = applied.ok ? applied.state : taken.state;
+    if (!applied.ok) {
+      await cargo.delete();
+      return ui.notifications.warn("Партия изменилась во время переноса.");
+    }
+    const baseState = applied.state;
     const logged = pushApothecarionLog(baseState, {
       kind: "cargo", tone: "ok",
       title: "Перевод в Трюм",
       text: `${cargoData.name} ×${qty} перенесён на вкладку «Трюм» для перевозки/торговли.`
     });
-    await persistApoState(sheet, logged);
+    try { await persistApoState(sheet, logged); }
+    catch (err) {
+      await cargo.delete();
+      throw err;
+    }
     ui.notifications.info(`В Трюм перенесён стазис-контейнер ×${qty}.`);
   });
   if (maxQ === 1) return moveQty(1);
@@ -308,7 +317,9 @@ export function runImportCargoToVault(sheet, itemId) {
     const item = sheet.actor.items.get(itemId);
     const spec = buildBatchFromCargoItem(item);
     if (!item || !spec) return;
+    const original = item.toObject();
     await item.delete();
+    if (sheet.actor.items.has(itemId)) throw new Error("Удаление груза отменено.");
     const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
     const { state, batch } = addVaultBatch(cur, spec);
     const logged = pushApothecarionLog(state, {
@@ -316,7 +327,13 @@ export function runImportCargoToVault(sheet, itemId) {
       title: "Загрузка из Трюма",
       text: `${getLineageMeta(batch.lineage).label} ×${spec.qty} возвращено в Генный Свод.`
     });
-    await persistApoState(sheet, logged);
+    try { await persistApoState(sheet, logged); }
+    catch (err) {
+      if (!sheet.actor.items.has(itemId)) {
+        await sheet.actor.createEmbeddedDocuments("Item", [original], { keepId: true, renderSheet: false });
+      }
+      throw err;
+    }
     ui.notifications.info(`Загружено в Генный Свод: ×${spec.qty}.`);
   });
 }

@@ -7,6 +7,7 @@
 import {
   GMC_TPL, esc, safeImg, plural, makeAppBase, decorateApp, refuse, ensureGmcTemplates
 } from "./util.mjs";
+import { shipMoraleMaximum } from "../../constants/ship.mjs";
 import { postSimpleCard } from "./cards.mjs";
 import { getPartyActors, applyHealing, rollSkillCheck } from "./adapter.mjs";
 import { fastLearnerPctFromActor, applyFastLearnerXp } from "../../constants/fast-learner.mjs";
@@ -49,8 +50,10 @@ export class Downtime40kApp extends BaseApp {
   async _prepareContext() {
     await ensureGmcTemplates([`${GMC_TPL}/downtime.hbs`]);
     const heroes = getPartyActors().map(a => ({ id: a.id, name: a.name, img: safeImg(a.img) }));
-    const hasShip = (globalThis.game?.actors?.contents ?? []).some(a => a.type === "ship");
-    return { days: 7, hasShip, heroes, activities: DOWNTIME_ACTIVITIES_40K };
+    const ships = (globalThis.game?.actors?.contents ?? [])
+      .filter(a => a.type === "ship" && a.system?.shipRelation === "player")
+      .map(a => ({ id: a.id, name: a.name }));
+    return { days: 7, ships, hasShip: !!ships.length, pickShip: ships.length > 1, heroes, activities: DOWNTIME_ACTIVITIES_40K };
   }
 
   _onRender(ctx, opts) {
@@ -64,6 +67,10 @@ export class Downtime40kApp extends BaseApp {
     const el = this.element;
     const days = Math.max(1, Math.min(180, Number(el?.querySelector("input[name='dtDays']")?.value) || 7));
     const repairShip = Boolean(el?.querySelector("input[name='dtShip']")?.checked);
+    const ship = repairShip ? game.actors.get(el?.querySelector("select[name='dtFlagship']")?.value) : null;
+    if (repairShip && (ship?.type !== "ship" || ship.system.shipRelation !== "player")) {
+      return refuse("Выберите флагман из кораблей отряда.");
+    }
     const heroes = getPartyActors();
     if (!heroes.length) return refuse("Нет героев для межсезонья.");
 
@@ -120,14 +127,13 @@ export class Downtime40kApp extends BaseApp {
     }
 
     if (repairShip) {
-      const ship = (globalThis.game?.actors?.contents ?? []).find(a => a.type === "ship");
       if (ship) {
         const hiMax = Number(ship.system?.derived?.hullIntegrityMax) || Number(ship.system?.hullIntegrity?.max) || 0;
         const hiCur = Number(ship.system?.hullIntegrity?.value) || 0;
         const rep = Math.max(0, Math.min(Math.max(0, hiMax - hiCur), Math.max(2, Math.round(days / 2))));
         const upd = {};
         if (rep > 0) upd["system.hullIntegrity.value"] = hiCur + rep;
-        const morMax = Number(ship.system?.derived?.moraleMax) || Number(ship.system?.crew?.moraleMax) || 100;
+        const morMax = shipMoraleMaximum(ship.system);
         const morCur = Number(ship.system?.crew?.morale) || 0;
         if (morCur < morMax) {
           upd["system.crew.morale"] = Math.min(morMax, morCur + 5);

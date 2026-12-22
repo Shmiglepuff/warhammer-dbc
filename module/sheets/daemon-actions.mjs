@@ -20,19 +20,22 @@ import {
   computeVesselFeastHeal
 } from "../constants/daemon-automation.mjs";
 
+import { inOwnerTurn } from "../helpers/document-turn.mjs";
+
 const NS = "warhammer-dbc";
 
 function getFlagSafe(doc, key) {
   return typeof doc?.getFlag === "function" ? doc.getFlag(NS, key) : doc?.flags?.[NS]?.[key];
 }
 
-function candidateActors(excludeId = "") {
+function candidateActors(excludeId = "", byUuid = false) {
   const seen = new Set();
   const out = [];
   const push = (a, tag = "") => {
-    if (!a || a.id === excludeId || seen.has(a.id)) return;
+    const ref = byUuid ? a?.uuid : a?.id;
+    if (!a || ref === excludeId || seen.has(ref)) return;
     if (!["character", "daemon", "demonPrince"].includes(a.type)) return;
-    seen.add(a.id);
+    seen.add(ref);
     out.push({ actor: a, tag });
   };
   for (const t of (game.user?.targets || [])) push(t?.actor, "цель");
@@ -52,7 +55,7 @@ function resolveActorByIdOrUuid(idOrUuid) {
 }
 
 /** Применить непоглощаемый урон Варп-Нестабильности и автоматически изгнать демона при падении < 0 Ран (стр. 110). */
-export async function applyWarpInstabilityDamage(daemon, damage, { reason = "Варп-Нестабильность" } = {}) {
+export async function applyWarpInstabilityDamage(daemon, damage, { reason = "Варп-Нестабильность", repel = false } = {}) {
   if (!daemon) return null;
   if (!daemon.isOwner && !game.user?.isGM) {
     ui.notifications?.warn("Применять урон Нестабильности может владелец демона или ГМ.");
@@ -64,7 +67,9 @@ export async function applyWarpInstabilityDamage(daemon, damage, { reason = "В�
   const banished = rawNext < 0;
   const nextW = Math.max(0, rawNext);
 
-  await daemon.update({ "system.wounds.value": nextW });
+  const patch = { "system.wounds.value": nextW };
+  if (repel) patch[`flags.${NS}.possessionDuel.repelApplied`] = true;
+  await daemon.update(patch);
   if (banished) {
     try { await markDead(daemon); } catch (err) { console.warn("warhammer-dbc | daemon banish markDead:", err); }
     await daemon.setFlag?.(NS, "manifestTracker", null);
@@ -84,11 +89,39 @@ export async function applyWarpInstabilityDamage(daemon, damage, { reason = "В�
   return { dmg, cur, nextW, banished };
 }
 
+function samePossessionTarget(duel, target) {
+  return duel.targetUuid ? duel.targetUuid === target.uuid : duel.targetId === target.id;
+}
+
+/** Карточка действительна только для выдавшего её раунда и его цели. */
+export async function usePossessionCard(daemon, target, command, cardId) {
+  if (!daemon?.isOwner || !target || !cardId) return null;
+  return inOwnerTurn(daemon, "possession", async () => {
+    const duel = getFlagSafe(daemon, "possessionDuel");
+    if (duel?.cardId !== cardId || !samePossessionTarget(duel, target)) return null;
+    switch (command) {
+      case "next":
+        if (duel.status !== "ongoing") return null;
+        return executePossessionRound(daemon, target, duel);
+      case "repel":
+        if (duel.status !== "repelled" || duel.repelApplied) return null;
+        return applyWarpInstabilityDamage(daemon, duel.repelDamage, { reason: "Отпор Одержимости (1d10 E)", repel: true });
+      case "host":
+        if (duel.status !== "possessed") return null;
+        return applyPossessionTakeover(daemon, target, duel.hostBonus);
+      case "leave":
+        if (!["possessed", "host"].includes(duel.status)) return null;
+        return leavePossessedHost(daemon, target);
+      default: return null;
+    }
+  });
+}
+
 /** Выполнить один раунд Атаки Одержимостью (W+0 vs W+0 до 5 СУ, стр. 109) и записать прогресс на демона. */
 export async function executePossessionRound(daemon, target, { daemonMod = 0, targetMod = 0 } = {}) {
   if (!daemon || !target) return null;
   const duel = getFlagSafe(daemon, "possessionDuel") || null;
-  const sameTarget = duel && duel.status === "ongoing" && (duel.targetUuid === target.uuid || duel.targetId === target.id);
+  const sameTarget = duel && duel.status === "ongoing" && samePossessionTarget(duel, target);
   const prevDaemonWins = sameTarget ? (Number(duel.daemonWins) || 0) : 0;
   const prevTargetWins = sameTarget ? (Number(duel.targetWins) || 0) : 0;
   const roundNum = sameTarget ? ((Number(duel.round) || 0) + 1) : 1;
@@ -119,6 +152,7 @@ export async function executePossessionRound(daemon, target, { daemonMod = 0, ta
   });
 
   const nextState = {
+    cardId: foundry.utils.randomID(), repelApplied: false, repelDamage: 0, hostBonus: 0, bonusWounds: 0,
     targetId: target.id,
     targetUuid: target.uuid || target.id,
     targetName: target.name,
@@ -129,7 +163,6 @@ export async function executePossessionRound(daemon, target, { daemonMod = 0, ta
     daemonMod: Number(daemonMod) || 0,
     targetMod: Number(targetMod) || 0
   };
-  await daemon.setFlag?.(NS, "possessionDuel", nextState);
 
   let outcomeHtml = "";
   let extraRolls = [dRollObj, tRollObj];
@@ -139,6 +172,7 @@ export async function executePossessionRound(daemon, target, { daemonMod = 0, ta
 
   if (res.status === "possessed") {
     const bonusWoundsRoll = await new Roll("1d10+3").evaluate();
+    nextState.hostBonus = bonusWoundsRoll.total;
     extraRolls.push(bonusWoundsRoll);
     const dWb = Number(daemon.system?.characteristics?.wp?.bonus) || Math.floor(dWp / 10);
     const dInfB = Number(daemon.system?.characteristics?.inf?.bonus) || 0;
@@ -154,22 +188,23 @@ export async function executePossessionRound(daemon, target, { daemonMod = 0, ta
         • ${ejectLine}
       </div>`;
     actionButtons = `<div class="dx-chat-acts">
-      <button type="button" class="wh-daemon-possess-host" data-actor-uuid="${dActorUuid}" data-target-uuid="${tActorUuid}" data-bonus-wounds="${bonusWoundsRoll.total}">
+      <button type="button" class="wh-daemon-possess-host" data-card-id="${nextState.cardId}" data-actor-uuid="${dActorUuid}" data-target-uuid="${tActorUuid}" data-bonus-wounds="${bonusWoundsRoll.total}">
         <i class="fa-solid fa-skull"></i> Перевести демона в Хост (+${bonusWoundsRoll.total} Ран хосту)
       </button>
-      <button type="button" class="wh-daemon-possess-leave" data-actor-uuid="${dActorUuid}" data-target-uuid="${tActorUuid}">
+      <button type="button" class="wh-daemon-possess-leave" data-card-id="${nextState.cardId}" data-actor-uuid="${dActorUuid}" data-target-uuid="${tActorUuid}">
         <i class="fa-solid fa-door-open"></i> Покинуть Хост (3d10 урон души + 1d10 Порчи)
       </button>
     </div>`;
   } else if (res.status === "repelled") {
     const repelRoll = await new Roll("1d10").evaluate();
+    nextState.repelDamage = repelRoll.total;
     extraRolls.push(repelRoll);
     outcomeHtml = `<span class="roll-failure">🛡️ ЖЕРТВА ОТБИЛА ОДЕРЖИМОСТЬ (${res.targetWins}/5)!</span>
       <div class="dmg-tb-note">
         <b>${esc(daemon.name)}</b> отброшен, не может атаковать Одержимостью <b>${esc(target.name)}</b> в течение <b>24 часов</b> и получает <b>${repelRoll.total}</b> непоглощаемого E Dmg в торс (1d10).
       </div>`;
     actionButtons = `<div class="dx-chat-acts">
-      <button type="button" class="wh-daemon-possess-repel-dmg" data-actor-uuid="${dActorUuid}" data-dmg="${repelRoll.total}">
+      <button type="button" class="wh-daemon-possess-repel-dmg" data-card-id="${nextState.cardId}" data-target-uuid="${tActorUuid}" data-actor-uuid="${dActorUuid}" data-dmg="${repelRoll.total}">
         <i class="fa-solid fa-bolt"></i> Применить ${repelRoll.total} E Dmg демону
       </button>
     </div>`;
@@ -184,12 +219,13 @@ export async function executePossessionRound(daemon, target, { daemonMod = 0, ta
       : "";
     outcomeHtml = `${roundLine} · Счёт: <b>Демон ${res.daemonWins}/5</b> — <b>${esc(target.name)} ${res.targetWins}/5</b>${tieNote}`;
     actionButtons = `<div class="dx-chat-acts">
-      <button type="button" class="wh-daemon-possess-next" data-actor-uuid="${dActorUuid}" data-target-uuid="${tActorUuid}" data-dmod="${Number(daemonMod) || 0}" data-tmod="${Number(targetMod) || 0}">
+      <button type="button" class="wh-daemon-possess-next" data-card-id="${nextState.cardId}" data-actor-uuid="${dActorUuid}" data-target-uuid="${tActorUuid}" data-dmod="${Number(daemonMod) || 0}" data-tmod="${Number(targetMod) || 0}">
         <i class="fa-solid fa-dice-d20"></i> Следующий раунд Одержимости (${roundNum + 1})
       </button>
     </div>`;
   }
 
+  await daemon.setFlag?.(NS, "possessionDuel", nextState);
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor: daemon }),
     rolls: extraRolls,
@@ -294,16 +330,16 @@ export async function openPossessionDialog(daemon) {
 
   const duel = getFlagSafe(daemon, "possessionDuel") || null;
   const feat = actorDaemonFeatures(daemon);
-  const cands = candidateActors(daemon.id);
-  const preId = duel?.targetId || game.user?.targets?.first?.()?.actor?.id || cands[0]?.actor?.id || "";
+  const cands = candidateActors(daemon.uuid, true);
+  const preId = duel?.targetUuid || duel?.targetId || game.user?.targets?.first?.()?.actor?.uuid || cands[0]?.actor?.uuid || "";
   const trueNameOn = Boolean(daemon.system?.trueNameKnown);
   const curHost = duel?.status === "host" ? resolveActorByIdOrUuid(duel.targetUuid || duel.targetId) : null;
 
   const optsHtml = cands.length
     ? cands.map(({ actor: a, tag }) => {
       const wp = Number(a.system?.characteristics?.wp?.total ?? a.system?.characteristics?.wp?.base) || 0;
-      const sel = a.id === preId ? "selected" : "";
-      return `<option value="${esc(a.id)}" ${sel}>${esc(a.name)} (W ${wp}${tag ? ` · ${tag}` : ""})</option>`;
+      const sel = (a.uuid === preId || a.id === preId) ? "selected" : "";
+      return `<option value="${esc(a.uuid || a.id)}" ${sel}>${esc(a.name)} (W ${wp}${tag ? ` · ${tag}` : ""})</option>`;
     }).join("")
     : `<option value="">— Нет доступных персонажей в мире —</option>`;
 

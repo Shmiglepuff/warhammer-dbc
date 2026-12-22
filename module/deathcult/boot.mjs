@@ -257,7 +257,7 @@ export function registerDeathCultMechanics() {
     // Creed of the Cult — Палачи (одиночный прицельный выстрел на 3+ Успеха → +1d10 Dmg)
     if (!isMelee && toggles.includes("dc-creed-exec-shot") && (creed === "executioner" || creed === "any")) {
       out.push({
-        bonusDice: 1,
+        executionerShot: true,
         label: "Кредо Палачей (3+ Успеха в упор/Короткой): +1d10 Dmg (не вызывает Экстр. урон, не сумм. с Accurate)"
       });
     }

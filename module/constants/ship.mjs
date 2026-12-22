@@ -254,7 +254,11 @@ export function isShipNodeDown(s) {
   return !!s?.damaged || (!!s?.status && s.status !== "intact" && s.status !== "depressurized");
 }
 
-/** Разрешить выучку экипажа (CR) из строки CREW_RATING_TABLE или числа; по умолчанию 30. */
+export function shipMoraleMaximum(system) {
+  return (Number(system?.crew?.moraleMax) || 100) + (Number(system?.derived?.moraleMaxBonus) || 0);
+}
+
+/** Разрешить выучку экипажа (CR) из строки CREW_RATING_TABLE или числа, по умолчанию 30. */
 export function crewRatingSkill(rating, fallback = 30) {
   if (rating == null || rating === "") return fallback;
   const n = Number(rating);

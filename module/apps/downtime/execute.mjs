@@ -17,7 +17,7 @@ function _skillVal(actor, key) {
   const sk = actor?.system?.skills?.[key];
   if (!sk) return null;
   const total = Number(sk.total ?? sk.value);
-  return Number.isFinite(total) && total > 0 ? total : null;
+  return Number.isFinite(total) ? total : null;
 }
 
 export function listRetinueMembers() {
@@ -61,14 +61,25 @@ export function buildActorSnapshot(asg, retinueMembers) {
     return {
       actor: null,
       name: ret.name,
-      loyalty: Number(ret.loyalty) || 75,
-      strength: Number(ret.strength) || 5
+      loyalty: Number(ret.loyalty ?? 75),
+      strength: Number(ret.strength ?? 5)
     };
   }
   return { actor: null, name: asg.actorName || "Исполнитель" };
 }
 
+// Foundry возвращает undefined также для обновлений без изменений.
+async function updateIfChanged(actor, patch) {
+  const differs = () => Object.entries(patch).some(([path, value]) =>
+    path.split(".").reduce((o, key) => o?.[key], actor._source ?? actor) !== value);
+  if (differs() && !await actor.update(patch) && differs()) throw Error("Изменения исполнителя отменены.");
+}
+
 async function _applyAssignmentToWorld(asg, res, actor) {
+  if (actor && asg.kind === "training") {
+    const total = Number(actor._source?.system?.experience?.total ?? actor.system?.experience?.total) || 0;
+    await updateIfChanged(actor, { "system.experience.total": total + res.actorDeltas.xpDelta });
+  }
   if (actor && asg.kind === "medicae") {
     const patch = {};
     const wMax = Number(actor.system?.wounds?.max) || 0;
@@ -87,7 +98,7 @@ async function _applyAssignmentToWorld(asg, res, actor) {
     if (actor.system?.wounds && "firstAidUsed" in actor.system.wounds) {
       patch["system.wounds.firstAidUsed"] = false;
     }
-    if (Object.keys(patch).length) await actor.update(patch);
+    await updateIfChanged(actor, patch);
     return;
   }
 
@@ -108,13 +119,13 @@ async function _applyAssignmentToWorld(asg, res, actor) {
       const sCur = Number(actor.system?.structure?.value) || 0;
       if (sMax > 0) patch["system.structure.value"] = Math.min(sMax, sCur + (res.actorDeltas.structureDelta || 0));
     }
-    if (Object.keys(patch).length) await actor.update(patch);
+    await updateIfChanged(actor, patch);
     return;
   }
 
   if ((asg.kind === "craft" || asg.kind === "biolab") && asg.projectId) {
     const proj = loadCraftProjects().find(p => p.id === asg.projectId);
-    if (!proj) return;
+    if (!proj || (proj.mode === "bio") !== (asg.kind === "biolab")) throw Error("Проверьте тип проекта Мастерской.");
     if (asg.kind === "craft") {
       const curP = proj.project || { accumulated: 0, shifts: 0, fatigue: 0, log: [] };
       const gain = Number(res.metrics?.estimatedSuccesses) || 0;
@@ -125,14 +136,14 @@ async function _applyAssignmentToWorld(asg, res, actor) {
         dos: Number(res.metrics?.dos) || 0,
         gain
       }]).slice(-30);
-      await patchCraftProject(proj.id, {
+      if (!await patchCraftProject(proj.id, {
         project: {
           accumulated: (curP.accumulated || 0) + gain,
           shifts: (curP.shifts || 0) + res.shifts,
           fatigue: (curP.fatigue || 0) + (Number(res.metrics?.fatigueGain) || 0),
           log: nextLog
         }
-      });
+      })) throw Error("Не удалось записать смену.");
     } else {
       const addCycles = Number(res.metrics?.growthCyclesCompleted) || 1;
       const nextCycle = (proj.bioCycle || 0) + addCycles;
@@ -144,7 +155,7 @@ async function _applyAssignmentToWorld(asg, res, actor) {
         outcome: String(res.metrics?.stabilityLabel || "цикл межсессионки"),
         quality: String(proj.bioTarget || "common")
       }]).slice(-50);
-      await patchCraftProject(proj.id, { bioCycle: nextCycle, bioLog: nextBioLog });
+      if (!await patchCraftProject(proj.id, { bioCycle: nextCycle, bioLog: nextBioLog })) throw Error("Не удалось записать цикл.");
     }
   }
 }
@@ -153,7 +164,11 @@ async function _applyAssignmentToWorld(asg, res, actor) {
 export async function executeDowntimeCycle(st) {
   const isWarp = st.mode === "warp";
   const activeList = st.assignments.filter(a => !a.done);
-  const toRun = activeList.length ? activeList : st.assignments;
+  const toRun = activeList;
+  if (!toRun.length && st.assignments.length && !st.pendingTransit) {
+    globalThis.ui?.notifications?.info?.("Все задания выполнены. Для повтора сбросьте отметки.");
+    return { report: null, warpEvents: [], results: [] };
+  }
   const retinue = listRetinueMembers();
   const ship = st.shipId ? (globalThis.game?.actors?.get?.(st.shipId) || null) : null;
   const summary = computeTransitSummary({
@@ -169,7 +184,14 @@ export async function executeDowntimeCycle(st) {
     const snap = buildActorSnapshot(asg, retinue);
     const res = resolveDowntimeAssignment(asg, { days: st.days, actorSnapshot: snap });
     results.push(res);
-    await _applyAssignmentToWorld(asg, res, snap.actor);
+    try {
+      await _applyAssignmentToWorld(asg, res, snap.actor);
+      asg.done = true;
+    } catch (error) {
+      // Уже применённые назначения не должны повторяться при следующем запуске.
+      await saveDowntimeState(st);
+      throw error;
+    }
   }
 
   const warpEvents = isWarp
@@ -199,9 +221,17 @@ export async function executeDowntimeCycle(st) {
         shipPatch["system.crew.population"] = Math.max(0, Math.min(cpMax, cpCur + warpTotals.crewDelta));
       }
     }
-    if (Object.keys(shipPatch).length) await ship.update(shipPatch);
+    try {
+      await updateIfChanged(ship, shipPatch);
+    } catch (error) {
+      // Перезапуск должен завершить перелёт без повторного лечения и начисления XP.
+      st.pendingTransit = true;
+      await saveDowntimeState(st);
+      throw error;
+    }
   }
 
+  delete st.pendingTransit;
   const report = {
     title: st.title,
     mode: st.mode,

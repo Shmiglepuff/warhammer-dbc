@@ -198,6 +198,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
     : null;
   if (shieldResult?.blocked) return { netDamage: 0, blocked: true };
 
+  let priorCoating = null;
   // Аблативная модификация брони/щита (+5 AP, −1 за каждое попадание по прикрытой зоне; приоритет щиту).
   if (!unsoakable && !damageData.ignoreArmor && !warpSoak && !isJointPre && !isEyePre && rawDamage > 0) {
     const itemsList = actorItemsArray(actor);
@@ -235,6 +236,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
     }
     if (ablTargetMod) {
       const { deg, rem } = remForAbl(ablTargetMod);
+      priorCoating = { id: ablTargetMod.id, degraded: deg };
       const nextDeg = deg + 1;
       const nextRem = Math.max(0, rem - 1);
       if (typeof ablTargetMod.setFlag === "function") {
@@ -306,11 +308,11 @@ export async function applyDamageToActor(actor, damageData = {}) {
   // Вызываем consumer также если броневая аблативная защита поглотила весь удар, чтобы Undo-снимок восстановил её.
   let tempAblativeAbsorbed = 0;
   let ablUndoSnapshotId = null;
-  if ((netDamage > 0 || armorAblativeSnapshot.length > 0) && typeof _ablativeConsumer === "function") {
+  if ((netDamage > 0 || armorAblativeSnapshot.length > 0 || priorCoating) && typeof _ablativeConsumer === "function") {
     const consumerDamageData = armorAblativeSnapshot.length
       ? { ...damageData, armorAblativeSnapshot }
       : damageData;
-    const ablRes = await _ablativeConsumer({ actor, netDamage, hitLocation: effectiveHitLocation, damageData: consumerDamageData });
+    const ablRes = await _ablativeConsumer({ actor, netDamage, priorCoating, hitLocation: effectiveHitLocation, damageData: consumerDamageData });
     if (ablRes && typeof ablRes === "object") {
       if (ablRes.undoSnapshotId) ablUndoSnapshotId = String(ablRes.undoSnapshotId);
       const absorbed = Math.max(0, Number(ablRes.absorbed) || 0);
@@ -516,6 +518,14 @@ export async function applyDamageToActor(actor, damageData = {}) {
     }
   }
 
+  const mockery = Boolean(gotCritical && !sanctified && (
+    ((actor.type === "daemon" || actor.type === "demonPrince") && actor.system.allegiance === "nurgle")
+    || actor.items?.some(i => i.type === "trait" && /Mockery of Life|Насмешка Над Жизнью/i.test(i.name))
+  ));
+  const mockeryId = mockery ? foundry.utils.randomID() : "";
+  if (mockeryId || (gotCritical && actor.getFlag?.("warhammer-dbc", "mockeryId"))) {
+    actorUpdate["flags.warhammer-dbc.mockeryId"] = mockeryId;
+  }
   if (Object.keys(actorUpdate).length > 0) {
     const updateOpts = { whAblativeHandled: true };
     if (ablUndoSnapshotId) updateOpts.whUndoSnapshotId = ablUndoSnapshotId;
@@ -559,11 +569,6 @@ export async function applyDamageToActor(actor, damageData = {}) {
   // Для Сус-ан сначала даём откатиться условному спасброску крита (напр. T+0) через applyCriticalEffects:
   // кнопка Сус-ан W+30 появляется ТОЛЬКО если спасбросок провален или крит безусловно смертелен.
   const canSusan = Boolean(((gotCritical && newCritical <= 15) || extremeCritLevel > 0) && actor.type === "character" && phys.susan);
-  const mockery = Boolean(gotCritical && !sanctified && (
-    ((actor.type === "daemon" || actor.type === "demonPrince") && actor.system.allegiance === "nurgle")
-    || actor.items?.some(i => i.type === "trait" && /Mockery of Life|Насмешка Над Жизнью/i.test(i.name))
-  ));
-
   const critFx = critEffect
     ? await applyCriticalEffects(actor, critEffect, { noDeath: canSusan || mockery })
     : { html: "", rolls: [], died: false, savedFromDeath: false, pendingDeath: false, sawDeadOp: false, autoApplied: false };
@@ -580,7 +585,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
       ${critEffect ? `<div class="roll-crit-effect">${critEffect}</div>` : ""}
       ${critFx.html}
       ${susan ? `<button type="button" class="wh-susan-btn" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}">${rollIcon("heart", "#8fd0ff")}Сус-ан Мембрана: тест W+30</button>` : ""}
-      ${mockery ? `<button type="button" class="wh-mockery-btn" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}" data-lethal="${deadly ? 1 : 0}">${rollIcon("skull", "#8ec957")}Насмешка Над Жизнью: тест T+10 (остаться на 0 Ран)</button>` : ""}
+      ${mockery ? `<button type="button" class="wh-mockery-btn" data-mockery-id="${esc(mockeryId)}" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}" data-lethal="${deadly ? 1 : 0}">${rollIcon("skull", "#8ec957")}Насмешка Над Жизнью: тест T+10 (остаться на 0 Ран)</button>` : ""}
     </div>` : (extremeCritLevel > 0 && critEffect ? `
     <div class="dmg-critical-block">
       <b>Экстремальный критический эффект</b> · уровень: <b>${extremeCritLevel}</b>

@@ -36,6 +36,7 @@ import {
   kindOfImplant,
   systemDefById,
   pickFreeBodySide,
+  activateImplant,
   mergeImplantCatalog,
   checkImplantEligibility,
   buildSurgeonCatalogView,
@@ -348,37 +349,6 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     };
   }
 
-  async _extractItemsForFrameSwap(itemsToExtract = []) {
-    const names = [];
-    const patches = [];
-    for (const old of itemsToExtract) {
-      if (!old) continue;
-      const patch = { _id: old.id, [`flags.${NS}.-=${NS_INST}`]: null };
-      if (old.system?.shield?.status === "active" || old.system?.shield?.equipped) {
-        patch["system.shield.status"] = "inactive";
-        patch["system.shield.equipped"] = false;
-        if (!old.system.shield.isSpecialRating) patch["system.shield.currentRating"] = 0;
-      }
-      patches.push(patch);
-      names.push(splitImplantTitle(old.name).ru);
-    }
-    if (patches.length) {
-      if (typeof this.actor?.updateEmbeddedDocuments === "function") {
-        await this.actor.updateEmbeddedDocuments("Item", patches);
-      } else {
-        for (const old of itemsToExtract) {
-          if (!old) continue;
-          await old.unsetFlag(NS, NS_INST);
-          if (old.system?.shield?.status === "active" || old.system?.shield?.equipped) {
-            const shPatch = { "system.shield.status": "inactive", "system.shield.equipped": false };
-            if (!old.system.shield.isSpecialRating) shPatch["system.shield.currentRating"] = 0;
-            await old.update(shPatch);
-          }
-        }
-      }
-    }
-    return names;
-  }
 
   async _installFromKey(key) {
     if (this._busy) return;
@@ -395,20 +365,19 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
         if (!item || !isImplantItem(item)) return;
         const allActorItems = actor.items.contents ?? [...actor.items];
         const framePlan = planFrameInstallTransition(allActorItems, item, { actorRace: actor.system?.race });
-        const replaced = framePlan.toExtract.length ? await this._extractItemsForFrameSwap(framePlan.toExtract) : [];
+        const replaced = framePlan.toExtract.map(old => splitImplantTitle(old.name).ru);
         for (const w of framePlan.warnings) ui.notifications?.warn(w);
 
         const sysDef = systemDefById(SYSTEMS.find(s => s.kinds.includes(kindOfImplant(item)))?.id || "other");
         const existingSide = getImplantFlag(item, "bodySide");
-        const side = (existingSide === "left" || existingSide === "right")
-          ? null
-          : pickFreeBodySide(allActorItems, sysDef);
+        const side = pickFreeBodySide(allActorItems, sysDef, existingSide);
+        if (sysDef?.sideable && !side) return ui.notifications?.warn("Для импланта нет свободной стороны.");
         const patch = { [`flags.${NS}.${NS_INST}`]: true };
         if (side) patch[`flags.${NS}.bodySide`] = side;
         if (!framePlan.isFrame && this._catQuality !== "auto" && QUAL[this._catQuality]) {
           patch["system.quality"] = this._catQuality;
         }
-        await item.update(patch);
+        await activateImplant(actor, item, patch, framePlan.toExtract);
         const repNote = replaced.length ? ` (заменён: ${replaced.join(", ")})` : "";
         ui.notifications?.info(`Имплантировано со склада: ${splitImplantTitle(item.name).ru}${side ? (side === "left" ? " (Л)" : " (П)") : ""}${repNote}`);
         this._scheduleRender();
@@ -433,7 +402,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       }
 
       const framePlan = planFrameInstallTransition(liveImplants, entry.name, { actorRace: liveActor.system?.race });
-      const replaced = framePlan.toExtract.length ? await this._extractItemsForFrameSwap(framePlan.toExtract) : [];
+      const replaced = framePlan.toExtract.map(old => splitImplantTitle(old.name).ru);
       for (const w of framePlan.warnings) ui.notifications?.warn(w);
 
       let baseObj = null;
@@ -462,7 +431,18 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
         defaultInstalled: sysDef?.defaultInstalled || "",
         canonicalFallback: entry.canonicalDoc || null
       });
-      await liveActor.createEmbeddedDocuments("Item", [obj]);
+      // Сначала получить документ на склад. При отказе прежний фрейм остаётся установлен.
+      if (framePlan.toExtract.length) obj.flags[NS][NS_INST] = false;
+      const [created] = await liveActor.createEmbeddedDocuments("Item", [obj]);
+      if (!created) throw Error("Создание импланта отменено.");
+      if (framePlan.toExtract.length) {
+        try {
+          await activateImplant(liveActor, created, { [`flags.${NS}.${NS_INST}`]: true }, framePlan.toExtract);
+        } catch (error) {
+          await liveActor.deleteEmbeddedDocuments("Item", [created.id]);
+          throw error;
+        }
+      }
       const qTag = !framePlan.isFrame && QUAL[obj.system?.quality] ? ` · ${QUAL[obj.system.quality]}` : "";
       const repNote = replaced.length ? ` (заменён: ${replaced.join(", ")})` : "";
       ui.notifications?.info(`Имплантировано: ${entry.ruName}${side ? (side === "left" ? " (Л)" : " (П)") : ""}${qTag}${repNote}`);

@@ -56,6 +56,7 @@ export function normalizeLayer(raw) {
     value,
     max,
     source: String(raw.source || ""),
+    ...(raw.combatId ? { combatId: String(raw.combatId) } : {}),
     expiresRound: raw.expiresRound != null && Number.isFinite(Number(raw.expiresRound))
       ? Number(raw.expiresRound)
       : null
@@ -124,12 +125,13 @@ export async function reconcileAeAblativeUsed(actor, { mode = "sync", effect = n
 }
 
 /** Получить активные (value > 0) временные аблативные слои актора из флага. */
-export function getAblativeLayers(actor) {
+export function getAblativeLayers(actor, includeEndedCombats = false) {
   const raw = getAutoFlag(actor, FLAG_ABLATIVE);
   if (!Array.isArray(raw)) return [];
   const out = [];
   for (const entry of raw) {
     const norm = normalizeLayer(entry);
+    if (!includeEndedCombats && norm?.combatId && globalThis.game?.combats?.has && !game.combats.has(norm.combatId)) continue;
     if (norm) out.push(norm);
   }
   return out;
@@ -187,6 +189,7 @@ export async function addAblativeLayer(actor, { label = "Аблативный щ
       value: amount,
       max: amount,
       source: String(source || ""),
+      ...(expiresRound != null && globalThis.game?.combat?.id ? { combatId: game.combat.id } : {}),
       expiresRound: expiresRound != null && Number.isFinite(Number(expiresRound))
         ? Number(expiresRound)
         : null
@@ -211,17 +214,18 @@ export async function removeAblativeLayer(actor, id) {
 }
 
 /** Удалить истёкшие по номеру раунда аблативные слои. */
-export async function expireAblativeLayers(actor, currentRound) {
+export async function expireAblativeLayers(actor, currentRound, combatId = null, ending = false) {
   const roundNum = Number(currentRound);
   if (!actor || !Number.isFinite(roundNum) || !canEditActor(actor)) {
     return { expired: [], nextLayers: getAblativeLayers(actor) };
   }
   return enqueueActorLayerOp(actor, async () => {
-    const cur = getAblativeLayers(actor);
+    const cur = getAblativeLayers(actor, ending);
     const expired = [];
     const nextLayers = [];
     for (const layer of cur) {
-      if (layer.expiresRound !== null && roundNum >= layer.expiresRound) {
+      const own = !combatId || !layer.combatId || layer.combatId === combatId;
+      if (own && layer.expiresRound !== null && (ending || roundNum >= layer.expiresRound)) {
         expired.push(layer);
       } else {
         nextLayers.push(layer);

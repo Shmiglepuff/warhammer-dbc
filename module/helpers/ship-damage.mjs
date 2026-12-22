@@ -404,8 +404,7 @@ export function pickCritCompartment(shipActor, critRoll, rng = Math.random, { ex
     const primarySet = new Set(rule.primary);
     const primaryPool = filterPool(basePool.filter(c => primarySet.has(c.system?.kind)));
     const secondaryPool = filterPool(basePool);
-    const fallbackPool = filterPool(alive);
-    component = _pickWithRng(primaryPool.length ? primaryPool : (secondaryPool.length ? secondaryPool : fallbackPool), rng);
+    component = _pickWithRng(primaryPool.length ? primaryPool : secondaryPool, rng);
   }
 
   let note = "";

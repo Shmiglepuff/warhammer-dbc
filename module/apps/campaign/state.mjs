@@ -186,10 +186,10 @@ export function normalizeCampaignState(raw = null) {
   const EVIDENCE_KIND_SET = new Set(["clue", "suspect", "location", "doc"]);
   const EVIDENCE_STATUS_SET = new Set(["lead", "verified", "compromised"]);
   const normalizeEvidence = (rawList) => Array.isArray(rawList)
-    ? rawList.filter(e => e && typeof e === "object").slice(0, 60).map(e => {
+    ? rawList.filter(e => e && typeof e === "object").map(e => {
         const eid = str(e.id, 48) || rid();
         const linked = Array.isArray(e.linkedIds)
-          ? [...new Set(e.linkedIds.map(x => str(x, 48)).filter(x => x && x !== eid))].slice(0, 20)
+          ? [...new Set(e.linkedIds.map(x => str(x, 48)).filter(x => x && x !== eid))]
           : [];
         return {
           id: eid,
@@ -205,7 +205,7 @@ export function normalizeCampaignState(raw = null) {
     : [];
 
   const cases = Array.isArray(ri.cases)
-    ? ri.cases.filter(c => c && typeof c === "object").slice(0, 50).map(c => ({
+    ? ri.cases.filter(c => c && typeof c === "object").map(c => ({
         id: str(c.id, 48) || rid(),
         title: str(c.title, 160) || "Дело",
         isMain: Boolean(c.isMain),
@@ -222,7 +222,7 @@ export function normalizeCampaignState(raw = null) {
     : [];
 
   const notes = Array.isArray(ri.notes)
-    ? ri.notes.filter(n => n && typeof n === "object").slice(0, 100).map(n => ({
+    ? ri.notes.filter(n => n && typeof n === "object").map(n => ({
         id: str(n.id, 48) || rid(),
         title: str(n.title, 160) || "Заметка",
         tag: NOTE_TAGS[n.tag] ? n.tag : "clue",

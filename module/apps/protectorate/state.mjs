@@ -46,6 +46,15 @@ export function canManageProtectorate() {
   return !!globalThis.game?.actors?.some?.(a => a.type === "character" && a.isOwner && a.system?.isRogueTrader);
 }
 
+// Embedded Item IDs are unique only within a star system. Keep old, unscoped
+// records as a read-only baseline until the individual colony is next edited.
+export function worldKey(sysId, bodyId) {
+  return sysId ? `${sysId}:${bodyId}` : bodyId;
+}
+export function worldMeta(state, sysId, bodyId) {
+  return state.worlds[worldKey(sysId, bodyId)] ?? state.worlds[bodyId] ?? {};
+}
+
 export function normalizeProtectorateState(raw = null) {
   const base = defaultProtectorateState();
   if (!raw || typeof raw !== "object") return base;
@@ -99,6 +108,7 @@ export function normalizeProtectorateState(raw = null) {
           cycle: Math.max(1, Math.round(Number(s.cycle) || 1)),
           at: Number(s.at) || 0,
           prevState: deepClonePlain({ ...s.prevState, cycleSnapshots: [] }),
+          postStockpile: s.postStockpile ? deepClonePlain(s.postStockpile) : null,
           appliedBuilds: Array.isArray(s.appliedBuilds) ? deepClonePlain(s.appliedBuilds) : []
         }))
     : [];
@@ -195,6 +205,7 @@ export function normalizeProtectorateState(raw = null) {
   };
   for (const k of RES_KEYS) st.stockpile[k] = Math.max(0, Math.round(Number(st.stockpile[k]) || 0));
   st.cycle = Math.max(1, Math.round(Number(st.cycle) || 1));
+  st.travelHours = Math.max(0, Math.floor(Number(st.travelHours) || 0)) % 24;
   st.daysInCycle = Math.max(0, Math.round(Number(st.daysInCycle) || 0));
   st.cycleDays = Math.max(30, Math.round(Number(st.cycleDays) || CYCLE_DAYS_DEFAULT));
   st.pf.earned = Math.round(Number(st.pf.earned) || 0);

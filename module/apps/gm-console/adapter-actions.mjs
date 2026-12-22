@@ -8,7 +8,7 @@ import { applyDamageToActor } from "../../combat/damage/apply-character.mjs";
 import { executeQuickAttack } from "../../combat/auto-combat/quick-attack.mjs";
 import { execSceneTeleport } from "../nexus/teleport.mjs";
 import { resolveSheetItemIcon } from "../../helpers/hud-icons.mjs";
-import { esc, safeImg, signedMod, randomId } from "./util.mjs";
+import { SYS, esc, safeImg, signedMod, randomId } from "./util.mjs";
 import { postSimpleCard } from "./cards.mjs";
 import {
   STATUS_BY_ID,
@@ -139,13 +139,14 @@ export function getAwardFields() {
   ];
 }
 
-export async function grantAward(actors, { xp = 0, pf = 0, fate = 0, corruption = 0, insanity = 0, reason = "", applyFastLearner = true } = {}) {
+export async function grantAward(actors, { xp = 0, pf = 0, fate = 0, corruption = 0, insanity = 0, reason = "", applyFastLearner = true, rewardId = "" } = {}) {
   const list = (actors || []).filter(Boolean);
   if (!list.length) return [];
   const summary = [];
   const recipientDetails = [];
   let anyFlApplied = false;
   for (const a of list) {
+    if (rewardId && a.getFlag(SYS, "sessionRewardId") === rewardId) continue;
     const s = a.system || {};
     const upd = {};
     let grantedXp = Number(xp) || 0;
@@ -170,7 +171,9 @@ export async function grantAward(actors, { xp = 0, pf = 0, fate = 0, corruption 
     if (corruption) upd["system.corruption.value"] = Math.max(0, (Number(s.corruption?.value) || 0) + Number(corruption));
     if (insanity) upd["system.insanity.value"] = Math.max(0, (Number(s.insanity?.value) || 0) + Number(insanity));
     if (Object.keys(upd).length) {
+      if (rewardId) upd[`flags.${SYS}.sessionRewardId`] = rewardId;
       await a.update(upd);
+      if (rewardId && a.getFlag(SYS, "sessionRewardId") !== rewardId) continue;
       summary.push(a.name);
       recipientDetails.push(
         (flPct !== 0 && grantedXp > 0)
@@ -452,7 +455,7 @@ export async function transferPartyToScene(sceneId, { activate = true } = {}) {
       .filter(t => t.actorId && partyIds.has(t.actorId))
       .map(t => t.id);
     if (tokenIds.length) {
-      await execSceneTeleport({ fromSceneId: fromScene.id, toSceneId: toScene.id, tokenIds }, globalThis.game.user);
+      if (!await execSceneTeleport({ fromSceneId: fromScene.id, toSceneId: toScene.id, tokenIds }, globalThis.game.user)) return false;
     }
   }
   if (activate) await toScene.activate();

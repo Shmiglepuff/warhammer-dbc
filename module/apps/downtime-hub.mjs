@@ -141,11 +141,10 @@ export class DowntimeHubApp extends BaseApp {
       warpTransit: isWarp,
       gellerActive: st.gellerActive,
       hasNavigator: st.hasNavigator,
-      assignments: st.assignments
+      assignments: st.assignments.filter(a => !a.done)
     });
 
-    const activeShip = ships.find(s => s.id === st.shipId) || ships[0] || null;
-    if (!st.shipId && activeShip) st.shipId = activeShip.id;
+    if (st.shipId && !ships.some(s => s.id === st.shipId)) st.shipId = "";
 
     const shipOpts = [
       `<option value="">— без корабля —</option>`,
@@ -166,7 +165,7 @@ export class DowntimeHubApp extends BaseApp {
     const showProjSelect = this._draft.kind === "craft" || this._draft.kind === "biolab";
     const projOpts = [
       `<option value="">— без привязки к Мастерской —</option>`,
-      ...craftProjects.map(p => `<option value="${esc(p.id)}" ${this._draft.projectId === p.id ? "selected" : ""}>${esc(p.title || p.bioImplant || `Проект ${p.id}`)} (${esc(p.mode)})</option>`)
+      ...craftProjects.filter(p => (p.mode === "bio") === (this._draft.kind === "biolab")).map(p => `<option value="${esc(p.id)}" ${this._draft.projectId === p.id ? "selected" : ""}>${esc(p.title || p.bioImplant || `Проект ${p.id}`)} (${esc(p.mode)})</option>`)
     ].join("");
 
     const cardsHtml = st.assignments.length
@@ -203,7 +202,7 @@ export class DowntimeHubApp extends BaseApp {
       ? Object.values(summary.shiftsByActor).map(x =>
         `<div class="dh-load-row ${x.overloaded ? "is-warn" : ""}">
           <span>${esc(x.actorName)}</span>
-          <b>${x.totalShifts} см. (${x.assignmentCount})</b>
+          <b>${x.totalShifts} см. · ${x.totalDays} дн. (${x.assignmentCount})</b>
         </div>`
       ).join("")
       : `<div class="dh-empty is-sm">Пока нет активных исполнителей.</div>`;
@@ -429,7 +428,10 @@ export class DowntimeHubApp extends BaseApp {
     const actorKey = String(read("actorKey") || "");
     const kind = String(read("kind") || "craft");
     const targetLabel = String(read("targetLabel") || "").trim();
-    const projectId = String(read("projectId") || "").trim();
+    const projectId = ["biolab", "craft"].includes(kind) ? String(read("projectId") || "").trim() : "";
+    if (projectId && !loadCraftProjects().some(p => p.id === projectId && (p.mode === "bio") === (kind === "biolab"))) {
+      return ui.notifications?.warn("Выберите проект подходящего типа.");
+    }
     const note = String(read("note") || "").trim();
     const shifts = Math.max(0, Math.min(180, Math.round(Number(read("shifts")) || 0)));
     const { actorId, actorName } = this._resolveActorChoice(actorKey);

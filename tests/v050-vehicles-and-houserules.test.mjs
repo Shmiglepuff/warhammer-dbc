@@ -5,6 +5,7 @@
 //  • Derived-автоматика, защита техники, Haywire, реакции Виража, лист техники, HUD и world-sync
 
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -42,7 +43,7 @@ import { prepareCharacterData } from "../module/data/derived/character.mjs";
 import { prepareVehicleContext } from "../module/sheets/vehicle/context.mjs";
 import { loadCanonicalCatalog, planActorSync } from "../module/seed/world-sync.mjs";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HTML_TAG_RE = /<\/?(?:p|b|i|br|div|span|ul|li|h[1-6]|table|tr|td)\b[^>]*>/i;
 
 test("1. Хоумрул-тумблеры hrDaemonShells и hrExpandedDiseases выключены по умолчанию и корректно фильтруют документы", () => {

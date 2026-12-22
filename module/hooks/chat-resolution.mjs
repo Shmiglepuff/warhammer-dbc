@@ -10,10 +10,13 @@ import {
   computeRemainingHits
 } from "../combat/auto-combat.mjs";
 import { _performSwerve }              from "../combat/vehicle.mjs";
+import { readAttackResolution } from "../combat/auto-combat/resolution.mjs";
 import { esc }                         from "../helpers/html.mjs";
 import { checkTypedReactionAvailable } from "../automation/combat/reaction-tracker.mjs";
 import { getSetting }                  from "../automation/core/utils.mjs";
 import { storedTargets, defenderActor, dmgFromDataset } from "./dataset.mjs";
+
+const resolvingCards = new WeakSet();
 
 function _resolveDefender(message) {
   const sel = canvas.tokens?.controlled?.[0]?.actor;
@@ -23,7 +26,7 @@ function _resolveDefender(message) {
 
 /** Обновляет визуальный статус отбитых/применённых попаданий и баннер резолюции. */
 function _renderResolutionBanner(message, html) {
-  const res = message?.getFlag?.("warhammer-dbc", "resolution");
+  const res = readAttackResolution(message);
   if (!res) return;
 
   const card = html.querySelector(".wh-roll-result");
@@ -39,23 +42,26 @@ function _renderResolutionBanner(message, html) {
         b.disabled = true;
         b.title = `Отбито (${res.verb})`;
         line?.classList.add("is-evaded");
-      } else if (res.applied) {
+      } else if (res.applied || res.appliedHits?.includes(idx)) {
+        b.disabled = true;
         b.classList.add("wh-applied");
         line?.classList.add("is-applied");
       }
     });
   } else if (res.applied) {
     dmgBtns.forEach(b => {
+      b.disabled = true;
       b.classList.add("wh-applied");
       b.closest(".roll-hit-line, .roll-damage-hit")?.classList.add("is-applied");
     });
   }
 
+  const allEvadedBy = e => (Number(e.left) || 0) <= 0 && !e.appliedHits?.length;
   const allBtn = html.querySelector(".wh-apply-all-btn");
   if (allBtn) {
     if (res.applied || (!isMultiTarget && res.left <= 0)) {
       allBtn.disabled = true;
-      allBtn.textContent = (!isMultiTarget && res.left <= 0) ? "Отбито" : "Применено";
+      allBtn.textContent = (!isMultiTarget && allEvadedBy(res)) ? "Отбито" : "Применено";
     } else if (!isMultiTarget) {
       allBtn.textContent = `Применить оставшиеся (${res.left})`;
     }
@@ -69,14 +75,15 @@ function _renderResolutionBanner(message, html) {
 
   if (card && !card.querySelector(".wh-res-banner")) {
     const entries = (isMultiTarget && res.byTarget) ? Object.values(res.byTarget) : [res];
-    const allEvaded = entries.every(e => (Number(e.left) || 0) <= 0);
+    const allEvaded = entries.every(allEvadedBy);
     const tone = allEvaded ? "ok" : (res.applied ? "done" : "warn");
     const txt = entries.map(e => {
       const safeDefName = esc(e.defenderName);
       const safeVerb = esc(e.verb);
-      return (Number(e.left) || 0) <= 0
+      const received = e.appliedHits?.length ? e.totalHits - e.evaded : e.left;
+      return allEvadedBy(e)
         ? `${safeDefName} (${safeVerb}): все ${e.totalHits} попад. отбиты!`
-        : `${safeDefName} (${safeVerb}): отбито ${e.evaded}/${e.totalHits}, прошло ${e.left}${e.applied ? " · урон применён" : ""}`;
+        : `${safeDefName} (${safeVerb}): отбито ${e.evaded}/${e.totalHits}, прошло ${received}${e.applied ? " · урон применён" : ""}`;
     }).join(" · ");
     const banner = document.createElement("div");
     banner.className = `wh-res-banner ${tone}`;
@@ -89,10 +96,18 @@ function _renderResolutionBanner(message, html) {
 /** Привязывает обработчики защиты, авто-резолва и применения урона на карточке чата. */
 export function bindChatResolutionHandlers(message, html) {
   _renderResolutionBanner(message, html);
+  // Пока идёт обработка одного попадания, «Применить всё» и авторазрешение
+  // ещё видят старое состояние той же карточки, даже в другом окне чата.
+  const bindAction = (btn, action) => btn.addEventListener("click", async ev => {
+    if (resolvingCards.has(message)) return;
+    resolvingCards.add(message);
+    try { await action(ev); }
+    finally { resolvingCards.delete(message); }
+  });
 
   // Уклонение
-  html.querySelectorAll(".wh-dodge-btn").forEach(btn => {
-    btn.addEventListener("click", async (ev) => {
+  html.querySelectorAll(".wh-dodge-btn:not(.wh-pinning-btn)").forEach(btn => {
+    bindAction(btn, async (ev) => {
       ev.preventDefault();
       const el = ev.currentTarget;
       if (el.disabled) return;
@@ -121,7 +136,7 @@ export function bindChatResolutionHandlers(message, html) {
 
   // Парирование
   html.querySelectorAll(".wh-parry-btn").forEach(btn => {
-    btn.addEventListener("click", async (ev) => {
+    bindAction(btn, async (ev) => {
       ev.preventDefault();
       const el = ev.currentTarget;
       if (el.disabled) return;
@@ -159,7 +174,7 @@ export function bindChatResolutionHandlers(message, html) {
 
   // Вираж (реакция техники — как Уклонение, но Operate − Размер×10)
   html.querySelectorAll(".wh-swerve-btn").forEach(btn => {
-    btn.addEventListener("click", async (ev) => {
+    bindAction(btn, async (ev) => {
       ev.preventDefault();
       const el = ev.currentTarget;
       if (el.disabled) return;
@@ -188,7 +203,7 @@ export function bindChatResolutionHandlers(message, html) {
 
   // 1-клик «⚡ Авто-резолв» (защита цели → оставшийся урон)
   html.querySelectorAll(".wh-auto-resolve-btn").forEach(btn => {
-    btn.addEventListener("click", async (ev) => {
+    bindAction(btn, async (ev) => {
       ev.preventDefault();
       const el = ev.currentTarget;
       if (el.disabled) return;
@@ -196,7 +211,7 @@ export function bindChatResolutionHandlers(message, html) {
       try {
         await autoResolveAttackMessage(message, dmgFromDataset);
       } finally {
-        if (!message?.getFlag?.("warhammer-dbc", "resolution")?.applied) el.disabled = false;
+        if (!readAttackResolution(message)?.applied) el.disabled = false;
       }
     });
   });
@@ -206,13 +221,33 @@ export function bindChatResolutionHandlers(message, html) {
     if (!btn.dataset.tooltip && !btn.title) {
       btn.title = "Применить урон (Shift+клик — предпросмотр поглощения и правка зоны/укрытия)";
     }
-    btn.addEventListener("click", async (ev) => {
+    bindAction(btn, async (ev) => {
       ev.preventDefault();
       const el = ev.currentTarget;
       if (el.dataset.busy === "1") return;
       el.dataset.busy = "1";
       try {
+        const buttons = [...html.querySelectorAll(".wh-apply-dmg-btn:not(.wh-deflagrate-btn)")];
+        const index = buttons.indexOf(el);
+        const track = index >= 0 && !!message?.getFlag?.("warhammer-dbc", "attack");
+        const applyHit = async (token, data, opts) => {
+          const key = token.document?.uuid || token.uuid;
+          const previous = readAttackResolution(message);
+          const entry = previous?.byTarget?.[key] || (!previous?.byTarget ? previous : null);
+          if (previous?.applied || entry?.applied || entry?.appliedHits?.includes(index) || index < (entry?.evaded || 0)) return false;
+          if (!await applyDamageToToken(token, data, opts)) return false;
+          const appliedHits = [...(entry?.appliedHits || []), index];
+          const left = computeRemainingHits(buttons, entry?.evaded, appliedHits).remaining.length;
+          const next = {
+            ...entry, defenderName: token.actor?.name, defenderUuid: token.actor?.uuid,
+            defenderId: token.actor?.id, defenderTokenUuid: key, verb: entry?.verb || "Без защиты",
+            evaded: entry?.evaded || 0, totalHits: buttons.length, appliedHits, left, applied: left === 0, ts: Date.now()
+          };
+          await saveAttackResolution(message, { ...next, byTarget: { [key]: next } });
+          return true;
+        };
         const applied = await showApplyDamageDialog(dmgFromDataset(el.dataset), {
+          ...(track ? { applyHit } : {}),
           targets: storedTargets(message),
           attackMessageId: message.id,
           forceDialog: Boolean(ev.shiftKey)
@@ -226,7 +261,7 @@ export function bindChatResolutionHandlers(message, html) {
 
   // «Применить всё / оставшиеся»: учитывает per-target evaded, исключает кнопки Выгорания и корректно снимает блокировку.
   html.querySelectorAll(".wh-apply-all-btn").forEach(btn => {
-    btn.addEventListener("click", async (ev) => {
+    bindAction(btn, async (ev) => {
       ev.preventDefault();
       const el = ev.currentTarget;
       if (el.disabled) return;
@@ -234,7 +269,7 @@ export function bindChatResolutionHandlers(message, html) {
       const allHits = [...doc.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")]
         .map(b => dmgFromDataset(b.dataset));
       if (!allHits.length) return;
-      const curRes = message?.getFlag?.("warhammer-dbc", "resolution");
+      const curRes = readAttackResolution(message);
       const byTarget = (curRes?.byTarget && typeof curRes.byTarget === "object") ? curRes.byTarget : {};
       const storedUuids = storedTargets(message);
       const tokens = damageCandidates(storedUuids);
@@ -252,8 +287,9 @@ export function bindChatResolutionHandlers(message, html) {
           const tokKey = tokUuid || tActor?.uuid || tActor?.id || "";
           const targetRes = (tokKey && byTarget[tokKey])
             || (!Object.keys(byTarget).length ? curRes : null);
+          if (curRes?.applied || targetRes?.applied) continue;
           const evadedForTarget = Math.max(0, Number(targetRes?.evaded) || 0);
-          const { remaining } = computeRemainingHits(allHits, evadedForTarget);
+          const { remaining } = computeRemainingHits(allHits, evadedForTarget, targetRes?.appliedHits);
           const mkEntry = () => (targetRes
             ? { ...targetRes, applied: true, ts: Date.now() }
             : {
@@ -311,7 +347,7 @@ export function bindChatResolutionHandlers(message, html) {
           });
         }
       } finally {
-        const freshRes = message?.getFlag?.("warhammer-dbc", "resolution");
+        const freshRes = readAttackResolution(message);
         const freshByTarget = (freshRes?.byTarget && typeof freshRes.byTarget === "object")
           ? { ...byTarget, ...freshRes.byTarget, ...updatedByTarget }
           : { ...byTarget, ...updatedByTarget };

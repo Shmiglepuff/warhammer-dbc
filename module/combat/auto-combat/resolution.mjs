@@ -22,13 +22,13 @@ import {
 const NS = "warhammer-dbc";
 
 /** Оставшиеся попадания после отмены первых `evaded` попаданий защитой. */
-export function computeRemainingHits(allHits = [], evaded = 0) {
+export function computeRemainingHits(allHits = [], evaded = 0, appliedHits = []) {
   const total = Array.isArray(allHits) ? allHits.length : 0;
   const ev = Math.max(0, Math.min(total, Number(evaded) || 0));
   return {
     total,
     evaded: ev,
-    remaining: Array.isArray(allHits) ? allHits.slice(ev) : []
+    remaining: Array.isArray(allHits) ? allHits.filter((_, i) => i >= ev && !appliedHits.includes(i)) : []
   };
 }
 
@@ -39,6 +39,29 @@ export function chooseBestDefense(actor, opts = {}) {
 
 export function isAutoCombatResolveOn() {
   try { return !!game.settings.get(NS, "autoCombatResolve"); } catch { return true; }
+}
+
+// Foundry разворачивает точки в ключах флагов в путь. Храним UUID в значениях,
+// а при чтении поддерживаем также старые плоские и раскрытые записи.
+export function readAttackResolution(message) {
+  const raw = message?.getFlag?.(NS, "resolution");
+  if (!raw?.byTarget) return raw;
+  if (Array.isArray(raw.byTarget)) return { ...raw, byTarget: Object.fromEntries(raw.byTarget) };
+  const entries = [];
+  function visit(path, obj) {
+    if (!obj || typeof obj !== "object") return;
+    if ("applied" in obj || "evaded" in obj || "defenderId" in obj) entries.push([path, obj]);
+    else for (const [k,v] of Object.entries(obj)) visit(path ? path + "." + k : k, v);
+  }
+  visit("", raw.byTarget);
+  return { ...raw, byTarget: Object.fromEntries(entries) };
+}
+
+export function storeAttackResolution(message, resolution) {
+  const data = resolution.byTarget
+    ? { ...resolution, byTarget: Object.entries(resolution.byTarget) }
+    : resolution;
+  return message.setFlag(NS, "resolution", data);
 }
 
 /** Атомарно сливает новую запись резолюции с уже сохранённой картой `byTarget` (не затирает чужие AoE уклонения). */
@@ -82,16 +105,29 @@ export function mergeAttackResolution(prevRes, incomingRes, storedUuids = []) {
   };
 }
 
+const _resWriteQueues = new Map();
+
+export function enqueueMsgResolution(messageId, fn) {
+  const prev = _resWriteQueues.get(messageId) || Promise.resolve();
+  const next = prev.then(fn, fn);
+  const cleanup = next.catch(() => {}).finally(() => {
+    if (_resWriteQueues.get(messageId) === cleanup) _resWriteQueues.delete(messageId);
+  });
+  _resWriteQueues.set(messageId, cleanup);
+  return next;
+}
+
 /** Обновить флаг резолюции на сообщении атаки (локально со слиянием или через GM-релей). */
 export async function saveAttackResolution(message, resolution) {
   if (!message) return;
   if (message.isAuthor || game.user.isGM) {
-    const fresh = game.messages?.get?.(message.id) || message;
-    const prevRes = fresh.getFlag?.(NS, "resolution");
-    const storedUuids = fresh.getFlag?.(NS, "targets") || [];
-    const merged = mergeAttackResolution(prevRes, resolution, storedUuids);
-    await fresh.setFlag(NS, "resolution", merged);
-    return;
+    return enqueueMsgResolution(message.id, async () => {
+      const fresh = game.messages?.get?.(message.id) || message;
+      const prevRes = readAttackResolution(fresh);
+      const storedUuids = fresh.getFlag?.(NS, "targets") || [];
+      const merged = mergeAttackResolution(prevRes, resolution, storedUuids);
+      await storeAttackResolution(fresh, merged);
+    });
   }
   if (game.users.activeGM) {
     await sendGmRequest("whAttackResolution", { messageId: message.id, resolution });
@@ -115,10 +151,14 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
   const inferredKind = (kind && kind !== "other")
     ? kind
     : (/Уклонен/i.test(defResult.verb || "") ? "dodge" : (/Парирован/i.test(defResult.verb || "") ? "parry" : (/Вираж/i.test(defResult.verb || "") ? "swerve" : "other")));
-  await spendReaction(defender, 1, inferredKind);
-
   const hits = extractAttackHits(message, dmgFromDataset);
-  const { total, evaded, remaining } = computeRemainingHits(hits, defResult.evaded || 0);
+  const prior = readAttackResolution(message);
+  const known = prior?.byTarget
+    ? Object.values(prior.byTarget).find(e => e.defenderUuid === defender.uuid)
+    : prior;
+  if (known?.applied || prior?.applied) return;
+  await spendReaction(defender, 1, inferredKind);
+  const { total, evaded, remaining } = computeRemainingHits(hits, defResult.evaded || 0, known?.appliedHits);
   const autoApply = isAutoCombatResolveOn() && remaining.length > 0;
 
   const storedUuids = message?.getFlag?.(NS, "targets") || [];
@@ -148,6 +188,7 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
     totalHits: total,
     left: remaining.length,
     applied: dmgApplied,
+    ...(known?.appliedHits ? { appliedHits: known.appliedHits } : {}),
     ts: Date.now()
   };
 
@@ -167,7 +208,7 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
  */
 export async function autoResolveAttackMessage(message, dmgFromDataset) {
   if (!message) return;
-  const prevRes = message.getFlag?.(NS, "resolution");
+  const prevRes = readAttackResolution(message);
   const storedUuids = message.getFlag?.(NS, "targets") || [];
   const tokens = damageCandidates(storedUuids);
   if (!tokens.length) {
@@ -213,7 +254,7 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
     if (!actor) continue;
     const tokUuid = tok?.document?.uuid || tok?.uuid || "";
     const tokKey = tokUuid || actor.uuid || actor.id;
-    if (tokens.length > 1 && prevByTarget[tokKey]?.applied) continue;
+    if (prevByTarget[tokKey]?.applied) continue;
 
     let evaded = 0;
     let verb = "Без защиты";
@@ -231,7 +272,8 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
       continue;
     }
 
-    if (matchedPrev && !matchedPrev.applied) {
+    if (matchedPrev?.applied) continue;
+    if (matchedPrev) {
       evaded = matchedPrev.evaded || 0;
       verb = matchedPrev.verb || "Защита";
     } else {
@@ -287,7 +329,7 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
       }
     }
 
-    const { remaining } = computeRemainingHits(hits, evaded);
+    const { remaining } = computeRemainingHits(hits, evaded, matchedPrev?.appliedHits);
     let dmgApplied = remaining.length === 0;
     if (remaining.length > 0) {
       dmgApplied = Boolean(await applyDamageToToken(tok, remaining, { attackMessageId: message.id }));

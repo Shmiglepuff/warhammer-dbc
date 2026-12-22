@@ -77,9 +77,24 @@ export function renderSystemZoneEditorHTML(zone) {
   </div>`;
 }
 
+// Serialise edits per document. Dialogs may remain open across unrelated writes.
+const zoneWrites = new WeakMap();
+function editZones(actor, edit) {
+  const prior = zoneWrites.get(actor) || Promise.resolve();
+  const work = prior.catch(() => {}).then(edit);
+  zoneWrites.set(actor, work);
+  return work.finally(() => {
+    if (zoneWrites.get(actor) === work) zoneWrites.delete(actor);
+  });
+}
+
 /** Обновляет одно поле пространственной зоны системы и сохраняет на актёре. */
 export async function updateSystemZoneField(actor, zoneId, field, value) {
   if (!actor || !zoneId || !game.user?.isGM) return false;
+  return editZones(actor, () => saveZoneField(actor, zoneId, field, value));
+}
+
+async function saveZoneField(actor, zoneId, field, value) {
   const cur = normalizeSystemZones(actor.system?.systemZones || []);
   const idx = cur.findIndex(z => z.id === zoneId);
   if (idx < 0) return false;
@@ -113,8 +128,10 @@ export async function deleteSystemZone(actor, zoneId) {
     content: `<p>Удалить пространственную зону <b>«${esc(target.name)}»</b> из системы «${esc(actor.name)}»?</p>`
   });
   if (!ok) return false;
-  const next = cur.filter(z => z.id !== zoneId);
-  await actor.update({ "system.systemZones": next });
+  await editZones(actor, async () => {
+    const next = normalizeSystemZones(actor.system?.systemZones || []).filter(z => z.id !== zoneId);
+    await actor.update({ "system.systemZones": next });
+  });
   if (D.sysZoneId === zoneId) D.sysZoneId = null;
   ui.notifications?.info(`Удалена зона системы: ${target.name}.`);
   CB.refresh();
@@ -126,6 +143,7 @@ export async function openSystemZoneDialog(actor, opts = {}) {
   if (!actor || !game.user?.isGM) return null;
   const curList = normalizeSystemZones(actor.system?.systemZones || []);
   const existing = opts.zoneId ? curList.find(z => z.id === opts.zoneId) : null;
+  if (opts.zoneId && !existing) return null;
   const rClick = Math.round(Math.hypot(Number(opts.worldX) || 0, Number(opts.worldZ) || 0));
   const angClick = Math.round(((Math.atan2(Number(opts.worldZ) || 0, Number(opts.worldX) || 0) * 180 / Math.PI) + 360) % 360);
   const init = existing || normalizeSystemZone({
@@ -252,22 +270,38 @@ export async function openSystemZoneDialog(actor, opts = {}) {
               rIn: Number(root.querySelector("#sz-rin")?.value) || 150,
               rOut: Number(root.querySelector("#sz-rout")?.value) || 290,
               aStart: Number(root.querySelector("#sz-a0")?.value) || 0,
-              aEnd: Number(root.querySelector("#sz-a1")?.value) || 110,
+              aEnd: Number.isFinite(root.querySelector("#sz-a1")?.valueAsNumber) ? root.querySelector("#sz-a1").valueAsNumber : 110,
               description: root.querySelector("#sz-desc")?.value || "",
               rules: root.querySelector("#sz-rules")?.value || "",
               gmNotes: root.querySelector("#sz-gm")?.value || "",
               hidden: !!root.querySelector("#sz-hidden")?.checked,
               seed: init.seed
             }, existing ? curList.findIndex(z => z.id === existing.id) : curList.length);
-            const next = existing
-              ? curList.map(z => z.id === existing.id ? zoneObj : z)
-              : [...curList, zoneObj];
-            await actor.update({ "system.systemZones": next });
-            D.sysZoneId = zoneObj.id;
+            const saved = await editZones(actor, async () => {
+              const next = normalizeSystemZones(actor.system?.systemZones || []);
+              let result = zoneObj;
+              if (existing) {
+                const index = next.findIndex(z => z.id === existing.id);
+                if (index < 0) return null;
+                const current = next[index];
+                const edits = Object.entries(zoneObj).filter(([k, v]) => v !== existing[k]);
+                if (edits.some(([k, v]) => current[k] !== existing[k] && current[k] !== v)) return null;
+                result = normalizeSystemZone({ ...current, ...Object.fromEntries(edits) }, index);
+                next[index] = result;
+              } else next.push(result);
+              await actor.update({ "system.systemZones": next });
+              return result;
+            });
+            if (!saved) {
+              ui.notifications?.warn("Зона удалена или это поле уже изменили. Откройте свежие данные.");
+              finish(null);
+              return;
+            }
+            D.sysZoneId = saved.id;
             D.body = null;
             ui.notifications?.info(`${existing ? "Обновлена" : "Добавлена"} зона системы «${zoneObj.name}».`);
             CB.refresh();
-            finish(zoneObj);
+            finish(saved);
           }
         },
         cancel: { label: "Отмена", callback: () => finish(null) }

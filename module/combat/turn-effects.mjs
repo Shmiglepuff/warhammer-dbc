@@ -138,6 +138,25 @@ export async function endOfTurn(actor) {
   }
   if (Object.keys(upd).length) await actor.update(upd);
 
+  // Древнее Мастерство. За отрицательный тPR платим в конце хода владельца.
+  if (actor.system.psyker?.negativeSustain) {
+    if (actor.system.wounds?.value > 0) {
+      await applyDamageToActor(actor, {
+        rawDamage: 1, penetration: 0, damageType: "energy", hitLocation: "Торс",
+        weaponName: "Древнее Мастерство", unsoakable: true, ignoreShield: true, rearAttack: false
+      });
+    }
+    if (actor.system.wounds?.value <= 0) {
+      const dropped = [...actor.items]
+        .filter(p => p.type === "psychicPower" && p.system?.isSustained)
+        .map(p => ({ _id: p.id, "system.isSustained": false, "system.cycleFree": false }));
+      if (dropped.length) {
+        await actor.updateEmbeddedDocuments("Item", dropped);
+        lines.push(`Древнее Мастерство: Раны исчерпаны. Развеяно психосил — ${dropped.length}.`);
+      }
+    }
+  }
+
   // Горение (стр. 43): урон игнорирует броню (учитывает особую формулу Flame, напр. 2d10)
   if (c.burning) {
     const rawBurnF = String(actor.getFlag?.("warhammer-dbc", "burningFormula") || "").trim();

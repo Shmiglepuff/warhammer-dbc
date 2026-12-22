@@ -232,6 +232,11 @@ export function computeStepBlocker(app, step) {
       && ((S.loyPick || []).filter(Boolean).length < 2 || S.loyPick[0] === S.loyPick[1])) {
       return "Происхождение «Имперский Мир»: выберите две разные характеристики";
     }
+    if (app._homeworldAllowed() && S.homeworld?.key === "research") {
+      const { maxPicks } = app._homeworldResearchInfo();
+      const count = S.homeworld.friendlyLores?.length ?? 0;
+      if (count > maxPicks) return `Исследовательская станция: оставьте не более ${maxPicks} дружественных знаний (выбрано ${count}).`;
+    }
     const hwHardUn = (app._homeworldFx().unresolved || []).filter(u => u.field !== "customSpec");
     if (hwHardUn.length) {
       return `Родной мир «${app._homeworldFx().entry?.name || ""}»: ${hwHardUn[0].reason}`;

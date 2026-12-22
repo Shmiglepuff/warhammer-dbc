@@ -1,4 +1,5 @@
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,7 +9,7 @@ import { gi } from "../module/helpers/gi.mjs";
 import { ixRow, ixFrame } from "../module/apps/sector-ix.mjs";
 import { auditSystem } from "../tools/validate-system.mjs";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("shared utils (clamp, formatSigned, normStr, cleanNorm) behave consistently", () => {
   assert.equal(clamp(150, 0, 100), 100);

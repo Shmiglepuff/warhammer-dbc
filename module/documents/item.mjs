@@ -68,6 +68,11 @@ export class WarhammerItem extends BaseItem {
       }
     }
 
+    // Скидка Матрицы относится только к данному проявлению психосилы.
+    if (this.type === "psychicPower" && _getProp(changed, "system.isSustained") === false) {
+      _setProp(changed, "flags.warhammer-dbc.sustainDiscount", 0);
+      _setProp(changed, "system.cycleFree", false);
+    }
     const changedHasRating = _getProp(changed, "system.hasRating");
     const nextHasRating = changedHasRating !== undefined
       ? Boolean(changedHasRating)

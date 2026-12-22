@@ -557,14 +557,18 @@ export async function applyStartingTalents(sheet, rawList, source = "", talentPi
     return sum + (m ? (Number(m[1].replace(/\s+/g, "")) || 0) : 0);
   }, 0);
   if (typeof sheet?.actor?.update === "function") {
-    const prevBonus = Number(sheet.actor.getFlag?.("warhammer-dbc", "creationTalentXpBonus")) || 0;
+    // Каждое становление имеет собственный источник бонуса. Стартовый XP хранится отдельно.
+    const marker = opts.eliteMarker;
+    const prevBonus = marker
+      ? Number(marker.getFlag("warhammer-dbc", "eliteMarker")?.xpBonus) || 0
+      : Number(sheet.actor.getFlag?.("warhammer-dbc", "creationTalentXpBonus")) || 0;
     const delta = xpBonus - prevBonus;
     if (delta !== 0) {
       const curTotal = Number(sheet.actor.system?.experience?.total) || 0;
-      await sheet.actor.update({
-        "system.experience.total": Math.max(0, curTotal + delta),
-        "flags.warhammer-dbc.creationTalentXpBonus": xpBonus
-      });
+      const patch = { "system.experience.total": Math.max(0, curTotal + delta) };
+      if (marker) await marker.update({ "flags.warhammer-dbc.eliteMarker.xpBonus": xpBonus });
+      else patch["flags.warhammer-dbc.creationTalentXpBonus"] = xpBonus;
+      await sheet.actor.update(patch);
     }
   }
   return await createTalentsFromList(sheet.actor, [...plan.fixed, ...chosen], source, opts);

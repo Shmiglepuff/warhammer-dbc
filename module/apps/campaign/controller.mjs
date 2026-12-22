@@ -8,6 +8,7 @@ import {
 } from "../../constants/campaign-modes.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { withProtectorateLock } from "../protectorate/actions.mjs";
 import { getProtectorateState, saveProtectorateState } from "../protectorate/store.mjs";
 import { resolveRetinueMemberDisplay, switchCampaignMode } from "./state.mjs";
 import {
@@ -44,11 +45,20 @@ async function mutateCampaign(mutator, render) {
     ui.notifications?.warn("Изменять данные Штаба Кампании может только Мастер.");
     return false;
   }
-  const st = getProtectorateState();
-  await mutator(st.campaign, st);
-  await saveProtectorateState(st);
-  render?.();
-  return true;
+  return withProtectorateLock(async () => {
+    const st = getProtectorateState();
+    if (await mutator(st.campaign, st) === false) return false;
+    if (!await saveProtectorateState(st)) return false;
+    render?.();
+    return true;
+  });
+}
+
+function setMainCase(cm, main) {
+  for (const c of cm.inquisition.cases) c.isMain = c.id === main?.id;
+  cm.profile.currentPlanet = main?.planetName || "";
+  cm.profile.currentSystemId = main?.systemId || "";
+  cm.profile.currentObjective = main?.title || "";
 }
 
 export async function handleCampaignFieldChange(field, render) {
@@ -541,6 +551,7 @@ export async function handleCampaignAction(act, btn, D, { render }) {
         vals.isMain = true;
       }
       cm.inquisition.cases.unshift({ id: rid(), ...vals });
+      if (vals.isMain) setMainCase(cm, cm.inquisition.cases[0]);
     }, render));
     return true;
   }
@@ -548,26 +559,28 @@ export async function handleCampaignAction(act, btn, D, { render }) {
     const c = curCm.inquisition.cases.find(x => x.id === id);
     if (!c) return true;
     openCaseDialog(c, curCm.retinue.members, vals => mutateCampaign(cm => {
-      if (vals.isMain) for (const x of cm.inquisition.cases) x.isMain = false;
       const t = cm.inquisition.cases.find(x => x.id === id);
-      if (t) Object.assign(t, vals);
+      if (!t) return false;
+      const wasMain = t.isMain;
+      Object.assign(t, vals);
+      if (t.isMain) setMainCase(cm, t);
+      else if (wasMain) setMainCase(cm, cm.inquisition.cases.find(x => x.id !== id));
     }, render));
     return true;
   }
   if (act === "cm-case-main") {
     await mutateCampaign(cm => {
-      for (const c of cm.inquisition.cases) c.isMain = c.id === id;
       const main = cm.inquisition.cases.find(c => c.id === id);
-      if (main) {
-        if (main.planetName) cm.profile.currentPlanet = main.planetName;
-        if (main.systemId) cm.profile.currentSystemId = main.systemId;
-        if (main.summary) cm.profile.currentObjective = main.title;
-      }
+      if (main) setMainCase(cm, main);
     }, render);
     return true;
   }
   if (act === "cm-case-del") {
-    await mutateCampaign(cm => { cm.inquisition.cases = cm.inquisition.cases.filter(x => x.id !== id); }, render);
+    await mutateCampaign(cm => {
+      const wasMain = cm.inquisition.cases.some(x => x.id === id && x.isMain);
+      cm.inquisition.cases = cm.inquisition.cases.filter(x => x.id !== id);
+      if (wasMain) setMainCase(cm, cm.inquisition.cases[0]);
+    }, render);
     return true;
   }
   if (act === "cm-note-add") {
@@ -638,6 +651,7 @@ export async function handleCampaignAction(act, btn, D, { render }) {
     const targetCase = curCm.inquisition.cases.find(c => c.id === caseId);
     if (!targetCase) return true;
     const existing = act === "cm-ev-edit" ? (targetCase.evidence || []).find(e => e.id === id) : null;
+    if (act === "cm-ev-edit" && !existing) return true;
     const saved = await openEvidenceDialog(targetCase, existing, targetCase.evidence || []);
     if (!saved) return true;
     await mutateCampaign(cm => {
@@ -645,8 +659,36 @@ export async function handleCampaignAction(act, btn, D, { render }) {
       if (!c) return;
       if (!Array.isArray(c.evidence)) c.evidence = [];
       const idx = c.evidence.findIndex(e => e.id === saved.id);
-      if (idx >= 0) c.evidence[idx] = saved;
-      else c.evidence.push(saved);
+      if (existing && idx < 0) {
+        ui.notifications?.warn("Улика уже удалена. Изменения не записаны.");
+        return false;
+      }
+      const next = idx >= 0 ? c.evidence[idx] : { id: saved.id, linkedIds: [] };
+      for (const [key, value] of Object.entries(saved)) {
+        if (key === "linkedIds" || key === "id" || (existing && existing[key] === value)) continue;
+        if (existing && existing[key] !== next[key] && next[key] !== value) {
+          ui.notifications?.warn("Улику уже изменили. Повторите правку на свежей версии.");
+          return false;
+        }
+        next[key] = value;
+      }
+      // Treat threads as undirected. Only apply the differences from the opened form.
+      const was = new Set(existing?.linkedIds || []);
+      for (const other of targetCase.evidence || []) if (other.linkedIds?.includes(saved.id)) was.add(other.id);
+      const selected = new Set(saved.linkedIds || []);
+      const connected = new Set(next.linkedIds || []);
+      for (const other of c.evidence) {
+        if (other.id === next.id) continue;
+        const reverse = new Set(other.linkedIds || []);
+        const linked = selected.has(other.id) !== was.has(other.id)
+          ? selected.has(other.id)
+          : connected.has(other.id) || reverse.has(next.id);
+        if (linked) { connected.add(other.id); reverse.add(next.id); }
+        else { connected.delete(other.id); reverse.delete(next.id); }
+        other.linkedIds = [...reverse];
+      }
+      next.linkedIds = [...connected];
+      if (idx < 0) c.evidence.push(next);
     }, render);
     return true;
   }

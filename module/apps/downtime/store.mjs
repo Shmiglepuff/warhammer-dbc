@@ -134,6 +134,7 @@ export function normalizeDowntimeState(raw) {
     gellerActive: "gellerActive" in raw ? Boolean(raw.gellerActive) : def.gellerActive,
     hasNavigator: "hasNavigator" in raw ? Boolean(raw.hasNavigator) : def.hasNavigator,
     shipId: _safeId(raw.shipId, 64),
+    pendingTransit: raw.pendingTransit === true,
     assignments,
     history
   };

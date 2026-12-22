@@ -9,22 +9,10 @@ import {
 } from "../../helpers/socket-auth.mjs";
 import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import { resetTurnBudget, buildResetTurnBudgetUpdate } from "./budget.mjs";
-import { mergeAttackResolution } from "./resolution.mjs";
+import { enqueueMsgResolution, mergeAttackResolution, readAttackResolution, storeAttackResolution } from "./resolution.mjs";
 
 const NS = "warhammer-dbc";
 let _autoCombatRegistered = false;
-const _resWriteQueues = new Map();
-
-function _enqueueMsgResolution(messageId, fn) {
-  const prev = _resWriteQueues.get(messageId) || Promise.resolve();
-  const next = prev.then(fn, fn);
-  const cleanup = next.catch(() => {}).finally(() => {
-    if (_resWriteQueues.get(messageId) === cleanup) _resWriteQueues.delete(messageId);
-  });
-  _resWriteQueues.set(messageId, cleanup);
-  return next;
-}
-
 /** Идемпотентная регистрация настроек и хуков Боевого Режиссёра. */
 export function registerAutoCombat() {
   if (_autoCombatRegistered) return;
@@ -85,7 +73,7 @@ export function registerAutoCombat() {
     installGmRelay();
     registerGmRequestHandler("whAttackResolution", async (msg, requester) => {
       if (!requester || typeof msg?.messageId !== "string" || !msg.messageId) return;
-      await _enqueueMsgResolution(msg.messageId, async () => {
+      await enqueueMsgResolution(msg.messageId, async () => {
         const m = game.messages?.get(msg.messageId);
         if (!m) return;
         const storedUuids = m.getFlag?.(NS, "targets") || [];
@@ -106,9 +94,9 @@ export function registerAutoCombat() {
           return;
         }
         // Атомарное слияние по byTarget[targetKey] на свежем состоянии сообщения (без затирания AoE-уклонений).
-        const prevRes = m.getFlag?.(NS, "resolution");
+        const prevRes = readAttackResolution(m);
         const merged = mergeAttackResolution(prevRes, check.resolution, storedUuids);
-        await m.setFlag(NS, "resolution", merged);
+        await storeAttackResolution(m, merged);
       });
     });
   });

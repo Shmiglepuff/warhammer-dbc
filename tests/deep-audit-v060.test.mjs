@@ -1,4 +1,5 @@
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -28,7 +29,7 @@ import { LOYAL_ENGINES } from "../module/loyalists/engines.mjs";
 import { buildItemChatHtml } from "../module/sheets/character/qol-helpers.mjs";
 import { TAB_MANIFEST } from "../module/sheets/actor/lazy-tabs.mjs";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function makeActor(items = [], overrides = {}) {
   const sys = structuredClone(SYSTEM_DEFAULTS.Actor.character);

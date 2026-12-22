@@ -93,6 +93,7 @@ export class CharGenDraftStorageMixin {
       },
       homeworld: {
         ...EMPTY_HOMEWORLD_STATE(),
+        autoApply: (sys.bio?.homeworldAutoApply ?? this.actor.getFlag?.("warhammer-dbc", "homeworldAutoApply")) !== false,
         key: homeworldByKey(sys.bio?.homeworldId || sys.bio?.homeworld)?.key || "",
         friendlyLores: Array.isArray(sys.bio?.homeworldFriendlyLores)
           ? [...new Set(sys.bio.homeworldFriendlyLores.map(s => String(s || "").trim()).filter(Boolean))]
@@ -199,13 +200,16 @@ export class CharGenDraftStorageMixin {
   _saveDraft() {
     if (this._committing) return;
     clearTimeout(this._draftTimer);
-    this._draftTimer = setTimeout(() => {
-      this._draftTimer = null;
-      if (this._committing) return;
-      const stepKey = STEPS[this.S.step]?.key || "origin";
-      try { localStorage.setItem(this._draftKey, JSON.stringify({ v: 3, at: Date.now(), stepKey, S: this.S })); }
-      catch (err) { console.warn("warhammer-dbc | chargen draft save failed:", err); }
-    }, 600);
+    this._draftTimer = setTimeout(() => this._flushDraft(), 600);
+  }
+
+  _flushDraft() {
+    if (this._draftTimer == null || this._committing) return;
+    clearTimeout(this._draftTimer);
+    this._draftTimer = null;
+    const stepKey = STEPS[this.S.step]?.key || "origin";
+    try { localStorage.setItem(this._draftKey, JSON.stringify({ v: 3, at: Date.now(), stepKey, S: this.S })); }
+    catch (err) { console.warn("warhammer-dbc | chargen draft save failed:", err); }
   }
 
   _loadDraft() {

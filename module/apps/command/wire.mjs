@@ -280,29 +280,24 @@ export function wireCommandListeners(app, el) {
     const tokens = canvas?.tokens?.controlled || [];
     if (!tokens.length) { ui.notifications?.warn("Выделите токены подчинённых на сцене."); return "__skipRender"; }
     let added = 0;
-    let dupUnlinked = 0;
+    let duplicate = 0;
     await mutateSquad(app._squadId, s => {
-      const existing = new Set((s.members || []).map(m => m.actorId));
+      const existing = new Set((s.members || []).map(m => m.actorUuid || "Actor." + m.actorId));
       const nextMembers = [...(s.members || [])];
       for (const tk of tokens) {
         const a = tk.actor;
         if (!a || !(game.user.isGM || a.visible)) continue;
         if (!["character", "daemon", "demonPrince", "horde"].includes(a.type)) continue;
-        if (a.id === s.commanderId) continue;
-        if (existing.has(a.id)) {
-          if (tk.document && !tk.document.actorLink) dupUnlinked++;
-          continue;
-        }
-        existing.add(a.id);
-        nextMembers.push({ actorId: a.id, refusesAuthority: false, moraleBroken: false, singing: false });
+        if (s.commanderUuid ? a.uuid === s.commanderUuid : a.id === s.commanderId) continue;
+        if (existing.has(a.uuid)) { duplicate++; continue; }
+        existing.add(a.uuid);
+        nextMembers.push({ actorId: a.id, actorUuid: a.uuid, refusesAuthority: false, moraleBroken: false, singing: false });
         added++;
       }
       return { ...s, members: nextMembers };
     });
     if (added) ui.notifications?.info(`Добавлено в отряд: ${added}.`);
-    if (dupUnlinked) {
-      ui.notifications?.warn(`Пропущено ${dupUnlinked} непривязанных токенов с общим базовым актёром (в отряд добавляется базовый актёр один раз).`);
-    }
+    if (duplicate) ui.notifications?.info(`Уже в отряде: ${duplicate}.`);
   }));
   el.querySelectorAll("[data-cc-mflag]").forEach(cb => {
     cb.addEventListener("change", () => app._runGuarded("mflag", async () => {
@@ -310,7 +305,7 @@ export function wireCommandListeners(app, el) {
       const flag = cb.dataset.ccMflag;
       await mutateSquad(app._squadId, s => ({
         ...s,
-        members: (s.members || []).map(m => m.actorId === aid ? { ...m, [flag]: cb.checked } : m)
+        members: (s.members || []).map(m => (cb.dataset.memberUuid ? m.actorUuid === cb.dataset.memberUuid : m.actorId === aid) ? { ...m, [flag]: cb.checked } : m)
       }));
     }));
   });
@@ -318,8 +313,9 @@ export function wireCommandListeners(app, el) {
     btn.addEventListener("click", () => app._runGuarded("set-protege", async () => {
       const aid = btn.dataset.ccSetProtege;
       await mutateSquad(app._squadId, s => {
-        const nextId = s.protegeActorId === aid ? "" : aid;
-        const nextUuid = nextId ? (game.actors?.get(nextId)?.uuid || "") : "";
+        const uuid = btn.dataset.memberUuid || game.actors?.get(aid)?.uuid || "";
+        const nextId = (s.protegeActorUuid ? s.protegeActorUuid === uuid : s.protegeActorId === aid) ? "" : aid;
+        const nextUuid = nextId ? uuid : "";
         return { ...s, protegeActorId: nextId, protegeActorUuid: nextUuid };
       });
     }));
@@ -327,12 +323,16 @@ export function wireCommandListeners(app, el) {
   el.querySelectorAll("[data-cc-rem-member]").forEach(btn => {
     btn.addEventListener("click", () => app._runGuarded("rem-member", async () => {
       const aid = btn.dataset.ccRemMember;
-      await mutateSquad(app._squadId, s => ({
-        ...s,
-        members: (s.members || []).filter(m => m.actorId !== aid),
-        protegeActorId: s.protegeActorId === aid ? "" : s.protegeActorId,
-        protegeActorUuid: s.protegeActorId === aid ? "" : (s.protegeActorUuid || "")
-      }));
+      const uuid = btn.dataset.memberUuid;
+      await mutateSquad(app._squadId, s => {
+        const removeProtege = uuid && s.protegeActorUuid ? uuid === s.protegeActorUuid : s.protegeActorId === aid;
+        return {
+          ...s,
+          members: (s.members || []).filter(m => uuid ? m.actorUuid !== uuid : m.actorId !== aid),
+          protegeActorId: removeProtege ? "" : s.protegeActorId,
+          protegeActorUuid: removeProtege ? "" : (s.protegeActorUuid || "")
+        };
+      });
       if (app._specialForm.hordeActorId === aid) app._specialForm.hordeActorId = "";
     }));
   });

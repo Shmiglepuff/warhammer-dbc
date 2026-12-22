@@ -23,6 +23,7 @@ import {
   loadCraftProjects,
   upsertCraftProject,
   patchCraftProject,
+  commitCraftShift,
   deleteCraftProject,
   registerCraftRefresher,
   unregisterCraftRefresher,
@@ -394,10 +395,12 @@ export class CraftWorkshop extends BaseApp {
     const crafter = this._controllableCrafter(proj);
     if (!crafter) { ui.notifications?.warn("Отрабатывать смену может владелец выбранного мастера или ГМ."); return; }
     const R = this._resolve(proj);
+    if (R.notCraftable) return ui.notifications?.warn("Для этого проекта задайте банк успехов вручную.");
     if (R.combined.limit == null) { ui.notifications?.warn("Выберите навык(и) для теста."); return; }
 
     this._rolling = true;
     try {
+      if (proj._draft && !await this._persistPatch(proj, {})) return;
       const mono = R.monotonyEffective ? -30 : 0;
       const assist = R.assistEffective;
       const assistBonus = assist * 10;
@@ -409,19 +412,15 @@ export class CraftWorkshop extends BaseApp {
       const dos = tRes.success ? tRes.deg : -tRes.deg;
 
       const gain = tRes.success ? (tRes.deg + assist) : 0;
-      proj.project = {
-        accumulated: (proj.project?.accumulated || 0) + gain,
-        shifts: (proj.project?.shifts || 0) + 1,
-        fatigue: (proj.project?.fatigue || 0) + 1,
-        log: (proj.project?.log || []).concat([{ n: (proj.project?.shifts || 0) + 1, rv, limit, dos, gain }]).slice(-30)
-      };
+      const saved = await commitCraftShift(proj, { rv, limit, dos, gain });
+      if (!saved) {
+        this._loadFromWorld();
+        if (this.rendered) this.render();
+        return ui.notifications?.warn("Смена не подтверждена. Проверьте текущее состояние проекта.");
+      }
+      proj.project = saved;
       const done = proj.project.accumulated >= R.bank;
       this._fx = { pid, gain, dos, rv, limit, done, ok: tRes.success };
-
-      try {
-        const fat = crafter.system.fatigue?.value || 0;
-        await crafter.update({ "system.fatigue.value": fat + 1 });
-      } catch (e) { console.warn("warhammer-dbc | craft fatigue", e); }
 
       const skillList = R.combined.rows.map(r => `${esc(r.label)}: ${r.isPrimary ? `<b>${r.total}</b> (лимит)` : `${r.total}`}${r.synergy ? ` +${r.synergy} син.` : ""}`).join("; ");
       const critFailWarn = tRes.critFail
@@ -450,7 +449,6 @@ export class CraftWorkshop extends BaseApp {
           </div>`
       }, rollMode);
       await ChatMessage.create(msg);
-      await this._persistPatch(proj, { project: proj.project });
       if (this.rendered) this.render();
     } catch (err) {
       console.error("warhammer-dbc | CraftWorkshop _rollShift:", err);

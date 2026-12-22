@@ -28,6 +28,7 @@ import {
   baseActorIdOf,
   upsertRelationLink,
   deleteRelationLink,
+  deleteFaction,
   setKnownNpc,
   upsertFaction,
   saveRelationsLayout,
@@ -91,7 +92,7 @@ export async function createOrSelectLink(app, fromId, toId, { bondScope = "" } =
   const nextVis = getVisibleRegistry(game.user, loadRelationsRegistry());
   const created = nextVis.links.find(l =>
     l.bondScope === targetScope
-    && ((l.fromId === fromId && l.toId === toId) || (l.fromId === toId && l.toId === fromId))
+    && ((l.fromId === fromId && l.toId === toId) || (l.mutual && l.fromId === toId && l.toId === fromId))
   );
   if (created) {
     app._pendingSelectPair = null;
@@ -345,7 +346,8 @@ const CLICK_ACTIONS = {
     const msg = affectedLinks
       ? `<p>Убрать со схемы <b>${ids.length}</b> узлов и удалить <b>${affectedLinks}</b> связанных линий? Персонажи в списке Актёров останутся нетронутыми.</p>`
       : `<p>Убрать со схемы <b>${ids.length}</b> узлов? Персонажей всегда можно вернуть кнопкой «+ Токен» или перетащив из Актёров.</p>`;
-    const confirmed = await WhDialog.confirm({ title: "Убрать узлы со схемы", content: msg, defaultYes: false });
+    const hint = ids.some(isFactionNodeId) ? "<p>Досье фракций сохранятся. Вернуть их можно через «+ Токен».</p>" : "";
+    const confirmed = await WhDialog.confirm({ title: "Убрать узлы со схемы", content: msg + hint, defaultYes: false });
     if (!confirmed) return;
     for (const id of ids) delete app._localPos[id];
     app._setSelection([]);
@@ -491,7 +493,7 @@ const CLICK_ACTIONS = {
     }
     delete app._localPos[nid];
     app._setSelection([...app.selectedNodeIds].filter(id => id !== nid));
-    const ok = await removeNodesFromBoard([nid], { deleteLinks: true });
+    const ok = prof.isFaction ? await deleteFaction(nid) : await removeNodesFromBoard([nid], { deleteLinks: true });
     if (ok && !prof.isAlias && !prof.isFaction) {
       ui.notifications?.info(`«${prof.name}» убран со схемы. Вернуть: «+ Токен» или перетащить из Актёров.`);
     }
@@ -544,7 +546,7 @@ const CLICK_ACTIONS = {
     } else if (dir === "reverse") {
       const revBends = reverseEdgeBends(link.bends);
       const ok = await upsertRelationLink({ ...link, fromId: link.toId, toId: link.fromId, mutual: false, bends: revBends });
-      if (!ok) ui.notifications?.warn("Недостаточно прав, чтобы развернуть направление от этого узла.");
+      if (!ok) ui.notifications?.warn("Не удалось изменить направление связи.");
     }
   },
 
@@ -556,7 +558,7 @@ const CLICK_ACTIONS = {
       ? { ...link, mutual: false }
       : { ...link, fromId: link.toId, toId: link.fromId, mutual: false, bends: reverseEdgeBends(link.bends) };
     const ok = await upsertRelationLink(next);
-    if (!ok) ui.notifications?.warn("Недостаточно прав, чтобы развернуть направление от этого узла.");
+    if (!ok) ui.notifications?.warn("Не удалось изменить направление связи.");
   },
 
   "edge-add-bend": async (app, el) => {

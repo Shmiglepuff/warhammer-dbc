@@ -1,0 +1,135 @@
+/* URL в наследуемых переменных темы разрешаются относительно потребителя.
+   Держим эти правила на том же уровне вложенности, что styles/themes и styles/cog. */
+
+#wh-nl-widget {
+  border: 9px solid transparent;
+  border-image: var(--rt-chat-panel-url) var(--rt-chat-panel-slice, 78) fill / 10px stretch;
+}
+
+.nlw-head {
+  border: 3px solid transparent;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 3px 10px stretch;
+}
+
+.nlw-shift {
+  border: 1px solid transparent;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 3px 5px stretch;
+}
+
+.wh-nl-card {
+  border: 8px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+}
+
+.wh-nl-card .nl-btns button {
+  border: 5px solid transparent;
+  border-image-source: var(--rt-chat-btn-url);
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+}
+
+.nlt-root button {
+  border: 5px solid transparent;
+  border-image-source: var(--rt-chat-btn-url);
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+}
+
+.nlt-head {
+  border: 9px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+}
+
+.nlt-card {
+  border: 9px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+}
+
+#wh-nl-guide .window-content {
+  background:
+    radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--nl-blood) 14%, transparent), transparent 56%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 62%, transparent), color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 88%, transparent)),
+    var(--cs-canvas-url) center / cover no-repeat;
+}
+
+.nlg-tal {
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-well-url);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+}
+
+.nlg-body button {
+  border: 5px solid transparent;
+  border-image-source: var(--rt-chat-btn-url);
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+}
+
+.nlg-card {
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-well-url);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+}
+
+.nlg-co {
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-well-url);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+}
+
+.wh-cog .nlv {
+  border: 9px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+}
+
+.nlt-kpi {
+  border: 5px solid transparent;
+  border-image-source: var(--rt-chat-well-url);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 5px 6px;
+  border-image-repeat: stretch;
+}
+
+.warhammer-dbc .nlt-root .nlh {
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-well-url);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+}
+
+.warhammer-dbc .nlt-root :is(.nlt-row-card, .nlt-vision, .nlt-stage, .nlt-next, .nlt-meter, .nlc-row, .nlh-row) {
+  border: 5px solid transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 7px stretch;
+}
+
+.warhammer-dbc .nlt-root :is(.clw-order, .nlc-btn, .nlc-seg) {
+  border: 4px solid transparent;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch;
+}
+
+.warhammer-dbc .nlt-root .nlt-chip {
+  border: 3px solid transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch;
+}

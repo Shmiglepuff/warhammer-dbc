@@ -148,7 +148,8 @@ export function buildCharacterContext(actor, system = actor.system) {
   let psySustainedCost = 0;
   for (const it of buckets.psychicPower) {
     if (it.system?.isSustained && !it.system?.cycleFree) {
-      psySustainedCost += (it.system.sustainCost ?? 1);
+      const discount = Math.max(0, Number(it.flags?.["warhammer-dbc"]?.sustainDiscount) || 0);
+      psySustainedCost += Math.max(0, (it.system.sustainCost ?? 1) - discount);
     }
   }
   // Эфирные Жилы (Псибернетика): поддержание 1 психосилы без штрафа к тPR.

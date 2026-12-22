@@ -1,4 +1,5 @@
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -6,7 +7,7 @@ import path from "node:path";
 import { deadMightContext, DEAD_MIGHT_ABILITIES, PAIN_ABILITIES } from "../module/apps/infamy-points.mjs";
 import { freeTalentPoolOptions } from "../module/apps/chargen/constants.mjs";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("Dead Might & Pain strips: gauge for max>10, single-row pips for max<=10, monochrome glyphs", () => {
   const big = deadMightContext({ system: { deadMight: { value: 17, max: 51 }, conditions: {} } });

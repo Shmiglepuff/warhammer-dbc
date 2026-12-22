@@ -661,10 +661,15 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
       effects.push(`💥 Хрупкий двигатель: «${targetComp.name}» полностью разрушен`);
     }
 
-    const shouldMarkDamaged = isStatusDamagedFlag(nextStatus);
+    const previous = normalizeCompartmentStatus(targetComp.system);
+    const underlying = ["damaged", "unpowered"].includes(previous) ? previous
+      : ["fire", "depressurized"].includes(previous) ? targetComp.getFlag?.("warhammer-dbc", "underlyingFault") : null;
+    const fault = ["fire", "depressurized"].includes(nextStatus) ? underlying || null : null;
+    const shouldMarkDamaged = isStatusDamagedFlag(nextStatus) || Boolean(fault);
     if (typeof targetComp.update === "function") {
       await targetComp.update({
         "system.status": nextStatus,
+        "flags.warhammer-dbc.underlyingFault": fault,
         "system.damaged": shouldMarkDamaged
       });
     }

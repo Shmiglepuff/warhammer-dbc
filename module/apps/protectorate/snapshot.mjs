@@ -8,7 +8,7 @@ import {
 } from "../../constants/protectorate.mjs";
 import {
   RES_KEYS, RAW_KEYS, CORE_ECON_KEYS, CRIT_DEFICIT_KEYS,
-  clamp, hasExtractium, normalizeProtectorateState, collectEdictModifiers
+  worldMeta, clamp, hasExtractium, normalizeProtectorateState, collectEdictModifiers
 } from "./state.mjs";
 import { computeSupplyNetwork } from "./supply.mjs";
 
@@ -94,9 +94,10 @@ export function computeProtectorateSnapshot({
       const anyExtr = RAW_KEYS.some(k => hasExtractium(extr, k) && (Number(res[k]) || 0) > 0);
       const isColony = !!(b.hasPop || b.worldClass || imps.length || anyExtr || isCapital);
 
-      const meta = st.worlds[b.id] || {};
+      const meta = worldMeta(st, sys.id, b.id);
       const profile = computeWorldProfile(b, sys.features || []);
-      const tierKey = isCapital ? "capital" : (COLONY_TIERS[meta.tier] ? meta.tier : defaultTierForBody(b, false));
+      const permanentTier = meta.tier !== "capital" && COLONY_TIERS[meta.tier] ? meta.tier : defaultTierForBody(b, false);
+      const tierKey = isCapital ? "capital" : permanentTier;
       const tier = COLONY_TIERS[tierKey] || COLONY_TIERS.colony;
       const effectiveMaxImps = Math.max(2, tier.maxImps + (profile.maxImpsDelta || 0));
 
@@ -119,7 +120,7 @@ export function computeProtectorateSnapshot({
       const band = orderBandFor(order);
       const worldOrderDrift = (profile.orderDrift || 0) + impOrderDrift;
 
-      const bodyCrises = [...sysCrises.filter(c => !c.bodyId || c.bodyId === b.id), ...(crisesByBody.get(b.id) || []).filter(c => c.sysId !== sys.id)];
+      const bodyCrises = [...sysCrises.filter(c => !c.bodyId || c.bodyId === b.id), ...(crisesByBody.get(b.id) || []).filter(c => !c.sysId)];
       const crisisOutMul = bodyCrises.reduce((m, c) => {
         const raw = c.effect?.outputMul;
         const n = raw == null ? 1 : Number(raw);
@@ -216,12 +217,12 @@ export function computeProtectorateSnapshot({
         }
       }
 
-      const bodyQueues = st.queues.filter(q => q.bodyId === b.id);
+      const bodyQueues = st.queues.filter(q => q.bodyId === b.id && (!q.sysId || q.sysId === sys.id));
       bodiesOut.push({
         id: b.id, sysId: sys.id, name: b.name, bodyType: b.bodyType, worldClass: b.worldClass || "",
         worldEnv: b.worldEnv || "",
         hasPop: !!b.hasPop, isCapital, isColony,
-        tierKey, tier: { ...tier, maxImps: effectiveMaxImps }, effectiveMaxImps,
+        permanentTier, tierKey, tier: { ...tier, maxImps: effectiveMaxImps }, effectiveMaxImps,
         profile, worldOrderDrift, impDef, impOrder,
         defaultOrder, order, orderBand: band, defense, hasShipyard,
         governor: meta.governor || "", garrison: Number(meta.garrison) || 0,

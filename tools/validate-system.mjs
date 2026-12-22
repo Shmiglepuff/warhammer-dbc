@@ -2625,7 +2625,7 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
 
 const KNOWN_RUNTIME_GLOBALS = new Set([
   "undefined","null","true","false","NaN","Infinity","this","super","arguments","eval","globalThis","window","self",
-  "Object","Array","String","Number","Boolean","Symbol","BigInt","Function","Date","RegExp","Error","TypeError","RangeError","SyntaxError","ReferenceError","URIError","EvalError",
+  "Object","Array","String","Number","Boolean","Symbol","BigInt","Function","Date","RegExp","Error","AggregateError","TypeError","RangeError","SyntaxError","ReferenceError","URIError","EvalError",
   "Math","JSON","Reflect","Proxy","Promise","Map","Set","WeakMap","WeakSet","Intl","ArrayBuffer","SharedArrayBuffer","DataView",
   "Int8Array","Uint8Array","Uint8ClampedArray","Int16Array","Uint16Array","Int32Array","Uint32Array","Float32Array","Float64Array","BigInt64Array","BigUint64Array",
   "isNaN","isFinite","parseInt","parseFloat","encodeURI","decodeURI","encodeURIComponent","decodeURIComponent","escape","unescape","structuredClone","queueMicrotask","atob","btoa",

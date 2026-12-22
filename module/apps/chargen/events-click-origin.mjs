@@ -308,6 +308,7 @@ export async function handleOriginClick(app, _t, d) {
 
   if (d.virtue) { S.virtue = S.virtue === d.virtue ? "" : d.virtue; app.render(); return true; }
   if (d.align) {
+    if (S.align === d.align) return true;
     if (S.raceKey === "custodes" && d.align !== "loyalist") return true;
     if (S.raceKey === "naga" && d.align === "loyalist") return true;
     S.align = d.align;

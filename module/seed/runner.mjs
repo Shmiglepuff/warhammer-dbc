@@ -143,6 +143,7 @@ export async function runSeeding({ force = false, sync = false, only = null, qui
           const res = await s.run();
           const failed = Boolean(res && typeof res === "object" && (Number(res.errors) > 0 || res.ok === false));
           if (failed) {
+            delete saved[s.id];
             errors += Number(res.errors) || 1;
             console.error(`Warhammer DBC | Сидер «${s.id}» завершился с ошибками (${res.errors ?? 1}).`);
           } else {
@@ -150,6 +151,7 @@ export async function runSeeding({ force = false, sync = false, only = null, qui
             ran++;
           }
         } catch (e) {
+          delete saved[s.id];
           errors++;
           console.error(`Warhammer DBC | Сидер «${s.id}»:`, e);
         }
@@ -159,8 +161,9 @@ export async function runSeeding({ force = false, sync = false, only = null, qui
       changed = seedMode.changed;
       // Записываем настройку мира только если что-то реально обновилось (иначе на каждый
       // вход ГМа летит лишняя запись в БД и рассылка сокета всем клиентам).
-      if (ran > 0) await game.settings.set(NS, "seedSignatures", saved);
+      if (ran > 0 || errors > 0) await game.settings.set(NS, "seedSignatures", saved);
       const curVer = String(game.system?.version || "").trim();
+      if (errors > 0 && game.settings.get(NS, "seedSystemVersion")) await game.settings.set(NS, "seedSystemVersion", "");
       if (errors === 0 && !only && curVer && game.settings.get(NS, "seedSystemVersion") !== curVer) {
         await game.settings.set(NS, "seedSystemVersion", curVer);
       }
@@ -327,6 +330,16 @@ export async function runStartupSync() {
     }
   }
 
+  if (autoOn && !game.settings.get(NS, "modEffectsRestored")) {
+    try {
+      const { restoreModEffects } = await import("./mod-effects-fix.mjs");
+      await restoreModEffects();
+      await game.settings.set(NS, "modEffectsRestored", true);
+    } catch (error) {
+      console.error("Warhammer DBC | Перенос свойств модификаций:", error);
+    }
+  }
+
   // Последовательно запускаем разовые миграции только если они ещё не завершены (не импортируя ~150 КБ библиотек впустую).
   if ((Number(game.settings.get(NS, "talentAptFix")) || 0) < 1) {
     try {
@@ -363,6 +376,7 @@ Hooks.once("init", () => {
   game.settings.register(NS, "seedSignatures", { scope: "world", config: false, type: Object, default: {} });
   game.settings.register(NS, "seedSystemVersion", { scope: "world", config: false, type: String, default: "" });
   game.settings.register(NS, "worldSyncVersion", { scope: "world", config: false, type: String, default: "" });
+  game.settings.register(NS, "modEffectsRestored", { scope: "world", config: false, type: Boolean, default: false });
   game.settings.register(NS, "sigilliteTalentsFix", { scope: "world", config: false, type: Number, default: 0 });
   game.settings.register(NS, "autoSyncOnUpgrade", {
     name: "Автообновление персонажей при апдейте системы",

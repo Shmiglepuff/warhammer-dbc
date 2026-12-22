@@ -288,18 +288,23 @@ export async function installImperiumGalaxyPreset() {
     return false;
   }
   const existing = listAtlasEntries(rawEnvelope(), { isGM: true }).find(e => e.id === SLOT_ID);
-  const A = buildImperiumGalaxyAtlas();
-  if (!existing) {
-    await createSectorAtlas({
-      id: SLOT_ID,
-      name: "Галактика Империума",
-      subtitle: "M41 / M42 · Пять Сегментумов",
-      width: W,
-      height: H,
-      presetKey: "imperium_galaxy",
-      withContour: false
-    });
+  if (existing) {
+    setActiveAtlas(existing.id);
+    D.sel = null;
+    D.edit = false;
+    CB.refresh();
+    return true;
   }
+  const A = buildImperiumGalaxyAtlas();
+  await createSectorAtlas({
+    id: SLOT_ID,
+    name: "Галактика Империума",
+    subtitle: "M41 / M42 · Пять Сегментумов",
+    width: W,
+    height: H,
+    presetKey: "imperium_galaxy",
+    withContour: false
+  });
   await saveAtlasById(SLOT_ID, A, { name: "Галактика Империума", presetKey: "imperium_galaxy" });
   setActiveAtlas(SLOT_ID);
   D.sel = { kind: "world", id: "terra" };

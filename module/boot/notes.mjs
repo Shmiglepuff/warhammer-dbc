@@ -19,7 +19,7 @@ function _whStyleLabel(note) {
   if (t._whStyled && t._whStyledRef === t.style && strokeW === 0 && !hasShadow) return;
   if (strokeW !== 0 || hasShadow) {
     if ("strokeThickness" in t.style) t.style.strokeThickness = 0;
-    t.style.stroke = null;
+    else t.style.stroke = null; // PIXI 7 keeps a Color even for a zero-width stroke.
     if (t.style.dropShadow !== undefined) t.style.dropShadow = false;
     try { t.updateText?.(false); } catch (e) { console.warn("warhammer-dbc | note tooltip updateText:", e); }
   }

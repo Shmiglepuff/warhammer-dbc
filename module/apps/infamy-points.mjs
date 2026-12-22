@@ -209,7 +209,7 @@ export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta,
       undoLabel: "Откатить «Несгибаемый Дух»",
       undoDoneLabel: "✓ Действие откачено",
       undoCardTitle: `↩ Откат ресурса — ${actor.name}`
-    });
+    }, { trackFaithSpirit: true });
     await actor.update(fUpd, { whSkipUndo: true, wdaSkipUndo: true });
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor }),

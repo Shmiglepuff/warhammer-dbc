@@ -207,7 +207,7 @@ export function charSectors(actor, token, openFoundryHud) {
       if (rof.full > 0 || (Number(w.system.rof_full) || 0) > 0) {
         atk.push({
           group: "Приёмы и действия", cost: "ПД", label: "Подавляющий огонь",
-          sub: `${shortName(w.name, 14)} · BS −20`, gi: "bullet-impacts", off: dry,
+          sub: `${shortName(w.name, 14)} · BS −20`, gi: "bullet-impacts", off: dry || !!w.system.needsRecharge,
           tip: `${w.name}: Полное действие, BS −20, сектор 45°, 1 поп. за 2 Успеха, тест Подавления (WP −20)`,
           ...closeAfter(() => import("../../combat/tactical-geometry.mjs").then(m => m.executeSuppressiveFire(actor, w, {
             attackerToken: token || actor.getActiveTokens?.()?.[0] || null,

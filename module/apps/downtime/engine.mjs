@@ -280,13 +280,15 @@ export function computeTransitSummary({
         actorId: String(a.actorId || ""),
         actorName: String(a.actorName || "Без исполнителя"),
         totalShifts: 0,
+        totalDays: 0,
         assignmentCount: 0,
         overloaded: false
       };
     }
     shiftsByActor[key].totalShifts += shifts;
     shiftsByActor[key].assignmentCount += 1;
-    if (shiftsByActor[key].totalShifts > safeDays) {
+    shiftsByActor[key].totalDays += shifts * activityDef(a.kind).daysPerShift;
+    if (shiftsByActor[key].totalDays > safeDays) {
       shiftsByActor[key].overloaded = true;
     }
   }

@@ -372,6 +372,10 @@ export async function executeItemMacro(actorRef, itemId, { openSheet = false } =
  */
 export async function executeCustomAction(actionKey, actorRef = "") {
   const actor = await resolveActorForMacro(actorRef);
+  if (!actor && actorRef) {
+    globalThis.ui?.notifications?.warn?.("Персонаж этого макроса больше недоступен.");
+    return { ok: false, reason: "no-actor" };
+  }
   if (actor && !canRunMacroForActor(actor)) return denyMacroPermission(actor);
   const modApi = globalThis.game?.warhammerDBC?.automation ?? globalThis.wda ?? {};
 

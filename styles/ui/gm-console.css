@@ -933,6 +933,18 @@ button.gmc-pal-row.is-sel,
 .gmc-tab:hover { filter: var(--cs-tab-flt, none) brightness(1.18); color: #fff; }
 .gmc-tab.is-on { border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 8px stretch; color: #fff; filter: var(--cs-tab-act-flt, none); }
 .gmc-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 7px 9px; display: flex; flex-direction: column; gap: 7px; }
+.wh-gmc-downtime > .window-content { position: relative; min-height: 0; }
+.wh-gmc-downtime .gmc-pane { position: absolute; inset: 0 0 20px; overflow: hidden; }
+.wh-gmc-downtime .gmc-pane > * { flex: 0 0 auto; }
+.wh-gmc-downtime .gmc-pane > .gmc-downtime-roster {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.wh-gmc-downtime .gmc-list-row { flex: 0 0 auto; }
+.wh-gmc-downtime .gmc-list-row > b { max-width: 32%; overflow-wrap: anywhere; }
+.wh-gmc-downtime .gmc-list-row :is(input, select) { min-width: 0; }
 .gmc-card-box {
   border: 6px solid transparent;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));

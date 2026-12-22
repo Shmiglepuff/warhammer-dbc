@@ -114,7 +114,15 @@ Hooks.on("createItem", async (item, options, userId) => {
       }
       return;
     }
-    await item.setFlag(TWIN_FLAG, "twinId", made.id);
+    try {
+      await item.setFlag(TWIN_FLAG, "twinId", made.id);
+    } finally {
+      if (actor.items.get(item.id)?.getFlag(TWIN_FLAG, "twinId") !== made.id && actor.items.has(made.id)) {
+        _twinDeleting.add(made.id);
+        try { await actor.deleteEmbeddedDocuments("Item", [made.id]); }
+        finally { _twinDeleting.delete(made.id); }
+      }
+    }
   } catch (err) {
     console.error("Warhammer DBC | weapon-twins createItem:", err);
   }
@@ -126,7 +134,8 @@ Hooks.on("deleteItem", async (item, options, userId) => {
   if (!(actor instanceof Actor)) return;
   // Это удаление затеяли мы сами — второй раз по кругу не идём.
   if (_twinDeleting.delete(item.id)) return;
-  const twinId = item.getFlag(TWIN_FLAG, "twinId");
+  const twinId = item.getFlag(TWIN_FLAG, "twinId")
+    || actor.items.find(i => i.getFlag(TWIN_FLAG, "twinOf") === item.id)?.id;
   const twinOf = item.getFlag(TWIN_FLAG, "twinOf");
   const partnerId = twinId || twinOf;
   if (!partnerId) return;

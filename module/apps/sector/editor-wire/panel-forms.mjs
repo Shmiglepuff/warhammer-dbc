@@ -217,11 +217,10 @@ export function wirePanelFormEvents(el) {
           holoWake();
         } else if (bodyF === "worldClass") {
           const val = String(ev.target.value || "");
-          await b.update(val === "shattered"
-            ? { "system.worldClass": val, "system.shattered": true }
-            : { "system.worldClass": val });
+          await b.update({ "system.worldClass": val });
           holoWake();
         } else if (bodyF === "shattered") {
+          if (b.system.worldClass === "shattered") { ev.target.checked = true; return; }
           await b.update({ "system.shattered": !!ev.target.checked });
           holoWake();
         } else if (bodyF === "bodySize") {

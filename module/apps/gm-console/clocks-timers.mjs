@@ -70,7 +70,10 @@ export async function tickClock(idOrName, delta = 1) {
   if (!globalThis.game?.user?.isGM) return null;
   const store = readClocksStore();
   const q = String(idOrName || "").trim().toLowerCase();
-  const clk = store.clocks.find(c => c.id === idOrName || c.name.toLowerCase() === q || c.name.toLowerCase().includes(q));
+  if (!q) return null;
+  const exact = store.clocks.filter(c => c.name.toLowerCase() === q);
+  const matches = exact.length ? exact : store.clocks.filter(c => c.name.toLowerCase().includes(q));
+  const clk = store.clocks.find(c => c.id === idOrName) || (matches.length === 1 ? matches[0] : null);
   if (!clk) return null;
   clk.filled = Math.max(0, Math.min(clk.segments, (Number(clk.filled) || 0) + (Number(delta) || 0)));
   await saveClocksStore(store);

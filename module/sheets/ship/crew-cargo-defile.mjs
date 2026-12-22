@@ -2,7 +2,7 @@
 import {
   getCargoType, CARGO_TYPES, CARGO_DAMAGE, CARGO_HOLD_BONUS, CARGO_QUALITY,
   moralePerInfluence, SHORE_LEAVE, CREW_RECRUIT, MUTINY_APPROACHES, MUTINY_WIN_DOS,
-  crewRatingSkill
+  crewRatingSkill, shipMoraleMaximum
 } from "../../constants/ship.mjs";
 import {
   CARGO_FACTIONS, CARGO_TRAITS, CARGO_CONTRACT_SOURCES,
@@ -571,7 +571,7 @@ export const ShipCrewCargoDefileMixin = {
   _crewCaps() {
     const d = this.actor.system.derived || {};
     return {
-      cmMax: (Number(this.actor.system.crew?.moraleMax) || 100) + (Number(d.moraleMaxBonus) || 0),
+      cmMax: shipMoraleMaximum(this.actor.system),
       cpMax: 100 + (Number(d.crewMaxBonus) || 0)
     };
   },

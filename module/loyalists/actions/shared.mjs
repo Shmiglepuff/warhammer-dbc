@@ -142,7 +142,7 @@ export function buildChargeSlotMerge(prev, slot, patch, label, engineId) {
     delete merged.noWarpShockBelow75;
     Object.assign(merged, patch, { psyName: label, psyEngineId: engineId, name: label });
   } else if (slot === "atk") {
-    delete merged.atkHit; delete merged.atkDmg; delete merged.atkPen; delete merged.atkDice;
+    delete merged.atkChar; delete merged.atkHit; delete merged.atkDmg; delete merged.atkPen; delete merged.atkDice;
     Object.assign(merged, patch, { atkName: label, atkEngineId: engineId });
     if (!merged.psyName) merged.name = label;
   } else if (slot === "def") {

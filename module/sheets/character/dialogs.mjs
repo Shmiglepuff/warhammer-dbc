@@ -8,7 +8,7 @@ import {
   specialtyMatches
 } from "../../constants/skills.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { skillCumCostFor } from "./listeners/advance-skills.mjs";
+import { skillCumCostFor, updateGroupSkill } from "./listeners/advance-skills.mjs";
 
 const { DialogV2 } = foundry.applications.api;
 
@@ -272,16 +272,14 @@ export class DialogMixin {
     const entryChar = meta?.char || def.char;
     const rank = RANK_KEYS.includes(picked.rank) ? picked.rank : "untrained";
     const grantedRank = picked.granted && rank !== "untrained" ? rank : "untrained";
-    const pid = { group: groupKey, specialty, spec: specialty };
-    const cost = skillCumCostFor(this.actor, def, rank, entryChar, grantedRank, pid);
     const charTotal = this.actor.system.characteristics?.[entryChar]?.total ?? 0;
     const rankBonus = SKILL_RANKS[rank]?.bonus ?? -20;
 
     const newEntry = {
       specialty,
-      rank,
+      rank: grantedRank,
       grantedRank,
-      cost,
+      cost: 0,
       total: charTotal + rankBonus
     };
     if (entryChar !== def.char || groupKey === "trade") {
@@ -289,6 +287,6 @@ export class DialogMixin {
     }
 
     entries.push(newEntry);
-    await this.actor.update({ [`system.groupSkills.${groupKey}`]: entries });
+    await updateGroupSkill(this.actor, groupKey, entries, entries.length - 1, rank);
   }
 }

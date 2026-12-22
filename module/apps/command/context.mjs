@@ -9,6 +9,7 @@ import {
   validateDetailedPicks, adjutantRerollLimit, voiceOfGodLimit,
   detectLeadershipTalents, charTotal
 } from "../../constants/command.mjs";
+import { resolveCmdActor } from "../../combat/command/store.mjs";
 import { loadCommandSquads, canManageSquad } from "../../combat/command.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 
@@ -45,7 +46,7 @@ export function buildCommandContext(app) {
 
     const cap = cmdActor ? subordinateCap(cmdActor, { role, warChant: !!sq.warChantActive }) : 0;
     const members = (sq.members || []).map(m => {
-      const a = game.actors?.get(m.actorId);
+      const a = resolveCmdActor(m);
       const isHorde = a?.type === "horde";
       const isAdj = a ? detectLeadershipTalents(a).flags.adjutant : false;
       return {
@@ -55,14 +56,14 @@ export function buildCommandContext(app) {
         isHorde,
         isPlayer: !!a?.hasPlayerOwner,
         isAdjutant: isAdj,
-        isProtege: sq.protegeActorId === m.actorId,
+        isProtege: sq.protegeActorUuid ? sq.protegeActorUuid === m.actorUuid : sq.protegeActorId === m.actorId,
         wVal: a ? charTotal(a, "wp") : 0,
         psychDamage: isHorde ? (Number(a?.system?.psychDamage) || 0) : 0,
         maxCmds: a && !isHorde ? Math.max(1, maxCommandersFor(a)) : 1
       };
     });
 
-    const adjActors = members.filter(m => m.isAdjutant).map(m => game.actors?.get(m.actorId)).filter(Boolean);
+    const adjActors = members.filter(m => m.isAdjutant).map(m => resolveCmdActor(m)).filter(Boolean);
     const adjLimit = adjutantRerollLimit(adjActors);
     const vogLimit = cmdActor ? voiceOfGodLimit(cmdActor) : 0;
     const singersCount = members.filter(m => m.singing).length;

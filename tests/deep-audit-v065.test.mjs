@@ -1,4 +1,5 @@
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,7 +14,7 @@ import { withProtectorateLock } from "../module/apps/protectorate/actions.mjs";
 import { buildRitualData } from "../module/apps/veil/rituals.mjs";
 import { buildJourneyData } from "../module/apps/veil/warp-journey.mjs";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("v0.6.5 Domain A: socket-auth scene authorization, soul-burn, and weapon-prop validators block exploits", () => {
   const prepScene = { id: "prep", active: false, tokens: [] };

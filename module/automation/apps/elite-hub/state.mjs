@@ -227,6 +227,7 @@ export function getEngineState(actor, engineKey) {
     stage,
     caps,
     counters,
+    thirstSpent: saved?.thirstSpent ?? null,
     toggles,
     lists
   };
@@ -270,6 +271,7 @@ export function mutateEngineCounter(state, key, delta, max) {
 export function serializeEngineState(state) {
   return {
     stage: state.stage,
+    ...(state.thirstSpent ? { thirstSpent: state.thirstSpent } : {}),
     counters: { ...state.counters },
     toggles: { ...state.toggles },
     lists: Object.fromEntries(Object.entries(state.lists || {}).map(([k, arr]) => [k, [...arr]]))

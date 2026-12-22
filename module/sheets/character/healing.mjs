@@ -13,7 +13,7 @@ export class HealingMixin {
   _showHealingDialog() {
     const medic   = this.actor;
     const tgt     = [...(game.user.targets ?? [])][0]?.actor || null;
-    const hasTgt  = !!tgt && tgt.id !== medic.id;
+    const hasTgt  = !!tgt && (tgt.uuid && medic.uuid ? tgt.uuid !== medic.uuid : tgt !== medic);
     const refHtml = `
       <details class="heal-reference" style="margin-top:6px;font-size:0.82em;">
         <summary style="cursor:pointer;font-weight:bold;">📖 Справка по лечению</summary>
@@ -64,6 +64,12 @@ export class HealingMixin {
       if (!patient) return;
       const lvl   = _woundLevel(patient.system);
       const isDaemon = patient.type === "daemon" || patient.type === "demonPrince" || !!patient.system?.isDaemon;
+      const mode = html.find("#heal-mode")[0];
+      const sacrifice = mode?.querySelector('option[value="sacrifice"]');
+      if (sacrifice) {
+        sacrifice.disabled = sacrifice.hidden = !isDaemon;
+        if (!isDaemon && mode.value === "sacrifice") mode.value = "firstAid";
+      }
       const vCur  = sceneVeilTotal(canvas?.scene);
       const parts = [
         `<b>Пациент:</b> ${esc(patient.name)}${isDaemon ? " <i>(Демон)</i>" : ""}`,
@@ -133,6 +139,10 @@ export class HealingMixin {
     };
 
     if (mode === "sacrifice") {
+      if (!isDaemon) {
+        ui.notifications?.warn("Ритуальное Жертвоприношение доступно только для лечения демонов.");
+        return;
+      }
       // Ритуальное Жертвоприношение (Книга Хаоса): тест For.Lore(Daemons)+20 → 1d5 + СУ Ран.
       const flList = Array.isArray(medic.system.groupSkills?.forbiddenLore) ? medic.system.groupSkills.forbiddenLore : [];
       const flItem = flList.find(g => /daemon|демон/i.test(g.specialty || ""));

@@ -243,7 +243,7 @@ export function collectGraphModel(app) {
       nodeIds.add(a.id);
     }
   }
-  for (const id of Object.keys(vis.factions || {})) nodeIds.add(id);
+  for (const id of Object.keys(vis.factions || {})) if (!removedSet.has(id)) nodeIds.add(id);
   if (app.scopeFilter !== "factions") {
     for (const id of Object.keys(vis.knownNpcs || {})) {
       if (!removedSet.has(id) && canUserSeeNode(id, rawReg, user)) nodeIds.add(id);
@@ -291,7 +291,7 @@ export function collectGraphModel(app) {
     const pp = app._pendingSelectPair;
     const found = links.find(l =>
       (!pp.bondScope || l.bondScope === pp.bondScope)
-      && ((l.fromId === pp.fromId && l.toId === pp.toId) || (l.fromId === pp.toId && l.toId === pp.fromId))
+      && ((l.fromId === pp.fromId && l.toId === pp.toId) || (l.mutual && l.fromId === pp.toId && l.toId === pp.fromId))
     );
     if (found) {
       app._setSelection([]);

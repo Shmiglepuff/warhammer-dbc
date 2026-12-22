@@ -3,7 +3,7 @@
 
 import { MELEE_STANCES, MELEE_TECHNIQUES }              from "../../constants/combat.mjs";
 import { _degWord, _buildAmmoModString, applyChatMode } from "../../helpers/utils.mjs";
-import { buildPropertyChatBlock, buildTargetEffectButtons } from "../weapon-properties.mjs";
+import { extraHordeHits, buildPropertyChatBlock, buildTargetEffectButtons } from "../weapon-properties.mjs";
 import { buildQualityChatBlock }                        from "../../constants/quality.mjs";
 import { isSplinter, splinterReminders }                from "../../constants/drukhari-splinter.mjs";
 import { testNotes }                                    from "../../helpers/test.mjs";
@@ -40,7 +40,7 @@ export function deathWorldSurpriseCardNote(targets = [], flagged = false) {
  * Формирует HTML-карточку атаки, выставляет флаг перезарядки при необходимости,
  * сохраняет контекст атаки/целей во флагах и публикует ChatMessage.
  */
-export async function publishAttackCard(actor, item, profile, hitResult, dmgResult, { charKey, threshold, rofMode, aimTarget, opts = {} }) {
+export async function publishAttackCard(actor, item, profile, hitResult, dmgResult, { charKey, threshold, rofMode, aimTarget, opts = {}, attackTargets = null }) {
   const sys = item.system || profile.sys;
   const {
     isThrown, isGrenade, isMelee, isPsyker,
@@ -80,8 +80,9 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         <b>Экстремальный урон</b> · d5: ${d.extremeLevel}
         ${d.critEffect ? `<div class="roll-crit-effect">${d.critEffect}</div>` : ""}
       </div>` : "";
-    const bonusStr = d.bonusNote
-      ? `<span class="roll-bonus-dice">+${d.bonusNote} Меткое</span>` : "";
+    const bonusStr = (d.bonusNote
+      ? `<span class="roll-bonus-dice">+${d.bonusNote} ${d.executionerShot ? "Кредо Палачей" : "Меткое"}</span>` : "")
+      + (d.nightMaskBonus ? `<span class="roll-bonus-dice">+${d.nightMaskBonus} Маска Ночи</span>` : "");
     const hitTalentRolls = Array.isArray(d.talentBonusRolls) ? d.talentBonusRolls : talentBonusRolls;
     const talentBonusStr = hitTalentRolls.length
       ? `<span class="roll-bonus-dice">${hitTalentRolls.map(r => `${esc(r.formula)}: +${r.total}`).join(", ")}</span>` : "";
@@ -234,7 +235,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
 
   // Цели атаки запоминаются в карточке: Применить/Уклонение работают и без
   // повторного выбора токена. Токен атакующего — для стороны брони техники.
-  const targetDocs        = [...(game.user?.targets ?? [])].map(t => t.document).filter(Boolean);
+  const targetDocs        = (attackTargets ?? [...(game.user?.targets ?? [])]).map(t => t.document).filter(Boolean);
   const targetLine        = targetDocs.length
     ? `<div class="roll-target-line"><i class="fa-solid fa-crosshairs"></i> Цель: ${targetDocs.map(t => `<b>${esc(t.name)}</b>`).join(", ")}</div>` : "";
   const warzoneNote = warzoneHitLocShiftNote(actor, {
@@ -278,15 +279,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
 
   // Доп. попадания по Орде (стр. 54): Blast(X) +X, Flame +1, Power Field +1,
   // Spray +Rng/5 (▼). Применяются, только если цель урона — Орда.
-  const blastEntry = wProps.find(p => p.key === "blast");
-  const blastRaw = blastEntry?.ratingText ?? blastEntry?.rating ?? 0;
-  const blastHordeHits = Number.isFinite(Number(blastRaw))
-    ? Math.max(0, Number(blastRaw))
-    : (/rng\s*\/\s*5\s*\+\s*1/i.test(String(blastRaw)) ? Math.floor((Number(sys.range) || 0) / 5) + 1 : 0);
-  const hordeHits = blastHordeHits
-    + (wProps.some(p => p.key === "flame") ? 1 : 0)
-    + (wp.powerField ? 1 : 0)
-    + (wp.spray ? Math.floor((Number(sys.range) || 0) / 5) : 0);
+  const hordeHits = extraHordeHits(wProps, wp, sys);
 
   // Кнопка применения урона (только если было попадание и есть урон)
   const applyDmgButtons = (hit && damageRolls.length > 0) ? damageRolls.map((d, i) => {

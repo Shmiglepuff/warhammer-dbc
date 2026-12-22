@@ -56,25 +56,17 @@ export function bindAdvanceMeta(html) {
       }
       ui.notifications?.info(`Имплант извлечён (на складе): ${item.name}`);
     } else {
-      const { pickFreeBodySide, planFrameInstallTransition, systemDefForImplant } = await import("../../../apps/surgeon-catalog.mjs");
+      const { activateImplant, pickFreeBodySide, planFrameInstallTransition, systemDefForImplant } = await import("../../../apps/surgeon-catalog.mjs");
       const allItems = this.actor.items.contents ?? [...this.actor.items];
       const framePlan = planFrameInstallTransition(allItems, item, { actorRace: this.actor.system?.race });
-      if (framePlan.toExtract.length) {
-        const extractUpdates = framePlan.toExtract.map(other => ({
-          _id: other.id,
-          "flags.warhammer-dbc.-=installed": null
-        }));
-        await this.actor.updateEmbeddedDocuments("Item", extractUpdates);
-      }
       for (const w of framePlan.warnings) ui.notifications?.warn(w);
       const sysDef = systemDefForImplant(item);
       const existingSide = item.getFlag?.("warhammer-dbc", "bodySide");
-      const side = (existingSide === "left" || existingSide === "right")
-        ? null
-        : pickFreeBodySide(allItems, sysDef);
+      const side = pickFreeBodySide(allItems, sysDef, existingSide);
+      if (sysDef?.sideable && !side) return ui.notifications?.warn("Для импланта нет свободной стороны.");
       const patch = { "flags.warhammer-dbc.installed": true };
       if (side) patch["flags.warhammer-dbc.bodySide"] = side;
-      await item.update(patch);
+      await activateImplant(this.actor, item, patch, framePlan.toExtract);
       ui.notifications?.info(`🔧 Имплант установлен: ${item.name}${side ? (side === "left" ? " (левый)" : " (правый)") : ""}`);
     }
   });

@@ -39,7 +39,10 @@ export function buildRitualData(app) {
 
   const isCurse = R.type === "curse";
   const assistTotal = (R.assistants || 0) * (R.assistBonus || 0);
-  const summonTotal = RITUAL_SUMMON_MODS.reduce((s, m) => s + (R.summon[m.key] ? m.value : 0), 0);
+  const isSummonLike = ["summon", "dominion", "binding", "gate"].includes(R.type);
+  const summonTotal = isSummonLike
+    ? RITUAL_SUMMON_MODS.reduce((s, m) => s + (R.summon[m.key] ? m.value : 0), 0)
+    : 0;
   const famVal = isCurse ? (CURSE_FAMILIARITY.find(f => f.key === R.curseFam)?.value || 0) : 0;
   const sympTotal = isCurse ? CURSE_SYMPATHY.reduce((s, m) => s + (R.curseSymp[m.key] ? m.value : 0), 0) : 0;
   const prMax = actor?.system?.psyker ? 2 * (actor.system.psyker.rating || 0) : 0;
@@ -65,7 +68,7 @@ export function buildRitualData(app) {
     ritualistId: R.ritualistId,
     hasActor: !!actor, ritualistName: actor?.name || "",
     types: RITUAL_TYPES.map(t => ({ ...t, selected: t.key === R.type })),
-    isCurse, isSummonLike: ["summon", "dominion", "binding", "gate"].includes(R.type),
+    isCurse, isSummonLike,
     name: R.name, gmMod: R.gmMod, assistants: R.assistants, assistBonus: R.assistBonus,
     skills: skills.map(s => ({ value: s.value, label: s.label, selected: s.value === R.skillValue })),
     testChars: TEST_CHARS.map(c => ({ ...c, selected: c.key === R.testChar })),
@@ -130,7 +133,11 @@ export async function resolveRitualFailure(R, failures, prMax, allRolls) {
 export async function castRitual(app) {
   const R = app.ritual;
   const actor = game.actors.get(R.ritualistId);
-  if (!actor) { ui.notifications?.warn("Ритуал: выберите Ритуалиста."); return; }
+  // _ritualData может автоматически выбрать нового участника при смене состава.
+  if (!actor || !ritualActorsList().some(a => a.id === actor.id)) {
+    ui.notifications?.warn("Ритуал: выберите доступного Ритуалиста.");
+    return;
+  }
   const d = app._ritualData();
   const threshold = d.threshold;
   const roll = await new Roll("1d100").evaluate();

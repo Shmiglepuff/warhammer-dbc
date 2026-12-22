@@ -221,9 +221,11 @@ export async function syncCampaignUnitsToBattleHQ(units = [], modeDef = null, { 
 
   for (const unit of activeUnits) {
     const formation = campaignUnitToBattleFormation(unit, modeDef);
-    const idx = roster.findIndex(f =>
-      (formation.id && f.id === formation.id) || (norm(f.name) === norm(unit.name) && f.side === formation.side)
-    );
+    let idx = roster.findIndex(f => formation.id && f.id === formation.id);
+    if (idx < 0 && activeUnits.filter(u => norm(u.name) === norm(unit.name)).length === 1) {
+      const legacy = roster.filter(f => !f.id && norm(f.name) === norm(unit.name) && f.side === formation.side);
+      if (legacy.length === 1) idx = roster.indexOf(legacy[0]);
+    }
     if (idx >= 0) {
       roster[idx] = { ...formation, id: roster[idx].id || formation.id };
       updated++;
@@ -272,8 +274,10 @@ export function pullBattleCasualtiesToCampaign(units = []) {
 
   const nextUnits = srcUnits.map(unit => {
     const cid = campaignFormationId(unit.id);
-    const match = (cid && byId.get(cid))
-      || roster.find(f => norm(f.name) === norm(unit.name));
+    const legacy = roster.filter(f => !f.id && norm(f.name) === norm(unit.name)
+      && f.side === (unit.side === "enemy" ? "enemy" : "ally"));
+    const match = (cid && byId.get(cid)) || (legacy.length === 1
+      && srcUnits.filter(u => norm(u.name) === norm(unit.name)).length === 1 && legacy[0]);
     if (!match) return unit;
 
     const updated = syncBattleOutcomeToCampaignUnit(unit, match);

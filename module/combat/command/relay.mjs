@@ -69,6 +69,12 @@ function _buildMemberFilter(user) {
 
 export async function _applyCommandReq(req, user) {
   if (!isPlainObject(req) || !user || game.user !== game.users.activeGM) return;
+  if (req.op === "spendBriefing") {
+    const squad = loadCommandSquads().find(s => s.id === req.squadId);
+    if (!squad || !canManageSquad(squad, user)) return;
+    const { spendBriefingCharge } = await import("./actions.mjs");
+    return spendBriefingCharge(squad.id, req);
+  }
   await enqueueGmWrite(async () => {
     const current = loadCommandSquads();
     const byId = new Map(current.map(s => [s.id, s]));

@@ -1,6 +1,7 @@
 // module/apps/protectorate/cycle-math.mjs
 // Чистые расчёты Теста ФП, перехода Стратегического цикла, складов, снабжения и ремонта флота.
 
+import { worldKey, worldMeta } from "./state.mjs";
 import { RESOURCE_TYPES } from "../../constants/star-system.mjs";
 import {
   ACQ_RARITY_MOD, ACQ_SCALE_MOD, ACQ_QUALITY_MOD, ACQ_STOCKPILE_UNIT,
@@ -69,7 +70,7 @@ export function resolveCycleTransition(snapshot, rawState, opts = {}) {
 
   for (const b of completedBuilds) {
     if (b.kind === "tier" && b.bodyId && b.payload?.tier) {
-      next.worlds[b.bodyId] = { ...(next.worlds[b.bodyId] || {}), tier: b.payload.tier };
+      next.worlds[worldKey(b.sysId, b.bodyId)] = { ...worldMeta(next, b.sysId, b.bodyId), tier: b.payload.tier };
     }
   }
 
@@ -85,7 +86,10 @@ export function resolveCycleTransition(snapshot, rawState, opts = {}) {
     const targetOrder = clamp(w.defaultOrder ?? (w.tier.orderBase + mods.orderBaseMod), 15, 95);
     if (deficitOrderPen === 0 && crisisDrift === 0 && w.order < targetOrder) drift += 3;
     const newOrder = clamp(w.order + drift, 0, 100);
-    next.worlds[w.id] = { ...(next.worlds[w.id] || {}), tier: next.worlds[w.id]?.tier || w.tierKey, order: newOrder };
+    const meta = worldMeta(next, w.sysId, w.id);
+    next.worlds[worldKey(w.sysId, w.id)] = {
+      ...meta, tier: meta.tier && meta.tier !== "capital" ? meta.tier : (w.permanentTier || w.tierKey), order: newOrder
+    };
   }
 
   if (next.pf.tempBurn > 0) next.pf.tempBurn = Math.max(0, next.pf.tempBurn - Math.max(1, Math.ceil(next.pf.tempBurn / 2)));
@@ -107,8 +111,9 @@ export function resolveCycleTransition(snapshot, rawState, opts = {}) {
     if (event.immediate.pfTempBonus) next.pf.tempBonus += event.immediate.pfTempBonus;
     if (event.immediate.orderDelta) {
       for (const w of allWorlds) {
-        const cur = next.worlds[w.id]?.order ?? w.order;
-        next.worlds[w.id] = { ...(next.worlds[w.id] || {}), order: clamp(cur + event.immediate.orderDelta, 0, 100) };
+        const meta = worldMeta(next, w.sysId, w.id);
+        const cur = meta.order ?? w.order;
+        next.worlds[worldKey(w.sysId, w.id)] = { ...meta, order: clamp(cur + event.immediate.orderDelta, 0, 100) };
       }
     }
   } else if (event.crisis && snapshot.systems.length > 0) {

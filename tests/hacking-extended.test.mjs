@@ -1,4 +1,5 @@
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -53,7 +54,7 @@ import {
   validateHackRequest
 } from "../module/helpers/socket-auth/validate-hack.mjs";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("All 11 extended minigames are registered in HACK_GAME_TYPES (18 total)", () => {
   assert.equal(HACK_EXTENDED_GAME_TYPES.length, 11);

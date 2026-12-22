@@ -210,24 +210,35 @@ export class EnvironmentApp extends WhAppBase {
     };
   }
 
-  async _patch(patch) {
+  async _patch(patch, { clear = false } = {}) {
     const scene = currentScene();
     const scope = this._uiState.scope || null;
+    const target = this._uiState.target;
     if (!scene && !scope?.groupId) { ui.notifications?.warn("Окружение: нет активной сцены."); return; }
-    try {
-      const c = resolveEnvContainer(scene, this._uiState.target, scope);
-      // Первое сохранение override сцены или подгруппы — засеять текущим эффективным окружением.
-      const base = (this._uiState.target === "scene" && !envSceneHasOverride(scene))
-        ? readEnvForScene(scene)
-        : c.read();
-      await c.write({ ...base, ...patch });
+
+    // Не терять быстрые последовательные правки. Сцена и область фиксируются
+    // при клике, данные читаются после подтверждения предыдущей записи.
+    const save = async () => {
+      const c = resolveEnvContainer(scene, target, scope);
+      if (clear) {
+        await c.clear?.();
+        if (this._uiState.target === target && (this._uiState.scope || null) === scope && currentScene() === scene) {
+          this._uiState.target = target === "subgroup" ? "group" : resolveEnvContainer(scene, "auto", scope).kind;
+        }
+      } else {
+        const base = (target === "scene" && !envSceneHasOverride(scene)) ? readEnvForScene(scene) : c.read();
+        const changes = typeof patch === "function" ? patch(base) : patch;
+        await c.write({ ...base, ...changes });
+      }
       clearCanvasWeatherPreview();
       refreshCanvasWeather();
       if (this.rendered) this.render(false);
-    } catch (err) {
+    };
+    this._pendingSave = (this._pendingSave || Promise.resolve()).then(save).catch(err => {
       console.error("warhammer-dbc | EnvironmentApp _patch:", err);
       ui.notifications?.error(`Окружение: не удалось сохранить изменения — ${err?.message || err}`);
-    }
+    });
+    return this._pendingSave;
   }
 
   activateListeners(html) {
@@ -247,32 +258,15 @@ export class EnvironmentApp extends WhAppBase {
     // Область правки: Группа / Сцена
     el.querySelectorAll("[data-target]").forEach(b => b.addEventListener("click", () => { this._uiState.target = b.dataset.target; this.render(false); }));
     // Убрать переопределение сцены или подгруппы → вернуться к родительскому уровню
-    el.querySelector("[data-act=clearOverride]")?.addEventListener("click", async () => {
-      const scene = currentScene();
-      const scope = this._uiState.scope || null;
-      if (!scene && !scope?.groupId) return;
-      try {
-        const tgt = this._uiState.target === "subgroup" ? "subgroup" : "scene";
-        await resolveEnvContainer(scene, tgt, scope).clear?.();
-        this._uiState.target = "group";
-        if (this.rendered) this.render(false);
-      } catch (err) {
-        console.error("warhammer-dbc | EnvironmentApp clearOverride:", err);
-        ui.notifications?.error(`Окружение: не удалось сбросить переопределение — ${err?.message || err}`);
-      }
-    });
+    el.querySelector("[data-act=clearOverride]")?.addEventListener("click", () => this._patch(null, { clear: true }));
 
     // Погода (поддержка мульти-выбора: повторный клик снимает, «Ясно» сбрасывает всё)
-    el.querySelectorAll("[data-weather]").forEach(b => b.addEventListener("click", () => {
-      const cur = readCurEnv();
-      const weathers = toggleWeatherKey(cur, b.dataset.weather);
-      this._patch({ weathers, weather: weathers[0] || "clear", weatherText: "" });
-    }));
-    el.querySelectorAll("[data-weather-rm]").forEach(b => b.addEventListener("click", () => {
-      const cur = readCurEnv();
-      const weathers = toggleWeatherKey(cur, b.dataset.weatherRm);
-      this._patch({ weathers, weather: weathers[0] || "clear", weatherText: "" });
-    }));
+    const toggleWeather = key => this._patch(cur => {
+      const weathers = toggleWeatherKey(cur, key);
+      return { weathers, weather: weathers[0] || "clear", weatherText: "" };
+    });
+    el.querySelectorAll("[data-weather]").forEach(b => b.addEventListener("click", () => toggleWeather(b.dataset.weather)));
+    el.querySelectorAll("[data-weather-rm]").forEach(b => b.addEventListener("click", () => toggleWeather(b.dataset.weatherRm)));
     el.querySelector("[name=weatherText]")?.addEventListener("change", e => this._patch({ weatherText: e.target.value.trim() }));
 
     // Гибкие настройки погодных частиц на карте (с живым предпросмотром 60 FPS при перетаскивании)
@@ -284,11 +278,7 @@ export class EnvironmentApp extends WhAppBase {
         ? readEnvForScene(scene)
         : resolveEnvContainer(scene, this._uiState.target, scope).read();
     };
-    const patchFx = (fxPatch) => {
-      const cur = readCurEnv();
-      if (!cur) return;
-      return this._patch({ fx: { ...(cur?.fx || defaultWeatherFx()), ...fxPatch } });
-    };
+    const patchFx = fxPatch => this._patch(cur => ({ fx: { ...(cur.fx || defaultWeatherFx()), ...fxPatch } }));
     const previewFx = (fxPatch) => {
       const cur = readCurEnv();
       if (!cur) return;
@@ -364,13 +354,8 @@ export class EnvironmentApp extends WhAppBase {
     el.querySelector("[name=tempRange]")?.addEventListener("input", e => { if (tempIn) tempIn.value = e.target.value; });
     el.querySelector("[name=tempRange]")?.addEventListener("change", e => this._patch({ temp: Math.round(Number(e.target.value) || 0) }));
     el.querySelectorAll("[data-tempstep]").forEach(b => b.addEventListener("click", () => {
-      const scene = currentScene();
-      const scope = this._uiState.scope || null;
-      if (!scene && !scope?.groupId) return;
-      const cur = (this._uiState.target === "scene" && !envSceneHasOverride(scene))
-        ? readEnvForScene(scene)
-        : resolveEnvContainer(scene, this._uiState.target, scope).read();
-      this._patch({ temp: Math.round((Number(cur?.temp) || 0) + Number(b.dataset.tempstep)) });
+      const step = Number(b.dataset.tempstep);
+      this._patch(cur => ({ temp: Math.round((Number(cur.temp) || 0) + step) }));
     }));
 
     // Гравитация

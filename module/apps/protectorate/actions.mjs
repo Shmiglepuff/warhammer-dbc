@@ -9,7 +9,7 @@ import {
 import { evalTest } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { mergeRoutesAndShips } from "../sector/atlas-store.mjs";
-import { NS, MAX_CYCLE_SNAPSHOTS, clamp, rid, hasExtractium, extractiumList, normalizeProtectorateState, collectEdictModifiers } from "./state.mjs";
+import { worldKey, worldMeta, NS, MAX_CYCLE_SNAPSHOTS, clamp, rid, hasExtractium, extractiumList, normalizeProtectorateState, collectEdictModifiers } from "./state.mjs";
 import {
   computeAcquisitionTarget, resolveCycleTransition,
   computeShipResupplyCost, computeShipRepairCost,
@@ -67,30 +67,33 @@ async function deductAndApplyShipUpdate(st, cost, useSandbox, updateFn, label, e
   }
 }
 
-function resolveCurrentWorldOrder(bodyId, st, atlasData = null) {
-  if (st.worlds?.[bodyId]?.order != null) {
-    return clamp(Math.round(Number(st.worlds[bodyId].order)), 0, 100);
-  }
+function resolveCurrentWorldOrder(bodyId, st, atlasData = null, sysId = "") {
+  const meta = worldMeta(st, sysId, bodyId);
+  if (meta.order != null) return clamp(Math.round(Number(meta.order)), 0, 100);
   const snap = getLiveProtectorate(atlasData);
-  const bodyView = snap.systems.flatMap(s => s.bodies).find(b => b.id === bodyId);
+  const bodyView = snap.systems.flatMap(s => s.bodies).find(b => b.id === bodyId && (!sysId || b.sysId === sysId));
   if (bodyView) return bodyView.order;
   const mods = collectEdictModifiers(st);
-  const tier = COLONY_TIERS[st.worlds?.[bodyId]?.tier || "colony"] || COLONY_TIERS.colony;
+  const tier = COLONY_TIERS[meta.tier || "colony"] || COLONY_TIERS.colony;
   return clamp(tier.orderBase + mods.orderBaseMod, 10, 95);
 }
 
-export function addDaysToCycle(days, { fromTravel = false } = {}) {
-  const n = Math.max(0, Math.round(Number(days) || 0));
-  if (!n) return Promise.resolve(false);
+export function addDaysToCycle(days, { fromTravel = false, hours = 0 } = {}) {
+  const whole = Math.max(0, Math.round(Number(days) || 0));
+  const extra = fromTravel ? Math.max(0, Math.round(Number(hours) || 0)) : 0;
+  if (!whole && !extra) return Promise.resolve(false);
   return gmLocked("", async () => {
     const st = getProtectorateState();
     if (fromTravel && st.trackTravelDays === false) return false;
+    const total = (st.travelHours || 0) + extra;
+    const n = whole + Math.floor(total / 24);
+    st.travelHours = total % 24;
     st.daysInCycle += n;
     if (!(await saveProtectorateState(st))) return false;
-    if (st.daysInCycle >= st.cycleDays) {
+    if (n && st.daysInCycle >= st.cycleDays) {
       ui.notifications?.info(`Протекторат: прошло ${st.daysInCycle} сут. — Стратегический цикл #${st.cycle} готов к завершению!`);
     }
-    return true;
+    return extra ? n : true;
   });
 }
 
@@ -168,7 +171,8 @@ async function applyCompletedBuilds(builds) {
         if (!list.some(x => x.id === imp.id)) {
           list.push(imp);
           await body.update({ "system.improvements": list });
-          applied.push({ sysId: b.sysId, bodyId: b.bodyId, kind: "improvement", impId: imp.id, impName: imp.name || "", label: b.label || imp.name || "" });
+          if (!body.system.improvements?.some(x => x.id === imp.id)) continue;
+          applied.push({ queueId: b.id, sysId: b.sysId, bodyId: b.bodyId, kind: "improvement", impId: imp.id, impName: imp.name || "", label: b.label || imp.name || "" });
         }
       } else if (b.kind === "extractium" && (b.payload?.resKey || b.payload?.resourceKey)) {
         const rk = b.payload.resKey || b.payload.resourceKey;
@@ -176,7 +180,8 @@ async function applyCompletedBuilds(builds) {
         if (!cur.includes(rk)) {
           cur.push(rk);
           await body.update({ "system.extractiums": cur });
-          applied.push({ sysId: b.sysId, bodyId: b.bodyId, kind: "extractium", resKey: rk, label: b.label || rk });
+          if (!extractiumList(body.system.extractiums).includes(rk)) continue;
+          applied.push({ queueId: b.id, sysId: b.sysId, bodyId: b.bodyId, kind: "extractium", resKey: rk, label: b.label || rk });
         }
       }
     } catch (err) {
@@ -196,10 +201,9 @@ async function revertCompletedBuilds(appliedBuilds) {
       if (b.kind === "improvement") {
         const list = cloneData(body.system.improvements || []);
         let idx = b.impId ? list.findIndex(x => x.id === b.impId) : -1;
-        if (idx < 0 && b.impName) {
-          for (let j = list.length - 1; j >= 0; j--) {
-            if (list[j]?.name === b.impName) { idx = j; break; }
-          }
+        if (!b.impId && b.impName) {
+          const matches = list.filter(x => x?.name === b.impName);
+          if (matches.length === 1) idx = list.indexOf(matches[0]);
         }
         if (idx >= 0) {
           list.splice(idx, 1);
@@ -235,12 +239,33 @@ export async function executeProtectorateCycle({ advanceWorldTime = false, syncP
         cycle: res.summary.cycle,
         at: res.summary.at || Date.now(),
         prevState: prevStateClean,
+        postStockpile: cloneData(res.nextState.stockpile),
         appliedBuilds: []
       };
       res.nextState.cycleSnapshots = [snapEntry, ...prevSnapshots].slice(0, MAX_CYCLE_SNAPSHOTS);
       if (!(await saveProtectorateState(res.nextState))) return null;
       const appliedBuilds = await applyCompletedBuilds(res.completedBuilds);
-      if (appliedBuilds.length) {
+      const finished = new Set(appliedBuilds.map(b => b.queueId));
+      const failed = res.completedBuilds.filter(b => b.kind === "tier"
+        ? !game.actors.get(b.sysId)?.items.get(b.bodyId)
+        : !finished.has(b.id));
+      for (const task of failed) {
+        // Keep paid work cancellable, with its original cost and task id.
+        res.nextState.queues.push({ ...task, cyclesLeft: 1 });
+        if (task.kind === "tier") {
+          const key = worldKey(task.sysId, task.bodyId);
+          if (prevStateClean.worlds[key]) res.nextState.worlds[key] = prevStateClean.worlds[key];
+          else delete res.nextState.worlds[key];
+        }
+      }
+      if (failed.length) {
+        res.completedBuilds = res.completedBuilds.filter(b => !failed.includes(b));
+        res.summary.completedCount = res.completedBuilds.length;
+        res.summary.completedNames = res.completedBuilds.map(b => b.label);
+        res.nextState.history[0] = res.summary;
+        ui.notifications?.warn(`Осталось в очереди: ${failed.length}. Проверьте миры или отмените стройку для возврата ресурсов.`);
+      }
+      if (appliedBuilds.length || failed.length) {
         res.nextState.cycleSnapshots[0].appliedBuilds = appliedBuilds;
         await saveProtectorateState(res.nextState);
       }
@@ -280,8 +305,12 @@ export async function rollbackProtectorateCycle({ syncPF = true, trimHistory = t
       const st = getProtectorateState();
       if (st.cycleSnapshots.length > 0) {
         const [latest, ...rest] = st.cycleSnapshots;
+        if (latest.postStockpile && Object.entries(latest.postStockpile).some(([k, v]) => st.stockpile[k] !== v)) {
+          ui.notifications?.warn("После расчёта цикла изменились склады. Откат отменён, чтобы сохранить последующие покупки.");
+          return null;
+        }
         const revertedBuilds = await revertCompletedBuilds(latest.appliedBuilds || []);
-        const restored = normalizeProtectorateState({ ...latest.prevState, cycleSnapshots: rest });
+        const restored = normalizeProtectorateState({ ...latest.prevState, campaign: st.campaign, cycleSnapshots: rest });
         if (!(await saveProtectorateState(restored))) return null;
         invalidateProtectorateCache();
         const newSnap = getLiveProtectorate();
@@ -392,7 +421,7 @@ export function enqueueBuild(sysActor, bodyItem, { kind, label, cat = "", payloa
         ui.notifications?.info(`${bodyItem.name}: экстракциум «${RESOURCE_TYPES[extResKey]?.label || extResKey}» уже установлен.`);
         return false;
       }
-      if (st.queues.some(q => q.bodyId === bodyItem.id && q.kind === "extractium" && (q.payload?.resKey || q.payload?.resourceKey) === extResKey)) {
+      if (st.queues.some(q => (!q.sysId || q.sysId === sysActor.id) && q.bodyId === bodyItem.id && q.kind === "extractium" && (q.payload?.resKey || q.payload?.resourceKey) === extResKey)) {
         ui.notifications?.warn(`${bodyItem.name}: экстракциум «${RESOURCE_TYPES[extResKey]?.label || extResKey}» уже в очереди строительства.`);
         return false;
       }
@@ -403,7 +432,7 @@ export function enqueueBuild(sysActor, bodyItem, { kind, label, cat = "", payloa
         const w = getLiveProtectorate().systems.find(s => s.id === sysActor.id)?.bodies.find(b => b.id === bodyItem.id);
         const maxImps = w?.tier?.maxImps;
         if (Number.isFinite(maxImps)) {
-          const total = (bodyItem.system?.improvements || []).length + st.queues.filter(q => q.bodyId === bodyItem.id && q.kind === "improvement").length;
+          const total = (bodyItem.system?.improvements || []).length + st.queues.filter(q => (!q.sysId || q.sysId === sysActor.id) && q.bodyId === bodyItem.id && q.kind === "improvement").length;
           if (total >= maxImps) {
             ui.notifications?.warn(`${bodyItem.name}: достигнут лимит улучшений уровня «${w.tier.label}» (${total}/${maxImps}). Повысьте статус мира или включите «Песочницу».`);
             return false;
@@ -448,7 +477,7 @@ export function upgradeColonyTier(sysActor, bodyItem, { instant = false } = {}) 
     const useInstant = instant || st.sandboxMode;
 
     if (!useInstant) {
-      if (st.queues.some(q => q.bodyId === bodyItem.id && q.kind === "tier")) {
+      if (st.queues.some(q => (!q.sysId || q.sysId === sysActor.id) && q.bodyId === bodyItem.id && q.kind === "tier")) {
         ui.notifications?.warn(`${bodyItem.name}: повышение уровня колонии уже находится в очереди строительства.`);
         return false;
       }
@@ -466,14 +495,14 @@ export function upgradeColonyTier(sysActor, bodyItem, { instant = false } = {}) 
       return true;
     }
 
-    st.worlds[bodyItem.id] = { ...(st.worlds[bodyItem.id] || {}), tier: nextKey };
+    st.worlds[worldKey(sysActor.id, bodyItem.id)] = { ...worldMeta(st, sysActor.id, bodyItem.id), tier: nextKey };
     if (!(await saveProtectorateState(st))) return false;
     ui.notifications?.info(`${bodyItem.name} повышен до «${nextTier.label}».`);
     return true;
   });
 }
 
-export function pacifyWorld(bodyId, { instant = false } = {}) {
+export function pacifyWorld(bodyId, { instant = false, sysId = "" } = {}) {
   return gmLocked("Усмирение миров Протектората выполняет Мастер.", async () => {
     const st = getProtectorateState();
     if (!(instant || st.sandboxMode)) {
@@ -483,10 +512,14 @@ export function pacifyWorld(bodyId, { instant = false } = {}) {
       }
       st.stockpile = deductStockpile(st.stockpile, PACIFY_COST);
     }
-    const cur = resolveCurrentWorldOrder(bodyId, st);
-    st.worlds[bodyId] = { ...(st.worlds[bodyId] || {}), order: clamp(cur + 15, 0, 100) };
+    const matches = getLiveProtectorate().systems.filter(s => s.bodies.some(b => b.id === bodyId));
+    const owner = sysId || (matches.length === 1 ? matches[0].id : "");
+    if (!owner && matches.length > 1) return false;
+    const cur = resolveCurrentWorldOrder(bodyId, st, null, owner);
+    const key = worldKey(owner, bodyId);
+    st.worlds[key] = { ...worldMeta(st, owner, bodyId), order: clamp(cur + 15, 0, 100) };
     if (!(await saveProtectorateState(st))) return false;
-    ui.notifications?.info(`Порядок на мире повышен до ${st.worlds[bodyId].order}%.`);
+    ui.notifications?.info(`Порядок на мире повышен до ${st.worlds[key].order}%.`);
     return true;
   });
 }
@@ -500,13 +533,14 @@ export function colonizeBodyFromProtectorate(sysActor, bodyItem, { worldClass = 
       return false;
     }
     const prevStockpile = cloneData(st.stockpile);
-    const hadWorld = Object.prototype.hasOwnProperty.call(st.worlds, bodyItem.id);
-    const prevWorld = hadWorld ? cloneData(st.worlds[bodyItem.id]) : null;
+    const key = worldKey(sysActor.id, bodyItem.id);
+    const hadWorld = Object.prototype.hasOwnProperty.call(st.worlds, key);
+    const prevWorld = hadWorld ? cloneData(st.worlds[key]) : null;
     const dyn = game.settings.get(NS, "playerDynasty") || "";
     const patch = colonizeUpdate(bodyItem.system, { faction: "rogueTrader", worldClass, dynasty: dyn });
 
     if (!useInstant) st.stockpile = deductStockpile(st.stockpile, COLONIZE_COST);
-    st.worlds[bodyItem.id] = { ...(st.worlds[bodyItem.id] || {}), tier: "outpost", order: 65 };
+    st.worlds[worldKey(sysActor.id, bodyItem.id)] = { ...worldMeta(st, sysActor.id, bodyItem.id), tier: "outpost", order: 65 };
     if (!(await saveProtectorateState(st))) {
       ui.notifications?.error?.(`Не удалось сохранить склад Протектората при колонизации «${bodyItem.name}».`);
       return false;
@@ -515,8 +549,8 @@ export function colonizeBodyFromProtectorate(sysActor, bodyItem, { worldClass = 
       await bodyItem.update(patch);
       invalidateProtectorateCache();
     } catch (err) {
-      if (hadWorld) st.worlds[bodyItem.id] = prevWorld;
-      else delete st.worlds[bodyItem.id];
+      if (hadWorld) st.worlds[key] = prevWorld;
+      else delete st.worlds[key];
       return rollbackStockpile(st, prevStockpile, true, "colonizeBodyFromProtectorate", err,
         `Ошибка колонизации «${bodyItem.name}» — состояние склада восстановлено.`);
     }
@@ -564,8 +598,8 @@ export function resolveProtectorateCrisis(crisisId, optionKey, atlasData = null)
     if (opt.reward?.pfEarned) st.pf.earned += opt.reward.pfEarned;
     if (opt.reward?.pfTempBonus) st.pf.tempBonus += opt.reward.pfTempBonus;
     if (opt.reward?.orderDelta && cr.bodyId) {
-      const cur = resolveCurrentWorldOrder(cr.bodyId, st, atlasData);
-      st.worlds[cr.bodyId] = { ...(st.worlds[cr.bodyId] || {}), order: clamp(cur + opt.reward.orderDelta, 0, 100) };
+      const cur = resolveCurrentWorldOrder(cr.bodyId, st, atlasData, cr.sysId);
+      st.worlds[worldKey(cr.sysId, cr.bodyId)] = { ...worldMeta(st, cr.sysId, cr.bodyId), order: clamp(cur + opt.reward.orderDelta, 0, 100) };
     }
 
     st.crises.splice(idx, 1);

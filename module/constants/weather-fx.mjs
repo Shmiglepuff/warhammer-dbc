@@ -351,13 +351,13 @@ export const WEATHER_PENALTIES = Object.freeze({
   warpstorm: {
     label: "Варп-шторм",
     ranged: -10, melee: 0,
-    skills: { awareness: -10, navigate: -20, techUse: -20 },
+    skills: { awareness: -10, navigation: -20, techUse: -20 },
     note: "Искажения Эмпирея сбивают прицелы, ауспексы и навигацию."
   },
   gellar: {
     label: "Сбой Гелларова поля",
     ranged: 0, melee: 0,
-    skills: { awareness: -10, techUse: -20, navigate: -20 },
+    skills: { awareness: -10, techUse: -20, navigation: -20 },
     note: "Эмпирей просачивается сквозь переборки, глуша системы корабля."
   },
   breach: {
@@ -481,6 +481,11 @@ function _resolveActorTokenOnScene(actor, scene) {
   if (actor.isToken && actor.token) {
     if (!scene || !actor.token.parent || actor.token.parent.id === scene.id) return actor.token;
   }
+  // Несколько связанных токенов могут находиться по разные стороны укрытия.
+  const selected = (globalThis.canvas?.tokens?.controlled ?? []).filter(t =>
+    (t.actor === actor || (actor.uuid && t.actor?.uuid === actor.uuid))
+    && (!scene || t.document?.parent?.id === scene.id));
+  if (selected.length === 1) return selected[0].document;
   const active = actor.getActiveTokens?.(true, true) || actor.getActiveTokens?.() || [];
   if (active.length) {
     const onScene = scene ? active.find(t => (t?.parent?.id || t?.scene?.id || t?.document?.parent?.id) === scene.id) : active[0];
@@ -545,6 +550,7 @@ export function collectWeatherTestMods(actor, { skillKey = "", charKey = "" } = 
   const darkSight = hasDarkSightUniversal(actor);
 
   // 1. Погода (поддержка нескольких одновременных условий)
+  if (skillKey === "navigate") skillKey = "navigation";
   const profiles = resolveWeatherPenaltyProfiles(env);
   if (profiles.length && !shelter.suppressPenalties) {
     for (const prof of profiles) {
@@ -670,7 +676,7 @@ const SKILL_RU_SHORT = {
   athletics: "Атлетика",
   operate: "Управление",
   techUse: "Техпользование",
-  navigate: "Навигация"
+  navigation: "Навигация"
 };
 
 /** Краткая сводка штрафов текущей погоды (включая одновременные условия) и освещения для окна «Окружающая Среда». */

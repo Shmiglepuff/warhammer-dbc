@@ -150,7 +150,13 @@ export function bindVehicleCombatListeners(sheet, html) {
     const vm = foundry.utils.deepClone(item.system.vehicleMount || {});
     const sys = foundry.utils.deepClone(src.system);
     sys.vehicleMount = vm;
-    await item.update({ name: src.name, img: src.img, system: sys });
+    // Запоминаем загруженный магазин каждого профиля, включая пустой.
+    const saved = item.getFlag("warhammer-dbc", "vehicleMagazines") ?? [];
+    const magazines = saved.filter(m => m.name !== item.name && vm.options?.includes(m.name));
+    magazines.push({ name: item.name, rounds: Number(item.system.magazineCur) || 0 });
+    const previous = magazines.find(m => m.name === src.name);
+    if (previous) sys.magazineCur = Math.max(0, Math.min(Number(sys.magazineMax) || 0, previous.rounds));
+    await item.update({ name: src.name, img: src.img, system: sys, "flags.warhammer-dbc.vehicleMagazines": magazines });
   });
 
   html.find(".veh-mount-field").on("change", ev => {

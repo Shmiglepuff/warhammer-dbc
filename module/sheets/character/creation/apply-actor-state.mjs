@@ -508,7 +508,7 @@ export async function applyCreationPostPools(sheet, ctx, { rolledRaceFate, appli
     postPools["flags.warhammer-dbc.divInfPointApplied"] = true;
   }
 
-  if (actor.system.hasTrueFaith && (actor.system.faithPoints?.max || 0) > (actor.system.faithPoints?.value || 0)) {
+  if (!wasSetupDone && actor.system.hasTrueFaith && (actor.system.faithPoints?.max || 0) > (actor.system.faithPoints?.value || 0)) {
     postPools["system.faithPoints.value"] = actor.system.faithPoints.max;
   }
   if (Object.keys(postPools).length) await actor.update(postPools);

@@ -196,6 +196,7 @@ export async function mutateSquad(squadId, mutator) {
       const idx = squads.findIndex(s => s.id === squadId);
       if (idx < 0) return null;
       const updated = mutator(squads[idx], squads) ?? squads[idx];
+      if (updated === false) return null;
       const clean = sanitizeSquadPayload(updated, squads[idx]);
       if (!clean) return null;
       squads[idx] = clean;

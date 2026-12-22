@@ -366,7 +366,7 @@ export function registerMechanicumMechanics() {
     }
 
     if (toggles.includes("mech-incendine-6")) {
-      out.push({ dmg: 6, pen: 3, label: "Инцендиновый Зажигатель (0° фокус): +6 Dmg, +3 Pen (без Spray и Linger)" });
+      out.push({ dmg: 6, pen: 3, removeProps: ["spray", "linger"], label: "Инцендиновый Зажигатель (0° фокус): +6 Dmg, +3 Pen (без Spray и Linger)" });
     } else if (toggles.includes("mech-incendine-4")) {
       out.push({ dmg: 4, pen: 2, label: "Инцендиновый Зажигатель (−20° Spray): +4 Dmg, +2 Pen" });
     } else if (toggles.includes("mech-incendine-2")) {
@@ -374,7 +374,7 @@ export function registerMechanicumMechanics() {
     }
 
     if (toggles.includes("mech-phosphor-cleanse")) {
-      out.push({ label: "Фосфорный Факел (Режим очистки): Dmg 0, Spray 90°, Rng +10 м (Flame только на растения/трупы)" });
+      out.push({ noDamage: true, removeProps: ["flame"], label: "Фосфорный Факел (Режим очистки): Dmg 0, Spray 90°, Rng +10 м (Flame вручную только на растения/трупы)" });
     }
 
     if (toggles.includes("mech-breacher-7")) {

@@ -98,7 +98,8 @@ export function openPlaceTokenDialog({ centerWorld = { x: 0, y: 0 }, onBoardIds 
   const npcs = allNpcActors();
   const allActors = [
     ...pcs.map(a => ({ actor: a, isParty: true })),
-    ...npcs.map(a => ({ actor: a, isParty: false }))
+    ...npcs.map(a => ({ actor: a, isParty: false })),
+    ...Object.values(reg.factions).filter(f => removedSet.has(f.id)).map(f => ({ actor: f, isParty: false }))
   ];
   if (!allActors.length) {
     ui.notifications?.info("В мире пока нет персонажей или НПС.");
@@ -110,7 +111,7 @@ export function openPlaceTokenDialog({ centerWorld = { x: 0, y: 0 }, onBoardIds 
     const isRemoved = removedSet.has(actor.id);
     const isOnBoard = boardSet.has(actor.id) && !isRemoved;
     const kn = reg.knownNpcs?.[actor.id];
-    const sub = [kn?.role || actor.system?.archetype || "", kn?.faction || actor.system?.lineageOrigin || ""].filter(Boolean).join(" · ");
+    const sub = reg.factions[actor.id] ? "Фракция" : [kn?.role || actor.system?.archetype || "", kn?.faction || actor.system?.lineageOrigin || ""].filter(Boolean).join(" · ");
     const statusBadge = isRemoved
       ? `<span class="reld-tag is-removed">Убран</span>`
       : (isOnBoard
@@ -182,7 +183,7 @@ export function openPlaceTokenDialog({ centerWorld = { x: 0, y: 0 }, onBoardIds 
             const wy = Math.round(cy + (row - (Math.ceil(checked.length / cols) - 1) / 2) * gapY);
             const isRem = removedSet.has(aid);
             const isOnB = boardSet.has(aid) && !isRem;
-            if (forceAlias || isOnB) {
+            if ((forceAlias || isOnB) && !reg.factions[aid]) {
               aliasItems.push({ actorId: aid, tag, x: wx, y: wy });
             } else if (isRem) {
               restoreIds.push(aid);

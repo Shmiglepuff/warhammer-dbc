@@ -1,4 +1,5 @@
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -25,7 +26,7 @@ import { NL } from "../module/constants/nightlords-data.mjs";
 import { eliteTalentNames } from "../module/sheets/character/elite-become.mjs";
 import { eliteTalents, indexEliteTalents } from "../module/sheets/character/elite-view.mjs";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("GEAR_LIBRARY_NAMES stays 100% in sync with GEAR_LIBRARY + TOOLS_LIBRARY without eager boot imports", () => {
   const expected = {};

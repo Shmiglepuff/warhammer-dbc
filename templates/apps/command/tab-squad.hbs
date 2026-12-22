@@ -61,22 +61,22 @@
           <div class="cc-member-flags">
             {{#unless isHorde}}
               <label class="cc-cb" data-tooltip="Игрок, не признавший авторитет Командира, получает Команды как от Координатора (стр. 51)">
-                <input type="checkbox" data-cc-mflag="refusesAuthority" data-actor-id="{{actorId}}" {{#if refusesAuthority}}checked{{/if}} {{#unless ../canManage}}disabled{{/unless}}/> Как Коорд.
+                <input type="checkbox" data-member-uuid="{{actorUuid}}" data-cc-mflag="refusesAuthority" data-actor-id="{{actorId}}" {{#if refusesAuthority}}checked{{/if}} {{#unless ../canManage}}disabled{{/unless}}/> Как Коорд.
               </label>
               <label class="cc-cb" data-tooltip="Провалил тест Морали: на 1 Раунд блокированы команды, кроме Укрепления Морали и Храбрости">
-                <input type="checkbox" data-cc-mflag="moraleBroken" data-actor-id="{{actorId}}" {{#if moraleBroken}}checked{{/if}} {{#unless ../canManage}}disabled{{/unless}}/> Сломлен (1р.)
+                <input type="checkbox" data-member-uuid="{{actorUuid}}" data-cc-mflag="moraleBroken" data-actor-id="{{actorId}}" {{#if moraleBroken}}checked{{/if}} {{#unless ../canManage}}disabled{{/unless}}/> Сломлен (1р.)
               </label>
               {{#if ../sq.tal.warChant}}
                 <label class="cc-cb" data-tooltip="Подпевает Боевой Песне: переброс Морали, +1 Усп. к командам, +3 Intimidate командиру">
-                  <input type="checkbox" data-cc-mflag="singing" data-actor-id="{{actorId}}" {{#if singing}}checked{{/if}} {{#unless ../canManage}}disabled{{/unless}}/> Поёт
+                  <input type="checkbox" data-member-uuid="{{actorUuid}}" data-cc-mflag="singing" data-actor-id="{{actorId}}" {{#if singing}}checked{{/if}} {{#unless ../canManage}}disabled{{/unless}}/> Поёт
                 </label>
               {{/if}}
               {{#if ../sq.tal.protege}}
-                <button type="button" class="cc-mini {{#if isProtege}}acc{{/if}}" data-cc-set-protege="{{actorId}}" {{#unless ../canManage}}disabled{{/unless}}>★</button>
+                <button type="button" class="cc-mini {{#if isProtege}}acc{{/if}}" data-member-uuid="{{actorUuid}}" data-cc-set-protege="{{actorId}}" {{#unless ../canManage}}disabled{{/unless}}>★</button>
               {{/if}}
             {{/unless}}
             {{#if ../canManage}}
-              <button type="button" class="cc-mini danger" data-cc-rem-member="{{actorId}}" data-tooltip="Убрать из отряда"><i class="fa-solid fa-xmark"></i></button>
+              <button type="button" class="cc-mini danger" data-member-uuid="{{actorUuid}}" data-cc-rem-member="{{actorId}}" data-tooltip="Убрать из отряда"><i class="fa-solid fa-xmark"></i></button>
             {{/if}}
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { readXpCost } from "../../../helpers/xp-cost.mjs";
 // module/sheets/character/listeners/general.mjs — слушатели листа персонажа (рефакторинг 2026-10-26)
 // Вызывается из activateListeners как bindGeneral.call(sheet, html) — `this` = лист.
 import { CHARACTERISTICS } from "../../../constants/characteristics.mjs";
@@ -108,7 +109,8 @@ export function bindGeneral(html) {
   html.find("[data-claim-set]").click(ev => { const n = Number(ev.currentTarget.dataset.claimSet); this.actor.update({ "system.godClaim": n === Number(this.actor.system.godClaim) ? n - 1 : n }); });
   html.find(".loy-affil").change(ev => {
     ev.stopPropagation();
-    throne().then(m => m.setAffiliation(this.actor, ev.currentTarget.dataset.kind, ev.currentTarget.value));
+    const { dataset: { kind }, value } = ev.currentTarget;
+    throne().then(m => m.setAffiliation(this.actor, kind, value));
   });
   html.find(".loy-trial").click(ev => { ev.preventDefault(); throne().then(m => m.rollTrial(this.actor)); });
   html.find(".loy-redeem").click(ev => { ev.preventDefault(); import("../../../loyalists/corruption.mjs").then(m => m.openRedemption(this.actor)); });
@@ -120,7 +122,9 @@ export function bindGeneral(html) {
   html.find(".psy-cost-input, .tech-cost-input").on("change", ev => {
     ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
-    if (item) item.update({ "system.cost": parseInt(ev.currentTarget.value) || 0 });
+    if (!item) return;
+    const cost = readXpCost(ev.currentTarget, item.system.cost);
+    if (cost !== null) item.update({ "system.cost": cost });
   });
   // Вкл/выкл включаемой системы силовой брони (бонусы учитываются только во вкл.).
   html.find(".armormod-active-toggle").on("click", async ev => {

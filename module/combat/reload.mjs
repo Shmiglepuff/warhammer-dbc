@@ -1,3 +1,4 @@
+import { spendAP } from "./auto-combat/budget.mjs";
 import { _buildAmmoModString, _buildAmmoModDetails, _getAmmoSpent } from "../helpers/utils.mjs";
 import { getModEffects, effectiveClip } from "./weapon-mods.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
@@ -145,6 +146,7 @@ export async function _reloadWeapon(actor, weapon) {
     await preferredAmmo.update({ "system.quantity": newQty });
   }
 
+  await spendAP(actor, 1);
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `

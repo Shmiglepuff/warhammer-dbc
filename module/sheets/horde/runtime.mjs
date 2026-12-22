@@ -7,7 +7,7 @@ import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { WEAPON_CLASSES, DAMAGE_TYPES } from "../../constants/items.mjs";
 import { HIT_LOCATIONS } from "../../constants/combat.mjs";
 import { resolveCharFormula, _degWord } from "../../helpers/utils.mjs";
-import { resolveWeaponPropsList, aggregateAuto, applyDamageDiceMods,
+import { extraHordeHits, resolveWeaponPropsList, aggregateAuto, applyDamageDiceMods,
          buildPropertyChatBlock, buildTargetEffectButtons } from "../../combat/weapon-properties.mjs";
 import { getModEffects, mergeWeaponPropEntries } from "../../combat/weapon-mods.mjs";
 import { qualityEffects } from "../../constants/quality.mjs";
@@ -38,7 +38,7 @@ const HORDE_RANGED_MODS = [
   { label: "Экстрем. дистанция (−30)", value: -30 }
 ];
 
-class HordeRuntimeMethods {
+export class HordeRuntimeMethods {
 
   async _buildHordeContext(context) {
     const system = this.actor.system;
@@ -190,6 +190,7 @@ class HordeRuntimeMethods {
     const charVal = this.actor.system.characteristics?.[key]?.total ?? 0;
     const d = this.actor.system.derived || {};
     const targets = isMelee ? d.meleeTargets : d.rangedShots;
+    if (!isMelee && !(targets > 0)) return ui.notifications?.warn("У Орды нет доступных выстрелов.");
 
     // Свойства оружия — напоминание.
     const modFx  = getModEffects(this.actor, w);
@@ -274,6 +275,11 @@ class HordeRuntimeMethods {
     const sys = w.system;
     const actor = this.actor;
     const d = actor.system.derived || {};
+    if (!isMelee) {
+      // После открытия окна Магнитуда или число противников могли измениться.
+      if (!(d.rangedShots > 0)) return ui.notifications?.warn("У Орды нет доступных выстрелов.");
+      targets = d.rangedShots;
+    }
     const chars = actor.system.characteristics;
 
     const modFx  = getModEffects(actor, w);
@@ -341,7 +347,7 @@ class HordeRuntimeMethods {
       data-melta="${wp.meltaShort ? 1 : 0}" data-lance="${wp.lance ? 1 : 0}"
       data-power-field="${wp.powerField ? 1 : 0}" data-sanctified="${wp.sanctified ? 1 : 0}"
       data-force="${wp.forcePR ? 1 : 0}" data-ignore-shield="${wp.ignoreShield ? 1 : 0}"
-      data-blast="${blastVal > 0 ? 1 : 0}" data-blast-rating="${blastVal}" data-weapon-props="${esc(wPropKeys)}"
+      data-horde-hits="${extraHordeHits(wProps, wp, sys)}" data-blast="${blastVal > 0 ? 1 : 0}" data-blast-rating="${blastVal}" data-weapon-props="${esc(wPropKeys)}"
       data-tainted="${wp.taintedCorB ? 1 : 0}" data-change-rating="${wp.changeRating || 0}"
       data-bane-rating="${wp.baneRating || 0}" data-distortion="${wp.distortionRating || 0}"
       data-ignore-hand-shield="${wp.ignoreHandShield ? 1 : 0}" data-warp-soak="${wp.warpSoak ? 1 : 0}">

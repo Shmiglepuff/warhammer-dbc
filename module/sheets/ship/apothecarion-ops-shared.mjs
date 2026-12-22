@@ -24,7 +24,8 @@ export function withApoLock(actor, fn) {
 }
 
 export async function persistApoState(sheet, nextState) {
-  await sheet.actor.update({ "system.apothecarion": nextState });
+  const saved = await sheet.actor.update({ "system.apothecarion": nextState });
+  if (!saved) throw new Error("Сохранение Апотекариона отменено.");
 }
 
 export async function postApoChat(shipActor, { title, subtitle = "", lines = [], outcome = "", tone = "ok", rolls = [] } = {}) {

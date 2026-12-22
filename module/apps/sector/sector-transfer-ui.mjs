@@ -92,17 +92,30 @@ function mapBodiesFromExistingActor(oldSysId, sourceBodies, targetActor, bodyIdM
   if (!targetActor || !Array.isArray(sourceBodies)) return;
   const targetBodies = (targetActor.items?.contents ?? [...(targetActor.items || [])])
     .filter(i => i.type === "celestialBody");
-  const used = new Set();
-  for (const sb of sourceBodies) {
-    if (!sb.oldId) continue;
-    const exact = targetBodies.find(tb => tb.id === sb.oldId && !used.has(tb.id))
-      || targetBodies.find(tb => normNameKey(tb.name) === normNameKey(sb.name) && String(tb.system?.bodyType || "") === sb.bodyType && !used.has(tb.id))
-      || targetBodies.find(tb => normNameKey(tb.name) === normNameKey(sb.name) && !used.has(tb.id));
-    if (exact) {
+  const used = new Set(targetBodies.filter(tb => sourceBodies.some(sb =>
+    bodyIdMap.get(`${oldSysId}:${sb.oldId}`) === tb.id)).map(tb => tb.id));
+  // Parents may appear after their moons in the source collection.
+  let pending = sourceBodies.filter(b => b.oldId && !bodyIdMap.has(`${oldSysId}:${b.oldId}`));
+  while (pending.length) {
+    const deferred = [];
+    for (const sb of pending) {
+      const parent = sb.parentId && bodyIdMap.get(`${oldSysId}:${sb.parentId}`);
+      if (sb.parentId && !parent) { deferred.push(sb); continue; }
+      const candidates = targetBodies.filter(tb => !used.has(tb.id)
+        && (!parent || tb.system?.parentId === parent)
+        && (!sb.bodyType || String(tb.system?.bodyType || "") === sb.bodyType));
+      const names = candidates.filter(tb => normNameKey(tb.name) === normNameKey(sb.name));
+      const exact = candidates.find(tb => tb.id === sb.oldId) || (names.length === 1 ? names[0] : null);
+      if (!exact) {
+        if (names.length > 1) ui.notifications?.warn?.("Неоднозначная орбита «" + sb.name + "». Выберите её после импорта.");
+        continue;
+      }
       used.add(exact.id);
       bodyIdMap.set(`${oldSysId}:${sb.oldId}`, exact.id);
       if (!bodyIdMap.has(sb.oldId)) bodyIdMap.set(sb.oldId, exact.id);
     }
+    if (deferred.length === pending.length) break;
+    pending = deferred;
   }
 }
 
@@ -190,6 +203,7 @@ export async function importSectorTransferIntoWorld(bundle, {
         oldId: String(it._id || ""),
         name: String(it.name || ""),
         bodyType: String(it.system?.bodyType || ""),
+        parentId: String(it.system?.parentId || ""),
         idx
       }));
       mapBodiesFromExistingActor(snap.sourceId, bodies, existing, bodyIdMap);
@@ -238,19 +252,16 @@ export async function importSectorTransferIntoWorld(bundle, {
       reusedSystemsCount++;
     }
   }
-  for (const [oldBodyId, info] of Object.entries(bundle.nameIndex?.bodies || {})) {
+  const indexedBodies = new Map();
+  for (const [oldId, info] of Object.entries(bundle.nameIndex?.bodies || {})) {
     if (!info?.systemId) continue;
-    if (bodyIdMap.has(`${info.systemId}:${oldBodyId}`)) continue;
-    const mappedSysId = systemIdMap.get(info.systemId);
-    if (!mappedSysId) continue;
-    const sysActor = game.actors?.get?.(mappedSysId) || existingSystems.find(a => a.id === mappedSysId);
-    if (!sysActor) continue;
-    mapBodiesFromExistingActor(
-      info.systemId,
-      [{ oldId: oldBodyId, name: info.name, bodyType: info.bodyType || "" }],
-      sysActor,
-      bodyIdMap
-    );
+    if (!indexedBodies.has(info.systemId)) indexedBodies.set(info.systemId, []);
+    indexedBodies.get(info.systemId).push({ oldId, ...info });
+  }
+  for (const [sourceId, bodies] of indexedBodies) {
+    const mapped = systemIdMap.get(sourceId);
+    const actor = game.actors?.get?.(mapped) || existingSystems.find(a => a.id === mapped);
+    if (actor) mapBodiesFromExistingActor(sourceId, bodies, actor, bodyIdMap);
   }
 
   // Привязка кораблей по имени (если сохранены в пакете и есть в целевом мире)

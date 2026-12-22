@@ -1,3 +1,4 @@
+import { readXpCost } from "../../../helpers/xp-cost.mjs";
 // module/sheets/character/listeners/advance-skills.mjs
 // Слушатели вкладки «Развитие»: навыки, групповые навыки, их ★-пометки и контекстное меню.
 
@@ -57,6 +58,29 @@ function notifyForbiddenCor(actor, label, cor) {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="wh-path-card forbidden"><b>Запретный навык: ${esc(label)}</b><div>Путь «${esc(cor.sources.join(", "))}» запрещает этот навык — <b>+${cor.gain} Порчи</b> (снимается медитацией вдвое дороже).</div></div>`
   }, chatMode()));
+}
+
+export async function updateGroupSkill(actor, groupKey, entries, idx, nextRank) {
+  let cor = null;
+  let insGain = 0;
+  let groupLabel = groupKey;
+  if (entries[idx]) {
+    const oldRank = entries[idx].rank;
+    entries[idx].rank = nextRank;
+    const def = GROUP_SKILLS_DEF[groupKey];
+    const pid = { group: groupKey, specialty: entries[idx].specialty || "", spec: entries[idx].specialty || "" };
+    groupLabel = `${def?.label || groupKey}${pid.spec ? ` (${pid.spec})` : ""}`;
+    const granted = entries[idx].grantedRank || "untrained";
+    entries[idx].cost = skillCumCostFor(actor, def, nextRank, entries[idx].char, granted, pid);
+    insGain = crystalSkillInsanityFor(actor, def, entries[idx].char, pid, oldRank, granted, nextRank);
+    cor = calcForbiddenCor(actor, pid, oldRank, nextRank);
+  }
+  const upd = { [`system.groupSkills.${groupKey}`]: entries };
+  if (cor?.gain) upd["system.corruption.value"] = (actor.system.corruption?.value || 0) + cor.gain;
+  if (insGain > 0) upd["system.insanity.value"] = (Number(actor.system.insanity?.value) || 0) + insGain;
+  await actor.update(upd);
+  if (cor?.gain) notifyForbiddenCor(actor, groupLabel, cor);
+  if (insGain > 0) notifyCrystalMindInsanity(actor, insGain, groupLabel);
 }
 
 export function bindAdvanceSkills(html) {
@@ -145,7 +169,8 @@ export function bindAdvanceSkills(html) {
   html.find(".skill-cost-input").change(ev => {
     ev.stopPropagation();
     const el = ev.currentTarget;
-    this.actor.update({ [`system.skills.${el.dataset.skill}.cost`]: parseInt(el.value) || 0 });
+    const cost = readXpCost(el, this.actor.system.skills[el.dataset.skill]?.cost);
+    if (cost !== null) this.actor.update({ [`system.skills.${el.dataset.skill}.cost`]: cost });
   });
 
   // Групповые навыки.
@@ -161,26 +186,7 @@ export function bindAdvanceSkills(html) {
     const idx      = parseInt(el.dataset.index);
     const nextRank = el.value;
     const entries  = foundry.utils.deepClone(this.actor.system.groupSkills?.[groupKey] ?? []);
-    let cor = null;
-    let insGain = 0;
-    let groupLabel = groupKey;
-    if (entries[idx]) {
-      const oldRank = entries[idx].rank;
-      entries[idx].rank = nextRank;
-      const def = GROUP_SKILLS_DEF[groupKey];
-      const pid = { group: groupKey, specialty: entries[idx].specialty || "", spec: entries[idx].specialty || "" };
-      groupLabel = `${def?.label || groupKey}${pid.spec ? ` (${pid.spec})` : ""}`;
-      const granted = entries[idx].grantedRank || "untrained";
-      entries[idx].cost = skillCumCostFor(this.actor, def, nextRank, entries[idx].char, granted, pid);
-      insGain = crystalSkillInsanityFor(this.actor, def, entries[idx].char, pid, oldRank, granted, nextRank);
-      cor = calcForbiddenCor(this.actor, pid, oldRank, nextRank);
-    }
-    const upd = { [`system.groupSkills.${groupKey}`]: entries };
-    if (cor?.gain) upd["system.corruption.value"] = (this.actor.system.corruption?.value || 0) + cor.gain;
-    if (insGain > 0) upd["system.insanity.value"] = (Number(this.actor.system.insanity?.value) || 0) + insGain;
-    await this.actor.update(upd);
-    if (cor?.gain) notifyForbiddenCor(this.actor, groupLabel, cor);
-    if (insGain > 0) notifyCrystalMindInsanity(this.actor, insGain, groupLabel);
+    await updateGroupSkill(this.actor, groupKey, entries, idx, nextRank);
   });
 
   html.find(".group-skill-cost-input").change(ev => {
@@ -188,7 +194,10 @@ export function bindAdvanceSkills(html) {
     const el      = ev.currentTarget;
     const entries = foundry.utils.deepClone(this.actor.system.groupSkills?.[el.dataset.group] ?? []);
     const idx     = parseInt(el.dataset.index);
-    if (entries[idx]) entries[idx].cost = parseInt(el.value) || 0;
+    if (!entries[idx]) return;
+    const cost = readXpCost(el, entries[idx].cost);
+    if (cost === null) return;
+    entries[idx].cost = cost;
     this.actor.update({ [`system.groupSkills.${el.dataset.group}`]: entries });
   });
 

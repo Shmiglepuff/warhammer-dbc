@@ -188,7 +188,7 @@ export function systemDefForImplant(item) {
 }
 
 /** Свободная сторона ("left" | "right" | null) для парной системы (глаза, руки, ноги). */
-export function pickFreeBodySide(actorItems = [], sysDef = null) {
+export function pickFreeBodySide(actorItems = [], sysDef = null, preferred = null) {
   if (!sysDef?.sideable) return null;
   const kset = new Set(sysDef.kinds);
   const used = new Set(
@@ -197,9 +197,43 @@ export function pickFreeBodySide(actorItems = [], sysDef = null) {
       .map(i => getImplantFlag(i, "bodySide"))
       .filter(s => s === "left" || s === "right")
   );
+  if ((preferred === "left" || preferred === "right") && !used.has(preferred)) return preferred;
   if (!used.has("left")) return "left";
   if (!used.has("right")) return "right";
   return null;
+}
+
+/** Смена фрейма со склада и из каталога проходит одним обновлением документов. */
+export async function activateImplant(actor, target, patch, replaced = []) {
+  if (!replaced.length) return target.update(patch);
+  const old = replaced.map(item => {
+    const off = { _id: item.id, [`flags.${SURGEON_NS}.-=${SURGEON_INST_FLAG}`]: null };
+    if (item.system?.shield?.status === "active" || item.system?.shield?.equipped) {
+      off["system.shield.status"] = "inactive";
+      off["system.shield.equipped"] = false;
+      if (!item.system.shield.isSpecialRating) off["system.shield.currentRating"] = 0;
+    }
+    return off;
+  });
+  const updates = [...old, { _id: target.id, ...patch }];
+  const restore = updates.map(({ _id, ...changes }) => {
+    const source = actor.items.get(_id).toObject();
+    const p = { _id };
+    for (const raw of Object.keys(changes)) {
+      const field = raw.replace(".-=", ".");
+      const value = foundry.utils.getProperty(source, field);
+      if (value === undefined) p[field.replace(/\.([^.]+)$/, ".-=$1")] = null;
+      else p[field] = value;
+    }
+    return p;
+  });
+  try {
+    await actor.updateEmbeddedDocuments("Item", updates);
+    if (!isImplantInstalled(target) || replaced.some(isImplantInstalled)) throw Error("Смена фрейма отменена.");
+  } catch (error) {
+    await actor.updateEmbeddedDocuments("Item", restore);
+    throw error;
+  }
 }
 
 function stripPlain(raw = "") {
