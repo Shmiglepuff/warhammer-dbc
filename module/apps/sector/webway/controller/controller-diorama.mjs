@@ -2,6 +2,7 @@ import { cityBounds } from "../diorama/commorragh-assets.mjs";
 // module/apps/sector/webway/controller/controller-diorama.mjs
 // Уровень 2 Паутины: переходы, сохранение, редактирование полей и действия 3D-диорамы.
 
+import { stopSound } from "../commorragh/soundscape.mjs";
 import { cityState, cityView } from "../commorragh/panel.mjs";
 import { WhDialog } from "../../../../helpers/dialog.mjs";
 import { nodeWorldY } from "../webway-meshes-gl.mjs";
@@ -23,7 +24,7 @@ import {
 } from "./controller-state.mjs";
 
 const waitMs = ms => new Promise(res => setTimeout(res, ms));
-const motionOff = () => isAnimOff() || Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+export const motionOff = () => isAnimOff() || Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 const allDecks = () => new Set(COMMORRAGH_STRATA.map(s => s.id));
 
 // Смена яруса меняет только вид уже доступных мест, не данные города или маршрута.
@@ -70,9 +71,19 @@ export function mountDiorama(host) {
   const canvas = host.querySelector(".ww-dio-gl");
   if (!ST.diorama && canvas) {
     ST.dioramaLoadedSig = "";
-    ST.diorama = new WebwayDioramaWebGL(canvas, {
-      onAssetReady: () => { ST.dirtyFrame = true; if (ST.paused || isAnimOff()) CTRL_HOOKS.drawFrame?.(); }
+    let pending=false;
+    const renderer = new WebwayDioramaWebGL(canvas, {
+      onAssetReady: () => {
+        ST.dirtyFrame=true;
+        if(pending||(!ST.paused&&!isAnimOff()))return;
+        pending=true;
+        requestAnimationFrame(()=>{
+          pending=false;
+          if(ST.diorama===renderer&&ST.level===2&&ST.dirtyFrame)CTRL_HOOKS.drawFrame?.();
+        });
+      }
     });
+    ST.diorama=renderer;
   }
   return Boolean(ST.diorama?.ok);
 }
@@ -82,6 +93,7 @@ export function closeDioramaView({releaseContext = false} = {}) {
   if (ST.level !== 2) return;
   ST.level = 1;
   if (ST.dioramaKey === "commorragh") {
+    stopSound();ST.dioramaCam.setWorkshop?.(false);
     ST.inspCollapsed = Boolean(ST.city.previousInspector);
     ST.dioramaEditMode = false;
     ST.dioramaCam.setPlan(false);
@@ -108,7 +120,8 @@ export function syncActiveDioramaFromWebway(W, isGM, { forceReload = false } = {
   const city = ST.dioramaKey === "commorragh";
   const viewData = city ? cityView(fullData, ST, isGM) : projectDioramaView(fullData, { isGM, asPlayer: ST.asPlayer });
   if (city) {
-    const storm = fullData.campaign?.events?.some(e => e.active && e.kind === "dysjunction") || fullData.skyMood === "breach";
+    const storm = fullData.skyMood === "breach" || viewData.nodes.some(n=>n.rift) || viewData.links.some(l=>l.rift) ||
+      (isGM && !ST.asPlayer && fullData.campaign?.events?.some(e => e.active && e.kind === "dysjunction"));
     ST.dioramaDysjunction = Boolean(storm);
     // После смены игрока, отмены изменения или разворота маршрута цель может попасть на другой ярус.
     const sel = viewData.nodes.find(n => n.id === ST.dioramaSelId);
@@ -734,6 +747,10 @@ export async function handleDioramaAction(act, el, host, W, isGM) {
       const did = el?.dataset?.id || ST.dioramaSelId;
       if (!did) return true;
       const { data } = editableDiorama();
+      if (ST.dioramaKey === "commorragh" && data.nodes.some(n => n.id===did && (n.siege||n.uprising))) {
+        ui.notifications?.warn("Завершите конфликт перед удалением места.");
+        return true;
+      }
       data.nodes = data.nodes.filter(x => x.id !== did);
       data.links = data.links.filter(l => l.fromId !== did && l.toId !== did);
       if (ST.dioramaSelId === did) ST.dioramaSelId = "";

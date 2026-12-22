@@ -1,3 +1,5 @@
+import { bloodPenalty, bloodGain } from "../helpers/elite-blood.mjs";
+import { hasChaosRule } from "../elite/chaos-rules.mjs";
 // module/combat/crit-fx.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 //  Последствия Критического эффекта (DoomBC, стр. 44-48) — не только текстом.
@@ -132,12 +134,15 @@ async function applyOps(actor, ops, rolls, { deg = 1 } = {}) {
         }
         break;
       }
-      case "prone": upd["system.conditions.prone"] = true; lines.push("сбит с ног"); break;
+      case "prone":
+        if (hasChaosRule(actor, "ordinator")) lines.push("Ординатор остался на ногах");
+        else { upd["system.conditions.prone"] = true; lines.push("сбит с ног"); }
+        break;
       case "bleed": upd["system.conditions.bleeding"] = true; lines.push("Кровотечение"); break;
       case "haem":
         upd["system.conditions.haemorrhaging"] = true;
-        upd["system.conditions.haemorrhagingLevel"] = (upd["system.conditions.haemorrhagingLevel"] ?? (Number(c.haemorrhagingLevel) || 0)) + (Number(o.n) || 1);
-        lines.push(`+${o.n} Обескровливания`);
+        upd["system.conditions.haemorrhagingLevel"] = bloodGain(actor.system, upd["system.conditions.haemorrhagingLevel"] ?? (Number(c.haemorrhagingLevel) || 0), Number(o.n) || 1);
+        lines.push(`+${(Number(o.n) || 1) * (actor.system.bloodyHands ? 2 : 1)} Обескровливания`);
         break;
       case "burn": upd["system.conditions.burning"] = true; lines.push("загорается"); break;
       case "ko": upd["system.conditions.unconscious"] = true; lines.push("теряет сознание"); break;
@@ -208,7 +213,7 @@ export async function applyCriticalEffects(actor, critText, opts = {}) {
     const { char, label, mod } = step.test;
     const base = Number(actor.system.characteristics?.[char]?.total) || 0;
     const fatPen = evaluateFatiguePenalty(actor, char).penalty;
-    const haemPen = (char === "t" && actor.system.conditions?.haemorrhaging) ? -5 * (Number(actor.system.conditions.haemorrhagingLevel) || 0) : 0;
+    const haemPen = (char === "t" && actor.system.conditions?.haemorrhaging) ? bloodPenalty(actor.system) : 0;
     const thr = base + mod + fatPen + haemPen;
     const r = await new Roll("1d100").evaluate(); rolls.push(r);
     const res = evalTest(r.total, thr, testOpts(actor, char));

@@ -52,7 +52,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   } = profile;
 
   const {
-    roll, twinRoll, rv, rollMode, test, helplessAuto, hit, twinBoth, deg,
+    roll, twinRoll, advantageRoll, avoidedByAgility, rv, rollMode, test, helplessAuto, hit, twinBoth, deg,
     locRoll, hitLocLabel, targetIsVehicle, locForHit, hitsCount, rofLabel,
     ammoSpent, ammoWarning
   } = hitResult;
@@ -180,7 +180,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const wideBurstMod   = (rofMode === "wideSemi" || rofMode === "wideFull") ? -20 : 0;
   const scatterEvMod   = (!isMelee && wp.scatter && (shortRange || pointBlank)) ? -20 : 0;
   const itemEvadeMod   = Number(profile.targetEvadeMod ?? ((Number(modFx?.targetEvadeMod) || 0) + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0)))) || 0;
-  const targetDodgeMod = (techOpts.targetDodgeMod ?? 0) <= -900 ? -999 : (techOpts.targetDodgeMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + wideBurstMod + scatterEvMod + itemEvadeMod;
+  const targetDodgeMod = (techOpts.targetDodgeMod ?? 0) <= -900 ? -999 : (techOpts.targetDodgeMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + wideBurstMod + scatterEvMod + itemEvadeMod + (profile.xenosDodgeMod || 0);
   const targetParryMod = (techOpts.targetParryMod ?? 0) <= -900 ? -999 : (techOpts.targetParryMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + scatterEvMod + itemEvadeMod;
 
   // Избегание не встречное (стр. 33): Успех отменяет по одному попаданию за Успех;
@@ -285,7 +285,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const applyDmgButtons = (hit && damageRolls.length > 0) ? damageRolls.map((d, i) => {
     const loc = locForHit(i);
     return `<button class="wh-apply-dmg-btn" type="button"
-      data-damage="${d.total}"
+      data-damage="${d.total}"${d.arena ? ` data-arena-hit="${esc(d.arena.id)}"` : ""}
       data-penetration="${pen}"
       data-damage-type="${esc(ammoDmgType || effDmgType)}"
       data-hit-location="${esc(loc)}"
@@ -334,6 +334,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-ignore-armor="${tfx?.ignoreArmor ? 1 : 0}"
       data-bypass-melta-pen="${Number(tfx?.bypassMeltaPen) || 0}"
       data-unarmed-attack="${isUnarmedAttack ? 1 : 0}"
+      data-attack-visible="${opts.attackVisible === false || opts.unseen ? 0 : 1}"
       data-is-melee="${isMelee ? 1 : 0}"
       data-night-mask-applied="${d.nightMaskApplied ? 1 : 0}"
       data-pain-on-hit="${profile.painOnHit || 0}"
@@ -361,6 +362,8 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const outcomeHtml   = (hit
     ? `<span class="roll-success">Попадание — ${deg} ${_degWord(deg)}${hitCountNote}</span>`
     : `<span class="roll-failure">Промах — ${deg} ${_degWord(deg)}</span>`)
+    + (advantageRoll ? `<div class="roll-threshold">Представление Клинков · Преимущество. Выбран ${roll.total}, второй бросок ${advantageRoll.total}.</div>` : "")
+    + (avoidedByAgility ? `<div class="roll-threshold">Сверхловкость · попаданий меньше на ${avoidedByAgility}.</div>` : "")
     + (twinRoll ? `<div class="roll-threshold" style="font-size:0.85em;">Спаренное: броски ${roll.total} и ${twinRoll.total}${twinBoth ? " — оба успешны, +1 попадание" : ""}</div>` : "")
     + testNotes(test)
     + (helplessAuto ? `<div class="roll-threshold" style="font-size:0.85em;">Цель Беспомощна: попадание автоматическое, урон ×2 до Поглощения.</div>` : "");
@@ -515,7 +518,8 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
     "warhammer-dbc": {
       attack: {
         actorId: actor.id, actorUuid: actor.uuid || "", tokenUuid: attackerTokenUuid,
-        itemId: item.id, charKey,
+        ...(damageRolls.some(d => d.arena) ? { arenaRolls:damageRolls.map(d => d.arena || null) } : {}),
+        itemId: item.id, charKey, deferSuperagility: hitResult.deferSuperagility, melee: isMelee, hit: Boolean(hit && hitsCount > 0),
         threshold, rofMode, aimTarget: aimTarget ?? null, opts: storedOpts
       },
       targets: targetDocs.map(t => t.uuid)

@@ -330,6 +330,17 @@ export async function runStartupSync() {
     }
   }
 
+  if (autoOn && Number(game.settings.get(NS, "drukhariRevision")) < 2) {
+    try {
+      const { refreshDrukhariRules } = await import("./drukhari-fix.mjs");
+      const counts = await refreshDrukhariRules(withUnlockedPack);
+      await game.settings.set(NS, "drukhariRevision", 2);
+      console.info("Warhammer DBC | Обновление архетипов друкхари", counts);
+    } catch (e) {
+      console.error("Warhammer DBC | Ошибка обновления архетипов друкхари", e);
+    }
+  }
+
   if (autoOn && !game.settings.get(NS, "modEffectsRestored")) {
     try {
       const { restoreModEffects } = await import("./mod-effects-fix.mjs");
@@ -373,6 +384,7 @@ export async function runStartupSync() {
 
 if (globalThis.Hooks?.once) {
 Hooks.once("init", () => {
+  game.settings.register(NS, "drukhariRevision", { scope: "world", config: false, type: Number, default: 0 });
   game.settings.register(NS, "seedSignatures", { scope: "world", config: false, type: Object, default: {} });
   game.settings.register(NS, "seedSystemVersion", { scope: "world", config: false, type: String, default: "" });
   game.settings.register(NS, "worldSyncVersion", { scope: "world", config: false, type: String, default: "" });

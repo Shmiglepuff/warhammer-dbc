@@ -4,6 +4,8 @@
 import { esc, clamp, getAutoFlag } from "../../core/utils.mjs";
 import { canEditActor } from "../../core/actor-access.mjs";
 import { ROLE_LABELS } from "./links.mjs";
+import { wornMask } from "../../../elite/beast-mask.mjs";
+import { scope } from "../../../elite/beast-pack.mjs";
 import {
   effectiveMinionLoyalty,
   isBeastMinion,
@@ -25,12 +27,17 @@ function renderHighbornBanner(loyaltyBonus) {
 }
 
 function renderExoditeBanner(exoditeInfo) {
+  if (exoditeInfo.beastMaster && !exoditeInfo.isExodite) {
+    return `<section class="wda-panel wda-pack-status"><strong>Укротитель · звери без требования Inf · ${esc(exoditeInfo.activeBeasts)} / ${esc(exoditeInfo.maxBeastSlots)}</strong>
+      <div>Обучение командам · до ${esc(exoditeInfo.maxTrainableBeasts)} зверей</div>
+      ${exoditeInfo.errors.map(e => `<div class="wda-validation-banner is-error">${esc(e.message)}</div>`).join("")}</section>`;
+  }
   if (!exoditeInfo.isExodite) return "";
   return `
     <section class="wda-panel wda-pack-status wda-exodite-beasts">
       <div class="wda-caps-grid">
         <div class="wda-cap-pill">
-          <span class="wda-cap-lbl">Звери Экзодита (+P.b×2, без Inf)</span>
+          <span class="wda-cap-lbl">Звери Экзодита ${exoditeInfo.beastMaster ? "и Укротителя (+P.b×3, без Inf)" : "(+P.b×2, без Inf)"}</span>
           <strong class="wda-cap-val ${exoditeInfo.activeBeasts > exoditeInfo.maxBeastSlots ? "is-danger" : ""}">${esc(exoditeInfo.activeBeasts)} / ${esc(exoditeInfo.maxBeastSlots)}</strong>
         </div>
         <div class="wda-cap-pill">
@@ -101,6 +108,16 @@ function renderMinionCard({ owner, link, doc, editable, exoditeInfo, loyaltyBonu
   const conds = extractActiveConditions(doc);
   const roleLabel = ROLE_LABELS[link.role] || link.role;
   const canRollMinion = Boolean(doc) && canEditActor(doc);
+  const isBeast = !!doc && isBeastMinion(link, doc);
+  if (isBeast && exoditeInfo.beastMaster) {
+    const state = exoditeInfo.beastEntries.find(e => e.uuid === link.uuid);
+    if (state?.fanatic) conds.push({label:"Fanatic"});
+    if (state?.suppressedCount) conds.push({label:"Подавлено · "+state.suppressedNames.join(", ")});
+    const effect = key => getAutoFlag(owner,key)?.find?.(r => r.link === link.uuid && (key === "beastTraining" || r.scope === scope()));
+    if (effect("beastControlled")) conds.push({label:"Контроль разума · бездействует"});
+    if (effect("beastSpare")) conds.push({label:"Не добивать"});
+    if (effect("beastTraining")) conds.push({label:"Обучение · "+effect("beastTraining").command});
+  }
   const beastSupp = (exoditeInfo.ownerOnBattlefield && doc && isBeastMinion(link, doc))
     ? getEffectiveMinionTraits(owner, doc).suppressed
     : [];
@@ -135,7 +152,8 @@ function renderMinionCard({ owner, link, doc, editable, exoditeInfo, loyaltyBonu
         </div>
       </div>
       <div class="wda-minion-actions">
-        ${beastSupp.length && canRollMinion ? `<button type="button" class="wda-btn wda-btn-sm" data-wda-exodite-suppress="${esc(link.uuid)}" title="Снять Bestial / Stampede (черта Экзодита)"><i class="fa-solid fa-paw" aria-hidden="true"></i> Снять Bestial/Stampede</button>` : ""}
+        ${isBeast && editable && canRollMinion && wornMask(owner) ? `<button type="button" class="wda-btn wda-btn-sm" data-wda-beast-mask="${esc(link.uuid)}">Маска · переброс</button>` : ""}
+        ${exoditeInfo?.isExodite && beastSupp.length && canRollMinion ? `<button type="button" class="wda-btn wda-btn-sm" data-wda-exodite-suppress="${esc(link.uuid)}" title="Снять Bestial / Stampede (черта Экзодита)"><i class="fa-solid fa-paw" aria-hidden="true"></i> Снять Bestial/Stampede</button>` : ""}
         ${hasSavedSuppressed && canRollMinion ? `<button type="button" class="wda-btn wda-btn-sm" data-wda-exodite-restore="${esc(link.uuid)}" title="Восстановить ранее снятые черты Bestial / Stampede"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Вернуть черты</button>` : ""}
         <button type="button" class="wda-btn wda-btn-sm" data-wda-minion-roll="${esc(link.uuid)}" title="Быстрый бросок атаки / Бдительности" ${!canRollMinion ? "disabled" : ""}>
           <i class="fa-solid fa-dice-d20" aria-hidden="true"></i> Бросок

@@ -1,3 +1,5 @@
+import { interceptChaosShield } from "../../elite/chaos-shield.mjs";
+import { arenaAttacker, pendingArena, settleArena, arenaNote } from "../../elite/wych-arena.mjs";
 // module/combat/damage/apply-character.mjs
 // Применение урона к персонажу / демону (или маршрутизация к технике / Орде).
 
@@ -113,7 +115,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
     critBonus = 0,
     shieldRatingPenalty = 0,
     baneRating = 0,
-    extremeLevel = 0,
+    extremeLevel: initialExtremeLevel = 0,
     unsoakable = false
   } = damageData;
 
@@ -173,18 +175,25 @@ export async function applyDamageToActor(actor, damageData = {}) {
   }
 
   // ── Чистый расчёт поглощения (стр. 42, 240: Силовой щит катится ПОСЛЕ Поглощения) ──
-  const calc = calculateDamageAbsorption(actor, effDamageData, { rearAttack: Boolean(rearAttack) });
-  if (preRedirectNotes.length) calc.armorNotes.unshift(...preRedirectNotes);
-  const {
-    armorKey, sub, phys, rawDamage,
-    tb, armorAP, effArmorAP, effectivePenetration, totalAbsorption,
-    armorNotes, distRating, hasDistortion, isRearAttack, extreme: calcExtreme
-  } = calc;
-  let netDamage = calc.netDamage;
+  const chains = await interceptChaosShield(actor, effDamageData);
+  const wych = damageData.arenaHit && arenaAttacker(damageData.arenaHit);
+  const boost = wych && pendingArena(wych, damageData, actor);
+  if (chains) {
+    if (boost) await settleArena(wych, damageData, actor, boost, true);
+    return chains;
+  }
+  // Владелец атакующего выбрал один кубик. Проверяем щит по возможному урону,
+  // но не меняем Раны, штрафы и экстремальный урон до разрешения защиты.
+  const estimate = boost ? { ...effDamageData, rawDamage:effDamageData.rawDamage + boost.spent,
+    extreme:effDamageData.extreme || boost.extreme } : effDamageData;
+  const calcOpts = { rearAttack: Boolean(rearAttack) };
+  let calc = calculateDamageAbsorption(actor, estimate, calcOpts);
+  const { distRating, hasDistortion, armorKey, isRearAttack } = calc;
+  let extremeLevel = initialExtremeLevel;
 
   // ── Бросок силового щита ПОСЛЕ Поглощения (стр. 240: только если прошёл непоглощённый урон) ──
   const skipAllShields = ignoreShield && !hasDistortion;
-  const shieldResult = (!skipAllShields && netDamage > 0)
+  const shieldResult = (!skipAllShields && calc.netDamage > 0)
     ? await rollActiveShield(actor, {
         skipWarp: sanctified,
         warpWeapon: warpSoak,
@@ -196,7 +205,19 @@ export async function applyDamageToActor(actor, damageData = {}) {
         rearAttack: isRearAttack
       })
     : null;
+  const paid = boost && await settleArena(wych, damageData, actor, boost, !!shieldResult?.blocked);
   if (shieldResult?.blocked) return { netDamage: 0, blocked: true };
+  if (boost && !paid) calc = calculateDamageAbsorption(actor, effDamageData, calcOpts);
+  if (paid) {
+    if (paid.extreme && calc.extreme) extremeLevel = (await new Roll("1d5").evaluate()).total + paid.extraExtreme;
+    calc.armorNotes.unshift(arenaNote(paid));
+  }
+  if (preRedirectNotes.length) calc.armorNotes.unshift(...preRedirectNotes);
+  const {
+    sub, phys, rawDamage, tb, armorAP, effArmorAP, effectivePenetration, totalAbsorption,
+    armorNotes, extreme: calcExtreme
+  } = calc;
+  let netDamage = calc.netDamage;
 
   let priorCoating = null;
   // Аблативная модификация брони/щита (+5 AP, −1 за каждое попадание по прикрытой зоне; приоритет щиту).

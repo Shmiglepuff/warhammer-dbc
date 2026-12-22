@@ -679,6 +679,7 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
   ePR += (effPath.ePR || 0) + (tpfx.ePR || 0) + (psyMatrices.eprBonus || 0);
   phenMod += (effPath.phenMod || 0) + (tpfx.phenMod || 0) + (psyMatrices.phenMod || 0);
 
+  if (tpfx.chaosOverwhelm) ePR *= 2;
   const fullEPR = ePR;
   const pushPart = effMode === "push" ? pushBonus + (tpfx.pushPR || 0) : 0;
   const splitOn = toadSplitOn();

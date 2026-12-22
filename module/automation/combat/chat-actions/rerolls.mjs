@@ -256,15 +256,18 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
     const bleedD20 = Boolean(actor.system?.physio?.bleedD20);
     const dieFormula = bleedD20 ? "1d20" : "1d10";
     const curHaemLvl = Math.max(0, Number(actor.system?.conditions?.haemorrhagingLevel) || 0);
-    const haemLvl = opts.alreadyIncremented ? Math.max(0, curHaemLvl - 1) : curHaemLvl;
+    const hands = actor.system?.bloodyHands;
+    const gain = hands ? 2 : 1;
+    const threshold = hands ? 8 : 5;
+    const haemLvl = hands ? 0 : (opts.alreadyIncremented ? Math.max(0, curHaemLvl - 1) : curHaemLvl);
     const dice = await evaluateDice(dieFormula, { rollFn: opts.rollFn });
     const modifiedRoll = dice.total - haemLvl;
     const survived = modifiedRoll > 0;
-    const noHaem = modifiedRoll > 5;
+    const noHaem = modifiedRoll > threshold;
 
     let revertedHaemorrhaging = false;
     if (opts.alreadyIncremented && noHaem && curHaemLvl > 0 && !opts.dryRun && typeof actor.update === "function") {
-      const nextLvl = Math.max(0, curHaemLvl - 1);
+      const nextLvl = Math.max(hands ? 1 : 0, curHaemLvl - gain);
       const patch = { "system.conditions.haemorrhagingLevel": nextLvl };
       if (nextLvl === 0) patch["system.conditions.haemorrhaging"] = false;
       await actor.update(patch);
@@ -277,8 +280,8 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
       const outcomeHtml = !survived
         ? `<span class="roll-failure">Смерть от потери крови (${esc(modifiedRoll)} ≤ 0)</span>`
         : (!noHaem
-          ? `<span class="roll-failure">+1 уровень Обескровливания (${esc(modifiedRoll)})</span>`
-          : `<span class="roll-success">Без последствий в этот Ход (${esc(modifiedRoll)} > 5)${revertedHaemorrhaging ? " — уровень Обескровливания откачен" : ""}</span>`);
+          ? `<span class="roll-failure">+${gain} к Обескровливанию (${esc(modifiedRoll)})</span>`
+          : `<span class="roll-success">Без последствий в этот Ход (${esc(modifiedRoll)} > ${threshold})${revertedHaemorrhaging ? " — уровень Обескровливания откачен" : ""}</span>`);
       await postChatCard({
         actor,
         title: `✨ Переброс Кровотечения: ${candidate.label} — ${actor.name || "Персонаж"}`,

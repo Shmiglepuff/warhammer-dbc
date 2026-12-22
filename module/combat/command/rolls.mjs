@@ -1,3 +1,5 @@
+import { isBeastMask } from "../../elite/beast-rules.mjs";
+import { isActiveGearOrTool } from "../armor-mods.mjs";
 // module/combat/command/rolls.mjs
 // Базовый бросок теста Командования и отправка карточек Командования в чат.
 
@@ -48,9 +50,22 @@ export async function performCommandRoll(squad, {
   const protPen = (squad.protegePenalty && !ignoreProtegePenalty) ? -30 : 0;
 
   const fatiguePen = evaluateFatiguePenalty(actor, baseInfo.charKey).penalty;
-  const eff = baseInfo.base + cohMod + riskInfo.testBonus + protPen + fatiguePen + (Number(extraMod) || 0);
+  const mask = baseInfo.skillKey === "survival" && Array.from(actor.items || []).find(i => isBeastMask(i) && isActiveGearOrTool(i));
+  const maskMod = mask && globalThis.game?.combat?.started ? 20 : 0;
+  const eff = baseInfo.base + cohMod + riskInfo.testBonus + protPen + fatiguePen + maskMod + (Number(extraMod) || 0);
 
-  const test = await rollTest(eff, { ...testOpts(actor, baseInfo.charKey), mode });
+  const roll = () => rollTest(eff, { ...testOpts(actor, baseInfo.charKey), mode });
+  let test = await roll();
+  let previous = null;
+  if (!test.success && mask && await globalThis.foundry?.applications?.api?.DialogV2?.confirm?.({
+    window: { title: "Маска Повелителя Зверей" },
+    content: "<p>Перебросить проваленный тест Survival на командование зверями?</p>",
+    rejectClose: false
+  }) && actor.items.get(mask.id) === mask && isActiveGearOrTool(mask)) {
+    previous = test;
+    test = await roll();
+    test.rolls = [...previous.rolls, ...test.rolls];
+  }
   const rawDos = test.success ? test.deg : 0;
   const cappedDos = test.success ? applyRiskCap(rawDos, riskInfo.maxDos) : 0;
 
@@ -58,6 +73,8 @@ export async function performCommandRoll(squad, {
     `${baseInfo.charAbbr} ${baseInfo.charVal}${baseInfo.rankMod ? ` ${baseInfo.rankMod >= 0 ? "+" : "−"}${Math.abs(baseInfo.rankMod)} (${baseInfo.skillKey === "survival" ? "Survival" : "Command"})` : " (+0)"}`,
     cohMod ? `Слаженность ${cohMod >= 0 ? "+" : "−"}${Math.abs(cohMod)}${role === "coordinator" ? " (Коорд.)" : ""}` : "",
     riskInfo.testBonus ? `Таланты +${riskInfo.testBonus}` : "",
+    maskMod ? "Маска Повелителя Зверей +20" : "",
+    previous ? "Переброс маски после провала (" + previous.roll.total + ")" : "",
     protPen ? `Протеже −30` : "",
     fatiguePen ? `Усталость ${fatiguePen >= 0 ? "+" : "−"}${Math.abs(fatiguePen)}` : "",
     extraMod ? `Мод. ${extraMod >= 0 ? "+" : "−"}${Math.abs(extraMod)}` : ""

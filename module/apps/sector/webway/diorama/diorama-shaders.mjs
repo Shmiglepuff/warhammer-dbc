@@ -1,6 +1,8 @@
 // module/apps/sector/webway/diorama/diorama-shaders.mjs
 // GLSL-шейдеры Уровня 2 (WebGL2 #version 300 es), компилятор программ и примитивы эффектов.
 
+import { WORKSHOP_GROUND } from "./workshop-stage.mjs";
+import { KIT_FINISH } from "./workshop-finish.mjs";
 export const FULLSCREEN_VS = `#version 300 es
 precision highp float;
 out vec2 vUv;
@@ -18,6 +20,7 @@ uniform float uAspect, uTanHalfY, uTime, uDysjunction, uMood;
 out vec4 outColor;
 uniform sampler2D uPanorama;
 uniform float uCity;
+uniform float uWorkshopSky;
 float soot(vec2 p) {
   vec3 a = fract(vec3(p.xyx) * vec3(0.1031,0.1137,0.1371));
   a += dot(a,a.yzx+33.33);
@@ -76,6 +79,19 @@ vec3 oldCity(vec2 ndc) {
 }
 void main() {
   vec2 ndc = vUv * 2.0 - 1.0;
+  if(uWorkshopSky>3.5) {outColor=vec4(texture(uPanorama,vUv).rgb,1.);return;}
+  if(uWorkshopSky>.5) {
+    float edge=1.-.55*smoothstep(.15,1.4,length(ndc));
+    float grain=(soot(gl_FragCoord.xy)-.5)*.021;
+    vec3 haze=vec3(.052,.073,.086);
+    if(uWorkshopSky>1.5) {
+      vec2 p=vec2(ndc.x*uAspect,ndc.y);
+      float f=.57*smoke(3.*p+uTime*.021)+.31*smoke(7.21*p)+.12*smoke(19.2*p);
+      haze=(uWorkshopSky>2.5?vec3(.367,.082,.041):vec3(.172,.225,.261))*(.5+.7*f);
+    }
+    outColor=vec4(haze*edge+grain,1.);
+    return;
+  }
   if (uCity > .5) {
     outColor=vec4(oldCity(ndc),1.);
     return;
@@ -112,27 +128,52 @@ layout(location = 1) in vec3 aNorm;
 layout(location = 2) in vec3 aCol;
 layout(location = 3) in float aEm;
 layout(location = 4) in float aMat;
+layout(location = 5) in mat4 aInstance;
+layout(location = 9) in vec4 aMark;
+uniform bool uKitPass;
+flat out vec4 vMark;
+uniform float uTime;
 uniform mat4 uViewProj;
 uniform mat4 uModel;
 out vec3 vWorldPos;
 out vec3 vLocalPos;
+out vec3 vLocalNorm;
 out vec3 vNorm;
 out vec3 vCol;
 out float vEm;
 out float vMat;
 void main() {
   vLocalPos = aPos;
-  vec4 wp = uModel * vec4(aPos, 1.0);
+  vLocalNorm = aNorm;
+  mat4 model=uKitPass?aInstance:uModel;
+  vMark=uKitPass?aMark:vec4(0.,0.,0.,-2.);
+  vec4 wp = model * vec4(aPos, 1.0);
   vWorldPos = wp.xyz;
-  vNorm = normalize(mat3(uModel) * aNorm);
+  mat3 basis=mat3(model);
+  vec3 axis2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+  vNorm = normalize(basis * (aNorm/max(vec3(.0000001),axis2)));
   vCol = aCol;
   vEm = aEm;
   vMat = aMat;
+  if(aMat>8.9&&aMat<9.1){
+    // All vertices of one spark carry its phase in aEm, so its shape stays rigid.
+    float life=fract(aEm+uTime*(.32+.19*fract(aEm*71.))+dot(uModel[3].xz,vec2(.11,.34)));
+    float drift=sin(aEm*233.+uTime*4.+life*6.);
+    wp.y+=life*(3.9+fract(113.*aEm)*2.64)*length(uModel[1].xyz);
+    wp.xz+=life*vec2(1.11+drift*.91,cos(34.*aEm+life*3.)*.84);
+    vEm=(1.-smoothstep(.44,1.,life))*(2.45+.84*drift);
+    vCol*=1.-smoothstep(.63,1.,life);
+    vMat=5.;
+  }
+  vWorldPos=wp.xyz;
   gl_Position = uViewProj * wp;
 }`;
 
-export const ARCH_FS = `#version 300 es
+export const architectureShader = (cityLighting = "") => `#version 300 es
 precision highp float;
+#define ARCH_SURFACE
+flat in vec4 vMark;
+${cityLighting}
 in vec3 vWorldPos;
 in vec3 vLocalPos;
 in vec3 vNorm;
@@ -152,9 +193,45 @@ float hash21(vec2 p) {
   return fract(p.x * p.y);
 }
 
+#ifdef CITY_SURFACE
+// Half extents, editor grid step, continuous district flag.
+uniform vec4 uFloor;
+const vec3 cityHaze=vec3(.115,.142,.174);
+float cityDistance(vec3 p){
+  vec2 extra=max(vec2(0.),abs(p.xz)-uFloor.xy);
+  return length(extra)/max(1.,2.*max(uFloor.x,uFloor.y));
+}
+float districtCoverage(vec3 p){
+  return 1.-smoothstep(1.02,1.65,cityDistance(p));
+}
+float districtFog(vec3 p,float distanceToEye){
+  if(uEditor.z>.5)return 0.;
+  float span=max(1.,2.*max(uFloor.x,uFloor.y));
+  // Preserve a clear foreground at street level. A distant orbit changes the
+  // start of the fog, so that zooming out never hides the playable area.
+  float start=max(span*.09,uEditor.w*.53);
+  float finish=max(span*.95,uEditor.w*1.72);
+  float local=uEditor.y*.74*smoothstep(start,finish,distanceToEye);
+  return mix(local,1.,smoothstep(.035,1.8,cityDistance(p)));
+}
+${KIT_FINISH}
+${WORKSHOP_GROUND}
+#endif
 void main() {
   vec3 N = normalize(vNorm);
   vec3 V = normalize(uCamEye - vWorldPos);
+  #ifdef CITY_SURFACE
+    if(uEditor.x>0.) {
+      if(vMat>9.5&&uSurvey.y>.5) { outColor=workshopSurvey(vWorldPos.xz); return; }
+      if(vMat>9.5) {
+        float coverage=uFloor.w>.5?districtCoverage(vWorldPos):1.;
+        outColor=vec4(workshopFloor(vWorldPos,V),coverage);
+        return;
+      }
+      if(dot(N,V)<0.) N=-N;
+      if(vMark.w>=0.) {outColor=forgedKit(N,V);return;}
+    }
+  #endif
   vec3 L1 = normalize(vec3(-0.42, 0.85, 0.34)); // тёплый свет Ильмеа
   vec3 L2 = normalize(vec3( 0.58, -0.22, -0.78)); // нефритовый контровой свет Паутины
   float NdotL1 = max(0.0, dot(N, L1));
@@ -226,9 +303,33 @@ void main() {
   if(uCity>.5){
     vec3 fill=vec3(.092,.127,.167)*(.65+hemi);
     vec3 key=vec3(.83,.88,.93)*NdotL1+vec3(.41,.19,.09)*NdotL2;
+    #ifdef CITY_SURFACE
+      if(uEditor.x>0.){
+        // Палитра мастерской задаёт уже готовые материалы. Кирпичная
+        // кладка и древесина не должны мерцать огнями городских руин.
+        float ink=workshopStone(vWorldPos.xz*4.3+vWorldPos.y*vec2(.73,3.8));
+        float scuff=workshopStone(vWorldPos.xz*19.+vWorldPos.y*vec2(2.5,16.));
+        float patina=.82+.17*ink+.16*scuff;
+        if(vMat<3.5) {
+          baseCol=vCol*patina;
+          emissive=vCol*vEm;
+          if(vMat>2.5) baseCol*=.84+.24*workshopStone(vWorldPos.xy*.71+vWorldPos.z);
+        } else if(vMat<4.5){
+          baseCol=vCol*.68;
+          emissive=vCol*(.13+.5*fres);
+          alpha=.78;
+        }
+        float cool=max(dot(N,normalize(vec3(.71,.32,.49))),0.);
+        fill+=vec3(.201,.22,.257)*(.52+.49*hemi);
+        key+=vec3(.42,.381,.29)*cool;
+      }
+    #endif
     col=baseCol*(fill+key)+vec3(.3,.35,.37)*spec1+vec3(.28,.136,.07)*spec2;
     col+=mix(vec3(.11,.061,.041),vec3(.085,.126,.159),hemi)*fres;
     col+=.79*emissive;
+    #ifdef CITY_SURFACE
+      if (uCityLights>.5) col=cityLight(vWorldPos,N,V,.49,.8,col-.79*emissive,.79*emissive);
+    #endif
   } else {
     col += mix(vec3(0.42, 0.18, 0.58), vec3(0.16, 0.88, 0.74), hemi) * fres * 0.28;
   }
@@ -247,15 +348,23 @@ void main() {
   // Тёмная окалина на металле мостов и отражение тусклых светил.
   vec3 metalTint=uCity>.5 ? vec3(.92,.983,1.04) : vec3(1.,.945,.84);
   col = mix(vec3(dot(col, vec3(.24,.62,.14))) * metalTint, col, .53);
+  #ifdef CITY_SURFACE
+    if(uEditor.x>0.) col*=1.08;
+  #endif
   // Сумеречный экспоненциальный туман Комморрага (FogExp2 density=0.0028)
   float dist = length(uCamEye - vWorldPos);
-  float fogF = 1.0 - exp(-pow(dist * 0.0028, 2.0));
+  float fogF = min(.92,1.0 - exp(-pow(dist * 0.0028, 2.0)));
+  #ifdef CITY_SURFACE
+    if(uEditor.x>0.&&uFloor.w>.5)alpha*=districtCoverage(vWorldPos);
+    if(uEditor.x>0.) fogF=uFloor.w>.5?districtFog(vWorldPos,dist):uEditor.z>.5?0.:uEditor.y*smoothstep(.4,1.9,dist/max(1.,uEditor.w))*.74;
+  #endif
   vec3 fogCol = mix(vec3(0.048, 0.024, 0.095), vec3(0.14, 0.028, 0.18), uDysjunction * 0.55);
   if (uCity>.5) fogCol=vec3(.115,.142,.174);
-  col = mix(col, fogCol, clamp(fogF, 0.0, 0.92));
+  col = mix(col, fogCol, fogF);
   outColor = vec4(col, alpha);
 }`;
 
+export const ARCH_FS = architectureShader();
 export const FX_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;
@@ -287,6 +396,7 @@ uniform vec3 uTint;
 uniform float uCity;
 uniform float uTime;
 uniform float uDysjunction;
+uniform mat4 uModel;
 uniform float uKind; // 0=IlmaeaSun, 1=WebwayPortal, 2=KhainesSeal, 3=AelindrachVoid, 4=AcidPool, 5=RingOverlay
 out vec4 outColor;
 
@@ -377,6 +487,53 @@ void main() {
     float bubble = sin(p.x * 14.0 + uTime * 1.8) * cos(p.y * 14.0 - uTime * 1.3) * 0.5 + 0.5;
     vec3 col = mix(uTint,vec3(.25,.38,.28),.87) * (0.55 + 0.65 * ripple + 0.35 * bubble);
     outColor = vec4(clamp(col * 1.15, 0.0, 2.0), clamp((1.0 - smoothstep(0.85, 1.0, r)) * 0.92, 0.0, 1.0));
+  } else if (uKind > 5.5) {
+    // March through an ellipsoid in object space. Its entry surface stays depth
+    // tested against the building. A sightline intersects the volume only once.
+    vec3 extent=vec3(uModel[0].x,uModel[1].y,uModel[2].z);
+    vec3 ray=normalize((vWorldPos-uCamEye)/extent);
+    float chord=-2.*dot(ray,vLocalPos);
+    if(chord<=.001) discard;
+    float phase=uTint.x;
+    float t=uTime*(1.94+uTint.y*.28)+phase*17.;
+    float range=length(vWorldPos-uCamEye)/extent.x;
+    int steps=range<24.?32:(range<48.?21:10);
+    float ds=chord/float(steps);
+    vec3 pos=vLocalPos+ray*ds*(.469+.062*hash3(vec3(floor(gl_FragCoord.xy),1.)));
+    vec3 radiance=vec3(0.);
+    float trans=1.;
+    for(int i=0;i<32;i++){
+      if(i>=steps||trans<.025)break;
+      vec3 u=pos; pos+=ray*ds;
+      float y=(u.y+.79)*.56;
+      if(y<-.025)continue;
+      float fade=(1.-smoothstep(.73,1.,dot(u,u)))*smoothstep(-.025,.028,y);
+      vec2 p=u.xz-vec2(.59,-.34)*y*y;
+      vec3 flow=vec3(p.x*4.6,y*6.4-t,p.y*4.6)+vec3(phase,0.,phase*.2);
+      float n=noise3(flow);
+      p+=(.08+.76*y)*(vec2(n,noise3(flow.yzx+3.1))-.5)*.92;
+      vec3 sw=vec3(p.x*10.,y*11.7-t*2.15,p.y*10.);
+      float fold=noise3(sw+2.*n);
+      float billow=.42*n+.39*fold+.19*noise3(sw*2.54+n);
+      // Three tongues rise at different speeds, then bend into a single plume.
+      float body=length(p);
+      float filaments=min(body,min(length(p+vec2(.29,-.13))+.115,length(p-vec2(.28,.11))+.085));
+      float heat=.245+1.16*(billow-.487)-filaments*.86-y*.735;
+      heat+=.056*sin(37.*y+15.*fold-t*6.);
+      float glow=smoothstep(.01,.136,heat);
+      float soot=smoothstep(.095,.55,billow-.61*body+.086*y)
+          *smoothstep(.12,.49,y)*(1.-smoothstep(.63,1.,y));
+      vec3 coal=mix(vec3(.52,.037,.002),vec3(1.43,.34,.023),smoothstep(.04,.137,heat));
+      coal=mix(coal,vec3(2.28,1.57,.685),smoothstep(.121,.308,heat));
+      vec3 smoke=mix(vec3(.012,.009,.012),vec3(.187,.164,.149),billow);
+      smoke+=vec3(.37,.064,.006)*exp(-7.*max(0.,y-.11))*(.36+fold);
+      float opacity=1.-exp(-ds*fade*(glow*5.52+soot*2.51));
+      radiance+=trans*opacity*mix(smoke,coal,glow);
+      trans*=1.-opacity;
+    }
+    if(trans>.996) discard;
+    if(uTint.z>.5)radiance=radiance.bgr;
+    outColor=vec4(radiance/(1.-trans),1.-trans);
   } else {
     // 5: Кольцо зоны фракции / кольцо выделения
     vec2 p = vUv * 2.0 - 1.0;

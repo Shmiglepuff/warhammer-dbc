@@ -42,8 +42,9 @@ void main() {
 }
 `;
 
-const GLB_FS = `#version 300 es
+const glbFragmentShader = cityLighting => `#version 300 es
 precision highp float;
+${cityLighting}
 
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
@@ -201,6 +202,11 @@ void main() {
     outColor = vec4(finalCol, alpha);
   } else {
     vec3 col = direct * 1.16 + fillLit * 0.78 + ibl * 0.83 + emis * 1.03 + rimHi * 0.81;
+    #ifdef CITY_SURFACE
+      if (uCityLights>.5) {
+        col=cityLight(vWorldPos,N,V,rough,metal,direct+fillLit+.74*ibl+.54*rimHi,emis);
+      }
+    #endif
     vec3 mapped = aces(col);
     // sRGB OETF to match Blender AgX/sRGB brightness for linear glTF PBR materials
     vec3 displayCol = pow(max(vec3(1e-4), mapped), vec3(1.0 / 2.2));
@@ -229,7 +235,7 @@ function compileGlbShader(gl, type, src) {
 }
 
 export class GlbMeshRenderer {
-  constructor(gl) {
+  constructor(gl, { cityLighting = "" } = {}) {
     this.gl = gl;
     this.cache = new Map(); // url -> { url, state: 'loading'|'ready'|'error', prims: [], pendingTex: 0 }
     this.disposed = false;
@@ -249,7 +255,7 @@ export class GlbMeshRenderer {
     this._tmpNormal = new Float32Array(9);
 
     const vs = compileGlbShader(gl, gl.VERTEX_SHADER, GLB_VS);
-    const fs = compileGlbShader(gl, gl.FRAGMENT_SHADER, GLB_FS);
+    const fs = compileGlbShader(gl, gl.FRAGMENT_SHADER, glbFragmentShader(cityLighting));
     const prog = gl.createProgram();
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);

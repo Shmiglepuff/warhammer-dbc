@@ -1,3 +1,7 @@
+import { nightMorale } from "../../elite/night-support.mjs";
+import { showOffSuppresses } from "../../elite/succubus-rules.mjs";
+import { beastMorale } from "../../elite/beast-context.mjs";
+import { hasChaosRule } from "../../elite/chaos-rules.mjs";
 // module/combat/command/store.mjs
 // Высокоуровневые операции чтения/записи отрядов Командования, запросы модификаторов и реэкспорт схемы/релея.
 
@@ -220,14 +224,15 @@ export async function mutateSquad(squadId, mutator) {
 /** Сводные бонусы Командования для любого актёра (с точным матчингом по actorUuid для непривязанных токенов). */
 export function getCommandModifiers(actor, ctx = {}) {
   const squads = loadCommandSquads();
-  if (!actor || !squads.length) {
-    return evaluateSubordinateCommand([], actor, ctx, resolveCmdActor);
+  if (!actor || !squads.length || hasChaosRule(actor, "moritat") || showOffSuppresses(actor)) {
+    return beastMorale(actor, nightMorale(actor, evaluateSubordinateCommand([], actor, ctx, resolveCmdActor), ctx), ctx);
   }
   const projected = squads.map(sq => {
     const matched = (sq.members || []).find(m => memberMatchesActor(m, actor));
     if (!matched) return { ...sq, members: [] };
     const ac = sq.activeCommand;
-    let effAc = ac;
+    const commander = ac && resolveCmdActor({ uuid: sq.commanderUuid, id: sq.commanderId });
+    let effAc = hasChaosRule(commander, "moritat") ? null : ac;
     if (ac?.kind === "short" && ac.subKind === "personal" && ac.targetActorUuid && actor.uuid && ac.targetActorUuid !== actor.uuid) {
       effAc = null;
     }
@@ -239,7 +244,7 @@ export function getCommandModifiers(actor, ctx = {}) {
       members: [{ ...matched, actorId: actor.id }]
     };
   });
-  return evaluateSubordinateCommand(projected, actor, ctx, resolveCmdActor);
+  return beastMorale(actor, nightMorale(actor, evaluateSubordinateCommand(projected, actor, ctx, resolveCmdActor), ctx), ctx);
 }
 
 /** Все отряды, где актёр — Командир или Лидер. */

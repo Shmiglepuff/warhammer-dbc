@@ -14,6 +14,15 @@ import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 import { loadCommandSquads, canManageSquad, mutateSquad, resolveCmdActor } from "./store.mjs";
 import { postCommandChat, performCommandRoll } from "./rolls.mjs";
+import { hasChaosRule } from "../../elite/chaos-rules.mjs";
+
+function ordersBlocked(squad, spending = false) {
+  const commander = resolveCmdActor({ uuid: squad.commanderUuid, id: squad.commanderId });
+  const leader = spending && resolveCmdActor({ uuid: squad.leaderUuid, id: squad.leaderId });
+  if (!hasChaosRule(commander, "moritat") && !hasChaosRule(leader, "moritat")) return false;
+  globalThis.ui?.notifications?.warn?.("Ни Владыка, Ни Слуга. Моритату доступно только Командное Присутствие.");
+  return true;
+}
 
 /** 1. Активация Командного Присутствия (Свободное действие, Command(F)+0, стр. 52). */
 export async function rollCommandPresence(squadId, presenceMode = "extreme", opts = {}) {
@@ -58,6 +67,7 @@ export async function rollShortCommand(squadId, {
   const squads = loadCommandSquads();
   const sq = squads.find(s => s.id === squadId);
   if (!sq) return null;
+  if (ordersBlocked(sq)) return null;
   const def = SHORT_COMMANDS[subKind] || SHORT_COMMANDS.inspire;
   if (subKind === "personal" && !targetActorId && !targetActorUuid) {
     targetActorId = sq.members?.[0]?.actorId || "";
@@ -131,7 +141,7 @@ export async function rollShortCommand(squadId, {
 export async function rollDetailedCommand(squadId, rollOpts = {}) {
   const squads = loadCommandSquads();
   const sq = squads.find(s => s.id === squadId);
-  if (!sq) return null;
+  if (!sq || ordersBlocked(sq)) return null;
   if (sq.role === "tamer") {
     ui.notifications?.warn("Животные не могут получать Детальные Команды (стр. 52).");
     return null;
@@ -162,7 +172,7 @@ export async function rollDetailedCommand(squadId, rollOpts = {}) {
 export async function applyDetailedCommand(squadId, picks = {}) {
   const squads = loadCommandSquads();
   const sq = squads.find(s => s.id === squadId);
-  if (!sq || !sq.pendingDetailed) return null;
+  if (!sq || !sq.pendingDetailed || ordersBlocked(sq)) return null;
   if (!canManageSquad(sq)) {
     ui.notifications?.warn("Управлять этим отрядом может только Командир, Лидер или ГМ.");
     return null;
@@ -179,7 +189,7 @@ export async function applyDetailedCommand(squadId, picks = {}) {
     const relayRefs = [];
     for (const m of sq.members || []) {
       const a = resolveCmdActor(m);
-      if (!a?.system?.conditions?.pinned) continue;
+      if (!a?.system?.conditions?.pinned || hasChaosRule(a, "moritat")) continue;
       if (game.user.isGM || a.isOwner) await a.update({ "system.conditions.pinned": false });
       else relayRefs.push(m.actorUuid || m.actorId);
     }
@@ -230,7 +240,7 @@ export async function applyDetailedCommand(squadId, picks = {}) {
 export async function rollBriefing(squadId) {
   const squads = loadCommandSquads();
   const sq = squads.find(s => s.id === squadId);
-  if (!sq) return null;
+  if (!sq || ordersBlocked(sq)) return null;
   if (sq.role === "tamer") { ui.notifications?.warn("Брифинг недоступен для Дрессировки (стр. 52)."); return null; }
   const actor = resolveCmdActor({ uuid: sq.commanderUuid, id: sq.commanderId });
   if (!actor) return null;
@@ -276,6 +286,7 @@ export async function spendBriefingCharge(squadId, {
     ui.notifications?.warn("Управлять этим отрядом может только Командир, Лидер или ГМ.");
     return false;
   }
+  if (ordersBlocked(sq, true)) return false;
   if ((Number(sq.briefingCharges) || 0) <= 0) {
     ui.notifications?.warn("Нет зарядов Брифинга.");
     return false;

@@ -25,6 +25,8 @@ import {
 import { detectRerollCandidates, executeTalentReroll } from "./rerolls.mjs";
 import { rollDenyTheWitch } from "./psy-defense.mjs";
 import { resolveFearTest } from "./fear.mjs";
+import { ignoresTelepathy, xenoOwned } from "../../../elite/xenos-passives.mjs";
+import { safeUuidSync } from "../../../helpers/actor-resolve.mjs";
 import { hasCounterAttack, isCounterAttackAvailable, performCounterAttack } from "./counter-attack.mjs";
 
 const FLAG_UNDO_REF = "undoRef";
@@ -98,6 +100,9 @@ function bindFearButtons(root) {
       }
       const fearRating = parseInt(btn.dataset.fearRating || "1", 10) || 1;
       const sourceName = btn.dataset.sourceName || "Источник Страха";
+      const cast = btn.dataset.castId && globalThis.game?.messages?.get?.(btn.dataset.castId);
+      const source = safeUuidSync(cast?.flags?.[NS]?.psyCast?.actorUuid);
+      const ignoreFromBeyond = !!xenoOwned(source?.actor ?? source, "alien").length;
       const isGM = Boolean(globalThis.game?.user?.isGM);
       btn.dataset.wdaBusy = "1";
       btn.disabled = true;
@@ -111,7 +116,10 @@ function bindFearButtons(root) {
             continue;
           }
           rolledAny = true;
-          await resolveFearTest(actor, { fearRating, sourceName });
+          if (ignoresTelepathy(actor, cast)) globalThis.ui?.notifications?.info?.(actor.name + " · иммунитет к Телепатии.");
+          else await resolveFearTest(actor, { fearRating, sourceName, ignoreFromBeyond,
+            sourceActor: globalThis.game?.actors?.get?.(btn.dataset.sourceId),
+            supernatural: cast?.flags?.[NS]?.psyCast || btn.dataset.supernatural === "1" ? true : undefined });
         }
         if (!rolledAny) {
           globalThis.ui?.notifications?.warn?.("⚠️ Выделите свой токен для теста Страха!");

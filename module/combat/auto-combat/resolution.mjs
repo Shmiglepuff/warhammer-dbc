@@ -1,3 +1,6 @@
+import { hitsForDefender } from "../../elite/wych.mjs";
+import { sightParryModifier } from "../../elite/night-support.mjs";
+import { inevitableDefense } from "../../elite/xenos-passives.mjs";
 // module/combat/auto-combat/resolution.mjs
 // Связка Карточки Атаки ↔ Защита ↔ Авто-применение урона и атомарное слияние byTarget.
 
@@ -151,7 +154,7 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
   const inferredKind = (kind && kind !== "other")
     ? kind
     : (/Уклонен/i.test(defResult.verb || "") ? "dodge" : (/Парирован/i.test(defResult.verb || "") ? "parry" : (/Вираж/i.test(defResult.verb || "") ? "swerve" : "other")));
-  const hits = extractAttackHits(message, dmgFromDataset);
+  const hits = hitsForDefender(message, defender, extractAttackHits(message, dmgFromDataset));
   const prior = readAttackResolution(message);
   const known = prior?.byTarget
     ? Object.values(prior.byTarget).find(e => e.defenderUuid === defender.uuid)
@@ -230,14 +233,15 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
   }
 
   const doc = new DOMParser().parseFromString(message.content, "text/html");
-  const hits = [...doc.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")].map(b => dmgFromDataset(b.dataset));
-  if (!hits.length) return;
+  const sharedHits = [...doc.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")].map(b => dmgFromDataset(b.dataset));
+  if (!sharedHits.length) return;
 
   const dodgeBtn = doc.querySelector(".wh-dodge-btn:not([disabled])");
   const parryBtn = doc.querySelector(".wh-parry-btn:not([disabled])");
   const swerveBtn = doc.querySelector(".wh-swerve-btn:not([disabled])");
-  const dodgeMod = dodgeBtn ? (parseInt(dodgeBtn.dataset.extraMod || "0", 10) || 0) : -999;
-  const parryMod = parryBtn ? (parseInt(parryBtn.dataset.extraMod || "0", 10) || 0) : -999;
+  const baseDodgeMod = dodgeBtn ? (parseInt(dodgeBtn.dataset.extraMod || "0", 10) || 0) : -999;
+  const weaponProps = doc.querySelector(".roll-apply-dmg-section .wh-apply-dmg-btn")?.dataset.weaponProps;
+  const baseParryMod = parryBtn ? (parseInt(parryBtn.dataset.extraMod || "0", 10) || 0) : -999;
   const evCost = parseInt(dodgeBtn?.dataset.cost || parryBtn?.dataset.cost || "1", 10) || 1;
   const atkSizeRaw = parryBtn?.dataset.attackerSize;
   const attackerSize = (atkSizeRaw !== undefined && atkSizeRaw !== "") ? parseInt(atkSizeRaw, 10) : null;
@@ -255,8 +259,12 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
     const tokUuid = tok?.document?.uuid || tok?.uuid || "";
     const tokKey = tokUuid || actor.uuid || actor.id;
     if (prevByTarget[tokKey]?.applied) continue;
+    const hits = hitsForDefender(message, actor, sharedHits);
 
     let evaded = 0;
+    const parryMod = baseParryMod + sightParryModifier(actor, message);
+    const { psy, grouped } = inevitableDefense(actor, message, weaponProps);
+    const dodgeMod = psy ? 0 : baseDodgeMod;
     let verb = "Без защиты";
 
     const matchedPrev = prevByTarget[tokKey]
@@ -289,7 +297,7 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
         cmdParrySize = pCmd?.parrySizeBonus || 0;
       } catch (e) { console.warn("warhammer-dbc | autoResolve command modifiers:", e); }
       const defChoice = canReact ? chooseAccurateBestDefense(actor, {
-        canDodge: !!dodgeBtn,
+        canDodge: !!dodgeBtn || !!psy,
         canParry: !!parryBtn,
         dodgeMod, parryMod, attackerSize, unarmedAttack, attackerFlexible,
         commandDodgeBonus: cmdDodge,
@@ -301,7 +309,9 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
 
       if (pick === "parry") {
         const r = await _performParry(actor, parryMod, hits.length, evCost, {
+          grouped,
           unarmedAttack, attackerSize, attackerPowerField, attackerFlexible,
+          attackerPowerFieldChance: parseInt(parryBtn?.dataset.powerFieldChance || "75", 10) || 75,
           unarmedWarrior: attackerUnarmedWarrior
         });
         if (r?.ok) {
@@ -310,7 +320,7 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
           verb = "Парирование";
         }
       } else if (pick === "dodge") {
-        const r = await _performDodge(actor, dodgeMod, hits.length, evCost);
+        const r = await _performDodge(actor, dodgeMod, hits.length, evCost, grouped);
         if (r?.ok) {
           await spendReaction(actor, 1, "dodge");
           evaded = r.evaded || 0;

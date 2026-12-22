@@ -925,3 +925,124 @@
   background: rgba(255, 255, 255, 0.05);
   color: var(--cs-muted, #aebcb4);
 }
+
+/* Быстрый доступ к выданным архетипам на вкладке «Способности». */
+.wh-cog .elq {
+  --eq: var(--cs-rim-hi, #ebc786);
+  --eq-line: color-mix(in srgb, var(--eq) 32%, transparent);
+  --eq-soft: color-mix(in srgb, var(--eq) 11%, transparent);
+  --eq-ink: var(--cs-ink-hi, #f8efdf);
+  container: elite / inline-size;
+  min-width: 0;
+  flex: none;
+  margin: 0 0 12px;
+}
+.wh-cog .elq [hidden] { display: none !important; }
+.wh-cog .elq-khorne { --eq: #ff907a; }
+.wh-cog .elq-nurgle { --eq: #acd681; }
+.wh-cog .elq-tzeentch, .wh-cog .elq-nightlords { --eq: #8bc6ff; }
+.wh-cog .elq-slaanesh, .wh-cog .elq-harlequin { --eq: #f3a5e1; }
+.wh-cog .elq-aeldari, .wh-cog .elq-drukhari, .wh-cog .elq-haemonculus { --eq: #83dcc8; }
+.wh-cog .elq-card {
+  --eq-line: color-mix(in srgb, var(--eq) 32%, transparent);
+  --eq-soft: color-mix(in srgb, var(--eq) 11%, transparent);
+  border: 1px solid var(--eq-line);
+  box-shadow: inset 0 1px var(--eq), inset 0 -1px var(--eq-soft), 0 3px 8px #0006;
+  color: var(--eq-ink);
+  background: radial-gradient(ellipse 290px 132px at 6% 0, var(--eq-soft), transparent),
+    linear-gradient(110deg, #12151cee, #0b0c12e8 66%, #11141bee), var(--cs-bg-0, #090a10);
+  position: relative;
+  padding: 0 12px;
+  min-width: 0;
+}
+.wh-cog .elq-card::before, .wh-cog .elq-card::after {
+  content: ""; z-index: 1; position: absolute; width: 7px; height: 7px; top: -1px;
+  background: var(--eq); transform: rotate(45deg) scale(.8); pointer-events: none;
+}
+.wh-cog .elq-card::before { left: 0; }
+.wh-cog .elq-card::after { right: 0; }
+.wh-cog .elq .cg-raw {
+  appearance: none; display: inline-flex; gap: 6px; justify-content: center; align-items: center;
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1.25; text-transform: none;
+  min-width: 0; width: auto; height: auto; min-height: 29px; white-space: normal; overflow-wrap: anywhere;
+  color: #e0dfde; background: #080a0f80; box-shadow: inset 0 1px #ffffff08;
+  border: 1px solid #ffffff20; border-radius: 2px; padding: 5px 9px; margin: 0; cursor: pointer;
+}
+.wh-cog .elq .cg-raw i { margin: 0; color: var(--eq); font-size: 11px; }
+.wh-cog .elq .cg-raw:hover, .wh-cog .elq .cg-raw:focus-visible,
+.wh-cog .elq .cg-raw[aria-pressed=true], .wh-cog .elq .elq-read[aria-expanded=true] {
+  color: #fff; background: var(--eq-soft); border-color: var(--eq-line); box-shadow: inset 0 -1px var(--eq);
+}
+.wh-cog .elq .cg-raw:focus-visible { outline: 1px solid var(--eq); outline-offset: -2px; }
+.wh-cog .elq .cg-raw:disabled { opacity: .5; cursor: wait; }
+.wh-cog .elq-tabs, .wh-cog .elq-chips, .wh-cog .elq-modes, .wh-cog .elq-req, .wh-cog .elq-caption {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+}
+.wh-cog .elq-tabs { padding-bottom: 6px; }
+.wh-cog .elq-tabs img { width: 20px; height: 20px; border: 0; object-fit: cover; }
+.wh-cog .elq-head { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 9px 0; }
+.wh-cog .elq-art {
+  position: absolute; z-index: -1; inset: 1px 238px 0 auto; width: min(285px, 42%); pointer-events: none;
+  background: var(--art) var(--art-pos, center) / var(--art-size, 65% auto) no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 44%, #000 59%, transparent);
+  opacity: .63;
+}
+.wh-cog .elq-title { text-shadow: 0 1px 3px #000; }
+.wh-cog .elq-seal {
+  width: 53px; height: 53px; padding: 2px; background: linear-gradient(130deg,var(--eq),#3b3429 45%,var(--eq));
+  clip-path: polygon(16% 0,84% 0,100% 16%,100% 84%,84% 100%,16% 100%,0 84%,0 16%);
+}
+.wh-cog .elq-seal img { width: 100%; height: 100%; border: 0; object-fit: cover; clip-path: inherit; background: #121316; filter: brightness(1.22); }
+.wh-cog .elq-title { overflow-wrap: anywhere; }
+.wh-cog .elq-title small { display: block; color: var(--eq); font: 600 10px/1.35 sans-serif; letter-spacing: 1.35px; text-transform: uppercase; }
+.wh-cog .elq-title small span { font-size: 8px; padding: 0 3px; }
+.wh-cog .elq-title h3 { font: bold 20px/1.15 Georgia, serif; text-transform: none; margin: 3px 0 0; padding: 0; letter-spacing: .3px; color: var(--eq-ink); border: 0; text-shadow: 0 1px 3px #000; }
+.wh-cog .elq-mode b, .wh-cog .elq .elq-give { color: var(--eq); }
+.wh-cog .elq .elq-fold { background: transparent; border: 0; box-shadow: none; }
+.wh-cog .elq-fold[aria-expanded=true] i, .wh-cog .elq-read[aria-expanded=true] .fa-chevron-down { transform: rotate(180deg); }
+.wh-cog .elq-body { border-top: 1px solid var(--eq-line); padding: 9px 0 10px; }
+.wh-cog .elq-text { margin-top: 6px; background: #0004; padding: 9px 12px; border-left: 2px solid var(--eq); font-size: 14px; overflow-wrap: anywhere; }
+.wh-cog .elq-caption { justify-content: space-between; }
+.wh-cog .elq-text strong, .wh-cog .elq-start b { color: var(--eq); }
+.wh-cog .elq-rule { white-space: pre-line; font-size: 14px; line-height: 1.48; margin-top: 4px; color: #e2dfdc; user-select: text; }
+.wh-cog .elq-rule em { color: var(--eq); font-style: normal; }
+.wh-cog .elq-list, .wh-cog .elq-traits .elq-text { max-height: min(365px, 39vh); overflow-y: auto; scrollbar-color: var(--eq-line) transparent; }
+.wh-cog .elq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 0; border-bottom: 1px solid #ffffff10; }
+.wh-cog .elq-row .elq-read { flex: 1 1 165px; text-align: left; justify-content: flex-start; background: transparent; box-shadow: none; border-color: transparent; }
+.wh-cog .elq-tier { color: var(--eq); font-size: 11px; flex: none; min-width: 37px; }
+.wh-cog .elq-read span { flex: 1; }
+.wh-cog .elq-row .elq-text { flex: 0 0 100%; min-width: 0; margin: 0 0 4px; }
+.wh-cog .elq-row .elq-buy { min-width: 120px; border-color: var(--eq-line); }
+.wh-cog .elq-row .elq-known, .wh-cog .elq-known i, .wh-cog .elq-req .pass { color: #9ed5ac; }
+.wh-cog .elq-req { gap: 4px 14px; margin: 6px 0; color: #c9c8d1; font-size: 12px; }
+.wh-cog .elq-req .fail, .wh-cog .elq-read .fa-triangle-exclamation { color: #ffac89; }
+.wh-cog .elq-start, .wh-cog .elq-empty { display: block; padding: 7px; font-size: 13px; color: #ceccd0; line-height: 1.45; }
+.wh-cog .elq-start b { margin-right: 7px; }
+@container elite (max-width: 625px) {
+  .wh-cog .elq-art { inset: 1px 18px 37px auto; opacity: .32; }
+  .wh-cog .elq-head { grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px; }
+  .wh-cog .elq-modes { grid-column: 1 / -1; grid-row: 2; }
+  .wh-cog .elq-mode { flex: 1; }
+  .wh-cog .elq-title h3 { font-size: 17px; }
+  .wh-cog .elq-title small { letter-spacing: .7px; }
+  .wh-cog .elq-row .elq-read { flex-basis: 100%; }
+  .wh-cog .elq-row .elq-buy, .wh-cog .elq-row .elq-give { flex: 1; }
+}
+
+/* Действия в тексте черт и талантов */
+.wh-cog .elq-effect { margin: 4px 0; color: #e6ddd1; font-size: 13px; line-height: 1.4; }
+.wh-cog .elq-effect b { color: var(--eq); margin-right: 5px; }
+.wh-cog .elq-stat, .wh-cog .elq-actions { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; }
+.wh-cog .elq-stat { margin: 5px 0; font-size: 12px; color: #beb2ce; font-variant-numeric: tabular-nums; }
+.wh-cog .elq-stat b { color: #ddd4c6; }
+.wh-cog .elq-actions:has(button) { margin: 8px 0 6px; }
+.wh-cog .elq-actions button.cg-raw { display: inline-flex; gap: 5px; align-items: center; width: auto; max-width: 100%; padding: 4px 8px; line-height: 1.3; height: auto; white-space: normal; font-size: 12px; border: 1px solid var(--eq-line); background: #16151d; color: var(--eq); }
+.wh-cog .elq-actions button.cg-raw:hover { border-color: var(--eq); color: #fff; }
+.wh-cog .elq-actions button[aria-pressed="true"] { color: #aae1c0; border-color: #527d72; }
+.wh-cog .elq-source { margin-top: 7px; color: var(--eq); font-size: 12px; }
+.wh-cog .elq-source summary { cursor: pointer; }
+
+.wh-cog .elq .elq-console { overflow: auto; max-height: min(390px, 42vh); padding: 2px 6px 6px; scrollbar-color: var(--eq-line) transparent; }
+.wh-cog .elq .elq-console[hidden] { display: none; }
+.wh-cog .elq-console .nlt-card { flex: 0 0 auto; min-width: 0; }
+.wh-cog .elq-console button { white-space: normal; height: auto; max-width: 100%; }

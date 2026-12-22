@@ -79,7 +79,7 @@ export const TALENT_MECH_AELDARI = {
   },
   "Superagility": {
     dmgIn: { superagility: true },
-    test: [{ skill: ["dodge"], char: ["ag"], mod: 0, when: (a) => `Сверхловкость (без брони/Ведьмин костюм): −${bonus(a, "ag")} входящего урона (мин 1) и −${half(bonus(a, "ag"))} попад. очередей/быстрых атак` }]
+    test: [{ skill: ["dodge"], char: ["ag"], mod: 0, when: (a) => `Сверхловкость (без брони/Ведьмин костюм): −${half(bonus(a, "ag"))} видимого урона (мин 1) и −${Math.ceil(bonus(a, "ag") / 3)} попад. очередей, быстрых и молниеносных атак (мин 1)` }]
   },
   "Lhamaean Kiss": {
     test: [{ skill: ["trade"], mod: 10, when: "Ламеянский Поцелуй (Chymist I+10 vs T+0): 1d5 непоглощ. C(Tx)/Успех, Toxic (+1)" }]
@@ -369,9 +369,6 @@ export const TALENT_MECH_AELDARI = {
   },
   "Mask of Vaul": {
     test: [{ char: ["wp"], mod: 20, when: "Маска Ваула активна: сопротивление психосилам/техночудесам (+1 качество снаряжения, Unn I +2)" }]
-  },
-  "Mask of Kurnous": {
-    test: [{ skill: ["stealth", "survival"], mod: (a) => bonus(a, "per") * 2, when: (a) => `Маска Курноуса активна (+${bonus(a, "per") * 2} Stealth/Survival; Преимущество Врасплох)` }]
   },
   "Mask of Lileath": {
     psy: { note: "Маска Лилеат (активна): +P.b к психосилам Прорицания и +1 ход длительности." }

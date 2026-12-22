@@ -22,6 +22,7 @@ import {
   isOneHandedWeapon
 } from "../../core/rules-math.mjs";
 import { MELEE_STANCES } from "../../../constants/combat.mjs";
+import { hasChaosRule, lightningFingers, ordinatorLoader, potenceActive } from "../../../elite/chaos-rules.mjs";
 import { resolveWeaponRigState, countRigReloadMagazines } from "../../../constants/rig.mjs";
 import { evaluateFatiguePenalty } from "../reactions/fatigue.mjs";
 
@@ -114,6 +115,9 @@ export function calcTwoWeaponPenalty(actor, primaryWeapon, offhandWeapon) {
     matchedTalents.push("Ambidextrous (+10)");
   }
 
+  // В этой проверке оба оружия уже выбраны для стрельбы из разных рук.
+  const outgun = hasChaosRule(actor, "outgun");
+  const pistol = w => isPistolWeapon(w) || (outgun && w?.system?.weaponClass === "basic");
   const pairChecks = [
     {
       slug: "blade-dancer",
@@ -125,14 +129,14 @@ export function calcTwoWeaponPenalty(actor, primaryWeapon, offhandWeapon) {
       slug: "gunslinger",
       pattern: /\bGunslinger\b|Македонец/i,
       label: "Gunslinger (+10)",
-      matches: () => isPistolWeapon(primaryWeapon) && isPistolWeapon(offhandWeapon)
+      matches: () => pistol(primaryWeapon) && pistol(offhandWeapon)
     },
     {
       slug: "sidearm",
       pattern: /\bSidearm\b|Запасной Ствол/i,
       label: "Sidearm (+10)",
-      matches: () => (isPistolWeapon(primaryWeapon) && isMeleeWeapon(offhandWeapon))
-        || (isPistolWeapon(offhandWeapon) && isMeleeWeapon(primaryWeapon))
+      matches: () => (pistol(primaryWeapon) && isMeleeWeapon(offhandWeapon))
+        || (pistol(offhandWeapon) && isMeleeWeapon(primaryWeapon))
     },
     {
       slug: "sideblade",
@@ -253,9 +257,10 @@ export function reloadActionCost(weapon, actor) {
     };
   }
 
-  let effectiveHalfActions = baseHalfActions;
-  if (hasRapidReload && baseHalfActions > 0) {
-    effectiveHalfActions = baseHalfActions <= 1 ? 0 : Math.floor(baseHalfActions / 2);
+  const loader = ordinatorLoader(actor);
+  let effectiveHalfActions = Math.max(0, baseHalfActions - (loader ? 2 : 0));
+  if (hasRapidReload && effectiveHalfActions > 0) {
+    effectiveHalfActions = Math.floor(effectiveHalfActions / 2);
   }
   const backpackPenalty = Boolean(rigAmmo.onlyInBackpack);
   if (backpackPenalty) {
@@ -268,6 +273,7 @@ export function reloadActionCost(weapon, actor) {
     effectiveHalfActions,
     baseLabel: formatReloadLabel(baseHalfActions),
     effectiveLabel: formatReloadLabel(effectiveHalfActions),
+    loader,
     hasRapidReload,
     reduced: effectiveHalfActions < baseHalfActions,
     backpackPenalty,
@@ -309,7 +315,7 @@ export function canQuickDraw(actor, weapon) {
     return { allowed: false, hasTalent: true, actionCost: "half", noMoveOnDraw: false, rigState: null, reason: "Оружие не указано." };
   }
 
-  const rigComfort = rigState?.stowed
+  const rigComfort = lightningFingers(actor, weapon) ? "normal" : rigState?.stowed
     ? rigState.comfort
     : String(weapon.system?.rigComfort || actor?.system?.rigComfort || "normal");
   if (rigComfort === "veryAwkward") {
@@ -344,7 +350,7 @@ export function canQuickDraw(actor, weapon) {
       reason: rigState?.stowed ? `Quick Draw: Свободное действие (${rigState.slotNote || rigState.rigName}).` : "Quick Draw: Свободное действие."
     };
   }
-  if (cls === "melee" && isOneHandedWeapon(weapon)) {
+  if (cls === "melee" && (isOneHandedWeapon(weapon) || potenceActive(weapon, actor))) {
     return {
       allowed: true,
       hasTalent: true,
@@ -370,7 +376,9 @@ export function canQuickDraw(actor, weapon) {
 /** Собрать экипированное оружие и валидные пары для боя с двух рук. */
 export function collectTwoWeaponPairs(actor) {
   const equipped = actorItems(actor).filter(i => i.type === "weapon" && i.system?.equipped);
-  const oneHanded = equipped.filter(isOneHandedWeapon);
+  const outgun = hasChaosRule(actor, "outgun");
+  const oneHanded = equipped.filter(w => isOneHandedWeapon(w) || potenceActive(w, actor)
+    || (outgun && w.system?.weaponClass === "basic"));
 
   const savedMain = getFlag(actor, NS, "hudMainHand");
   const savedOff = getFlag(actor, NS, "hudOffHand");

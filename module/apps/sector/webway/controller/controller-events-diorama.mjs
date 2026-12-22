@@ -13,31 +13,112 @@ import {
   editableDiorama, persistDiorama, findNearestDioramaNode,
   exitDiorama, selectDioramaNode, commitDioramaLink
 } from "./controller-diorama.mjs";
+import { edgeGesture,zoomPoint } from "../workshop/navigation.mjs";
+import { workshopBounds } from "../workshop/viewport.mjs";
+import { cityBounds } from "../diorama/commorragh-assets.mjs";
+import { hasDistrict } from "../commorragh/district.mjs";
+import { down, move, up } from "../workshop/session.mjs";
 import { drawFrame, startLoop, renderChromeAndCanvas } from "./controller-render.mjs";
+
+function navigateWheel(ev,host,dy,now){
+  const u=ST.city,c=ST.dioramaCam,data=ST.dioramaData;
+  if(!u||ST.dioramaKey!=="commorragh"||!data)return;
+  if(u.entering||now<(u.wheelLock||0))return true;
+  if(ST.drag?.mode==="wk-land")return true;
+  if(ST.drag||ST.transitioning||ST.dioramaTool!=="select"&&!u.district)return;
+  const w=u.workshop;
+  const rect=getStageRectCached(host.querySelector(".ww-stage"),true);
+  const x=ev.clientX-rect.left,y=ev.clientY-rect.top;
+  function go(action,id=""){
+    u.entering=true;u.wheelLock=now+800;
+    Promise.resolve(CTRL_HOOKS.handleWebwayAction?.(action,{dataset:{id}},host))
+      .finally(()=>{u.entering=false;});
+    return true;
+  }
+  if(dy>=0){
+    u.preZoom=null;u.zoomId="";
+    if(w){
+      const size=Math.max(w.map.width,w.map.depth);
+      const edge=Math.min(c.maxDist*.92,size*Math.max(2.1,1.8*c.vh/c.vw));
+      if(c.targetDist>=edge){
+        if(edgeGesture(u,"out",dy,now))go("cc-w-back");
+        return true;
+      }
+    }
+    u.edgeWheel=null;
+    return;
+  }
+  if(w){
+    const p=zoomPoint(c,data,x,y);
+    const door=p?.object?.targetMapId?p.object:null;
+    if(door&&!w.preview&&(!w.edit||w.tool==="select")&&
+       c.targetDist<=Math.max(4,workshopBounds(door).radius*2.7)){
+      if(edgeGesture(u,"door/"+door.id,dy,now))go("cc-w-follow",door.id);
+      return true;
+    }
+    u.edgeWheel=null;
+    return p;
+  }
+  if(u.district){
+    if(c.targetDist<=c.minDist*1.08){
+      if(edgeGesture(u,u.district,dy,now))go("cc-w-enter");
+      return true;
+    }
+    return;
+  }
+  const id=hitTestDiorama(x,y,c,data,ST.dioramaLabelBoxes,ST.dioramaStrata);
+  let n=id&&data.nodes.find(v=>v.id===id);
+  if(!n){
+    let best=108;
+    for(const v of data.nodes){
+      if(!ST.dioramaStrata.has(v.stratum)||!hasDistrict(v))continue;
+      const p=c.projectWorld(v.x,cityBounds(v)?.center??v.y,v.z);
+      const d=Math.hypot(p.x-x,p.y-y);
+      if(p.visible&&d<best){best=d;n=v;}
+    }
+  }
+  if(!hasDistrict(n)){u.edgeWheel=null;return;}
+  if(n.id!==u.zoomId){u.zoomId=n.id;u.preZoom=c.pose();}
+  const b=cityBounds(n);
+  const edge=Math.max(c.minDist*1.06,Math.min(28,(b?.radius||3)*2.1));
+  if(c.targetDist<=edge){
+    if(edgeGesture(u,n.id,dy,now))go("cc-descend",n.id);
+    return true;
+  }
+  u.edgeWheel=null;
+  return {x:n.x,y:b?.center??n.y,z:n.z};
+}
 
 export function handleDioramaWheel(ev, host) {
   let dy = Number(ev.deltaY) || 0;
   if (ev.deltaMode === 1) dy *= 28;
   else if (ev.deltaMode === 2) dy *= 160;
   const now = performance.now();
+  const anchor=navigateWheel(ev,host,dy,now);
+  if(anchor===true)return;
   if (dy > 0 && ST.dioramaCam.dist >= ST.dioramaCam.maxDist * 0.92) {
     if (now - ST.dioZoomOutAt > 900) ST.dioZoomOutAcc = 0;
     ST.dioZoomOutAt = now;
     ST.dioZoomOutAcc += Math.min(180, dy);
     if (ST.dioZoomOutAcc >= 240 && !ST.transitioning) {
       ST.dioZoomOutAcc = 0;
-      exitDiorama(host);
+      if (ST.city?.district) CTRL_HOOKS.handleWebwayAction?.("cc-city", {dataset:{}}, host);
+      else exitDiorama(host);
       return;
     }
   } else if (dy < 0) {
     ST.dioZoomOutAcc = 0;
   }
-  ST.dioramaCam.impulseZoom(ev.deltaY, ev.deltaMode);
+  ST.dioramaCam.impulseZoom(ev.deltaY, ev.deltaMode, anchor);
   ST.dirtyFrame = true;
   startLoop();
 }
 
 export function handleDioramaContextMenu(host) {
+  if(ST.city?.workshop){
+    if(!ST.lastRightDragged)CTRL_HOOKS.handleWebwayAction?.("cc-w-tool",{dataset:{id:"select"}},host);
+    return;
+  }
   if (ST.dioramaLinkFrom) {
     ST.dioramaLinkFrom = "";
     renderChromeAndCanvas(host, ST.ctx);
@@ -57,6 +138,8 @@ export async function handleDioramaPointerDown(ev, surf, stage, host, flushFocus
   const isGM2 = Boolean(game.user?.isGM);
   const canEdit2 = Boolean(isGM2 && !ST.asPlayer && ST.dioramaEditMode);
 
+  if(ST.city?.workshop&&down(ST,ev,surf,sx,sy))return;
+
   // В режиме рисования (Объект/Связь/Ластик) ПКМ вращает камеру (Shift+ПКМ — панорама), а в Выбор ПКМ панорамирует
   if (ev.button === 1 || (ev.button === 0 && ev.shiftKey)) {
     ST.lastRightDragged = false;
@@ -67,7 +150,7 @@ export async function handleDioramaPointerDown(ev, surf, stage, host, flushFocus
   }
   if (ev.button === 2) {
     ST.lastRightDragged = false;
-    const mode = (canEdit2 && ST.dioramaTool !== "select" && !ev.shiftKey) ? "dio-orbit-right" : "dio-pan";
+    const mode = ((ST.city?.workshop&&!ST.city.plan||canEdit2&&ST.dioramaTool!=="select")&&!ev.shiftKey) ? "dio-orbit-right" : "dio-pan";
     ST.drag = { mode, sx, sy, lastX: sx, lastY: sy, moved: false, isRight: true };
     surf.setPointerCapture?.(ev.pointerId);
     surf.classList.add("is-drag");
@@ -223,6 +306,10 @@ export function handleDioramaPointerMove(ev, surf, stage) {
   const isGM2 = Boolean(game.user?.isGM);
   const canEdit2 = Boolean(isGM2 && !ST.asPlayer && ST.dioramaEditMode);
 
+  if (ST.city?.workshop&&move(ST,ev,surf,sx,sy)) {
+    if(ST.dirtyFrame&&(!ST.raf||ST.paused))drawFrame();
+    return;
+  }
   if (ST.drag) {
     const dx = sx - (ST.drag.lastX ?? sx), dy = sy - (ST.drag.lastY ?? sy);
     ST.drag.lastX = sx; ST.drag.lastY = sy;
@@ -335,6 +422,7 @@ export function handleDioramaPointerMove(ev, surf, stage) {
 }
 
 export async function handleDioramaPointerUp(ev, stage, host, drag) {
+  if(ST.city?.workshop&&up(ST,ev,drag,getStageRectCached(stage,true),()=>renderChromeAndCanvas(host,ST.ctx)))return;
   if (drag.mode === "dio-drag-node") {
     if (drag.moved) {
       const liveNode = ST.dioramaData?.nodes?.find(x => x.id === drag.id);

@@ -1,3 +1,5 @@
+import { bloodPenalty } from "../helpers/elite-blood.mjs";
+import { hasChaosRule } from "../elite/chaos-rules.mjs";
 // module/hooks/weapon-prop-effects.mjs
 // Применение эффектов особых свойств оружия (Оглушающее, Ослепляющее, Грав, Моносеть, Вибро и т.д.).
 
@@ -334,7 +336,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
       : 0;
     effMod += runesResistMod;
     const fatPen = actor.type === "vehicle" ? 0 : evaluateFatiguePenalty(actor, effChar).penalty;
-    const haemPen = (effChar === "t" && actor.system.conditions?.haemorrhaging) ? -5 * (Number(actor.system.conditions.haemorrhagingLevel) || 0) : 0;
+    const haemPen = (effChar === "t" && actor.system.conditions?.haemorrhaging) ? bloodPenalty(actor.system) : 0;
     const threshold = charTotal + effMod + fatPen + haemPen;
     const roll      = await new Roll("1d100").evaluate();
     allRolls.push(roll);
@@ -439,12 +441,13 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
       allRolls.push(sRoll);
       const sRes = evalTest(sRoll.total, sThr, testOpts(actor, "s"));
       const kb = evaluateVibroKnockback(ratingVal, sRes.success, sRes.deg);
-      if (kb.prone) {
+      const resisted = kb.prone && hasChaosRule(actor, "ordinator");
+      if (kb.prone && !resisted) {
         await _commitTargetPatch(token, actor, { "system.conditions.prone": true }, attackMessageId);
       }
       extraNote += `<div class="roll-threshold">〰️ <b>Вибро — отброс (S${sMod}${sFatPen ? ` ${sFatPen >= 0 ? "+" : "−"}${Math.abs(sFatPen)} уст.` : ""}):</b> порог <b>${sThr}</b>, 1d100 = <b>${sRoll.total}</b> → ${sRes.success
         ? `<span class="roll-success">устоял</span>`
-        : `<span class="roll-failure">отброшен на ${kb.knockedBackMeters} м${kb.prone ? ` и сбит с ног (Ничком, ${sRes.deg} Провалов ≥ 5)!` : ` (${sRes.deg} Провалов; Ничком только при 5+)`}</span>`}</div>`;
+        : `<span class="roll-failure">отброшен на ${kb.knockedBackMeters} м${resisted ? ", Ординатор остался на ногах" : kb.prone ? ` и сбит с ног (Ничком, ${sRes.deg} Провалов ≥ 5)!` : ` (${sRes.deg} Провалов; Ничком только при 5+)`}</span>`}</div>`;
     }
   }
   if (kind === "distortion") {

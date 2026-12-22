@@ -1,3 +1,4 @@
+import { bloodPenalty } from "../../../helpers/elite-blood.mjs";
 // module/automation/combat/turn/regeneration.mjs
 // Автоматизация черты Regeneration (X) / Haemonculus regen:
 // вычисление рейтинга, структурированное и HTML-определение подавления огнём/кислотой/варпом,
@@ -304,7 +305,7 @@ export async function resolveRegenerationTick(actor, opts = {}) {
 
   const tChar = actor.system?.characteristics?.t || {};
   const tTotal = Number(tChar.total ?? tChar.value ?? 0) || 0;
-  const haemPen = -5 * (Number(actor.system?.conditions?.haemorrhagingLevel) || 0);
+  const haemPen = bloodPenalty(actor.system);
   const implantRegenMod = Number(actor.system?.implantRegenMod) || 0;
   const threshold = tTotal + haemPen + implantRegenMod + (Number(opts.mod) || 0);
   const daemonicTb = Number(actor.system?.daemonicTb) || 0;

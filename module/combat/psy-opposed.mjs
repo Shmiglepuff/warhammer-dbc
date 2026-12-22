@@ -10,6 +10,8 @@ import { testOpts, rollTest } from "../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode, formatSigned } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
 import { buildEnhancedPsyOpposedData } from "../automation/combat/chat-actions.mjs";
+import { ignoresTelepathy } from "../elite/xenos-passives.mjs";
+import { beastMindControl } from "../elite/beast-context.mjs";
 
 function _resolveDefenderSkillBase(actor, skillKey) {
   const singleDef = SKILLS_DEF[skillKey];
@@ -43,14 +45,13 @@ function _resolveDefenderSkillBase(actor, skillKey) {
   return { base: charTot - 20, charKey, label: def.label || skillKey };
 }
 
-export async function rollPsyOpposed(ds, { isPsyPower = undefined } = {}) {
+export async function rollPsyOpposed(ds, { isPsyPower = undefined, message } = {}) {
   const targets = [...(game.user.targets ?? [])];
   const tokens = targets.length ? targets : (canvas.tokens?.controlled ?? []);
   if (!tokens.length) return ui.notifications.warn("⚠️ Отметьте цель или выделите её токен.");
   const casterDeg = Number(ds.deg) || 0, casterThr = Number(ds.threshold) || 0;
   const skillKey = String(ds.skill || "").trim();
   const key = ds.char || "wp", mod = Number(ds.mod) || 0, safe = ds.safe === "1";
-  const isMindControl = ds.mindControl === "1";
   const isInterrogate = ds.interrogate === "1";
   const isHated = ds.hated === "1";
   const effectiveIsPsy = isPsyPower !== undefined
@@ -66,9 +67,16 @@ export async function rollPsyOpposed(ds, { isPsyPower = undefined } = {}) {
     }
   }
 
+  const cast = message?.flags?.["warhammer-dbc"]?.psyCast;
+  const power = caster?.items?.get?.(cast?.itemId);
+  const isMindControl = ds.mindControl === "1" || !!power?.system?.effects?.specialTags?.includes?.("mindControl");
   for (const tok of tokens) {
     const actor = tok.actor ?? tok.document?.actor;
     if (!actor) continue;
+    if (effectiveIsPsy && ignoresTelepathy(actor, message)) {
+      ui.notifications.info(actor.name + " · иммунитет к Телепатии.");
+      continue;
+    }
     if (!actor.isOwner && !game.user.isGM) { ui.notifications.warn(`Нет прав бросать за «${actor.name}».`); continue; }
 
     const skillInfo = skillKey ? _resolveDefenderSkillBase(actor, skillKey) : null;
@@ -116,6 +124,9 @@ export async function rollPsyOpposed(ds, { isPsyPower = undefined } = {}) {
       margin = 1;
     }
 
+    if (casterWins && effectiveIsPsy && isMindControl && await beastMindControl(actor)) {
+      data.notes.push("Мастер Зверей · зверь бездействует до окончания контроля разума.");
+    }
     const modDesc = data.mods.map(m => `${esc(m.label)} ${esc(formatSigned(m.value))}`).join(", ");
     const casterFallback = effectiveIsPsy ? "Псайкер" : "Техножрец";
     const verdict = casterWins

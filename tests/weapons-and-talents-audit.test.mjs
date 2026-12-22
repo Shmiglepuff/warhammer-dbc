@@ -426,11 +426,11 @@ test("Cognition of Dance (+1 dodgeOnly reaction), Derived Talents (Klaivex, Eter
   assert.equal(unarmedSoak.tb, 6, "Rolling With Punches adds +ceil(A.b/2) (+2) to T.b vs unarmed attacks");
   assert.equal(unarmedSoak.netDamage, 6);
 
-  // Superagility: without armor (or in Wychsuit), reduces net damage by A.b (min 1)
+  // Superagility: without armor (or in Wychsuit), reduces net damage by ceil(A.b/2) (min 1)
   const succubus = makeActor([makeTalent("Superagility / Сверхловкость")], { characteristics: { t: { base: 30 }, ag: { base: 60 } } });
   const saSoak = calculateDamageAbsorption(succubus, { rawDamage: 12, penetration: 0, damageType: "impact", hitLocation: "Торс" });
-  // 12 - T.b(3) = 9 -> Superagility -A.b(6) = 3
-  assert.equal(saSoak.netDamage, 3, "Superagility reduces net damage by A.b (9 -> 3)");
+  // 12 - T.b(3) = 9 -> Superagility -ceil(6/2) = 6
+  assert.equal(saSoak.netDamage, 6, "Superagility reduces visible net damage by ceil(A.b/2)");
 
   // Harlequin Role Mask: Night Mask flag populated in prepareCharacterData
   const hqNight = makeActor([], { system: { race: "harlequin", harlequinRoleMask: "night" } });

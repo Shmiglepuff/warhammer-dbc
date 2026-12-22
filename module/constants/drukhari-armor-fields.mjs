@@ -13,6 +13,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { normQuality } from "./quality.mjs";
+import { faithRating } from "../elite/loyal-rules.mjs";
 
 const Q_ORDER = ["poor", "common", "good", "best", "artisan"];
 const qAtLeast = (q, min) => Q_ORDER.indexOf(normQuality(q)) >= Q_ORDER.indexOf(min);
@@ -231,6 +232,7 @@ export const ARMOR_BUILTIN_SHIELDS = Object.freeze([
   },
   {
     key: "armourOfFaithShield",
+    resolveRating: faithRating,
     match: /Доспех\s+Веры|Armour\s+of\s+Faith/i,
     shortName: "Силовое Поле (Доспех Веры)",
     shieldNature: "technological",

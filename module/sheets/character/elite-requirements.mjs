@@ -5,7 +5,7 @@ import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { _hasChaosPatron } from "../../data/derived/character/predicates.mjs";
 import { SKILL_SPECIALTY_RU, specialtyMatches } from "../../constants/skills.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
-import { PATH_REQ_RE, actorEliteEntries, exoditeIgnoresPathReq } from "../../helpers/elites.mjs";
+import { PATH_REQ_RE, actorEliteEntries, eliteRaceMatch, exoditeIgnoresPathReq } from "../../helpers/elites.mjs";
 
 export const CH = {
   WS: "ws", BS: "bs", S: "s", T: "t", A: "ag", "А": "ag", I: "int", "І": "int",
@@ -73,6 +73,13 @@ export function checkToken(tok, actor, opts = {}) {
     .replace(/\s*\((?:корбук|глава|стр\.?|недоступен|лоялисты|для\s+)[^)]*\)\s*$/i, "")
     .replace(/^(?:характеристики|характеристика|влияние)\s+/i, "")
     .trim();
+
+  if (/^Женщина$/i.test(clean)) {
+    const gender = String(s.bio?.gender || "").trim();
+    const female = /^(?:ж|жен|женщина|женский(?: пол)?|female|woman|f|♀)\.?$/i.test(gender);
+    const male = /^(?:м|муж|мужчина|мужской(?: пол)?|male|man|m|♂)\.?$/i.test(gender);
+    return { ok: female ? true : male ? false : null, have: gender || "не указан" };
+  }
 
   const allCharsMin = clean.match(/^Все\s+характеристики\s*\(кроме\s+Cor\s+и\s+Inf\)\s*от\s*(\d+)$/i);
   if (allCharsMin) {
@@ -173,11 +180,12 @@ export function checkToken(tok, actor, opts = {}) {
     return { ok: v >= need, have: String(v) };
   }
 
-  const eaM = clean.match(/^Элитный\s+архетип\s*:\s*(.+)$/i);
+  const eaM = clean.match(/^Элитный\s+архетип(?:\s*:\s*|\s+)(.+)$/i);
   if (eaM) {
     const needName = eaM[1].trim().toLowerCase();
     const ownedElites = opts.actorElites ?? actorEliteEntries(actor).map(e => e.name.toLowerCase());
-    const hasIt = ownedElites.some(e => e === needName || e.includes(needName) || needName.includes(e));
+    const hasIt = needName === "ведьма" ? ownedElites.includes(needName)
+      : ownedElites.some(e => e === needName || e.includes(needName) || needName.includes(e));
     return { ok: hasIt, have: hasIt ? "есть" : "нет" };
   }
 
@@ -267,6 +275,15 @@ function splitTopLevelOr(str) {
   const tail = s.slice(last).trim();
   if (tail) out.push(tail);
   return out.length ? out : [s.trim()].filter(Boolean);
+}
+
+/** Сюжетное становление подтверждает ГМ. При повторной выдаче оставляем прежнюю запись. */
+export function canAcquireSuccubus(actor, mode) {
+  const owned = actorEliteEntries(actor);
+  if (owned.some(e => /^Суккуб$/i.test(e.name))) return true;
+  return mode === "add" && eliteRaceMatch({ name: "Суккуб", race: "Друкхари" }, actor)
+    && checkToken("Элитный архетип: Ведьма", actor).ok === true
+    && checkToken("Женщина", actor).ok === true;
 }
 
 export function eliteReqRows(entry, actor, split = splitTopLevelSimple, opts = {}) {

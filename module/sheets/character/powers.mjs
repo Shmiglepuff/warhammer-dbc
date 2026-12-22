@@ -8,6 +8,7 @@ import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { _resolveCharFormula } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { miracleMetaByName } from "../../helpers/toad-rules.mjs";
+import { anathemaPrayer } from "../../elite/loyal-rules.mjs";
 
 export class PowerMixin {
   /** Применение Силы навигатора: простой тест характеристики (без Феноменов/Прорывов). */
@@ -281,7 +282,9 @@ export class PowerMixin {
     const isEbonChalice = /Эбенового Кубка/i.test(String(sys.loyalAffil || ""));
     const ebonMod = isEbonChalice ? 5 : 0;
     const martyrWounded = tradition === "martyrdom" && (Number(sys.wounds?.value) || 0) < Math.ceil((Number(sys.wounds?.max) || 1) / 2);
-    const extMod = Math.min(20, sacredMod + ebonMod);
+    const anathema = anathemaPrayer(this.actor, item, missionary);
+    const bonusSum = sacredMod + ebonMod + (anathema?.focus || 0);
+    const extMod = Math.min(20, bonusSum);
     const threshold = base + fatigue + extMod;
     const test = await rollTest(threshold, testOpts(this.actor, charKey));
     const fb = sys.characteristics?.fel?.bonus || 0;
@@ -301,7 +304,8 @@ export class PowerMixin {
     } else if (test.deg >= 3) {
       await this.actor.update({ [`flags.warhammer-dbc.prayerUsedScene.${item.id}`]: sceneId });
     }
-    const actionNote = tradition === "crusade" && /Гимн Крестового Похода/i.test(item.name)
+    const actionNote = anathema ? '<div class="roll-threshold">Торжественная Анафема · <b>полудействие</b></div>'
+      : tradition === "crusade" && /Гимн Крестового Похода/i.test(item.name)
       ? `<div class="roll-threshold">Путь Крестового Похода: чтение занимает <b>полудействие</b>.</div>` : "";
     const martyrNote = (test.success && martyrWounded)
       ? `<div class="roll-threshold">Культ Мученичества (тяжело ранен): дополнительно <b>+5</b> союзникам к Морали и Страху от Молитвы (в пределах потолка +20).</div>` : "";
@@ -309,7 +313,8 @@ export class PowerMixin {
     const modsDesc = [
       sacredMod ? `Священный Текст +${sacredMod}` : "",
       ebonMod ? `Эбеновый Кубок +${ebonMod}` : "",
-      (sacredMod + ebonMod > 20) ? "потолок +20" : "",
+      anathema?.focus ? "Символический фокус +" + anathema.focus : "",
+      bonusSum > 20 ? "потолок +20" : "",
       fatigue ? `Усталость ${fatigue}` : ""
     ].filter(Boolean).join(" · ");
     await ChatMessage.create(applyChatMode({

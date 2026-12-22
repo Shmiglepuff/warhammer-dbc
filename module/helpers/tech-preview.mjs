@@ -1,3 +1,4 @@
+import { bloodPenalty } from "./elite-blood.mjs";
 // module/helpers/tech-preview.mjs
 // ═════════════════════════════════════════════════════════════════════════════
 //  Чистые функции превью Техночудес: суммарное поддержание Процессов/Славословий,
@@ -345,7 +346,7 @@ export function resolveTechCastPreview(actor, itemSys, opts = {}) {
     const tTot = Number(aSys.characteristics?.t?.total) || 0;
     const compBonus = Number(aSys.techCompBonus) || 0;
     const haemPen = aSys.conditions?.haemorrhaging
-      ? (-5 * (Number(aSys.conditions?.haemorrhagingLevel) || 0))
+      ? (bloodPenalty(aSys))
       : 0;
     compThreshold = tTot - 10 * (compX ?? 0) + compBonus + haemPen;
   }

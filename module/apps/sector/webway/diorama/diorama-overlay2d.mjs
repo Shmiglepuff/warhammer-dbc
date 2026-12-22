@@ -3,6 +3,7 @@
 
 import { COMMORRAGH_ARCHETYPE_META, COMMORRAGH_FACTIONS, COMMORRAGH_LINK_TYPES } from "../webway-diorama-data.mjs";
 import { cityBounds } from "./commorragh-assets.mjs";
+import { pickWorkshop, workshopOverlay } from "../workshop/viewport.mjs";
 import { metalTint, paintRoutes } from "./commorragh-plan.mjs";
 
 const MAJOR_ARCHETYPES = new Set([
@@ -106,7 +107,7 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
   const tool = state.tool || "select";
   const showHidden = Boolean(state.showHidden);
   const hasInteractive = Boolean(
-    state.forceOverlay || state.ghost || state.linkFrom || state.draggingId || tool !== "select"
+    data.workshop || state.forceOverlay || state.ghost || state.linkFrom || state.draggingId || tool !== "select"
   );
   const strataKey = visStrata ? [...visStrata].sort().join(",") : "all";
   const plan = Boolean(cam.plan);
@@ -132,6 +133,7 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
   ctx.letterSpacing="0px";
+  if(data.workshop) return workshopOverlay(ctx,cam,data,state,cssW,cssH);
 
   const byId = new Map((data.nodes || []).map(n => [n.id, n]));
   paintRoutes(ctx, cam, data, byId, state, cssW, cssH);
@@ -443,6 +445,7 @@ export function hitTestDiorama(sx, sy, cam, data, labelBoxes = [], visibleStrata
     if (sx >= b.x1 && sx <= b.x2 && sy >= b.y1 && sy <= b.y2) return b.id;
   }
   if (!cam || !data?.nodes?.length) return null;
+  if(data.workshop) return pickWorkshop(cam,data,sx,sy)||null;
   const pr = { x: 0, y: 0, depth: 0, visible: false, scale: 0 };
   let bestId = null, bestDepth = Infinity;
   for (const n of data.nodes) {

@@ -1,6 +1,11 @@
 import { COMMORRAGH_FACTIONS as houses, DIORAMA_ARCHETYPE_LABELS as shapes, COMMORRAGH_STRATA as levels, COMMORRAGH_LINK_TYPES as kinds, DIORAMA_GLB_PRESETS } from "../webway-diorama-data.mjs";
 import { core, origins, traits, components, influenceTable, findPath, blockedLinks, projectCampaign } from "./engine.mjs";
 
+import { hasDistrict, districtView } from "./district.mjs";
+import { renderMap } from "../workshop/session.mjs";
+import { mapManager, workshopTop, workshopRail, workshopInspector } from "../workshop/panel.mjs";
+import { soundLevel } from "./soundscape.mjs";
+
 export function cityState() {
   return { tab:"atlas", plan:false, builder:false, realm:"", user:"", mode:"short", transport:"foot", access:"", to:"", path:null, edge:"", seed:"Сумерки", count:12, origin:-1 };
 }
@@ -9,6 +14,22 @@ export function cityView(full, st, gm) {
   const data = gm && !st.asPlayer ? full : projectCampaign(full,{userId:gm ? ui.user : game.user.id});
   const blocked = blockedLinks(data);
   ui.source = data;
+  if(ui.district){
+    const parent=data.nodes.find(n=>n.id===ui.district);
+    if(hasDistrict(parent)){
+      const area=renderMap(st,parent,gm&&!st.asPlayer);
+      if(area)return area;
+      const block=districtView(parent,gm&&!st.asPlayer);
+      block.hasTraffic=data.hasTraffic;
+      if(!block.nodes.some(n=>n.id===st.dioramaSelId))st.dioramaSelId=block.nodes[0].id;
+      ui.path=null;
+      st.dioramaEditMode=false;
+      return block;
+    }
+    ui.district="";ui.returnView=null;ui.tab="atlas";ui.maps=false;ui.workshop=null;
+    st.dioramaCam?.setWorkshop?.(false);
+    st.dioramaStrata=new Set(levels.map(l=>l.id));
+  }
   ui.realmNames = [...new Set(data.nodes.map(n => n.realm))];
   if (!ui.realmNames.includes(ui.realm)) ui.realm = "";
   const nodes = data.nodes.filter(n=>!ui.realm || n.realm === ui.realm);
@@ -49,7 +70,61 @@ function known(record) {
   return details("Исключения для игроков",tip("Выбранные игроки видят этот секрет. Для перехода им нужны оба места.")+
     users.map(u=>box("grant-"+u.id,u.name,record.knownTo?.includes(u.id))).join(""));
 }
+const cityStatus=n=>[n.siege?"Осада "+n.conflictProgress+"%":"",n.uprising?"Восстание "+n.conflictProgress+"%":"",n.damage?"Повреждения "+n.damage+"%":""].filter(Boolean).join(" · ");
+
+function buildingPanel(st,n,edit) {
+  const d=st.dioramaData;
+  const kind=/arena|crucibael|coliseum/.test(n.archetype)?"arena":/starport|hangar/.test(n.archetype)?"docks":"spire";
+  return '<div class="cc-cap cc-site-cap">'+tag("Квартал")+title(d.title)+cmd("city","К городу","arrow-left")+'</div>'+
+    '<div class="cc-body" data-citytab="building">'+
+    cmd("w-list","Карты района","map-location-dot","","primary")+
+    tag("Здание")+row(sel("focus","",xy(d.nodes),n.id,true),cmd("fly","","crosshairs","","","Приблизить здание"))+
+    (edit?
+      input("siteName","Название для ведущей",n.name,'maxlength="100"')+
+      sel("sceneId","Тактическая сцена",[["","Нет привязки"],...xy(game.scenes.contents)],n.sceneId)+
+      row(num("arrivalX","Прибытие X",n.arrivalX,0,1000000),num("arrivalY","Прибытие Y",n.arrivalY,0,1000000))+
+      cmd("site","Сохранить привязку","check","","primary")+
+      row(cmd("scene","Смотреть","eye"),cmd("party","Копии отряда","users"))+
+      tag("Создать площадку")+
+      sel("kind","Застройка",[["arena","Арена Осколков"],["docks","Невольничьи доки"],["spire","Зал архонта"],["empty","Пустая сцена"]],kind)+
+      cmd("newScene","Создать и привязать","plus")+
+      tip("Карта создаётся в мире Foundry. Привязка сохраняется для выбранного здания. Для игроков сцена остаётся прежней."):
+      tip("Выберите здание на карте или в списке. Доступ на тактическую сцену открывает ведущая."))+
+    tag("В квартале")+d.nodes.map(p=>cmd("visit",p.name,p.sceneId?"map":"diamond",p.id,p===n?"list lit":"list")).join("")+'</div>';
+}
+
+function conflictControls(d,n) {
+  if(!hasDistrict(n)||["khaines_gate","dysjunction_chasm"].includes(n.archetype))return "";
+  const event=d.campaign?.events?.find(e=>e.active&&e.nodeId===n.id&&["siege","uprising"].includes(e.kind));
+  if(!event)return details("Осада и восстание",
+    tip("Выберите претендента выше. Стороны начинают с равным влиянием. Ведущая определяет исход каждого хода.")+
+    row(cmd("siege","Осада","chess-rook"),cmd("uprising","Восстание","fire")));
+  const e=event;
+  return '<div class="cc-front">'+tag((e.kind==="siege"?"Осада":"Восстание")+" · ход "+e.turn)+
+    '<b>'+esc(houses[e.attackerId]?.name)+' · '+e.progress+'%</b><meter min="0" max="100" value="'+e.progress+'"></meter>'+
+    tip(e.kind==="siege"?"С 75% осада перекрывает обычные пути. Туннели Паутины остаются доступны.":"Бои на улицах повышают риск и заметность маршрутов.")+
+    row(num("attack","Сила атаки",15,0,100),num("defense","Сила защиты",10,0,100))+
+    tip("Атака минус защита. При 100% побеждает претендент, при 0% побеждает гарнизон.")+
+    cmd("turnConflict","Следующий ход","forward",e.id,"primary")+
+    details("Завершить вручную",sel("outcome","Исход",[["truce","Перемирие"],["defender","Победа гарнизона"],["attacker","Падение обороны"]],"truce")+
+    cmd("settle","Завершить","flag",e.id))+'</div>';
+}
+function recordDetails(e,source) {
+  if(["siege","uprising"].includes(e.kind)){
+    const outcome=({attacker:"Победа претендента",defender:"Победа гарнизона",truce:"Перемирие"})[e.outcome]||"";
+    return (outcome?tip(outcome):"")+
+      (e.turns?.length?details("Ход конфликта",e.turns.map(t=>tip("Ход "+t.turn+" · "+t.attack+" против "+t.defense+" · "+t.progress+"% "+(t.reason||""))).join("")):"")+
+      (e.active?cmd("front","К конфликту","chess-rook",e.nodeId):"");
+  }
+  if(e.kind!=="dysjunction")return "";
+  const names=new Map(source.nodes.map(n=>[n.id,n.name]));
+  const choices=source.links.filter(l=>e.linkIds.includes(l.id)).map(l=>[l.id,names.get(l.fromId)+" — "+names.get(l.toId)]);
+  return (e.repairs?.length?tip("Восстановлено переходов · "+e.repairs.length):"")+
+    (e.active&&choices.length?details("Починить один переход",sel("fix-"+esc(e.id),"Разрыв",choices,choices[0][0])+cmd("repair","Устранить разрыв","hammer",e.id)):"");
+}
+
 export function cityRail(st) {
+  if(st.city.workshop)return workshopRail(st);
   const d=st.dioramaData;
   const n=d.nodes.find(node=>node.id===st.dioramaSelId && st.dioramaStrata.has(node.stratum));
   const names=["Ильмеа","Верхний город","Порты","Нижний город","Ковены","Бездна"];
@@ -59,26 +134,34 @@ export function cityRail(st) {
   const list=layer("all","Все ярусы",d.nodes.length,all)+levels.map(({id},i)=>layer(id,names[i],d.nodes.filter(p=>p.stratum===id).length,!all&&st.dioramaStrata.has(id))).join("");
   const here=levels.findIndex(l=>l.id===n?.stratum);
   const title=n?.name.split(" — ")||[];
-  const sub=title[1]||n?.subtitle?.split(" · ")[0]||houses[n?.factionId]?.name||"";
+  const sub=cityStatus(n||{})||title[1]||n?.subtitle?.split(" · ")[0]||houses[n?.factionId]?.name||"";
   const dossier=n&&st.inspCollapsed&&!st.city.plan?
     '<section class="cc-focus">'+tag([names[here],n.realm].filter(Boolean).join("　/　"))+
       '<strong>'+esc(title[0])+'</strong><span>'+esc(sub)+'</span>'+
-      '<div>'+cmd("open","Досье","feather-pointed","place")+cmd("open","Пути","route","routes")+cmd("fly","","crosshairs","","","Приблизить место")+'</div></section>':"";
+      '<div>'+(d.district?cmd("open","Здание","door-open","place"):
+      (hasDistrict(n)?cmd("descend","В район","archway",n.id,"cc-edit","Спуститься на улицы · приближайте колесом")+cmd("districtIn","Здания","city"):"")+cmd("open","Досье","feather-pointed","place")+cmd("open","Пути","route","routes"))+cmd("fly","","crosshairs","","","Приблизить место")+'</div></section>':"";
+  if(d.district&&!st.inspCollapsed)return "";
+  if(d.district)return '<nav class="cc-levels cc-site-list" aria-label="Здания">'+d.nodes.map((p,i)=>cmd("visit",p.name,"",p.id,n===p?"active":"")).join("")+'</nav>'+dossier;
   return '<nav class="cc-levels" aria-label="Ярусы города">'+list+'</nav>'+dossier;
 }
 export function cityTop(st,gm){
+  if(st.city.workshop)return workshopTop(st);
   const u=st.city, edit=gm&&!st.asPlayer;
-  return '<header class="cc-top">'+button("exit-diorama","Паутина","arrow-left")+
+  const sound=soundLevel();
+  return '<header class="cc-top">'+(u.district?cmd("city","К городу","arrow-left"):button("exit-diorama","Паутина","arrow-left"))+
     '<div class="cc-mark"><svg viewBox="0 0 42 46" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><path d="M21 1 25 20 21 44 17 20ZM2 6Q4 32 21 34Q38 32 40 6Q31 22 25 22M17 22Q9 21 2 6M8 36 21 28 34 36M11 6l3 5-3 5-3-5zM31 6l3 5-3 5-3-5z"/></svg><div><b>Комморра</b><small>'+esc(st.dioramaData.title)+'</small></div></div>'+
+    (u.district?cmd("w-enter","На улицы","archway")+cmd("w-list","Карты района","map-location-dot","",u.maps?"lit":"cc-edit"):"")+
     cmd("plan",u.plan?"Объём":"План",u.plan?"cube":"map","","",u.plan?"Объёмная карта":"Вид сверху")+
     cmd("fit","","expand","","","Вся карта")+
     button("diorama-labels","","tags","",st.dioramaShowLabels?"lit":"","Подписи мест")+
     button("diorama-territories","","layer-group","",st.dioramaShowTerritories?"lit":"","Владения фракций")+
-    (edit&&!st.inspCollapsed?cmd("builder","Строитель","compass-drafting","",u.builder?"lit":"")+
+    (edit&&!u.district&&!st.inspCollapsed?cmd("builder","Строитель","compass-drafting","",u.builder?"lit":"")+
     button("undo","","rotate-left","","","Отменить",!st.undo.length)+button("redo","","rotate-right","","","Вернуть",!st.redo.length):"")+
     (gm?button("toggle-as-player",st.asPlayer?"К ведущей":"Игрок","eye","",st.asPlayer?"lit":""):"")+
-    cmd("png","","file-image","","","PNG для игроков")+
-    cmd("collapse",st.inspCollapsed?(edit?"Редактор":"Атлас"):"Скрыть",st.inspCollapsed?(edit?"pen-nib":"book-open"):"angles-right","","cc-edit","Панель карты")+
+    cmd("audio","",sound?"volume-low":"volume-xmark","",sound?"lit":"","Звуки города")+
+    (sound?'<input type="range" min="1" max="100" value="'+sound+'" class="cc-volume" data-wwact="cc-volume" aria-label="Громкость города" title="Громкость города">':"")+
+    (u.district?"":cmd("png","","file-image","","","PNG для игроков"))+
+    cmd("collapse",st.inspCollapsed?(u.district?"Здание":edit?"Редактор":"Атлас"):"Скрыть",st.inspCollapsed?(edit?"pen-nib":"book-open"):"angles-right","","cc-edit","Панель карты")+
     cmd("close","","xmark","","","Свернуть карту")+'</header>';
 }
 function atlasPanel(st,edit){
@@ -112,11 +195,12 @@ function atlasPanel(st,edit){
 function placePanel(st,n,edit,W) {
   const u=st.city;
   if (!n) return tip("Откройте «Город», чтобы создать первое место.");
-  if (!edit) return title(n.name)+tag(shapes[n.archetype])+tip(n.lore||n.subtitle||"Сведений нет.")+
+  const gate=(cityStatus(n)?tip(cityStatus(n)):"")+(hasDistrict(n)?row(cmd("descend","В район","archway",n.id,"primary"),cmd("districtIn","Здания","city")):"");
+  if (!edit) return gate+title(n.name)+tag(shapes[n.archetype])+tip(n.lore||n.subtitle||"Сведений нет.")+
     tip((houses[n.factionId]?.name||"")+(n.ruler?" • "+n.ruler:""))+tip("Угроза "+n.threatLevel+" / 5 · Контроль "+n.influence+"%")+
     cmd("tab","Изучить пути","route","routes");
   const hint=traits[n.origin]?.[3];
-  return (hint?tip(hint):"")+
+  return gate+(hint?tip(hint):"")+
     input("name","Название",n.name,'maxlength="100"')+sel("origin","Происхождение",districts,n.origin)+
     input("realm","Владение",n.realm,'maxlength="100" list="cc-realms"')+
     sel("archetype","Архитектура",entries(shapes),n.archetype)+
@@ -187,10 +271,11 @@ function politics(st,n) {
     sel("claimantId","Претендент",[["","Нет"],...entries(houses)],n.claimantId)+
     row(num("influence","Контроль, %",n.influence,0,100),num("swing","Натиск, п.п.",10,1,100))+
     input("garrison","Гарнизон",n.garrison)+input("reason","Причина перемен","")+
-    row(cmd("house","Закрепить","check","","primary"),cmd("attack","Оспорить","chess-rook"))+
+    conflictControls(d,n)+
+    (n.siege||n.uprising?"":row(cmd("house","Закрепить","check","","primary"),cmd("attack","Оспорить","chess-rook")))+
     tip("Натиск снижает контроль. При нуле претендент занимает место владельца. История сохраняется в журнале."):"")+
     tag("Расклад сил")+
-    list.map(x=>'<div class="cc-house"><b>'+esc(houses[x.factionId]?.name||x.factionId)+'</b><small>'+x.held+' мест · спорных '+x.contested+'</small><meter min="0" max="'+Math.max(1,...list.map(h=>h.score))+'" value="'+x.score+'"></meter></div>').join("");
+    list.map(x=>'<div class="cc-house" style="--cc-house:'+esc(houses[x.factionId]?.color||"#b2905f")+'"><b>'+esc(houses[x.factionId]?.name||x.factionId)+'</b><small>'+'Мест '+x.held+' · спорных '+x.contested+'</small><meter min="0" max="'+Math.max(1,...list.map(h=>h.score))+'" value="'+x.score+'"></meter></div>').join("");
 }
 function eventsPanel(st,n) {
   const u=st.city;
@@ -204,11 +289,15 @@ function eventsPanel(st,n) {
     ([...(u.source.campaign?.events||[])].reverse().map(e=>
     '<div class="cc-event">'+tag((e.active?"Действует · ":"")+new Date(e.at).toLocaleString("ru-RU"))+'<b>'+esc(e.label||e.kind)+'</b>'+
     tip([e.reason,"Часы мира "+Math.floor(e.worldTime)+" с",game.users.get(e.author)?.name||e.author,e.linkIds.length?"Затронуто "+e.linkIds.length:""].filter(Boolean).join(" · "))+
+    recordDetails(e,u.source)+
     (e.active&&["seal","dysjunction"].includes(e.kind)?row(e.kind==="dysjunction"?cmd("advance","Расширить","bolt",e.id):"",cmd("heal","Восстановить","unlock",e.id)):"")+'</div>').join("")||tip("Изменения власти и катастрофы появятся здесь."));
 }
 export function cityInspector(st,gm,W) {
   if (st.inspCollapsed) return "";
   const u=st.city, d=st.dioramaData, edit=gm&&!st.asPlayer, n=d.nodes.find(n=>n.id===st.dioramaSelId);
+  if (u.workshop)return workshopInspector(st);
+  if (u.district&&u.maps)return mapManager(st,edit);
+  if (u.district&&n)return buildingPanel(st,n,edit);
   const tabs=[["atlas","Город"],["place","Место"],["routes","Пути"],...(edit?[["politics","Власть"],["events","Разлом"]]:[])];
   const body=u.tab==="routes"?routesPanel(st,n,edit):u.tab==="place"?placePanel(st,n,edit,W):u.tab==="politics"?politics(st,n):u.tab==="events"?eventsPanel(st,n):atlasPanel(st,edit);
   return '<div class="cc-cap">'+tag(edit?"Кабинет архонта":"Известные владения")+

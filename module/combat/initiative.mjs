@@ -1,3 +1,4 @@
+import { xenoOwned } from "../elite/xenos-passives.mjs";
 // module/combat/initiative.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 //  Инициатива DoomBC (стр. 32, таланты стр. 60-110) — считается сама.
@@ -144,6 +145,8 @@ export function initiativeDiceFormula(actor) {
   const tal = ownedTalents(actor);
   const lr = tal.has("Lightning Reflexes")
     || actorItemsArray(actor).some(i => i?.type === "talent" && LIGHTNING_REFLEXES_RE.test(String(i.name || "")));
+  if (xenoOwned(actor, "last").length) return "6d10kh";
+  if (xenoOwned(actor, "mirage").length) return "4d10kh";
   if (hasEldarTripleInit(actor)) return lr ? "4d10kh" : "3d10kh";
   return lr ? "2d10kh" : "1d10";
 }

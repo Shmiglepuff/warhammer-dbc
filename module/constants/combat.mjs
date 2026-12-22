@@ -1,3 +1,4 @@
+import { potenceActive } from "../elite/chaos-rules.mjs";
 export const HIT_LOCATIONS = [
   { min: 1,  max: 10,  label: "Голова"  },
   { min: 11, max: 20,  label: "П. Рука" },
@@ -285,6 +286,7 @@ export function weaponEffectiveBalance(item, { balanceMod = 0, gripKey = "" } = 
   const grips = resolveWeaponGrips(item);
   const prim = grips[0] || "";
   const chosen = gripKey || item?.getFlag?.("warhammer-dbc", "hudGrip") || prim;
+  if (potenceActive(item, item?.parent, chosen) && grips.includes("2р")) return -2;
   const gDef = GRIPS[chosen] ? gripEffects(chosen, !!prim && chosen !== prim) : null;
   const raw = (gDef && gDef.balSet !== null && gDef.balSet !== undefined) ? gDef.balSet : (base + (gDef?.balMod || 0));
   return Math.max(-2, Math.min(2, raw));

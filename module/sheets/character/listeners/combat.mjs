@@ -1,6 +1,7 @@
 // module/sheets/character/listeners/combat.mjs — слушатели листа персонажа (рефакторинг 2026-10-26)
 // Вызывается из activateListeners как bindCombat.call(sheet, html) — `this` = лист.
 import { _showContestDialog } from "../../../combat/techniques.mjs";
+import { bloodDancer } from "../../../elite/wych.mjs";
 import { getModEffects, mergeWeaponPropEntries } from "../../../combat/weapon-mods.mjs";
 import { handWeaponIds } from "../../../combat/hand-shield.mjs";
 import { MELEE_STANCES, MELEE_TECHNIQUES, checkMeleeTechnique, pickMeleeTechniqueWeapon } from "../../../constants/combat.mjs";
@@ -157,7 +158,8 @@ export function bindCombat(html) {
     // Проверка обязательных свойств оружия для приёма (например, «Пила»: Tearing или Power Field)
     if (Array.isArray(techDef.propReq) && techDef.propReq.length) {
       const mProps = meleeItem ? mergeWeaponPropEntries(meleeItem, getModEffects(this.actor, meleeItem)) : [];
-      const okProp = mProps.some(p => techDef.propReq.includes(p.key));
+      const okProp = mProps.some(p => techDef.propReq.includes(p.key))
+        || (techDef.propReq.includes("powerField") && bloodDancer(this.actor, meleeItem));
       if (!okProp) {
         ui.notifications.warn(`Приём «${techDef.label}» требует оружие со свойством ${techDef.propReq.join(" или ")}.`);
         return;

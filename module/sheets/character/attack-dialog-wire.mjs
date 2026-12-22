@@ -1,3 +1,4 @@
+import { hasSanguineSight } from "../../elite/night-support.mjs";
 // module/sheets/character/attack-dialog-wire.mjs
 // Интерактивная привязка диалога атаки: пересчёт порога, зоны дистанции и голо-поля цели.
 
@@ -164,7 +165,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     });
     const aimSel = q("#atk-aim");
     const aimPen = parseInt(aimSel?.options?.[aimSel.selectedIndex]?.dataset?.penalty, 10) || 0;
-    const pbOn = Boolean(q("#atk-pointblank")?.checked)
+    const pbOn = Boolean(q("#atk-myrmidon")?.checked) || Boolean(q("#atk-pointblank")?.checked)
       || Boolean(q('.atk-mod-cb[data-label="Дистанция в упор"]')?.checked);
     if (vehDef.blockAim) {
       qAll("input[name='atk-aiming']").forEach(el => {
@@ -247,7 +248,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
         const sp = cb.closest("label")?.querySelector("span");
         if (sp) sp.textContent = `${lbl} (${disp})`;
       };
-      setCb("Дым / туман", asMelee ? -10 : -20, asMelee ? "-10" : "-20");
+      if (!hasSanguineSight(sheet.actor)) setCb("Дым / туман", asMelee ? -10 : -20, asMelee ? "-10" : "-20");
       setCb("Тьма", asMelee ? -20 : -30, asMelee ? "-20" : "-30");
       setCb("Цель бежит", asMelee ? 20 : -20, asMelee ? "+20" : "-20");
       const proneCb = q(".atk-mod-cb[data-prone-tgt='1']");
@@ -289,7 +290,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
   let lastVehPb = false;
   const syncRz = (recalc = true) => {
     qAll(".a3-rz[data-rz]").forEach(z => z.classList.toggle("is-on", !!rzCb(z.dataset.rz)?.checked));
-    const isPb = !!rzCb("pb")?.checked || !!q("#atk-pointblank")?.checked;
+    const isPb = !!q("#atk-myrmidon")?.checked || !!rzCb("pb")?.checked || !!q("#atk-pointblank")?.checked;
     // Стрельба по лежачей цели в упор идёт без штрафа −20 (корбук, стр. 32).
     const rofNowSync = q("input[name='atk-rof']:checked")?.value;
     const isThrownMeleeSync = isThrown && (rofNowSync === "melee" || rofNowSync === "charge");
@@ -320,7 +321,25 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     if ((holoChanged || proneChanged) && recalc) updateTotal();
   };
 
+  const closeShot = q("#atk-myrmidon");
+  if (closeShot) {
+    const exclusions = [...Object.keys(RZ).map(rzCb),q('.atk-mod-cb[data-label="Стрельба в рукопашную"]'),
+      q("#atk-shortrange"), q("#atk-pointblank")].filter(Boolean);
+    closeShot.addEventListener("change", () => {
+      if (closeShot.checked) for (const el of exclusions) el.checked = false;
+      syncRz(false);
+      updateTotal();
+    });
+    for (const el of exclusions) el.addEventListener("change", () => {
+      if (el.checked && closeShot.checked) {
+        closeShot.checked = false;
+        syncRz(false);
+        updateTotal();
+      }
+    });
+  }
   qAll(".a3-rz[data-rz]").forEach(z => z.addEventListener("click", () => {
+    if (closeShot) closeShot.checked = false;
     const on = !rzCb(z.dataset.rz)?.checked;
     for (const k of Object.keys(RZ)) { const cb = rzCb(k); if (cb) cb.checked = on && k === z.dataset.rz; }
     const sr = q("#atk-shortrange");

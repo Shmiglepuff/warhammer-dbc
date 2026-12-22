@@ -1,3 +1,4 @@
+import { bloodPenalty } from "../../helpers/elite-blood.mjs";
 // module/sheets/character/tech-execute.mjs
 // Полный конвейер выполнения Техночуда: проверки (Славословие / Железо / Когниция),
 // Компенсатор (вкл. X=0), оплата Энергии Усталостью, тест или Авто-активация,
@@ -97,7 +98,7 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
     const compBonus = Number(actor.system?.techCompBonus) || 0;
     const tTot = Number(actor.system?.characteristics?.t?.total) || 0;
     const haemPen = actor.system?.conditions?.haemorrhaging
-      ? (-5 * (Number(actor.system?.conditions?.haemorrhagingLevel) || 0))
+      ? (bloodPenalty(actor.system))
       : 0;
     const compTh = tTot - 10 * cx + compBonus + haemPen;
     const hasElectrovigour = cyberDef.hasElectrovigour;

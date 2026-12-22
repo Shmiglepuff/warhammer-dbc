@@ -14,11 +14,11 @@ import {
 } from "../../core/actor-access.mjs";
 
 export const MASTIFF_NAME_RE = /кибер[- ]?мастиф|cyber[- ]?mastiff|\bmastiff\b|мастиф/i;
-export const BEAST_NAME_RE = /завр|дракон|карнозавр|мегазавр|раптор|зверь|хищник|волк|медведь|конь|скакун|ящер|beast|saurian|dragon|carnosaur|raptor|hound|mount|pteranodon/i;
+export const BEAST_NAME_RE = /бритвокрыл|адский паук|когтистый дьявол|кхимера|бхаргези|razorwing|hellspider|clawed fiend|khymera|barghesi|завр|дракон|карнозавр|мегазавр|раптор|зверь|хищник|волк|медведь|конь|скакун|ящер|beast|saurian|dragon|carnosaur|raptor|hound|mount|pteranodon/i;
 
 export const ROLE_LABELS = {
   mastiff: "Кибермастиф",
-  beast: "Зверь (Экзодит)",
+  beast: "Зверь",
   bodyguard: "Телохранитель",
   scout: "Разведчик",
   gunner: "Стрелок",

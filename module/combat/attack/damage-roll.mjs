@@ -6,6 +6,7 @@ import { resolveCharFormula }  from "../../helpers/utils.mjs";
 import { testOpts }            from "../../helpers/test.mjs";
 import { applyDamageDiceMods } from "../weapon-properties.mjs";
 import { hasDanceOfDeath, hasLightShroud } from "../../helpers/death-cult.mjs";
+import { arenaRoll, arenaWeapon } from "../../elite/wych-arena.mjs";
 
 /**
  * Применяет переопределение гранности куба (dieSizeOverride, напр. d10 → d5)
@@ -105,7 +106,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
     }
   }
 
-  const { roll, twinRoll, hit, deg, hitsCount, targetIsVehicle, locForHit } = hitResult;
+  const { roll, twinRoll, advantageRoll, hit, deg, hitsCount, targetIsVehicle, locForHit } = hitResult;
 
   // Психосиловое (стр. 167): +бPR (БАЗОВЫЙ Пси-Рейтинг, не текущий) к урону и Pen, макс +10.
   // Истощающий/Беспощадный Ведьмин Клинок и Empyreal Lance: +бPR только к урону (noForcePen).
@@ -285,7 +286,8 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   if (executionerShot) accurateDice = 1;
 
   const damageRolls = [];
-  const allRolls    = twinRoll ? [roll, twinRoll] : [roll];
+  const canBoost = arenaWeapon(item);
+  const allRolls    = [roll, twinRoll, advantageRoll].filter(Boolean);
   let sprayJammed   = false;
   const bonusFormulas = Array.isArray(tfx.bonusFormulas)
     ? tfx.bonusFormulas.map(f => String(f || "").trim()).filter(Boolean)
@@ -333,6 +335,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       let arcTriggers   = 0;
       let dieAddBonus   = 0;
       let lowestDie     = Infinity;
+      const arenaDice = canBoost ? [] : null;
       const dieAddVal   = Math.max(0, Number(tfx.dieAdd) || 0);
       if (dmgRoll.terms) {
         for (const term of dmgRoll.terms) {
@@ -342,6 +345,8 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
             for (const r of term.results) {
               if (!r.active) continue;
               const effRes = dieAddVal > 0 ? Math.min(term.faces, r.result + dieAddVal) : r.result;
+              if (arenaDice) arenaDice.push({ roll:effRes, faces:term.faces, threshold:
+                actor.system?.minorNpc && !(wp.extremeThreshold < 10) && !opts.commandPresence ? term.faces + 1 : thr });
               if (effRes > r.result) dieAddBonus += (effRes - r.result);
               if (effRes >= thr) hasExtreme = true;
               if (r.result >= 7) deflagrateHit = true;
@@ -374,6 +379,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       if ((Number(tfx.dmgMult) || 1) > 1) {
         total = Math.round(total * Number(tfx.dmgMult));
       }
+      if (tfx.xenosGlimmer) total = Math.floor(total / 2);
 
       // Выгорание (X) (стр. 167): на 7–10 куба урона все в радиусе X м, КРОМЕ
       // самой цели, получают 1d10+X X(Fr) Pen 0 (как от Взрыва).
@@ -434,7 +440,9 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
 
       // Замена 1 куба урона на число Успехов (стр. 34): подсказываем возможную прибавку.
       const dosSwapGain = (Number.isFinite(lowestDie) && deg > lowestDie) ? (deg - lowestDie) : 0;
+      const arena = arenaDice && arenaRoll(actor, item, arenaDice, total, Number(profile.extraExtremeLevel) || 0);
       damageRolls.push({
+        ...(arena ? { arena } : {}),
         total, extremeLevel, hasExtreme, critEffect, bonusNote, executionerShot, deflagrateNote,
         arcNote, arcTriggers, arcFormulaUsed, nightMaskApplied, nightMaskBonus,
         msPenalty, dosSwapGain, talentBonusRolls: hitTalentRolls

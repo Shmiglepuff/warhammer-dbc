@@ -2,32 +2,19 @@
 import { HAEM_FLESH_TRAITS, HAEM_STAGES, HAEM_TRAIT_MAP, HAEM_WARP_TRAITS, haemState, traitCost } from "../../constants/haemonculus.mjs";
 import { centerPicker, Dialog, pickerPos, splitTopLevel } from "./shared.mjs";
 import { eliteReqRows, eliteTalentNames } from "./elite-become.mjs";
-import { packIndex } from "../../helpers/pack-cache.mjs";
-import { eliteCard, eliteDossier, eliteSearchText, eliteTalents, esc, indexEliteTalents } from "./elite-view.mjs";
-import { actorEliteEntries, actorEliteList, calcEliteXpCost, countEscalatingElites, eliteRaceMatch, formatEliteSummary } from "../../helpers/elites.mjs";
+import { eliteCard, eliteDossier, eliteSearchText, eliteTalents, esc, loadEliteTalentIndex } from "./elite-view.mjs";
+import { actorEliteList, calcEliteXpCost, eliteRaceMatch, savedWychXp } from "../../helpers/elites.mjs";
 import { ensureStyle } from "../../helpers/lazy-css.mjs";
 export { eliteRaceMatch };
 
-// Элитные архетипы грузятся лениво — только при открытии пикера.
+// Элитные архетипы грузятся лениво — при открытии пикера или панели персонажа с элиткой.
 const lazyElite = () => import("../../constants/elite-archetypes.mjs");
-const ELITE_TALENT_INDEX_FIELDS = ["folder", "system.specialization", "system.tier", "system.requirement", "system.benefit", "system.description", "system.aptitudes", "system.god"];
-const _talentLookupCache = new WeakMap();
 const _searchCache = new WeakMap();
 
 function getSearchText(entry) {
   let s = _searchCache.get(entry);
   if (s === undefined) { s = eliteSearchText(entry); _searchCache.set(entry, s); }
   return s;
-}
-
-function getTalentLookup(entries, folders) {
-  if (!entries) return null;
-  let cached = _talentLookupCache.get(entries);
-  if (!cached) {
-    cached = indexEliteTalents(entries, folders);
-    _talentLookupCache.set(entries, cached);
-  }
-  return cached;
 }
 
 export class EliteMixin {
@@ -56,7 +43,11 @@ export class EliteMixin {
     const split = s => (typeof this._splitTopLevel === "function" ? this._splitTopLevel(s) : splitTopLevel(s));
     const byName = (a, b) => a.entry.name.localeCompare(b.entry.name, "ru");
     const records = ELITE_ARCHETYPES.map((entry, index) => {
-      const reqRows = eliteReqRows(entry, this.actor, split, { talentNames, ownedTalents: ownedNames });
+      const owned = ownedSet.has(entry.name);
+      const effectiveXpCost = owned ? savedWychXp(this.actor, entry.name)
+        : (ownedSet.has("Ведьма") || entry.name === "Ведьма" || entry.name === "Суккуб")
+          ? calcEliteXpCost(entry, this.actor) : undefined;
+      const reqRows = eliteReqRows(entry, this.actor, split, { talentNames, ownedTalents: ownedNames, effectiveXpCost, replace: owned });
       const state = !this._eliteRaceMatch(entry) ? "rest" : reqRows.some(row => row.ok === false) ? "blocked" : "ready";
       return { entry, index, reqRows, state, search: getSearchText(entry) };
     });
@@ -163,25 +154,10 @@ export class EliteMixin {
         html.find(".ep-own-set").click(async () => {
           const name = String(html.find(".ep-own").val() || "").trim();
           if (!name) return;
-          const existing = actorEliteEntries(this.actor);
-          const entry = ELITE_ARCHETYPES.find(e => e.name === name);
-          const hitIdx = existing.findIndex(e => e.name.toLowerCase() === name.toLowerCase());
-          let nextList;
-          if (hitIdx >= 0) {
-            const slotIdx = countEscalatingElites(this.actor, { beforeName: existing[hitIdx].name });
-            const xp = entry ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx }) : (Number(existing[hitIdx].xp) || 0);
-            nextList = existing.map((e, i) => i === hitIdx ? { ...e, name, xp } : e);
-          } else {
-            const slotIdx = countEscalatingElites(this.actor);
-            const xp = entry ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx }) : 0;
-            nextList = [...existing, { name, xp, order: existing.length }];
-          }
-          const totalXp = nextList.reduce((s, e) => s + (Number(e.xp) || 0), 0);
-          await this.actor.update({
-            "system.eliteArchetypes": nextList,
-            "system.eliteArchetype": formatEliteSummary(nextList),
-            "system.experience.spentElite": totalXp
-          });
+          const entry = ELITE_ARCHETYPES.find(e => e.name.toLowerCase() === name.toLowerCase());
+          const owned = actorEliteList(this.actor).some(n => n.toLowerCase() === name.toLowerCase());
+          const result = await this._setEliteName(entry?.name || name, entry, Boolean(entry), owned ? "replaceOne" : "add");
+          if (!result) return;
           dlg.close();
         });
         html.find(".ep-own").on("keydown", ev => {
@@ -200,11 +176,11 @@ export class EliteMixin {
         // не блокируя открытие окна; при наличии новых записей тихо обновляем открытое досье.
         const pack = globalThis.game?.packs?.get?.("warhammer-dbc.talents");
         if (pack) {
-          packIndex("warhammer-dbc.talents", ELITE_TALENT_INDEX_FIELDS)
-            .then(entries => {
+          loadEliteTalentIndex()
+            .then(index => {
               if (closed || !dossierEl?.isConnected) return;
               const prevCount = activeRecord ? eliteTalents(activeRecord.entry, [], ownedNames).length : 0;
-              talentLookup = getTalentLookup(entries, pack.folders);
+              talentLookup = index;
               if (activeRecord) {
                 const nextTalents = eliteTalents(activeRecord.entry, talentLookup, ownedNames);
                 if (nextTalents.length > prevCount) {

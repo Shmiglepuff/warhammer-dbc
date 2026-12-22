@@ -6,6 +6,7 @@ import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { resolveActorPowerArmour } from "../../constants/power-armour-history.mjs";
+import { finishArenaHit, arenaNote } from "../../elite/wych-arena.mjs";
 
 export function resolveDamageAttacker(damageData) {
   if (damageData?.attackerActor) return damageData.attackerActor;
@@ -63,11 +64,18 @@ async function _finalizeHordeDefeat(actor, start, next, broken) {
   } catch (e) { console.warn("warhammer-dbc | horde maybeMarkDefeated:", e); }
 }
 
+async function arenaHordeHit(actor, d) {
+  const boost = d.arenaHit && await finishArenaHit(actor, d);
+  const damage = boost ? { ...d, rawDamage:d.rawDamage + boost.spent, extreme:d.extreme || boost.extreme } : d;
+  return { d, r:hordeHit(actor, damage), boost };
+}
+
 /** Залп по Орде (несколько попаданий одной атаки) — одна запись и одна карточка. */
 export async function applyVolleyToHorde(actor, list) {
   const sys = actor.system || {};
   const d0 = list[0] || {};
-  const rows = list.map(d => ({ d, r: hordeHit(actor, d) }));
+  const rows = [];
+  for (const d of list) rows.push(await arenaHordeHit(actor, d));
   const baseMagLoss = rows.reduce((n, x) => n + x.r.magLoss, 0);
   const atk = resolveDamageAttacker(d0);
   const paHordeBonus = Number(d0.hordeMagBonus) || (atk ? (resolveActorPowerArmour(atk).hordeMagBonus || 0) : 0);
@@ -81,6 +89,7 @@ export async function applyVolleyToHorde(actor, list) {
     speaker: { alias: "Система" },
     content: `<div class="wh-roll-result">
       <div class="roll-header">Залп → Орда ${esc(actor.name)}</div>
+      ${rows.map(({boost}) => boost ? `<div class="roll-damage-meta">${esc(arenaNote(boost))}</div>` : "").join("")}
       <div class="roll-damage-meta">Источник: <b>${esc(d0.attackerName || "?")}</b>${d0.weaponName ? ` (${esc(d0.weaponName)})` : ""} · попаданий: <b>${list.length}</b> · Поглощение: <b>${rows[0]?.r.soak ?? 0}</b></div>
       ${rows.map((x, i) => `<div class="roll-hit-line"><span class="roll-hit-idx">#${i + 1}</span><span class="roll-hit-dmg${x.r.pierced ? " roll-hit-dmg-bad" : ""}">${x.r.raw}</span><span class="roll-hit-loc">${x.r.pierced ? `−${x.r.magLoss} Магн.` : "поглощено"}</span></div>`).join("")}
       <div class="roll-outcome">${magLoss ? `<span class="roll-failure">−${magLoss} Магнитуды${paHordeBonus ? ` (вкл. +${paHordeBonus} Наслаждение смертью)` : ""}</span>` : `<span class="roll-success">Залп поглощён</span>`}</div>
@@ -96,7 +105,7 @@ export async function applyVolleyToHorde(actor, list) {
 /** Одиночное попадание по Орде. */
 export async function applyDamageToHorde(actor, d = {}) {
   const sys   = actor.system || {};
-  const r     = hordeHit(actor, d);
+  const { r, boost } = await arenaHordeHit(actor, d);
   const atk   = resolveDamageAttacker(d);
   const paHordeBonus = Number(d.hordeMagBonus) || (atk ? (resolveActorPowerArmour(atk).hordeMagBonus || 0) : 0);
   const magLoss = r.pierced ? r.magLoss + paHordeBonus : 0;
@@ -112,6 +121,7 @@ export async function applyDamageToHorde(actor, d = {}) {
     content: `
       <div class="wh-roll-result">
         <div class="roll-header">Урон → Орда ${esc(actor.name)}</div>
+        ${boost ? `<div class="roll-damage-meta">${esc(arenaNote(boost))}</div>` : ""}
         <div class="roll-damage-meta">Источник: <b>${esc(d.attackerName || "?")}</b>${d.weaponName ? ` (${esc(d.weaponName)})` : ""} · Урон: <b>${r.raw}</b> · Поглощение: <b>${r.soak}</b></div>
         <div class="roll-outcome">${r.pierced
           ? `<span class="roll-failure">Пробито: −${magLoss} Магнитуды (${r.hits} попад.${r.bigVsSmall ? `, вкл. +1 за Размер` : ""}${d.devastating ? ` + Опустошительное ${d.devastating}` : ""}${paHordeBonus ? ` + ${paHordeBonus} Наслаждение смертью` : ""})</span>`

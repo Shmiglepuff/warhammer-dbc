@@ -1,4 +1,5 @@
 import { Mesh, palette } from "./mesh.mjs";
+import { architecture } from "./districts.mjs";
 import { COMMORRAGH_ASSETS } from "../../module/apps/sector/webway/diorama/commorragh-assets.mjs";
 import { mkdirSync } from "node:fs";
 const root = new URL("../../assets/sector/models/webway/commorragh/", import.meta.url);
@@ -260,7 +261,15 @@ function sculpt(key, lod) {
       const h = d * (0.87 + 0.28 * cos(i * 21.2));
       const A = a + PI / n;
       const F = (u, g) => polar(A + (u * PI) / n, r * 1.015 * cos(PI / n), g);
-      if (i % 4 !== 1) quad(F(-0.72, -0.38), F(-0.72, -0.14), F(0.72, -0.14), F(0.72, -0.38), i % 4 ? lamp : fire);
+      if (i % 4 !== 1) {
+        const lights = lod ? 2 : 8;
+        for (let l = 0; l < lights; l++) {
+          if (!lod && (i * 3 + l * 5) % 9 < 2) continue;
+          const x = ((l + 0.5) * 1.51) / lights - 0.755,
+            b = 0.46 / lights;
+          quad(F(x - b, -0.37), F(x - b * 0.7, -0.19), F(x + b * 0.7, -0.19), F(x + b, -0.37), i % 4 ? lamp : fire);
+        }
+      }
       if (!lod)
         for (const y of [-0.49, -0.13]) quad(F(-0.95, y), F(-0.95, y + 0.054), F(0.95, y + 0.054), F(0.95, y), brass);
       rib(
@@ -278,6 +287,13 @@ function sculpt(key, lod) {
       if (!lod) {
         const b = a + PI / n;
         spire(polar(b, r * 0.68, -0.65), 0.23, -h * 0.55, onyx, 0);
+
+        // Braced undersides and an open maintenance slot, visible from the lower city.
+        const foot = polar(b, r * 0.59, -0.76 - h * 0.37);
+        for (const s of [-1, 1]) {
+          mesh.face([F(0.84 * s, -0.41), F(0.72 * s, -0.56), foot], steel);
+          mesh.face([polar(a, r * 0.78, -0.89), F(0.89 * s, -0.44), foot], onyx, 0.64);
+        }
 
         rib(
           O,
@@ -1042,6 +1058,7 @@ function sculpt(key, lod) {
     default:
       throw Error(key);
   }
+  architecture(mesh, { turn, arch });
   return mesh.write(new URL((lod ? "lod/" : "") + key + ".glb", root));
 }
 for (const key of Object.keys(COMMORRAGH_ASSETS)) console.log(key, sculpt(key, true), sculpt(key, false));

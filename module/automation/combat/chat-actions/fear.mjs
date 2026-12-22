@@ -1,4 +1,5 @@
 // module/automation/combat/chat-actions/fear.mjs
+import { supernaturalSource } from "../../../elite/beast-context.mjs";
 // Аура Страха: извлечение рейтинга Страха, карточка запроса и чистый расчёт теста Страха и Шока.
 
 import {
@@ -60,6 +61,9 @@ export function extractActorFearRating(actor, fallback = 1) {
 
 /** Чистый расчёт теста Страха (и Шока при провале) по правилам DoomBC. */
 export async function resolveFearTest(actor, {
+  sourceActor = null,
+  supernatural = supernaturalSource(sourceActor),
+  ignoreFromBeyond = false,
   fearRating = 1,
   sourceName = "Источник Страха",
   isImportant = null,
@@ -85,7 +89,7 @@ export async function resolveFearTest(actor, {
   let cmdMods = null;
   try {
     if (actor && globalThis.game?.settings) {
-      cmdMods = getCommandModifiers(actor, { kind: "morale" });
+      cmdMods = getCommandModifiers(actor, { kind: "morale", supernatural });
     }
   } catch {
     cmdMods = null;
@@ -101,7 +105,9 @@ export async function resolveFearTest(actor, {
   const diseaseFearless = Boolean(sys.expandedDiseaseMods?.fearless);
   const sysImmuneFear = Boolean(sys.immuneFear);
   const traitImmuneFear = hasItemBySlugOrPattern(actor, {
-    pattern: /^(?:From Beyond|Stuff of Nightmares|Дары Цегораха|The Reborn|Fearless|Бесстрашн|Существо из Кошмаров|Из-За Грани)/i,
+    pattern: ignoreFromBeyond
+      ? /^(?:Stuff of Nightmares|Дары Цегораха|The Reborn|Fearless|Бесстрашн|Существо из Кошмаров)/i
+      : /^(?:From Beyond|Stuff of Nightmares|Дары Цегораха|The Reborn|Fearless|Бесстрашн|Существо из Кошмаров|Из-За Грани|Не От Мира Сего)/i,
     types: ["trait", "talent", "ability"]
   });
 
@@ -118,7 +124,7 @@ export async function resolveFearTest(actor, {
     autoPassReason = "Иммунитет к Страху (черта/талант/эффект)";
   } else if (cmdMods?.moraleAutoPass) {
     autoPass = true;
-    autoPassReason = "Командование: В Самое Пекло (авто-успех Морали)";
+    autoPassReason = cmdMods.beastMaster && !supernatural ? "Мастер Зверей · земной источник" : "Командование: В Самое Пекло (авто-успех Морали)";
   } else if (myFear >= ratingNum) {
     autoPass = true;
     autoPassReason = `Собственный рейтинг Страха (${myFear} ≥ ${ratingNum})`;
@@ -268,8 +274,8 @@ export async function requestFearTestCard(sourceActor, opts = {}) {
   const sourceId = String(sourceActor?.id || "");
 
   const btnHtml = `<button type="button" class="wda-btn wda-fear-roll-btn"
-    data-fear-rating="${esc(fearRating)}"
-    data-source-name="${esc(sourceName)}"
+    data-fear-rating="${esc(fearRating)}" data-cast-id="${esc(opts.castId || "")}"
+    data-source-name="${esc(sourceName)}" data-supernatural="${(opts.supernatural ?? supernaturalSource(sourceActor)) ? "1" : "0"}"
     data-source-id="${esc(sourceId)}"><i class="fa-solid fa-skull" aria-hidden="true"></i> Пройти тест Страха (${esc(fearRating)})</button>`;
 
   const lines = [

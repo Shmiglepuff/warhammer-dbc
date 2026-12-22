@@ -11,6 +11,8 @@ import {
 import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import { applyDamageToActor } from "./apply-character.mjs";
 import { applyVolleyToHorde } from "./apply-horde.mjs";
+import { ignoresTelepathy } from "../../elite/xenos-passives.mjs";
+import { arenaAttacker } from "../../elite/wych-arena.mjs";
 
 const getDialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
 
@@ -19,8 +21,13 @@ export async function applyDamageToToken(token, damageData, { attackMessageId = 
   const doc = token?.document ?? token;
   const actor = token?.actor ?? doc?.actor;
   if (!actor) return false;
+  if (attackMessageId && ignoresTelepathy(actor, globalThis.game?.messages?.get?.(attackMessageId))) {
+    globalThis.ui?.notifications?.info?.(actor.name + " · иммунитет к Телепатии.");
+    return true;
+  }
   const list = (Array.isArray(damageData) ? damageData : [damageData]).map(d => ({ ...d, targetTokenUuid: doc?.uuid || "" }));
-  if (actor.isOwner) {
+  const needsOwner = list.some(d => d.arenaHit && arenaAttacker(d.arenaHit)?.isOwner === false);
+  if (actor.isOwner && !needsOwner) {
     await applyDamageList(actor, list);
     return true;
   }
@@ -90,7 +97,7 @@ export function registerDamageRelay() {
       console.warn(`Warhammer DBC | whApplyDamage отклонён: ${check.reason}`, msg);
       return;
     }
-    await applyDamageList(actor, check.hits);
+    if (!ignoresTelepathy(actor, message)) await applyDamageList(actor, check.hits);
   });
 }
 

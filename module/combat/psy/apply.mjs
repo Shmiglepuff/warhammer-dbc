@@ -11,6 +11,8 @@ import { rollIcon } from "../../constants/roll-icons.mjs";
 import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 import { CHAR_KEYS, ALLOWED_PSY_KINDS, psySgn, psyCharAbbr, actorEffectsList } from "./evaluate.mjs";
 import { buildPsyActiveEffectData } from "./active-effect.mjs";
+import { ignoresTelepathy, xenoOwned } from "../../elite/xenos-passives.mjs";
+import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 
 async function _rollOrEvalInt(formulaOrNum, rolls = []) {
   if (typeof formulaOrNum === "number" && Number.isFinite(formulaOrNum)) {
@@ -61,6 +63,11 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
     return { ok: false, reason: `Неизвестный тип пси-эффекта: ${kind}` };
   }
   const powerName = String(payload.powerName || "Психосила");
+  const message = opts.messageId && globalThis.game?.messages?.get?.(opts.messageId);
+  if (targetActor && kind !== "veil" && ignoresTelepathy(targetActor, message)) {
+    if (!payload.silent) globalThis.ui?.notifications?.info?.(targetActor.name + " · иммунитет к Телепатии.");
+    return { ok: true, kind, immune: true };
+  }
   const rolls = [];
 
   // ── 1. Сдвиг Завесы сцены ─────────────────────────────────────────────────
@@ -95,10 +102,13 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
           caster = null;
         }
       }
-      await requestFearTestCard(caster, { fearRating, sourceName: powerName });
+      await requestFearTestCard(caster, { fearRating, sourceName: powerName, castId: opts.messageId });
       return { ok: true, kind, fearRating, requested: true };
     }
+    const caster = message?.flags?.[NS]?.psyCast?.actorUuid || payload.casterActorUuid;
+    const casterDoc = safeUuidSync(caster);
     const res = await resolveFearTest(targetActor, {
+      ignoreFromBeyond: !!xenoOwned(casterDoc?.actor ?? casterDoc, "alien").length,
       fearRating,
       sourceName: powerName,
       extraMod: Number(payload.extraMod) || 0,

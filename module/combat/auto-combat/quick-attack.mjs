@@ -1,3 +1,4 @@
+import { xenosRangedStat } from "../../elite/xenos-passives.mjs";
 // module/combat/auto-combat/quick-attack.mjs
 // «⚡ Быстрая атака» без диалога (Shift+Клик по оружию).
 
@@ -19,7 +20,7 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const sys = item.system || {};
   const isMelee = sys.weaponClass === "melee";
   const isThrown = sys.weaponClass === "thrown";
-  const charKey = isMelee ? "ws" : "bs";
+  const charKey = isMelee ? "ws" : xenosRangedStat(actor, item);
   const ac = actor.system?.conditions || {};
   if (ac.unconscious || ac.stunned || ac.stupor || ac.helpless) {
     return ui.notifications?.warn("Персонаж не может действовать в текущем состоянии.");

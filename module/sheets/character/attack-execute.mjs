@@ -62,7 +62,8 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
   const aimPenalty = parseInt(aimSel?.options?.[aimSel.selectedIndex]?.dataset?.penalty, 10) || 0;
   const aimTarget = aimTargets.find(t => t.value === aimVal);
   const newAiming = q("input[name='atk-aiming']:checked")?.value || "none";
-  const pointBlank = Boolean(q("#atk-pointblank")?.checked)
+  const myrmidon = !!q("#atk-myrmidon")?.checked;
+  const pointBlank = myrmidon || Boolean(q("#atk-pointblank")?.checked)
     || Boolean(q('.atk-mod-cb[data-label="Дистанция в упор"]')?.checked);
 
   let modSum = 0;
@@ -81,13 +82,12 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
     if (c) ammoCondSel.push(c);
   });
   const totalPainCost = ammoCondSel.reduce((n, c) => n + Math.max(0, Number(c?.painCost) || 0), 0);
+  const curPain = Math.max(0, Number(actor.system?.fate?.value) || 0);
   if (totalPainCost > 0) {
-    const curPain = Math.max(0, Number(actor.system?.fate?.value) || 0);
     if (curPain < totalPainCost) {
       ui.notifications?.warn(`${item.name}: недостаточно Очков Боли (нужно ${totalPainCost}, доступно ${curPain}).`);
       return null;
     }
-    await actor.update({ "system.fate.value": curPain - totalPainCost });
   }
   qAll(".atk-tal-cb:checked:not(:disabled)").forEach(cb => { modSum += parseInt(cb.dataset.value, 10) || 0; });
   const talentToggles = [...qAll(".atk-tal-toggle:checked")].map(cb => cb.dataset.key);
@@ -118,9 +118,6 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
 
   const finalThreshold = threshold + modifier + modSum + rofBonus + aimPenalty + extraBonus;
 
-  if ((actor.system.aiming || "none") !== "none") {
-    await actor.update({ "system.aiming": "none" });
-  }
 
   const shortRange = Boolean(q("#atk-shortrange")?.checked);
   const bandIdx = Number(q("#atk-band")?.value ?? -1);
@@ -141,12 +138,13 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
             : `Полное прицеливание (${sgn(actualAimBon)}${isAccSingle ? ", Меткое" : ""})`))
     : "";
 
-  await _executeAttackRoll(
+  const launched = await _executeAttackRoll(
     actor, item, selectedChar, finalThreshold, rofMode, aimTarget,
     {
       isSwift, isLightning, isAllOut,
       techniqueOpts: effectiveTechOpts,
-      shortRange, maximal, bandIdx, pointBlank, vehicleSide,
+      shortRange, maximal, bandIdx, pointBlank, vehicleSide, myrmidon,
+      rangeZone: q('.atk-mod-cb[data-label="Боевая дистанция"]')?.checked ? "cb" : "",
       cover: parseInt(q("#atk-cover")?.value, 10) || 0,
       helpless: Boolean(q("#atk-helpless")?.checked),
       aimed,
@@ -163,9 +161,14 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
       commandPresence: !!cmdAtk.presence.extreme,
       bringItDownDice: q("#atk-bring-it-down")?.checked ? 1 : 0,
       targetDeathWorld: tgtDeathWorld
+    }, null, async () => {
+      const change = {};
+      if (totalPainCost > 0) change["system.fate.value"] = curPain - totalPainCost;
+      if ((actor.system.aiming || "none") !== "none") change["system.aiming"] = "none";
+      if (Object.keys(change).length) await actor.update(change);
     }
   );
-  return true;
+  return launched !== false;
 }
 
 export async function showAttackDialogWithTechnique(sheet, item, techDef, stanceDef, techKey = "") {

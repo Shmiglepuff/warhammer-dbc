@@ -61,10 +61,16 @@ test("calcEliteXpCost масштабирует цену как ×2^n, приме
   const cheapEntry = { name: "Дешёвый", req: "300 XP", group: "Общие" };
   assert.equal(calcEliteXpCost(cheapEntry, numen, { slotIndex: 0 }), 0);
 
-  // Обряд Возведения (Книга Трона Revised, гл. III): Дознаватель → Инквизитор стоит 2500 XP без удвоения 2^(k-1)
+  // Льгота Дознавателя действует при наличии таланта и пропускает только один слот.
   const interrogator = { system: { race: "human", archetype: "Аколит Инквизиции", eliteArchetypes: [{ name: "Дознаватель" }] } };
   const inqEntry = { name: "Инквизитор", req: "3 000 XP", group: "Инквизиция" };
+  assert.equal(calcEliteXpCost(inqEntry, interrogator, { slotIndex: 1 }), 6000);
+  interrogator.items = [{type:"talent", name:"Rite of Ascension / Обряд Восхождения"}];
   assert.equal(calcEliteXpCost(inqEntry, interrogator, { slotIndex: 1 }), 2500);
+  interrogator.system.eliteArchetypes.unshift({ name: "Комиссар" });
+  assert.equal(calcEliteXpCost(inqEntry, interrogator), 5000);
+  interrogator.system.eliteArchetypes.push({ name: "Инквизитор" });
+  assert.equal(calcEliteXpCost({name:"Акколит", req:"3000 XP"}, interrogator), 24000);
 });
 
 test("formatEliteSummary и isHaemonculus работают с несколькими элитными архетипами", () => {

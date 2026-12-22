@@ -16,6 +16,7 @@ import { isHaemonculus } from "../../constants/haemonculus-stages.mjs";
 import { nightTabFor } from "../../nightlords/core.mjs";
 import { POSSESSION_TALENTS, TWIN_SPIRIT_DEMONS, manifestProfile, twinSpiritMeta } from "../../constants/possession.mjs";
 import { AELDARI_RACES, RACES, RACE_GROUPS, SUBRACES } from "../../constants/races.mjs";
+import { sheetEliteNames } from "../character/elite-panel-controls.mjs";
 import { _groupGifts } from "../character/shared.mjs";
 import { subraceNeedsApply } from "../character/subrace-apply.mjs";
 import { AELDARI_NO_VIRTUE } from "./infamy-controller.mjs";
@@ -202,6 +203,11 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
     context.loyalEngines = loyalEnginesPanelContext(actor);
     context.loyalEngine = context.loyalEngines?.engines?.[0] || null;
     context.coreEngines = coreEnginesPanelContext(actor);
+    const names = sheetEliteNames(actor);
+    if (names.length) {
+      const { elitePanelContext } = await import("../character/elite-panel.mjs");
+      context.elitePanel = await elitePanelContext(sheet, names);
+    }
   }
   if ((context.isHeretic || context.hasChaosPactElite) && sheet._infamyEnabled) {
     const patronKey = system.patronGod || "undivided";

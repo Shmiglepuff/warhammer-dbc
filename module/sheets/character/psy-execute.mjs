@@ -384,6 +384,8 @@ export async function executePsychotest(sheet, item, opts) {
     conversionLine = `<div class="roll-threshold" style="font-size:0.85em;color:#ff7a6b;">${rollIcon("blood","#ff6b6b")}Телесная Конверсия: −${PATH.woundCost} Раны.</div>`;
   }
 
+  if (tpfx?.loyalForcePhen) actorUpdates["flags.warhammer-dbc.loyalTactics.horns.choice"] = "spent";
+  if (tpfx?.loyalPsyNext) actorUpdates["flags.warhammer-dbc.loyalTactics.sacrifice.cast"] = true;
   if (Object.keys(actorUpdates).length) await actor.update(actorUpdates);
   if (psyMatrices?.hasPathMemory) {
     await recordPsyMemoryCast(actor, item.id);
@@ -398,7 +400,7 @@ export async function executePsychotest(sheet, item, opts) {
     flags: {
       "warhammer-dbc": {
         targets: targetDocs.map(t => t.uuid),
-        psyCast: { itemId: item.id, actorUuid: actor.uuid || "", pr: ePR, damagePR, basePR, deg: success ? deg : 0 }
+        psyCast: { itemId: item.id, discipline: sys.discipline || "", actorUuid: actor.uuid || "", pr: ePR, damagePR, basePR, deg: success ? deg : 0 }
       }
     },
     content: renderPsyCastCardHtml({

@@ -256,7 +256,7 @@ test("v0.5.6 Talents, Psychic Powers, Gear, Chemistry, Implants, Beasts & Vehicl
   const phoenix = BESTIARY_LIBRARY.find(b => b.name === "Феникс");
   assert.equal(phoenix.system.isPsyker, true);
   assert.equal(phoenix.system.psyker.baseRating, 8);
-  assert.equal(BESTIARY_LIBRARY.find(b => b.name === "Бритвокрыл").system.size, -1);
+  assert.equal(BESTIARY_LIBRARY.find(b => b.name === "Бритвокрыл").system.size, 0);
 
   const dualVW = VEHICLE_WEAPONS.filter(w => w.system?.book === "aeldari-tech" && w.system?.offProfile?.name);
   assert.ok(dualVW.length >= 7, `Expected >= 7 dual-mode Aeldari vehicle weapons with offProfile, got ${dualVW.length}`);

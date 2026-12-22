@@ -161,6 +161,7 @@ export async function performCounterAttack(actor, opts = {}) {
         round: ctx.round,
         combatId: ctx.combatId,
         messageId: ctx.messageId,
+        target: opts.counterTarget?.actor?.uuid || [...(globalThis.game?.user?.targets ?? [])][0]?.actor?.uuid || "",
         ts: Date.now()
       });
     }
@@ -199,9 +200,12 @@ export async function performCounterAttack(actor, opts = {}) {
 
   if (!opts.rollFn && weapon && typeof _executeAttackRoll === "function" && typeof globalThis.Roll === "function") {
     const atkRes = await _executeAttackRoll(actor, weapon, "ws", calc.threshold, "free", null, {
-      attackNote: "Контратака (базовая атака после успешного Парирования, WS −10, 1/Раунд, без траты Реакции)"
-    });
-    if (atkRes !== null && atkRes !== false) await markUsed();
+      attackNote: opts.counterTarget ? "Прерогатива Удара · Контратака WS −10" + (enforceLimit ? "" : " · −1 Реакция")
+        : "Контратака (базовая атака после успешного Парирования, WS −10, 1/Раунд, без траты Реакции)",
+      ...(opts.counterTarget ? {skipAP:true,succubusCounter:true} : {})
+    },opts.counterTarget ? [opts.counterTarget] : null);
+    if (atkRes === false || atkRes === null) return { ok:false, blocked:true, reason:"Контратака отменена.", reaction:reactionResult };
+    await markUsed();
     return { ok: true, usedSystem: true, threshold: calc.threshold, calc, reaction: reactionResult };
   }
 

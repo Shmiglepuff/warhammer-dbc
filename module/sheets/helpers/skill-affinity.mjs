@@ -11,6 +11,7 @@ import { isImperialLoyalist } from "../../constants/races.mjs";
 import { specialtyMatches } from "../../constants/skills.mjs";
 import { cultFxOf } from "../../helpers/talent-utils.mjs";
 import { affilEntry } from "../../loyalists/throne.mjs";
+import { shadowSkillCategory } from "../../elite/chaos-rules.mjs";
 
 function _splitTopComma(str) {
   const out = [];
@@ -74,5 +75,5 @@ export function skillCatFor(actor, def, entryChar, id = null) {
     cat = applyRacialAffinity(cat, actor, "skill", id || probeStr);
   }
   if (id && pathSkillStatus(actor.system, id).friendly) cat = friendlier(cat);
-  return { cat, itemApts, apts };
+  return { cat: shadowSkillCategory(actor, id || probeStr) || cat, itemApts, apts };
 }

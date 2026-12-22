@@ -25,7 +25,7 @@ export const HIT_ALLOWED_KEYS = new Set([
   "cover", "blastHit", "helpless", "critBonus", "stunOnly",
   "changeRating", "baneRating", "distortion", "distortionRating", "unsoakable",
   "shieldRatingPenalty", "deflagrate", "calledShot",
-  "rearAttack", "template", "tainted", "isDaemon", "weaponProps"
+  "rearAttack", "attackVisible", "template", "tainted", "isDaemon", "weaponProps"
 ]);
 
 const MAX_HIT_WEAPON_PROPS = 20;
@@ -120,6 +120,9 @@ export function validateDamageRelay(msg, { users, actor, token = null, message =
       }
     }
     const cleanHit = sanitizePlainObject(hit, HIT_ALLOWED_KEYS);
+    if (typeof hit.arenaHit === "string" && message?.flags?.["warhammer-dbc"]?.attack?.arenaRolls?.some?.(r => r?.id === hit.arenaHit)) {
+      cleanHit.arenaHit = hit.arenaHit;
+    }
     if (hit.weaponProps !== undefined) {
       const cleanProps = sanitizeHitWeaponProps(hit.weaponProps);
       if (cleanProps !== undefined) cleanHit.weaponProps = cleanProps;

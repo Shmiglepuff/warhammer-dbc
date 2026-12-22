@@ -12,6 +12,7 @@ import { hasHomeworld, parseFriendlyLoreSpecs } from "./homeworlds.mjs";
 import { specialtyMatches } from "./skills.mjs";
 import { resolveActorFrameState } from "./implant-mechanics.mjs";
 import { isAeldariBranch } from "./aeldari-branches.mjs";
+import { shadowSkillCategory } from "../elite/chaos-rules.mjs";
 
 // Склонности характеристик (стр. 24): Хар → [склонность хар-ки, склонность спец.].
 export const CHAR_APTITUDES = {
@@ -534,12 +535,18 @@ export function talentCostXP(tier, itemApts, charApts, cultCat = null, actor = n
 
 /**
  * Особые фиксированные цены талантов:
+ * - У стадий Пактов цена указана непосредственно в требованиях, в отличие от Ступеней Обета.
  * - Sound Constitution / Крепкое Здоровье (стр. 66): 100 XP (70 XP для Нургла / Стойкости)
  * - Understanding the Rune / Понимание Руны (Книга Аэльдари): 100 XP (50 XP при Пути Видящего)
  * - Echo of Fate / Эхо Судьбы (или любой талант с alwaysHostile: true): всегда Враждебный (1000 XP на 3 ур.)
  */
 export function specialTalentCostXP(actor, talentName, talentObj = null) {
   const s = String(talentName || "");
+  if (/\bPact Stage [1-5]\b|Стадия Пакта [1-5]\b/i.test(s)) {
+    const req = talentObj?.system?.requirement ?? talentObj?.req ?? "";
+    const price = String(req).match(/(?:^|,)\s*(\d+)\s*xp\s*:/i);
+    if (price) return Number(price[1]);
+  }
   if (/Sound Constitution|Крепкое Здоровье/i.test(s)) {
     const isAel = isAeldariBranch(actor?.system?.race);
     const isLoyalist = !isAel && actor?.system?.alignment === "loyalist";
@@ -622,6 +629,8 @@ export function charCostXP(stepIndex, charKey, charApts, actor = null) {
 
 /** Итоговая категория цены навыка с учётом культуры, Добродетели, склонностей и расовых правил. */
 export function skillAffinityCat(itemApts, charApts, cultCat = null, actor = null, opts = {}) {
+  const override = shadowSkillCategory(actor, opts?.skillKey || opts?.skill || opts?.name);
+  if (override) return override;
   const baseCat = cultCat || virtueCatForSkill(actor, itemApts, opts) || aptitudeCat(charApts, itemApts);
   if (!actor || cultCat) return baseCat;
   const gKey = opts?.group ?? opts?.groupKey ?? "";

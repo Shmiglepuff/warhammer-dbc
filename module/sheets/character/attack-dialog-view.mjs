@@ -1,3 +1,4 @@
+import { myrmidonShot } from "../../elite/passive-rules.mjs";
 // module/sheets/character/attack-dialog-view.mjs
 // Отрисовка HTML-контента диалога атаки (все пользовательские строки экранируются через esc).
 
@@ -291,7 +292,11 @@ export function renderAttackDialogContent(m) {
   const fortressHatredHtml = fortressHatredMods.length
     ? fortressHatredMods.map(hm => `<label class="attack-mod-check"><input type="checkbox" class="atk-mod-cb atk-fortress-hatred" data-value="${hm.value}" data-label="${esc(hm.label)}"/><span>${rollIcon("target","#ff9d4d")}${esc(hm.label)}</span></label>`).join("")
     : "";
-  const togglesInner = `${vehSideHtml}${stepByStepHtml}${fortressHatredHtml}${shortRangeHtml}${bandHtml}${offHtml}${maximalHtml}${coverHtml}${helplessHtml}`;
+  const closeShot = !isMelee && myrmidonShot(actor,item);
+  const closeHtml = closeShot ? `<label class="attack-mod-check">
+    <input type="checkbox" id="atk-myrmidon" />
+    <span>Мирмидон · в ближнем бою (попадание +0, Избегание +${closeShot.dodge})</span></label>` : "";
+  const togglesInner = `${vehSideHtml}${stepByStepHtml}${fortressHatredHtml}${shortRangeHtml}${bandHtml}${offHtml}${maximalHtml}${coverHtml}${closeHtml}${helplessHtml}`;
 
   const slash = item.name.indexOf("/");
   const nameRu = slash > 0 && /[а-яё]/i.test(item.name.slice(slash + 1)) ? item.name.slice(slash + 1).trim() : item.name;

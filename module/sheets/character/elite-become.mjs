@@ -11,20 +11,27 @@ import { ruSpecialty, specialtyMatches } from "../../constants/skills.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { ensureStyle } from "../../helpers/lazy-css.mjs";
+import { inOwnerTurn } from "../../helpers/document-turn.mjs";
 import { flushTalentHookQueue } from "../../helpers/talent-queue.mjs";
 import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import {
-  actorEliteEntries, calcEliteXpCost, chosenEliteSlotLimit,
-  countEscalatingElites, eliteMultiplier, exoditeIgnoresPathReq,
-  formatEliteSummary, isPitFighterActor
+  actorEliteEntries, elitePathPrice, calcEliteXpCost, chosenEliteSlotLimit,
+  countEscalatingElites, eliteMultiplier, hasAscensionDiscount, exoditeIgnoresPathReq,
+  formatEliteSummary, isPitFighterActor, hasWychDiscount, isWychGladiator, savedWychXp
 } from "../../helpers/elites.mjs";
 import { grantResolvedEliteGear } from "../../automation/rules/elite-gear.mjs";
 import { ruGearString, ruTalentString, ruTraitEntry, splitTopLevel } from "./shared.mjs";
-import { CH, enOf, orOptions, eliteReqRows, eliteCharParts, eliteTalentNames } from "./elite-requirements.mjs";
+import { CH, enOf, orOptions, eliteReqRows, eliteCharParts, eliteTalentNames, canAcquireSuccubus } from "./elite-requirements.mjs";
 
 export { orOptions, checkToken, eliteReqRows, talentReqRows, eliteCharParts, eliteTalentNames } from "./elite-requirements.mjs";
 
 const NS = "warhammer-dbc";
+
+function allowEliteEntry(actor, name, mode) {
+  if (!/^Суккуб$/i.test(name) || globalThis.game?.user?.isGM || canAcquireSuccubus(actor, mode)) return true;
+  globalThis.ui?.notifications?.warn?.("Суккуб требует женщину-друкхари с архетипом Ведьма. Проверьте биографию и выберите добавление или обратитесь к ГМ.");
+  return false;
+}
 
 const CHAOS_GOD_RU_TO_KEY = Object.freeze({
   "кхорн": "khorne",
@@ -57,7 +64,7 @@ export function resolveEntryPatronGod(entry) {
 
 const TRAIT_EDITORIAL_PAREN_RE = /^(?:корбук|глава|стр\.?|все\s+трейты|боевые\s+трейты|сросшийся\s+ранец|если\s+персонаж|при\s+сохранении|unnatural\s+)/i;
 
-const FREE_TALENT_ACTUALLY_TRAIT_RE = /^(?:Fanatic|Unnatural\s+Senses|Warp\s+Sight)(?:\s*\([^)]*\))?$/i;
+export const FREE_TALENT_ACTUALLY_TRAIT_RE = /^(?:Fanatic|Unnatural\s+Senses|Warp\s+Sight)(?:\s*\([^)]*\))?$/i;
 
 /** Снимает хвостовые редакционные скобки с трейта («Unnatural W (+1) (корбук, стр. 110; ...)» → «Unnatural W (+1)»). */
 export function stripEditorialTraitParens(raw) {
@@ -98,6 +105,26 @@ function enrichTraitItemEffects(itemData) {
     effects: { ...fx, ...inferred.effects }
   };
   return itemData;
+}
+
+// Папки старых компендиумов могут содержать лишние таланты, устаревшие
+// варианты и неполные наборы. Состав и текст берём из текущей редакции.
+export function eliteTraitGrants(entry, docs = []) {
+  const packed = new Map(docs.filter(d => d.type === "trait" && d.folder?.name === entry.name
+    && d.folder?.folder?.name === "Элитные архетипы").map(d => [d.name, d]));
+  return (entry.traits || []).map(([name, benefit]) => {
+    const data = packed.get(name)?.toObject() || {};
+    const system = data.system || {};
+    return enrichTraitItemEffects({
+      type: "trait", name, img: data.img || eliteEmblemPath(entry),
+      system: {
+        ...system, benefit: benefit || system.benefit || "",
+        source: "Элитный архетип: " + entry.name,
+        effects: system.effects || {}
+      },
+      flags: safeMergeFlag(data.flags, { [NS]: { eliteGrant: entry.name } })
+    });
+  });
 }
 
 const RANK_ORDER = ["untrained", "knows", "trained", "veteran", "expert"];
@@ -286,11 +313,15 @@ export class EliteBecomeMixin {
     const alreadyOwned = existing.some(e => e.name === entry.name);
     const prev = this.actor.items.filter(i => i.getFlag(NS, "eliteGrant"));
     const prevNames = [...new Set(prev.map(i => i.getFlag(NS, "eliteGrant")).filter(Boolean))];
+    const pathPrice = elitePathPrice(entry, this.actor.system);
     const addIdx = countEscalatingElites(this.actor);
     const addCost = calcEliteXpCost(entry, this.actor, { slotIndex: addIdx });
     const replaceIdx = countEscalatingElites(this.actor, { beforeName: entry.name });
-    const replaceCost = calcEliteXpCost(entry, this.actor, { slotIndex: existing.some(e => e.name === entry.name) ? replaceIdx : 0 });
-    const isPitGladiator = isPitFighterActor(this.actor) && /^Гладиатор$/i.test(String(entry.name || "").trim());
+    const savedXp = savedWychXp(this.actor, entry.name);
+    const replaceCost = savedXp ?? calcEliteXpCost(entry, this.actor, { slotIndex: alreadyOwned ? replaceIdx : 0 });
+    const wychDiscount = hasWychDiscount(this.actor, entry.name);
+    const fixedGladiator = isWychGladiator(this.actor, entry.name);
+    const isPitGladiator = !fixedGladiator && isPitFighterActor(this.actor) && /^Гладиатор$/i.test(String(entry.name || "").trim());
     const chosenLimit = chosenEliteSlotLimit(this.actor);
     const existingChosen = Array.isArray(this.actor.system?.chosenElites)
       ? this.actor.system.chosenElites.map(n => String(n || "").trim()).filter(Boolean)
@@ -300,7 +331,7 @@ export class EliteBecomeMixin {
     const isTargetAssassin = entry.group === "Официо Ассасинорум" || ASSASSIN_NAMES.has(entry.name);
     const hasExistingAssassin = existing.some(e => ASSASSIN_NAMES.has(e.name));
     const assassinConflict = !alreadyOwned && existing.length > 0 && (isTargetAssassin || hasExistingAssassin);
-    const isRiteAscension = /^Инквизитор$/i.test(entry.name) && existing.some(e => /^Дознаватель$/i.test(e.name));
+    const isRiteAscension = hasAscensionDiscount(this.actor, entry.name);
     const useAddByDefault = existing.length > 0 && !alreadyOwned && !assassinConflict;
     const chosenFullInAdd = chosenLimit > 0 && !alreadyChosen && existingChosen.length >= chosenLimit;
     const initialFreezeDisabled = useAddByDefault && chosenFullInAdd;
@@ -313,7 +344,7 @@ export class EliteBecomeMixin {
       || String(this.actor.system?.patronGod || "").toLowerCase() !== entryPatron.key
     );
     const initialCost = useAddByDefault ? addCost : replaceCost;
-    const addMult = (isRiteAscension || isPitGladiator) ? 1 : eliteMultiplier(addIdx);
+    const addMult = fixedGladiator || wychDiscount || isPitGladiator ? 1 : eliteMultiplier(addIdx - Number(isRiteAscension));
     const initialMult = useAddByDefault ? addMult : 1;
     const req = eliteReqRows(entry, this.actor, split, {
       talentNames: await eliteTalentNames(),
@@ -447,20 +478,23 @@ export class EliteBecomeMixin {
             <div class="eb-sec-head"><span>Параметры оформления Становления</span></div>
             <div class="eb-options">
               ${assassinConflict ? `<div class="eb-warn-banner"><i>!</i><span><b>Официо Ассасинорум (Книга Трона Revised, стр. 83):</b> Храмы Ассасинов несовместимы с другими Элитными Архетипами. Выберите «Заменить текущие архетипы» вместо добавления.</span></div>` : ""}
-              ${isRiteAscension ? `<div class="eb-req-summary ok"><span class="eb-req-dot">✓</span><span><b>Обряд Возведения (Дознаватель → Инквизитор):</b> фиксированная цена 2500 XP без удвоения 2^(k−1).</span></div>` : ""}
+              ${isRiteAscension ? `<div class="eb-req-summary ok"><span class="eb-req-dot">✓</span><span><b>Обряд Восхождения</b> · базовая цена 2500 XP. Множитель не учитывает Дознавателя.</span></div>` : ""}
+              ${fixedGladiator ? '<div class="eb-req-summary ok"><span>Ведьма получает Гладиатора за 500 XP. Другие скидки не действуют. Гладиатор не повышает цену следующих архетипов.</span></div>' : ""}
+              ${wychDiscount ? '<div class="eb-req-summary ok"><span>Все пять талантов Ведьмы изучены. Ближайшая покупка пройдёт без удвоения и израсходует льготу.</span></div>' : ""}
+              ${savedXp != null ? '<div class="eb-req-summary ok"><span>При повторной выдаче сохраняется ранее записанная стоимость.</span></div>' : ""}
               ${isPitGladiator ? `<div class="eb-req-summary ok"><span class="eb-req-dot">✓</span><span><b>Боец Ямы (Гладиатор):</b> скидка −1000 XP, цена ×1 без удвоения и не повышает цену других элитных архетипов.</span></div>` : ""}
               ${exoPathDiscount ? `<div class="eb-req-summary ok"><span class="eb-req-dot">✓</span><span><b>Экзодит (Книга Аэльдари):</b> требования Путей игнорируются, применена скидка на цену архетипа.</span></div>` : ""}
               ${existing.length && !alreadyOwned ? `
                 <div class="eb-mode-grid">
                   <label class="eb-opt-card"${assassinConflict ? ' style="opacity:.45"' : ""}><input type="radio" name="mode" value="add" data-cost="${addCost}" data-mult="${addMult}" ${assassinConflict ? "disabled" : "checked"}/>
-                    <span><b>Добавить как ${existing.length + 1}-й элитный архетип</b><small>${isRiteAscension ? "Обряд Возведения: 2500 XP без удвоения" : isPitGladiator ? `Боец Ямы: ${addCost} XP (×1 без удвоения)` : `Цена ×${addMult}: ${addCost} XP`} · прежние дары сохраняются</small></span>
+                    <span><b>Добавить как ${existing.length + 1}-й элитный архетип</b><small>${isRiteAscension ? `Обряд Восхождения · 2500 × ${addMult} = ${addCost} XP` : isPitGladiator ? `Боец Ямы: ${addCost} XP (×1 без удвоения)` : `Цена ×${addMult}: ${addCost} XP`} · прежние дары сохраняются</small></span>
                   </label>
                   <label class="eb-opt-card"><input type="radio" name="mode" value="replace" data-cost="${replaceCost}" data-mult="1" ${assassinConflict ? "checked" : ""}/>
                     <span><b>Заменить текущие архетипы</b><small>Базовая цена ${replaceCost} XP · прежние дары будут сняты</small></span>
                   </label>
                 </div>
               ` : `<input type="hidden" name="mode" value="${alreadyOwned ? "replaceOne" : "replace"}"/>`}
-              ${chosenLimit > 0 ? `
+              ${chosenLimit > 0 && !fixedGladiator && savedXp == null ? `
                 <label class="eb-opt-card"${initialFreezeDisabled ? ' style="opacity:.45"' : ""} data-eb-freeze-card><input type="checkbox" name="freezeSlot" ${alreadyChosen ? "checked" : ""} ${initialFreezeDisabled ? "disabled" : ""}/>
                   <span><b>Избранный элитный архетип (×1 без удвоения)</b><small>${esc(chosenLimit === 2 ? `Изгнанник Экзодитов: до 2 избранных элитных архетипов сохраняют базовую цену (занято ${existingChosen.length}/${chosenLimit})` : `Аэльдарии: 1 избранный элитный архетип сохраняет базовую цену (занято ${existingChosen.length}/${chosenLimit})`)}</small></span>
                 </label>
@@ -468,6 +502,9 @@ export class EliteBecomeMixin {
                   <span><b>Сжечь 1 Очко Судьбы (−1500 XP, мин. 500 XP)</b><small>Снижает цену избранного архетипа · Судьба сейчас: ${Number(this.actor.system.fate?.value) || 0}/${Number(this.actor.system.fate?.max) || 0}</small></span>
                 </label>
               ` : ""}
+              ${entry.name === "Следопыт" ? `<label class="eb-opt-card"><input type="number" name="centuries" min="0" step="1" value="0" style="flex:0 0 64px"/>
+                <span><b>Полных столетий на Пути Изгоя</b><small>−500 XP за столетие сверх скидки за этапы Пути</small></span></label>` : ""}
+              ${pathPrice ? '<small data-eb-price-details></small>' : ""}
               <label class="eb-opt-card"><input type="checkbox" name="grant" checked/>
                 <span><b>Выдать преимущества</b><small>Характеристики, Раны, Порча, особые трейты и стартовые таланты</small></span>
               </label>
@@ -516,11 +553,25 @@ export class EliteBecomeMixin {
           }
           const burnFate = Boolean(burn?.checked && !burn.disabled);
           const slotIdx = modeVal === "add" ? addIdx : modeVal === "replaceOne" ? replaceIdx : 0;
-          const cost = calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx, freezeSlot, burnFate });
-          const mult = (isRiteAscension || isPitGladiator || freezeSlot) ? 1 : eliteMultiplier(slotIdx);
+          const centuries = root.querySelector('[name="centuries"]')?.value;
+          const cost = savedXp ?? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx, freezeSlot, burnFate, centuries });
+          const details = root.querySelector("[data-eb-price-details]");
+          if (details) {
+            const info = elitePathPrice(entry, this.actor.system, centuries);
+            details.textContent = [
+              (info.personal ? "По архетипу " : "База ") + info.price + " XP",
+              info.steps && (info.masters ? "Путей Воина от Мастера " : "Этапов Пути ") + info.steps,
+              info.discount && "Скидка −" + (info.price - info.base) + " XP",
+              info.min && "Минимум " + info.min + " XP"
+            ].filter(Boolean).join(" · ");
+          }
+          const mult = (savedXp != null || fixedGladiator || wychDiscount || isPitGladiator || freezeSlot)
+            ? 1 : eliteMultiplier(slotIdx - Number(isRiteAscension));
           if (valEl) valEl.textContent = cost ? String(cost) : "ГМ";
           if (lblEl) lblEl.textContent = burnFate ? "Цена (сожж. Судьба)" : (mult > 1 ? `Цена ×${mult}` : "Цена Становления");
         };
+        root.querySelector('[name="centuries"]')?.addEventListener("input", updatePricePreview);
+        updatePricePreview();
         root.querySelectorAll('input[name="mode"], input[name="freezeSlot"], input[name="burnFate"]').forEach(inp => {
           inp.addEventListener("change", updatePricePreview);
         });
@@ -537,86 +588,97 @@ export class EliteBecomeMixin {
     if (!res || res === "cancel") return;
     if (res._nameOnly) {
       const mode = res.mode || "replace";
+      if (!allowEliteEntry(this.actor, entry.name, mode)) return;
       if (mode !== "add") await this._revokeElite(mode === "replaceOne" ? entry.name : null);
-      return this._setEliteName(entry.name, entry, !!res.xp, mode, { freezeSlot: !!res.freezeSlot, burnFate: !!res.burnFate, applyPatron: !!res.applyPatron });
+      return this._setEliteName(entry.name, entry, !!res.xp, mode, { freezeSlot: !!res.freezeSlot, burnFate: !!res.burnFate, applyPatron: !!res.applyPatron, centuries: res.centuries });
     }
     await this._applyElite(entry, res, charParts, traitTokens);
   }
 
   /** Записать архетип без выдачи (имя + цена в опыт, поддержка мульти-элит ×2^n). */
-  async _setEliteName(name, entry, chargeXp = true, mode = "replace", { freezeSlot = false, burnFate = false, applyPatron = false } = {}) {
-    const existing = actorEliteEntries(this.actor);
-    const chosenLimit = chosenEliteSlotLimit(this.actor);
-    const prevChosen = Array.isArray(this.actor.system?.chosenElites)
-      ? this.actor.system.chosenElites.map(n => String(n || "").trim()).filter(Boolean)
-      : [];
-    const baseChosen = mode === "replace" ? [] : prevChosen;
-    const normName = String(name || "").trim();
-    const alreadyInChosen = Boolean(normName) && baseChosen.some(n => n.toLowerCase() === normName.toLowerCase());
-    const effFreezeSlot = Boolean(freezeSlot) && chosenLimit > 0 && (alreadyInChosen || baseChosen.length < chosenLimit);
-    if (freezeSlot && !effFreezeSlot) {
-      ui.notifications?.warn?.(`Лимит избранных элитных архетипов исчерпан (${baseChosen.length}/${chosenLimit}) — фиксация ×1 не применена.`);
-    }
-    const nextChosen = (effFreezeSlot && normName && !alreadyInChosen)
-      ? [...baseChosen, normName]
-      : baseChosen;
-    const curFateMax = Number(this.actor.system?.fate?.max) || 0;
-    const canBurnFate = chargeXp && effFreezeSlot && Boolean(burnFate) && !!this.actor.system?.fate && curFateMax >= 1;
-    if (burnFate && !canBurnFate) {
-      ui.notifications?.warn?.("Сжигание Судьбы требует доступного очка и покупки избранного архетипа за XP.");
-    }
-    const costOpts = { freezeSlot: effFreezeSlot, burnFate: canBurnFate };
-    let nextList;
-    if (mode === "add") {
-      const slotIdx = countEscalatingElites(this.actor);
-      const xp = chargeXp ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx, ...costOpts }) : 0;
-      nextList = [...existing, { name, xp, order: existing.length }];
-    } else if (mode === "replaceOne") {
-      const idx = Math.max(0, existing.findIndex(e => e.name === name));
-      const slotIdx = countEscalatingElites(this.actor, { beforeName: name });
-      const xp = chargeXp ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx, ...costOpts }) : (existing[idx]?.xp || 0);
-      nextList = existing.map((e, i) => i === idx ? { ...e, name, xp } : e);
-    } else {
-      const xp = chargeXp ? calcEliteXpCost(entry, this.actor, { slotIndex: 0, ...costOpts }) : 0;
-      nextList = name ? [{ name, xp, order: 0 }] : [];
-    }
-    const totalXp = nextList.reduce((s, e) => s + (Number(e.xp) || 0), 0);
-    const upd = {
-      "system.eliteArchetypes": nextList,
-      "system.eliteArchetype": formatEliteSummary(nextList),
-      "system.experience.spentElite": totalXp
-    };
-    if (chosenLimit > 0 || prevChosen.length > 0) {
-      upd["system.chosenElites"] = nextChosen;
-    }
-    if (canBurnFate) {
-      const nextBurned = (Number(this.actor.system.fate.burned) || 0) + 1;
-      const nextMax = Math.max(0, curFateMax - 1);
-      upd["system.fate.burned"] = nextBurned;
-      upd["system.fate.value"] = Math.max(0, Math.min(Number(this.actor.system.fate.value) || 0, nextMax));
-    }
-    const isAelBranch = isAeldariBranch(this.actor.system?.race);
-    let appliedPatron = "";
-    if (applyPatron) {
-      const entryPatron = resolveEntryPatronGod(entry);
-      if (entryPatron) {
-        if (!isAelBranch) upd["system.alignment"] = "heretic";
-        else if (this.actor.system?.alignment) upd["system.alignment"] = "";
-        upd["system.patronGod"] = entryPatron.key;
-        appliedPatron = entryPatron.label;
+  async _setEliteName(name, entry, chargeXp = true, mode = "replace", options = {}) {
+    return inOwnerTurn(this.actor, "elitePurchase", async () => {
+      const { freezeSlot = false, burnFate = false, applyPatron = false, centuries = 0 } = options;
+      if (!allowEliteEntry(this.actor, name, mode)) return;
+      const existing = actorEliteEntries(this.actor);
+      const previous = existing.find(e => e.name.toLowerCase() === name.toLowerCase());
+      if (mode === "add" && previous || mode === "replaceOne" && !previous) return;
+      const savedXp = mode === "replaceOne" ? savedWychXp(this.actor, name) : undefined;
+      const fixedGladiator = isWychGladiator(this.actor, name);
+      const chosenLimit = chosenEliteSlotLimit(this.actor);
+      const prevChosen = Array.isArray(this.actor.system?.chosenElites)
+        ? this.actor.system.chosenElites.map(n => String(n || "").trim()).filter(Boolean)
+        : [];
+      const baseChosen = mode === "replace" ? [] : prevChosen;
+      const normName = String(name || "").trim();
+      const alreadyInChosen = Boolean(normName) && baseChosen.some(n => n.toLowerCase() === normName.toLowerCase());
+      const effFreezeSlot = Boolean(freezeSlot) && !fixedGladiator && savedXp == null && chosenLimit > 0 && (alreadyInChosen || baseChosen.length < chosenLimit);
+      if (freezeSlot && !effFreezeSlot && !fixedGladiator && savedXp == null) {
+        ui.notifications?.warn?.(`Лимит избранных элитных архетипов исчерпан (${baseChosen.length}/${chosenLimit}) — фиксация ×1 не применена.`);
       }
-    }
-    const nextAlignment = upd["system.alignment"] ?? this.actor.system?.alignment;
-    if (
-      !isAelBranch
-      && nextAlignment !== "heretic"
-      && nextList.some(e => /^Благословл[её]нный$/i.test(e.name))
-      && (Number(this.actor.system?.faithPoints?.value) || 0) <= 0
-    ) {
-      upd["system.faithPoints.value"] = Math.max(3, Number(this.actor.system?.faithPoints?.max) || 3);
-    }
-    await this.actor.update(upd);
-    return { burnedFate: canBurnFate, appliedPatron };
+      const nextChosen = (effFreezeSlot && normName && !alreadyInChosen)
+        ? [...baseChosen, normName]
+        : baseChosen;
+      const curFateMax = Number(this.actor.system?.fate?.max) || 0;
+      const canBurnFate = chargeXp && effFreezeSlot && Boolean(burnFate) && !!this.actor.system?.fate && curFateMax >= 1;
+      if (burnFate && !canBurnFate) {
+        ui.notifications?.warn?.("Сжигание Судьбы требует доступного очка и покупки избранного архетипа за XP.");
+      }
+      const costOpts = { freezeSlot: effFreezeSlot, burnFate: canBurnFate, centuries };
+      let nextList;
+      if (mode === "add") {
+        const slotIdx = countEscalatingElites(this.actor);
+        const xp = chargeXp ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx, ...costOpts }) : 0;
+        nextList = [...existing, { name, xp, order: existing.length }];
+      } else if (mode === "replaceOne") {
+        const slotIdx = countEscalatingElites(this.actor, { beforeName: name });
+        const xp = savedXp ?? (chargeXp ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx, ...costOpts }) : previous.xp);
+        nextList = existing.map(e => e === previous ? { ...e, name, xp } : e);
+      } else {
+        const xp = chargeXp ? calcEliteXpCost(entry, this.actor, { slotIndex: 0, ...costOpts }) : 0;
+        nextList = name ? [{ name, xp, order: 0 }] : [];
+      }
+      const totalXp = nextList.reduce((s, e) => s + (Number(e.xp) || 0), 0);
+      const upd = {
+        "system.eliteArchetypes": nextList,
+        "system.eliteArchetype": formatEliteSummary(nextList),
+        "system.experience.spentElite": totalXp
+      };
+      if (chargeXp && mode !== "replaceOne" && nextList.at(-1)?.xp > 0 && hasWychDiscount(this.actor, name)) {
+        upd[`flags.${NS}.wychDiscountUsed`] = name;
+      }
+      if (chosenLimit > 0 || prevChosen.length > 0) {
+        upd["system.chosenElites"] = nextChosen;
+      }
+      if (canBurnFate) {
+        const nextBurned = (Number(this.actor.system.fate.burned) || 0) + 1;
+        const nextMax = Math.max(0, curFateMax - 1);
+        upd["system.fate.burned"] = nextBurned;
+        upd["system.fate.value"] = Math.max(0, Math.min(Number(this.actor.system.fate.value) || 0, nextMax));
+      }
+      const isAelBranch = isAeldariBranch(this.actor.system?.race);
+      let appliedPatron = "";
+      if (applyPatron) {
+        const entryPatron = resolveEntryPatronGod(entry);
+        if (entryPatron) {
+          if (!isAelBranch) upd["system.alignment"] = "heretic";
+          else if (this.actor.system?.alignment) upd["system.alignment"] = "";
+          upd["system.patronGod"] = entryPatron.key;
+          appliedPatron = entryPatron.label;
+        }
+      }
+      const nextAlignment = upd["system.alignment"] ?? this.actor.system?.alignment;
+      if (
+        !isAelBranch
+        && nextAlignment !== "heretic"
+        && nextList.some(e => /^Благословл[её]нный$/i.test(e.name))
+        && (Number(this.actor.system?.faithPoints?.value) || 0) <= 0
+      ) {
+        upd["system.faithPoints.value"] = Math.max(3, Number(this.actor.system?.faithPoints?.max) || 3);
+      }
+      await this.actor.update(upd);
+      return { burnedFate: canBurnFate, appliedPatron };
+    });
   }
 
   /** Снять всё (или только указанный архетип), что выдал прежний архетип, и откатить Раны/Порчу. */
@@ -660,6 +722,8 @@ export class EliteBecomeMixin {
 
   async _applyElite(entry, form, charParts, traitTokens) {
     const mode = form.mode || "replace";
+    if (!allowEliteEntry(this.actor, entry.name, mode)) return;
+    if (mode === "add" && actorEliteEntries(this.actor).some(e => e.name === entry.name)) return;
     const priorWounds = Number(this.actor.system.wounds?.value) || 0;
     const prior = mode === "add" ? null : await this._revokeElite(mode === "replaceOne" ? entry.name : null);
     const flag = { [NS]: { eliteGrant: entry.name } };
@@ -710,28 +774,7 @@ export class EliteBecomeMixin {
       };
 
       const traitDocs = await packDocs("warhammer-dbc.traits").catch(() => []);
-      const own = traitDocs.filter(d => d.folder?.name === entry.name && d.folder?.folder?.name === "Элитные архетипы");
-      const mergeFlag = (baseFlags) => safeMergeFlag(baseFlags, flag);
-      const ownTraitsData = (own.length
-        ? own.map(d => {
-            const o = d.toObject();
-            delete o._id;
-            delete o.folder;
-            delete o.sort;
-            return { ...o, flags: mergeFlag(o.flags) };
-          })
-        : (entry.traits || []).map(([tName, tText]) => ({
-            name: tName,
-            type: "trait",
-            img: eliteEmblemPath(entry),
-            system: {
-              description: "", notes: "", benefit: tText,
-              source: `Элитный архетип: ${entry.name}`,
-              hasRating: false, rating: 0, hasRating2: false, rating2: 0,
-              effects: { charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [], armourAll: 0, fearRating: 0, sizeMod: 0, initMod: 0, speedMod: 0 }
-            },
-            flags: mergeFlag({})
-          }))).map(enrichTraitItemEffects);
+      const ownTraitsData = eliteTraitGrants(entry, traitDocs);
 
       // Отделяем трейты, ошибочно указанные в freeTalents (напр. Мастер Казней: Fanatic, Unnatural Senses, Warp Sight).
       const extraTraitsFromTalents = [];
@@ -744,7 +787,10 @@ export class EliteBecomeMixin {
       }
 
       const create = [marker, ...ownTraitsData];
-      let grantedMechImplants = 0;
+      // У Варп-Кузнеца комплект описан собственной чертой, а не в freeTraits.
+      const nativeImplants = ownTraitsData.some(d => /^Mechanicum Implants\b/i.test(d.name));
+      let grantedMechImplants = nativeImplants && this._grantMechanicusImplants
+        ? await this._grantMechanicusImplants(entry.name) : 0;
       for (const [i, raw] of traitTokens.entries()) {
         const tok = /\s+или\s+/i.test(raw) ? (form[`trait-${i}`] || orOptions(raw)[0]) : raw;
         if (/^Mechanicum\s+Implants\b/i.test(stripEditorialTraitParens(tok).text)) {
@@ -803,7 +849,7 @@ export class EliteBecomeMixin {
       if (gearResult.matched?.length) log.push(`снаряжение: ${gearResult.matched.length}`);
     }
 
-    const setRes = await this._setEliteName(entry.name, entry, !!form.xp, mode, { freezeSlot: !!form.freezeSlot, burnFate: !!form.burnFate, applyPatron: !!form.applyPatron });
+    const setRes = await this._setEliteName(entry.name, entry, !!form.xp, mode, { freezeSlot: !!form.freezeSlot, burnFate: !!form.burnFate, applyPatron: !!form.applyPatron, centuries: form.centuries });
     if (setRes?.appliedPatron) log.push(`Покровительство: ${setRes.appliedPatron}`);
     const gearLines = [];
     if (entry.gear && form.grant) {

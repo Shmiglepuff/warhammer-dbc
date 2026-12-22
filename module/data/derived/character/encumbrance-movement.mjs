@@ -70,6 +70,7 @@ export function prepareEncumbranceAndMovement(ctx) {
   const feudalCarryBonus = feudalCarryBonusForActor(actor);
   system.armorCarrySBonus = armorCarrySBonus;
   system.encumbrance.max = _calcMaxCarry(sb + feudalCarryBonus + armorCarrySBonus + tb);
+  if (ctx.chaosDoubleCarry) system.encumbrance.max *= 2;
 
   // ── Мириада Масок Арлекина (Ответвления #2858–2864) ───────────────────
   const isHarlequin = system.race === "harlequin"
@@ -147,11 +148,15 @@ export function prepareEncumbranceAndMovement(ctx) {
       ? 0
       : spd * (hasSprintTalent ? 28 : 14);
   } else {
-    halfMove = spd;
-    move     = spd * 2;
-    charge   = (isProne || stance === "rapidstrike") ? 0 : spd * 3;
-    run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody")) ? 0 : spd * 6;
+    halfMove = spd * (ctx.xenosDance ? 2 : 1);
+    const performance = ctx.xenosDance || ctx.elite?.has("performance");
+    move     = spd * (performance ? 3 : 2);
+    charge   = (isProne || stance === "rapidstrike") ? 0 : spd * (performance ? 6 : 3);
+    run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody")) ? 0 : spd * (performance ? 12 : 6);
   }
+
+  if (ctx.elite?.has("fleshmetal")) charge = Math.min(move, charge);
+  if (ctx.elite?.has("giant") || ctx.elite?.has("fleshmetal")) run = 0;
 
   // Фрейм Ремесленника (стр. 273): скорость Бега уменьшается до скорости Натиска (снимается Максимусом).
   if (frameState?.runEqualsCharge && run > charge) {
@@ -175,6 +180,7 @@ export function prepareEncumbranceAndMovement(ctx) {
 
   system.armorNoRun  = armorNoRun;
   system.armorNoMove = armorNoMove;
+  system.movement.spd = spd;
   system.movement.halfMove = halfMove;
   system.movement.move     = move;
   system.movement.charge   = charge;
@@ -202,7 +208,7 @@ export function prepareEncumbranceAndMovement(ctx) {
   }
   if (hasScourgeWings) {
     wingsFlyer = (hasHollowBones && hasModMuscles)
-      ? Math.max(1, (agBonus + 2) + 4 + (hasHawkWings ? 2 : 0) + (hasHawkFeathers ? 2 : 0))
+      ? Math.max(1, (agBonus + (ctx.xenosFlying ? 0 : 2)) + 4 + (hasHawkWings ? 2 : 0) + (hasHawkFeathers ? 2 : 0))
       : 8;
   }
 

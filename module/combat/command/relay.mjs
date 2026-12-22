@@ -1,4 +1,5 @@
 // module/combat/command/relay.mjs
+import { hasChaosRule } from "../../elite/chaos-rules.mjs";
 // GM-релей Командования с авторизацией участников отряда и защитой чужих/враждебных акторов.
 
 import {
@@ -157,12 +158,13 @@ export async function _applyCommandActorOp(req, user) {
   const isMemberRef = (ref) => members.some(m => memberMatchesActor(m, ref));
 
   if (req.op === "clearPinned" && Array.isArray(req.actorRefs || req.actorIds)) {
+    if (hasChaosRule(resolveCmdActor(sq.commanderUuid || sq.commanderId), "moritat")) return;
     const refs = req.actorRefs || req.actorIds;
     for (const ref of refs.slice(0, 50)) {
       if (typeof ref !== "string" || !isMemberRef(ref)) continue;
       const a = resolveCmdActor(ref);
       if (!a || !isAuthorizedSquadMemberActor(a, user)) continue;
-      if (a.system?.conditions?.pinned) {
+      if (a.system?.conditions?.pinned && !hasChaosRule(a, "moritat")) {
         await a.update({ "system.conditions.pinned": false });
       }
     }

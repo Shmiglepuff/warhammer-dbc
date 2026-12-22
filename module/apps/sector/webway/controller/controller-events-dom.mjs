@@ -1,6 +1,10 @@
 // module/apps/sector/webway/controller/controller-events-dom.mjs
 // Клавиатурные горячие клавиши, сброс фокуса полей Досье и делегирование DOM-событий `.sx-webway`.
 
+import { travelKeys,travel,reducedMotion } from "../workshop/navigation.mjs";
+import { cancelWorkshopDrag } from "../workshop/session.mjs";
+import { libraryResults } from "../workshop/panel.mjs";
+import { setSoundLevel } from "../commorragh/soundscape.mjs";
 import { D, CB } from "../../state-storage.mjs";
 import { renderOverviewListsHtml } from "../webway-inspector.mjs";
 import {
@@ -62,13 +66,52 @@ export async function flushFocusedInspectorField(host) {
 export function wireWebwayKeyboard() {
   if (ST.keyWired || typeof window === "undefined") return;
   ST.keyWired = true;
+  window.addEventListener("keyup",ev=>{
+    const w=ST.city?.workshop;
+    if(w?.held){w.held.delete(ev.code);w.fast=ev.shiftKey;}
+  },true);
+  const release=()=>ST.city?.workshop?.held?.clear();
+  window.addEventListener("blur",release);
+  document.addEventListener("visibilitychange",release);
   window.addEventListener("keydown", async ev => {
     if (!D.open || D.tab !== "webway" || !ST.host) return;
     const tag = ev.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.target?.isContentEditable) return;
     const isGM = Boolean(game.user?.isGM);
-    const canEdit = isGM && !ST.asPlayer && !(ST.level===2 && ST.dioramaKey==="commorragh" && ST.inspCollapsed);
+    const canEdit = isGM && !ST.asPlayer && !(ST.level===2 && ST.dioramaKey==="commorragh" && (ST.inspCollapsed || ST.city?.district));
 
+    if (ST.level===2 && ST.city?.workshop) {
+      const w=ST.city.workshop;
+      const ctrl=ev.ctrlKey||ev.metaKey;
+      const keys={KeyT:"terrain",KeyV:"select",KeyW:"move",KeyR:"rotate",KeyS:"scale",KeyB:"place",KeyL:"link",KeyX:"erase",KeyH:"pan"};
+      const ops={KeyQ:"turn:-15",KeyE:"turn:15",KeyG:"grid",KeyF:"focus",Delete:"delete",Backspace:"delete",ArrowLeft:"nudge:left",ArrowRight:"nudge:right",ArrowUp:"nudge:up",ArrowDown:"nudge:down",PageUp:"nudge:lift",PageDown:"nudge:lower"};
+      const chords={KeyZ:ev.shiftKey?"redo":"undo",KeyY:"redo",KeyD:"duplicate",KeyV:"paste",KeyC:"copy",KeyS:"save",KeyA:"all"};
+      let cmd=w.edit?(ctrl?chords[ev.code]:keys[ev.code]?"tool:"+keys[ev.code]:ops[ev.code]):"";
+      if(!ctrl&&!ev.altKey&&!document.querySelector("dialog[open]")){
+        if(!w.edit&&travelKeys.has(ev.code)){
+          ev.preventDefault();ev.stopPropagation();
+          w.held??=new Set();w.held.add(ev.code);w.fast=ev.shiftKey;
+          if(reducedMotion()){travel(ST,.09);drawFrame();}
+          return;
+        }
+        if(ev.code==="KeyC"&&w.map.expansive)cmd="street";
+      }
+      if(ev.key==="Home")cmd="fit";
+      if(ev.key==="Escape"){
+        if(ST.drag?.mode?.startsWith("wk-")){
+          cancelWorkshopDrag(ST);renderChromeAndCanvas(ST.host,ST.ctx);
+          ev.stopPropagation();ev.preventDefault();return;
+        }
+        cmd=w.edit&&w.tool!=="select"?"tool:select":w.edit&&w.selected.length?"select":"back";
+      }
+      if(ST.drag?.mode==="wk-land"&&cmd){ev.preventDefault();ev.stopPropagation();return;}
+      if(cmd&&!ev.altKey&&!document.querySelector("dialog[open]")){
+        ev.preventDefault();ev.stopPropagation();
+        const [op,id=""]=cmd.split(":");
+        await CTRL_HOOKS.handleWebwayAction?.("cc-w-"+op,{dataset:{id}},ST.host);
+      }
+      return;
+    }
     if (ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
@@ -79,6 +122,10 @@ export function wireWebwayKeyboard() {
           ST.drag = null;
           if (canEdit && ST.dioramaTool !== "select") ST.dioramaTool = "select";
           renderChromeAndCanvas(ST.host, ST.ctx);
+          return;
+        }
+        if (ST.city?.district) {
+          await CTRL_HOOKS.handleWebwayAction?.("cc-city", {dataset:{}}, ST.host);
           return;
         }
         if (ST.dioramaSelId) {
@@ -184,6 +231,24 @@ export function wireWebwayKeyboard() {
 }
 
 export function wireWebwayDomEvents(host) {
+  host.addEventListener("dragstart",ev=>{
+    const card=ev.target.closest('[data-wwact="cc-w-asset"]');
+    if(!card||!ST.city?.workshop?.edit)return;
+    ev.dataTransfer.setData("application/x-dbc-structure",card.dataset.id);
+    ev.dataTransfer.effectAllowed="copy";
+  });
+  host.addEventListener("dragover",ev=>{
+    if(ST.city?.workshop?.edit&&ev.target.closest(".ww-stage")&&ev.dataTransfer.types.includes("application/x-dbc-structure")){
+      ev.preventDefault();ev.dataTransfer.dropEffect="copy";
+    }
+  });
+  host.addEventListener("drop",ev=>{
+    const area=ev.target.closest(".ww-stage"),id=ev.dataTransfer?.getData("application/x-dbc-structure");
+    if(!ST.city?.workshop?.edit||!area||!id)return;
+    ev.preventDefault();ev.stopPropagation();
+    const r=area.getBoundingClientRect();
+    void CTRL_HOOKS.handleWebwayAction?.("cc-w-drop",{dataset:{id,x:ev.clientX-r.left,y:ev.clientY-r.top}},host);
+  });
   // Двойной клик по узлу в списке Досье тоже сразу переносит в его подробную 3D-диораму
   host.addEventListener("dblclick", async ev => {
     if (ST.level === 2 || ST.transitioning) return;
@@ -241,15 +306,27 @@ export function wireWebwayDomEvents(host) {
     const actEl = ev.target.closest("[data-wwact]");
     if (!actEl) return;
     const act = actEl.dataset.wwact;
-    if (actEl.tagName === "INPUT" || actEl.tagName === "SELECT") return;
+    if (["INPUT","SELECT","TEXTAREA"].includes(actEl.tagName)) return;
     ev.preventDefault();
     if (act === "cc-level") ST.city.multiLayer = ev.shiftKey;
+    if(act==="cc-w-select")actEl.dataset.multi=ev.ctrlKey||ev.metaKey?"1":"";
     await CTRL_HOOKS.handleWebwayAction?.(act, actEl, host);
   });
 
   // Живой поиск в Досье без потери фокуса инпута + live range label
   host.addEventListener("input", ev => {
     const target = ev.target;
+    if (target.dataset?.wsearch&&ST.city?.workshop?.edit){
+      const w=ST.city.workshop;
+      w.query=target.value;
+      const results=host.querySelector(".wk-results");
+      if(results){results.innerHTML=libraryResults(w);results.scrollTop=0;}
+      return;
+    }
+    if (target.dataset?.wwact === "cc-volume") {
+      setSoundLevel(target.value);
+      return;
+    }
     if (target.dataset?.wwsearch === "1") {
       ST.searchQuery = String(target.value || "");
       const W = currentWebway();
@@ -323,6 +400,12 @@ export function wireWebwayDomEvents(host) {
 
   host.addEventListener("change", async ev => {
     const target = ev.target;
+    if(target.dataset?.wf==="template"){
+      const size=host.querySelector('[data-wf="size"]');
+      const big=target.value==="metropolis";
+      if(size){size.min=big?"240":"24";size.value=big?"320":"80";}
+      return;
+    }
     if (target.dataset?.wwFlushed === "1") {
       delete target.dataset.wwFlushed;
       return;

@@ -1,10 +1,12 @@
+import { activeWychTalent, superagilityHits } from "../../elite/wych.mjs";
+import { xenosMinHits, mantleActive, xenosTarget, xenosAfterAttack } from "../../elite/xenos-passives.mjs";
 // module/combat/attack/hit-roll.mjs
 // Этап 2 конвейера атаки: бросок d100 (вкл. Спаренное/Судьба), заклинивание, место попадания, число попаданий и расход патронов.
 
 import { HIT_LOCATIONS }                          from "../../constants/combat.mjs";
 import { vehicleHitLocation }                     from "../../constants/vehicle.mjs";
 import { _getAmmoSpent, chatMode, applyChatMode } from "../../helpers/utils.mjs";
-import { evalTest, testOpts }                     from "../../helpers/test.mjs";
+import { evalTest, testOpts, rollTest }                     from "../../helpers/test.mjs";
 import { esc }                                    from "../../helpers/html.mjs";
 import { jamThreshold, buildPropertyChatBlock }   from "../weapon-properties.mjs";
 import { isSplinter }                             from "../../constants/drukhari-splinter.mjs";
@@ -31,11 +33,24 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     effMagMax, effRofSemi, effRofFull, hasMag, pointBlank, maximalOn
   } = profile;
 
+  // Тест по правилам стр. 25: 1–5 / 96+ — крит, Предел ≤0 — авто-провал,
+  // Unnatural WS/BS — +½X Успеха к успешной атаке.
+  // critFailMod (Открытый Механизм −5, Дополнительная Голова −2 и др.) сдвигает порог крит. провала.
+  const tOpts = testOpts(actor, charKey);
+  if (Number(profile?.critFailMod)) {
+    const baseCf = Number(tOpts.critFailAt) || 96;
+    tOpts.critFailAt = Math.max(50, Math.min(100, baseCf + Number(profile.critFailMod)));
+  }
+  const advantage = opts.forcedRoll == null && isMelee && (opts.isSwift || opts.isLightning)
+    && activeWychTalent(actor, "Performance of Blades")
+    ? await rollTest(threshold, { ...tOpts, mode: "adv" }) : null;
+  const advantageRoll = advantage?.rolls.find(r => r !== advantage.roll);
+
   // forcedRoll задаётся при перебросе/+10 за Очко Судьбы — повторяем ту же
   // атаку с заданным значением d100 (а не бросаем заново).
   let roll = (opts.forcedRoll != null)
     ? await new Roll(String(Math.max(1, Math.min(100, opts.forcedRoll)))).evaluate()
-    : await new Roll("1d100").evaluate();
+    : advantage?.roll ?? await new Roll("1d100").evaluate();
 
   // Спаренное/Квад (стр. 170): два броска атаки, стрелок выбирает лучший;
   // если оба успешны — выбранный наносит +1 попадание.
@@ -48,14 +63,6 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
   const rv       = roll.total;
   const rollMode = chatMode();
 
-  // Тест по правилам стр. 25: 1–5 / 96+ — крит, Предел ≤0 — авто-провал,
-  // Unnatural WS/BS — +½X Успеха к успешной атаке.
-  // critFailMod (Открытый Механизм −5, Дополнительная Голова −2 и др.) сдвигает порог крит. провала.
-  const tOpts = testOpts(actor, charKey);
-  if (Number(profile?.critFailMod)) {
-    const baseCf = Number(tOpts.critFailAt) || 96;
-    tOpts.critFailAt = Math.max(50, Math.min(100, baseCf + Number(profile.critFailMod)));
-  }
   const test  = evalTest(rv, threshold, tOpts);
 
   // Беспомощная цель (стр. 43): рукопашные атаки и выстрелы в упор/в рукопашной
@@ -191,6 +198,7 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
       if (opts.isSwift)     hitsCount = Math.min(Math.ceil(deg / 2), wsB) + maskExtraHit + modSwiftHit;
       // Молниеносная Атака (стр. 73): попадание за каждый Успех, макс. WS.b (+1 Маска Света / Открытый Механизм / Двухниточная).
       if (opts.isLightning) hitsCount = Math.min(deg, wsB) + maskExtraHit + modSwiftHit;
+      hitsCount = Math.max(hitsCount, xenosMinHits(actor, opts));
       // Мульти-удар (X) (стр. 169): доп. попадание за каждый нечётный Успех
       // после первого (3, 5, 7…), всего не более X попаданий.
       if (wp.multiStrikeRating > 0 && !opts.isSwift && !opts.isLightning) {
@@ -245,6 +253,14 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     }
   }
 
+  const target = attackTargets == null ? xenosTarget(opts) : attackTargets.length === 1
+    ? (attackTargets[0].actor || attackTargets[0].document?.actor) : null;
+  if (hitsCount > 1 && mantleActive(target)) hitsCount--;
+  const initialHits = hitsCount;
+  hitsCount = superagilityHits(target, hitsCount, rofMode, opts);
+  if (tfx.xenosKnight && hit) profile.xenosDodgeMod = -Math.min(40, deg * 5);
+  if (opts.forcedRoll == null && !opts.skipAmmo) await xenosAfterAttack(actor, target, hitsCount, rofMode);
+
   // Место конкретного попадания: у техники 1-е и 2-е — в часть, остальные в Корпус;
   // у существ — множественные (3+) идут в Торс.
   // Импульсное (Impulse, Эльдар): каждый 4-й выстрел в очереди попадает в Сочленение.
@@ -277,7 +293,7 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
 
   return {
     jammed: false,
-    roll,
+    roll, advantageRoll, deferSuperagility: !target, avoidedByAgility: initialHits - hitsCount,
     twinRoll,
     rv,
     rollMode,

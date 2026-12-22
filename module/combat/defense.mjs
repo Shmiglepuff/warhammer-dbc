@@ -1,3 +1,4 @@
+import { bloodDancer } from "../elite/wych.mjs";
 import { talentTestMods } from "../constants/talent-mechanics.mjs";
 import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { safeUuidSync } from "../helpers/actor-resolve.mjs";
@@ -23,13 +24,13 @@ import { weaponCanParryFlexible } from "../weapons/aeldari-drukhari.mjs";
 // по 2 Успеха за попадание). Крит. Успех атаки даёт −30 (приходит в extraMod).
 
 /** Сколько попаданий отменено и HTML-итог. hits — попаданий в атаке. */
-export function evasionOutcome(test, hits = 1, cost = 1, verb = "Уклонение") {
+export function evasionOutcome(test, hits = 1, cost = 1, verb = "Уклонение", grouped = false) {
   hits = Math.max(1, Number(hits) || 1);
   cost = Math.max(1, Number(cost) || 1);
   if (!test.success) {
     return { evaded: 0, html: `<span class="roll-failure">${verb} провалено — ${test.deg} ${_degWord(test.deg)}. Попадания проходят.</span>` };
   }
-  const evaded = Math.min(hits, Math.floor(test.deg / cost));
+  const evaded = grouped && test.deg >= cost ? hits : Math.min(hits, Math.floor(test.deg / cost));
   const left   = hits - evaded;
   const costNote = cost > 1 ? ` (по ${cost} Успеха за попадание — Запрещённый Приём)` : "";
   if (evaded <= 0) {
@@ -106,7 +107,7 @@ function walkerPilot(vehicle) {
   return op && op !== vehicle ? op : null;
 }
 
-export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
+export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1, grouped = false) {
   const isWalker = actor.type === "vehicle";
   let roller = actor;
   let walkerPen = 0;
@@ -152,7 +153,7 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
   if (test.success && sit.bonusDeg) test.deg += sit.bonusDeg;
   if (test.success && sit.degX2) test.deg *= 2;
   const rv       = test.roll.total;
-  const out      = evasionOutcome(test, hits, cost, "Уклонение");
+  const out      = evasionOutcome(test, hits, cost, "Уклонение", grouped);
   const rollMode = chatMode();
 
   const modParts = [...walkerParts];
@@ -175,7 +176,7 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
           Ag: <b>${agTotal}</b>${modParts.length ? ` (${modParts.join(", ")})` : ""}
           → Порог: <b>${threshold}</b>${test.other != null ? ` · ${test.mode === "adv" ? "Преимущество" : "Помеха"} (второй: ${test.other})` : ""}
         </div>
-        ${hits > 1 ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Попаданий в атаке: <b>${hits}</b> — каждый Успех отменяет одно${cost > 1 ? ` (×${cost})` : ""}</div>` : ""}
+        ${grouped ? `<div class="roll-threshold">Неизбежный · одиночный выстрел за ${cost} усп. без движения.</div>` : hits > 1 ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Попаданий в атаке: <b>${hits}</b> — каждый Успех отменяет одно${cost > 1 ? ` (×${cost})` : ""}</div>` : ""}
         <div class="roll-dice">Бросок: <b>${rv}</b></div>
         <div class="roll-outcome">${out.html}${testNotes(test)}</div>
         ${sit.tips?.length ? `<div class="roll-threshold" style="font-size:0.82em;">Можно учесть (решает ГМ): ${sit.tips.join("; ")}</div>` : ""}
@@ -189,6 +190,7 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
 }
 
 export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, {
+  grouped = false,
   unarmedAttack = false,
   unarmedWarrior = false,
   attackerFlexible = false,
@@ -346,6 +348,7 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, {
   // Свойства парирующего оружия (+ модификации): Защитное (+15), Дуэлянтское (+10), Шаг За Шагом (+10 ситуативно), Силовое поле, Укреплённое
   const parryProps = parryWeapon ? resolveWeaponPropsList(mergeWeaponPropEntries(parryWeapon, modFx)) : [];
   const pwp         = aggregateAuto(parryProps);
+  if (bloodDancer(roller, parryWeapon)) pwp.powerField = true;
   const defBonus    = (pwp.defensive ? 15 : 0) + (pwp.duelingWeapon ? 10 : 0);
   if (pwp.stepByStep) sit.tips.push("Шаг За Шагом (+10 в продолжении ближнего боя)");
   // Безоружный бой (стр. 40): вооружённый +20 против безоружной атаки (кроме Unarmed Warrior/Master),
@@ -362,7 +365,7 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, {
   if (test.success && sit.bonusDeg) test.deg += sit.bonusDeg;
   if (test.success && sit.degX2) test.deg *= 2;
   const rv       = test.roll.total;
-  const out      = evasionOutcome(test, hits, cost, "Парирование");
+  const out      = evasionOutcome(test, hits, cost, "Парирование", grouped);
   const parried  = out.evaded > 0;
   const rollMode = chatMode();
 
@@ -423,7 +426,7 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, {
           WS: <b>${wsTotal}</b>${modParts.length ? ` (${modParts.join(", ")})` : ""}
           → Порог: <b>${threshold}</b>${test.other != null ? ` · ${test.mode === "adv" ? "Преимущество" : "Помеха"} (второй: ${test.other})` : ""}
         </div>
-        ${hits > 1 ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Попаданий в атаке: <b>${hits}</b> — каждый Успех отменяет одно${cost > 1 ? ` (×${cost})` : ""}</div>` : ""}
+        ${grouped ? `<div class="roll-threshold">Неизбежный · одиночный выстрел за ${cost} усп. без движения.</div>` : hits > 1 ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Попаданий в атаке: <b>${hits}</b> — каждый Успех отменяет одно${cost > 1 ? ` (×${cost})` : ""}</div>` : ""}
         ${parryWeapon
           ? `<div style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);margin-bottom:2px;">
                Оружие: ${esc(parryWeapon.name)} (Баланс ${balance >= 0 ? "+" : ""}${balance})

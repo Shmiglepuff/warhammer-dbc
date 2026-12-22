@@ -22,17 +22,19 @@ export function buildCityCrossing(link, a, b) {
   const length = Math.hypot(dx,b.y-a.y,dz);
   const chain = link.type === "chainbridge";
   const arch = link.type === "skybridge";
+  const rupture = link.rift && link.damage > 0;
+  const drop = rupture ? Math.min(length*.14, 1.6+link.damage*.042) : 0;
   const segs = Math.max(10,Math.min(26,Math.round(length*.48)));
   const at = (t,offset=0,dy=0) => {
     const p = evalQuadBezier(ctrl,t);
     p[0] += offset*dz/planar;
     p[2] -= offset*dx/planar;
-    p[1] += dy;
+    p[1] += dy - drop*Math.max(0,1-Math.abs(t-.5)*2.5)**3;
     return p;
   };
   if (arch || chain) {
     // Откидные концы закрытого перехода разомкнуты посередине.
-    const spans = link.closed ? [[0,.426],[.574,1]] : [[0,1]];
+    const spans = rupture ? [[0,.4],[.6,1]] : link.closed ? [[0,.426],[.574,1]] : [[0,1]];
     for (const [start,end] of spans) {
       const n = Math.round(segs*(end-start));
       const ts = Array.from({length:n+1},(_,i) => start+(end-start)*i/n);
@@ -51,6 +53,15 @@ export function buildCityCrossing(link, a, b) {
         }
       }
       mesh.addTube(ts.map(t=>at(t,0,width+.05)),.067,4,light);
+      if (rupture) {
+        const tip=start?start:end,dir=start?-1:1;
+        // Перебитые прутья настила, по-разному загибающиеся у двух кромок.
+        for(let j=-2;j<=2;j++) {
+          const off=j*.38*width, dt=dir*(.019+.013*Math.cos(4*j+dir));
+          const bend=-.28-.39*Math.cos(j+dir);
+          mesh.addTube([at(tip,off),at(tip+dt,off,bend),at(tip+dt*1.7,off*1.3,1.8*bend)],.044,4,j%2?iron:brass);
+        }
+      }
       for (const t of [start + .18*(end-start),end - .18*(end-start)]) {
         const [x,y,z]=at(t,0,-.45);
         mesh.addCone({x,y,z,h:2.2,r:.49,segs:5,rx:Math.PI,mat:iron});
@@ -64,7 +75,7 @@ export function buildCityCrossing(link, a, b) {
     for (const offset of offsets) {
       for(let i=0;i<segs;i++) {
         const t=(i+.5)/segs;
-        if(link.closed && Math.abs(t-.5)<.097) continue;
+        if((link.closed||rupture) && Math.abs(t-.5)<.097) continue;
         mesh.addTube([at(i/segs,offset),at((i+(tunnel?1:.64))/segs,offset)],tunnel?.049:.096,4,light);
       }
     }
@@ -75,12 +86,25 @@ export function buildCityCrossing(link, a, b) {
 /** Малый рейдер идёт носом вдоль локальной оси +Z. */
 export function buildCitySkimmer() {
   const b = new DioramaMeshBuilder();
-  b.addCone({r:.29,h:2.54,segs:5,rx:Math.PI*.5,mat:iron});
-  b.addBladeFin({y:.02,z:.35,h:1.55,w:1.32,depth:.065,ry:Math.PI*.5,mat:{col:[.54,.065,.028],em:.25,mt:1}});
+  const sail={col:[.35,.043,.018],em:.18,mt:1};
+  b.addCone({r:.31,h:3.11,segs:7,rx:Math.PI*.5,mat:iron});
+  b.addSphere({y:.03,z:-.46,r:.26,sy:.72,sz:3.78,lat:4,lon:7,mat:iron});
+  b.addBladeFin({y:.02,z:.21,h:1.59,w:1.5,depth:.047,ry:Math.PI*.5,mat:sail});
+  for(let i=0;i<4;i++) {
+    const h=.31+i*.327;
+    b.addTube([[0,h,.23],[0,h-.12,-.28],[0,h-.26,-1.14+i*.21]],.031,4,brass);
+  }
+  b.addTube([[0,.19,-1.03],[0,1.56,.21],[0,.16,.94]],.024,4,brass);
+  b.addTube([[0,-.07,1.37],[0,.21,1.51],[0,.54,1.53]],.055,4,brass);
   for(const sign of [-1,1]) {
     const x=sign*.47;
-    b.addTube([[0,0,.4],[x,0,.75],[x*.74,.08,-.78]],.08,4,brass);
-    b.addCone({x:x*.74,y:.08,z:-.83,r:.099,h:.7,segs:4,rx:-Math.PI*.5,mat:ember});
+    b.addTube([[0,0,1.48],[x*.48,.18,.46],[x*.68,.18,-.34],[x,.21,-1.62]],.056,4,brass);
+    b.addTube([[0,0,.68],[x,.04,-.23],[x*1.72,.35,-.84],[x*1.64,.52,-1.16]],.061,4,iron);
+    for(let i=0;i<5;i++) {
+      b.addCone({x:x*(.41+i*.061),y:.16,z:.53-i*.34,r:.054,h:.36,segs:4,mat:iron});
+    }
+    b.addCylinder({x:x*.74,y:.06,z:-.87,rTop:.076,rBot:.15,h:.92,rx:Math.PI*.5,segs:6,mat:iron});
+    b.addCone({x:x*.74,y:.06,z:-1.55,r:.099,h:.54,segs:5,rx:-Math.PI*.5,mat:ember});
   }
   return b.finish();
 }
@@ -89,12 +113,17 @@ export function buildCitySkimmer() {
 export function buildSolarCage() {
   const b = new DioramaMeshBuilder();
   for(const dy of [-1,1]) {
-    b.addTorus({y:4.5+dy*.43,R:4.68,r:.083,segs:64,tube:5,mat:iron});
-    b.addTorus({y:4.5+dy*.29,R:4.73,r:.034,segs:64,tube:4,mat:brass});
+    b.addTorus({y:4.5+dy*.43,R:4.68,r:.083,segs:64,tube:5,rx:Math.PI/2,mat:iron});
+    b.addTorus({y:4.5+dy*.29,R:4.73,r:.034,segs:64,tube:4,rx:Math.PI/2,mat:brass});
+    b.addTorus({y:4.5+dy*4.54,R:.91,r:.104,segs:24,tube:5,rx:Math.PI/2,mat:brass});
+    b.addCylinder({y:4.5+dy*4.57,rTop:.51,rBot:.61,h:.25,segs:8,mat:iron});
+    b.addCone({y:4.5+dy*5.28,r:.43,h:1.56,segs:8,rx:dy<0?Math.PI:0,mat:iron});
   }
   for(let i=0;i<16;i++){
     const a=2*Math.PI*i/16, x=4.68*Math.cos(a), z=4.68*Math.sin(a);
     b.addCylinder({x,y:4.5,z,rTop:.14,rBot:.14,h:1.08,segs:6,mat:brass});
+    b.addBox({x,y:4.5,z,sx:.59,sy:.53,sz:.3,ry:-a,mat:iron});
+    b.addOctahedron({x:x*1.074,y:4.5,z:z*1.074,r:.097,sy:2,mat:ember});
     if(i%2!==0) continue;
     for(const dir of [-1,1]){
       const pts=[];
@@ -103,6 +132,8 @@ export function buildSolarCage() {
         pts.push([r*Math.cos(a+t*.38),4.5+dir*4.62*Math.sin(t*1.38),r*Math.sin(a+t*.38)]);
       }
       b.addTube(pts,.069,4,iron);
+      b.addTube(pts.map(([px,py,pz])=>[px*1.014,py+.036,pz*1.014]),.032,4,brass);
+      b.addTube([pts.at(-1),[0,4.5+dir*4.58,0]],.045,4,iron);
       b.addCone({x,y:4.5+dir*.85,z,r:.22,h:1.1,segs:5,rx:dir<0?Math.PI:0,mat:iron});
     }
   }

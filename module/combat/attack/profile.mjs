@@ -1,3 +1,6 @@
+import { bloodDancer } from "../../elite/wych.mjs";
+import { myrmidonShot } from "../../elite/passive-rules.mjs";
+import { applyEliteProperties } from "./elite-properties.mjs";
 // module/combat/attack/profile.mjs
 // Этап 1 конвейера атаки: сборка эффективного профиля оружия, свойств, модов, боеприпасов, талантов и качества.
 
@@ -291,6 +294,11 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     }
   }
 
+  if (isMelee && bloodDancer(actor, item)) {
+    mergePropEntry(mergedEntries, "powerField");
+    tfx.notes.push("Кровавый Танцор · Power Field");
+  }
+
   // Призма (Prisma X): на максимальном заряде +1d10 Dmg и +4 Pen.
   const prismaMaxOn = !isMelee && mergedEntries.some(x => x.key === "prisma") && togglesList.includes("wp-prisma-max");
   if (prismaMaxOn) {
@@ -318,6 +326,11 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     }
   }
 
+  const noJam = applyEliteProperties(actor, item, { isMelee, unarmedAttack: opts.unarmedAttack, entries: mergedEntries, fx: tfx, opts, rofMode });
+  if (tfx.loyalDamageType) {
+    effDmgType = tfx.loyalDamageType;
+    effDmgSubtype = "";
+  }
   const wProps = resolveWeaponPropsList(mergedEntries);
   const wp     = aggregateAuto(wProps);
   if (tfx.ignoreShield) wp.ignoreShield = true;
@@ -332,6 +345,7 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   // (Мод теста для рукопашного применяется в _showAttackDialog → threshold.)
   const qAuto = qualityEffects(item).auto;
   if (!isMelee) wp.reliabilityScore += qAuto.reliabilityMod || 0;
+  if (noJam) wp.reliabilityScore = Math.max(2, wp.reliabilityScore);
   if (qAuto.losesPrimitive) wp.primitive = false;
   // Приём «Оглушить» игнорирует Primitive (стр. 38).
   if (opts.techniqueOpts?.ignorePrimitive) wp.primitive = false;
@@ -360,7 +374,7 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
 
   const ammoDmgMod  = ammoSys?.damageMod         ?? 0;
   const ammoPenMod  = ammoSys?.penetrationMod    ?? 0;
-  const ammoRngMult = ammoSys?.rangeMultiplier   ?? 1;
+  const ammoRngMult = (ammoSys?.rangeMultiplier ?? 1) * (tfx.loyalRangeMult ?? 1);
   const ammoRngAdd  = ammoSys?.rangeMod          ?? 0;
   const ammoSpecial = ammoSys?.special           || "";
 
@@ -388,7 +402,8 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   const extraCritBonus      = (Number(modFx.critBonus) || 0) + condCritBonus + (isMelee ? 0 : (Number(ammoSys?.critBonus) || 0)) + propCritBonus;
   const totalCritBonus      = (Number(tfx.critBonus) || 0) + extraCritBonus;
   const extraExtremeLevel   = (Number(tfx.extraExtremeLevel) || 0) + propCritBonus;
-  const targetEvadeMod      = (Number(modFx.targetEvadeMod) || 0) + condEvadeMod + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0)) + (Number(tfx.targetEvadeMod) || 0);
+  const closeDodge = !isMelee && opts.myrmidon ? myrmidonShot(actor,item)?.dodge || 0 : 0;
+  const targetEvadeMod      = closeDodge + (Number(modFx.targetEvadeMod) || 0) + condEvadeMod + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0)) + (Number(tfx.targetEvadeMod) || 0);
   const shieldRatingPenalty = (Number(modFx.shieldRatingPenalty) || 0) + (isMelee ? 0 : (Number(ammoSys?.shieldRatingPenalty) || 0)) + (Number(tfx.shieldRatingPenalty) || 0);
   const noDamage            = !isMelee && Boolean(ammoSys?.noDamage || tfx.noDamage);
   const dieSizeOverride     = !isMelee ? (Number(ammoSys?.dieSizeOverride) || 0) : 0;
@@ -465,8 +480,8 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     qAuto,
     effMagMax,
     effRofSingle,
-    effRofSemi,
-    effRofFull,
+    effRofSemi: effRofSemi ? effRofSemi + (tfx.loyalRof || 0) : effRofSemi,
+    effRofFull: effRofFull ? effRofFull + (tfx.loyalRof || 0) : effRofFull,
     hasMag,
     shortRange,
     pointBlank,

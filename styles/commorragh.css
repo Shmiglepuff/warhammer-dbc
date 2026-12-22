@@ -110,7 +110,13 @@
 #wh-sector .is-commorragh .cc-body summary {color:#d8b98d;cursor:pointer;padding:7px 0;line-height:1.25;font-size:14px}
 #wh-sector .is-commorragh :is(.cc-trail,.cc-event,.cc-house){border-left:2px solid #8e6942;background:#241d1c;margin:8px 0 12px;padding:10px;overflow-wrap:anywhere;line-height:1.45}
 #wh-sector .is-commorragh .cc-house small{display:block;color:#b3a78e}
-#wh-sector .is-commorragh .cc-house meter{width:100%;accent-color:#b2905f}
+#wh-sector .is-commorragh .cc-house{border-left-color:var(--cc-house)}
+#wh-sector .is-commorragh .cc-house meter{display:block;width:100%;height:8px;margin:6px 0 2px;accent-color:var(--cc-house)}
+#wh-sector .is-commorragh .cc-house meter::-webkit-meter-bar{height:4px;background:#3e3430;border:0;border-radius:0}
+#wh-sector .is-commorragh .cc-house meter::-webkit-meter-optimum-value{background:var(--cc-house);border-radius:0}
+#wh-sector .is-commorragh .cc-site-cap{padding-bottom:10px}
+#wh-sector .is-commorragh .cc-site-cap h3{margin:8px 0;overflow-wrap:anywhere;line-height:1.12;max-height:3.36em;overflow:hidden}
+#wh-sector .is-commorragh [data-citytab="building"] .cc-row .cc-btn[data-wwact="cc-fly"]{flex:0 0 32px}
 #wh-sector .is-commorragh .cc-block{margin:12px 0}
 #wh-sector .is-commorragh .cc-body .cc-event button{font-size:12px;padding-inline:5px}
 @media(max-width:1250px){
@@ -209,3 +215,148 @@
  #wh-sector .is-commorragh .cc-levels{flex-wrap:wrap;width:96%}
  #wh-sector .is-commorragh:is(:not(.is-insp-collapsed),.cc-plan) .cc-levels button{padding-inline:7px;height:26px}
 }
+
+#wh-sector .is-commorragh .cc-front{
+ padding:12px;border-left:2px solid #ae6546;background:linear-gradient(100deg,#401e23a8,transparent);
+ display:grid;gap:8px;
+}
+#wh-sector .is-commorragh .cc-front meter{width:100%;height:13px;border:none;background:#261b1c}
+#wh-sector .is-commorragh .cc-front meter::-webkit-meter-bar{background:#241c20;border:1px solid #795440}
+#wh-sector .is-commorragh .cc-front meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#9a3434,#e59454)}
+#wh-sector .is-commorragh .cc-focus>div:last-child{flex-wrap:wrap;gap:5px}
+#wh-sector .is-commorragh .cc-focus .cc-btn{padding-inline:10px}
+#wh-sector .is-commorragh .cc-site-list button{max-width:min(23vw,255px)}
+#wh-sector .is-commorragh .cc-site-list button span{overflow:hidden;text-overflow:ellipsis}
+#wh-sector .is-commorragh:is(:not(.is-insp-collapsed),.cc-plan) .cc-site-list{width:max-content;max-width:96%;flex-wrap:wrap}
+#wh-sector .is-commorragh:is(:not(.is-insp-collapsed),.cc-plan) .cc-site-list button{max-width:22%;height:29px}
+#wh-sector .is-commorragh .cc-top input.cc-volume{accent-color:#e3b973;width:clamp(54px,7vw,100px);height:22px;cursor:pointer;margin:0}
+
+/* District workshop */
+#wh-sector .sx-webway.is-commorragh.cc-studio{
+ --cc-panel:clamp(282px,22vw,350px);
+ grid-template-columns:clamp(240px,19.5vw,328px) minmax(0,1fr) var(--cc-panel);
+}
+#wh-sector .is-commorragh.cc-studio .ww-rail-slot{
+ display:flex!important;min-width:0;min-height:0;height:100%;width:100%;overflow:hidden;pointer-events:auto;
+ border-right:1px solid #63503c;background:linear-gradient(160deg,#22191d,#100e12 50%);
+}
+#wh-sector .cc-workshop .wk-library{
+ display:flex;flex-direction:column;min-width:0;min-height:0;width:100%;flex:1;
+ padding:15px 10px 0;gap:8px;
+}
+#wh-sector .cc-workshop .wk-library :is(select,input){
+ display:block;width:100%;height:34px;min-width:0;border:1px solid #504033;border-radius:1px;padding:4px 9px;
+ background:#0f0d10;color:var(--cc-ink);font:15px "WH PT Sans Narrow",sans-serif;
+}
+#wh-sector .cc-workshop .wk-library label{display:block;flex:none}
+#wh-sector .cc-workshop .wk-library option{background:#161216;color:#e4d7bf}
+#wh-sector .cc-workshop .wk-results{
+ min-height:0;overflow-y:auto;overflow-x:hidden;flex:1;overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:#776042 #100e10;
+}
+#wh-sector .cc-workshop .wk-counter{font:13px "WH PT Sans Narrow",sans-serif;color:#baa684;margin:0 0 7px 3px}
+#wh-sector .cc-workshop .wk-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-right:3px}
+#wh-sector .cc-workshop .wk-piece{position:relative;min-width:0}
+#wh-sector .cc-workshop .wk-piece button:first-child{
+ background:radial-gradient(ellipse at 50% 63%,#30262a,#100e11 78%);display:flex;flex-direction:column;align-items:stretch;
+ width:100%;height:100%;line-height:1.04;gap:0;min-width:0;padding:0;
+ border:1px solid #4d3e32;border-radius:1px;color:#d0c0a3;
+ box-shadow:none;text-align:center;cursor:grab;overflow:hidden;
+}
+#wh-sector .cc-workshop .wk-piece button:first-child:is(:hover,:focus-visible),
+#wh-sector .cc-workshop .wk-piece.chosen button:first-child{border-color:#e4ba78;color:#ffdda0;box-shadow:inset 0 0 16px #87442954}
+#wh-sector .cc-workshop .wk-piece button:first-child b{
+ display:block;min-height:33px;white-space:normal;overflow-wrap:anywhere;letter-spacing:.25px;
+ font:500 13px/1.12 "WH PT Sans Narrow",sans-serif;padding:0 4px 5px;
+}
+#wh-sector .cc-workshop .wk-thumbnail,#wh-sector .cc-workshop .wk-glb{
+ display:grid;place-items:center;aspect-ratio:6/5;width:100%;pointer-events:none;color:#b79c72;font-size:34px;
+}
+#wh-sector .cc-workshop .wk-thumbnail{
+ background-image:url("../assets/sector/commorragh-kit.webp");
+ background-size:2000% calc(100% * var(--rows));background-position:var(--cx) var(--cy);
+}
+#wh-sector .cc-workshop .wk-piece button.cc-btn{
+ position:absolute;right:2px;top:2px;padding:0;width:22px;min-width:22px;height:22px;min-height:0;
+ background:#0b0a0c99;border:none;box-shadow:none;
+}
+#wh-sector .cc-workshop .wk-piece button.cc-btn:not(.lit,:hover) i{color:#8e7c6577}
+#wh-sector .cc-workshop .wk-piece button.cc-btn.lit i{color:#ffd27c}
+#wh-sector .cc-workshop .wk-library footer{padding:10px 0 14px;border-top:1px solid #4e3e32}
+#wh-sector .cc-workshop .wk-library footer button{width:100%}
+#wh-sector .is-commorragh .wk-top .cc-mark{max-width:28%}
+#wh-sector .is-commorragh .wk-top .cc-mark b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
+#wh-sector .cc-workshop .wk-tools{
+ display:flex;position:absolute;align-items:center;justify-content:center;top:16px;left:50%;transform:translateX(-50%);
+ border:1px solid #67523a;background:linear-gradient(180deg,#221a1afa,#100e11f7);box-shadow:0 4px 16px #030306b0;
+ padding:4px;gap:2px;pointer-events:auto;
+}
+#wh-sector .cc-workshop .wk-tools>i{height:20px;border-left:1px solid #604831;margin:0 3px}
+#wh-sector .cc-workshop .wk-tools .cc-btn{
+ border-color:transparent;box-shadow:none;background:none;min-width:30px;width:clamp(30px,2.55vw,42px);height:34px;padding:0;
+}
+#wh-sector .cc-workshop .wk-tools .cc-btn:is(.lit,:hover),#wh-sector .cc-workshop .wk-entry .cc-btn.lit{
+ border-color:#a47b4d;color:#ffdb97;background:linear-gradient(135deg,#603d2f,#271b1c);
+}
+#wh-sector .cc-workshop .wk-tools .cc-btn i{font-size:15px}
+#wh-sector .cc-workshop .wk-status,#wh-sector .cc-workshop .wk-foot{
+ display:flex;justify-content:space-between;align-items:center;padding:8px 12px;gap:9px;
+ border-top:1px solid #514031;background:#120f12ed;color:#c3b294;
+ font:14px/1.2 "WH PT Sans Narrow",sans-serif;
+}
+#wh-sector .cc-workshop .wk-foot{flex:none;padding:5px 12px}
+#wh-sector .cc-workshop .wk-status{position:absolute;bottom:0;left:0;right:0}
+#wh-sector .cc-workshop .wk-status small{white-space:nowrap;font-size:13px;color:#dbb77c}
+#wh-sector .cc-workshop .wk-entry{display:flex;min-width:0;align-items:stretch;gap:3px}
+#wh-sector .cc-workshop .wk-entry .cc-btn:first-child{flex:1;justify-content:flex-start;min-width:0;overflow:hidden}
+#wh-sector .cc-workshop .wk-entry .cc-btn span,#wh-sector .cc-workshop .wk-top .cc-mark small{
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#wh-sector .cc-workshop .wk-entry .cc-btn:not(:first-child){width:32px;min-width:0;flex:0 0 32px;padding:4px}
+#wh-sector .cc-workshop .wk-body input[type=color]{height:32px;padding:2px;cursor:pointer}
+#wh-sector .is-commorragh .wk-map{
+ padding:10px 0 4px;margin:6px 0 12px;border-top:1px solid #644c37;min-width:0;overflow-wrap:anywhere;
+}
+#wh-sector .is-commorragh .wk-map small{display:block;font:14px/1.3 "WH PT Sans Narrow",sans-serif;color:#b3a78e;margin:0 0 9px}
+#wh-sector .is-commorragh .wk-map .cc-row .cc-btn:not(:first-child){flex:0 0 31px;padding:4px}
+#wh-sector .is-commorragh .wk-map .cc-btn.list{white-space:normal;text-align:left;height:auto}
+#wh-sector .cc-workshop .wk-body .cc-row input[type=number]{padding-inline:5px}
+@media(min-width:1650px){#wh-sector .cc-workshop .wk-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1050px){
+ #wh-sector .sx-webway.is-commorragh.cc-studio{grid-template-columns:200px minmax(0,1fr) 242px}
+ #wh-sector .cc-workshop .wk-tools{flex-wrap:wrap;width:max-content;max-width:96%}
+}
+
+#wh-sector .cc-workshop .wk-thumbnail.wk-panorama{background-image:url("../assets/sector/commorragh-panorama-kit.webp");background-size:600% 500%}
+#wh-sector .cc-workshop .wk-marquee{position:absolute;pointer-events:none;border:1px solid #ffca7e;background:#a9834726;z-index:16}
+#wh-sector .cc-workshop .wk-cap nav button{padding-inline:1px}
+
+/* Рельеф */
+#wh-sector .cc-workshop .wk-cap nav{margin-inline:-12px}
+#wh-sector .cc-workshop .wk-cap nav .cc-btn{padding-inline:1px;font-size:14px;letter-spacing:0}
+#wh-sector .cc-workshop .wk-cap nav [data-id="land"]:not(.on){color:#e6bc7e}
+#wh-sector .cc-workshop .wk-landforms,#wh-sector .cc-workshop .wk-brushes{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:6px 0 11px
+}
+#wh-sector .cc-workshop .wk-brushes button{min-width:0;padding:7px 3px;justify-content:flex-start;font-size:14px}
+#wh-sector .cc-workshop .wk-brushes i{width:18px;text-align:center;color:#c69b6b}
+#wh-sector .cc-workshop .wk-brushes .cc-btn.lit,#wh-sector .cc-workshop .wk-landforms button.chosen{
+  background:linear-gradient(125deg,#543725,#261e1d);color:#ffe0ae;border-color:#c49b67;box-shadow:inset 2px 0 #e8ba74
+}
+#wh-sector .cc-workshop .wk-landforms button{
+  display:block;min-width:0;height:auto;color:#c6ae95;padding:6px 6px 5px;
+  background:linear-gradient(125deg,#15181f,#1f191a);border:1px solid #554537;border-radius:1px;
+  font:15px/1.1 "WH PT Sans Narrow",sans-serif;cursor:pointer;text-align:left;
+}
+#wh-sector .cc-workshop .wk-landforms button:hover{border-color:#d6b780;color:#ffe4ba}
+#wh-sector .cc-workshop .wk-landforms svg{display:block;width:100%;height:34px;margin-bottom:5px}
+#wh-sector .cc-workshop .wk-terrain .wk-results{padding-right:4px}
+#wh-sector .cc-workshop .wk-terrain .cc-row{display:flex;gap:7px;margin:6px 0}
+#wh-sector .cc-workshop .wk-terrain .cc-row label{flex:1;min-width:0;font:14px/1.55 "WH PT Sans Narrow",sans-serif;color:#ceaf8a}
+#wh-sector .cc-workshop .wk-terrain .cc-row input{padding:3px 4px}
+#wh-sector .cc-workshop .wk-chart canvas{display:block;width:100%;height:auto;border:1px solid #4f4438}
+#wh-sector .cc-workshop .wk-legend{display:flex;align-items:center;gap:8px;margin:3px 0 16px;font:14px "WH PT Sans Narrow",sans-serif;color:#cfbaa1}
+#wh-sector .cc-workshop .wk-legend i{height:4px;flex:1;background:linear-gradient(90deg,#283b43,#f3c785)}
+#wh-sector .cc-workshop .wk-terrain .cc-tip{color:#baa98e;font:14px/1.3 "WH PT Sans Narrow",sans-serif;margin:7px 1px}
+#wh-sector .cc-workshop .wk-brushes .cc-btn:last-child{grid-column:span 2}
+@media(max-width:1250px){#wh-sector .cc-workshop .wk-cap nav .cc-btn{font-size:13px}}

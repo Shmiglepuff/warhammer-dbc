@@ -36,7 +36,7 @@ export const DEFS_CORE = {
         key: "combatForm",
         label: "Боевая форма",
         minStage: 2,
-        hint: "+10 S/T/A, Deadly Natural Weapons (3, Когти/Укус), Fear (1), Flyer (A.b×2). Стадия 3+: ещё +10 S/T/A и Natural Armour (+2). Стадия 4+: Daemonic Presence (10/10), Nimble (10)."
+        hint: "+10 S/T/A, Deadly Natural Weapons (3, Когти/Укус), Fear (1), Flyer (A.b×2). Стадия 3+: ещё +10 к одной из S, T, A на выбор и Natural Armour (+2). Стадия 4+: Daemonic Presence (10/10), Nimble (10)."
       }
     ],
     lists: [

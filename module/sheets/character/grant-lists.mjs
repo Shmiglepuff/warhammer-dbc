@@ -618,7 +618,7 @@ export function promptTalentChoices(choices, nameOf = (s => String(s))) {
   });
 }
 
-export async function grantMechanicusImplants(actor) {
+export async function grantMechanicusImplants(actor, eliteGrant = "") {
   const existing = actor.items.filter(i => i.type === "implant" || i.type === "cybernetic");
   const { MECHANICUS_IMPLANTS } = await import("../../constants/implants.mjs");
   const toAdd = [], toInstall = [];
@@ -627,8 +627,9 @@ export async function grantMechanicusImplants(actor) {
     if (!found) {
       const d = foundry.utils.deepClone(data);
       d.flags = { ...(d.flags || {}), "warhammer-dbc": { ...(d.flags?.["warhammer-dbc"] || {}), installed: true } };
+      if (eliteGrant) d.flags["warhammer-dbc"].eliteGrant = eliteGrant;
       toAdd.push(d);
-    } else if (!found.getFlag("warhammer-dbc", "installed")) {
+    } else if (!eliteGrant && !found.getFlag("warhammer-dbc", "installed")) {
       toInstall.push({ _id: found.id, "flags.warhammer-dbc.installed": true });
     }
   }

@@ -3,6 +3,7 @@
 // Книга Аэльдари, Ответвления: Экзодиты, Развалина, Боец Ямы, Сибарит, Аэльдарии, Изгнанник, Иннари).
 // Не зависит от Foundry globals — безопасно для unit-тестов в Node.
 
+import { AZURIANE_PATHS, PATH_GRADE_ORDER } from "../constants/aeldari-paths.mjs";
 import { isImperialLoyalist } from "../constants/races.mjs";
 
 /** Регексп требований Пути Азуриана в строке req элитного архетипа. */
@@ -191,33 +192,52 @@ export function actorEliteList(actor) {
   return actorEliteEntries(actor).map(e => e.name);
 }
 
-/** 5 базовых талантов Ведьмы (все, кроме Кровавой Невесты), снимающие удвоение цены других элитных архетипов. */
+/** Таланты для разовой покупки по базовой цене. */
 const WYCH_BASE_TALENT_PATTERNS = [
-  /Shaving Dance|Бритвенный Танец/i,
-  /Agonizing Dance|Агонизирующий Танец/i,
-  /Power Dance|Силовой Танец/i,
-  /Yraqnae|Иракнае/i,
-  /Hydrae|Гидрае/i
+  /^(?:Shaving Dance|Бритвенный Танец)$/i,
+  /^(?:Agonizing Dance|Агонизирующий Танец)$/i,
+  /^(?:Power Dance|Силовой Танец)$/i,
+  /^(?:Yraqnae|Иракнае)$/i,
+  /^(?:Hydrae|Гидрае)$/i
 ];
 
 /** Есть ли у персонажа все 5 базовых талантов Ведьмы (кроме Кровавой Невесты). */
 export function hasAllWychBaseTalents(actor) {
-  const items = Array.isArray(actor?.items) ? actor.items : [...(actor?.items || [])];
-  const talents = items.filter(i => i?.type === "talent");
+  const talents = Array.from(actor?.items?.values?.() ?? actor?.items ?? []).filter(i => i?.type === "talent");
   if (talents.length < WYCH_BASE_TALENT_PATTERNS.length) return false;
-  return WYCH_BASE_TALENT_PATTERNS.every(re => talents.some(t => re.test(String(t?.name || ""))));
+  const names = talents.flatMap(t => String(t.name || "").split("/").map(n => n.trim()));
+  return WYCH_BASE_TALENT_PATTERNS.every(re => names.some(n => re.test(n)));
+}
+
+export function isWychGladiator(actor, name) {
+  return /^Гладиатор$/i.test(name) && hasElite(actor, /^Ведьма$/i);
+}
+
+/** Учитываем покупку, а не предпросмотр или повторную выдачу. Флаг переживает удаление предметов. */
+export function hasWychDiscount(actor, name) {
+  if (!name || actor?.flags?.["warhammer-dbc"]?.wychDiscountUsed) return false;
+  const owned = actorEliteList(actor);
+  return owned.some(n => /^Ведьма$/i.test(n))
+    && !owned.some(n => n.toLowerCase() === name.toLowerCase())
+    && hasAllWychBaseTalents(actor);
+}
+
+/** Повторная выдача не переоценивает старые записи по сегодняшним талантам и ценам. */
+export function savedWychXp(actor, name) {
+  if (!hasElite(actor, /^Ведьма$/i) && !actor?.flags?.["warhammer-dbc"]?.wychDiscountUsed
+    && !/^Суккуб$/i.test(name)) return undefined;
+  return actorEliteEntries(actor).find(e => e.name.toLowerCase() === name.toLowerCase())?.xp;
 }
 
 /**
  * Число имеющихся элитных архетипов, которые повышают цену следующих (×2^n):
  * - Сибарит («Ответвления»): не увеличивает цену других элитных архетипов.
  * - Гладиатор у Бойца Ямы Друкхари (drPitFighter) или Ведьмы: не увеличивает цену других элитных архетипов.
- * - Ведьма со всеми 5 базовыми талантами (кроме Кровавой Невесты): не увеличивает цену остальных элитных архетипов.
+ * - Разовая льгота Ведьмы применяется к цене одной покупки, не меняет число слотов.
  */
 export function countEscalatingElites(actor, { excludeName = "", beforeName = "" } = {}) {
   const pitFighter = isPitFighterActor(actor);
   const isWych = hasElite(actor, /^Ведьма$/i);
-  const wychAllTalents = isWych && hasAllWychBaseTalents(actor);
   const excl = String(excludeName || "").trim().toLowerCase();
   let count = 0;
   for (const name of actorEliteList(actor)) {
@@ -227,7 +247,6 @@ export function countEscalatingElites(actor, { excludeName = "", beforeName = ""
     if (/^сибарит$/i.test(name)) continue;
     if (/^феларх$/i.test(name)) continue;
     if ((pitFighter || isWych) && /^гладиатор$/i.test(name)) continue;
-    if (wychAllTalents && /^ведьма$/i.test(name)) continue;
     count++;
   }
   return count;
@@ -250,9 +269,54 @@ export function eliteMultiplier(slotIndex) {
   return 2 ** idx;
 }
 
+// Книга Аэльдари, гл. IV. Личная цена заменяет базовую, затем
+// вычитаются достигнутые этапы. Пересчёт слотов идёт после скидок.
+const PATH_PRICES = new Map([
+  ["Барон Корсаров", { origin: /^(aelAethLira|Аэтх[-–— ]Лира)$/i, price: 2500 }],
+  ["Следопыт", { origin: /^(aelEshairr|Эшаирр)$/i, price: 5500, path: "outcast", step: 500, min: 1000 }],
+  ["Путь Лидера (Аутарх)", { masters: true, step: 1000 }],
+  ["Высший Варлок", { origin: /^(aelEsdainn|Эсдаинн)$/i, price: 5000, path: "warlock", step: 500, min: 500 }],
+  ["Высший Духовидец", { origin: /^(aelTainn|Таинн)$/i, price: 6000, path: "spiritseer", step: 1000, min: 500 }],
+  ["Высший Провидец", { origin: /^(aelIdainn|Идаинн)$/i, price: 6000, path: "farseer", step: 1000, min: 500 }],
+  ["Кузнец Ваула", { origin: /^(aelEshairr|Эшаирр)$/i, price: 2500 }],
+  ["Провидец Кости", { origin: /^(aelVeavarath|Веав[ае]ратх)$/i, price: 6000, path: "bonesinger", step: 1000, min: 500 }]
+]);
+
+export function elitePathPrice(entry, sys, centuries = 0) {
+  const rule = PATH_PRICES.get(entry?.name);
+  if (!rule) return null;
+  const personal = [sys.archetype, sys.archetypeKey].some(v => rule.origin?.test(String(v || "").split("(")[0].trim()));
+  const price = personal ? rule.price : parseEliteBaseXp(entry);
+  const reached = new Map();
+  for (const row of Object.values(sys.paths || {})) {
+    const rank = PATH_GRADE_ORDER.indexOf(row?.grade) + 1;
+    if (rank) reached.set(row.key, Math.max(reached.get(row.key) || 0, rank));
+  }
+  let steps = 0;
+  for (const [key, rank] of reached) {
+    const warrior = ["Путь Воина", "Малые Аспекты"].includes(AZURIANE_PATHS[key]?.group);
+    if (rule.masters) {
+      if (warrior && rank >= PATH_GRADE_ORDER.indexOf("master") + 1) steps++;
+    } else if (key === rule.path || (rule.path === "warlock" && warrior)) steps += rank;
+  }
+  const years = rule.path === "outcast" ? Math.max(0, Math.floor(Number(centuries) || 0)) : 0;
+  const discount = (steps + years) * (rule.step || 0);
+  const base = Math.max(rule.min || 0, price - discount);
+  return { personal, price, steps, discount, base, min: rule.min, masters: rule.masters };
+}
+
+// Книга Трона, «Дознаватель», талант III ступени. Один слот исключается
+// только для этого перехода. Оба архетипа затем учитываются обычным образом.
+export function hasAscensionDiscount(actor, name) {
+  if (!/^Инквизитор$/i.test(name) || !hasElite(actor, /^Дознаватель$/i)) return false;
+  return Array.from(actor?.items?.values?.() ?? actor?.items ?? []).some(item =>
+    item.type === "talent" && !item.system?.disabled && String(item.name).split(/\s*\/\s*/).some(part =>
+      /^(?:Rite of Ascension|Обряд Восхождения|Обряд Возведения)$/i.test(part.trim())));
+}
+
 /**
  * Итоговая цена в XP для элитного архетипа с учётом слота (×2^n) и особых правил:
- * - Обряд Возведения (Книга Трона Revised, гл. III): Дознаватель → Инквизитор стоит 2500 XP без удвоения 2^(k-1)
+ * - Обряд Восхождения: для Инквизитора базовая цена 2500, множитель не учитывает Дознавателя.
  * - Ламия: 2500 XP для Истиннорождённого Друкхари; Медуза: 2500 XP для Друкхари
  * - Экзодиты (Книга Аэльдари, гл. IV): скидка на элитные архетипы с требованием Пути (−2000 при 5000+, −1000 при 4000–4999, −500 при 3000–3999)
  * - Развалина (Wrack): Гемункул вдвое дешевле (50%, 3000 → 1500 XP)
@@ -262,14 +326,19 @@ export function eliteMultiplier(slotIndex) {
  * - Нумен (стр. 21, Fated Path): −1000 XP
  * - Кустодии (Книга Трона Revised, стр. 17): без скидки −500 XP (полная цена)
  */
-export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = false, burnFate = false } = {}) {
+export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = false, burnFate = false, centuries = 0 } = {}) {
   const sys = actor?.system || {};
   const entryName = String(entry?.name || "").trim();
   const req = String(entry?.req || "");
-  const isRiteAscension = /^Инквизитор$/i.test(entryName) && hasElite(actor, "Дознаватель");
-  if (isRiteAscension) return 2500;
+  if (isWychGladiator(actor, entryName)) return 500;
+  const baseSlot = freezeSlot || hasWychDiscount(actor, entryName);
+  if (hasAscensionDiscount(actor, entryName)) {
+    const index = baseSlot ? 0 : (slotIndex ?? countEscalatingElites(actor));
+    return 2500 * eliteMultiplier(index - 1);
+  }
 
-  let base = parseEliteBaseXp(entry);
+  let base = elitePathPrice(entry, sys, centuries)?.base ?? parseEliteBaseXp(entry);
+  if (entryName === "Облитератор" && sys.race === "human") base = 5500;
   if (base <= 0) return 0;
 
   // Условные базовые цены из req (Ламия для Истиннорождённого, Медуза для Друкхари).
@@ -300,12 +369,9 @@ export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = f
     base = Math.floor(base / 2);
   }
 
-  // Боец Ямы Друкхари (drPitFighter) и Ведьма (Gladiators of Commoragh): Гладиатор со скидкой и без удвоения слота.
-  const isWychGladiator = hasElite(actor, /^Ведьма$/i) && /^Гладиатор$/i.test(entryName);
+  // Цена Гладиатора у Ведьмы фиксированная и уже обработана до всех скидок.
   const isPitGladiator = isPitFighterActor(actor) && /^Гладиатор$/i.test(entryName);
-  if (isWychGladiator) {
-    base = 500;
-  } else if (isPitGladiator) {
+  if (isPitGladiator) {
     base = Math.max(0, base - 1000);
   }
 
@@ -339,7 +405,7 @@ export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = f
     || (chosenEliteSlotLimit(actor) > 0 && Array.isArray(sys.chosenElites)
       && sys.chosenElites.some(n => String(n || "").trim().toLowerCase() === entryName.toLowerCase()));
 
-  const idx = (isWychGladiator || isPitGladiator || isChosenFrozen)
+  const idx = (baseSlot || isPitGladiator || isChosenFrozen)
     ? 0
     : (slotIndex != null ? slotIndex : countEscalatingElites(actor));
 

@@ -8,6 +8,8 @@ import {
   ensureRealms, eventRealm
 } from "./fields.mjs";
 import { sample as makeSample, race as makeRace } from "./scenarios.mjs";
+import { applyConsequences, isConflict } from "./consequences.mjs";
+import { checkProjectSize, validateMaps } from "../workshop/data.mjs";
 
 export { core, withCampaign, projectCampaign, isClosed, blockedLinks } from "./fields.mjs";
 export { origins, traits, blank, place, route } from "./scenarios.mjs";
@@ -21,6 +23,7 @@ const originRealm = n => str(n.realm) || core;
 
 /** Accept standalone Atlas saves and native DBC dioramas. Reject a bad file before replacing the GM map. */
 export function importCampaign(input) {
+  checkProjectSize(input, true);
   const raw = typeof input === "string" ? JSON.parse(input) : input;
   const legacy = raw?.format === "dbc-atlas-1";
   if ((!legacy && raw?.id !== "commorragh") || !Array.isArray(raw?.nodes) || !Array.isArray(raw?.links)
@@ -38,8 +41,14 @@ export function importCampaign(input) {
       if (has(row, key) && typeof row[key] !== "boolean") throw new Error("Некорректная отметка доступа.");
     }
   }
+  let districtBytes = 0;
   for (const n of raw.nodes) {
     checkId(n);
+    if (has(n, "districtMaps")) {
+      // Sparse JSON may grow substantially as defaults are filled. Stop before
+      // allocating all normalized districts at once on a large import.
+      districtBytes = checkProjectSize(validateMaps(n.districtMaps), false, districtBytes);
+    }
     const origin = n.origin ?? -1;
     if (!has(COMMORRAGH_STRATA_MAP, n.stratum) || !has(COMMORRAGH_ARCHETYPE_META, n.archetype)
       || !has(COMMORRAGH_FACTIONS, n.factionId) || !Number.isInteger(origin) || origin < -1 || origin > 17
@@ -62,6 +71,17 @@ export function importCampaign(input) {
     ...raw, id: "commorragh", skyMood: "commorragh", hasRiver: raw.nodes.some(n => n.origin === 10)
   } : raw;
   const result = normalizeDioramaData(spec, "commorragh");
+  checkProjectSize(result);
+  const active = new Set();
+  for (const e of result.campaign?.events ?? []) {
+    if (!isConflict(e) || !e.active) continue;
+    const node = result.nodes.find(n => n.id === e.nodeId);
+    if (!node || !canOwn(node) || active.has(node.id) || !has(COMMORRAGH_FACTIONS, e.attackerId) ||
+        node.factionId !== e.defenderId || e.attackerId === e.defenderId || e.outcome) {
+      throw new Error("Проверьте стороны и место активной осады или восстания.");
+    }
+    active.add(node.id);
+  }
   return result.campaign ? result : withCampaign(spec, result);
 }
 
@@ -127,8 +147,11 @@ export function findPath(data, from, to, { mode = "short", access = "", transpor
       };
     }
     for (const [v, l] of routes.get(u)) {
-      const danger = state.danger + integer(l.danger, 0, 5) + integer(nodes.get(v).threatLevel, 1, 5, 3) - 1;
-      const exposure = state.exposure + integer(l.exposure, 0, 5);
+      const target = nodes.get(v);
+      const damage = Math.ceil(integer(target.damage, 0, 100) / 20);
+      const danger = state.danger + integer(l.danger, 0, 5) + integer(target.threatLevel, 1, 5, 3) - 1
+        + damage + (l.siege ? 2 : 0) + (l.uprising ? 3 : 0);
+      const exposure = state.exposure + integer(l.exposure, 0, 5) + (l.uprising ? 2 : 0);
       const steps = state.steps + 1;
       const fee = state.fee + integer(l.fee, 0, 1_000_000_000);
       const bribe = state.bribe + integer(l.bribe, 0, 1_000_000_000);
@@ -214,10 +237,31 @@ export function dysjunction(data, { seed, realm = "", count = 3, reason = "" } =
 export function endEvent(data, eventId) {
   const e = data.campaign?.events?.find(e => e.id === eventId && e.active);
   if (!e) return false;
+  if (isConflict(e)) {
+    resolveConflict(data, eventId, "truce");
+    return true;
+  }
+  finish(data, e);
+  return true;
+}
+
+function finish(data, e) {
   e.active = false;
   e.endedAt = Date.now();
   e.endedBy = author();
-  return true;
+  applyConsequences(data);
+}
+
+/** Repair exactly one rupture, without editing the GM's manual closed mark. */
+export function repairRift(data, eventId, linkId) {
+  const e = data.campaign?.events?.find(v => v.id === eventId && v.active && v.kind === "dysjunction");
+  if (!e || !e.linkIds.includes(linkId)) throw new Error("Этот проход уже восстановлен или относится к другому прорыву.");
+  e.repairs ??= [];
+  e.repairs.push({ author: author(), at: Date.now(), worldTime: globalThis.game?.time?.worldTime ?? 0, linkId });
+  e.linkIds = e.linkIds.filter(id => id !== linkId);
+  if (!e.linkIds.length) finish(data, e);
+  else applyConsequences(data);
+  return e;
 }
 
 /** Advance a particular active rupture, leaving every other event intact. */
@@ -225,6 +269,7 @@ export function advanceDysjunction(data, eventId, count = 1) {
   const e = data.campaign?.events?.find(e => e.id === eventId && e.active && e.kind === "dysjunction");
   if (!e) throw new Error("Активная дисъюнкция не найдена.");
   const hit = new Set(e.linkIds);
+  const repaired = new Set(e.repairs?.map(r => r.linkId));
   const affected = new Set();
   for (const l of data.links) if (hit.has(l.id)) {
     affected.add(l.fromId);
@@ -235,7 +280,7 @@ export function advanceDysjunction(data, eventId, count = 1) {
   const rng = createDioramaRng(e.id + "/" + hit.size);
   const linkIds = [];
   for (let i = 0; i < integer(count, 1, data.links.length, 1); i++) {
-    const front = data.links.filter(l => !hit.has(l.id) &&
+    const front = data.links.filter(l => !hit.has(l.id) && !repaired.has(l.id) &&
       ((local.has(l.fromId) && affected.has(l.fromId)) || (local.has(l.toId) && affected.has(l.toId))));
     if (!front.length) break;
     const open = front.filter(l => !l.closed);
@@ -250,6 +295,7 @@ export function advanceDysjunction(data, eventId, count = 1) {
   e.linkIds.push(...linkIds);
   e.advances ??= [];
   e.advances.push({ author: author(), at: Date.now(), worldTime: globalThis.game?.time?.worldTime ?? 0, linkIds });
+  applyConsequences(data);
   return e;
 }
 
@@ -278,7 +324,90 @@ function controlled(data, id, factionId) {
   const n = data.nodes.find(n => n.id === id);
   if (!n || !has(COMMORRAGH_FACTIONS, factionId)) throw new Error("Проверьте место и фракцию.");
   if (!canOwn(n)) throw new Error("Эта локация не участвует в борьбе за власть.");
+  if (data.campaign?.events?.some(e => isConflict(e) && e.active && e.nodeId === id)) {
+    throw new Error("Сначала завершите действующую осаду или восстание в этом месте.");
+  }
   return n;
+}
+
+const conflictTitle = e => e.kind === "siege" ? "Осада" : "Восстание";
+const outcomeText = {
+  attacker: "Победа атакующих",
+  defender: "Оборона удержана",
+  truce: "Перемирие"
+};
+
+function findConflict(data, id) {
+  const event = data.campaign?.events?.find(e => e.id === id && e.active && isConflict(e));
+  if (!event) throw new Error("Действующая осада или восстание не найдены.");
+  return { event, node: data.nodes.find(n => n.id === event.nodeId) };
+}
+
+/** Everything is local to the city snapshot. There are no combat, currency or time writes. */
+export function startConflict(data, nodeId, { kind = "siege", attackerId, reason = "" } = {}) {
+  if (!isConflict({ kind })) throw new Error("Выберите осаду или восстание.");
+  const node = controlled(data, nodeId, attackerId);
+  if (node.factionId === attackerId) throw new Error("Контролирующая фракция не может выступать против себя.");
+  const event = record(data, {
+    kind, active: true, nodeId, realm: originRealm(node),
+    attackerId, defenderId: node.factionId, beforeFactionId: node.factionId,
+    previousClaimant: node.claimantId || "", initialInfluence: integer(node.influence, 0, 100, 100),
+    turn: 0, turns: [], progress: 50, outcome: "", resolutionReason: "",
+    label: conflictTitle({ kind }) + " · " + node.name, reason: str(reason, 1000)
+  });
+  node.claimantId = attackerId;
+  node.influence = 100 - event.progress;
+  return event;
+}
+
+export function advanceConflict(data, id, { attack = 10, defense = 0, reason = "" } = {}) {
+  const { event, node } = findConflict(data, id);
+  if (!node || node.factionId !== event.defenderId) {
+    throw new Error("Власть в месте изменилась. Завершите конфликт перемирием.");
+  }
+  if (![attack, defense].every(x => Number.isInteger(x) && x >= 0 && x <= 100)) {
+    throw new Error("Силы сторон должны быть целыми числами от 0 до 100.");
+  }
+  const delta = attack - defense;
+  event.progress = integer(event.progress + delta, 0, 100);
+  event.turn++;
+  event.turns.push({
+    author: author(), at: Date.now(), worldTime: globalThis.game?.time?.worldTime ?? 0,
+    turn: event.turn, attack, defense, delta, progress: event.progress, reason: str(reason, 1000)
+  });
+  if (event.progress === 0 || event.progress === 100) {
+    return resolveConflict(data, id, event.progress ? "attacker" : "defender", reason);
+  }
+  node.influence = 100 - event.progress;
+  applyConsequences(data);
+  return event;
+}
+
+/** A GM may also adjudicate the result directly following an encounter on a scene. */
+export function resolveConflict(data, id, outcome, reason = "") {
+  if (!has(outcomeText, outcome)) throw new Error("Выберите победившую сторону или перемирие.");
+  const { event, node } = findConflict(data, id);
+  if (outcome !== "truce" && (!node || node.factionId !== event.defenderId)) {
+    throw new Error("Цель конфликта изменилась. Доступно только перемирие.");
+  }
+  if (outcome === "truce") {
+    if (node && node.factionId === event.defenderId) {
+      node.influence = event.initialInfluence;
+      node.claimantId = event.previousClaimant;
+    }
+  } else {
+    const victory = outcome === "attacker";
+    event.progress = victory ? 100 : 0;
+    node.factionId = victory ? event.attackerId : event.defenderId;
+    node.claimantId = victory ? event.defenderId : "";
+    node.influence = 100;
+  }
+  event.outcome = outcome;
+  event.afterFactionId = node?.factionId || event.defenderId;
+  event.resolutionReason = str(reason, 1000);
+  event.label = str(event.label + " · " + outcomeText[outcome], 320);
+  finish(data, event);
+  return event;
 }
 
 function politics(data, n, beforeFactionId, reason) {

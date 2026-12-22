@@ -1,3 +1,4 @@
+import { nightSupport, wallArmor } from "../elite/night-support.mjs";
 // module/combat/tactical-geometry.mjs
 // Тактическая геометрия боя DoomBC: дистанции, полосы дальности, окружение/фланг,
 // укрытия, шаблоны (Взрыв/Конус/Линия) и Подавляющий огонь (Suppressive Fire).
@@ -404,6 +405,23 @@ export function evaluateTokenCover(attackerCenter, targetCenter, { walls = null,
       label: customLbl || `Укрытие цели (AP ${flagAP})`,
       source: "token"
     };
+  }
+
+  // Для Стены Ночи проверьте, что огонь действительно идёт через защитника.
+  const wall = !isMelee && nightSupport(effTargetToken?.actor, "wall");
+  if (wall && wall.scene === globalThis.canvas?.scene?.id) {
+    const guard = canvas.tokens?.get?.(wall.token);
+    const ap = guard?.actor?.uuid === wall.from ? wallArmor(guard.actor) : 0;
+    const g = _extractCenter(guard), a = _extractCenter(attackerCenter), b = _extractCenter(effTargetToken);
+    if (ap > best.coverAP && g && a && b) {
+      const grid = canvas.scene.grid;
+      const meters = computeTokenDistanceMeters(g, b, { gridSize:grid.size, gridDistance:grid.distance, units:grid.units });
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const offset = Math.abs(dx * (g.y - a.y) - dy * (g.x - a.x)) / Math.hypot(dx, dy);
+      const between = (a.x - g.x) * (b.x - g.x) + (a.y - g.y) * (b.y - g.y) < 0;
+      if (between && meters != null && meters <= 2 && offset <= (guard.w || grid.size) / 2)
+        best = { hasCover:true, coverAP:ap, label:"Стена Ночи", source:"token", guardUuid:guard.actor.uuid };
+    }
   }
 
   // 1b. Нативный регион укрытия Foundry v14 (`tacticalCover`)

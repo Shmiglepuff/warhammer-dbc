@@ -1,5 +1,6 @@
 // Представление реестра элитных архетипов. Только HTML и подбор данных:
 // проверка требований и само Становление остаются в elite.mjs / elite-become.mjs.
+import { packIndex } from "../../helpers/pack-cache.mjs";
 import { chargenIcon, hasChargenIcon } from "../../constants/chargen-iconography.mjs";
 import { eliteEmblemUrl } from "../../constants/elite-icons.mjs";
 import { APTITUDES, CHARACTERISTICS } from "../../constants/characteristics.mjs";
@@ -138,16 +139,18 @@ const TALENT_FOLDER_ALIAS = {
 function folderNameOf(doc, folderMap) {
   if (!doc?.folder) return "";
   if (typeof doc.folder === "object") return doc.folder.name || "";
-  return folderMap?.get?.(doc.folder)?.name || "";
+  return folderMap?.get?.(doc.folder)?.name || (folderMap ? "" : doc.folder);
 }
 
 /** Предварительная индексация талантов компендиума (O(1) выборка при клике на архетип). */
 export function indexEliteTalents(docs = [], folderMap = null) {
   const byFolder = new Map();
   const bySpec = new Map();
+  const byName = new Map();
   const iter = docs && typeof docs.values === "function" && !Array.isArray(docs) ? docs.values() : (docs || []);
   for (const doc of iter) {
     const row = {
+      doc,
       name: doc.name,
       tier: doc.system?.tier,
       req: doc.system?.requirement,
@@ -155,6 +158,8 @@ export function indexEliteTalents(docs = [], folderMap = null) {
       aptitudes: Array.isArray(doc.system?.aptitudes) ? doc.system.aptitudes : [],
       text: doc.system?.benefit || doc.system?.description || ""
     };
+    const key = nameKey(doc.name);
+    if (!byName.has(key)) byName.set(key, doc);
     const spec = norm(doc.system?.specialization);
     if (spec.startsWith("элитный архетип:")) {
       let arr = bySpec.get(spec);
@@ -168,7 +173,31 @@ export function indexEliteTalents(docs = [], folderMap = null) {
       arr.push(row);
     }
   }
-  return { _indexed: true, byFolder, bySpec };
+  return { _indexed: true, byFolder, bySpec, byName };
+}
+
+const ELITE_TALENT_INDEX_FIELDS = ["folder", "system.specialization", "system.tier", "system.requirement", "system.benefit", "system.description", "system.aptitudes", "system.god", "system.virtue", "system.alwaysHostile"];
+const _talentLookupCache = new WeakMap();
+
+export async function loadEliteTalentIndex() {
+  const pack = globalThis.game?.packs?.get?.("warhammer-dbc.talents");
+  if (!pack) return null;
+  const entries = await packIndex(pack.collection || "warhammer-dbc.talents", ELITE_TALENT_INDEX_FIELDS);
+  let index = _talentLookupCache.get(entries);
+  if (!index) {
+    index = indexEliteTalents(entries, pack.folders);
+    _talentLookupCache.set(entries, index);
+  }
+  return index;
+}
+
+export function eliteTalentRows(entry, index) {
+  if (!index) return [];
+  const folders = [entry.name, ...(TALENT_FOLDER_ALIAS[entry.name] || [])];
+  return [
+    ...(index.bySpec.get(norm(`Элитный архетип: ${entry.name}`)) || []),
+    ...folders.flatMap(f => index.byFolder.get(f) || [])
+  ];
 }
 
 export function eliteTalents(entry, docsOrIndex = [], ownedNames = new Set()) {
@@ -179,27 +208,8 @@ export function eliteTalents(entry, docsOrIndex = [], ownedNames = new Set()) {
       god: raw[4] || "", aptitudes: Array.isArray(raw[5]) ? raw[5] : []
     });
   }
-  const folders = [entry?.name, ...(TALENT_FOLDER_ALIAS[entry?.name] || [])].filter(Boolean);
-  if (docsOrIndex && docsOrIndex._indexed) {
-    const specHits = docsOrIndex.bySpec.get(norm(`Элитный архетип: ${entry?.name}`));
-    if (specHits) rows.push(...specHits);
-    for (const f of folders) {
-      const fHits = docsOrIndex.byFolder.get(f);
-      if (fHits) rows.push(...fHits);
-    }
-  } else {
-    const folderSet = new Set(folders);
-    const targetSpec = norm(`Элитный архетип: ${entry?.name}`);
-    for (const doc of docsOrIndex || []) {
-      const specMatch = norm(doc.system?.specialization) === targetSpec;
-      if (!specMatch && !folderSet.has(doc.folder?.name)) continue;
-      rows.push({
-        name: doc.name, tier: doc.system?.tier, req: doc.system?.requirement,
-        god: doc.system?.god || "", aptitudes: Array.isArray(doc.system?.aptitudes) ? doc.system.aptitudes : [],
-        text: doc.system?.benefit || doc.system?.description || ""
-      });
-    }
-  }
+  const index = docsOrIndex?._indexed ? docsOrIndex : indexEliteTalents(docsOrIndex);
+  rows.push(...eliteTalentRows(entry, index));
   const unique = new Map();
   for (const row of rows) {
     const key = nameKey(row.name);

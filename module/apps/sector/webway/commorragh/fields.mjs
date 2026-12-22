@@ -1,6 +1,8 @@
 // This leaf module is shared by the DBC normalizer and the campaign engine.
 // Never import the diorama catalogue here: it owns the normalization entry point.
 import { commorraghVariant } from "../diorama/commorragh-assets.mjs";
+import { normalizeMaps, projectMaps } from "../workshop/data.mjs";
+import { applyConsequences, effectFields, isConflict } from "./consequences.mjs";
 export const core = "Сердце города";
 export const transports = Object.freeze(["any", "foot", "air", "ship"]);
 export const str = (v, max = 100) => String(v ?? "").trim().slice(0, max);
@@ -9,6 +11,24 @@ export const integer = (n, lo, hi, fallback = lo) => Number.isFinite(Number(n))
 
 function ids(values) {
   return Array.isArray(values) ? [...new Set(values.map(id => str(id)).filter(Boolean))] : [];
+}
+
+function interiors(rows) {
+  if (!Array.isArray(rows)) return [];
+  const slots = rows.filter(r => r && typeof r === "object").slice(0, 12);
+  const taken = new Set(), reserved = new Set(slots.map(r => str(r.id)));
+  return slots.map((row, i) => {
+    let id = str(row.id), serial = i + 1;
+    if (!id || taken.has(id)) {
+      do id = "room-" + serial++;
+      while (reserved.has(id) || taken.has(id));
+    }
+    taken.add(id);
+    return {
+      id, name: str(row.name), sceneId: str(row.sceneId),
+      arrivalX: integer(row.arrivalX, 0, 1000000), arrivalY: integer(row.arrivalY, 0, 1000000)
+    };
+  });
 }
 
 export function nodeFields(node = {}) {
@@ -25,9 +45,12 @@ export function nodeFields(node = {}) {
     influence: integer(node.influence, 0, 100, 100),
     garrison: str(node.garrison, 200),
     sceneId: str(node.sceneId),
+    interiors: interiors(node.interiors),
+    districtMaps: normalizeMaps(node.districtMaps),
     webwayId: str(node.webwayId),
     systemId: str(node.systemId),
     ...(variant ? { modelVariant: variant } : {}),
+    ...effectFields(node, true),
     knownTo: ids(node.knownTo)
   };
 }
@@ -44,7 +67,35 @@ export function linkFields(link = {}) {
     fee: integer(link.fee, 0, 1_000_000_000),
     bribe: integer(link.bribe, 0, 1_000_000_000),
     expiresAt: integer(link.expiresAt, 0, Number.MAX_SAFE_INTEGER),
+    ...effectFields(link),
     knownTo: ids(link.knownTo)
+  };
+}
+
+function stamp(row) {
+  return {
+    author: str(row.author), at: integer(row.at, 0, Number.MAX_SAFE_INTEGER),
+    worldTime: Number(row.worldTime) || 0
+  };
+}
+
+function conflictFields(event) {
+  const turns = Array.isArray(event.turns) ? event.turns.filter(Boolean).map((step, index) => ({
+    ...stamp(step),
+    turn: index + 1,
+    attack: integer(step.attack, 0, 100),
+    defense: integer(step.defense, 0, 100),
+    delta: integer(step.delta, -100, 100, 0),
+    progress: integer(step.progress, 0, 100, 50),
+    reason: str(step.reason, 1000)
+  })) : [];
+  return {
+    attackerId: str(event.attackerId), defenderId: str(event.defenderId),
+    previousClaimant: str(event.previousClaimant),
+    initialInfluence: integer(event.initialInfluence, 0, 100, 100),
+    progress: integer(event.progress, 0, 100, 50), turn: turns.length, turns,
+    outcome: ["attacker", "defender", "truce"].includes(event.outcome) ? event.outcome : "",
+    resolutionReason: str(event.resolutionReason, 1000)
   };
 }
 
@@ -61,6 +112,10 @@ function eventFields(event) {
     at: integer(event.at, 0, Number.MAX_SAFE_INTEGER),
     author: str(event.author),
     worldTime: Number(event.worldTime) || 0,
+    ...(isConflict(event) ? conflictFields(event) : {}),
+    ...(Array.isArray(event.repairs) ? { repairs: event.repairs.filter(Boolean).map(step => ({
+      ...stamp(step), linkId: str(step.linkId)
+    })) } : {}),
     ...(event.beforeFactionId ? { beforeFactionId: str(event.beforeFactionId) } : {}),
     ...(event.afterFactionId ? { afterFactionId: str(event.afterFactionId) } : {}),
     ...(event.endedBy ? { endedBy: str(event.endedBy) } : {}),
@@ -115,7 +170,7 @@ export function ensureRealms(data) {
     event.realmId = event.realm ? (byKey.get(event.realmId) ?? register(event.realm, event.realmId)).id : "";
   }
   campaign.realms = [...byName.values()];
-  return data;
+  return applyConsequences(data);
 }
 
 export function eventRealm(data, event) {
@@ -149,7 +204,11 @@ export function withCampaign(raw, normalized) {
 
 export function blockedLinks(data, worldTime = globalThis.game?.time?.worldTime ?? 0) {
   const blocked = new Set(), seals = new Set();
-  for (const l of data.links) if (l.expiresAt > 0 && l.expiresAt <= worldTime) blocked.add(l.id);
+  const blockaded = new Set(data.nodes.filter(n => n.siege && n.conflictProgress >= 75).map(n => n.id));
+  for (const l of data.links) {
+    if (l.expiresAt > 0 && l.expiresAt <= worldTime) blocked.add(l.id);
+    if (l.rift || (l.type !== "webway" && (blockaded.has(l.fromId) || blockaded.has(l.toId)))) blocked.add(l.id);
+  }
   for (const event of data.campaign?.events ?? []) {
     if (!event.active) continue;
     if (event.kind === "seal") seals.add(eventRealm(data, event));
@@ -193,11 +252,15 @@ export function projectCampaign(data, { userId = "", worldTime } = {}) {
   const nodes = (data.nodes ?? []).filter(n => !n.gmOnly || known(n))
     .map(n => {
       const variant = commorraghVariant(n);
-      return { ...pick(n, PUBLIC_NODE), gmOnly: false, ...(variant ? { modelVariant: variant } : {}) };
+      return {
+        ...pick(n, PUBLIC_NODE), ...effectFields(n, true), gmOnly: false,
+        ...(variant ? { modelVariant: variant } : {}),
+        districtMaps: projectMaps(n.districtMaps, { userId })
+      };
     });
   const shown = new Set(nodes.map(n => n.id));
   const links = (data.links ?? [])
     .filter(l => shown.has(l.fromId) && shown.has(l.toId) && (!l.hidden || known(l)))
-    .map(l => ({ ...pick(l, PUBLIC_LINK), closed: Boolean(l.closed || blocked.has(l.id)) }));
-  return { ...pick(data, PUBLIC_CITY), nodes, links };
+    .map(l => ({ ...pick(l, PUBLIC_LINK), ...effectFields(l), closed: Boolean(l.closed || blocked.has(l.id)) }));
+  return applyConsequences({ ...pick(data, PUBLIC_CITY), nodes, links }, data.campaign?.events);
 }

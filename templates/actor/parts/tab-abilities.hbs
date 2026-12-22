@@ -21,6 +21,10 @@
       <button type="button" class="gene-spit-btn" data-tooltip="Создать/убрать оружие «Кислотный Плевок» по состоянию Железы Бетчера">⚙ Синхронизировать оружие органов</button>
     </div> </div> {{/if}}
 
+  {{#if elitePanel}}
+  {{> "systems/warhammer-dbc/templates/actor/parts/elite-panel.hbs"}}
+  {{/if}}
+
   {{#if isYnnari}}
   <div class="ability-section-panel ynnari-panel"> <div class="panel-title"> ИННАРИ — ПЕРЕРОЖДЁННЫЕ </div>
     <div class="gene-seed-head"> <span class="gene-origin-label">Прошлое: <b>{{#if ynnariPastLabel}}{{ynnariPastLabel}}{{else}}— не выбрано (в шапке листа) —{{/if}}</b></span>

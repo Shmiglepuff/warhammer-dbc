@@ -1,3 +1,6 @@
+import { chaosBeforeStats, applyChaosDerived } from "../../../elite/chaos-passives.mjs";
+import { applyXenosTraits, applyXenosDerived, applyXenosSkills } from "../../../elite/xenos-passives.mjs";
+import { applyLoyalCharacteristics, applyLoyalDerived } from "../../../elite/loyal-passives.mjs";
 // module/data/derived/character/index.mjs
 // Оркестратор 9 стадий расчёта производных данных персонажа + реестр внешних провайдеров.
 
@@ -35,12 +38,19 @@ export function prepareCharacterData(actor, system = actor.system) {
   const ctx = buildCharacterContext(actor, system);     // Stage 1
   collectCharacterModifiers(ctx);                       // Stage 2
   prepareArmorStats(ctx);                               // Stage 3
+  chaosBeforeStats(ctx);
+  applyXenosTraits(ctx);
+  applyLoyalCharacteristics(ctx);
   computeCharacteristics(ctx);                          // Stage 4
   evaluatePsykerPass2(ctx);                             // Stage 5
+  applyXenosDerived(ctx);
   prepareResources(ctx);                                // Stage 6
   prepareArmorAbsorption(ctx);                          // Stage 7
   prepareSkillsAndXp(ctx);                              // Stage 8
+  applyXenosSkills(ctx);
   prepareEncumbranceAndMovement(ctx);                   // Stage 9
+  applyChaosDerived(ctx);
+  applyLoyalDerived(ctx);
 
   // Внешние провайдеры производных данных (API)
   for (const p of DERIVED_ACTOR_PROVIDERS) {

@@ -43,7 +43,7 @@ export function homeworldFearFailureNotes(actor) {
 
 export class SanityMixin {
   /** Тест Страха → при провале таблица Шока (1d100 + 10×Провалы−1 − Infamy). */
-  async _rollFear() {
+  async _rollFear({source, onResult} = {}) {
     const wp = this.actor.system.characteristics.wp?.total ?? 0;
     // Infamy персонажа подставляется сам; NPC — «обычный» по умолчанию.
     const myInf   = this.actor.system.characteristics.inf?.total ?? 0;
@@ -91,10 +91,10 @@ export class SanityMixin {
     const ratingOpts = Object.entries(FEAR_RATINGS).map(([k, r]) =>
       `<option value="${k}">${r.label} — важный W${r.important >= 0 ? "+" : ""}${r.important}, Infamy ${r.infamy}+</option>`).join("");
     new Dialog({
-      title: "😱 Тест Страха",
+      title: source ? "Страх (1) · " + esc(source) : "😱 Тест Страха",
       content: `
         <div class="wh-attack-form" style="padding:6px;">
-          <div class="atk-dlg-row"><label>Рейтинг Страха:</label><select id="fear-rating">${ratingOpts}</select></div>
+          <div class="atk-dlg-row"><label>Рейтинг Страха:</label><select id="fear-rating" ${source ? "disabled" : ""}>${ratingOpts}</select></div>
           <div class="atk-dlg-row"><label>Тип персонажа:</label>
             <select id="fear-type"><option value="important" ${defType === "important" ? "selected" : ""}>Важный (игрок)</option><option value="normal" ${defType === "normal" ? "selected" : ""}>Обычный</option></select></div>
           <div class="atk-dlg-row"><label>Infamy:</label><input id="fear-infamy" type="number" value="${myInf}"/></div>
@@ -163,7 +163,8 @@ export class SanityMixin {
           }
           if (scholaApplied) shockHtml = `<div class="roll-threshold" style="font-size:0.85em;">${esc(SCHOLA_WP_NOTE)}</div>` + shockHtml;
           if (autoPass) shockHtml = `<div class="roll-threshold" style="font-size:0.85em;">Автоматический успех (${paFearless ? "Дух героя: Fearless" : fearImmune ? "Черта: иммунитет к Страху" : cmdMorale.moraleAutoPass ? "Командование (В Самое Пекло)" : myFear >= ratingN ? "собственный Страх" : "Infamy"}).</div>` + shockHtml;
-          await this._postFearMsg("Тест Страха", `${r.label}`, wp, totalMod, rv, eff, success, dof, shockHtml, allRolls);
+          if (typeof onResult === "function") await onResult(success);
+          await this._postFearMsg(source || "Тест Страха", `${r.label}`, wp, totalMod, rv, eff, success, dof, shockHtml, allRolls);
         }},
         cancel: { label: "Отмена" }
       },

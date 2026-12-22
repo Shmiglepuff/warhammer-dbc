@@ -144,12 +144,88 @@ function placeSigil(ctx, center, n, selected, path, showTerritories) {
   ctx.restore();
 }
 
+// Срез по серединным перпендикулярам. В расчёт попадают только доступные
+// зрителю места текущего яруса. В пустоте владение растворяется в бумаге карты.
+export function territoryCell(p, points, radius) {
+  let poly=[[-radius,-radius],[radius,-radius],[radius,radius],[-radius,radius]];
+  for(const other of points) {
+    const dx=other.x-p.x,dy=other.y-p.y;
+    const edge=(dx*dx+dy*dy)/2;
+    if(!edge||edge>=4*radius*radius)continue;
+    const clipped=[];
+    let a=poly.at(-1), da=a[0]*dx+a[1]*dy-edge;
+    for(const b of poly){
+      const db=b[0]*dx+b[1]*dy-edge;
+      if((db>0)!==(da>0)){
+        const t=da/(da-db);
+        clipped.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+      }
+      if(db<=0)clipped.push(b);
+      a=b;da=db;
+    }
+    if(!clipped.length)return [];
+    poly=clipped;
+  }
+  return poly;
+}
+
+function territories(ctx,cam,data,strata,w,h){
+  const points=[];
+  for(const n of data.nodes) {
+    if((strata&&!strata.has(n.stratum))||n.archetype==="ilmaea_sun")continue;
+    const p=cam.projectWorld(n.x,n.y,n.z);
+    if(p.x < -300||p.x>w+300||p.y < -300||p.y>h+300)continue;
+    points.push({...p,n});
+  }
+  for(const p of points) {
+    const {n}=p;
+    const ink=COMMORRAGH_FACTIONS[n.factionId]?.color;
+    if(!ink)continue;
+    const r=Math.min(290,Math.max(91,p.scale*32));
+    const cell=territoryCell(p,points,r);
+    if(cell.length<3)continue;
+    ctx.save();ctx.translate(p.x,p.y);
+    ctx.beginPath();
+    for(const [x,y] of cell)ctx.lineTo(x,y);
+    ctx.closePath();
+    const wash=ctx.createRadialGradient(0,0,r*.18,0,0,r);
+    wash.addColorStop(0,metalTint(ink));wash.addColorStop(.69,ink);wash.addColorStop(1,"transparent");
+    ctx.fillStyle=ctx.strokeStyle=wash;
+    ctx.globalAlpha=.045+(n.influence??100)*.00072;ctx.fill();
+    ctx.globalAlpha=.56;ctx.lineWidth=1.2;ctx.stroke();
+    ctx.save();ctx.clip();
+    ctx.beginPath();
+    for(let i=-2*r;i<2*r;i+=7){ctx.moveTo(i-r,r);ctx.lineTo(i+r,-r);}
+    ctx.globalAlpha=.095;ctx.lineWidth=.72;ctx.stroke();ctx.restore();
+    ctx.restore();
+  }
+}
+
+function disruption(ctx,p,n){
+  const r=Math.max(8,Math.min(19,Math.sqrt(p.scale)*4*(n.scale||1)))+13;
+  ctx.save();
+  ctx.translate(p.x,p.y);
+  if(n.siege||n.uprising) {
+    ctx.strokeStyle=n.siege?"#ed8c61":"#dfa943";
+    ctx.lineWidth=3;
+    ctx.setLineDash(n.siege?[6,4]:[2,5]);
+    ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();
+  }
+  if(n.rift) {
+    ctx.strokeStyle="#f77662";ctx.lineWidth=2;ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(-2,-r+4);ctx.lineTo(3,-r+1);
+    ctx.lineTo(-2,-r-3);ctx.lineTo(3,-r-7);ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function paintRoutes(ctx, cam, data, byId, state, w, h) {
   const plan = Boolean(cam.plan);
   const strata = state.visibleStrata;
   const path = new Set(state.path?.edges);
   const nodes = new Set(state.path?.ids);
   if (plan) drawGrid(ctx, cam, w, h);
+  if (plan && state.showTerritories && data.id==="commorragh" && !data.district) territories(ctx,cam,data,strata,w,h);
   if (plan && data.hasRiver && data.id === "commorragh" && (!strata || strata.has("low"))) {
     ctx.save();
     ctx.beginPath();
@@ -217,6 +293,7 @@ export function paintRoutes(ctx, cam, data, byId, state, w, h) {
     const p = cam.projectWorld(n.x,n.y,n.z);
     if (!p.visible) continue;
     if (plan) placeSigil(ctx,p,n,n.id===state.selectedId,nodes.has(n.id),state.showTerritories);
+    if (plan && (n.rift||n.siege||n.uprising)) disruption(ctx,p,n);
     if (displayControl && n.archetype!=="ilmaea_sun") {
       influenceBand(ctx,cam,n,p,plan,n.id===state.selectedId || n.id===state.hoveredId);
     }

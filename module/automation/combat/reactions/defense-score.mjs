@@ -1,4 +1,5 @@
 // module/automation/combat/reactions/defense-score.mjs
+import { potenceActive } from "../../../elite/chaos-rules.mjs";
 // Точный калькулятор лучшей защиты (Уклонение / Парирование / Вираж техники) с полным breakdown.
 
 import {
@@ -88,6 +89,7 @@ function effectiveWeaponBalance(weapon, modBalance = 0, balanceSet = "") {
   const grips = gripsStr.match(/П\+Л|1р|2р|Об|Бл|Кл|Мх|Ног|Гол|Хв|П|Л/g) || [];
   const prim = grips[0] || "";
   const chosen = getFlag(weapon, NS, "hudGrip") || prim;
+  if (potenceActive(weapon)) return -2;
   let raw = base;
   if (chosen === "Бл" || chosen === "Хв") raw = -2;
   else if (chosen === "1р" && prim && prim !== "1р") raw = base - 1;

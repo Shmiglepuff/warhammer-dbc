@@ -1,3 +1,4 @@
+import { elitePassives } from "../../../constants/elite-mechanics.mjs";
 // module/automation/apps/minions/rules.mjs
 // Правила стаи Загонщика, бонусы Лояльности Родного мира (Знать) и правила зверей Экзодита (в т.ч. обратимое подавление черт).
 
@@ -15,6 +16,7 @@ import { hasHomeworld } from "../../../constants/homeworlds.mjs";
 import {
   MASTIFF_NAME_RE,
   BEAST_NAME_RE,
+  docMatchesUuid,
   normalizeMinionEntry,
   getLinkedMinions,
   findResolvedDocForLink
@@ -211,19 +213,32 @@ export function isBeastMinion(link = null, doc = null) {
   return actorItems(doc).some(i => i?.type === "trait" && EXODITE_SUPPRESSED_TRAIT_RE.test(String(i.name || "")));
 }
 
-/**
- * Эффективные черты миньона-зверя с учётом присутствия хозяина-Экзодита на поле боя (Ответвления #3295):
- * пока Экзодит в строю, его звери теряют черты Bestial и Stampede.
- */
-export function getEffectiveMinionTraits(ownerActor, minionDoc) {
+/** Учитываем реальный токен хозяина, не путая разные экземпляры одного прототипа. */
+export function ownerPresent(ownerActor) {
+  if (!ownerActor || isDocDefeated(ownerActor)) return false;
+  const combat = globalThis.game?.combat;
+  if (combat?.started) return Array.from(combat.combatants ?? []).some(c =>
+    !c.defeated && c.actor && (c.actor === ownerActor || docMatchesUuid(ownerActor, c.actor.uuid)));
+  if (globalThis.canvas?.ready && ownerActor.getActiveTokens) return ownerActor.getActiveTokens().length > 0;
+  return true;
+}
+
+/** Укротитель подавляет только Bestial. Экзодит также подавляет Stampede. */
+export function getEffectiveMinionTraits(ownerActor, minionDoc, link = null) {
   const traits = actorItems(minionDoc).filter(i => i?.type === "trait");
-  const active = isExoditeOwner(ownerActor) && !isDocDefeated(ownerActor) && isBeastMinion(null, minionDoc);
+  const exodite = isExoditeOwner(ownerActor);
+  const master = elitePassives(actorItems(ownerActor)).has("beasts");
+  const active = (exodite || master) && ownerPresent(ownerActor) && isBeastMinion(link, minionDoc);
   if (!active) return { traits, suppressed: [] };
   const kept = [];
   const suppressed = [];
   for (const t of traits) {
-    if (EXODITE_SUPPRESSED_TRAIT_RE.test(String(t.name || ""))) suppressed.push(t);
+    if ((exodite ? EXODITE_SUPPRESSED_TRAIT_RE : /\bBestial\b|Звериный/i).test(String(t.name || ""))) suppressed.push(t);
     else kept.push(t);
+  }
+  if (master && !getAutoFlag(ownerActor, "beastFanaticOff")
+    && !kept.some(t => /\bFanatic\b|Фанатик/i.test(t.name))) {
+    kept.push({ type: "trait", name: "Fanatic / Фанатик", system: { source: ownerActor.uuid, benefit: "По отношению к Укротителю" } });
   }
   return { traits: kept, suppressed };
 }
@@ -243,19 +258,24 @@ export function evaluateExoditeBeastMinions(ownerActor, linkedMinions = null, re
     Number(ownerActor?.system?.characteristics?.per?.bonus)
       || Math.floor((Number(ownerActor?.system?.characteristics?.per?.total ?? ownerActor?.system?.characteristics?.per?.base) || 0) / 10)
   );
-  const extraBeastSlots = isExodite ? perB * 2 : 0;
-  const maxTrainableBeasts = isExodite ? perB * 3 : 0;
-  const ownerOnBattlefield = isExodite && !isDocDefeated(ownerActor);
+  const beastMaster = elitePassives(actorItems(ownerActor)).has("beasts");
+  const extraBeastSlots = (Number(beastMaster) + 2 * Number(isExodite)) * perB;
+  const maxTrainableBeasts = isExodite || beastMaster ? perB * 3 : 0;
+  const ownerOnBattlefield = (isExodite || beastMaster) && ownerPresent(ownerActor);
 
   let activeBeasts = 0;
   const beastEntries = [];
   const suppressedTraits = [];
+  const counted = new Set();
   for (const link of links) {
     const doc = findResolvedDocForLink(link, resolvedMinionDocs);
     if (!isBeastMinion(link, doc)) continue;
+    const identity = doc?.uuid || link.uuid.replace(/^Actor\./, "");
+    if (counted.has(identity)) continue;
+    counted.add(identity);
     const defeated = isDocDefeated(doc);
     if (!defeated) activeBeasts += 1;
-    const eff = doc ? getEffectiveMinionTraits(ownerActor, doc) : { traits: [], suppressed: [] };
+    const eff = doc ? getEffectiveMinionTraits(ownerActor, doc, link) : { traits: [], suppressed: [] };
     for (const tr of eff.suppressed) {
       suppressedTraits.push({
         minionUuid: link.uuid,
@@ -268,6 +288,7 @@ export function evaluateExoditeBeastMinions(ownerActor, linkedMinions = null, re
       uuid: link.uuid,
       name: doc?.name || link.alias || link.uuid,
       defeated,
+      fanatic: eff.traits.some(t => /\bFanatic\b|Фанатик/i.test(t.name)),
       suppressedCount: eff.suppressed.length,
       suppressedNames: eff.suppressed.map(t => t.name)
     });
@@ -282,19 +303,20 @@ export function evaluateExoditeBeastMinions(ownerActor, linkedMinions = null, re
   const baseSlots = hasMinionTalent ? Math.max(1, infB) : 0;
   const maxBeastSlots = baseSlots + extraBeastSlots;
   const errors = [];
-  if (isExodite && activeBeasts > maxBeastSlots) {
+  if ((isExodite || beastMaster) && activeBeasts > maxBeastSlots) {
     errors.push({
       code: "exodite-beast-cap-exceeded",
       severity: "error",
       activeBeasts,
       maxBeastSlots,
-      message: `Превышен лимит миньонов-зверей Экзодита: ${activeBeasts} / ${maxBeastSlots} (бонус Экзодита +P.b×2 = +${extraBeastSlots}, без требований Inf).`
+      message: beastMaster ? "Превышен лимит миньонов-зверей Укротителя · " + activeBeasts + " / " + maxBeastSlots
+        : `Превышен лимит миньонов-зверей Экзодита: ${activeBeasts} / ${maxBeastSlots} (бонус Экзодита +P.b×2 = +${extraBeastSlots}, без требований Inf).`
     });
   }
 
   return {
     isExodite,
-    ignoresInfamyReq: isExodite,
+    beastMaster, ignoresInfamyReq: isExodite || beastMaster,
     perBonus: perB,
     extraBeastSlots,
     maxBeastSlots,

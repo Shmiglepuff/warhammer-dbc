@@ -3,6 +3,7 @@
 // расовые замки, бонусы Безумия/Порчи, активные препараты, предварительный
 // подсчёт стоимости поддержания психосил и чистый расчёт preCharBonuses.
 
+import { elitePassives } from "../../../constants/elite-mechanics.mjs";
 import { IMPROVEMENT_BONUS } from "../../../constants/characteristics.mjs";
 import { _getFlag, hasAncientMastery } from "./predicates.mjs";
 
@@ -144,7 +145,22 @@ export function buildCharacterContext(actor, system = actor.system) {
 
   // ── Предварительный расчёт Пси-Рейтинга для масштабирования поддерживаемых сил ─
   const ancientMastery = hasAncientMastery(actor);
-  const psyBasePR = Number(system.psyker?.rating) || 0;
+  const elite = elitePassives(items);
+  system.bloodyHands = elite.has("bloodyHands");
+  const elitePR = (elite.has("chains") ? 3 : 0) + (elite.has("warlock") ? 1 : 0)
+    + (elite.has("spiritseer") ? 1 : 0) + (elite.has("farseer") ? 2 : 0);
+  // Сохранённое значение повысится только от покупок Psy Rating. Не
+  // записываем бонус черты в источник и не накапливаем его при пересчёте.
+  const psy = system.psyker;
+  if (psy && (elitePR || psy.eliteBonus)) {
+    const source = actor?._source?.system?.psyker;
+    const raw = source && source !== psy ? source.rating
+      : (psy.rating === psy.eliteTotal ? psy.beforeElite : psy.rating);
+    psy.beforeElite = Number(raw) || 0;
+    psy.eliteBonus = elitePR;
+    psy.rating = psy.eliteTotal = psy.beforeElite + elitePR;
+  }
+  const psyBasePR = Number(psy?.rating) || 0;
   let psySustainedCost = 0;
   for (const it of buckets.psychicPower) {
     if (it.system?.isSustained && !it.system?.cycleFree) {
@@ -185,7 +201,7 @@ export function buildCharacterContext(actor, system = actor.system) {
     items,
     itemsById,
     armorModsByHost,
-    buckets,
+    buckets, elite,
     chars,
     drugCharMods,
     ancientMastery,

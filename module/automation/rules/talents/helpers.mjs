@@ -39,6 +39,11 @@ export function extractBrutalChargeBonus(actor) {
   if (!actor) return 0;
   let best = 0;
   const resolveExpr = (item) => {
+    // До новой редакции выдавался тот же документ без ½. Остальные источники WS.b остаются полными.
+    if (/\(\s*½\s*WS\.b\s*\)/i.test(item.name) ||
+        (item.flags?.["warhammer-dbc"]?.eliteGrant === "Суккуб" && /\(\s*WS\.b\s*\)/i.test(item.name))) {
+      return Math.ceil(Math.max(0, bonus(actor, "ws")) / 2);
+    }
     const numeric = extractTraitRating(item, 0);
     if (numeric > 0) return numeric;
     const m = String(item?.name || "").match(/\(\s*([A-Za-z]+)\.b\s*\)/i);

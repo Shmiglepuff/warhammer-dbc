@@ -1,3 +1,4 @@
+import { lightningFingers } from "../elite/chaos-rules.mjs";
 // ════════════════════════════════════════════════════════════════════════
 //  Разгрузки: размеры предметов, слоты, проверка вместимости и масштабирование
 //  от Качества (Poor.Q / Comm.Q / Good.Q / Best.Q / Arts.Q — DoomBC Core).
@@ -1041,7 +1042,7 @@ export function resolveWeaponRigState(actor, weapon) {
     const slots = expandSlots(rig, actor);
     const sl = slots.find(s => s.id === loc);
     if (!sl) continue;
-    const comfort = sl.comfort || "normal";
+    const comfort = lightningFingers(actor, weapon) ? "normal" : (sl.comfort || "normal");
     const noMoveOnDraw = comfort === "veryAwkward";
     const canQuickDraw = comfort === "normal";
     let drawHint = "";

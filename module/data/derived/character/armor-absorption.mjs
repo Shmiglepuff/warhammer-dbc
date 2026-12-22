@@ -70,6 +70,7 @@ export function prepareArmorAbsorption(ctx) {
 
   // Раздельные корзины nonStackMax + stackSum устраняют зависимость от порядка предметов.
   const fromItemsBucket = makeStackBucket();
+  let terminatorBody = 0;
   const noSoftBucket    = makeStackBucket();
   const noCondBucket    = makeStackBucket();
   const noRodsBucket    = makeStackBucket();
@@ -288,6 +289,7 @@ export function prepareArmorAbsorption(ctx) {
     } else if (isPrimArmor) {
       for (const k of HIT_LOCATIONS) primStackSum[k] += ap[k];
     }
+    if (s.armorType === "terminator") terminatorBody = Math.max(terminatorBody, ap.body || 0);
     putStackBucket(fromItemsBucket, ap, stacks);
     if (!props.includes("soft"))       putStackBucket(noSoftBucket, ap, stacks);
     if (!props.includes("conductive")) putStackBucket(noCondBucket, ap, stacks);
@@ -344,6 +346,9 @@ export function prepareArmorAbsorption(ctx) {
   const hardOverlapZones = HIT_LOCATIONS.filter(k => hardCountByZone[k] > 1);
 
   const armorFromItems = combineStackBucket(fromItemsBucket);
+  if (ctx.chaos?.has("warpPlate")) {
+    for (const k of HIT_LOCATIONS) armorFromItems[k] = Math.max(armorFromItems[k] || 0, 12);
+  }
   const armorNoSoft    = combineStackBucket(noSoftBucket);
   const armorNoCond    = combineStackBucket(noCondBucket);
   const armorNoRods    = combineStackBucket(noRodsBucket);
@@ -420,6 +425,7 @@ export function prepareArmorAbsorption(ctx) {
   const hollowBonesNetCrit = Math.max(0, (Number(ctx.implantHollowBonesCritMod) || 0) - (Number(ctx.implantHollowBonesCritReduce) || 0));
 
   system.absorption = {
+    terminatorBody,
     head:           armorAP.head     + tbByZone.head,
     body:           armorAP.body     + tbByZone.body,
     leftArm:        armorAP.leftArm  + tbByZone.leftArm,

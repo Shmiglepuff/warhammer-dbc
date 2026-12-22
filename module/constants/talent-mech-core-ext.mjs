@@ -265,13 +265,6 @@ export const TALENT_MECH_CORE_EXT = {
       ? { props: [{ key: "extreme", rating: 8 }], label: "Окрась Всё в Красный: Extreme (8) для R рукопашного, крит всегда вызывает Кровотечение" }
       : null
   },
-  "Pain is Prayer": {
-    toggle: {
-      melee: true,
-      label: "Боль — Молитва (Репентия): накопленные попадания (+1..+5 Dmg; базово +3)",
-      fx: () => ({ dmg: 3, label: "Pain is Prayer: +3 Dmg (до +5 за попадания)" })
-    }
-  },
   "Sanctified by Pain": {
     roll: ({ actor, isMelee, weapon }) => (isMelee && isChain(weapon) && (Number(actor?.system?.wounds?.value) || 0) < 0)
       ? { dmg: 2, props: [{ key: "sanctified" }], label: "Освящённая Болью (<0 Ран): Sanctified, +2 Dmg" }

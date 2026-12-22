@@ -1,9 +1,12 @@
+import { hasSanguineSight } from "../../elite/night-support.mjs";
+import { bloodDancer } from "../../elite/wych.mjs";
+import { xenosRangedStat } from "../../elite/xenos-passives.mjs";
 // module/sheets/character/attack-calc.mjs
 // Чистые расчёты атаки: бонус Прицеливания, зоны дистанции и модель данных диалога атаки.
 
 import { talentAttackContext } from "../../constants/talent-mechanics.mjs";
 import { applyFeralOldWays, deathWorldNoSurprise, fortressRangedHatredMods } from "../../combat/attack/profile.mjs";
-import { effectiveClip, effectiveRange, effectiveRoF, getModEffects, mergeWeaponPropEntries } from "../../combat/weapon-mods.mjs";
+import { effectiveClip, effectiveRange, effectiveRoF, getModEffects, mergeWeaponPropEntries, mergePropEntry } from "../../combat/weapon-mods.mjs";
 import { aggregateAuto, resolveWeaponPropsList } from "../../combat/weapon-properties.mjs";
 import { GRIPS, MELEE_STANCES, checkMeleeTechnique, gripEffects, resolveWeaponGrips } from "../../constants/combat.mjs";
 import { VEHICLE_AIM_TARGETS } from "../../constants/vehicle.mjs";
@@ -51,14 +54,14 @@ export function classifyRangeDistance(d, effRng, pbRange = 3) {
 }
 
 /** Собирает модель диалога атаки из актора, предмета, цели и techniqueOpts. */
-export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
+export function buildAttackDialogModel(sheet, item, techniqueOpts = {}, attackTargets = null) {
   const actor = sheet.actor;
   const sys = item.system;
   const forceMelee = !!techniqueOpts.forceMelee;
   const isThrown = sys.weaponClass === "thrown" && !forceMelee && !techniqueOpts.techniqueLabel;
   const isGrenade = isThrown && sys.weaponType === "grenade";
   const isMelee = sys.weaponClass === "melee" || (sys.weaponClass === "thrown" && !isThrown) || forceMelee;
-  const charKey = isMelee ? "ws" : "bs";
+  const charKey = isMelee ? "ws" : xenosRangedStat(actor, item);
 
   const gripList = isMelee ? resolveWeaponGrips(item) : [];
   const primGrip = gripList[0] || "";
@@ -86,6 +89,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     : item;
   const entries = mergeWeaponPropEntries(propSource, modFx, loadedAmmo);
   applyFeralOldWays(entries, actor);
+  if (isMelee && bloodDancer(actor,item)) mergePropEntry(entries, "powerField");
   const wProps = resolveWeaponPropsList(entries);
   const wp = aggregateAuto(wProps);
   const tCtx = talentAttackContext(actor, item, { isMelee, techniqueOpts });
@@ -138,7 +142,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     ? Number(modFx.aimMod)
     : computeAimBonus(currentAiming, wp, isMelee ? "melee" : "single", { extraAimMod });
 
-  const targets = [...(game.user?.targets ?? [])];
+  const targets = [...(attackTargets ?? game.user?.targets ?? [])];
   const targetTok = targets[0] || null;
   const tgtActor = targetTok?.actor ?? null;
   const tgtIsVehicle = tgtActor?.type === "vehicle";
@@ -273,7 +277,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     { label: "Усталость", value: -10, autoCheck: hasFatigue && fatiguePen !== 0 },
     { label: "Перевес", value: -10, autoCheck: isEncumbered },
     ...(!isMelee ? [{ label: "Слабый свет", value: -10 }] : []),
-    { label: "Дым / туман", value: isMelee ? -10 : -20 },
+    { label: "Дым / туман", value: hasSanguineSight(actor) ? 0 : isMelee ? -10 : -20 },
     { label: "Тьма", value: isMelee ? -20 : -30 },
     { label: "Ослеплён", value: isMelee ? -30 : -99, autofail: !isMelee, autoCheck: !!actor.system.conditions?.blinded },
     ...(isMelee ? [{ label: "Сам лежит", value: -20, autoCheck: !!actor.system.conditions?.prone }] : []),

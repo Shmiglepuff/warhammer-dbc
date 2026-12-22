@@ -222,7 +222,7 @@ test("Обновлённые архетипы Друкхари (Вольный �
   assert.equal(eliteRaceMatch(haem, mandrake), false);
   assert.equal(eliteRaceMatch(scourge, mandrake), false);
 
-  // 6. Ведьма: Гладиатор стоит 500 XP и не удваивает цену других элиток; все 5 базовых талантов Ведьмы снимают удвоение
+  // Гладиатор стоит 500 XP. Льгота пяти талантов применяется один раз, не вычёркивая Ведьму из слотов.
   const gladEntry = { name: "Гладиатор", req: "2000 xp" };
   const succEntry = ELITE_ARCHETYPES.find(e => e.name === "Суккуб");
   const wychBasic = { system: { race: "drukhari", eliteArchetypes: [{ name: "Ведьма", xp: 2000 }] }, items: [] };
@@ -241,6 +241,6 @@ test("Обновлённые архетипы Друкхари (Вольный �
     ]
   };
   assert.equal(hasAllWychBaseTalents(wychFull), true);
-  assert.equal(countEscalatingElites(wychFull), 0);
+  assert.equal(countEscalatingElites(wychFull), 1);
   assert.equal(calcEliteXpCost(succEntry, wychFull), 3000);
 });

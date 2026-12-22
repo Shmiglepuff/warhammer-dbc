@@ -20,6 +20,7 @@ import { SAFE_VIEW_SELECTOR, needContextBlock, needListener, resolveTabNeed, tab
 import { registerRelationsRefresher, unregisterRelationsRefresher } from "../apps/relations/boot.mjs";
 import { RollMixin } from "./character/rolls.mjs";
 import { XENO_THEMES, applyMixins, splitTopLevel } from "./character/shared.mjs";
+import { wireElitePanel } from "./character/elite-panel-controls.mjs";
 import { bindGeneral } from "./character/listeners/general.mjs";
 import { bindAdvance } from "./character/listeners/advance.mjs";
 import { bindPaths } from "./character/listeners/paths.mjs";
@@ -707,7 +708,10 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (need("activeBuffsUI")) bindActiveBuffsUI.call(this, html);
     if (need("minionsUI"))     bindMinionsUI.call(this, html);
     if (!onlyTab || need("relationsUI")) bindRelationsUI.call(this, html);
-    if (need("loyalEngine")) wireCoreEngines(html, this.actor);
+    if (need("loyalEngine")) {
+      wireCoreEngines(html, this.actor);
+      wireElitePanel(html, this);
+    }
 
     if (!this.isEditable) return;
 

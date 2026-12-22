@@ -11,6 +11,7 @@ import { SKILLS_DEF, GROUP_SKILLS_DEF, specialtyMatches } from "../constants/ski
 import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 import { fieldModeEffects } from "../constants/drukhari-armor-fields.mjs";
 import { missingAspectArmors } from "../constants/aspect-path.mjs";
+import { hasChaosRule } from "../elite/chaos-rules.mjs";
 import { _hasChaosPatron } from "../data/derived/character/predicates.mjs";
 
 // Типы брони, считающиеся «силовыми» для систем силовой брони.
@@ -27,6 +28,7 @@ export function armorAcceptsPowerSystems(armor) {
 }
 
 import { actorItemsArray as _actorItemsArray, isItemWorn } from "../helpers/utils.mjs";
+import { isBeastMask } from "../elite/beast-rules.mjs";
 
 /** Активен ли предмет снаряжения/инструмента (worn !== false, equipped !== false, активен если включаемый). */
 export function isActiveGearOrTool(item) {
@@ -526,6 +528,13 @@ export function collectItemSkillBonuses(actor, { skill = "", skillKey = "", spec
   } else if (hasHeavyArmor && !hasNoStealthPenaltyArmor) {
     rawEntries.push({ skill: "stealth", spec: "", char: "", value: -10, cond: "", note: "Свойство Heavy (−10 Stealth)", source: `${heavySource} (Heavy)` });
   }
+  // Лернеец отменяет только штрафы брони к Скрытности. Пение оружия
+  // и отсутствие Пути Аспекта по-прежнему проверяются отдельно.
+  if (targetSkill === "stealth" && hasChaosRule(actor, "lernaean")) {
+    for (let i = rawEntries.length - 1; i >= 0; --i) {
+      if (rawEntries[i].value < 0) rawEntries.splice(i, 1);
+    }
+  }
   const missingAspects = missingAspectArmors(actor);
   if (missingAspects.length) {
     const lbl = missingAspects.map(a => `${a.name} (${a.reqPath})`).join(", ");
@@ -536,6 +545,7 @@ export function collectItemSkillBonuses(actor, { skill = "", skillKey = "", spec
   const equippedWeaponIds = new Set(
     items.filter(i => i?.type === "weapon" && i.system?.equipped !== false).map(i => i.id ?? i._id).filter(Boolean)
   );
+  let maskApplied = false;
   for (const it of items) {
     if (it?.type === "weaponMod" && it.system?.installedOn && equippedWeaponIds.has(it.system.installedOn)) {
       const stPen = Number(it.system?.effects?.stealthPenalty) || (/Досягаемость\s+Певца/i.test(String(it.name || "")) ? -20 : 0);
@@ -545,6 +555,10 @@ export function collectItemSkillBonuses(actor, { skill = "", skillKey = "", spec
       continue;
     }
     if (!isActiveGearOrTool(it) && !_isInstalledImplant(it)) continue;
+    if (isBeastMask(it) && targetSkill === "survival") {
+      if (maskApplied || !globalThis.game?.combat?.started) continue;
+      maskApplied = true;
+    }
     const list = Array.isArray(it.system?.bonuses) ? it.system.bonuses : [];
     for (const b of list) {
       if (!b || typeof b !== "object") continue;

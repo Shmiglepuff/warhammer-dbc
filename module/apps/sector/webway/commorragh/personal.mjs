@@ -1,6 +1,7 @@
 // Journal flags may travel with every world update. Only the player's browser
 // keeps its non-exportable decryption key. The User flag holds public SPKI only.
 import { projectCampaign } from "./fields.mjs";
+import { MAP_LIMITS } from "../workshop/data.mjs";
 
 const NS = "warhammer-dbc";
 const FIELD = "commorraghPublic";
@@ -21,7 +22,39 @@ function toBase64(bytes) {
 }
 
 function fromBase64(encoded) {
-  return Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0));
+  const raw = atob(encoded), bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+// Large district maps contain many repeated schema keys. Compress before sealing
+// to keep the two retained journal revisions small. Legacy v1 is plain JSON.
+async function packView(view) {
+  const bytes = encode(view);
+  if (bytes.length > MAP_LIMITS.bytes) throw new Error("Слишком большая карта района.");
+  if (bytes.length >= 65536 && globalThis.CompressionStream && globalThis.DecompressionStream) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new globalThis.CompressionStream("gzip"));
+    const packed = await new Response(stream).arrayBuffer();
+    if (packed.byteLength < bytes.length) return { version: 2, bytes: packed };
+  }
+  return { version: 1, bytes };
+}
+
+async function unpackView(bytes, version) {
+  let stream = new Blob([bytes]).stream();
+  if (version === 2) stream = stream.pipeThrough(new globalThis.DecompressionStream("gzip"));
+  const reader = stream.getReader(), decoder = new TextDecoder();
+  let json = "", size = 0;
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) return JSON.parse(json + decoder.decode());
+    size += chunk.value.byteLength;
+    if (size > MAP_LIMITS.bytes) {
+      await reader.cancel();
+      return null;
+    }
+    json += decoder.decode(chunk.value, {stream:true});
+  }
 }
 
 function origin(user = globalThis.game?.user) {
@@ -115,9 +148,10 @@ export async function encryptPersonal(user, visible, stamp) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const cipher = { name: AES.name, iv, additionalData: encode(context) };
     const filtered = projectCampaign(visible, { userId: user.id, worldTime:0 });
-    const ciphertext = await crypto.subtle.encrypt(cipher, key, encode(filtered));
+    const { bytes, version } = await packView(filtered);
+    const ciphertext = await crypto.subtle.encrypt(cipher, key, bytes);
     const wrapped = await crypto.subtle.wrapKey("raw", key, recipient, RSA.name);
-    return { version: 1, wrapped: toBase64(wrapped), iv: toBase64(iv), ciphertext: toBase64(ciphertext) };
+    return { version, wrapped: toBase64(wrapped), iv: toBase64(iv), ciphertext: toBase64(ciphertext) };
   } catch {
     return null;
   }
@@ -127,7 +161,7 @@ export async function encryptPersonal(user, visible, stamp) {
 export async function openPersonal(envelope, stamp) {
   try {
     const context = scope(stamp);
-    if (!context || envelope?.version !== 1 || !globalThis.crypto?.subtle) return null;
+    if (!context || ![1, 2].includes(envelope?.version) || !globalThis.crypto?.subtle) return null;
     const id = JSON.stringify(origin());
     if (preparing.has(id)) await preparing.get(id);
     const keys = await keyRecord(id);
@@ -137,7 +171,7 @@ export async function openPersonal(envelope, stamp) {
     const bytes = await crypto.subtle.decrypt({
       name: AES.name, iv: fromBase64(envelope.iv), additionalData: encode(context)
     }, key, fromBase64(envelope.ciphertext));
-    const view = JSON.parse(new TextDecoder().decode(bytes));
+    const view = await unpackView(bytes, envelope.version);
     if (view?.id !== "commorragh" || !Array.isArray(view.nodes) || !Array.isArray(view.links)) return null;
     const cacheId = JSON.stringify(context);
     if (JSON.stringify(scope(stamp)) !== cacheId) return null;

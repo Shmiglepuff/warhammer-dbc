@@ -31,7 +31,7 @@
             <option value="daemonic" {{#if (eq system.psyker.class "daemonic")}}selected{{/if}}>Демонический</option>
           </select>{{/if}}
         </label>
-        <label class="pcx-f pcx-f-num"><span>бPR</span><input type="number" class="psy-rating-input" value="{{system.psyker.rating}}" min="0" data-tooltip="Равен уровню Таланта Psy Rating"/></label>
+        <label class="pcx-f pcx-f-num"><span>бPR</span><input type="number" class="psy-rating-input" value="{{#if system.psyker.eliteBonus}}{{system.psyker.beforeElite}}{{else}}{{system.psyker.rating}}{{/if}}" min="0" data-tooltip="Равен уровню Таланта Psy Rating"/>{{#if system.psyker.eliteBonus}}<small title="Базовый пси-рейтинг с чертами элитных архетипов">+{{system.psyker.eliteBonus}} = {{system.psyker.eliteTotal}}</small>{{/if}}</label>
         <div class="pcx-f pcx-f-num" data-tooltip="Сумма цен поддержания активных сил"><span>Поддерж.</span><b>{{system.psyker.sustain}}</b></div>
         {{#if psyker.hasPsyniscience}}<div class="pcx-f pcx-f-num" data-tooltip="Навык Психонаука (Пси-чутьё)"><span>Психонаука</span><b>{{psyker.psyniscience}}</b></div>{{/if}}
       </div>

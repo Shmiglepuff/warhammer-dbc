@@ -1,3 +1,6 @@
+import { registerBeastMaster } from "../elite/beast-master.mjs";
+import { registerSuccubusActiveHooks } from "../elite/succubus-active.mjs";
+import { registerBladeEvents } from "../elite/blades.mjs";
 // module/boot/init.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { refreshEnvWidget, refreshEnvironment } from "../apps/environment.mjs";
 import { registerHooks } from "../hooks.mjs";
@@ -56,6 +59,19 @@ Hooks.once("init", () => {
 
   // ── Загрузка горячих партиалов (15 вместо 49 на старте — быстрый вход по Radmin VPN) ──
   ensureTemplates(HOT_TEMPLATES).catch(err => console.warn("Warhammer DBC | HOT_TEMPLATES preload:", err));
+  Hooks.on("deleteCombat", combat => import("../elite/night-support.mjs")
+    .then(m => m.clearNightSupport(combat)).catch(e => console.error("Warhammer DBC | Повелители Ночи", e)));
+  Hooks.on("deleteCombat", combat => import("../elite/xenos.mjs")
+    .then(m => m.endXenosBattle(combat)).catch(e => console.error("Warhammer DBC | Саэдат", e)));
+  Hooks.on("updateWorldTime", () => import("../elite/xenos.mjs")
+    .then(m => m.expireXenosForms()).catch(e => console.error("Warhammer DBC | Облики", e)));
+  Hooks.once("ready", registerBladeEvents);
+  Hooks.once("ready", registerBeastMaster);
+  Hooks.once("ready", registerSuccubusActiveHooks);
+  Hooks.once("ready", () => import("../elite/chaos-cycle.mjs")
+    .then(m => m.registerChaosEvents()).catch(e => console.error("Warhammer DBC | Пакты", e)));
+  Hooks.once("ready", () => import("../elite/loyal.mjs")
+    .then(m => m.registerLoyalEvents()).catch(e => console.error("Warhammer DBC | Элитные архетипы", e)));
   Hooks.once("ready", () => scheduleDeferredTemplateWarmup(4, 3000));
 
   registerHandlebarsHelpers();

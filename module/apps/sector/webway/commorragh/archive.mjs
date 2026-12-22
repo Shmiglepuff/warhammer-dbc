@@ -3,6 +3,7 @@
 import { preparePersonal, encryptPersonal, getPersonal, openPersonal } from "./personal.mjs";
 import { projectCampaign } from "./fields.mjs";
 import { normalizeDioramaData } from "../webway-diorama-data.mjs";
+import { checkProjectSize, validateMaps } from "../workshop/data.mjs";
 const NS = "warhammer-dbc", FIELD = "commorraghArchive";
 const packId = "world.dbc-commorragh";
 const packOwnership = {PLAYER:"NONE", TRUSTED:"NONE", ASSISTANT:"OWNER", GAMEMASTER:"OWNER"};
@@ -23,6 +24,7 @@ async function vault() {
   return assertPrivate(pack);
 }
 const archive = entry => entry?.getFlag?.(NS, FIELD);
+const snapshotFor = (ledger, rev) => [ledger?.current, ledger?.previous].find(x => x && x.rev === rev);
 const revision = () => foundry.utils.randomID(16);
 const conflict = () => new Error("Состояние города изменилось. Обновите карту перед записью.");
 const personalDoc=stamp=>game.journal.find(e => {
@@ -35,13 +37,13 @@ export function primeCity(W, refresh) {
   if (!game.user.isGM) {
     if (!stamp?.ref || getPersonal(stamp)) return;
     const ledger=archive(personalDoc(stamp));
-    const envelope=[ledger?.current,ledger?.previous].find(x=>x?.rev===stamp.rev)?.map;
+    const envelope = snapshotFor(ledger, stamp.rev)?.map;
     if(envelope) return preparePersonal().then(ok=>ok && openPersonal(envelope,stamp)).then(map=>{if(map)refresh?.();});
     return;
   }
   if (!stamp?.ref) return;
   const cached = cache.get(stamp.ref);
-  if (archive(cached)?.current?.rev === stamp.rev) return;
+  if (snapshotFor(archive(cached), stamp.rev)) return;
   const k = stamp.ref + "/" + stamp.rev;
   if (pending.has(k)) return pending.get(k);
   const p = (async()=>{
@@ -49,7 +51,7 @@ export function primeCity(W, refresh) {
     const [doc] = await pack.getDocuments({_id:stamp.ref});
     if (doc && doc.id === stamp.ref) {
       cache.set(stamp.ref,doc);
-      if (archive(doc)?.current?.rev === stamp.rev) refresh?.();
+      if (snapshotFor(archive(doc), stamp.rev)) refresh?.();
       else throw conflict();
     } else throw new Error("Полный проект Комморры отсутствует в компендиуме.");
   })().catch(e=>{ui.notifications?.warn(e.message);}).finally(()=>pending.delete(k));
@@ -66,7 +68,7 @@ export function loadCity(W) {
   }
   const entry = cache.get(stamp.ref);
   const doc = archive(entry);
-  const snapshot = [doc?.current, doc?.previous].find(v => v?.rev === stamp.rev);
+  const snapshot = snapshotFor(doc, stamp.rev);
   if (snapshot?.map && doc?.reader === "gm") {
     const full = normalizeDioramaData(snapshot.map, "commorragh");
     Object.assign(full.campaign, {ref:stamp.ref, rev:stamp.rev});
@@ -76,7 +78,7 @@ export function loadCity(W) {
 }
 async function stage(entry, name, reader, ref, rev, prior, map) {
   const ledger = archive(entry);
-  const previous = [ledger?.current, ledger?.previous].find(v => v?.rev === prior) ?? null;
+  const previous = snapshotFor(ledger, prior) ?? null;
   if (entry && reader === "gm" && (!previous || ledger?.reader !== "gm")) throw conflict();
   const next = {ref, reader, current:{rev,map}, previous};
   const permission = {default:0};
@@ -91,6 +93,8 @@ async function stage(entry, name, reader, ref, rev, prior, map) {
 export async function publishCity(clean, existing, atlasId, force=false) {
   const map = clean.dioramas?.commorragh;
   if (!map || !globalThis.game?.journal || !game.user?.isGM) return;
+  checkProjectSize(map);
+  for (const node of map.nodes) if (node.districtMaps?.length) validateMaps(node.districtMaps);
   let prior = existing?.campaign;
   if (prior?.ref && !cache.has(prior.ref)) {
     await primeCity({dioramas:{commorragh:existing}});
@@ -114,7 +118,19 @@ export async function publishCity(clean, existing, atlasId, force=false) {
   const ref = doc.id;
   cache.set(ref,doc);
   const published = projectCampaign(payload,{worldTime:0});
-  const readers = new Set([...payload.nodes,...payload.links].flatMap(x=>x.knownTo||[]));
+  const readers = new Set();
+  function collect(row) {
+    for (const id of row.knownTo ?? []) readers.add(id);
+  }
+  for (const node of payload.nodes) {
+    collect(node);
+    for (const district of node.districtMaps ?? []) {
+      collect(district);
+      district.nodes.forEach(collect);
+      district.links.forEach(collect);
+    }
+  }
+  payload.links.forEach(collect);
   for (const user of game.users) {
     if (user.isGM) continue;
     const old = game.journal.find(e => {

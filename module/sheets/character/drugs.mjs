@@ -1,3 +1,4 @@
+import { hasNectar, switchDependence } from "../../elite/passive-rules.mjs";
 // module/sheets/character/drugs.mjs — препараты, зависимости и пост-эффекты листа персонажа
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
@@ -220,6 +221,8 @@ export class DrugMixin {
       }
     };
 
+    const nectar = hasNectar(actor, item);
+    let consumed = item;
     let gmAssisted = false;
     let remainingQty = qty;
     if (applyToOther && !actor.isOwner) {
@@ -231,7 +234,7 @@ export class DrugMixin {
         await clearActiveDrugsOnTarget();
         if (Object.keys(actorUpdates).length > 0) await actor.update(actorUpdates);
         const hasOngoing =
-          sys.hasAfterEffect ||
+          nectar || sys.hasAfterEffect ||
           Object.values(sys.statMods || {}).some(v => typeof v === "number" && v !== 0);
         if (hasOngoing) {
           const drugData = item.toObject();
@@ -248,7 +251,7 @@ export class DrugMixin {
             charDamageStat:   "",
             charDamageAmount: 0
           };
-          await Item.create(drugData, { parent: actor });
+          consumed = await Item.create(drugData, { parent: actor });
         }
         await item.update({ "system.quantity": qty });
       } catch (e) {
@@ -262,6 +265,7 @@ export class DrugMixin {
       await item.update(itemUpdates);
     }
 
+    if (!gmAssisted && nectar && consumed) await switchDependence(actor, consumed);
     const categoryIcon = CATEGORY_ICON[sys.drugCategory] || "💊";
     const statModParts = [];
     for (const [k, v] of Object.entries(sys.statMods || {})) {
@@ -327,7 +331,9 @@ export class DrugMixin {
     if (fx.customEffect) {
       chatContent += `<div class="roll-threshold">${rollIcon("target","#8fd0ff")}${esc(fx.customEffect)}</div>`;
     }
-    if (sys.hasAfterEffect) {
+    if (nectar && !gmAssisted) {
+      chatContent += '<div class="roll-threshold">Нектар Богов · прежняя зависимость заменена, пост-эффект не применяется.</div>';
+    } else if (sys.hasAfterEffect) {
       chatContent += `<div class="roll-outcome"><span class="roll-failure">${rollIcon("warn","#ffb84d")}Пост-эффект: ${esc(sys.afterEffect || "—")}`;
       if (sys.afterEffectDice) chatContent += ` [${esc(sys.afterEffectDice)}]`;
       chatContent += `</span></div>`;
@@ -352,6 +358,11 @@ export class DrugMixin {
     if (!sys.hasAfterEffect) return;
 
     const actor = this.actor;
+    if (hasNectar(actor, item)) {
+      await item.update({"system.activeEffect.isActive":false,"system.activeEffect.isAfterEffect":false,"system.activeEffect.roundsRemaining":0});
+      ui.notifications.info("Нектар Богов · пост-эффект не применяется.");
+      return;
+    }
     const fx    = sys.afterEffectSpecial || {};
 
     const actorUpdates = {};

@@ -1,3 +1,8 @@
+import { wychBlocked } from "../elite/wych.mjs";
+import { xenosAttackContext, xenosTestMods } from "../elite/xenos-passives.mjs";
+import { chaosTestMods, chaosAttackContext } from "../elite/chaos-passives.mjs";
+import { loyalTestMods, loyalAttackContext } from "../elite/loyal-passives.mjs";
+import { eliteTestMods, eliteHitMods, elitePassives } from "./elite-mechanics.mjs";
 import { normalizeSlug, toTalentSlug } from "./mech-slugs.mjs";
 
 // module/constants/talent-mechanics.mjs
@@ -324,7 +329,7 @@ function _resolveTalentKeyByName(en) {
 export function ownedTalents(actor) {
   const out = new Map();
   for (const i of actor?.items ?? []) {
-    if (i.type !== "talent") continue;
+    if (i.type !== "talent" || wychBlocked(actor, i)) continue;
     const full = String(i.name);
     let en = full.split(" / ")[0].trim().replace(/[’‘`]/g, "'");
     const pm = en.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
@@ -356,8 +361,10 @@ export function ownedTalents(actor) {
 const val = (v, a, t) => (typeof v === "function" ? v(a, t) : v);
 
 /** Модификаторы теста навыка/характеристики: [{key,label,mod,adv,deg,degX2,auto,note}]. */
-export function talentTestMods(actor, { skillKey = "", charKey = "" } = {}) {
-  const res = [];
+export function talentTestMods(actor, { skillKey = "", charKey = "", spec = "" } = {}) {
+  const res = eliteTestMods(actor, { skillKey, charKey, spec });
+  res.push(...xenosTestMods(actor, { skillKey, charKey, spec }));
+  res.push(...chaosTestMods(actor, { skillKey, charKey, spec }), ...loyalTestMods(actor, { skillKey, charKey, spec }));
   for (const t of ownedTalents(actor).values()) {
     for (const [i, e] of (t.mech?.test || []).entries()) {
       const bySkill = skillKey && e.skill?.includes(skillKey);
@@ -388,10 +395,11 @@ export function talentRerolls(actor) {
 export function talentAttackContext(actor, weapon, opts = {}) {
   const { isMelee = false, techniqueOpts = null } = opts || {};
   const res = {
-    hit: [], toggles: [], aimReduce: 0,
+    hit: eliteHitMods(actor, isMelee), toggles: [], aimReduce: 0,
     jointAimMod: 0, eyeAimMod: 0, headAimMod: 0, noJointPenalty: false,
     range: new Set(), rerolls: [], notes: []
   };
+  if (elitePassives(actor?.items).has("matter")) res.jointAimMod += 20;
   const wType = weapon?.system?.weaponType || "";
   for (const t of ownedTalents(actor).values()) {
     const m = t.mech; if (!m) continue;
@@ -418,6 +426,9 @@ export function talentAttackContext(actor, weapon, opts = {}) {
     if (m.reroll && (m.roll || m.hit || m.toggle || m.combatReroll)) res.rerolls.push(`${t.ru}: ${m.reroll}`);
   }
   for (const p of ATTACK_CTX_PROVIDERS) { try { p(actor, weapon, { isMelee, techniqueOpts }, res); } catch (e) { console.error(e); } }
+  chaosAttackContext(actor, weapon, opts, res);
+  loyalAttackContext(actor, weapon, opts, res);
+  xenosAttackContext(actor, weapon, opts, res);
   return res;
 }
 

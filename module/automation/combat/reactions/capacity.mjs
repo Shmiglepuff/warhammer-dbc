@@ -1,7 +1,10 @@
+import { xenosReactions } from "../../../elite/xenos-passives.mjs";
+import { loyalReactions } from "../../../elite/loyal-passives.mjs";
 // module/automation/combat/reactions/capacity.mjs
 // Расчёт максимального типизированного пула Реакций актора на Раунд по правилам DoomBC
 // (расы, Acrobatic Mastery / Eldarten, Step Aside, боевая стойка, Cruel Desire, ActiveEffect, Ярость).
 
+import { elitePassives } from "../../../constants/elite-mechanics.mjs";
 import {
   NS,
   getAutoFlag,
@@ -181,10 +184,19 @@ export function calcDetailedReactions(actor) {
   if (hasCognitionOfDance) notes.push("Cognition of Dance / Познание Танца: +1 Реакция (только Уклонение)");
   if (hasCruelDesire) notes.push("Cruel Desire / Жестокое Желание: +1 Реакция Боли (только таланты Боли)");
 
-  const base = 1 + racialReact + extra.base + hrReact;
-  let evadeOnly = stepAsideBonus + defStanceReact + danceOfDeathReact + extra.evadeOnly;
-  let dodgeOnly = extra.dodgeOnly + vehSwerveReact + (hasCognitionOfDance ? 1 : 0);
-  let parryOnly = extra.parryOnly;
+  const xenos = xenosReactions(actor);
+  const loyal = loyalReactions(actor);
+  if (xenos.base != null) notes.push("Последний Актёр · базовые Реакции равны A.b");
+  if (xenos.parryOnly) notes.push("Гидрае · +" + xenos.parryOnly + " только для Парирования");
+  notes.push(...(loyal.notes || []));
+  const base = (xenos.base ?? (1 + racialReact)) + extra.base + hrReact + (loyal.base || 0);
+  let evadeOnly = stepAsideBonus + defStanceReact + danceOfDeathReact + extra.evadeOnly + (loyal.evadeOnly || 0);
+  let dodgeOnly = (loyal.dodgeOnly || 0) + extra.dodgeOnly + vehSwerveReact + (hasCognitionOfDance ? 1 : 0);
+  let parryOnly = extra.parryOnly + (loyal.parryOnly || 0) + xenos.parryOnly;
+  if (elitePassives(items).has("guard") && (!frenzied || battleRage)) {
+    parryOnly++;
+    notes.push("Охранный Клинок · +1 Реакция только для Парирования");
+  }
   const painOnly = hasCruelDesire ? 1 : 0;
 
   if (frenzied && !battleRage) {

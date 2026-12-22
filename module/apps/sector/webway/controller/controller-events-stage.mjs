@@ -1,6 +1,7 @@
 // module/apps/sector/webway/controller/controller-events-stage.mjs
 // Интерактивная обвязка 3D и 2D событий холста Паутины (Уровень 1 + делегирование Уровню 2).
 
+import { cancelWorkshopDrag } from "../workshop/session.mjs";
 import {
   WEBWAY_ZONE_KINDS, generateNodeName, generateZoneName, generateSpecialTerritoryProfile
 } from "../webway-catalog.mjs";
@@ -547,6 +548,7 @@ export function wireWebwayStageEvents(host) {
     });
 
     surf.addEventListener("pointerleave", () => {
+      if(ST.city?.workshop?.brushPoint&&!ST.drag){ST.city.workshop.brushPoint=null;ST.dirtyFrame=true;if(!ST.raf||ST.paused)drawFrame();}
       if (ST.ghost3d || ST.dioramaGhost) {
         ST.ghost3d = null;
         ST.dioramaGhost = null;
@@ -557,6 +559,10 @@ export function wireWebwayStageEvents(host) {
 
     const cancelDrag = () => {
       surf.classList.remove("is-drag");
+      if(ST.drag?.mode?.startsWith("wk-")&&ST.city?.workshop){
+        cancelWorkshopDrag(ST);
+        renderChromeAndCanvas(host,ST.ctx);return;
+      }
       if (ST.drag || ST.draftZone) {
         ST.drag = null;
         ST.draftZone = null;

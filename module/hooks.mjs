@@ -1,3 +1,4 @@
+import { bindContest } from "./elite/contest.mjs";
 // module/hooks.mjs
 // Фасад регистрации чат-хуков системы (делегирует обработчики профильным модулям module/hooks/*).
 
@@ -27,6 +28,7 @@ export function registerHooks() {
     // Сжатие карточки (до привязки обработчиков; узлы перемещаются, не копируются)
     compactChatCards(html, message);
 
+    bindContest(message, html);
     bindChatResolutionHandlers(message, html);
     bindChatAbilityHandlers(message, html);
     bindWeaponPropEffectHandlers(html);

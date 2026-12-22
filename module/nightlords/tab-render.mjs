@@ -63,8 +63,8 @@ function head(actor, f) {
     <div class="nlt-kpis">${kpis}</div></div>`;
 }
 
-function eliteCard(actor) {
-  const list = eliteResList(actor);
+function eliteCard(actor, selected) {
+  const list = eliteResList(actor).filter(r => !selected || r.eliteName === selected);
   if (!list.length) return "";
   return list.map(r => {
     const eliteName = r.eliteName || actor.system.eliteArchetype || "";
@@ -198,8 +198,10 @@ function necroCard(actor, f, NL) {
     `<a class="nlt-tool" data-nl="necro" data-d="-1" ${cur <= 0 ? "disabled" : ""} data-tooltip="Откатить Стадию"><i class="fa-solid fa-rotate-left"></i></a>${help("necro")}`, true);
 }
 
-/** Собрать полную разметку вкладки «НОЧЬ». */
-export function renderNightTabHTML(actor, NL) {
+/** Собирает вкладку «Ночь» или один пульт для панели на вкладке способностей. */
+export function renderNightTabHTML(actor, NL, selectedElite = null) {
+  if (selectedElite === "Некрокузнец") return isNecrosmith(actor) ? necroCard(actor, nlFlags(actor), NL) : "";
+  if (selectedElite) return eliteCard(actor, selectedElite);
   const f = nlFlags(actor);
   return `${head(actor, f)}
     <div class="nlt-board">

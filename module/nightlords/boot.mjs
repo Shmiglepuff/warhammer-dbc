@@ -30,7 +30,11 @@ Object.assign(TALENT_MECH, {
   "Night Haunter's Mark": { test: [{ skill: ["intimidate"], note: "Создание Ужаса вдвое быстрее; Знак Ночи в бою — полное действие; 3+ Успеха действия Ужаса — ещё +1 Ужас." }] },
   "Judge and Executioner": { toggle: { label: "Судья и Палач: цель открытого Приговора (+2 Dmg, Крит +1)", fx: () => ({ dmg: 2, critBonus: 1, label: "Судья и Палач: +2 Dmg, Крит +1" }) } },
   "Feast of Fear":    { test: [{ char: ["t"], note: "Пир Страха: при Ужасе 6+ — без штрафов Усталости, +1 Рана в начале Хода (до половины максимума)." }] },
-  "Surgical Strike":  { toggle: { melee: true, label: "Хирургический Удар: цель ниже половины Ран или с Крит. Эффектом (+2 Pen, с Атласом макс. +3)", fx: () => ({ pen: 2, label: "Хирургический Удар +2 Pen" }) } },
+  "Surgical Strike":  { toggle: { melee: true, label: "Хирургический Удар: цель ниже половины Ран или с Крит. Эффектом (+2 Pen, с Атласом макс. +3)", fx: (actor, ctx) => {
+    const atlas = ctx.isMelee && ctx.toggles?.includes("nl#fl-atlas") && hasElite(actor, "Свежеватель");
+    const pen = atlas ? 1 : 2;
+    return { pen, label: "Хирургический Удар +" + pen + " Pen" + (atlas ? " (с Атласом +3)" : "") };
+  } } },
   "Raze and Ruin":    { toggle: { label: "Стереть в Пыль: цель — здание, укрепление или техника (+2 Pen, +1d5 урона по объектам)", fx: () => ({ pen: 2, bonusFormula: "1d5", label: "Стереть в Пыль +2 Pen, +1d5 по объектам" }) } },
   "Contempt for the Lesser": { test: [{ skill: ["intimidate"], mod: 10, when: "цель с Inf ниже вашего" }] },
   "Keep Them Breathing": { test: [{ skill: ["interrogate"], mod: 10, auto: true }] },
@@ -180,6 +184,8 @@ const activeCon = (actor) => {
 ATTACK_CTX_PROVIDERS.push((actor, weapon, { isMelee }, res) => {
   const light = LIGHT[sceneState().light] || LIGHT.normal;
   const tgt = targetActor(), tok = targetToken();
+  if (tgt && ["dim","dark"].includes(light.key) && hasTalent(tgt, "Horned Silhouette") && !hasDarkSight(actor))
+    res.hit.push({ key:"nl#horned", label:"Рогатый Силуэт", mod:-10, auto:true });
   const con = activeCon(actor);
   // Свет: без Dark Sight — штраф слабого света и тьмы (корбук, стр. 41); освещённое укрытие снимает штраф.
   const pen = isMelee ? light.melee : light.ranged;
@@ -289,7 +295,7 @@ ROLL_FX_PROVIDERS.push((ctx) => {
   }
   if (hasElite(actor, "Свежеватель") && isMelee) {
     const hasAnat = actor.items?.some(i => i.type === "trait" && /^Анатомия Боли/i.test(i.name));
-    const anatActive = hasAnat && (ctx.calledShot || toggles.includes("nl#fl-anat"));
+    const anatActive = hasAnat && (ctx.calledShot || ctx.aimTarget?.value || toggles.includes("nl#fl-anat"));
     const atlasActive = toggles.includes("nl#fl-atlas");
     if (anatActive && atlasActive) {
       out.push({ pen: 2, critBonus: 2, label: "Анатомия Боли + Атлас Плоти: +2 Pen, +2 Крит (макс.)" });

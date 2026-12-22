@@ -1,3 +1,4 @@
+import { nightSupport } from "../../../elite/night-support.mjs";
 // module/automation/core/derived/movement-ablative.mjs
 // Производные поля передвижения (noMove/noRun, Flyer(X), Sprint) и суммарные аблативные Раны.
 
@@ -58,7 +59,7 @@ export function applyMovementAndAblativeDerived(actor, system = actor?.system, i
         Number(system.itemFlyerRating) || 0
       );
   if (effFlyer > 0) {
-    const f = effFlyer;
+    const f = effFlyer + (nightSupport(actor, "pack") ? 2 : 0);
     system.movement.flyer = {
       spd: f,
       halfMove: f,

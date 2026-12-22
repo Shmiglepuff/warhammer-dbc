@@ -89,6 +89,7 @@ export function dmgFromDataset(ds = {}) {
     bypassMeltaPen:      Math.max(0, safeInt(ds.bypassMeltaPen, 0)),
     unarmedAttack:       ds.unarmedAttack === "1",
     isMelee:             ds.isMelee === "1",
+    ...(ds.attackVisible === "0" ? { attackVisible: false } : {}),
     nightMaskApplied:    ds.nightMaskApplied === "1",
     warpSoak:            ds.warpSoak     === "1",
     lance:               ds.lance        === "1",
@@ -125,6 +126,7 @@ export function dmgFromDataset(ds = {}) {
     distortion:          distortionRating > 0
   };
   if (basePenetration !== undefined) out.basePenetration = basePenetration;
+  if (ds.arenaHit) out.arenaHit = ds.arenaHit;
   if (weaponProps !== undefined) out.weaponProps = weaponProps;
   return out;
 }

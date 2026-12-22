@@ -1,4 +1,5 @@
 // module/constants/quality.mjs
+import { isBeastMask } from "../elite/beast-rules.mjs";
 // ─────────────────────────────────────────────────────────────────────────────
 //  ДВИЖОК КАЧЕСТВА СНАРЯЖЕНИЯ (Warhammer DBC)
 //  Реестр четырёх уровней качества + разрешение эффектов по типу предмета.
@@ -163,6 +164,7 @@ export function qualityEffects(item) {
   const info = ITEM_QUALITY[q];
   const auto = {};
   const reminders = [];
+  if (isBeastMask(item)) return { cat, info, auto, reminders: ["Качество Маски Повелителя Зверей меняет только её внешний вид."] };
 
   if (cat === "rig") {
     const prof = resolveRigProfile(item, item?.parent || null);

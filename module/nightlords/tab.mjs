@@ -171,11 +171,12 @@ function wireNightTab(app, root, actor, NL) {
 }
 
 /** Точка входа: лист → контейнер вкладки. */
-export async function renderNightTab(app, root) {
+export async function renderNightTab(app, root, selectedElite = null) {
   if (!root) return;
   const NL = await nlData();
   const actor = app.actor;
-  root.innerHTML = renderNightTabHTML(actor, NL);
+  if (selectedElite && (!app.isEditable || actor.isOwner === false)) return;
+  root.innerHTML = renderNightTabHTML(actor, NL, selectedElite);
   wireNightTab(app, root, actor, NL);
 }
 

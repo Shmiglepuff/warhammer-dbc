@@ -228,6 +228,7 @@ export async function buildPsyDamageAndEffectsSections({
            <div class="roll-section-head">Встречный тест${opp.safe ? " (безопасный, vss)" : ""}: цель — <b>${esc(oppLabel)}</b></div>
            <button class="wh-psy-oppose-btn" type="button"
              data-caster="${esc(actor.uuid)}" data-power="${esc(item.name)}" data-deg="${deg}" data-threshold="${threshold}"
+             data-mind-control="${sys.effects?.specialTags?.includes?.("mindControl") ? 1 : 0}"
              data-char="${esc(opp.char)}" data-mod="${opp.mod || 0}" data-safe="${opp.safe ? 1 : 0}">
              ${rollIcon("spark","#c98bff")}Сопротивление цели: ${esc(oppLabel)}
            </button>

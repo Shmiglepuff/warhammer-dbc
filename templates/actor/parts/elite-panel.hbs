@@ -1,0 +1,98 @@
+{{#*inline "eliteRuleBody"}}
+  {{#each summary as |line|}}
+    <div class="elq-effect"><b>{{line.tag}}</b> {{line.text}}</div>
+  {{/each}}
+  {{#if values.length}}<div class="elq-stat"><span>У вас</span>{{#each values as |v|}}<b title="{{v.name}}">{{v.value}}</b>{{/each}}</div>{{/if}}
+  {{#if itemId}}
+    <div class="elq-actions">
+      {{#each actions as |act|}}<button type="button" class="cg-raw" data-elite-action="{{act.key}}" data-key="{{../itemId}}" title="{{act.hint}}">
+        <i class="fa-solid {{#if act.dice}}fa-dice-d20{{else}}fa-crosshairs{{/if}}"></i>{{act.label}}</button>{{/each}}
+      {{#if period}}<button type="button" class="cg-raw" data-elite-action="mark" data-key="{{itemId}}" data-period="{{period}}" data-stamp="{{stamp}}">{{period}} · отметить</button>{{/if}}
+    </div>
+  {{/if}}
+  <div class="elq-rule">{{#each segments as |seg|}}{{#if seg.bold}}<strong>{{seg.value}}</strong>{{else}}{{#if seg.emphasis}}<em>{{seg.value}}</em>{{else}}{{seg.value}}{{/if}}{{/if}}{{/each}}</div>
+  {{#if canonical}}<details class="elq-source"><summary>Сравнить с текущей редакцией</summary><div class="elq-rule">{{canonical}}</div></details>{{/if}}
+{{/inline}}
+<section class="elq" aria-label="Элитные архетипы персонажа">
+  {{#if elitePanel.multi}}
+  <div class="elq-tabs" role="group" aria-label="Выбор элитного архетипа">
+    {{#each elitePanel.cards as |e|}}
+    <button type="button" class="cg-raw" data-elite-view="switch" data-key="{{e.name}}" aria-pressed="{{#if e.active}}true{{else}}false{{/if}}">
+      <img src="{{e.icon}}" alt=""/> {{e.name}}
+    </button>
+    {{/each}}
+  </div>
+  {{/if}}
+  {{#each elitePanel.cards as |e|}}
+  <article class="elq-card elq-{{e.theme}}" data-name="{{e.name}}" {{#unless e.active}}hidden{{/unless}}>
+    <div class="elq-head">
+      <span class="elq-art" aria-hidden="true" style="{{#if e.art}}{{e.art}}{{else}}--art:url('{{e.icon}}'){{/if}}"></span>
+      <div class="elq-seal"><img src="{{e.icon}}" alt=""/></div>
+      <div class="elq-title">
+        <small>Элитный архетип{{#if e.category}} <span>◆</span> {{e.category}}{{/if}}</small>
+        <h3>{{e.name}}</h3>
+      </div>
+      <div class="elq-modes" role="group" aria-label="Разделы архетипа">
+        <button type="button" class="cg-raw elq-mode" data-elite-view="traits" aria-pressed="{{#if e.showConsole}}false{{else}}{{#if e.showTalents}}false{{else}}true{{/if}}{{/if}}"><i class="fa-solid fa-dna"></i>Черты <b>{{e.traits.length}}</b></button>
+        <button type="button" class="cg-raw elq-mode" data-elite-view="talents" aria-pressed="{{#if e.showTalents}}true{{else}}false{{/if}}"><i class="fa-solid fa-star"></i>Таланты <b>{{e.owned}}/{{e.talents.length}}</b></button>
+        {{#if e.consoleLabel}}
+        <button type="button" class="cg-raw elq-mode" data-elite-view="console" aria-pressed="{{#if e.showConsole}}true{{else}}false{{/if}}">
+          <i class="fa-solid fa-bolt"></i>{{e.consoleLabel}} {{#if e.balance}}<b>{{e.balance}}</b>{{/if}}
+        </button>
+        {{/if}}
+      </div>
+      <button type="button" class="cg-raw elq-fold" data-elite-view="fold" aria-expanded="{{#if e.folded}}false{{else}}true{{/if}}" aria-label="Свернуть или развернуть архетип"><i class="fa-solid fa-chevron-down"></i></button>
+    </div>
+    <div class="elq-body" {{#if e.folded}}hidden{{/if}}>
+      {{#if e.consoleLabel}}
+        <div class="elq-pane elq-console nlt-root" {{#unless e.showConsole}}hidden{{/unless}}></div>
+      {{/if}}
+      <div class="elq-pane elq-traits" {{#if e.showConsole}}hidden{{else}}{{#if e.showTalents}}hidden{{/if}}{{/if}}>
+        <div class="elq-chips">
+        {{#each e.traits as |r|}}
+          <button type="button" class="cg-raw elq-read" data-elite-view="trait" data-key="{{r.key}}" aria-expanded="{{#if r.open}}true{{else}}false{{/if}}">
+            <i class="fa-solid fa-book-open"></i>{{r.label}}{{#if r.rating}} ({{r.rating}}){{/if}}
+          </button>
+        {{else}}<span class="elq-empty">Особых черт нет.</span>{{/each}}
+        </div>
+        {{#each e.traits as |r|}}
+        <div class="elq-text" data-key="{{r.key}}" {{#unless r.open}}hidden{{/unless}}>
+          <div class="elq-caption"><strong>{{r.name}}</strong>
+            {{#if r.itemId}}<button type="button" class="cg-raw" data-elite-view="item" data-key="{{r.itemId}}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Открыть черту</button>
+            {{else}}{{#if r.restore}}<button type="button" class="cg-raw" data-elite-add="trait" data-key="{{r.key}}" title="ГМ · Добавить только эту черту без повторного Становления"><i class="fa-solid fa-plus"></i> Выдать черту</button>{{else}}<small>Из справочника</small>{{/if}}{{/if}}
+          </div>
+          {{> eliteRuleBody r}}
+        </div>
+        {{/each}}
+      </div>
+      <div class="elq-pane elq-talents" {{#unless e.showTalents}}hidden{{/unless}}>
+        <div class="elq-list">
+        {{#each e.talents as |tal|}}
+          <div class="elq-row">
+            <button type="button" class="cg-raw elq-read" data-elite-view="talent" data-key="{{tal.key}}" aria-expanded="{{#if tal.open}}true{{else}}false{{/if}}">
+              <b class="elq-tier">{{#if tal.start}}Дар{{else}}Ур. {{tal.tier}}{{/if}}</b>
+              <span>{{tal.label}}{{#if tal.rank}} · {{tal.rank.owned}}/{{tal.rank.limit}}{{/if}}</span>
+              {{#if tal.unmet}}{{#unless tal.itemId}}<i class="fa-solid fa-triangle-exclamation" data-tooltip="Есть невыполненные требования" aria-label="Есть невыполненные требования"></i>{{/unless}}{{/if}}
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            {{#if tal.itemId}}
+              <button type="button" class="cg-raw elq-known" data-elite-view="item" data-key="{{tal.itemId}}" data-tooltip="Открыть изученный талант"><i class="fa-solid fa-check"></i> Изучено</button>
+            {{/if}}
+              {{#if tal.buy}}<button type="button" class="cg-raw elq-buy" data-elite-add="buy" data-key="{{tal.key}}" data-tooltip="Купить талант за опыт">Купить · {{tal.price}} XP</button>{{/if}}
+              {{#if tal.grant}}<button type="button" class="cg-raw elq-give" data-elite-add="grant" data-key="{{tal.key}}" data-tooltip="ГМ · Выдать без затрат XP до снятия архетипа"><i class="fa-solid fa-plus"></i> Выдать</button>{{/if}}
+            <div class="elq-text" data-key="{{tal.key}}" {{#unless tal.open}}hidden{{/unless}}>
+              <strong>{{tal.name}}</strong>
+              {{#if tal.requirements.length}}<div class="elq-req">
+                {{#each tal.requirements as |r|}}<span class="{{#if r.ok}}pass{{else}}{{#if (eq r.ok false)}}fail{{/if}}{{/if}}">{{#if r.ok}}✓ {{else}}{{#if (eq r.ok false)}}✕ {{/if}}{{/if}}{{r.text}}{{#if r.have}} ({{r.have}}){{/if}}</span>{{/each}}
+              </div>{{/if}}
+              {{> eliteRuleBody tal}}
+            </div>
+          </div>
+        {{else}}<span class="elq-empty">У архетипа нет отдельной ветки талантов.</span>{{/each}}
+        {{#if e.starting}}<div class="elq-start"><b>При Становлении</b> {{e.starting}}</div>{{/if}}
+        </div>
+      </div>
+    </div>
+  </article>
+  {{/each}}
+</section>

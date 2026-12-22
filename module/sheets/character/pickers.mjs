@@ -22,6 +22,6 @@ export class PickerMixin {
   _promptDynamicAptTalent(doc, kind, charApts) { return promptDynamicAptTalent(this.actor, doc, charApts); }
   _promptTalentChoices(choices, nameOf) { return loadGrantLists().then(m => m.promptTalentChoices(choices, nameOf)); }
   _openGearPicker() { return openGearPicker(this); }
-  _grantMechanicusImplants() { return loadGrantLists().then(m => m.grantMechanicusImplants(this.actor)); }
+  _grantMechanicusImplants(grant) { return loadGrantLists().then(m => m.grantMechanicusImplants(this.actor, grant)); }
   _grantSkitariiWarPlate() { return loadGrantLists().then(m => m.grantSkitariiWarPlate(this.actor)); }
 }

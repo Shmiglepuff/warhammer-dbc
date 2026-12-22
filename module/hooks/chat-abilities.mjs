@@ -1,3 +1,4 @@
+import { bloodPenalty } from "../helpers/elite-blood.mjs";
 // module/hooks/chat-abilities.mjs
 // Обработчики особых кнопок способностей и пси-реакций в карточках чата.
 
@@ -77,7 +78,7 @@ export function bindChatAbilityHandlers(message, html) {
       if (!pending()) return ui.notifications.warn("Этот спасбросок больше не актуален.");
       try {
         const haemPen = actor.system.conditions?.haemorrhaging
-          ? -5 * (Number(actor.system.conditions?.haemorrhagingLevel) || 0)
+          ? bloodPenalty(actor.system)
           : 0;
         const thr  = (actor.system.characteristics?.t?.total ?? 0) + 10 + haemPen;
         const roll = await new Roll("1d100").evaluate();
@@ -126,7 +127,7 @@ export function bindChatAbilityHandlers(message, html) {
       try {
         const ds = el.dataset;
         const isPsyPower = ds.isPsy !== "0";
-        await rollPsyOpposed(ds, { isPsyPower });
+        await rollPsyOpposed(ds, { isPsyPower, message });
       } finally {
         el.disabled = false;
       }

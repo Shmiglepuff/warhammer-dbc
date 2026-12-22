@@ -1,3 +1,4 @@
+import { activeWychTalent } from "../../elite/wych.mjs";
 // module/combat/damage/dialog.mjs
 // Диалог выбора цели и предпросмотра поглощения урона (мульти-таргет или Shift+клик).
 
@@ -131,7 +132,8 @@ export async function showApplyDamageDialog(damageData, { targets: storedTargets
     const loc = root?.querySelector("#dmg-loc")?.value || baseLoc;
     const pen = Math.max(0, parseInt(root?.querySelector("#dmg-pen")?.value ?? damageData.penetration ?? 0, 10) || 0);
     const cov = Math.max(0, parseInt(root?.querySelector("#dmg-cover")?.value ?? damageData.cover ?? 0, 10) || 0);
-    return { ...damageData, hitLocation: loc, penetration: pen, cover: cov };
+    const hidden = root?.querySelector("#dmg-unseen")?.checked;
+    return { ...damageData, hitLocation: loc, penetration: pen, cover: cov, ...(hidden == null ? {} : { attackVisible: !hidden }) };
   };
 
   let applied = false;
@@ -197,6 +199,8 @@ export async function showApplyDamageDialog(damageData, { targets: storedTargets
             <input id="dmg-cover" name="cover" type="number" min="0" value="${esc(Number(damageData.cover) || 0)}"/>
           </label>
         </div>
+        ${candidates.some(t => activeWychTalent(t.actor ?? t.document?.actor, "Superagility")) ?
+          `<label><input id="dmg-unseen" type="checkbox" ${damageData.attackVisible === false ? "checked" : ""}/> Цель не видит атаку (без снижения урона от Сверхловкости)</label>` : ""}
         <div id="dmg-preview" class="whd-preview">${renderPreviewHtml(candidates[0], damageData)}</div>
       </div>`,
     render: (_ev, dlg) => {
@@ -207,6 +211,7 @@ export async function showApplyDamageDialog(damageData, { targets: storedTargets
         const box = root.querySelector("#dmg-preview");
         if (box) box.innerHTML = renderPreviewHtml(candidates[idx], buildEffectiveData(root));
       };
+      root.querySelector("#dmg-unseen")?.addEventListener("change", updatePreview);
       root.querySelector("#dmg-target")?.addEventListener("change", updatePreview);
       root.querySelector("#dmg-loc")?.addEventListener("change", updatePreview);
       root.querySelector("#dmg-pen")?.addEventListener("input", updatePreview);

@@ -147,6 +147,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
 
   // Жабья Книга: Феномен при провале не срабатывает на всех 4 путях с ограниченными числами Феноменов.
   const failK = toadFailK();
+  if (tpfx?.loyalForcePhen) phenomena = true;
   const restrictedPathPhen = Boolean(PATH.phenOnly66 || PATH.phenOnly66_99 || PATH.phenOnly88_99 || PATH.phenOnly99);
   if (!phenomena && failK && !success && effMode !== "safe" && !opts.eldar && !restrictedPathPhen) {
     const fr = await new Roll("1d100").evaluate();

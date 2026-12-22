@@ -1,3 +1,4 @@
+import { bloodPenalty } from "../../helpers/elite-blood.mjs";
 // module/sheets/character/rolls.mjs — методы листа персонажа (рефакторинг 2026-10-26)
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
@@ -133,7 +134,7 @@ export class RollMixin {
         ${mods.map(m => m.note && !m.mod && !m.adv && !m.dis && !m.deg && !m.degX2
           ? `<div class="roll-dlg-tal-note">${esc(m.talent)}: ${esc(m.note)}</div>`
           : `<label class="roll-dlg-tal"><input type="checkbox" class="tal-mod" data-mod="${m.mod}" data-adv="${m.adv ? 1 : 0}" data-dis="${m.dis ? 1 : 0}"
-               data-deg="${m.deg}" data-degx2="${m.degX2 ? 1 : 0}" data-name="${esc(m.talent)}" ${m.auto ? "checked" : ""}/>
+               data-deg="${m.deg}" data-degx2="${m.degX2 ? 1 : 0}" data-name="${esc(m.talent)}" data-alt="${esc(m.group || "")}" data-cap="${esc(m.cap || "")}" ${m.auto ? "checked" : ""}/>
                <span>${esc(m.label)}</span> <b>${fx(m)}</b></label>`).join("")}
         ${rerolls.length ? `<details class="roll-dlg-tal-more"><summary>Перебросы (${rerolls.length})</summary>${rerolls.map(r => `<div class="roll-dlg-tal-note">${esc(r)}</div>`).join("")}</details>` : ""}
         ${mentions.length ? `<details class="roll-dlg-tal-more"><summary>Упоминают навык (${mentions.length})</summary>${mentions.map(m => `<div class="roll-dlg-tal-note" data-tooltip="${esc(m.text)}">${esc(m.name)}</div>`).join("")}</details>` : ""}
@@ -170,7 +171,7 @@ export class RollMixin {
             <div class="wt-mod-box">
               <button type="button" class="wt-nudge neg" data-nudge="-10" data-tooltip="−10 к модификатору">−10</button>
               <button type="button" class="wt-nudge neg" data-nudge="-5" data-tooltip="−5 к модификатору">−5</button>
-              <input id="skill-modifier" type="number" value="0" aria-label="Доп. модификатор"/>
+              <input id="skill-modifier" type="number" value="${Number(ctx.preset) || 0}" aria-label="Доп. модификатор"/>
               <button type="button" class="wt-nudge pos" data-nudge="5" data-tooltip="+5 к модификатору">+5</button>
               <button type="button" class="wt-nudge pos" data-nudge="10" data-tooltip="+10 к модификатору">+10</button>
             </div>
@@ -193,13 +194,18 @@ export class RollMixin {
     const read = (root) => {
       const q = (sel) => root.querySelector(sel);
       const tal = { mod: 0, adv: false, dis: false, deg: 0, degX2: false, names: [] };
+      let prefectus = 0;
       root.querySelectorAll(".tal-mod:checked").forEach(cb => {
-        tal.mod += parseInt(cb.dataset.mod) || 0; tal.deg += parseInt(cb.dataset.deg) || 0;
+        const amount = parseInt(cb.dataset.mod) || 0;
+        if (cb.dataset.cap === "prefectus") prefectus += amount;
+        else tal.mod += amount;
+        tal.deg += parseInt(cb.dataset.deg) || 0;
         if (cb.dataset.adv === "1") tal.adv = true;
         if (cb.dataset.dis === "1") tal.dis = true;
         if (cb.dataset.degx2 === "1") tal.degX2 = true;
         tal.names.push(cb.dataset.name);
       });
+      tal.mod += Math.min(20, prefectus);
       const diffEl = q("input[name='wt-diff']:checked");
       const diff = parseInt(diffEl?.value) || 0;
       const diffLabel = DIFF.find(([v]) => v === diff)?.[1] || "";
@@ -213,14 +219,20 @@ export class RollMixin {
     };
     const wire = (dialog) => {
       const root = dialog.element;
-      const upd = () => {
+      const upd = ev => {
+        const input = ev?.target;
+        if (input?.checked && input.dataset?.alt) {
+          for (const other of root.querySelectorAll(".tal-mod:checked")) {
+            if (other !== input && other.dataset.alt === input.dataset.alt) other.checked = false;
+          }
+        }
         const r = read(root);
         const rawFat = this._getFatiguePenalty?.(charKey) || 0;
         const rawModSum = r.diff + r.mod + r.tal.mod;
         const schola = applyScholaWillpowerHalving(this.actor, charKey, rawModSum, rawFat);
         const fat = schola.fatiguePenalty;
         const scholaModGain = schola.modifier - rawModSum;
-        const haem = String(charKey).toLowerCase() === "t" ? -5 * (Number(this.actor.system.conditions?.haemorrhagingLevel) || 0) : 0;
+        const haem = String(charKey).toLowerCase() === "t" ? bloodPenalty(this.actor.system) : 0;
         const armorAg = String(charKey).toLowerCase() === "ag" ? (Number(this.actor.system.armorQualityMods?.agiMod) || 0) : 0;
         const parts = [[CHARACTERISTICS[charKey]?.abbr || charKey, r.target, true], ["сложность", r.diff], ["мод.", r.mod], ["таланты", r.tal.mod], ["Закалка (Схола)", scholaModGain], ["ассистенты", r.assistants * 10], ["броня (Poor.Q)", armorAg], ["усталость", fat], ["обескровливание", haem]];
         const total = parts.reduce((s2, [, v]) => s2 + (Number(v) || 0), 0);
@@ -325,10 +337,10 @@ export class RollMixin {
 
   // ── Бросок навыка ─────────────────────────────────────────────────────────
 
-  async _rollSkill(label, baseTotal, defaultChar, { fast = false } = {}) {
+  async _rollSkill(label, baseTotal, defaultChar, { fast = false, preset = 0 } = {}) {
     const colonIdx = String(label || "").indexOf(":");
     const spec = colonIdx >= 0 ? String(label).slice(colonIdx + 1).trim() : "";
-    const ctx = { skillKey: skillKeyFromLabel(label), spec, charKey: defaultChar };
+    const ctx = { skillKey: skillKeyFromLabel(label), spec, charKey: defaultChar, preset };
     let result;
     if (fast) {
       const tal = this._autoTalentSummary(ctx);
@@ -348,7 +360,7 @@ export class RollMixin {
     const effMod = schola.modifier;
     const fatiguePenalty = schola.fatiguePenalty;
     // Обескровливание (стр. 43): −5 к тестам T за каждый уровень.
-    const haemPenalty = String(charKey).toLowerCase() === "t" ? -5 * (Number(this.actor.system.conditions?.haemorrhagingLevel) || 0) : 0;
+    const haemPenalty = String(charKey).toLowerCase() === "t" ? bloodPenalty(this.actor.system) : 0;
     // Броня Poor.Q (стр. 165): −10 на тесты Ловкости.
     const armorAgMod = String(charKey).toLowerCase() === "ag" ? (Number(this.actor.system.armorQualityMods?.agiMod) || 0) : 0;
 
@@ -405,14 +417,14 @@ export class RollMixin {
     await ChatMessage.create(messageData);
   }
 
-  async _rollCharacteristic(label, abbr, threshold, charKey, hideCharSelect = false, { fast = false } = {}) {
+  async _rollCharacteristic(label, abbr, threshold, charKey, hideCharSelect = false, { fast = false, preset = 0 } = {}) {
     let result;
     if (fast) {
       const tal = this._autoTalentSummary({ charKey });
       const fastMode = (tal.adv && !tal.dis) ? "adv" : ((tal.dis && !tal.adv) ? "dis" : "normal");
       result = { charKey, target: threshold, modifier: tal.mod, diff: 0, diffLabel: "", manualMod: 0, mode: fastMode, tal, assistants: 0 };
     } else {
-      result = await this._showSkillRollDialog(label, threshold, charKey, hideCharSelect, { charKey });
+      result = await this._showSkillRollDialog(label, threshold, charKey, hideCharSelect, { charKey, preset });
     }
     if (!result) return;
     const { target, modifier } = result;
@@ -424,7 +436,7 @@ export class RollMixin {
     const effMod = schola.modifier;
     const fatiguePenalty = schola.fatiguePenalty;
     // Обескровливание (стр. 43): −5 к тестам T за каждый уровень.
-    const haemPenalty = String(key).toLowerCase() === "t" ? -5 * (Number(this.actor.system.conditions?.haemorrhagingLevel) || 0) : 0;
+    const haemPenalty = String(key).toLowerCase() === "t" ? bloodPenalty(this.actor.system) : 0;
     // Броня Poor.Q (стр. 165): −10 на тесты Ловкости.
     const armorAgMod = String(key).toLowerCase() === "ag" ? (Number(this.actor.system.armorQualityMods?.agiMod) || 0) : 0;
 

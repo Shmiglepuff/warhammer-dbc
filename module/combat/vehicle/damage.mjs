@@ -5,6 +5,7 @@ import { ARMOUR_SIDES, getVehicleCrit, LOCATION_LABEL_TO_KEY } from "../../const
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { finishArenaHit, arenaNote } from "../../elite/wych-arena.mjs";
 
 const sgn = (n) => `${n >= 0 ? "+" : ""}${n}`;
 
@@ -14,11 +15,12 @@ export async function applyDamageToVehicle(actor, damageData = {}) {
     side = "side", subtype = "",
     attackerName = "", weaponName = "",
     lance = false, melta = false, warpSoak = false, blastHit = false,
-    pointBlank = false, extremeLevel = 0, changeRating = 0, baneRating = 0,
+    pointBlank = false, changeRating = 0, baneRating = 0,
     distortion = false, distortionRating = 0
   } = damageData;
 
-  const rawDamage = Math.max(0, Number(damageData.rawDamage) || 0);
+  let rawDamage = Math.max(0, Number(damageData.rawDamage) || 0);
+  let extremeLevel = damageData.extremeLevel ?? 0;
   const distRating = Math.max(0, Number(distortionRating) || (typeof distortion === "number" ? distortion : (distortion ? 1 : 0)));
   const hasDistortion = distRating > 0;
 
@@ -72,6 +74,17 @@ export async function applyDamageToVehicle(actor, damageData = {}) {
     rolls.push(dr);
     deflectRoll = dr.total;
     deflected = deflectRoll <= deflector;
+  }
+
+  const boost = damageData.arenaHit && await finishArenaHit(actor, damageData, vsAbsorbed || deflected);
+  if (boost) {
+    rawDamage += boost.spent;
+    extraNotes.push(arenaNote(boost));
+    if (boost.extreme) {
+      const roll = await new Roll("1d5").evaluate();
+      rolls.push(roll);
+      extremeLevel = roll.total + boost.extraExtreme;
+    }
   }
 
   const armour  = actor.system.armour || {};

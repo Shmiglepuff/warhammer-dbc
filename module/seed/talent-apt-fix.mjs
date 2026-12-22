@@ -68,7 +68,7 @@ export async function runTalentAptFix({ force = false } = {}) {
           const cultCat = cultureCat("talent", it.name, talentGroupOf(it.name), cultFxOf(a))
             || (loyalAffilFriendly(a, it.name) ? "ally" : null)
             || virtueCatForItem(a, s.god || s.virtue);
-          const cost = specialTalentCostXP(a, it.name) ?? talentCostXP(s.tier, ["general"], apts, cultCat);
+          const cost = specialTalentCostXP(a, it.name, it) ?? talentCostXP(s.tier, ["general"], apts, cultCat);
           const curCost = Number(s.cost) || 0;
           if (cost < curCost) { delta += curCost - cost; u["system.cost"] = cost; }
         }

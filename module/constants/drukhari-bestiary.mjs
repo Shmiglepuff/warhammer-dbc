@@ -193,12 +193,12 @@ export const DRUKHARI_BESTIARY = [
     name: "Бритвокрыл",
     folderParent: "Друкхари", folder: "Звери Укротителя", img: IMG,
     system: {
-      race: "", size: -1,
+      race: "", size: 0,
       characteristics: CH({ ws:47, bs:1, s:31, t:33, ag:52, int:22, per:39, wp:40, fel:10, inf:0 }),
       wounds: { value: 10, max: 10, critical: 0, firstAidUsed: false },
       fate:   { value: 0, max: 0 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
-      skills: SK({ acrobatics: "trained", awareness: "trained", dodge: "trained",
+      skills: SK({ acrobatics: "knows", awareness: "trained", dodge: "knows",
                    survival: "knows" }),
       groupSkills: { operate: [{ specialty: "Воздух", rank: "trained", char: "ag", cost: 0, total: 0 }] },
       notes: "<p><b>Низший миньон Укротителя.</b> Необученный — предмет R1, обученный — R2.</p>"
@@ -221,20 +221,21 @@ export const DRUKHARI_BESTIARY = [
       tal(["Furious Assault", "Яростный Натиск"]),
       tal(["Lightning Attack", "Молниеносная Атака"]),
       tal(["Lightning Reflexes", "Молниеносные Рефлексы"]),
+      tal(["Swift Attack", "Быстрая Атака"]),
       TRAIT("Bestial / Звериный", "Животный разум: не поддаётся обычному убеждению и командам, кроме как от хозяина."),
       TRAIT("Dark Sight / Тёмное Зрение", "Видит в темноте без штрафов."),
       TRAIT("Flyer (12) / Летун (12)", "Полёт со скоростью 12.", {}, 12, true),
       TRAIT("Deadly Natural Weapons (0, Клюв, Когти)", "Естественное оружие: клюв и когти.", {}, 0, true),
       TRAIT("Natural Armour (2) / Природная Броня (2)", "Оперение даёт AP 2 по всем локациям.", { armourAll: 2 }, 2, true),
-      TRAIT("Size (-1) / Размер (-1)", "Размер −1.", { sizeMod: -1 }, -1, true),
+      TRAIT("Size (0) / Размер (0)", "Размер 0.", {}, 0, true),
       TRAIT("Unnatural Agility (4) / Сверхъест. Ловкость (4)", "+4 к Бонусу Ловкости.", { charBonusStat: "ag", charBonusValue: 4 }, 4, true),
       TRAIT("Unnatural Perception (4) / Сверхъест. Восприятие (4)", "+4 к Бонусу Восприятия.", { charBonusStat: "per", charBonusValue: 4 }, 4, true),
       TRAIT("Pack Hunters / Стайные Охотники",
             "Общаются между собой на расстоянии до 400 метров на непереводимом животном языке, "
-            + "координируя атаки по воле Укротителя, который понимает их автоматически. Когда один "
-            + "Бритвокрыл атакует цель, все остальные получают +5 на атаки против неё; бонус "
-            + "складывается до +20 и сбрасывается, если цель покидает обзор того бритвокрыла, что "
-            + "атаковал первым. Старые бритвокрылы и вожаки могут иметь Common Lore (War)+10.")
+            + "координируя атаки по воле Укротителя, который понимает их автоматически. За каждого "
+            + "другого Бритвокрыла, уже атаковавшего цель, получают +5 к атакам против неё, до +20. "
+            + "Бонус сбрасывается, когда первый нападавший теряет цель из виду. "
+            + "Старые бритвокрылы и вожаки могут иметь Common Lore (War)+10.")
     ]
   },
 
@@ -288,7 +289,7 @@ export const DRUKHARI_BESTIARY = [
       TRAIT("Dark Sight / Тёмное Зрение", "Видит в темноте без штрафов."),
       TRAIT("Deadly Natural Weapons (2, Укус, Когти)", "Естественное оружие: укус и когти.", {}, 2, true),
       FEAR(1, "Гигантский бронированный паук."),
-      TRAIT("Multiple Arms (8) / Множество Рук (8)", "Восемь лап-когтей. В расчёте своих «ног» паук считается имеющим P.b 8.", {}, 8, true),
+      TRAIT("Multiple Arms (8) / Множество Рук (8)", "Восемь лап-когтей. Только для расчёта Multiple Arms Адский Паук использует P.b 8.", {}, 8, true),
       TRAIT("Nimble (10) / Проворный (10)", "Атакующим по нему −A.b к попаданию.", {}, 10, true),
       TRAIT("Quadruped (0) / Четвероногий", "Многоногое тело: устойчив, движение не сковано."),
       TRAIT("Size (1) / Размер (1)", "Размер +1.", { sizeMod: 1 }, 1, true),
@@ -315,7 +316,7 @@ export const DRUKHARI_BESTIARY = [
       wounds: { value: 48, max: 48, critical: 0, firstAidUsed: false },
       fate:   { value: 0, max: 0 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
-      skills: SK({ athletics: "expert", dodge: "knows", parry: "knows" }),
+      skills: SK({ athletics: "veteran", dodge: "knows", parry: "knows" }),
       notes: "<p><b>Средний миньон Укротителя.</b> Необученный — предмет R3, обученный — R4.</p>"
            + "<p><b>Защита и скорость:</b> Броня: Шкура (4/4/4/4), T.b: 11, Погл.: 15/15/15/15, SPD: 5/10/15/30, Init: 4.</p>"
            + "<p>Полуразумный мускулистый монстр, покрытый шерстью. Три пары глаз видят в разных "
@@ -323,15 +324,15 @@ export const DRUKHARI_BESTIARY = [
            + "орочьи пальцы и острые как боевые ножи. Сила примерно равна силе Астартес, но длинные "
            + "конечности дают преимущество в дистанции. Опаснее всего, когда ранен: запах собственной "
            + "крови приводит его в неистовство.</p>"
-           + "<p><b>Атаки.</b> Кулак (Кулак.Б, 0–2 м, 1d10+11 I(Cr), Pen 0, Concussive (0), Reinforced, "
-           + "Bl 1). Когти (Когти.Р, 2–3 м, 1d10+11 R, Pen 4, Razor Sharp, Reinforced, Tearing, Bl 0).</p>"
+           + "<p><b>Атаки.</b> Кулак (Кулак.Б, 0–2 м, 1d10+15 I(Cr), Pen 4, Concussive (0), Reinforced, "
+           + "Bl 1). Когти (Когти.Р, 2–3 м, 1d10+15 R, Pen 4, Razor Sharp, Reinforced, Tearing, Bl 0).</p>"
            + "<p><b>Поведение.</b> Очень тяжёл для управления: входит в ярость при первой возможности. "
            + "Без приказа взять живьём рвёт врага когтями; с приказом — бьёт кулаками, чья сила "
            + "отправляет в нокаут.</p>"
     },
     kit: [
-      NAT_W("Когти Когтистого Дьявола", { rng: 3, dmg: "1d10", type: "rending", pen: 4, props: ["razorSharp", "reinforced", "tearing"], special: "С S.b 11 (5+6) наносит 1d10+11 R." }),
-      NAT_W("Кулак Когтистого Дьявола", { rng: 2, dmg: "1d10", type: "impact", pen: 0, bl: 1, props: [{ key: "concussive", rating: 0 }, "reinforced"], special: "Для взятия живьём (нокаут).", equipped: false }),
+      NAT_W("Когти Когтистого Дьявола", { rng: 3, dmg: "1d10+4", type: "rending", pen: 4, props: ["razorSharp", "reinforced", "tearing"], special: "С S.b 11 (5+6) наносит 1d10+15 R." }),
+      NAT_W("Кулак Когтистого Дьявола", { rng: 2, dmg: "1d10+4", type: "impact", pen: 4, bl: 1, props: [{ key: "concussive", rating: 0 }, "reinforced"], special: "С S.b 11 наносит 1d10+15 I(Cr). Для взятия живьём (нокаут).", equipped: false }),
       tal(["Berserk Charge", "Безумный Натиск"]),
       tal(["Blind Fighting", "Слепой Бой"]),
       tal(["Crippling Strike", "Калечащий Удар"]),
@@ -343,7 +344,7 @@ export const DRUKHARI_BESTIARY = [
       TRAIT("Bestial / Звериный", "Животный разум."),
       TRAIT("Brutal Charge (5) / Жестокий Натиск (5)", "+5 к урону при Натиске.", {}, 5, true),
       TRAIT("Dark Sight / Тёмное Зрение", "Видит в темноте без штрафов."),
-      TRAIT("Deadly Natural Weapons (Кулак.Б, Когти)", "Естественное оружие: кулаки и когти."),
+      TRAIT("Deadly Natural Weapons (4, Кулак.Б, Когти)", "Естественное оружие: кулаки и когти.", {}, 4, true),
       FEAR(2, "Огромный когтистый монстр."),
       TRAIT("Multiple Arms (4) / Множество Рук (4)", "Четыре конечности.", {}, 4, true),
       TRAIT("Natural Armour (4) / Природная Броня (4)", "Шкура даёт AP 4 по всем локациям.", { armourAll: 4 }, 4, true),
@@ -358,7 +359,7 @@ export const DRUKHARI_BESTIARY = [
     ]
   },
 
-  // ── Кхимера (Средний миньон, R3 / R4) ──
+  // ── Кхимера (Высший миньон, R3 / R4) ──
   {
     name: "Кхимера",
     folderParent: "Друкхари", folder: "Звери Укротителя", img: IMG,
@@ -368,10 +369,10 @@ export const DRUKHARI_BESTIARY = [
       wounds: { value: 25, max: 25, critical: 0, firstAidUsed: false },
       fate:   { value: 0, max: 0 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
-      skills: SK({ acrobatics: "expert", athletics: "expert", awareness: "expert",
+      skills: SK({ acrobatics: "veteran", athletics: "veteran", awareness: "veteran",
                    dodge: "knows", parry: "knows", stealth: "trained",
-                   survival: "master", psyniscience: "master" }),
-      notes: "<p><b>Средний миньон Укротителя.</b> Необученный — предмет R3, обученный — R4. Также "
+                   survival: "expert", psyniscience: "expert" }),
+      notes: "<p><b>Высший миньон Укротителя.</b> Необученный — предмет R3, обученный — R4. Также "
            + "добывается через особую миссию в сновидениях или сновидениях пытаемых рабов.</p>"
            + "<p>Варп-чудовище с демонических миров: длинноклыкастое, многоглазое, жилистое. "
            + "Укротители выслеживают кхимер в царстве снов и захватывают в материальный мир, "
@@ -415,7 +416,7 @@ export const DRUKHARI_BESTIARY = [
       TRAIT("Deadly Natural Weapons (3, Копыта, Укус, Косы)", "Естественное оружие.", {}, 3, true),
       FEAR(2, "Варп-хищник из кошмаров."),
       TRAIT("From Beyond / Извне", "Чуждое сознание: невосприимчива к воздействиям на разум."),
-      TRAIT("Phase / Фаза", "Может уходить в фазовое состояние."),
+      TRAIT("Phase / Фаза", "В фазе может атаковать псайкеров в фазовом состоянии и существ, испытывающих сильные эмоции. После одного попадания с непоглощённым уроном свыше 10 может уйти в фазу и игнорировать оставшийся урон. Возвращение в начале следующего Хода за Свободное действие."),
       TRAIT("Quadruped (0) / Четвероногий", "Передвигается на четырёх конечностях."),
       TRAIT("Size (1) / Размер (1)", "Размер +1.", { sizeMod: 1 }, 1, true),
       TRAIT("Stuff of Nightmares / Плоть Кошмаров", "Не чувствует боли, игнорирует критические эффекты."),
@@ -453,9 +454,9 @@ export const DRUKHARI_BESTIARY = [
       fate:   { value: 0, max: 0 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
       skills: SK({ athletics: "trained", acrobatics: "knows", awareness: "trained",
-                   dodge: "trained", survival: "trained", parry: "expert" }),
+                   dodge: "trained", survival: "trained", parry: "veteran" }),
       notes: "<p><b>Высший миньон Укротителя.</b> Необученный — предмет R4, обученный — R5.</p>"
-           + "<p><b>Защита и скорость:</b> Броня: Шкура (4/4/4/4), T.b: 10, Погл.: 14/14/14/14, SPD: 10/20/30/60, Init: 8.</p>"
+           + "<p><b>Защита и скорость:</b> Броня: Шкура (4/4/4/4), T.b: 10, Погл.: 14/14/14/14, SPD: 10/20/30/60, Init: 9.</p>"
            + "<p>Чрезмерно агрессивная и биологически превосходящая раса: четвероногие краснокожие "
            + "существа, способные эффективно сражаться даже против Астартес. В 30-м тысячелетии от их "
            + "рук погибло целое братство Белых Шрамов. Лапы имеют человекообразный характер, поэтому "
@@ -477,9 +478,12 @@ export const DRUKHARI_BESTIARY = [
       tal(["Reckless Charge", "Безрассудный Натиск"]),
       tal(["Stonewall", "Каменная Стена"]),
       tal(["Iron Jaw", "Железная Челюсть"]),
+      TRAIT("Bestial / Звериный", "Животный разум."),
       TRAIT("Brutal Charge (6) / Жестокий Натиск (6)", "+6 к урону при Натиске.", {}, 6, true),
       TRAIT("Dark Sight / Тёмное Зрение", "Видит в темноте без штрафов."),
       TRAIT("Deadly Natural Weapons (5, Когти, Укус)", "Естественное оружие.", {}, 5, true),
+      FEAR(2, "Вселяющий ужас четвероногий хищник."),
+      TRAIT("Quadruped (1) / Четвероногий (1)", "Передвигается на четырёх конечностях.", {}, 1, true),
       TRAIT("Nimble (10) / Проворный (10)", "Атакующим по нему −A.b к попаданию.", {}, 10, true),
       TRAIT("Natural Armour (4) / Природная Броня (4)", "Шкура даёт AP 4 по всем локациям.", { armourAll: 4 }, 4, true),
       TRAIT("Size (1) / Размер (1)", "Размер +1.", { sizeMod: 1 }, 1, true),

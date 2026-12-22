@@ -1,3 +1,4 @@
+import { nightSupport } from "../elite/night-support.mjs";
 // module/nightlords/elite-consoles.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  Liber Noctis, гл. VI — пульты элиток на вкладке «Ночь» (2026-11-23):
@@ -124,7 +125,13 @@ async function wtAction(actor, st, act, d) {
     st.alt = "ground"; st.diveReady = roundKey(); await save(actor, st);
     return say(actor, "Пике", `${esc(actor.name)} падает с Высоты: <b>+10</b> к попаданию${talon ? " и <b>+1d10</b> урона к первому попаданию (Пике Когтей)" : ""}; цель, не видевшая его с начала прошлого Раунда, <b>не может Избегать</b>.`);
   }
-  if (act === "wt-screech") { st.screech = true; await save(actor, st); return say(actor, "Визг Крылатого", "Все враги без Fearless в 10 м проходят тест <b>Страха (1) со штрафом −10</b>. Провал хотя бы одного даёт <b>+1 Ужас сцены</b>."); }
+  if (act === "wt-screech") {
+    const allies = new Set(Array.from(game.user.targets || [], t => t.actor).filter(a => a && nightSupport(a, "pack")?.from === actor.uuid));
+    const radius = 10 + (hasTalent(actor, "Pack of Wings") ? allies.size * 5 : 0);
+    st.screech = true;
+    await save(actor, st);
+    return say(actor, "Визг Крылатого", "Все враги без Fearless в " + radius + " м проходят тест <b>Страха (1) со штрафом −10</b>. Провал хотя бы одного даёт <b>+1 Ужас сцены</b>.");
+  }
   if (act === "wt-kill") { st.kills = (st.kills || 0) + 1; await save(actor, st); return; }
   if (act === "wt-hunger") {
     if ((st.kills || 0) > 0) return say(actor, "Ненасытность", `Ночь была сытой: ${st.kills} убит(о) своими руками.`);
@@ -322,7 +329,6 @@ function contekar(actor, st) {
       ${hasTalent(actor, "Noble Wrath") ? btn("co-wrath", "crown", st.nobleWrath ? "Гнев Знати ✓" : "Гнев Знати", "Раз за бой Полудействием (повтор — 3 Опустошения): разрушения дают +3 Ужаса, при Ужасе 9+ Fearless рядовые тест W+10") : ""}
       ${hasTalent(actor, "Noble Challenge") ? btn("co-duel", "crossed-swords", st.challenge ? `Вызов: ${esc(st.challenge)}` : "Знатный Вызов", "Раз за бой Свободным Действием вызвать вражеского командира (Inf 30+)") : ""}
       ${hasTalent(actor, "Pyre of the Unworthy") ? btn("co-spend", "fire", "Костёр · 1", "Поджечь разрушенный объект или руины в 5 м: зона 5 м (Flame), враги без Fearless −10 Подавлению", false, 'data-n="1" data-what="Костёр Недостойных"') : ""}
-      ${hasTalent(actor, "Blood of the Nostramo Kings") ? btn("co-spend", "crown", "Кровь Королей · 2", "До конца боя союзники в КП используют его W (+10 при Inf 55+) в тестах Страха и Подавления", false, 'data-n="2" data-what="Кровь Королей Нострамо"') : ""}
     </div>`;
 }
 async function coAction(actor, st, act, d) {

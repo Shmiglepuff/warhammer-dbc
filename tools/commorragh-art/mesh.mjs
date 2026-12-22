@@ -1,6 +1,7 @@
 // Headless, reproducible glTF 2.0 writer. No scene engine, CDN or compiler needed.
 import { deflateSync, crc32 } from "node:zlib";
 import { writeFileSync } from "node:fs";
+import { bakeOcclusion } from "./occlusion.mjs";
 
 const sub = (a, b) => a.map((v, i) => v - b[i]);
 const cross = ([x, y, z], [X, Y, Z]) => [y * Z - z * Y, z * X - x * Z, x * Y - y * X];
@@ -9,6 +10,14 @@ const unit = (v) => {
   return len > 1e-8 ? v.map((x) => x / len) : null;
 };
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
+const componentTypes = new Map([
+  [Int8Array, 5120],
+  [Uint8Array, 5121],
+  [Int16Array, 5122],
+  [Uint16Array, 5123],
+  [Uint32Array, 5125],
+  [Float32Array, 5126]
+]);
 const tint = (c, k) => c.map((x) => clamp(Math.round(x * k), 0, 255));
 const little = (x) => {
   let b = Buffer.alloc(4);
@@ -62,15 +71,37 @@ function patina() {
       chunk("IEND", Buffer.alloc(0))
     ]);
   const normal = Buffer.alloc(n * (n * 3 + 1));
+  const alloy = Buffer.alloc(normal.length);
   const H = (x, y) => height[((y + n) % n) * n + ((x + n) % n)];
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
       const T = unit([H(x - 1, y) - H(x + 1, y), H(x, y - 1) - H(x, y + 1), 1]);
       for (let i = 0; i < 3; i++) normal[y * (n * 3 + 1) + x * 3 + i + 1] = Math.round(127.5 + 127.5 * T[i]);
+      // Recesses accumulate ash while burnished raised edges retain a hard highlight.
+      // Metallic-roughness textures use the green and blue channels in linear space.
+      const start = y * (n * 3 + 1) + x * 3 + 1;
+      const polished = clamp((raw[y * (n + 1) + x + 1] - 179) / 70, 0, 1);
+      alloy[start] = 255;
+      alloy[start + 1] = Math.round(250 - 118 * polished);
+      alloy[start + 2] = Math.round(116 + 134 * polished);
     }
-  return [png(0, raw), png(2, normal)];
+  return [png(0, raw), png(2, normal), png(2, alloy)];
 }
-const [tile, relief] = patina();
+const [tile, relief, wear] = patina();
+
+// Each family retains its own finish at both LODs, even on a colour-blind palette.
+function finish(name) {
+  if (/glass|anatomical|flesh|bone/.test(name))
+    return ["Verdigris and calcified ivory", [0.335, 0.377, 0.345], 0.45, 0.48];
+  if (/arena|crucibael|coliseum|shrine/.test(name))
+    return ["Garnet and abraded brass", [0.428, 0.333, 0.295], 0.69, 0.45];
+  if (/port|hangar|pandaimon|old_city|carmine/.test(name))
+    return ["Blackened dock iron", [0.354, 0.351, 0.375], 0.76, 0.46];
+  if (/enclave|sprawls|mound|river|promenade/.test(name))
+    return ["Mill scale and soot", [0.332, 0.332, 0.352], 0.58, 0.53];
+  if (/rift|chasm|gate/.test(name)) return ["Oxidised silver", [0.282, 0.308, 0.385], 0.8, 0.34];
+  return ["Tempered obsidian and bronze", [0.323, 0.354, 0.403], 0.74, 0.395];
+}
 
 // Vertex tones are linear. A fourth member maps a swatch to a material batch.
 export const palette = {
@@ -107,9 +138,10 @@ export class Mesh {
     this.name = name;
     this.lod = lod;
     this.scale = scale;
+    const [label, base, metal, rough] = finish(name);
     this.materials = [
-      material("Hammered armour", [0.382, 0.391, 0.417], 0.64, 0.42),
-      material("Slit windows", [0.32, 0.15, 0.07], 0.29, 0.43, [0.972, 0.388, 0.099]),
+      material(label, base, lod ? metal * 0.86 : metal, lod ? rough : rough * 1.41),
+      material("Slit windows", [0.32, 0.15, 0.07], 0.29, 0.43, [0.912, 0.345, 0.089]),
       material("Captive light", [0.14, 0.09, 0.07], 0.21, 0.38, light)
     ];
     this.parts = this.materials.map(() => ({ pos: [], normal: [], color: [], uv: [], tan: [], idx: [] }));
@@ -147,9 +179,13 @@ export class Mesh {
   }
 
   write(path) {
+    bakeOcclusion(this.parts[0], this.lod);
+    const extensions = ["KHR_mesh_quantization"];
     const parts = [],
       g = {
         asset: { version: "2.0", generator: "DBC • Nocturne foundry" },
+        extensionsUsed: extensions,
+        extensionsRequired: extensions,
         scene: 0,
         scenes: [{ nodes: [0] }],
         nodes: [{ name: this.name, mesh: 0 }],
@@ -168,12 +204,13 @@ export class Mesh {
       size += block.length;
       return g.bufferViews.push(bv) - 1;
     };
-    const accessor = (a, n, opts = {}) => {
+    const accessor = (a, n, opts = {}, stride) => {
+      const bufferView = addBuffer(a, n === 1 ? 34963 : 34962);
+      if (stride) g.bufferViews[bufferView].byteStride = stride;
       const ac = {
-        bufferView: addBuffer(a, n === 1 ? 34963 : 34962),
-        componentType:
-          a instanceof Float32Array ? 5126 : a instanceof Uint8Array ? 5121 : a instanceof Uint32Array ? 5125 : 5123,
-        count: a.length / n,
+        bufferView,
+        componentType: componentTypes.get(a.constructor),
+        count: stride ? a.byteLength / stride : a.length / n,
         type: n === 1 ? "SCALAR" : "VEC" + n,
         ...opts
       };
@@ -189,21 +226,41 @@ export class Mesh {
         min[j % 3] = Math.min(min[j % 3], pos[j]);
         max[j % 3] = Math.max(max[j % 3], pos[j]);
       }
+      // Retain original positions. Align SNORM16 triples on a 4-byte boundary so DBC
+      // can use the native 8-byte stride path without per-component DataView lookups.
+      const normals = new Int16Array(pos.length / 3 * 4);
+      for (let j = 0, k = 0; j < pos.length; j += 3, k += 4) {
+        for (let l = 0; l < 3; l++) normals[k + l] = Math.round(p.normal[j + l] * 32767);
+      }
       const attributes = {
         POSITION: accessor(pos, 3, { min, max }),
-        NORMAL: accessor(new Float32Array(p.normal), 3),
+        NORMAL: accessor(normals, 3, { normalized: true }, 8),
         COLOR_0: accessor(new Uint8Array(p.color), 4, { normalized: true })
       };
       if (p.uv.length) {
-        attributes.TEXCOORD_0 = accessor(new Float32Array(p.uv), 2);
-        attributes.TANGENT = accessor(new Float32Array(p.tan), 4);
+        // The three maps tile in exactly the same UV domain. Sharing the transform
+        // preserves repeated and negative coordinates on DBC's single UV channel.
+        extensions.push("KHR_texture_transform");
+        const offset = [Infinity, Infinity], high = [-Infinity, -Infinity];
+        for (let j = 0; j < p.uv.length; j++) {
+          const d = j % 2;
+          offset[d] = Math.min(offset[d], p.uv[j]);
+          high[d] = Math.max(high[d], p.uv[j]);
+        }
+        const scale = high.map((value, j) => value - offset[j] || 1);
+        const uv = Uint16Array.from(p.uv, (value, j) => Math.round((value - offset[j % 2]) * 65535 / scale[j % 2]));
+        const map = (index) => ({ index, extensions: { KHR_texture_transform: { offset, scale } } });
+        attributes.TEXCOORD_0 = accessor(uv, 2, { normalized: true });
+        attributes.TANGENT = accessor(Int8Array.from(p.tan, (v) => Math.round(v * 127)), 4, { normalized: true });
         g.images = [
           { bufferView: addBuffer(tile), mimeType: "image/png", name: "Oxidation" },
-          { bufferView: addBuffer(relief), mimeType: "image/png", name: "Engraved chevrons" }
+          { bufferView: addBuffer(relief), mimeType: "image/png", name: "Engraved chevrons" },
+          { bufferView: addBuffer(wear), mimeType: "image/png", name: "Recessed ash and polished edges" }
         ];
-        g.textures = [{ source: 0 }, { source: 1 }];
-        this.materials[i].pbrMetallicRoughness.baseColorTexture = { index: 0 };
-        this.materials[i].normalTexture = { index: 1, scale: 0.82 };
+        g.textures = [{ source: 0 }, { source: 1 }, { source: 2 }];
+        this.materials[i].pbrMetallicRoughness.baseColorTexture = map(0);
+        this.materials[i].pbrMetallicRoughness.metallicRoughnessTexture = map(2);
+        this.materials[i].normalTexture = { ...map(1), scale: 0.82 };
       }
       const indices = accessor(pos.length / 3 > 65535 ? new Uint32Array(p.idx) : new Uint16Array(p.idx), 1);
       g.meshes[0].primitives.push({ attributes, indices, material: g.materials.push(this.materials[i]) - 1 });

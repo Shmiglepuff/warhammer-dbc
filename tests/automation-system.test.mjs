@@ -204,7 +204,7 @@ test("3. ELITE_ARCHETYPES has >= 150 entries (incl. Загонщик) and helper
 
   const witch = ELITE_ARCHETYPES.find(e => e.name === "Ведьма");
   assert.ok(witch, "expected live elite 'Ведьма'");
-  assert.equal(parseEliteBaseXp(witch), 2000);
+  assert.equal(parseEliteBaseXp(witch), 3500);
 
   assert.equal(eliteMultiplier(0), 1);
   assert.equal(eliteMultiplier(1), 2);
@@ -229,9 +229,9 @@ test("3. ELITE_ARCHETYPES has >= 150 entries (incl. Загонщик) and helper
     }
   };
 
-  assert.equal(calcEliteXpCost(witch, actor0), 2000);
-  assert.equal(calcEliteXpCost(witch, actor1), 4000);
-  assert.equal(calcEliteXpCost(witch, actor2), 8000);
+  assert.equal(calcEliteXpCost(witch, actor0), 3500);
+  assert.equal(calcEliteXpCost(witch, actor1), 7000);
+  assert.equal(calcEliteXpCost(witch, actor2), 14000);
 
   assert.deepEqual(actorEliteList(actor2), ["Ведьма", "Суккуб"]);
   assert.equal(formatEliteSummary(actor2.system.eliteArchetypes), "Ведьма, Суккуб");

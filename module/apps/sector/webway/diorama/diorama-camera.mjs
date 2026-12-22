@@ -89,6 +89,7 @@ export class DioramaCamera {
     this.proj = new Float32Array(16);
     this.view = new Float32Array(16);
     this.viewProj = new Float32Array(16);
+    this.zoomAnchor = null;
     this.fly = null;
     this.updateMatrices();
   }
@@ -108,6 +109,7 @@ export class DioramaCamera {
   }
 
   jumpTo({ tx = 0, ty = 4, tz = 2, yaw = 0.68, pitch = 0.42, dist = 78 } = {}) {
+    this.zoomAnchor = null;
     this.fly = null;
     this.tx = tx; this.ty = ty; this.tz = tz;
     this.yaw = yaw; this.pitch = Math.max(-1.32, Math.min(1.42, pitch));
@@ -138,12 +140,14 @@ export class DioramaCamera {
     // На длинном перелёте слегка отдаляемся на полпути, чтобы не пролетать сквозь крыши.
     const span = Math.hypot(to.tx - from.tx, to.ty - from.ty, to.tz - from.tz);
     const lift = arc && !this.plan ? Math.min(span * .38, (to.dist + from.dist) * .17) : 0;
+    this.zoomAnchor=null;
     this.fly = { from, to, t: 0, dur: Math.max(0.05, durSec), lift };
     this.autoRotate = false;
   }
 
   orbitByPixels(dx, dy) {
     if (this.plan) return this.panByPixels(dx, dy);
+    this.zoomAnchor = null;
     this.fly = null;
     this.autoRotate = false;
     this.yaw -= dx * 0.0062;
@@ -152,22 +156,38 @@ export class DioramaCamera {
   }
 
   panByPixels(dx, dy) {
+    this.zoomAnchor = null;
     this.fly = null;
     this.autoRotate = false;
     const scale = (2 * this.dist * this.tanHalfY) / Math.max(120, this.vh);
-    this.tx = Math.max(-85, Math.min(85, this.tx - this.right[0] * dx * scale + this.up[0] * dy * scale));
-    this.ty = Math.max(-55, Math.min(55, this.ty - this.right[1] * dx * scale + this.up[1] * dy * scale));
-    this.tz = Math.max(-85, Math.min(85, this.tz - this.right[2] * dx * scale + this.up[2] * dy * scale));
+    const limit=this.workshop?1000:85, height=this.workshop?1000:55;
+    this.tx = Math.max(-limit, Math.min(limit, this.tx - this.right[0] * dx * scale + this.up[0] * dy * scale));
+    this.ty = Math.max(-height, Math.min(height, this.ty - this.right[1] * dx * scale + this.up[1] * dy * scale));
+    this.tz = Math.max(-limit, Math.min(limit, this.tz - this.right[2] * dx * scale + this.up[2] * dy * scale));
     this.updateMatrices();
   }
 
-  impulseZoom(deltaY, deltaMode = 0) {
+  impulseZoom(deltaY, deltaMode = 0, anchor = null) {
+    this.zoomAnchor = null;
     this.fly = null;
     let dy = Number(deltaY) || 0;
     if (deltaMode === 1) dy *= 28;
     else if (deltaMode === 2) dy *= 160;
+    if(anchor)this.autoRotate=false;
+    this.zoomAnchor = dy < 0 && anchor ? {x:anchor.x,y:anchor.y,z:anchor.z} : null;
     const factor = Math.pow(1.00175, Math.max(-140, Math.min(140, dy)));
     this.targetDist = Math.max(this.minDist, Math.min(this.maxDist, this.targetDist * factor));
+  }
+
+  zoomToDistance(distance) {
+    if(this.zoomAnchor && distance<this.dist){
+      const amount=1-distance/this.dist;
+      this.tx+=(this.zoomAnchor.x-this.tx)*amount;
+      this.ty+=(this.zoomAnchor.y-this.ty)*amount;
+      this.tz+=(this.zoomAnchor.z-this.tz)*amount;
+    }
+    this.dist=distance;
+    if(distance===this.targetDist)this.zoomAnchor=null;
   }
 
   step(dtSec) {
@@ -188,8 +208,7 @@ export class DioramaCamera {
     } else {
       if (this.autoRotate && !this.plan) this.yaw += dt * 0.085;
       const dd = this.targetDist - this.dist;
-      if (Math.abs(dd) > 0.02) this.dist += dd * (1 - Math.exp(-14 * dt));
-      else this.dist = this.targetDist;
+      this.zoomToDistance(Math.abs(dd)>0.02?this.dist+dd*(1-Math.exp(-14*dt)):this.targetDist);
     }
     this.updateMatrices();
   }
@@ -199,6 +218,30 @@ export class DioramaCamera {
     if (this.plan === Boolean(on)) return;
     this.plan = Boolean(on);
     this.updateMatrices();
+  }
+
+  setWorkshop(on) {
+    if (!!this.workshop===!!on) return;
+    this.zoomAnchor=null;
+    this.workshop=!!on;
+    this.minDist=on?1.15:10;
+    this.maxDist=on?2600:340;
+    this.dist=Math.max(this.minDist,Math.min(this.maxDist,this.dist));
+    this.targetDist=Math.max(this.minDist,Math.min(this.maxDist,this.targetDist));
+    if(on) this.autoRotate=false;
+    this.updateMatrices();
+  }
+
+  /** Даже пустая площадка вписывается целиком. Ориентация камеры сохраняется. */
+  fitWorkshop(map,{animated=false,padding=1.09,duration=.5}={}) {
+    this.setWorkshop(true);
+    const w=map.width*.5,d=map.depth*.5;
+    const h=this.plan?0:Math.min(18,Math.max(w,d)*.36);
+    const points=[];
+    const levels=!this.plan&&map.base!=="void"?map.terrain?.heights:null;
+    const low=levels?Math.min(...levels):0,high=levels?Math.max(...levels)+h:h;
+    for (const x of [-w,w]) for (const z of [-d,d]) for (const y of [low,high]) points.push([x,y,z]);
+    this._fitPoints(points,[0,(high+low)*.5,0],{animated,padding,duration},false);
   }
 
   /** Охват выделенного владения. Высоту застройки учитываем лишь в объёме. */
@@ -221,9 +264,12 @@ export class DioramaCamera {
         }
       }
     }
-    const center = min.map((v, i) => (v + max[i]) * .5);
+    this._fitPoints(points,min.map((v, i) => (v + max[i]) * .5),{animated,padding,duration},nodes.length>1);
+  }
+
+  _fitPoints(points,center,{animated,padding,duration},recenter) {
     const aspect = Math.max(.1, this.vw / this.vh);
-    let dist = 20;
+    let dist = this.workshop?this.minDist:20;
     for (const p of points) {
       const x = p[0]-center[0], y = p[1]-center[1], z = p[2]-center[2];
       const project = axis => axis[0]*x + axis[1]*y + axis[2]*z;
@@ -232,7 +278,7 @@ export class DioramaCamera {
     }
     const target = { tx: center[0], ty: center[1], tz: center[2], yaw: this.yaw, pitch: this.pitch, dist };
     // Compensate for perspective: the foreground otherwise fills the lower edge.
-    if (!this.plan && nodes.length > 1) {
+    if (!this.plan && recenter) {
       let top=Infinity,bottom=-Infinity;
       for(const point of points) {
         const axisDot = v=>v[0]*(point[0]-target.tx)+v[1]*(point[1]-target.ty)+v[2]*(point[2]-target.tz);
@@ -255,10 +301,11 @@ export class DioramaCamera {
       this.proj.fill(0);
       this.proj[0] = this.vh / (this.vw * halfHeight);
       this.proj[5] = 1 / halfHeight;
-      this.proj[10] = -1 / 320;
+      const altitude=this.workshop?2048:320;
+      this.proj[10] = -1 / altitude;
       this.proj[14] = -1;
       this.proj[15] = 1;
-      this.eye[0] = this.tx; this.eye[1] = 320; this.eye[2] = this.tz;
+      this.eye[0] = this.tx; this.eye[1] = altitude; this.eye[2] = this.tz;
       const la = lookAtMat4(this.eye, [this.tx, 0, this.tz], this.view);
       this.right = la.right; this.up = la.up; this.forward = la.forward;
       mulMat4(this.proj, this.view, this.viewProj);
@@ -269,7 +316,8 @@ export class DioramaCamera {
     this.eye[0] = this.tx + this.dist * cp * sy;
     this.eye[1] = this.ty + this.dist * sp;
     this.eye[2] = this.tz + this.dist * cp * cy;
-    perspectiveMat4(this.fovY, this.vw / this.vh, 0.5, 650, this.proj);
+    if(this.workshop) perspectiveMat4(this.fovY,this.vw/this.vh,Math.max(.025,this.dist*.003),Math.max(800,this.dist+1200),this.proj);
+    else perspectiveMat4(this.fovY, this.vw / this.vh, 0.5, 650, this.proj);
     const la = lookAtMat4(this.eye, [this.tx, this.ty, this.tz], this.view);
     this.right = la.right; this.up = la.up; this.forward = la.forward;
     mulMat4(this.proj, this.view, this.viewProj);
@@ -287,7 +335,7 @@ export class DioramaCamera {
     const ndcX = cx * invW, ndcY = cy * invW, ndcZ = cz * invW;
     res.x = (ndcX * 0.5 + 0.5) * this.vw;
     res.y = (0.5 - ndcY * 0.5) * this.vh;
-    res.depth = this.plan ? 320 - wy : cw;
+    res.depth = this.plan ? this.eye[1] - wy : cw;
     res.scale = this.vh / (2 * this.tanHalfY * (this.plan ? this.dist : cw));
     res.visible = ndcZ >= -1.0 && ndcZ <= 1.0 && res.x > -120 && res.x < this.vw + 120 && res.y > -80 && res.y < this.vh + 80;
     return res;

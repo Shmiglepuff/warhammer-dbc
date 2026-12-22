@@ -1,3 +1,5 @@
+import { reversalOptions, reverseMessage } from "../elite/reversal.mjs";
+import { bladeAllowance, doubleDestiny, spendBlade } from "../elite/blades.mjs";
 // module/hooks/fate-menu.mjs
 // Контекстное меню Очков Судьбы / Бесчестья / Боли по ПКМ на карточке броска в чате.
 
@@ -204,8 +206,10 @@ export function attachFateContextMenu(message, html) {
     const fate     = actor?.system?.fate;
     const fateVal  = fate?.value ?? 0;
     const isOwner  = !!actor?.isOwner;
-    const canSpend = Boolean(actor && isOwner && fateVal > 0);
+    const blades = isOwner ? bladeAllowance(actor, message) : 0;
+    const canSpend = Boolean(actor && isOwner && (fateVal > 0 || blades > 0));
     const ft       = fateTerm(actor?.system);
+    const poolLabel = blades ? "Клинки Судьбы" : ft.word;
     const disabledTip = !actor
       ? "Актор не найден"
       : (!isOwner ? "Нет прав на персонажа" : `Нет ${ft.plural}`);
@@ -231,7 +235,7 @@ export function attachFateContextMenu(message, html) {
 
     // Кнопка: Потратить судьбу — переброс
     const btnReroll = _makeFateMenuItem(
-      `Переброс (${ft.word}: ${fateVal})`,
+      `Переброс (${poolLabel}: ${blades || fateVal})`,
       canReroll,
       rerollBlock || rerollTip
     );
@@ -242,11 +246,31 @@ export function attachFateContextMenu(message, html) {
 
     // Кнопка: Потратить судьбу — +10
     const btnBonus = _makeFateMenuItem(
-      `Добавить +10 (${ft.word}: ${fateVal})`,
+      `Добавить +10 (${poolLabel}: ${blades || fateVal})`,
       canAddBonus,
       bonusBlock || bonusTip
     );
     menu.appendChild(btnBonus);
+    const flipAttack = message.flags?.["warhammer-dbc"]?.attack;
+    const flipMeta = extractCardTestMeta(message);
+    const flipThreshold = flipAttack?.threshold ?? flipMeta.threshold;
+    if (Number.isFinite(flipThreshold)) for (const opt of reversalOptions(actor, message)) {
+      const btn = _makeFateMenuItem("Обратить · " + opt.item.name.split(" / ").at(-1), true, opt.label);
+      menu.appendChild(btn);
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        closeMenu();
+        const weapon = flipAttack && actor.items.get(flipAttack.itemId);
+        if (flipAttack && (!weapon || (flipAttack.actorUuid && flipAttack.actorUuid !== actor.uuid))) return;
+        const targets = (message.flags?.["warhammer-dbc"]?.targets || []).map(uuid => safeUuidSync(uuid)?.object).filter(Boolean);
+        if (flipAttack && targets.length !== (message.flags?.["warhammer-dbc"]?.targets?.length ?? 0))
+          return ui.notifications.warn("Исходная цель больше недоступна на сцене.");
+        await reverseMessage(actor, message, opt.key, rv => evaluateFateTest(actor, flipMeta, rv, flipThreshold),
+          rv => runWithoutAPSpend(actor, () => _executeAttackRoll(actor, weapon, flipAttack.charKey, flipThreshold,
+            flipAttack.rofMode, flipAttack.aimTarget, { ...(flipAttack.opts || {}), forcedRoll: rv,
+              eliteReversed: true, skipAmmo: true, skipAP: true }, targets)));
+      });
+    }
 
     document.body.appendChild(menu);
     const rect = menu.getBoundingClientRect();
@@ -296,13 +320,23 @@ export function attachFateContextMenu(message, html) {
 
       // Тратим очко судьбы только после проверки наличия броска/предмета атаки
       const curFate = Number(actor.system?.fate?.value ?? fateVal);
-      if (curFate <= 0) return;
-      const nextFate = curFate - 1;
+      const available = bladeAllowance(actor, message);
+      if ((blades && !available) || (!blades && curFate <= 0)) return;
+      const nextFate = (blades ? available : curFate) - 1;
+      const originalMeta = extractCardTestMeta(message);
+      let destiny;
       pendingRerolls.add(message.id);
       try {
         await message.setFlag("warhammer-dbc", "fateRerolled", true);
         try {
-          await actor.update({ "system.fate.value": nextFate });
+          destiny = await doubleDestiny(actor, message, atk?.charKey || originalMeta.charKey, atk?.threshold ?? originalMeta.threshold);
+          if (destiny?.keep) return;
+          if (blades) {
+            if (!await spendBlade(actor, message)) {
+              await message.unsetFlag("warhammer-dbc", "fateRerolled");
+              return;
+            }
+          } else await actor.update({ "system.fate.value": nextFate });
         } catch (e) {
           await message.unsetFlag("warhammer-dbc", "fateRerolled");
           throw e;
@@ -316,16 +350,15 @@ export function attachFateContextMenu(message, html) {
       if (atk && atkItem) {
         await runWithoutAPSpend(atkActor, () =>
           _executeAttackRoll(atkActor, atkItem, atk.charKey, atk.threshold,
-            atk.rofMode, atk.aimTarget, { ...(atk.opts || {}), fateRerolled: true, skipAmmo: true, skipAP: true })
+            atk.rofMode, atk.aimTarget, { ...(atk.opts || {}), forcedRoll: destiny?.roll.total, fateRerolled: true, skipAmmo: true, skipAP: true })
         );
         ui.notifications.info(
-          `✨ ${actor.name} тратит ${ft.one} на переброс атаки! Осталось: ${nextFate}`);
+          `✨ ${actor.name} тратит ${blades ? "очко Клинков Судьбы" : ft.one} на переброс атаки! Осталось: ${nextFate}`);
         return;
       }
 
       // Строим новый бросок с той же формулой
-      const newRoll = new Roll(roll.formula);
-      await newRoll.evaluate();
+      const newRoll = destiny?.roll ?? await new Roll(roll.formula).evaluate();
 
       const rollMode  = chatMode();
       const meta      = extractCardTestMeta(message);
@@ -400,9 +433,12 @@ export function attachFateContextMenu(message, html) {
 
       // Тратим очко судьбы только после проверки наличия броска и совпадения атакующего
       const curFate = Number(actor.system?.fate?.value ?? fateVal);
-      if (curFate <= 0) return;
-      const nextFate = curFate - 1;
-      await actor.update({ "system.fate.value": nextFate });
+      const available = bladeAllowance(actor, message);
+      if ((blades && !available) || (!blades && curFate <= 0)) return;
+      const nextFate = (blades ? available : curFate) - 1;
+      if (blades) {
+        if (!await spendBlade(actor, message)) return;
+      } else await actor.update({ "system.fate.value": nextFate });
 
       const oldRv = roll.total;
 
@@ -417,7 +453,7 @@ export function attachFateContextMenu(message, html) {
               { ...(atkB.opts || {}), forcedRoll: oldRv, skipAmmo: true, skipAP: true })
           );
           ui.notifications.info(
-            `➕ ${actor.name} тратит ${ft.one}: +10 к атаке! Осталось: ${nextFate}`);
+            `➕ ${actor.name} тратит ${blades ? "очко Клинков Судьбы" : ft.one}: +10 к атаке! Осталось: ${nextFate}`);
           return;
         }
       }

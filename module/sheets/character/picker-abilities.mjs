@@ -1,3 +1,5 @@
+import { eliteTalentRank } from "../../constants/elite-mechanics.mjs";
+import { subjugationRequirement } from "../../elite/beast-context.mjs";
 // module/sheets/character/picker-abilities.mjs
 // Пикер покупки Талантов, Черт и Мутаций: полный расчёт XP (синхронно с advance.mjs) + Кристальный Разум.
 
@@ -33,7 +35,9 @@ function pickerAffilFriendly(actor, name) {
 }
 
 /** Вычисляет общие параметры ценообразования таланта (идентично listeners/advance.mjs). */
-function computeTalentPricing(actor, doc, charApts) {
+export function computeTalentPricing(actor, doc, charApts) {
+  const rank = eliteTalentRank(actor, doc);
+  const tier = rank?.tier ?? doc.system?.tier;
   const rawApts = (doc.system?.aptitudes || []).filter(Boolean);
   const branch = talentGroupOf(doc.name) || (doc.folder?.name ?? doc.folder ?? "");
   const godOrVirtue = String(doc.system?.god || doc.system?.virtue || "").trim();
@@ -44,12 +48,12 @@ function computeTalentPricing(actor, doc, charApts) {
     branch,
     name: doc.name,
     alwaysHostile: !!doc.system?.alwaysHostile,
-    tier: doc.system?.tier
+    tier
   };
   const cat = talentAffinityCat(rawApts, charApts, cultCat, actor, godOrVirtue, talOpts);
   const toadXp = psyRatingTalentCost(actor, doc.name);
   const specXp = specialTalentCostXP(actor, doc.name, doc);
-  const xp = toadXp ?? specXp ?? talentCostXP(doc.system?.tier, rawApts, charApts, cultCat, actor, godOrVirtue, talOpts);
+  const xp = (toadXp ?? specXp ?? talentCostXP(tier, rawApts, charApts, cultCat, actor, godOrVirtue, talOpts)) + (rank?.extraXp || 0);
   return { rawApts, branch, godOrVirtue, cultCat, talOpts, cat, toadXp, specXp, xp };
 }
 
@@ -146,6 +150,88 @@ export function promptDynamicAptTalent(actor, doc, kind, charApts) {
   });
 }
 
+export function pickerTalentRequirements(doc, actor, opts) {
+  const subjugation = subjugationRequirement(actor, doc);
+  const rows = talentReqRows(subjugation ? {system:{specialization:doc.system.specialization}} : doc, actor, opts);
+  if (subjugation) rows.push(subjugation);
+  const branch = talentGroupOf(doc.name) || (doc.folder?.name ?? doc.folder ?? "");
+  if (racialAffinityShift(actor, "talent", [branch, doc.name]).locked) {
+    rows.push({ text: "Аэльдарии: ветка «Смелость» открывается после 2500 XP", ok: false });
+  }
+  return rows;
+}
+
+/** Общий путь для библиотеки и панели архетипа. Только ГМ может выдать дар без покупки. */
+export async function addPickerItem(actor, d, kind, charApts, requirements = [], { grant, canCreate } = {}) {
+  if (grant && (kind !== "talent" || !globalThis.game?.user?.isGM)) return;
+  if (kind === "talent" && !grant) {
+    const unmet = requirements.filter(r => r.ok === false);
+    if (unmet.length) {
+      const ok = await Dialog.confirm({
+        title: "Не выполнены требования таланта",
+        content: `<p>Для покупки <b>${esc(d.name)}</b> не выполнены требования:</p>
+          <ul>${unmet.map(r => `<li><b>${esc(r.text)}</b>${r.have ? ` (сейчас: ${esc(r.have)})` : ""}</li>`).join("")}</ul>
+          <p>Всё равно купить талант (по решению ГМа)?</p>`
+      });
+      if (!ok) return;
+    }
+  }
+  const rank = kind === "talent" && eliteTalentRank(actor, d);
+  if (rank?.full) return ui.notifications.warn("Уже достигнут максимальный ранг таланта.");
+  const obj = d.toObject ? d.toObject() : structuredClone(d);
+  delete obj.folderParent;
+  delete obj._id;
+  delete obj.folder;
+  delete obj.sort;
+  let purchasedCat = null;
+  if (kind === "talent") {
+    obj.system = obj.system || {};
+    if (rank) obj.system.tier = rank.tier;
+    const dyn = dynamicAptKind(d.name);
+    if (dyn) {
+      const pick = await promptDynamicAptTalent(actor, d, dyn, charApts);
+      if (!pick) return;
+      obj.system.specialization = pick.label;
+      obj.system.aptitudes      = pick.apts;
+      obj.system.aptSource      = pick.key;
+      obj.system.cost           = pick.cost;
+      purchasedCat              = pick.cat;
+      obj.flags = {
+        ...(obj.flags || {}),
+        "warhammer-dbc": {
+          ...((obj.flags || {})["warhammer-dbc"] || {}),
+          manualFields: dyn === "char" ? ["aptitudes", "effects"] : ["aptitudes"]
+        }
+      };
+      if (dyn === "char") {
+        obj.system.effects = { ...(obj.system.effects || {}), charBonusStat: pick.key };
+      }
+    } else {
+      const pricing = computeTalentPricing(actor, d, charApts);
+      obj.system.cost = pricing.xp;
+      purchasedCat = pricing.cat;
+    }
+    obj.system.purchased = !grant;
+    obj.system.granted = !!grant;
+    if (grant) {
+      obj.system.cost = 0;
+      obj.flags ??= {};
+      (obj.flags["warhammer-dbc"] ??= {}).eliteGrant = grant;
+    }
+  }
+  if (grant && !globalThis.game?.user?.isGM) return;
+  if (canCreate && !canCreate()) return;
+  if (rank && rank.owned !== eliteTalentRank(actor, d)?.owned) return;
+  const [created] = await actor.createEmbeddedDocuments("Item", [obj]);
+  if (!created) return;
+  if (!grant && kind === "talent" && purchasedCat === "enemy") {
+    await applyCrystalMindForTalent(actor, d.name, obj.system?.tier || 1, purchasedCat);
+  }
+  ui.notifications.info(kind === "talent" && obj.system?.cost
+    ? `Куплено: ${d.name} (−${obj.system.cost} XP)` : `Добавлено: ${d.name}`);
+  return created;
+}
+
 export async function openItemPicker(sheet, kind) {
   await ensureStyle("libraries");
   const actor = sheet.actor;
@@ -192,14 +278,8 @@ export async function openItemPicker(sheet, kind) {
         const isOwned = kind === "talent" && ownedItemNames.has(enKey);
         const tier = (kind === "talent" && d.system.tier) ? `<span class="pick-tier">Ур.${d.system.tier}</span>` : "";
         const ben = esc(d.system.benefit || d.system.description || "—").replace(/\n/g, "<br>");
-        const reqRows = kind === "talent" ? talentReqRows(d, actor, reqOpts) : [];
-        if (kind === "talent") {
-          const branch = talentGroupOf(d.name) || (d.folder?.name ?? d.folder ?? "");
-          if (racialAffinityShift(actor, "talent", [branch, d.name]).locked) {
-            reqRows.push({ text: "Аэльдарии: ветка «Смелость» открывается после 2500 XP", ok: false });
-          }
-          reqCache.set(d.id, reqRows);
-        }
+        const reqRows = kind === "talent" ? pickerTalentRequirements(d, actor, reqOpts) : [];
+        if (kind === "talent") reqCache.set(d.id, reqRows);
         const failedReqs = reqRows.filter(r => r.ok === false);
         const reqOk = failedReqs.length === 0;
         const isMyElite = kind === "talent" && /^Элитный\s+архетип\s*:/i.test(String(d.system.specialization || "")) && reqRows.some(r => r.isElite && r.ok === true);
@@ -221,7 +301,7 @@ export async function openItemPicker(sheet, kind) {
             cost = toadXp != null
               ? `<span class="pick-cost cost-${cat}" data-tooltip="«Жабья Книга Псайкеров»: 200 xp × PR, на который продвигается псайкер">${xp} XP</span>`
               : specXp != null
-                ? `<span class="pick-cost cost-${cat}" data-tooltip="Особая цена таланта по правилам корбука (стр. 66)">${xp} XP</span>`
+                ? `<span class="pick-cost cost-${cat}" data-tooltip="Особая цена таланта по правилам">${xp} XP</span>`
                 : `<span class="pick-cost cost-${cat}" data-tooltip="${ALIGN_LABEL[cat]} — совпадений склонностей: ${talentApts(rawApts).filter(a => charApts.has(a)).length}${rawApts.length ? "" : " (склонностей нет — считается «Общая»)"}">${xp} XP</span>`;
           }
           const mParts = [];
@@ -315,57 +395,8 @@ export async function openItemPicker(sheet, kind) {
         const row = ev.currentTarget.closest(".pick-row");
         const d = docs.find(x => x.id === ev.currentTarget.dataset.id);
         if (!d) return;
-        if (kind === "talent") {
-          const unmet = (reqCache.get(d.id) || []).filter(r => r.ok === false);
-          if (unmet.length) {
-            const ok = await Dialog.confirm({
-              title: "Не выполнены требования таланта",
-              content: `<p>Для покупки <b>${esc(d.name)}</b> не выполнены требования:</p>
-                <ul>${unmet.map(r => `<li><b>${esc(r.text)}</b>${r.have ? ` (сейчас: ${esc(r.have)})` : ""}</li>`).join("")}</ul>
-                <p>Всё равно купить талант (по решению ГМа)?</p>`
-            });
-            if (!ok) return;
-          }
-        }
-        const obj = d.toObject();
-        delete obj._id;
-        delete obj.folder;
-        delete obj.sort;
-        let purchasedCat = null;
-        if (kind === "talent") {
-          obj.system = obj.system || {};
-          const dyn = dynamicAptKind(d.name);
-          if (dyn) {
-            const pick = await promptDynamicAptTalent(actor, d, dyn, charApts);
-            if (!pick) return;
-            obj.system.specialization = pick.label;
-            obj.system.aptitudes      = pick.apts;
-            obj.system.aptSource      = pick.key;
-            obj.system.cost           = pick.cost;
-            purchasedCat              = pick.cat;
-            obj.flags = {
-              ...(obj.flags || {}),
-              "warhammer-dbc": {
-                ...((obj.flags || {})["warhammer-dbc"] || {}),
-                manualFields: dyn === "char" ? ["aptitudes", "effects"] : ["aptitudes"]
-              }
-            };
-            if (dyn === "char") {
-              obj.system.effects = { ...(obj.system.effects || {}), charBonusStat: pick.key };
-            }
-          } else {
-            const pricing = computeTalentPricing(actor, d, charApts);
-            obj.system.cost = pricing.xp;
-            purchasedCat = pricing.cat;
-          }
-          obj.system.purchased = true;
-        }
-        await actor.createEmbeddedDocuments("Item", [obj]);
-        if (kind === "talent" && purchasedCat === "enemy") {
-          await applyCrystalMindForTalent(actor, d.name, d.system?.tier || 1, purchasedCat);
-        }
-        ui.notifications.info(kind === "talent" && obj.system?.cost
-          ? `Куплено: ${d.name} (−${obj.system.cost} XP)` : `Добавлено: ${d.name}`);
+        const added = await addPickerItem(actor, d, kind, charApts, reqCache.get(d.id));
+        if (!added) return;
         row?.classList.add("just-added");
       });
       const toggle = row => {

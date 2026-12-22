@@ -1,3 +1,5 @@
+import { xenosNaturalArmor } from "../../../elite/xenos-passives.mjs";
+import { chaosNaturalArmor } from "../../../elite/chaos-passives.mjs";
 // module/data/derived/character/modifiers.mjs
 // Stage 2: эффекты от черт, установленных имплантов/кибернетики, талантов,
 // активных техносил/модов брони/снаряжения, проход 1 поддерживаемых психосил,
@@ -56,6 +58,11 @@ export function collectCharacterModifiers(ctx) {
   let daemonicTb = 0;
   let traitSpeedMod = 0;
   let traitWoundsBonus = 0;
+  if (ctx.elite?.has("contracts")) traitCharValueBonus.inf = 3;
+  if (ctx.elite?.has("chains")) traitCharBonus.wp = 2;
+  for (const body of ["fleshmetal", "giant"]) {
+    if (ctx.elite?.has(body)) traitWoundsBonus += 10;
+  }
   let hasFortitudeOmen = false;
   let implantEnergyMax = 0;
   let implantCogRegenBonus = 0;
@@ -704,6 +711,8 @@ export function collectCharacterModifiers(ctx) {
       || s.apSecond?.kind === "super"
       || /терминатор|экзо[\s-]?костюм|terminator|exo[\s-]?suit/i.test(String(i.name || ""));
   });
+  ({ machineAP, natArmourAP } = chaosNaturalArmor(ctx, machineAP, natArmourAP));
+  natArmourAP = xenosNaturalArmor(ctx, natArmourAP);
   const effMachineAP = hasTermOrExo ? Math.min(3, machineAP) : machineAP;
   // Развалина Друкхари (Wrack's Body, Ответвления #131): броня Machine и Natural Armour складывается.
   const stacksNatAndMachine = system.subrace === "wrack"

@@ -1,3 +1,4 @@
+import { bloodPenalty } from "../../helpers/elite-blood.mjs";
 // module/sheets/character/healing.mjs — методы листа персонажа (рефакторинг 2026-10-26)
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { evalTest, testOpts } from "../../helpers/test.mjs";
@@ -235,7 +236,7 @@ export class HealingMixin {
       }
       if (needT) {
         // Обескровливание пациента: −5 к тестам T за уровень (стр. 43).
-        const tv   = (patient.system.characteristics?.t?.total ?? 0) + mod - 5 * (Number(patient.system.conditions?.haemorrhagingLevel) || 0);
+        const tv   = (patient.system.characteristics?.t?.total ?? 0) + mod + bloodPenalty(patient.system);
         const roll = await new Roll("1d100").evaluate(); rolls.push(roll);
         const ok   = evalTest(roll.total, tv, testOpts(patient, "t")).success;
         lines.push(`${rollIcon("heart","#8fd0ff")}<b>${modeLabel}</b> (${lblOf[key]}): тест T+0${mod ? `${mod >= 0 ? "+" : ""}${mod}` : ""} → порог <b>${tv}</b>, бросок <b>${roll.total}</b> — ${ok ? `<span class="roll-success">Успех</span>` : `<span class="roll-failure">Провал</span>`}`);

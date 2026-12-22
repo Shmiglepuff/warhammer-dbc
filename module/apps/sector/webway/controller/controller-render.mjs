@@ -2,6 +2,8 @@
 // Цикл отрисовки 3D/2D Паутины и Уровня 2 (3D-диорамы), синхронизация DOM-хрома и публичные хуки камеры.
 
 import { captureScroll } from "../../../../helpers/scroll-keeper.mjs";
+import { stopSound, updateSound } from "../commorragh/soundscape.mjs";
+import { library, elevationChart } from "../workshop/panel.mjs";
 import { cityRail, cityInspector, cityTop } from "../commorragh/panel.mjs";
 import { D, activeAtlasId } from "../../state-storage.mjs";
 import { findWebwayPath } from "../webway-model.mjs";
@@ -23,6 +25,8 @@ import {
 } from "./controller-hud.mjs";
 import { closeDioramaView, mountDiorama, syncActiveDioramaFromWebway } from "./controller-diorama.mjs";
 
+import { travel } from "../workshop/navigation.mjs";
+
 export function drawFrame(overrideW = null) {
   const host = ST.host;
   if (!host) return;
@@ -36,10 +40,11 @@ export function drawFrame(overrideW = null) {
     const isGM2 = Boolean(game.user?.isGM);
     const canEdit2 = Boolean(isGM2 && !ST.asPlayer && ST.dioramaEditMode);
     ST.dioramaCam.resize(vw, vh);
+    if (ST.dioramaKey === "commorragh") updateSound(ST);
     ST.diorama.render(ST.dioramaCam, {
       stageW: vw,
       stageH: vh,
-      plan: ST.city?.plan, path: ST.city?.path,
+      plan: ST.city?.plan, path: ST.city?.path, workshop: ST.city?.workshop, workshopDragging:Boolean(ST.drag?.moved),
       timeSec: ST.timeSec,
       dysjunction: ST.dioramaDysjCur,
       visibleStrata: ST.dioramaStrata,
@@ -50,7 +55,7 @@ export function drawFrame(overrideW = null) {
     ST.dioramaLabelBoxes = renderDioramaOverlay2D(ov, ST.dioramaCam, ST.dioramaData, {
       stageW: vw,
       stageH: vh,
-      plan: ST.city?.plan, path: ST.city?.path,
+      plan: ST.city?.plan, path: ST.city?.path, workshop: ST.city?.workshop, workshopDragging:Boolean(ST.drag?.moved),
       showLabels: ST.dioramaShowLabels,
       gallery: ST.inspCollapsed,
       showHidden: Boolean(isGM2 && !ST.asPlayer),
@@ -160,7 +165,8 @@ export function startLoop() {
   if (ST.raf) return;
   if (isAnimOff()) {
     if (ST.level===2) {
-      ST.dioramaCam.dist=ST.dioramaCam.targetDist;
+      ST.dioramaCam.zoomToDistance(ST.dioramaCam.targetDist);
+      if(ST.city?.workshop)travel(ST,0);
       ST.dioramaCam.updateMatrices();
       ST.dioramaDysjCur=ST.dioramaDysjunction?1:0;
     }
@@ -177,7 +183,7 @@ export function startLoop() {
       const targetDysj = ST.dioramaDysjunction ? 1 : 0;
       const dysjDiff = Math.abs(targetDysj - ST.dioramaDysjCur);
       const camActive = Boolean(
-        ST.dioramaCam.fly || ST.dioramaCam.autoRotate || ST.drag || ST.dirtyFrame
+        ST.dioramaCam.fly || ST.dioramaCam.autoRotate || ST.drag || ST.dirtyFrame || ST.city?.workshop?.held?.size
         || Math.abs(ST.dioramaCam.targetDist - ST.dioramaCam.dist) > 0.05
         || dysjDiff > 0.004 || ST.diorama?.glb?._texUploadQueue?.length
       );
@@ -192,6 +198,7 @@ export function startLoop() {
         ST.dioramaDysjCur = targetDysj;
       }
       ST.dioramaCam.step(dt);
+      if(ST.city?.workshop)travel(ST,dt);
       if (!ST.paused) ST.timeSec += dt;
       drawFrame();
       ST.lastDrawAt = now;
@@ -223,6 +230,7 @@ export function startLoop() {
 }
 
 export function stopWebwayLoop() {
+  stopSound();
   if (ST.raf) {
     cancelAnimationFrame(ST.raf);
     ST.raf = 0;
@@ -284,7 +292,11 @@ export function renderChromeAndCanvas(host, ctx) {
   }
   const city = isDio && ST.dioramaKey === "commorragh";
   host.classList.toggle("is-commorragh",city);
-  host.classList.toggle("cc-builder",Boolean(city && !isPlayerView && ST.city.builder));
+  const workshop=city&&ST.city.workshop, studio=workshop?.edit&&!isPlayerView;
+  if(ST.drag?.mode!=="wk-box")host.querySelector(".wk-marquee")?.remove();
+  host.classList.toggle("cc-workshop",!!workshop);
+  host.classList.toggle("cc-studio",!!studio);
+  host.classList.toggle("cc-builder",Boolean(studio || city && !isPlayerView && ST.city.builder));
   host.classList.toggle("cc-plan",Boolean(city && ST.city.plan));
   const dioIsCustom = Boolean(isDio && ST.dioramaKey && W.dioramas && W.dioramas[ST.dioramaKey]);
   const dioEditOpen = Boolean(isDio && !isPlayerView && ST.dioramaEditMode);
@@ -308,9 +320,18 @@ export function renderChromeAndCanvas(host, ctx) {
   if (railSlot) {
     const prevRail = host.querySelector(".ww-rail");
     const rScroll = prevRail ? prevRail.scrollTop : 0;
-    railSlot.innerHTML = city && !ST.city.builder ? "" : isDio
+    const scroll=railSlot.querySelector(".wk-results")?.scrollTop||0;
+    const cacheKey=studio?JSON.stringify([workshop.map.id,workshop.category,workshop.favorites,workshop.tool==="terrain"?"land":"objects"]):"";
+    if(studio&&workshop.tool!=="terrain"&&railSlot.dataset.wkey===cacheKey&&railSlot.querySelector(".wk-library")){
+      railSlot.querySelector(".chosen")?.classList.remove("chosen");
+      if(workshop.tool==="place")railSlot.querySelector('[data-wwact="cc-w-asset"][data-id="'+CSS.escape(workshop.asset)+'"]')?.parentElement.classList.add("chosen");
+    }else railSlot.innerHTML = studio ? library(workshop) : city && !ST.city.builder ? "" : isDio
       ? renderDioramaRail({ data: ST.dioramaData, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length, isCustom: dioIsCustom })
       : renderWebwayRail({ W, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length });
+    if(studio&&workshop.tool==="terrain")elevationChart(railSlot,workshop);
+    const sameLibrary=railSlot.dataset.wcategory===workshop?.category;
+    railSlot.dataset.wkey=cacheKey;railSlot.dataset.wcategory=workshop?.category||"";
+    if(studio)railSlot.querySelector(".wk-results").scrollTop=sameLibrary?scroll:0;
     const nextRail = host.querySelector(".ww-rail");
     if (nextRail) nextRail.scrollTop = rScroll;
   }
@@ -326,7 +347,7 @@ export function renderChromeAndCanvas(host, ctx) {
       const restore = captureScroll(insp);
       insp.classList.toggle("is-collapsed", Boolean(ST.inspCollapsed));
       const previousTab = insp.querySelector(".cc-body");
-      const sameTab = city && previousTab?.dataset.citytab === ST.city.tab;
+      const sameTab = city && previousTab?.dataset.citytab === (workshop ? "wk-"+workshop.tab : ST.city.maps ? "maps" : ST.city.district ? "building" : ST.city.tab);
       const offset = sameTab ? previousTab.scrollTop : 0;
       const opened = sameTab ? [...previousTab.querySelectorAll("details[open]")].map(d=>d.dataset.ccSection) : [];
       insp.innerHTML = city ? cityInspector(ST,isGM,W) : renderDioramaInspector({
@@ -388,7 +409,7 @@ export function renderChromeAndCanvas(host, ctx) {
   ST.stageRect = null;
   ST.camCfgKey = "";
   ST.dirtyFrame = true;
-  drawFrame();
+  if(!ST.city?.workshop||!isAnimOff())drawFrame();
   startLoop();
 }
 

@@ -1,3 +1,4 @@
+import { loyalSpendHandled } from "../elite/loyal-passives.mjs";
 // module/loyalists/engine.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  Двигатели элитных архетипов Книги Трона (гл. III) + Сигиллит (гл. V):
@@ -293,6 +294,7 @@ export async function setEngineMode(actor, idx, engineOrId = null) {
 
 /** Определяет авто-эффект траты по явному декларативному fx или формулировке из книги. */
 export function inferSpendFx(s) {
+  if (loyalSpendHandled(s)) return {};
   if (s?.fx && typeof s.fx === "object") {
     const raw = s.fx;
     const fx = {};

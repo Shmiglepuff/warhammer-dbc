@@ -67,7 +67,8 @@ export const RARE_ACTOR_TABS = Object.freeze({
 
 export const ACTOR_TAB_SUBTEMPLATES = Object.freeze({
   abilities: Object.freeze([
-    `${BASE}/actor/parts/core-engine-card.hbs`
+    `${BASE}/actor/parts/core-engine-card.hbs`,
+    `${BASE}/actor/parts/elite-panel.hbs`
   ]),
   combat: Object.freeze([
     `${BASE}/actor/parts/combat-minions.hbs`
@@ -301,7 +302,7 @@ export function ensureVehicleTemplates() {
   return ensureTemplates(VEHICLE_TEMPLATES);
 }
 
-/** Лёгкий фоновый прогрев (только 9 частых под-партиалов листа персонажа; корабли/техника/предметы/окна грузятся строго при открытии). */
+/** Лёгкий фоновый прогрев (только частые подшаблоны листа персонажа; корабли/техника/предметы/окна грузятся строго при открытии). */
 export const WARMUP_TEMPLATES = Object.freeze([
   ...ACTOR_TAB_SUBTEMPLATES.abilities,
   ...ACTOR_TAB_SUBTEMPLATES.combat,

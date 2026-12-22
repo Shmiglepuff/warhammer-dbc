@@ -106,7 +106,7 @@ export async function rollBrokenSquadTest(squadId, memberActorRef, commanderInti
   const passed = mods.moraleAutoPass || t.success || savedByFear;
 
   const verdict = mods.moraleAutoPass
-    ? `<span class="roll-success">Авто-успех (В Самое Пекло)!</span>`
+    ? `<span class="roll-success">Авто-успех (${mods.beastMaster ? "Мастер Зверей" : "В Самое Пекло"})!</span>`
     : savedByFear
       ? `<span class="roll-success">Страх перед командиром (Intimidate ${intimDos} ≥ провалов ${t.deg}) удерживает в строю!</span>`
       : t.success

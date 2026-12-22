@@ -1,3 +1,5 @@
+import { regenerateChaosShield } from "../elite/chaos-shield.mjs";
+import { bloodPenalty, bloodTurn } from "../helpers/elite-blood.mjs";
 // module/combat/turn-effects.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 //  Автоматизация состояний по ходам боя (DoomBC, стр. 42-43, 36).
@@ -49,7 +51,7 @@ async function quickTest(actor, charKey, mod = 0) {
   // Усталость −10 кроме T/Inf/Cor; Tireless / Mental Fortitude / Feast of Fear / Stuff of Nightmares (стр. 43, 67).
   const fat   = evaluateFatiguePenalty(actor, charKey).penalty;
   const haem  = (charKey === "t" && actor.system.conditions?.haemorrhaging)
-    ? -5 * (Number(actor.system.conditions?.haemorrhagingLevel) || 0)
+    ? bloodPenalty(actor.system)
     : 0;
   const thr   = total + mod + fat + haem;
   const roll  = await new Roll("1d100").evaluate();
@@ -79,7 +81,19 @@ export async function endOfTurn(actor) {
 
   // Кровотечение (стр. 43). Орган Ларрамана / Йигори / Арлекин — d20 (стр. 486).
   // Автосангвина / Живая Кровь / Кровяной Брат Best #3 / Пустотная Кожа Best #2 — иммунитет к кровотечению.
-  if (c.bleeding) {
+  if (actor.system.bloodyHands) {
+    // Кровавый след не включает обычный статус Кровотечения сам по себе.
+    const roll = c.bleeding ? await new Roll(physiology(actor).bleedD20 ? "1d20" : "1d10").evaluate() : null;
+    if (roll) rolls.push(roll);
+    const level = bloodTurn(actor.system, roll?.total);
+    if (level > 1 || Number(c.haemorrhagingLevel) > 0) {
+      upd["system.conditions.haemorrhagingLevel"] = level;
+      upd["system.conditions.haemorrhaging"] = true;
+    }
+    if (roll || Number(c.haemorrhagingLevel) > 1) {
+      lines.push("Кровавые Руки · " + (roll ? "Кровотечение " + roll.total + " · " : "") + "Обескровливание " + level);
+    }
+  } else if (c.bleeding) {
     if (actor.system.implantImmuneBleeding) {
       upd["system.conditions.bleeding"] = false;
       upd["system.conditions.haemorrhaging"] = false;
@@ -158,14 +172,14 @@ export async function endOfTurn(actor) {
   }
 
   // Горение (стр. 43): урон игнорирует броню (учитывает особую формулу Flame, напр. 2d10)
-  if (c.burning) {
+  if (c.burning && !actor.system.chaosFireproof) {
     const rawBurnF = String(actor.getFlag?.("warhammer-dbc", "burningFormula") || "").trim();
     const burnFormula = /^\d{1,2}d\d{1,2}(?:\s*[+-]\s*\d{1,3})?$/i.test(rawBurnF) ? rawBurnF : "1d10";
     const roll = await new Roll(burnFormula).evaluate(); rolls.push(roll);
     const tb   = actor.system.absorption?.toughnessBonus ?? actor.system.characteristics?.t?.bonus ?? 0;
     const dmgRes = await applyDamageToActor(actor, {
       rawDamage: roll.total, penetration: 999, damageType: "energy", hitLocation: "Торс",
-      attackerName: "Огонь", weaponName: "Горение", ignoreShield: true, ignoreArmor: true, rearAttack: false, subtype: "Fl"
+      attackerName: "Огонь", weaponName: "Горение", ignoreShield: true, ignoreArmor: !actor.system?.chaosWarpPlate, rearAttack: false, subtype: "Fl"
     });
     const net = dmgRes?.netDamage ?? Math.max(0, roll.total - tb);
     if (actor.type === "horde") {
@@ -233,6 +247,7 @@ export async function startOfTurn(actor) {
   const c = actor.system.conditions;
   if (!c) return;
   const lines = [], rolls = [];
+  await regenerateChaosShield(actor, lines);
   if (c.unconscious) lines.push(`😵 Без сознания — Ход пропускается (Беспомощен).`);
   else if (c.stunned) lines.push(`💫 Оглушён — не может совершать Действия и Реакции в этот Ход.`);
   else if (c.stupor) lines.push(`😶 Ступор — не может совершать Действия и Реакции до выхода из ступора.`);
@@ -263,7 +278,7 @@ export async function startOfTurn(actor) {
         : `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, не удалось затянуть.`);
     }
   }
-  if (c.burning && !c.unconscious) {
+  if (c.burning && !actor.system.chaosFireproof && !c.unconscious) {
     if (actor.system.implantImmuneBurnPanic) {
       lines.push(`🔥 Горит: <span class="roll-success">Болеограждение — авто-успех против паники от Горения</span>.`);
     } else {

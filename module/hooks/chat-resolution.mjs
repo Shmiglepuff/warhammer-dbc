@@ -1,3 +1,6 @@
+import { hitsForDefender, hitCountForDefender } from "../elite/wych.mjs";
+import { sightParryModifier } from "../elite/night-support.mjs";
+import { inevitableDefense } from "../elite/xenos-passives.mjs";
 // module/hooks/chat-resolution.mjs
 // Живой статус резолюции атаки и обработчики защиты/применения урона на карточках чата.
 
@@ -106,6 +109,18 @@ export function bindChatResolutionHandlers(message, html) {
   });
 
   // Уклонение
+  const hit = html.querySelector(".roll-apply-dmg-section .wh-apply-dmg-btn");
+  const defense = actor => inevitableDefense(actor, message, hit?.dataset.weaponProps);
+  if (hit && message.flags?.["warhammer-dbc"]?.psyCast && !html.querySelector(".wh-dodge-btn")
+      && [...(globalThis.canvas?.tokens?.placeables ?? [])].some(t => t.actor?.isOwner && defense(t.actor).psy)) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "wh-dodge-btn";
+    btn.textContent = "Неизбежный · Уклонение";
+    btn.dataset.inevitable = "1";
+    btn.dataset.hits = String(html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn").length);
+    hit.closest(".roll-apply-dmg-section").append(btn);
+  }
   html.querySelectorAll(".wh-dodge-btn:not(.wh-pinning-btn)").forEach(btn => {
     bindAction(btn, async (ev) => {
       ev.preventDefault();
@@ -115,6 +130,8 @@ export function bindChatResolutionHandlers(message, html) {
       if (!defender) {
         return ui.notifications.warn("⚠️ Выберите токен защищающегося персонажа на сцене!");
       }
+      const { psy, grouped } = defense(defender);
+      if (el.dataset.inevitable && !psy) return ui.notifications.warn("Уклонение доступно только с талантом «Неизбежный» против действующей психосилы.");
       if (getSetting("enableTypedReactions", true)) {
         const check = checkTypedReactionAvailable(defender, "dodge");
         if (!check.ok) {
@@ -124,9 +141,9 @@ export function bindChatResolutionHandlers(message, html) {
       el.disabled = true;
       try {
         const extraMod = parseInt(el.dataset.extraMod || "0", 10) || 0;
-        const evHits = parseInt(el.dataset.hits || "1", 10) || 1;
+        const evHits = hitCountForDefender(message, defender, parseInt(el.dataset.hits || "1", 10) || 1);
         const evCost = parseInt(el.dataset.cost || "1", 10) || 1;
-        const defRes = await _performDodge(defender, extraMod, evHits, evCost);
+        const defRes = await _performDodge(defender, psy ? 0 : extraMod, evHits, evCost, grouped);
         if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "dodge");
       } finally {
         el.disabled = false;
@@ -154,10 +171,11 @@ export function bindChatResolutionHandlers(message, html) {
       try {
         const ds = el.dataset;
         const extraMod = parseInt(ds.extraMod || "0", 10) || 0;
-        const evHits = parseInt(ds.hits || "1", 10) || 1;
+        const evHits = hitCountForDefender(message, defender, parseInt(ds.hits || "1", 10) || 1);
         const evCost = parseInt(ds.cost || "1", 10) || 1;
         const attackerSize = ds.attackerSize !== undefined && ds.attackerSize !== "" ? parseInt(ds.attackerSize, 10) : null;
-        const defRes = await _performParry(defender, extraMod, evHits, evCost, {
+        const defRes = await _performParry(defender, extraMod + sightParryModifier(defender, message), evHits, evCost, {
+          grouped: defense(defender).grouped,
           unarmedAttack: ds.unarmedAttack === "1",
           unarmedWarrior: ds.unarmedWarrior === "1",
           attackerFlexible: ds.flexible === "1",
@@ -191,7 +209,7 @@ export function bindChatResolutionHandlers(message, html) {
       el.disabled = true;
       try {
         const extraMod = parseInt(el.dataset.extraMod || "0", 10) || 0;
-        const evHits = parseInt(el.dataset.hits || "1", 10) || 1;
+        const evHits = hitCountForDefender(message, defender, parseInt(el.dataset.hits || "1", 10) || 1);
         const evCost = parseInt(el.dataset.cost || "1", 10) || 1;
         const defRes = await _performSwerve(defender, extraMod, evHits, evCost);
         if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "swerve");
@@ -229,19 +247,24 @@ export function bindChatResolutionHandlers(message, html) {
       try {
         const buttons = [...html.querySelectorAll(".wh-apply-dmg-btn:not(.wh-deflagrate-btn)")];
         const index = buttons.indexOf(el);
-        const track = index >= 0 && !!message?.getFlag?.("warhammer-dbc", "attack");
+        const track = index >= 0 && !!(message?.getFlag?.("warhammer-dbc", "attack") || message?.getFlag?.("warhammer-dbc", "psyCast"));
         const applyHit = async (token, data, opts) => {
           const key = token.document?.uuid || token.uuid;
           const previous = readAttackResolution(message);
           const entry = previous?.byTarget?.[key] || (!previous?.byTarget ? previous : null);
           if (previous?.applied || entry?.applied || entry?.appliedHits?.includes(index) || index < (entry?.evaded || 0)) return false;
+          const incoming = hitsForDefender(message, token.actor, buttons);
+          if (index >= incoming.length) {
+            ui.notifications.info("Сверхловкость · это попадание по выбранной цели отменено.");
+            return false;
+          }
           if (!await applyDamageToToken(token, data, opts)) return false;
           const appliedHits = [...(entry?.appliedHits || []), index];
-          const left = computeRemainingHits(buttons, entry?.evaded, appliedHits).remaining.length;
+          const left = computeRemainingHits(incoming, entry?.evaded, appliedHits).remaining.length;
           const next = {
             ...entry, defenderName: token.actor?.name, defenderUuid: token.actor?.uuid,
             defenderId: token.actor?.id, defenderTokenUuid: key, verb: entry?.verb || "Без защиты",
-            evaded: entry?.evaded || 0, totalHits: buttons.length, appliedHits, left, applied: left === 0, ts: Date.now()
+            evaded: entry?.evaded || 0, totalHits: incoming.length, appliedHits, left, applied: left === 0, ts: Date.now()
           };
           await saveAttackResolution(message, { ...next, byTarget: { [key]: next } });
           return true;
@@ -289,7 +312,8 @@ export function bindChatResolutionHandlers(message, html) {
             || (!Object.keys(byTarget).length ? curRes : null);
           if (curRes?.applied || targetRes?.applied) continue;
           const evadedForTarget = Math.max(0, Number(targetRes?.evaded) || 0);
-          const { remaining } = computeRemainingHits(allHits, evadedForTarget, targetRes?.appliedHits);
+          const incoming = hitsForDefender(message, tActor, allHits);
+          const { remaining } = computeRemainingHits(incoming, evadedForTarget, targetRes?.appliedHits);
           const mkEntry = () => (targetRes
             ? { ...targetRes, applied: true, ts: Date.now() }
             : {
@@ -299,7 +323,7 @@ export function bindChatResolutionHandlers(message, html) {
                 defenderTokenUuid: tokUuid,
                 verb: "Без защиты",
                 evaded: evadedForTarget,
-                totalHits: allHits.length,
+                totalHits: incoming.length,
                 left: remaining.length,
                 applied: true,
                 ts: Date.now()

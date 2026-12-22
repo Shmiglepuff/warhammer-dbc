@@ -97,7 +97,7 @@ export const SAFE_VIEW_SELECTOR = [
   ".stx-skill-q", ".stx-trained-toggle",
   ".gear-mods-toggle",
   ".ability-detail-toggle",
-  ".gene-toggle-btn",
+  ".gene-toggle-btn", "[data-elite-view]",
   ".paths-toggle-btn",
   ".psy-chat-btn",
   ".tech-chat-btn",

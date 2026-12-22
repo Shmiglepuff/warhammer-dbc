@@ -226,6 +226,13 @@ export function createMinionManagerClass() {
       if (!root || !this._owner) return;
       const owner = this._owner;
 
+      root.querySelectorAll("[data-wda-beast-mask]").forEach(btn => {
+        btn.addEventListener("click", async () => this._runAction(btn, async () => {
+          const doc = await resolveMinionActor(btn.dataset.wdaBeastMask);
+          const { askMaskReroll } = await import("../../../elite/beast-mask.mjs");
+          if (doc) await askMaskReroll(owner, doc);
+        }));
+      });
       root.querySelector("[data-wda-link-selected]")?.addEventListener("click", async (ev) => {
         ev.preventDefault();
         await this._runAction(ev.currentTarget, () => handleLinkSelectedTokens(owner, () => this._renderIfNoHook()));

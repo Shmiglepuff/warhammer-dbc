@@ -1,3 +1,4 @@
+import { chaosNetDamage } from "../../elite/chaos-passives.mjs";
 // module/combat/damage/absorption.mjs
 // Чистый (без БД и UI) расчёт поглощения урона: AP, Pen, Melta/Ceramite, Lance,
 // Primitive, Flak, Cover, Hand-Shield, Power-Armour, Warp-Soak, Felling, T.b.
@@ -471,16 +472,12 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     netDamage = Math.ceil(netDamage * 3);
     armorNotes.push(`Ампутатор: непоглощённый урон ×3 (${beforeAmp} → ${netDamage})`);
   }
-  // Суккуб «Сверхловкость» (Superagility): без брони или в Ведьмином Костюме снижает видимый урон на A.b (мин 1).
-  if (dmgIn.superagility && netDamage > 0) {
-    const eqArmors = (actor.items || []).filter(i => i.type === "armor" && i.system?.equipped);
-    const lightOrWych = eqArmors.length === 0 || eqArmors.every(a => /ведьм|wych/i.test(String(a.name || "")));
-    const agb = Math.max(0, Number(system.characteristics?.ag?.bonus) || 0);
-    if (lightOrWych && agb > 0) {
-      const beforeSa = netDamage;
-      netDamage = Math.max(1, netDamage - agb);
-      if (netDamage < beforeSa) armorNotes.push(`Сверхловкость (Superagility): −${beforeSa - netDamage} урона (A.b, мин 1)`);
-    }
+  if (dmgIn.superagility && netDamage > 0 && damageData.attackVisible !== false &&
+      !damageData.environmental && !damageData.overheat && !system.conditions?.blinded && !actor.statuses?.has?.("blinded")) {
+    const reduction = Math.ceil(Math.max(0, Number(system.characteristics?.ag?.bonus) || 0) / 2);
+    const beforeSa = netDamage;
+    netDamage = Math.max(1, netDamage - reduction);
+    if (netDamage < beforeSa) armorNotes.push(`Сверхловкость · −${beforeSa - netDamage} урона (½ A.b вверх, мин. 1)`);
   }
   // Экзодит «Решительность Сражаться» (Determination To Fight): при Ранах < 0 (critical > 0) урон −W.b (мин 1) и −WS.b в Защитной стойке.
   const isInCritical = (Number(system.wounds?.critical) || 0) > 0 || (Number(system.wounds?.value) || 0) < 0;
@@ -500,6 +497,7 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     netDamage = Math.ceil(netDamage / 2);
     armorNotes.push(`Живая Кровь (Алхимическая лава): E(Fl) после поглощения ÷2 ▲ (${beforeHalf} → ${netDamage})`);
   }
+  netDamage = chaosNetDamage(actor, { netDamage, armorKey, damageData, armorNotes });
   if (extreme && netDamage === 0) {
     netDamage = 1;
     armorNotes.push("Экстремальный урон: минимум 1");
