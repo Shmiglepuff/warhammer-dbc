@@ -1,14 +1,15 @@
 // module/apps/sector/webway/controller/controller-events-dom.mjs
 // Клавиатурные горячие клавиши, сброс фокуса полей Досье и делегирование DOM-событий `.sx-webway`.
 
-import { travelKeys,travel,reducedMotion } from "../workshop/navigation.mjs";
+import { wireMapFlight, flyCamera } from "../../keyboard-flight.mjs";
+import { travel } from "../workshop/navigation.mjs";
 import { cancelWorkshopDrag } from "../workshop/session.mjs";
 import { libraryResults } from "../workshop/panel.mjs";
 import { setSoundLevel } from "../commorragh/soundscape.mjs";
 import { D, CB } from "../../state-storage.mjs";
 import { renderOverviewListsHtml } from "../webway-inspector.mjs";
 import {
-  DEG, ST, CTRL_HOOKS, currentWebway, editableWebway, getProjectedView
+  DEG, ST, CTRL_HOOKS, is3DActive, currentWebway, editableWebway, getProjectedView
 } from "./controller-state.mjs";
 import { syncStageCtlButtons, openPocket3D } from "./controller-hud.mjs";
 import {
@@ -23,7 +24,7 @@ const WW_TOOL_HOTKEYS = Object.freeze({
   n: "node",      т: "node",
   c: "corridor",  с: "corridor",
   z: "zone",      я: "zone",
-  s: "stability", ы: "stability",
+  i: "stability", ш: "stability",
   f: "fog",       а: "fog",
   x: "erase",     ч: "erase"
 });
@@ -66,13 +67,34 @@ export async function flushFocusedInspectorField(host) {
 export function wireWebwayKeyboard() {
   if (ST.keyWired || typeof window === "undefined") return;
   ST.keyWired = true;
-  window.addEventListener("keyup",ev=>{
-    const w=ST.city?.workshop;
-    if(w?.held){w.held.delete(ev.code);w.fast=ev.shiftKey;}
-  },true);
-  const release=()=>ST.city?.workshop?.held?.clear();
-  window.addEventListener("blur",release);
-  document.addEventListener("visibilitychange",release);
+  wireMapFlight(() => {
+    if (!D.open || D.tab !== "webway" || !ST.host?.isConnected) return null;
+    if (ST.level === 2) return ST.city?.workshop || ST.dioramaData;
+    return is3DActive() ? ST.cam3d : ST.cam2d;
+  }, (axis, dt) => {
+    if (ST.transitioning || (ST.drag && !ST.drag.mode?.includes("orbit"))) return;
+    if (ST.level === 2) {
+      if (ST.city?.workshop) travel(ST, dt, axis);
+      else flyCamera(ST.dioramaCam, axis, dt, true);
+    } else if (is3DActive()) {
+      ST.camPreset = "";
+      flyCamera(ST.cam3d, axis, dt);
+    } else {
+      const step = 480 * dt / ST.cam2d.zoom;
+      ST.cam2d.x += axis.right * step;
+      ST.cam2d.y -= axis.forward * step;
+    }
+    ST.dirtyFrame = true;
+    if (!ST.raf) drawFrame();
+  }, code => {
+    const w = ST.level === 2 && ST.city?.workshop;
+    if (code.startsWith("Arrow")) return w && !w.edit;
+    if (code.startsWith("Page")) {
+      if (ST.level !== 2) return is3DActive();
+      return !ST.dioramaCam.plan && !(w?.edit && w.selected.length);
+    }
+    return true;
+  });
   window.addEventListener("keydown", async ev => {
     if (!D.open || D.tab !== "webway" || !ST.host) return;
     const tag = ev.target?.tagName;
@@ -83,17 +105,11 @@ export function wireWebwayKeyboard() {
     if (ST.level===2 && ST.city?.workshop) {
       const w=ST.city.workshop;
       const ctrl=ev.ctrlKey||ev.metaKey;
-      const keys={KeyT:"terrain",KeyV:"select",KeyW:"move",KeyR:"rotate",KeyS:"scale",KeyB:"place",KeyL:"link",KeyX:"erase",KeyH:"pan"};
+      const keys={KeyT:"terrain",KeyV:"select",KeyM:"move",KeyR:"rotate",KeyK:"scale",KeyB:"place",KeyL:"link",KeyX:"erase",KeyH:"pan"};
       const ops={KeyQ:"turn:-15",KeyE:"turn:15",KeyG:"grid",KeyF:"focus",Delete:"delete",Backspace:"delete",ArrowLeft:"nudge:left",ArrowRight:"nudge:right",ArrowUp:"nudge:up",ArrowDown:"nudge:down",PageUp:"nudge:lift",PageDown:"nudge:lower"};
       const chords={KeyZ:ev.shiftKey?"redo":"undo",KeyY:"redo",KeyD:"duplicate",KeyV:"paste",KeyC:"copy",KeyS:"save",KeyA:"all"};
       let cmd=w.edit?(ctrl?chords[ev.code]:keys[ev.code]?"tool:"+keys[ev.code]:ops[ev.code]):"";
       if(!ctrl&&!ev.altKey&&!document.querySelector("dialog[open]")){
-        if(!w.edit&&travelKeys.has(ev.code)){
-          ev.preventDefault();ev.stopPropagation();
-          w.held??=new Set();w.held.add(ev.code);w.fast=ev.shiftKey;
-          if(reducedMotion()){travel(ST,.09);drawFrame();}
-          return;
-        }
         if(ev.code==="KeyC"&&w.map.expansive)cmd="street";
         if(!w.edit&&["KeyE","KeyQ"].includes(ev.code)&&!ev.repeat)cmd=ev.code==="KeyE"?"deck:1":"deck:-1";
         if(w.edit&&w.tool==="draft"){

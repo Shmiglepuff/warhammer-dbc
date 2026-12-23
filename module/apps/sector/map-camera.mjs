@@ -14,6 +14,7 @@ import {
 } from "./map-hololith.mjs";
 import { playWarpCue, playAuspexPing } from "./holo-audio.mjs";
 import { setSystemPingListener, getActiveSystemPings } from "./holo-pings.mjs";
+import { wireMapFlight, flyCamera } from "./keyboard-flight.mjs";
 import { setGlobesNavPaused } from "./planet-3d.mjs";
 
 // Ленивая подгрузка 3D-оррерия звёздной системы (0 нагрузки при старте Foundry; фоновый idle-прогрев после открытия карты).
@@ -44,6 +45,30 @@ export function stopSystem3D(release = false) {
 
 export function disposeSystem3DResources() {
   _sys3dMod?.disposeSystem3DResources?.();
+}
+
+export function wireSectorFlight(el) {
+  const scope = () => D.open && D.tab === "map" && el.isConnected && !isLayerTransitioning()
+    && [D.atlasId, D.layer, D.engine, D.sysId].join("/");
+  wireMapFlight(scope, (axis, dt) => {
+    if (D.drag && D.drag.mode !== "holo-orbit") return;
+    if (isHololithMode()) {
+      if (D.layer === "system") return _sys3dMod?.system3DFly(axis, dt);
+      flyCamera(holoCamera(), axis, dt);
+      holoWake();
+    } else if (D.layer === "system") {
+      const host = el.querySelector(".sx-sysview");
+      if (!host || !RT.svCam) return;
+      const speed = (host.clientHeight || 600) * .75 * dt;
+      RT.svCam.x -= axis.right * speed;
+      RT.svCam.y += axis.forward * speed;
+      applyCam(host);
+    } else {
+      cancelViewAnim();
+      const speed = D.view.h * .75 * dt;
+      setView({ ...D.view, x: D.view.x + axis.right * speed, y: D.view.y - axis.forward * speed });
+    }
+  }, code => !code.startsWith("Arrow") && (!code.startsWith("Page") || isHololithMode()));
 }
 
 export function system3DFit() {
@@ -739,7 +764,7 @@ export function renderSystemLayer(el, ctx) {
       <a data-act="sv-spin" data-tooltip="${D.spin ? "Остановить орбиты" : "Запустить орбиты"}"><i class="fa-solid ${D.spin ? "fa-pause" : "fa-play"}"></i></a>
       <a data-act="sv-zoom" data-z="1.25" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a>
       <a data-act="sv-zoom" data-z="0.8" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a>
-      <a data-act="sv-fit" data-tooltip="Вписать систему"><i class="fa-solid fa-expand"></i></a>
+      <a data-act="sv-fit" data-tooltip="Вписать систему · WASD — сдвиг · Shift — быстрее"><i class="fa-solid fa-expand"></i></a>
     </div>`;
     RT.svSig = sig;
     _svDomCache = null;

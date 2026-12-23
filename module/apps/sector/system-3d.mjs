@@ -1,6 +1,7 @@
 // module/apps/sector/system-3d.mjs
 // Оркестратор 60 FPS 3D WebGL2-оррерия звёздной системы (фасад модулей ./system3d/*).
 
+import { flyCamera } from "./keyboard-flight.mjs";
 import { D, isGmView } from "./state-storage.mjs";
 import { fleetList } from "../sector-fleet.mjs";
 import { layoutSystem } from "./system-layout.mjs";
@@ -346,7 +347,7 @@ function initHost(host) {
     <div class="sv-ctl sv3d-ctl">
       <a data-act="sv-spin" class="${D.spin ? "on" : ""}" data-tooltip="Орбитальное движение"><i class="fa-solid ${D.spin ? "fa-pause" : "fa-play"}"></i></a>
       <a data-act="sv3d-tilt" data-tooltip="Переключить 3D-наклон / вид сверху"><i class="fa-solid fa-layer-group"></i></a>
-      <a data-act="sv-fit" data-tooltip="Показать всю систему"><i class="fa-solid fa-expand"></i></a>
+      <a data-act="sv-fit" data-tooltip="Показать всю систему · WASD — полёт · Shift — быстрее · PgUp / PgDn — высота"><i class="fa-solid fa-expand"></i></a>
       <a data-act="sv-zoom" data-z="1.25" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a>
       <a data-act="sv-zoom" data-z="0.8" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a>
       <a data-act="sv3d-void-fx" class="${isVoidFxOverlayActive(S3D.actorId) ? "on" : ""}" data-tooltip="Пустотная тактика (секторы огня и боевые VFX)"><i class="fa-solid fa-crosshairs"></i></a>
@@ -634,7 +635,7 @@ export function mountSystem3D(host, actor, ctx) {
     S3D.cam.configure({ width: 1400, height: 1400 }, host.clientWidth || 1100, host.clientHeight || 660);
     S3D.cam.minDist = 105;
     S3D.cam.maxDist = Math.max(1950, Math.round(ext * 3.1));
-    S3D.cam.jumpTo({ tx: 0, tz: 0, dist: Math.min(S3D.cam.maxDist, ext * 1.72), pitch: 44 * DEG, yaw: -20 * DEG });
+    S3D.cam.jumpTo({ tx: 0, ty: 0, tz: 0, dist: Math.min(S3D.cam.maxDist, ext * 1.72), pitch: 44 * DEG, yaw: -20 * DEG });
   }
   _ensureS3dVisibilityHook();
   setSystemPingListener("system3d", entry => {
@@ -689,7 +690,7 @@ export function system3DArrive(ms = 640) {
   if (!S3D.layout) return;
   S3D._dirty = true;
   const ext = Math.max(420, S3D.layout.ext || 640);
-  S3D.cam.animateTo({ tx: 0, tz: 0, dist: ext * 1.56, pitch: 42 * DEG, yaw: -16 * DEG }, ms);
+  S3D.cam.animateTo({ tx: 0, ty: 0, tz: 0, dist: ext * 1.56, pitch: 42 * DEG, yaw: -16 * DEG }, ms);
 }
 
 /**
@@ -729,7 +730,7 @@ export function system3DFocusBody(bodyId, ms = 520) {
   const targetDist = info.isStar
     ? Math.max(125, Math.min(780, (info.r || 75) * 5.2))
     : Math.max(115, Math.min(340, (info.r || 18) * 7.8));
-  S3D.cam.animateTo({ tx: info.pos[0], tz: info.pos[2], dist: targetDist, pitch: 34 * DEG }, ms);
+  S3D.cam.animateTo({ tx: info.pos[0], ty: info.pos[1], tz: info.pos[2], dist: targetDist, pitch: 34 * DEG }, ms);
 }
 
 export function system3DPullOut(ms = 340) {
@@ -740,11 +741,18 @@ export function system3DPullOut(ms = 340) {
   S3D.cam.animateTo({ dist: nextDist, pitch: Math.min(72 * DEG, S3D.cam.pitch + 7 * DEG) }, ms);
 }
 
+export function system3DFly(axis, dt) {
+  if (!S3D.host || S3D.actorId !== D.sysId || (S3D.drag && S3D.drag.mode !== "orbit")) return;
+  S3D.focusBodyId = "";
+  flyCamera(S3D.cam, axis, dt);
+  S3D._dirty = true;
+}
+
 export function system3DFit() {
   S3D._dirty = true;
   S3D.focusBodyId = "";
   const ext = Math.max(420, S3D.layout?.ext || 640);
-  S3D.cam.animateTo({ tx: 0, tz: 0, dist: ext * 1.88, pitch: 50 * DEG, yaw: -15 * DEG }, 340);
+  S3D.cam.animateTo({ tx: 0, ty: 0, tz: 0, dist: ext * 1.88, pitch: 50 * DEG, yaw: -15 * DEG }, 340);
 }
 
 export function system3DZoom(factor) {

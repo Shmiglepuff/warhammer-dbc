@@ -300,7 +300,7 @@ export function toolHint() {
     zone: areaHint(esc(ZONE_KINDS[D.zoneKind]?.label || "Зона")),
     route: `<b>Маршрут (${esc(ROUTE_KINDS[D.routeKind]?.label || "Стабильный")}):</b> кликните первую, затем вторую звезду`,
     label: "<b>Подпись (T):</b> кликните в нужную точку карты",
-    system: "<b>Система (S):</b> клик по карте — новая звезда · или выберите слева",
+    system: "<b>Система (N):</b> клик по карте — новая звезда · или выберите слева",
     erase: "<b>Ластик (X):</b> клик по объекту — удалить (Ctrl+Z вернёт)"
   };
   return `<span class="sx-hint-tx"><i class="fa-solid fa-pen-ruler"></i>${hints[D.tool] || ""}</span>`;

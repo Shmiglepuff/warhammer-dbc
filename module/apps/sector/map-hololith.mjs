@@ -604,11 +604,11 @@ export function holoCenterOn(atlasPos, viewW, animate = true, ms = 340) {
   const dist = Number.isFinite(viewW) ? H.cam.widthToDist(viewW) : Math.min(H.cam.dist, H.cam.widthToDist(Math.max(820, H.cam.cw * 0.44)));
   holoWake();
   if (!animate) {
-    H.cam.jumpTo({ tx, tz, dist });
+    H.cam.jumpTo({ tx, ty: 0, tz, dist });
     D.view = H.cam.toViewRect2D();
     return Promise.resolve(true);
   }
-  return H.cam.animateTo({ tx, tz, dist }, ms);
+  return H.cam.animateTo({ tx, ty: 0, tz, dist }, ms);
 }
 
 export function holoAnimateToRect(rect, ms = 320) {
@@ -618,7 +618,7 @@ export function holoAnimateToRect(rect, ms = 320) {
   const [tx, tz] = H.cam.atlasToWorld(cx, cy);
   const dist = H.cam.widthToDist(rect.w);
   holoWake();
-  return H.cam.animateTo({ tx, tz, dist }, ms);
+  return H.cam.animateTo({ tx, ty: 0, tz, dist }, ms);
 }
 
 export function holoZoomBy(factor, ms = 180) {

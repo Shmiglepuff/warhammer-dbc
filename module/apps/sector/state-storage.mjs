@@ -105,7 +105,7 @@ export const ROUTE_KINDS = {
 export const TOOLS = [
   { key: "select",    group: "main", keycap: "V", icon: "fa-arrow-pointer", short: "Выбор",     label: "Выделять, перетаскивать объекты и править контуры (V)" },
   { key: "erase",     group: "main", keycap: "X", icon: "fa-eraser",        short: "Ластик",    label: "Удалить любой объект по клику (X)" },
-  { key: "system",    group: "main", keycap: "S", icon: "fa-sun",           short: "Система",   label: "Создать или поставить звёздную систему на карту (S)" },
+  { key: "system",    group: "main", keycap: "N", icon: "fa-sun",           short: "Система",   label: "Создать или поставить звёздную систему на карту (N)" },
   { key: "route",     group: "main", keycap: "R", icon: "fa-route",         short: "Маршрут",   label: "Соединить две системы варп-маршрутом (R)" },
   { key: "zone",      group: "main", keycap: "Z", icon: "fa-hurricane",     short: "Зона",      label: "Нарисовать варп-шторм, туманность, территорию, пустоту, ксено-зону (Z)" },
   { key: "subsector", group: "main", keycap: "U", icon: "fa-vector-square", short: "Субсектор", label: "Нарисовать область субсектора (U)" },

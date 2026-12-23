@@ -301,7 +301,7 @@ export class HololithCamera {
     // Небольшая поправка на перспективный наклон
     const tiltFactor = 1 + (1 - Math.sin(clamp(pitch, MIN_PITCH, MAX_PITCH))) * 0.34;
     const dist = clamp(Math.max(needH, needW) * tiltFactor * 1.04, this.minDist, this.maxDist);
-    return { tx, tz, dist, yaw, pitch };
+    return { tx, ty: 0, tz, dist, yaw, pitch };
   }
 
   /** Останавливает плавный перелёт и корректно резолвит его Promise значением `false`. */

@@ -163,15 +163,15 @@ export function library(w){
     '<div class="wk-results">'+libraryResults(w)+'</div>'+
     '<footer>'+btn("center","Поставить в центре","plus","","primary","Добавить выбранный объект у цели камеры")+'</footer></aside>';
 }
-const tools=[["select","arrow-pointer","Выбор · V"],["move","arrows-up-down-left-right","Перемещение · W"],["rotate","rotate","Вращение · R"],["scale","up-right-and-down-left-from-center","Масштаб · S"],["place","plus","Размещение · B"],["terrain","mountain","Рельеф · T"],["link","link","Соединить · L"],["erase","eraser","Ластик · X"],["pan","hand","Панорама · H"]];
+const tools=[["select","arrow-pointer","Выбор · V"],["move","arrows-up-down-left-right","Перемещение · M"],["rotate","rotate","Вращение · R"],["scale","up-right-and-down-left-from-center","Масштаб · K"],["place","plus","Размещение · B"],["terrain","mountain","Рельеф · T"],["link","link","Соединить · L"],["erase","eraser","Ластик · X"],["pan","hand","Панорама · H"]];
 export function workshopRail(st){
   const w=st.city.workshop;
   if(!w.edit){
     const n=st.dioramaData.nodes.find(n=>n.id===st.dioramaSelId);
-    return n?'<section class="cc-focus">'+cap(st.dioramaData.title)+'<strong>'+e(n.name)+'</strong><span>'+e(n.subtitle||"")+'</span><div>'+btn("focus","Приблизить","crosshairs",n.id)+(n.targetMapId?btn("follow","Перейти","door-open",n.id):"")+'</div></section>':w.map.expansive?'<div class="wk-status"><span>WASD · движение　 Shift · быстрее　 C · улица　 Q / E · ярусы</span><small>Home　·　весь район</small></div>':"";
+    return n?'<section class="cc-focus">'+cap(st.dioramaData.title)+'<strong>'+e(n.name)+'</strong><span>'+e(n.subtitle||"")+'</span><div>'+btn("focus","Приблизить","crosshairs",n.id)+(n.targetMapId?btn("follow","Перейти","door-open",n.id):"")+'</div></section>':w.map.expansive?'<div class="wk-status"><span>WASD · полёт　 Shift · быстрее　 PgUp / PgDn · высота　 C · улица　 Q / E · ярусы</span><small>Home　·　весь район</small></div>':"";
   }
   const help=w.tool==="draft"?"ЛКМ · поставить точку　 Enter · применить　 Esc · выйти":w.tool==="terrain"?"ЛКМ кисть　·　ПКМ обзор　·　Alt высота":w.tool==="place"?assets.get(w.asset)?.name+"　 ·　 Q / E поворот　 ·　 Esc закончить":w.tool==="link"?(w.from?"Выберите вторую точку":"Укажите начало перехода"):
-    w.tool==="erase"?"Щелчок удаляет один объект":w.tool==="pan"?"Перетащите карту":w.selected.length?"Выбрано "+w.selected.length+"　 ·　 Alt высота　 ·　 Ctrl D копия":"ЛКМ выбор　 ·　 Ctrl добавляет　 ·　 Shift сдвиг";
+    w.tool==="erase"?"Щелчок удаляет один объект":w.tool==="pan"?"Перетащите карту":w.selected.length?"Выбрано "+w.selected.length+"　 ·　 Alt высота　 ·　 Ctrl D копия":"WASD полёт　 ·　 ЛКМ выбор　 ·　 Ctrl добавляет　 ·　 Shift сдвиг";
   return '<div class="wk-tools">'+tools.map(([id,icon,h])=>action("tool",icon,h,id,id===w.tool)).join("")+'<i></i>'+
     action("duplicate","clone","Дублировать • Ctrl D","",false,!w.selected.length)+action("delete","trash","Удалить • Del","",false,!w.selected.length)+
     action("focus","crosshairs","Навести камеру • F","",false,!w.selected.length)+'</div>'+
@@ -195,7 +195,7 @@ function props(st,w,n){
     m.links.map(l=>'<div class="wk-entry">'+btn("edge",l.label||COMMORRAGH_LINK_TYPES[l.type]?.name,"route",l.id,l.id===w.edge?"lit":"")+
     action("cut","unlink","Разорвать",l.id)+'</div>'+(l.id===w.edge?field("linkName","Название",l.label,"field")+select("type","Тип",l.type,links)+row(box("oneway","В одну сторону",l.oneway),box("hidden","Тайный",l.hidden))+box("closed","Закрыт",l.closed):"")).join("");
   if(!n)return prefs+cap("Работа с картой")+tip("Выберите модель в библиотеке или объект на карте. Пустое место вращает камеру. Колесо меняет масштаб.")+
-    tip("V выбор · W сдвиг · R вращение · S размер · X ластик · Ctrl Z отмена · Ctrl S запись.")+
+    tip("V выбор · M сдвиг · R вращение · K размер · X ластик · Ctrl Z отмена · Ctrl S запись.")+
     btn("fit","Показать всю карту","expand");
   const reshape=n.groupId&&m.plans?.some(p=>p.id===n.groupId)?btn("reshape","Изменить контур","bezier-curve",n.groupId,"primary"):"";
   if(w.selected.length>1)return cap("Объекты · "+w.selected.length)+reshape+row(btn("group","Связать","object-group"),btn("ungroup","Разделить","object-ungroup"))+

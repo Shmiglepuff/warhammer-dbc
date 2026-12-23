@@ -152,7 +152,7 @@ export function cityTop(st,gm){
     '<div class="cc-mark"><svg viewBox="0 0 42 46" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><path d="M21 1 25 20 21 44 17 20ZM2 6Q4 32 21 34Q38 32 40 6Q31 22 25 22M17 22Q9 21 2 6M8 36 21 28 34 36M11 6l3 5-3 5-3-5zM31 6l3 5-3 5-3-5z"/></svg><div><b>Комморра</b><small>'+esc(st.dioramaData.title)+'</small></div></div>'+
     (u.district?cmd("w-enter","На улицы","archway")+cmd("w-list","Карты района","map-location-dot","",u.maps?"lit":"cc-edit"):"")+
     cmd("plan",u.plan?"Объём":"План",u.plan?"cube":"map","","",u.plan?"Объёмная карта":"Вид сверху")+
-    cmd("fit","","expand","","","Вся карта")+
+    cmd("fit","","expand","","","Вся карта · WASD — полёт · Shift — быстрее · PgUp / PgDn — высота")+
     button("diorama-labels","","tags","",st.dioramaShowLabels?"lit":"","Подписи мест")+
     button("diorama-territories","","layer-group","",st.dioramaShowTerritories?"lit":"","Владения фракций")+
     (edit&&!u.district&&!st.inspCollapsed?cmd("builder","Строитель","compass-drafting","",u.builder?"lit":"")+

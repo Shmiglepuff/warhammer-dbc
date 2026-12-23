@@ -13,15 +13,15 @@ export const SYS_TOOLS = [
   { key: "planet",        keycap: "P", icon: "fa-earth-europe",     short: "Планета",     label: "Поставить планету на орбиту; клик по планете — сделать спутником (P)" },
   { key: "planetoid",     keycap: "O", icon: "fa-circle-dot",       short: "Планетоид",   label: "Поставить мелкий планетоид / карликовую планету на орбиту (O)" },
   { key: "gasGiant",      keycap: "G", icon: "fa-globe",            short: "Газ. гигант", label: "Поставить газовый гигант на орбиту (G)" },
-  { key: "star",          keycap: "S", icon: "fa-sun",              short: "Звезда",      label: "Добавить светило (двойная, сливающаяся пара или далёкий компаньон) (S)" },
+  { key: "star",          keycap: "N", icon: "fa-sun",              short: "Звезда",      label: "Добавить светило (двойная, сливающаяся пара или далёкий компаньон) (N)" },
   { key: "moon",          keycap: "M", icon: "fa-moon",             short: "Спутник",     label: "Добавить спутник/луну (кликните прямо по планете или гиганту) (M)" },
   { key: "asteroidBelt",  keycap: "B", icon: "fa-ring",             short: "Пояс",        label: "Добавить астероидный пояс на орбиту (B)" },
   { key: "station",       keycap: "T", icon: "fa-satellite",        short: "Станция",     label: "Добавить станцию (клик по планете — станция на её орбите) (T)" },
-  { key: "derelict",      keycap: "D", icon: "fa-meteor",           short: "Скиталец",    label: "Добавить одиночного скитальца / остов корабля (D)" },
+  { key: "derelict",      keycap: "J", icon: "fa-meteor",           short: "Скиталец",    label: "Добавить одиночного скитальца / остов корабля (J)" },
   { key: "shipGraveyard", keycap: "K", icon: "fa-skull-crossbones", short: "Поле битвы",  label: "Создать массовое Кладбище кораблей с фракционным составом 3D-остовов (K)" },
-  { key: "warpGate",      keycap: "W", icon: "fa-dharmachakra",     short: "Варп-врата",  label: "Добавить варп-врата / астральный маяк (W)" },
+  { key: "warpGate",      keycap: "Y", icon: "fa-dharmachakra",     short: "Варп-врата",  label: "Добавить варп-врата / астральный маяк (Y)" },
   { key: "warpRift",      keycap: "R", icon: "fa-hurricane",        short: "Варп-разлом", label: "Нарисовать внутрисистемный 3D Варп-разлом (зажмите ЛКМ и ведите, [ / ] — ширина) или кликните для локальной бреши (R)" },
-  { key: "anomaly",       keycap: "A", icon: "fa-atom",             short: "Аномалия",    label: "Добавить варп- или гравитационную аномалию (A)" },
+  { key: "anomaly",       keycap: "I", icon: "fa-atom",             short: "Аномалия",    label: "Добавить варп- или гравитационную аномалию (I)" },
   { key: "dustCloud",     keycap: "F", icon: "fa-smog",             short: "Поле/Облако", label: "Добавить пылевое облако, астероидное или радиационное поле (F)" },
   { key: "sysZone",       keycap: "Z", icon: "fa-cloud-bolt",       short: "Зона/Туман.", label: "Добавить крупную радиационную зону, туманность, пылевое облако или варп-марево (Z)" }
 ];
@@ -35,15 +35,15 @@ export const SYS_TOOL_HOTKEYS = {
   p: "planet",        з: "planet",
   o: "planetoid",     щ: "planetoid",
   g: "gasGiant",      п: "gasGiant",
-  s: "star",          ы: "star",
+  n: "star",          т: "star",
   m: "moon",          ь: "moon",
   b: "asteroidBelt",  и: "asteroidBelt",
   t: "station",       е: "station",
-  d: "derelict",      в: "derelict",
+  j: "derelict",      о: "derelict",
   k: "shipGraveyard", л: "shipGraveyard",
-  w: "warpGate",      ц: "warpGate",
+  y: "warpGate",      н: "warpGate",
   r: "warpRift",      к: "warpRift",
-  a: "anomaly",       ф: "anomaly",
+  i: "anomaly",       ш: "anomaly",
   f: "dustCloud",     а: "dustCloud",
   z: "sysZone",       я: "sysZone"
 };
@@ -64,7 +64,7 @@ export function sysToolHint(tool = D.sysTool) {
     return `<span class="sx-hint-tx"><i class="fa-solid fa-eraser"></i><b>Ластик (X):</b> кликните ЛКМ по любому телу в системе, чтобы удалить его · Esc — к выбору</span>`;
   }
   if (key === "star") {
-    return `<span class="sx-hint-tx"><i class="fa-solid fa-sun"></i><b>Добавить звезду (S):</b> ЛКМ у центра — тесная двойная · ЛКМ вдали — дальняя звезда-компаньон · Esc — выбор</span>`;
+    return `<span class="sx-hint-tx"><i class="fa-solid fa-sun"></i><b>Добавить звезду (N):</b> ЛКМ у центра — тесная двойная · ЛКМ вдали — дальняя звезда-компаньон · Esc — выбор</span>`;
   }
   if (key === "moon") {
     return `<span class="sx-hint-tx"><i class="fa-solid fa-moon"></i><b>Добавить спутник (M):</b> кликните ЛКМ прямо по планете или газовому гиганту, чтобы привязать спутник к её орбите</span>`;

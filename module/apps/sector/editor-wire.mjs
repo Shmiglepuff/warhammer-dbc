@@ -9,6 +9,7 @@ import { safeAsync } from "./editor-dialogs.mjs";
 import { select, handleEditorKeydown } from "./editor-map-actions.mjs";
 import { wirePanelEvents } from "./editor-panel-wire.mjs";
 import { wireCanvasPointers } from "./editor-canvas-pointer.mjs";
+import { wireSectorFlight } from "./map-camera.mjs";
 
 export { select };
 
@@ -19,6 +20,7 @@ export function wireSectorDrawer(el) {
   const svgOf = () => el.querySelector(".sx-map");
   wirePanelEvents(el, { installSilenceReachPreset, installImperiumGalaxyPreset });
   wireCanvasPointers(el);
+  wireSectorFlight(el);
   document.addEventListener("keydown", safeAsync("keydown", async ev => {
     if (!D.open || ev.target?.isContentEditable || ev.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (document.querySelector("dialog[open], .application.dialog, #context-menu, #wh-select-popup.is-open")) return;

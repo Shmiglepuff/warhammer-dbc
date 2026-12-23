@@ -211,7 +211,7 @@ export async function handleEditorKeydown(ev, svgOf) {
   if (key === "]" || key === "ъ" || key === "Ъ") {
     D.brushWidth = Math.min(160, (D.brushWidth || 56) + 10); CB.refresh(); return true;
   }
-  const TOOL_KEYS = { v: "select", м: "select", x: "erase", ч: "erase", s: "system", ы: "system", r: "route", к: "route", z: "zone", я: "zone", u: "subsector", г: "subsector", b: "sector", и: "sector", t: "label", е: "label" };
+  const TOOL_KEYS = { v: "select", м: "select", x: "erase", ч: "erase", n: "system", т: "system", r: "route", к: "route", z: "zone", я: "zone", u: "subsector", г: "subsector", b: "sector", и: "sector", t: "label", е: "label" };
   const mapped = TOOL_KEYS[low];
   if (mapped) {
     ev.preventDefault();

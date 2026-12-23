@@ -17,7 +17,7 @@ export function studioControls({row,action,btn,select,field,num,box,cap,tip,deta
         c?num("level","Сечение, м",c.level,-1000,1000,.25,"local"):"")+
       (c?row(btn("slice","− 3 м","","-3"),btn("slice","Обратить","repeat","flip"),btn("slice","+ 3 м","","3")):"")+
       box("stats","Показывать нагрузку",w.stats,"local")+
-      (!w.edit?row(btn("deck","Ярус ниже","down-long","-1"),btn("deck","Ярус выше","up-long","1"))+tip("Q и E переключают ярусы под камерой. Передвигайтесь по улице с помощью WASD."):"");
+      (!w.edit?row(btn("deck","Ярус ниже","down-long","-1"),btn("deck","Ярус выше","up-long","1"))+tip("Q и E переключают ярусы под камерой. WASD — полёт, Shift — ускорение, PgUp и PgDn — высота."):"");
   }
   function mood(w,parent) {
     const m=w.map,phase=phaseFor(m,parent),v={...m,...skyFor(m,phase)};

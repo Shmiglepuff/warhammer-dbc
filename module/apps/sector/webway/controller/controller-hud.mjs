@@ -30,7 +30,7 @@ export function stageHintText(isGM) {
         default: return "ЛКМ по объекту — выбрать/перетащить · Alt+ЛКМ — высота Y · ЛКМ по пустому — вращение · ПКМ — панорама";
       }
     }
-    return "ЛКМ — вращение/выбор · ПКМ — панорама · Колесо назад до упора или ESC — в Паутину";
+    return "WASD — полёт · ЛКМ — вращение/выбор · ПКМ — панорама · Esc — в Паутину";
   }
   if (ST.pathMode) {
     const wLbl = CORRIDOR_WIDTHS[ST.pathWidth]?.label || "";
@@ -39,8 +39,8 @@ export function stageHintText(isGM) {
     return `Маршрут (${wLbl}): кликните по узлу для нового расчёта`;
   }
   const nav = is3DActive()
-    ? "ЛКМ — выбор/перетащить · Alt+ЛКМ — высота узла · ПКМ — 3D-орбита · Колесо — зум · 2×ЛКМ — 3D-диорама"
-    : "ЛКМ — выбор/перетащить · Колесо — зум · ПКМ — сдвиг · 2×ЛКМ по узлу — 3D-диорама";
+    ? "WASD — полёт · Shift — быстрее · Alt+ЛКМ — высота узла · ПКМ — орбита · 2×ЛКМ — диорама"
+    : "WASD или ПКМ — сдвиг · ЛКМ — выбор/перетащить · Колесо — зум · 2×ЛКМ — диорама";
   if (!isGM || ST.asPlayer) return nav;
   switch (ST.tool) {
     case "node": return `Поставить «${WEBWAY_NODE_KINDS[ST.nodeKind]?.label || "Узел"}»: клик ЛКМ по карте · ПКМ — орбита · Esc — к выбору`;
