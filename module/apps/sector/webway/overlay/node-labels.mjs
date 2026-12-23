@@ -118,7 +118,7 @@ export function layoutLabels(ctx, projected, cw, ch, state, occupied, detail) {
   const prev = anchors.get(ctx) || new Map(), next = new Map(), items = [];
   const labelsOn = state.layers?.labels !== false;
   const budget = Math.min(60, cw * ch / (detail ? 38000 : 94000));
-  const maxAmbient = Math.round(state.pathResult ? budget * 0.46 : budget);
+  const maxAmbient = state.pathResult ? 0 : Math.round(state.intelHighlight ? budget * .30 : budget);
   let ambient = 0;
   for (const { pr: { x, y }, screenR: r } of projected) {
     occupied.push({ x1: x - r - 2, y1: y - r - 2, x2: x + r + 2, y2: y + r + 2 });

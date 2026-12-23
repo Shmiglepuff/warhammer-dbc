@@ -92,3 +92,37 @@ it("При отключении анимации камера сразу пер�
   assert.equal(ST.cam3d.dist, 960);
   assert.equal(ST.dioramaReturnView, null);
 });
+
+it("Esc возвращает из Комморры в Паутину при автоматически выбранном районе", async t => {
+  const { wireWebwayKeyboard } = await import("../module/apps/sector/webway/controller/controller-events-dom.mjs");
+  const { D } = await import("../module/apps/sector/state-storage.mjs");
+  const listeners = [];
+  const original = {open:D.open, tab:D.tab};
+  const saved = { window:globalThis.window, document:globalThis.document, game:globalThis.game };
+  const keyWired = ST.keyWired;
+  t.after(() => {
+    Object.assign(D,original);
+    ST.keyWired = keyWired;
+    for (const [k,v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  });
+  setup();
+  Object.assign(ST, {host:{...host,isConnected:true}, dioramaTool:"select", dioramaLinkFrom:"",
+    dioramaSelId:"corespur-black-heart", drag:null, keyWired:false});
+  Object.assign(D,{open:true,tab:"webway"});
+  globalThis.window = {addEventListener(type, cb) { if (type === "keydown") listeners.push(cb); }};
+  globalThis.document = {addEventListener() {}, querySelector:()=>null};
+  globalThis.game = {user:{isGM:true}};
+  wireWebwayKeyboard();
+  let stopped = false;
+  const ev = {key:"Escape", code:"Escape", preventDefault(){}, stopPropagation(){}, stopImmediatePropagation(){stopped=true;}};
+  for (const listen of listeners) {
+    await listen(ev);
+    if (stopped) break;
+  }
+  assert.ok(stopped);
+  assert.equal(ST.level,1);
+  assert.equal(ST.dioramaSelId,"");
+});

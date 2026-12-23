@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { renderWebwayTopbar } from "../module/apps/sector/webway/webway-inspector.mjs";
 import { ARCHETYPES } from "../module/constants/archetypes.mjs";
 import { RACES } from "../module/constants/races.mjs";
 import { SPLICE_ADAPTATIONS } from "../module/constants/splice-adaptations.mjs";
@@ -643,7 +644,9 @@ test("Sector inspector and Webway UI wire export/import actions cleanly", () => 
   assert.match(wire, /case "atlas-export":/);
   assert.match(wire, /case "atlas-import":/);
 
-  const wwInsp = fs.readFileSync(path.join(ROOT, "module/apps/sector/webway/webway-inspector.mjs"), "utf8");
+  const wwInsp = renderWebwayTopbar({
+    W: { enabled: true }, view: { nodes: [], edges: [] }, isGM: true, uiState: { editMode: true }
+  });
   assert.match(wwInsp, /data-wwact="export-json"/);
   assert.match(wwInsp, /data-wwact="import-json"/);
 

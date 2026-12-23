@@ -165,7 +165,7 @@ export function renderWebwayCanvas(canvas, W, view, state = {}) {
   for (const it of projected) drawNodeTarget(ctx, it, state);
   const occupied = [
     { x1: 0, y1: 0, x2: cw, y2: state.hudHeight || 46 },
-    { x1: 0, y1: ch - 46, x2: cw, y2: ch }
+    { x1: 0, y1: ch - 94, x2: cw, y2: ch }
   ];
   const labelBoxes = paintLabels(ctx, layoutLabels(ctx, projected, cw, ch, state, occupied, cam.zoom > 0.52));
 

@@ -1,6 +1,8 @@
 // module/apps/sector/webway/controller/controller-events-dom.mjs
 // Клавиатурные горячие клавиши, сброс фокуса полей Досье и делегирование DOM-событий `.sx-webway`.
 
+import { guideResults } from "../inspector/wayfinder.mjs";
+import { setMapMode } from "./wayfinding.mjs";
 import { wireMapFlight, flyCamera } from "../../keyboard-flight.mjs";
 import { travel } from "../workshop/navigation.mjs";
 import { cancelWorkshopDrag } from "../workshop/session.mjs";
@@ -95,13 +97,43 @@ export function wireWebwayKeyboard() {
     }
     return true;
   });
+  // Foundry открывает системное меню на том же Escape. Обрабатываем навигацию
+  // до игровых клавиш, но оставляем ввод текста и открытые диалоги владельцу.
   window.addEventListener("keydown", async ev => {
-    if (!D.open || D.tab !== "webway" || !ST.host) return;
+    if (!D.open || D.tab !== "webway" || !ST.host?.isConnected || ev.isComposing || ev.defaultPrevented) return;
+    if (document.querySelector("dialog[open], .application.dialog, #context-menu, #wh-select-popup.is-open")) return;
     const tag = ev.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.target?.isContentEditable) return;
     const isGM = Boolean(game.user?.isGM);
-    const canEdit = isGM && !ST.asPlayer && !(ST.level===2 && ST.dioramaKey==="commorragh" && (ST.inspCollapsed || ST.city?.district));
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (ev.repeat) return;
+    }
+    if (ST.level === 1 && ev.key === "Escape") {
+      const menu = ST.host.querySelector(".ww-menu[open]");
+      if (menu) { menu.open = false; return; }
+      if (ST.dossier || ST.pathMode) {
+        if (ST.pathMode) setMapMode(ST, "browse");
+        else ST.dossier = false;
+        ev.preventDefault(); ev.stopPropagation();
+        renderChromeAndCanvas(ST.host,ST.ctx);
+        return;
+      }
+    }
+    const canEdit = isGM && !ST.asPlayer && (ST.level === 2 || ST.editMode) && !(ST.level===2 && ST.dioramaKey==="commorragh" && (ST.inspCollapsed || ST.city?.district));
 
+    if (ST.level === 1 && ev.key === "/" && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (ST.pathMode && ST.pathTo && ST.pathFrom) ST.pathPicking = "to";
+      ST.inspCollapsed = false;
+      ST.dossier = false;
+      ST.sel = null;
+      renderChromeAndCanvas(ST.host, ST.ctx);
+      ST.host.querySelector("[data-wwsearch]")?.focus();
+      return;
+    }
     if (ST.level===2 && ST.city?.workshop) {
       const w=ST.city.workshop;
       const ctrl=ev.ctrlKey||ev.metaKey;
@@ -149,7 +181,8 @@ export function wireWebwayKeyboard() {
           await CTRL_HOOKS.handleWebwayAction?.("cc-city", {dataset:{}}, ST.host);
           return;
         }
-        if (ST.dioramaSelId) {
+        // В Комморре cityView всегда выбирает район. Снять выбор там нельзя.
+        if (ST.dioramaSelId && ST.dioramaKey !== "commorragh") {
           ST.dioramaSelId = "";
           renderChromeAndCanvas(ST.host, ST.ctx);
           return;
@@ -157,25 +190,24 @@ export function wireWebwayKeyboard() {
         await exitDiorama(ST.host);
         return;
       }
-      if (ST.corridorFrom || ST.draftZone || ST.drag || ST.pathMode || (canEdit && ST.tool !== "select")) {
+      if (ST.corridorFrom || ST.draftZone || ST.drag || (canEdit && ST.tool !== "select")) {
         ST.corridorFrom = null;
         ST.draftZone = null;
         ST.drag = null;
         ST.ghost3d = null;
-        if (ST.pathMode) {
-          ST.pathMode = false;
-          ST.pathFrom = null;
-          ST.pathTo = null;
-          ST.pathResult = null;
-        } else if (canEdit && ST.tool !== "select") {
-          ST.tool = "select";
-        }
+        if (canEdit) ST.tool = "select";
         renderChromeAndCanvas(ST.host, ST.ctx);
         return;
       }
       if (ST.sel) {
         ST.sel = null;
+        if (ST.localOnly) ST.frameNext = "all";
         renderChromeAndCanvas(ST.host, ST.ctx);
+        return;
+      }
+      if (canEdit) {
+        setMapMode(ST,"browse");
+        renderChromeAndCanvas(ST.host,ST.ctx);
         return;
       }
       CB.toggle(false);
@@ -248,10 +280,29 @@ export function wireWebwayKeyboard() {
       if (mapped !== "select") ST.editMode = true;
       renderChromeAndCanvas(ST.host, ST.ctx);
     }
-  });
+  }, true);
 }
 
 export function wireWebwayDomEvents(host) {
+  host.addEventListener("keydown",ev=>{
+    if (ST.level !== 1 || !ev.target.matches("[data-wwsearch]")) return;
+    if (ev.key === "Enter" || ev.key === "ArrowDown") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const first = host.querySelector(".ww-guide .ww-way-row:not(:disabled)");
+      if (ev.key === "Enter") first?.click();
+      else first?.focus();
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.target.blur();
+    }
+  });
+  host.addEventListener("pointerdown",ev=>{
+    for (const menu of host.querySelectorAll(".ww-menu[open]")) {
+      if (!menu.contains(ev.target)) menu.open = false;
+    }
+  },true);
   host.addEventListener("dragstart",ev=>{
     const card=ev.target.closest('[data-wwact="cc-w-asset"]');
     if(!card||!ST.city?.workshop?.edit)return;
@@ -272,7 +323,7 @@ export function wireWebwayDomEvents(host) {
   });
   // Двойной клик по узлу в списке Досье тоже сразу переносит в его подробную 3D-диораму
   host.addEventListener("dblclick", async ev => {
-    if (ST.level === 2 || ST.transitioning) return;
+    if (ST.level === 2 || ST.transitioning || ST.pathMode) return;
     const itemEl = ev.target.closest('[data-wwact="select-item"][data-kind="node"]');
     if (!itemEl?.dataset?.id) return;
     ev.preventDefault();
@@ -296,7 +347,7 @@ export function wireWebwayDomEvents(host) {
       const k = layerEl.dataset.wwlayer;
       if (k && Object.prototype.hasOwnProperty.call(ST.layers, k)) {
         ST.layers[k] = !ST.layers[k];
-        layerEl.classList.toggle("is-off", !ST.layers[k]);
+        syncStageCtlButtons(host);
         ST.dirtyFrame = true;
         drawFrame();
       }
@@ -331,6 +382,8 @@ export function wireWebwayDomEvents(host) {
     ev.preventDefault();
     if (act === "cc-level") ST.city.multiLayer = ev.shiftKey;
     if(act==="cc-w-select")actEl.dataset.multi=ev.ctrlKey||ev.metaKey?"1":"";
+    const menu = actEl.closest(".ww-menu");
+    if (menu) menu.open = false;
     await CTRL_HOOKS.handleWebwayAction?.(act, actEl, host);
   });
 
@@ -355,7 +408,8 @@ export function wireWebwayDomEvents(host) {
       const view = getProjectedView(W, isGM, ST.asPlayer);
       const resBox = host.querySelector(".ww-overview-results");
       if (resBox) {
-        resBox.innerHTML = renderOverviewListsHtml({
+        resBox.scrollTop = 0;
+        resBox.innerHTML = resBox.closest(".ww-guide") ? guideResults(view,ST) : renderOverviewListsHtml({
           view,
           showAll: Boolean(isGM && !ST.asPlayer),
           filterKey: ST.overviewFilter,

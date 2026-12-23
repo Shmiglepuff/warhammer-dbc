@@ -15,8 +15,9 @@ import {
 import { nodeWorldY, zoneWorldY } from "../webway-meshes-gl.mjs";
 import { fitWebwayCamera } from "../webway-canvas.mjs";
 import {
-  DEG, ST, CTRL_HOOKS, editableWebway, is3DActive, persistWebway, computeWebwayFit3D
+  DEG, ST, CTRL_HOOKS, getProjectedView, isAnimOff, editableWebway, is3DActive, persistWebway, computeWebwayFit3D
 } from "./controller-state.mjs";
+import { setMapMode, pickWaypoint } from "./wayfinding.mjs";
 import { syncStageCtlButtons, exportWebwayPng } from "./controller-hud.mjs";
 
 /** Создать коридор между двумя узлами (используется и для клик-клик, и для перетаскивания А → Б). */
@@ -128,20 +129,66 @@ export async function handleInspectorFieldChange(field, input) {
   await persistWebway(W);
 }
 
+function moveCamera(pose, ms) {
+  if (isAnimOff() || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+    ST.cam3d.jumpTo(pose);
+    ST.dirtyFrame = true;
+    CTRL_HOOKS.drawFrame?.();
+  } else ST.cam3d.animateTo(pose, ms);
+}
+
 /** Обработчик команд панели, инструментов, камеры, фильтров и Undo/Redo Уровня 1. */
 export async function handleWebwayViewAction(act, el, host, W, isGM) {
+  const refresh = () => CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
+  const view = () => getProjectedView(W, isGM, ST.asPlayer);
   switch (act) {
-    case "toggle-edit-mode": {
-      if (!isGM || ST.asPlayer) return true;
-      ST.editMode = ST.editMode === false;
-      if (!ST.editMode) {
-        ST.tool = "select";
-        ST.corridorFrom = null;
-        ST.draftZone = null;
-      }
-      CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
+    case "browse-webway":
+      setMapMode(ST, "browse");
+      refresh();
       return true;
-    }
+    case "toggle-edit-mode":
+      if (!isGM || ST.asPlayer) return true;
+      setMapMode(ST, ST.editMode ? "browse" : "edit");
+      refresh();
+      return true;
+    case "toggle-neighborhood":
+      ST.localOnly = !ST.localOnly;
+      ST.frameNext = ST.localOnly ? "local" : "all";
+      refresh();
+      return true;
+    case "frame-route":
+      ST.frameNext = "route";
+      refresh();
+      return true;
+    case "guide-dossier":
+      ST.dossier = !ST.dossier;
+      refresh();
+      return true;
+    case "reset-guide":
+      ST.searchQuery = "";
+      ST.overviewFilter = "all";
+      refresh();
+      return true;
+    case "change-waypoint":
+      if (!ST.pathMode) return true;
+      ST.pathPicking = el.dataset.val === "from" ? "from" : "to";
+      ST.searchQuery = "";
+      ST.overviewFilter = "all";
+      refresh();
+      return true;
+    case "pick-waypoint":
+      if (ST.pathMode && view().nodes.some(n => n.id === el.dataset.id)) {
+        pickWaypoint(ST, el.dataset.id);
+        refresh();
+      }
+      return true;
+    case "swap-waypoints":
+      if (ST.pathMode && ST.pathFrom && ST.pathTo) {
+        [ST.pathFrom,ST.pathTo] = [ST.pathTo,ST.pathFrom];
+        ST.pathPicking = "";
+        refresh();
+      }
+      return true;
     case "toggle-insp-collapse": {
       ST.inspCollapsed = !ST.inspCollapsed;
       CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
@@ -149,18 +196,21 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
     }
     case "back-to-overview": {
       ST.sel = null;
+      if (!ST.editMode) ST.frameNext = "all";
+      ST.dossier = false;
       CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
       return true;
     }
     case "focus-selected": {
       if (!ST.sel) return true;
+      const visible = view();
       let pt = null;
-      if (ST.sel.kind === "node") pt = W.nodes.find(x => x.id === ST.sel.id);
-      else if (ST.sel.kind === "zone") pt = W.zones.find(x => x.id === ST.sel.id);
+      if (ST.sel.kind === "node") pt = visible.nodes.find(x => x.id === ST.sel.id);
+      else if (ST.sel.kind === "zone") pt = visible.zones.find(x => x.id === ST.sel.id);
       else if (ST.sel.kind === "edge") {
-        const ed = W.edges.find(x => x.id === ST.sel.id);
-        const a = ed && W.nodes.find(x => x.id === ed.a);
-        const b = ed && W.nodes.find(x => x.id === ed.b);
+        const ed = visible.edges.find(x => x.id === ST.sel.id);
+        const a = ed && visible.nodes.find(x => x.id === ed.a);
+        const b = ed && visible.nodes.find(x => x.id === ed.b);
         if (a && b) pt = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
       }
       if (pt) {
@@ -169,12 +219,13 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
           const ty = ST.sel.kind === "node"
             ? nodeWorldY(pt, W)
             : ST.sel.kind === "zone"
-              ? zoneWorldY(pt, W.nodes, W)
+              ? zoneWorldY(pt, visible.nodes, W)
               : (Number.isFinite(pt.z) ? pt.z : 0);
-          ST.cam3d.animateTo({ tx, ty, tz, dist: Math.min(ST.cam3d.dist, 920) }, 380);
+          moveCamera({ tx, ty, tz, dist: Math.min(ST.cam3d.dist, 920) }, 380);
           CTRL_HOOKS.startLoop?.();
         } else if (ST.cam2d) {
           ST.cam2d.x = pt.x; ST.cam2d.y = pt.y;
+          ST.cam2d.zoom = Math.max(.72, ST.cam2d.zoom);
           CTRL_HOOKS.drawFrame?.();
         }
       }
@@ -280,13 +331,11 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
       return true;
     }
     case "route-from-node": {
-      const nid = el?.dataset?.id || (ST.sel?.kind === "node" ? ST.sel.id : "");
-      if (!nid) return true;
-      ST.pathMode = true;
-      ST.pathFrom = nid;
-      ST.pathTo = null;
-      ST.pathResult = null;
-      CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
+      const id = el?.dataset?.id || ST.sel?.id;
+      if (view().nodes.some(n => n.id === id && !n._maskedDeadEnd)) {
+        setMapMode(ST, "route", id);
+        refresh();
+      }
       return true;
     }
     case "reveal-dead-ends": {
@@ -344,13 +393,13 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
       ST.camPreset = preset;
       if (preset === "cinematic") {
         const fit = computeWebwayFit3D(W, { pitch: 12 * DEG, yaw: -26 * DEG });
-        ST.cam3d.animateTo({ ...fit, dist: Math.max(ST.cam3d.minDist, fit.dist * 0.62) }, 520);
+        moveCamera({ ...fit, dist: Math.max(ST.cam3d.minDist, fit.dist * 0.62) }, 520);
       } else if (preset === "top") {
         const fit = computeWebwayFit3D(W, { pitch: 84 * DEG, yaw: 0 });
-        ST.cam3d.animateTo(fit, 460);
+        moveCamera(fit, 460);
       } else {
         const fit = computeWebwayFit3D(W);
-        ST.cam3d.animateTo(fit, 480);
+        moveCamera(fit, 480);
       }
       syncStageCtlButtons(host);
       CTRL_HOOKS.startLoop?.();
@@ -361,11 +410,11 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
       const isFlat = ST.cam3d.pitch > 82 * DEG;
       if (isFlat) {
         ST.camPreset = "overview";
-        ST.cam3d.animateTo({ pitch: ST.savedPitch || 52 * DEG, yaw: -16 * DEG }, 420);
+        moveCamera({ pitch: ST.savedPitch || 52 * DEG, yaw: -16 * DEG }, 420);
       } else {
         ST.savedPitch = ST.cam3d.pitch;
         ST.camPreset = "top";
-        ST.cam3d.animateTo({ pitch: MAX_PITCH, yaw: 0 }, 420);
+        moveCamera({ pitch: MAX_PITCH, yaw: 0 }, 420);
       }
       syncStageCtlButtons(host);
       CTRL_HOOKS.startLoop?.();
@@ -386,18 +435,25 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
         return true;
       }
       ST.mode3d = !ST.mode3d;
+      ST.frameNext = ST.pathResult ? "route" : "all";
       CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
       return true;
     }
     case "fit": {
+      if (ST.localOnly) {
+        ST.localOnly = false;
+        ST.frameNext = "all";
+        refresh();
+        return true;
+      }
       if (is3DActive()) {
         const fit = computeWebwayFit3D(W, { pitch: ST.cam3d.pitch, yaw: ST.cam3d.yaw });
-        ST.cam3d.animateTo(fit, 420);
+        moveCamera(fit, 420);
         CTRL_HOOKS.startLoop?.();
       } else {
         const stage = host.querySelector(".ww-stage");
         const rect = stage?.getBoundingClientRect();
-        ST.cam2d = fitWebwayCamera(W, rect?.width || 900, rect?.height || 600);
+        ST.cam2d = fitWebwayCamera({ ...W, nodes: view().nodes }, rect?.width || 900, rect?.height || 600);
         CTRL_HOOKS.drawFrame?.();
       }
       return true;
@@ -406,7 +462,7 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
       const f = Number(el.dataset.val) || 1;
       if (is3DActive()) {
         const nextDist = Math.max(ST.cam3d.minDist, Math.min(ST.cam3d.maxDist, ST.cam3d.dist / f));
-        ST.cam3d.animateTo({ dist: nextDist }, 220);
+        moveCamera({ dist: nextDist }, 220);
         CTRL_HOOKS.startLoop?.();
       } else if (ST.cam2d) {
         ST.cam2d.zoom = Math.max(0.22, Math.min(2.6, ST.cam2d.zoom * f));
@@ -415,36 +471,30 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
       return true;
     }
     case "select-item": {
-      const kind = el.dataset.kind;
-      const id = el.dataset.id;
-      if (!kind || !id) return true;
-      ST.sel = { kind, id };
-      const pt = kind === "node"
-        ? W.nodes.find(x => x.id === id)
-        : kind === "zone"
-          ? W.zones.find(x => x.id === id)
-          : null;
-      if (pt) {
-        if (is3DActive()) {
-          const [tx, tz] = ST.cam3d.atlasToWorld(pt.x, pt.y);
-          const ty = kind === "node" ? nodeWorldY(pt, W) : zoneWorldY(pt, W.nodes, W);
-          ST.cam3d.animateTo({ tx, ty, tz, dist: Math.min(ST.cam3d.dist, 1080) }, 380);
-        } else if (ST.cam2d) {
-          ST.cam2d.x = pt.x; ST.cam2d.y = pt.y;
-        }
+      const {kind,id} = el.dataset;
+      const visible = view();
+      const items = kind === "node" ? visible.nodes : kind === "edge" ? visible.edges : visible.zones;
+      if (!items.some(n => n.id === id)) return true;
+      ST.sel = {kind,id};
+      if (ST.localOnly && kind === "node") {
+        ST.frameNext = "local";
+        refresh();
+        return true;
       }
-      CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
-      return true;
+      ST.dossier = false;
+      ST.inspCollapsed = false;
+      refresh();
+      return handleWebwayViewAction("focus-selected",el,host,W,isGM);
     }
     case "toggle-path-mode": {
-      ST.pathMode = !ST.pathMode;
-      ST.pathFrom = null;
-      ST.pathTo = null;
-      ST.pathResult = null;
-      CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
+      const start = ST.sel?.kind === "node" && view().nodes.find(n=>n.id===ST.sel.id && !n._maskedDeadEnd);
+      if (ST.pathMode) setMapMode(ST,"browse");
+      else setMapMode(ST,"route",start?.id);
+      refresh();
       return true;
     }
     case "set-path-width": {
+      if (ST.pathFrom && ST.pathTo) ST.frameNext = "route";
       ST.pathWidth = CORRIDOR_WIDTHS[el.dataset.val] ? el.dataset.val : "narrow";
       if (ST.pathFrom && ST.pathTo) {
         ST.pathResult = findWebwayPath(W, ST.pathFrom, ST.pathTo, {
@@ -454,13 +504,10 @@ export async function handleWebwayViewAction(act, el, host, W, isGM) {
       CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
       return true;
     }
-    case "clear-path": {
-      ST.pathFrom = null;
-      ST.pathTo = null;
-      ST.pathResult = null;
-      CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
+    case "clear-path":
+      setMapMode(ST,"route");
+      refresh();
       return true;
-    }
     case "set-node-kind":
       ST.nodeKind = WEBWAY_NODE_KINDS[el.dataset.val] ? el.dataset.val : "webwayGate";
       CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);

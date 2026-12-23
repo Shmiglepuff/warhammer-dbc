@@ -49,8 +49,7 @@ export function renderOverviewListsHtml({ view, showAll, filterKey = "all", quer
       const kd = WEBWAY_NODE_KINDS[n.kind];
       const hay = `${n.name} ${kd?.label || ""} ${n.special?.category || ""}`.toLowerCase();
       return hay.includes(q);
-    })
-    .slice(0, 36);
+    });
 
   const zones = (view.zones || []).filter(z => {
     if (!q) return true;

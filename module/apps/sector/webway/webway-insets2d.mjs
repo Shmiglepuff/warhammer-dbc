@@ -8,7 +8,7 @@ import { webwaySphereRadius, nodeWorldY } from "./webway-meshes-gl.mjs";
 
 const INSET_RADIUS = 50;
 const INSET_MARGIN_X = 30;
-const INSET_MARGIN_BOTTOM = 72;
+const INSET_MARGIN_BOTTOM = 121;
 
 /** Защитные зоны для левой и правой голографических врезок (чтобы подписи узлов никогда их не перекрывали). */
 export function getWebwayInsetSafeZones(cssW, cssH) {

@@ -6,7 +6,7 @@ import {
   WEBWAY_ZONE_KINDS, generateNodeName, generateZoneName, generateSpecialTerritoryProfile
 } from "../webway-catalog.mjs";
 import {
-  makeWebwayId, findWebwayPath, isVaultOfThousandPaths, VAULT_OF_THOUSAND_PATHS_NAME
+  makeWebwayId, isVaultOfThousandPaths, VAULT_OF_THOUSAND_PATHS_NAME
 } from "../webway-model.mjs";
 import { webwaySphereRadius, nodeWorldY, zoneWorldY } from "../webway-meshes-gl.mjs";
 import { fitWebwayCamera, screenToWebway, hitTestWebway } from "../webway-canvas.mjs";
@@ -19,6 +19,7 @@ import {
 import { openPocket3D } from "./controller-hud.mjs";
 import { enterDiorama } from "./controller-diorama.mjs";
 import { drawFrame, startLoop, renderChromeAndCanvas } from "./controller-render.mjs";
+import { pickWaypoint } from "./wayfinding.mjs";
 import { commitCorridorBetween } from "./controller-actions-view.mjs";
 import {
   handleDioramaWheel, handleDioramaContextMenu,
@@ -45,6 +46,7 @@ export function wireWebwayStageEvents(host) {
   };
 
   const hitTestAt = (sx, sy, world, W, view) => {
+    view = ST.localView || view;
     if (is3DActive()) return hitTestWebway3D(sx, sy, ST.cam3d, W, view, ST.webwayLabelBoxes, ST.layers);
     const box = ST.webwayLabelBoxes?.find(b => sx >= b.x1 && sx <= b.x2 && sy >= b.y1 && sy <= b.y2);
     if (box) {
@@ -108,7 +110,7 @@ export function wireWebwayStageEvents(host) {
       }
       if (ev.button === 0) await flushField();
       const isGM = Boolean(game.user?.isGM);
-      const showAll = isGM && !ST.asPlayer;
+      const showAll = isGM && !ST.asPlayer && ST.editMode;
       const { sx, sy, W, world } = eventCoords(ev, true);
       ST.cursorSx = sx;
       ST.cursorSy = sy;
@@ -138,16 +140,7 @@ export function wireWebwayStageEvents(host) {
       // Режим прокладки маршрута по габариту
       if (ST.pathMode) {
         if (hit?.kind === "node") {
-          if (!ST.pathFrom || (ST.pathFrom && ST.pathTo)) {
-            ST.pathFrom = hit.id;
-            ST.pathTo = null;
-            ST.pathResult = null;
-          } else if (hit.id !== ST.pathFrom) {
-            ST.pathTo = hit.id;
-            ST.pathResult = findWebwayPath(W, ST.pathFrom, ST.pathTo, {
-              minWidth: ST.pathWidth, isGM, asPlayer: ST.asPlayer
-            });
-          }
+          pickWaypoint(ST, hit.id);
           renderChromeAndCanvas(host, ST.ctx);
         } else {
           ST.drag = { mode: "pan", sx, sy, lastX: sx, lastY: sy, lastT: performance.now(), camX: ST.cam2d?.x || 0, camY: ST.cam2d?.y || 0, moved: false };
@@ -344,6 +337,9 @@ export function wireWebwayStageEvents(host) {
         return;
       }
 
+      ST.dossier = false;
+      if (ST.localOnly && hit?.kind === "node") ST.frameNext = "local";
+      if (hit && !ST.editMode) ST.inspCollapsed = false;
       // Режим Выбора: выделение, стабильное 3D/2D-перетаскивание узла/зоны (Alt+ЛКМ — высота 3D) или панорамирование
       if (hit) {
         ST.sel = { kind: hit.kind, id: hit.id };
@@ -405,7 +401,7 @@ export function wireWebwayStageEvents(host) {
       ST.cursorSx = sx;
       ST.cursorSy = sy;
       const isGM = Boolean(game.user?.isGM);
-      const showAll = isGM && !ST.asPlayer;
+      const showAll = isGM && !ST.asPlayer && ST.editMode;
 
       if (ST.drag) {
         if (ST.drag.mode === "orbit" && is3DActive()) {

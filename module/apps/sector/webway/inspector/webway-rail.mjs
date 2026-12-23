@@ -11,7 +11,7 @@ export const WEBWAY_EDITOR_TOOLS = Object.freeze([
   { key: "node",      keycap: "N", icon: "fa-circle-plus",    label: "Узел",       tip: "Поставить новый монумент Паутины кликом ЛКМ (N)" },
   { key: "corridor",  keycap: "C", icon: "fa-route",          label: "Коридор",    tip: "Проложить коридор или цепочку переходов между узлами (C)" },
   { key: "zone",      keycap: "Z", icon: "fa-cloud",          label: "Зона",       tip: "Растянуть область стабильности, разлома или туманности (Z)" },
-  { key: "stability", keycap: "I", icon: "fa-bolt",           label: "Стабильн.",  tip: "Кисть стабильности: 1 клик перекрашивает узел или коридор (I)" },
+  { key: "stability", keycap: "I", icon: "fa-bolt",           label: "Стабильность",  tip: "Кисть стабильности: 1 клик перекрашивает узел или коридор (I)" },
   { key: "fog",       keycap: "F", icon: "fa-eye",            label: "Туман",      tip: "Открыть/скрыть объекты от игроков и раскрыть тупики (F)" },
   { key: "erase",     keycap: "X", icon: "fa-eraser",         label: "Ластик",     tip: "Удалить узел, коридор или зону по клику (X)", danger: true }
 ]);
@@ -240,7 +240,7 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
       <span class="ww-rail-acts">
         <a class="ww-ico-btn ${undoLen ? "" : "is-dis"}" data-wwact="undo" data-tooltip="Отменить (${undoLen}) · Ctrl+Z"><i class="fa-solid fa-rotate-left"></i></a>
         <a class="ww-ico-btn ${redoLen ? "" : "is-dis"}" data-wwact="redo" data-tooltip="Повторить (${redoLen}) · Ctrl+Y"><i class="fa-solid fa-rotate-right"></i></a>
-        <a class="ww-ico-btn" data-wwact="toggle-edit-mode" data-tooltip="Свернуть студию Редактора"><i class="fa-solid fa-chevron-left"></i></a>
+        <a class="ww-ico-btn" data-wwact="toggle-edit-mode" data-tooltip="Вернуться к обзору"><i class="fa-solid fa-chevron-left"></i></a>
       </span>
     </div>
     <section class="ww-sec">

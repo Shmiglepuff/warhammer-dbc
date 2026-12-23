@@ -33,11 +33,15 @@ export function stageHintText(isGM) {
     return "WASD — полёт · ЛКМ — вращение/выбор · ПКМ — панорама · Esc — в Паутину";
   }
   if (ST.pathMode) {
-    const wLbl = CORRIDOR_WIDTHS[ST.pathWidth]?.label || "";
-    if (!ST.pathFrom) return `Маршрут (${wLbl}): выберите начальный узел`;
-    if (!ST.pathTo) return `Маршрут (${wLbl}): выберите конечный узел`;
-    return `Маршрут (${wLbl}): кликните по узлу для нового расчёта`;
+    if (ST.pathFrom && ST.pathTo && !ST.pathPicking) return ST.pathResult
+      ? "Выберите шаг маршрута, чтобы приблизить его на карте" : "Измените габарит или выберите другой узел";
+    return (ST.pathPicking === "from" || (!ST.pathPicking && !ST.pathFrom)) ? "Выберите начало пути" : "Выберите цель";
   }
+  if (ST.localView) return "Только прямые связи　 ·　 Нажмите «Вся карта», чтобы вернуть всю сеть";
+  if (!isGM || ST.asPlayer || !ST.editMode) return ST.neighbors?.nodeIds.size
+    ? "Голубым выделены прямые переходы" : is3DActive()
+      ? "Выберите место на карте или в списке　 ·　 WASD — полёт　 ·　 ПКМ — вращение"
+      : "Выберите место на схеме　 ·　 WASD — сдвиг　 ·　 Колесо — масштаб";
   const nav = is3DActive()
     ? "WASD — полёт · Shift — быстрее · Alt+ЛКМ — высота узла · ПКМ — орбита · 2×ЛКМ — диорама"
     : "WASD или ПКМ — сдвиг · ЛКМ — выбор/перетащить · Колесо — зум · 2×ЛКМ — диорама";
@@ -208,8 +212,8 @@ export function syncStageCtlButtons(host) {
   if (engBtn) {
     const ic = engBtn.querySelector("i");
     const sp = engBtn.querySelector("span");
-    if (ic) ic.className = `fa-solid ${use3d ? "fa-cube" : "fa-map"}`;
-    if (sp) sp.textContent = use3d ? "3D Сфера" : "2D Схема";
+    if (sp) sp.textContent = use3d ? "Схема 2D" : "Сфера 3D";
+    if (ic) ic.className = use3d ? "fa-solid fa-map" : "fa-solid fa-cube";
     engBtn.classList.toggle("is-on", use3d);
   }
   const pBtn = host.querySelector('[data-wwact="cam-pause"]');
@@ -217,6 +221,7 @@ export function syncStageCtlButtons(host) {
     const ic = pBtn.querySelector("i");
     if (ic) ic.className = `fa-solid ${ST.paused ? "fa-play" : "fa-pause"}`;
     pBtn.classList.toggle("is-on", ST.paused);
+    pBtn.lastChild.textContent = ST.paused ? "Включить анимацию" : "Пауза анимации";
   }
   host.querySelectorAll('[data-wwact="cam-preset"]').forEach(b => {
     b.classList.toggle("is-on", b.dataset.val === ST.camPreset);
@@ -250,30 +255,45 @@ export function ensureScaffold(host) {
       <canvas class="ww-ov2d"></canvas>
       <canvas class="ww-canvas"></canvas>
       <div class="ww-stage-top">
+        <details class="ww-menu ww-layers-menu"><summary><i class="fa-solid fa-layer-group"></i> Слои <i class="fa-solid fa-chevron-down"></i></summary>
         <div class="ww-legend" role="group" aria-label="Фильтры слоёв Паутины">
           <button type="button" class="ww-leg-item" data-wwlayer="arterial" data-tooltip="Переключить главные артерии"><i class="ww-leg-swatch is-giant" style="--c:#78c1d9"></i>Артерии</button>
           <button type="button" class="ww-leg-item" data-wwlayer="secondary" data-tooltip="Переключить ветви и капилляры"><i class="ww-leg-swatch is-med" style="--c:#6b91b9"></i>Ветви</button>
           <button type="button" class="ww-leg-item" data-wwlayer="breached" data-tooltip="Переключить прорывы Варпа и нарушенные пути"><i class="ww-leg-swatch is-med" style="--c:#ff638a"></i>Прорывы</button>
           <button type="button" class="ww-leg-item" data-wwlayer="rings" data-tooltip="Переключить орбитальные рунные кольца"><i class="ww-leg-swatch is-narrow" style="--c:#82b5e0"></i>Кольца</button>
-          <button type="button" class="ww-leg-item" data-wwlayer="strata" data-tooltip="Переключить сферы и сетку эшелонов"><i class="ww-leg-swatch is-narrow" style="--c:#5ce6f2"></i>Слои</button>
+          <button type="button" class="ww-leg-item" data-wwlayer="strata" data-tooltip="Переключить сферы и сетку эшелонов"><i class="ww-leg-swatch is-narrow" style="--c:#5ce6f2"></i>Сетка сферы</button>
+          <button type="button" class="ww-leg-item ww-3d-only" data-wwlayer="insets" data-tooltip="Показать сечение прохода и резонанс врат"><i class="fa-solid fa-gauge"></i>Приборы</button>
           <button type="button" class="ww-leg-item" data-wwlayer="labels" data-tooltip="Показать / скрыть подписи узлов и зон (L)"><i class="fa-solid fa-tags" style="font-size:10px;opacity:0.86"></i>Подписи</button>
         </div>
+        </details>
         <div class="ww-banner-slot"></div>
+        <details class="ww-menu ww-help"><summary><i class="fa-regular fa-circle-question"></i> Управление</summary>
+          <div>
+            <b>Поиск и перемещение</b>
+            <p>Нажмите / и введите название. Enter выберет первое совпадение.</p>
+            <p>Двойной щелчок по узлу открывает локацию. Чтобы вернуться, нажмите Esc.</p>
+            <p>В «Маршруте» выберите начало и цель на карте или в списке. Нажмите на название, чтобы заменить точку.</p>
+            <dl><dt>WASD</dt><dd>Полёт или сдвиг</dd><dt>Shift</dt><dd>Ускорение</dd><dt>PgUp / PgDn</dt><dd>Высота в 3D</dd>
+            <dt>ПКМ</dt><dd>Вращение в 3D</dd><dt>Колесо</dt><dd>Масштаб</dd><dt>L</dt><dd>Подписи</dd></dl>
+          </div>
+        </details>
       </div>
       <div class="ww-empty-slot"></div>
       <div class="ww-strata-slot"></div>
       <div class="ww-stage-hint"></div>
       <div class="ww-stage-ctl">
-        <button type="button" class="ww-btn is-sm ww-3d-only" data-wwact="cam-preset" data-val="cinematic" data-tooltip="Низкий 3D-облёт (Battlefleet)"><i class="fa-solid fa-jet-fighter-up"></i></button>
-        <button type="button" class="ww-btn is-sm ww-3d-only is-on" data-wwact="cam-preset" data-val="overview" data-tooltip="3D Паутина — объёмный обзор"><i class="fa-solid fa-cube"></i></button>
-        <button type="button" class="ww-btn is-sm ww-3d-only" data-wwact="cam-preset" data-val="top" data-tooltip="Вид строго сверху"><i class="fa-solid fa-border-all"></i></button>
-        <button type="button" class="ww-btn is-sm ww-3d-only" data-wwact="cam-tilt" data-tooltip="Переключить 3D-наклон / плоский вид сверху"><i class="fa-solid fa-layer-group"></i></button>
-        <button type="button" class="ww-btn is-sm ww-3d-only" data-wwact="cam-pause" data-tooltip="Пауза / пуск 3D-анимации"><i class="fa-solid fa-pause"></i></button>
-        <button type="button" class="ww-btn is-sm" data-wwact="export-png" data-tooltip="Сохранить снимок Паутины (PNG)"><i class="fa-solid fa-camera"></i></button>
-        <button type="button" class="ww-btn is-sm" data-wwact="zoom" data-val="1.25" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></button>
-        <button type="button" class="ww-btn is-sm" data-wwact="zoom" data-val="0.8" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></button>
-        <button type="button" class="ww-btn is-sm" data-wwact="fit" data-tooltip="Вписать всю Паутину"><i class="fa-solid fa-expand"></i></button>
-        <button type="button" class="ww-btn is-sm ww-mode-switch" data-wwact="toggle-engine" data-tooltip="Переключить вид: объёмная 3D-сфера ↔ плоская 2D-схема (удобно для точного черчения)"><i class="fa-solid fa-cube"></i><span>3D</span></button>
+        <details class="ww-menu ww-camera-menu"><summary><i class="fa-solid fa-video"></i> Камера <i class="fa-solid fa-chevron-up"></i></summary><div>
+          <button type="button" class="ww-3d-only" data-wwact="cam-preset" data-val="overview"><i class="fa-solid fa-cube"></i>Объёмный обзор</button>
+          <button type="button" class="ww-3d-only" data-wwact="cam-preset" data-val="top"><i class="fa-solid fa-border-all"></i>Вид сверху</button>
+          <button type="button" class="ww-3d-only" data-wwact="cam-preset" data-val="cinematic"><i class="fa-solid fa-jet-fighter-up"></i>Низкий облёт</button>
+          <button type="button" class="ww-3d-only" data-wwact="cam-tilt"><i class="fa-solid fa-layer-group"></i>Сменить наклон</button>
+          <button type="button" class="ww-3d-only" data-wwact="cam-pause"><i class="fa-solid fa-pause"></i>Анимация</button>
+          <button type="button" data-wwact="export-png"><i class="fa-solid fa-camera"></i>Снимок карты</button>
+        </div></details>
+        <button type="button" class="ww-mode-switch" data-wwact="toggle-engine" data-tooltip="Переключить между схемой и сферой"><i></i><span>Схема 2D</span></button>
+        <button type="button" data-wwact="fit" data-tooltip="Показать всю Паутину"><i class="fa-solid fa-expand"></i>Вся карта</button>
+        <button type="button" data-wwact="zoom" data-val="0.8" aria-label="Отдалить" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></button>
+        <button type="button" data-wwact="zoom" data-val="1.25" aria-label="Приблизить" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></button>
       </div>
       <div class="ww-warp-flash" aria-hidden="true"></div>
     </div>

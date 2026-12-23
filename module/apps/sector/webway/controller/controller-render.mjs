@@ -1,3 +1,4 @@
+import { nodeWorldY } from "../webway-meshes-gl.mjs";
 // module/apps/sector/webway/controller/controller-render.mjs
 // Цикл отрисовки 3D/2D Паутины и Уровня 2 (3D-диорамы), синхронизация DOM-хрома и публичные хуки камеры.
 
@@ -8,17 +9,19 @@ import { library, elevationChart } from "../workshop/panel.mjs";
 import { cityRail, cityInspector, cityTop } from "../commorragh/panel.mjs";
 import { D, activeAtlasId } from "../../state-storage.mjs";
 import { findWebwayPath } from "../webway-model.mjs";
+import { renderWayfinder } from "../inspector/wayfinder.mjs";
+import { adjacentPlaces, neighborhood, groupPose, setMapMode } from "./wayfinding.mjs";
 import { renderWebwayCanvas, fitWebwayCamera } from "../webway-canvas.mjs";
 import { renderWebwayOverlay2D } from "../webway-overlay2d.mjs";
 import { renderDioramaOverlay2D } from "../webway-diorama-webgl.mjs";
 import {
-  renderWebwayTopbar, renderWebwayRail, renderWebwayInspector, renderOverviewListsHtml, renderRouteSteps,
+  renderWebwayTopbar, renderWebwayRail, renderWebwayInspector, renderRouteSteps,
   renderWebwayEmptyOverlay,
   renderDioramaTopbar, renderDioramaRail, renderDioramaStrataRail, renderDioramaInspector
 } from "../webway-inspector.mjs";
 import {
   ST, isAnimOff, currentWebway, getProjectedView, getCachedPathSets,
-  invalidateWebwayCache, is3DActive, computeIntelHighlight, measureStage, configureCam3D
+  invalidateWebwayCache, is3DActive, computeIntelHighlight, measureStage, configureCam3D, computeWebwayFit3D
 } from "./controller-state.mjs";
 import {
   stageHintText, activeDioramaBannerHtml, activeModeBannerHtml,
@@ -96,17 +99,17 @@ export function drawFrame(overrideW = null) {
   const effOverride = overrideW || ST.livePreviewW;
   const isOverride = Boolean(effOverride);
   const W = effOverride || currentWebway();
-  const view = getProjectedView(W, isGM, ST.asPlayer, isOverride);
+  const view = ST.localView || getProjectedView(W, isGM, ST.asPlayer, isOverride);
   const use3d = is3DActive();
   stage.classList.toggle("is-3d", use3d);
 
-  const intelHighlight = computeIntelHighlight(W, isGM);
+  const intelHighlight = ST.neighbors || computeIntelHighlight(W, isGM);
   const { pathNodeSet, pathEdgeSet } = getCachedPathSets();
   const selKey = ST.sel ? `${ST.sel.kind}:${ST.sel.id}` : "";
   const hovKey = ST.hover ? `${ST.hover.kind}:${ST.hover.id}` : "";
   const pathKey = ST.pathResult ? `${ST.pathFrom}|${ST.pathTo}|${ST.pathWidth}|${ST.pathResult.hops}` : "";
-  const intelKey = intelHighlight ? `${ST.sel?.id || ""}:${intelHighlight.edgeIds.size}` : "";
-  const layerKey = `${ST.layers.arterial ? 1 : 0}${ST.layers.secondary ? 1 : 0}${ST.layers.breached ? 1 : 0}${ST.layers.rings ? 1 : 0}${ST.layers.strata ? 1 : 0}${ST.layers.labels ? 1 : 0}`;
+  const intelKey = intelHighlight ? `${ST.neighbors ? "direct" : "intel"}:${ST.sel?.id || ""}:${intelHighlight.edgeIds.size}` : "";
+  const layerKey = `${ST.localView ? ST.sel?.id : ""}|${ST.layers.insets ? 1 : 0}|${ST.layers.arterial ? 1 : 0}${ST.layers.secondary ? 1 : 0}${ST.layers.breached ? 1 : 0}${ST.layers.rings ? 1 : 0}${ST.layers.strata ? 1 : 0}${ST.layers.labels ? 1 : 0}`;
   const toolKey = `${ST.tool}:${ST.nodeKind}:${ST.stability}:${ST.zoneKind}:${ST.corridorNexus ? 1 : 0}:${ST.editMode ? 1 : 0}`;
   const baseKey = isOverride ? "" : `${ST.dataRev}|${isGM ? 1 : 0}|${ST.asPlayer ? 1 : 0}|${layerKey}`;
   const geomKey = baseKey ? `${baseKey}|${pathKey}|${intelKey}` : "";
@@ -160,7 +163,7 @@ export function drawFrame(overrideW = null) {
 
   const canvas2d = host.querySelector(".ww-canvas");
   if (!canvas2d) return;
-  if (!ST.cam2d) ST.cam2d = fitWebwayCamera(W, vw, vh);
+  if (!ST.cam2d) ST.cam2d = fitWebwayCamera({ ...W, nodes: view.nodes }, vw, vh);
   ST.webwayLabelBoxes = renderWebwayCanvas(canvas2d, W, view, { ...renderState, cam: ST.cam2d }) || [];
   ST.dirtyFrame = false;
 }
@@ -260,6 +263,7 @@ export function renderChromeAndCanvas(host, ctx) {
   const aid = activeAtlasId();
   if (ST.atlasId !== aid) {
     ST.atlasId = aid;
+    setMapMode(ST, "browse");
     ST.livePreviewW = null;
     ST.cam2d = null;
     ST.cam3dFitted = false;
@@ -282,24 +286,35 @@ export function renderChromeAndCanvas(host, ctx) {
   const view = getProjectedView(W, isGM, ST.asPlayer);
   // При смене режима видимости, удалении узлов или перемене габарита
   // сверяем путь с текущей картой до отрисовки подписей и досье.
-  if (!ST.pathMode || (ST.pathFrom && !view.nodes.some(n => n.id === ST.pathFrom))) {
-    ST.pathFrom = null;
-    ST.pathTo = null;
-    ST.pathResult = null;
-  } else if (ST.pathFrom && ST.pathTo) {
-    if (!view.nodes.some(n => n.id === ST.pathTo)) ST.pathTo = null;
-    ST.pathResult = ST.pathTo ? findWebwayPath(W, ST.pathFrom, ST.pathTo, {
+  if (!ST.pathMode) {
+    ST.pathFrom = ST.pathTo = ST.pathResult = null;
+    ST.pathPicking = "";
+  } else {
+    if (!view._nodeMap.has(ST.pathFrom)) ST.pathFrom = null;
+    if (!view._nodeMap.has(ST.pathTo)) ST.pathTo = null;
+    ST.pathResult = ST.pathFrom && ST.pathTo ? findWebwayPath(W, ST.pathFrom, ST.pathTo, {
       minWidth: ST.pathWidth, isGM, asPlayer: ST.asPlayer
     }) : null;
   }
-  if (ST.asPlayer && ST.sel) {
-    if (ST.sel.kind === "node" && !view.nodes.some(n => n.id === ST.sel.id)) ST.sel = null;
-    else if (ST.sel.kind === "edge" && !view.edges.some(e => e.id === ST.sel.id)) ST.sel = null;
-    else if (ST.sel.kind === "zone" && !view.zones.some(z => z.id === ST.sel.id)) ST.sel = null;
+  if (ST.sel) {
+    const list = ST.sel.kind === "node" ? view.nodes : ST.sel.kind === "edge" ? view.edges : view.zones;
+    if (!list.some(n => n.id === ST.sel.id)) ST.sel = null;
   }
 
   const isPlayerView = !isGM || ST.asPlayer;
   const isDio = ST.level === 2;
+  const editingMap = !isDio && !isPlayerView && ST.editMode && !ST.pathMode;
+  const guided = !isDio && !editingMap && !ST.dossier;
+  ST.neighbors = guided && !ST.pathMode && ST.sel?.kind === "node" ? adjacentPlaces(view,ST.sel.id) : null;
+  if (!ST.neighbors?.nodeIds.size) ST.localOnly = false;
+  ST.localView = ST.localOnly ? neighborhood(view, ST.sel.id, ST.neighbors) : null;
+  host.classList.toggle("ww-local", !!ST.localView);
+  host.classList.toggle("ww-atlas", !isDio);
+  host.classList.toggle("ww-browse", !isDio && !editingMap);
+  host.classList.toggle("ww-routing", !isDio && ST.pathMode);
+  if (!isDio) {
+    for (const menu of host.querySelectorAll(".ww-menu[open]")) menu.open = false;
+  }
   if (isDio) {
     syncActiveDioramaFromWebway(W, isGM);
     if (ST.asPlayer && ST.dioramaSelId && !ST.dioramaData?.nodes?.some(n => n.id === ST.dioramaSelId)) {
@@ -343,7 +358,7 @@ export function renderChromeAndCanvas(host, ctx) {
       if(workshop.tool==="place")railSlot.querySelector('[data-wwact="cc-w-asset"][data-id="'+CSS.escape(workshop.asset)+'"]')?.parentElement.classList.add("chosen");
     }else railSlot.innerHTML = studio ? library(workshop) : city && !ST.city.builder ? "" : isDio
       ? renderDioramaRail({ data: ST.dioramaData, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length, isCustom: dioIsCustom })
-      : renderWebwayRail({ W, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length });
+      : editingMap ? renderWebwayRail({ W, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length }) : "";
     if(studio&&workshop.tool==="terrain")elevationChart(railSlot,workshop);
     const sameLibrary=railSlot.dataset.wcategory===workshop?.category;
     railSlot.dataset.wkey=cacheKey;railSlot.dataset.wcategory=workshop?.category||"";
@@ -359,6 +374,7 @@ export function renderChromeAndCanvas(host, ctx) {
 
   const insp = host.querySelector(".ww-insp");
   if (insp) {
+    insp.classList.toggle("ww-guided", guided && !ST.inspCollapsed);
     if (isDio) {
       const restore = captureScroll(insp);
       insp.classList.toggle("is-collapsed", Boolean(ST.inspCollapsed));
@@ -379,23 +395,25 @@ export function renderChromeAndCanvas(host, ctx) {
         }
       }
     } else {
-      const activeSearch = document.activeElement?.matches?.("#wh-sector [data-wwsearch]");
-      if (!activeSearch) {
-        const restore = captureScroll(insp);
-        insp.classList.toggle("is-collapsed", Boolean(ST.inspCollapsed));
-        insp.innerHTML = renderRouteSteps(view, ST)
-          + renderWebwayInspector({ W, view, sel: ST.sel, isGM, asPlayer: ST.asPlayer, ctx, uiState: ST });
-        restore?.();
-      } else {
-        const resBox = insp.querySelector(".ww-overview-results");
-        if (resBox) {
-          resBox.innerHTML = renderOverviewListsHtml({
-            view,
-            showAll: Boolean(isGM && !ST.asPlayer),
-            filterKey: ST.overviewFilter,
-            query: ST.searchQuery
-          });
-        }
+      const activeSearch = insp.contains(document.activeElement) && document.activeElement.matches("[data-wwsearch]");
+      const cursor = activeSearch ? document.activeElement.selectionStart : null;
+      const key = [aid,editingMap,ST.pathMode,ST.dossier,ST.sel?.id,ST.overviewFilter,ST.pathPicking].join("|");
+      const restore = insp.dataset.page === key ? captureScroll(insp) : null;
+      const offset = restore ? insp.querySelector(".ww-way-scroll")?.scrollTop : 0;
+      insp.dataset.page = key;
+      insp.classList.toggle("is-collapsed", Boolean(ST.inspCollapsed));
+      const back = ST.dossier && !ST.inspCollapsed && !editingMap
+        ? '<button type="button" class="ww-back-guide" data-wwact="guide-dossier"><i class="fa-solid fa-arrow-left"></i> К навигации</button>' : "";
+      insp.innerHTML = guided && !ST.inspCollapsed
+        ? renderWayfinder(view, ST, renderRouteSteps(view,ST))
+        : back + renderWebwayInspector({ W, view, sel: ST.sel, isGM, asPlayer: ST.asPlayer, ctx, uiState: ST });
+      if (restore) restore();
+      else insp.scrollTop = 0;
+      if (offset && insp.querySelector(".ww-way-scroll")) insp.querySelector(".ww-way-scroll").scrollTop = offset;
+      if (activeSearch) {
+        const input = insp.querySelector("[data-wwsearch]");
+        input?.focus({preventScroll:true});
+        input?.setSelectionRange(cursor,cursor);
       }
     }
   }
@@ -404,7 +422,7 @@ export function renderChromeAndCanvas(host, ctx) {
   if (hintEl) hintEl.textContent = stageHintText(isGM);
 
   const bannerSlot = host.querySelector(".ww-banner-slot");
-  if (bannerSlot) bannerSlot.innerHTML = isDio ? activeDioramaBannerHtml(ST.dioramaData, isGM, W) : activeModeBannerHtml(W, isGM, view);
+  if (bannerSlot) bannerSlot.innerHTML = isDio ? activeDioramaBannerHtml(ST.dioramaData, isGM, W) : (ST.pathMode && !ST.inspCollapsed) ? "" : activeModeBannerHtml(W, isGM, view);
 
   const emptySlot = host.querySelector(".ww-empty-slot");
   if (emptySlot) {
@@ -425,6 +443,25 @@ export function renderChromeAndCanvas(host, ctx) {
   ST.stageRect = null;
   ST.camCfgKey = "";
   ST.dirtyFrame = true;
+  if (!isDio && ST.frameNext) {
+    const stage = host.querySelector(".ww-stage");
+    const {vw,vh} = measureStage(stage);
+    const ids = ST.frameNext === "route" && ST.pathResult?.nodeIds;
+    const nodes = ST.localView?.nodes || (ids ? ids.map(id=>view._nodeMap.get(id)).filter(Boolean) : null);
+    if (is3DActive()) {
+      configureCam3D(W, stage);
+      const cam = ST.cam3d;
+      const pose = nodes?.length ? groupPose(cam,nodes.map(n=>{
+        const [x,z] = cam.atlasToWorld(n.x,n.y);
+        return [x,nodeWorldY(n,W),z];
+      })) : computeWebwayFit3D(W, {pitch:cam.pitch,yaw:cam.yaw});
+      if (isAnimOff() || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) cam.jumpTo(pose);
+      else cam.animateTo(pose,380);
+    } else {
+      ST.cam2d = fitWebwayCamera({ ...W, nodes: nodes || view.nodes },vw,vh);
+    }
+    ST.frameNext = "";
+  }
   if(!ST.city?.workshop||!isAnimOff())drawFrame();
   startLoop();
 }
@@ -433,14 +470,16 @@ export function renderChromeAndCanvas(host, ctx) {
 export function focusWebwayNode(nodeId) {
   if (!nodeId) return;
   const W = currentWebway();
-  const node = W.nodes.find(n => n.id === nodeId);
+  const node = getProjectedView(W, Boolean(game.user?.isGM), ST.asPlayer).nodes.find(n => n.id === nodeId);
   if (!node) return;
   closeDioramaView();
   ST.livePreviewW = null;
   ST.sel = { kind: "node", id: node.id };
   if (is3DActive()) {
     const [tx, tz] = ST.cam3d.atlasToWorld(node.x, node.y);
-    ST.cam3d.animateTo({ tx, tz, dist: Math.min(ST.cam3d.dist, 780) }, 420);
+    const pose = { tx, ty: nodeWorldY(node,W), tz, dist: Math.min(ST.cam3d.dist,780) };
+    if (isAnimOff()) ST.cam3d.jumpTo(pose);
+    else ST.cam3d.animateTo(pose,420);
   } else {
     ST.cam2d = { x: node.x, y: node.y, zoom: 1.05 };
   }

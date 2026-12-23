@@ -40,7 +40,7 @@ export const ST = {
   cam2d: null,
   sel: null,             // { kind: "node"|"edge"|"zone", id }
   hover: null,
-  editMode: true,        // Открыта ли левая студия «Редактор Паутины» (для ГМа)
+  editMode: false,        // Открыта ли левая студия «Редактор Паутины» (для ГМа)
   inspCollapsed: false,  // Свёрнуто ли правое «Досье Паутины»
   tool: "select",        // select | node | corridor | zone | stability | fog | erase
   nodeKind: "webwayGate",
@@ -60,7 +60,10 @@ export const ST = {
   searchQuery: "",
   overviewFilter: "all",
   asPlayer: false,
-  layers: { arterial: true, secondary: true, breached: true, rings: true, strata: true, labels: true },
+  layers: { arterial: true, secondary: true, breached: true, rings: false, strata: false, insets: false, labels: true },
+  dossier: false,
+  localOnly: false, localView: null, neighbors: null, frameNext: "",
+  pathPicking: "",
   pathMode: false,
   pathWidth: "narrow",
   pathFrom: null,

@@ -16,6 +16,7 @@ import { wireWebwayKeyboard, wireWebwayDomEvents } from "./controller/controller
 import { wireWebwayStageEvents } from "./controller/controller-events-stage.mjs";
 
 const READ_ONLY_ACTIONS = new Set([
+  "toggle-neighborhood", "frame-route", "browse-webway", "guide-dossier", "reset-guide", "change-waypoint", "swap-waypoints", "pick-waypoint",
   "cam-preset", "cam-tilt", "cam-pause", "export-png", "toggle-engine",
   "fit", "zoom", "select-item", "toggle-path-mode", "set-path-width",
   "clear-path", "set-node-kind", "set-stability", "set-corridor-width",

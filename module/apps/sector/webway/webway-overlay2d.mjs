@@ -82,9 +82,9 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
   // Защитные зоны UI (легенда, подсказка, панель камеры и врезки — во время рисования врезки скрыты, чтобы не мешать!)
   const uiSafeZones = [
     { x1: 0, y1: 0, x2: cssW, y2: state.hudHeight || 46 },
-    { x1: 0, y1: Math.max(0, cssH - 46), x2: Math.min(cssW, 470), y2: cssH },
+    { x1: 0, y1: Math.max(0, cssH - 94), x2: cssW, y2: cssH },
     { x1: Math.max(0, cssW - 360), y1: Math.max(0, cssH - 46), x2: cssW, y2: cssH },
-    ...(isDrawingTool ? [] : getWebwayInsetSafeZones(cssW, cssH))
+    ...(isDrawingTool || state.layers?.insets === false ? [] : getWebwayInsetSafeZones(cssW, cssH))
   ];
 
   ctx.textAlign = "center";
@@ -516,7 +516,7 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
   const labelBoxes = paintLabels(ctx, nodeLabelOps);
 
   // ── 5. Парящие круговые голографические врезки (скрываются при активных инструментах рисования, чтобы не загораживать карту) ──
-  if (!isDrawingTool) renderWebwayCutawayInsets(ctx, cssW, cssH, view, state, W);
+  if (!isDrawingTool && state.layers?.insets !== false) renderWebwayCutawayInsets(ctx, cssW, cssH, view, state, W);
   const cached = _ovCache.get(canvas);
   if (cached) cached.labelBoxes = labelBoxes;
   return labelBoxes;
