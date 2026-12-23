@@ -1,3 +1,4 @@
+import { navigatorSustainUpdates } from "../../../helpers/navigator.mjs";
 // module/sheets/character/listeners/powers.mjs — слушатели листа персонажа (рефакторинг 2026-10-26)
 // Вызывается из activateListeners как bindPowers.call(sheet, html) — `this` = лист.
 import { imperialFaithByKey } from "../../../constants/imperial-faith.mjs";
@@ -45,13 +46,10 @@ export function bindPowers(html) {
     ev.stopPropagation();
     const id = ev.currentTarget.dataset.itemId;
     const on = ev.currentTarget.checked;
-    // Можно поддерживать только одну Силу навигатора одновременно
-    const updates = [];
-    for (const it of this.actor.items) {
-      if (it.type !== "navigatorPower") continue;
-      const want = it.id === id ? on : false;
-      if ((it.system.isSustained || false) !== want)
-        updates.push({ _id: it.id, "system.isSustained": want });
+    const updates = navigatorSustainUpdates(this.actor.items, id, on);
+    if (!updates.length && on && !this.actor.items.get(id)?.system.isSustained) {
+      ev.currentTarget.checked = false;
+      ui.notifications.warn("Снимите обычное поддержание перед применением другой силы.");
     }
     if (updates.length) await this.actor.updateEmbeddedDocuments("Item", updates);
   });

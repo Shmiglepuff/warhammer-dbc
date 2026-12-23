@@ -20,15 +20,16 @@ import {
 } from "./ship/damage-control.mjs";
 
 const SPOT = {
+  occulum: [0.34, 0.25], astropath: [0.66, 0.25],
   augur: [0.5, 0.07], bridge: [0.5, 0.3], voidShield: [0.5, 0.42], gellar: [0.5, 0.52],
   lifeSustainer: [0.5, 0.6], quarters: [0.5, 0.67], hold: [0.5, 0.75], warp: [0.5, 0.83], drive: [0.5, 0.93],
   supplemental: [0.5, 0.5], other: [0.5, 0.5]
 };
 const ARC_SPOT = { prow: [0.5, 0.15], dorsal: [0.5, 0.37], port: [0.18, 0.47], star: [0.82, 0.47], keel: [0.5, 0.58], "": [0.5, 0.25] };
-export const ESSENTIAL = ["bridge", "augur", "voidShield", "gellar", "lifeSustainer", "quarters", "warp", "drive"];
-const GI = { drive: "rocket-thruster", warp: "vortex", gellar: "magic-shield", voidShield: "energy-shield", bridge: "watchtower",
+export const ESSENTIAL = ["bridge", "augur", "voidShield", "gellar", "lifeSustainer", "quarters", "warp", "drive", "occulum", "astropath"];
+const GI = { occulum: "eye", astropath: "radar-dish", drive: "rocket-thruster", warp: "vortex", gellar: "magic-shield", voidShield: "energy-shield", bridge: "watchtower",
   lifeSustainer: "lungs", quarters: "night-sleep", augur: "radar-dish", weapon: "crosshair", hold: "cargo-crate",
-  supplemental: "spanner", other: "cog", hull: "space-shuttle" };
+  history: "cog", supplemental: "spanner", other: "cog", hull: "space-shuttle" };
 const WT_GI = { macrobattery: "bright-explosion", lance: "lightning-helix", nova: "sun", torpedo: "rocket", bay: "jet-fighter", other: "crosshair" };
 const ARC_ABBR = { prow: "Н", dorsal: "НП", port: "ЛБ", star: "ПБ", keel: "К" };
 const ARC_LABEL = { prow: "Нос", dorsal: "Надпалубная", port: "Левый борт", star: "Правый борт", keel: "Киль" };
@@ -87,7 +88,7 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
   };
   let num = 0, supIdx = 0;
   const numOf = new Map();
-  const order = [...ESSENTIAL, "weapon", "hold", "supplemental", "other"];
+  const order = [...ESSENTIAL, "weapon", "hold", "supplemental", "other", "history"];
   const sorted = comps.filter(i => i.system.kind !== "hull").sort((a, b) => order.indexOf(a.system.kind) - order.indexOf(b.system.kind));
   for (const it of sorted) {
     const k = it.system.kind;
@@ -120,7 +121,7 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
         ? (ARC_ABBR[i.system.weapon?.arc] ? `ангар · ${ARC_ABBR[i.system.weapon.arc]}` : "ангар")
         : "без позиции"
     }));
-  const extras = comps.filter(i => ["supplemental", "hold", "other"].includes(i.system.kind)).map(i => withN(i));
+  const extras = comps.filter(i => ["supplemental", "hold", "other", "history"].includes(i.system.kind)).map(i => withN(i));
 
   // ── инспектор ──
   let insp = null;

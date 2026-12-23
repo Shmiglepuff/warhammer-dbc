@@ -2,7 +2,7 @@
   "id": "warhammer-dbc",
   "title": "Warhammer DBC",
   "description": "Система для Warhammer 40k — DBC (Doom BC). Объединяет Rogue Trader, Dark Heresy и другие линейки.",
-  "version": "0.9.10",
+  "version": "0.9.11",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
@@ -14,7 +14,7 @@
   ],
   "url": "https://github.com/Shmiglepuff/warhammer-dbc",
   "manifest": "https://github.com/Shmiglepuff/warhammer-dbc/releases/latest/download/system.json",
-  "download": "https://github.com/Shmiglepuff/warhammer-dbc/releases/download/v0.9.10/warhammer-dbc.zip",
+  "download": "https://github.com/Shmiglepuff/warhammer-dbc/releases/download/v0.9.11/warhammer-dbc.zip",
   "esmodules": [
     "warhammer-dbc.mjs"
   ],
@@ -396,6 +396,45 @@
       "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-bestiary.webp"
     },
     {
+      "name": "void-adversaries",
+      "label": "Книга Пустоты · Противники и станции",
+      "path": "packs/void-adversaries",
+      "type": "Actor",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "NONE",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-bestiary.webp"
+    },
+    {
+      "name": "void-tables",
+      "label": "Книга Пустоты · Таблицы бросков",
+      "path": "packs/void-tables",
+      "type": "RollTable",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "NONE",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-bestiary.webp"
+    },
+    {
+      "name": "void-reference",
+      "label": "Книга Пустоты · Справочник",
+      "path": "packs/void-reference",
+      "type": "JournalEntry",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "NONE",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-bestiary.webp"
+    },
+    {
       "name": "mutations",
       "label": "Мутации и Дары Богов — Библиотека (DBC)",
       "path": "packs/mutations",
@@ -462,6 +501,9 @@
           "sorting": "m",
           "packs": [
             "ship-components",
+            "void-reference",
+            "void-tables",
+            "void-adversaries",
             "vehicle-equipment",
             "vehicle-traits",
             "vehicle-weapons",

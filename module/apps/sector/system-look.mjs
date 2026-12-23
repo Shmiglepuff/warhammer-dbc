@@ -72,7 +72,7 @@ export function modelsForBodyType(bt) {
 }
 
 export const STAR_TINT = {
-  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8eef8",
+  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8eef8", blueWhiteStar: "#b7dafa", yellowWhiteStar: "#ffedbb",
   blueGiant: "#7ab8f0", redGiant: "#d04c2c", supergiant: "#f6e2a6", whiteDwarf: "#d9e4f2",
   neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42",
   whiteHole: "#eef8ff", redHole: "#ff3348", greenStar: "#38f08c", violetStar: "#c062ff",
@@ -80,14 +80,14 @@ export const STAR_TINT = {
   flareStar: "#e07828", protostar: "#d472a8", variable: "#dfb466"
 };
 export const STAR_SIZE = {
-  yellowDwarf: 94, orangeDwarf: 86, redDwarf: 76, whiteStar: 98, blueGiant: 128, redGiant: 138,
+  yellowDwarf: 94, orangeDwarf: 86, redDwarf: 76, whiteStar: 98, blueWhiteStar: 104, yellowWhiteStar: 97, blueGiant: 128, redGiant: 138,
   supergiant: 152, whiteDwarf: 54, neutronStar: 52, pulsar: 58, blackHole: 110,
   whiteHole: 112, redHole: 118, greenStar: 98, violetStar: 102, darkStar: 92,
   magnetar: 62, prismaticStar: 108, wolfRayet: 126,
   flareStar: 82, protostar: 106, variable: 88
 };
 export const STAR_TEX = {
-  yellowDwarf: "yellow", orangeDwarf: "orange", redDwarf: "red", whiteStar: "white", blueGiant: "blue",
+  yellowDwarf: "yellow", orangeDwarf: "orange", redDwarf: "red", whiteStar: "white", blueWhiteStar: "white", yellowWhiteStar: "white", blueGiant: "blue",
   redGiant: "red", supergiant: "yellow", whiteDwarf: "white", neutronStar: "white", pulsar: "blue",
   blackHole: "orange", whiteHole: "white", redHole: "red", greenStar: "blue", violetStar: "violet",
   darkStar: "violet", magnetar: "blue", prismaticStar: "white", wolfRayet: "blue",
@@ -101,6 +101,8 @@ export const STAR_ANIM = {
   supergiant:    "star-supergiant.webp",
   blueGiant:     "star-blue.webp",
   whiteStar:     "star-white.webp",
+  blueWhiteStar:     "star-white.webp",
+  yellowWhiteStar:     "star-white.webp",
   whiteDwarf:    "star-white.webp",
   neutronStar:   "star-pulsar.webp",
   pulsar:        "star-pulsar.webp",
@@ -124,6 +126,8 @@ export const STAR_FILTER = {
   redGiant:      "none",
   blueGiant:     "none",
   whiteStar:     "none",
+  blueWhiteStar:   "sepia(0.35) hue-rotate(160deg) saturate(1.7)",
+  yellowWhiteStar: "sepia(0.4) saturate(1.3)",
   whiteDwarf:    "none",
   supergiant:    "none",
   neutronStar:   "none",

@@ -152,7 +152,7 @@ export async function seedArsenalPowers() {
   if (failures.length) throw failures[0];
 }
 
-/** Сидер сил навигатора («Книга Пустоты», стр. 181–184) — регистрируется последним. */
+/** Сидер сил навигатора («Книга Пустоты», с. 155–158) — регистрируется последним. */
 export function registerNavigatorPowersSeeder() {
   registerSeeder("navigator-powers", ["navigator-powers.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { NAVIGATOR_POWER_LIBRARY } = await import("../../constants/navigator-powers.mjs");
@@ -160,7 +160,7 @@ export function registerNavigatorPowersSeeder() {
     const pack = game.packs.get("warhammer-dbc.navigator-powers");
     if (!pack) throw new Error("Warhammer DBC | Компендиум 'navigator-powers' не найден.");
     const NAV_SYNC_KEYS = [
-      "description", "notes", "xpCost", "requirement", "action", "sustainable",
+      "description", "notes", "xpCost", "requirement", "action", "sustainable", "freeSustain",
       "testChar", "testMod", "opposed", "range", "powerKind",
       "damage", "damageType", "penetration", "effect", "book", "source"
     ];

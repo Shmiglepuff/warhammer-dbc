@@ -1,6 +1,7 @@
 // module/hooks/chat-vehicle-ship.mjs
 // Обработчики кнопок урона технике и пустотным кораблям в карточках чата.
 
+import { spendShields } from "../combat/void-watch.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
 import {
   applyShipCriticalToActor,
@@ -146,10 +147,15 @@ export function bindVehicleShipHandlers(html) {
       if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
       el.disabled = true;
       try {
-        await actor.update({ "system.voidShieldsDown": true });
-        ui.notifications.info(`${actor.name}: пустотные щиты схлопнуты (VS = 0). Восстановите на листе, когда накопятся.`);
-      } finally {
+        const count = Number(el.dataset.vsCount);
+        if (!count) await actor.update({ "system.voidShieldsDown": true });
+        else {
+          const result = await spendShields(actor, count, el.dataset.vsReceipt, el.dataset.vsFace);
+          el.textContent = result.repeat ? "Уже учтено" : `Погашено: ${result.used} VS`;
+        }
+      } catch (error) {
         el.disabled = false;
+        throw error;
       }
     });
   });

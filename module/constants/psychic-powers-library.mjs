@@ -1,3 +1,4 @@
+import { VOID_PSYCHIC } from "./void-psychic.mjs";
 /**
  * Библиотека Псайканы (психосилы) — Warhammer DBC.
  *
@@ -91,7 +92,24 @@ const RARE = ["РЕДКИЕ ДИСЦИПЛИНЫ"];
 // dv = разделяемая опция для Прорицания (психотест Psyniscience(P)).
 const dv = { tc: "psyniscience" };
 
+const VOID_DISCIPLINES = {
+  "Тауматургия": "thaumaturgy", "Телепатия": "telepathy", "Прорицание": "divination",
+  "Пиромантия": "pyromancy", "Телекинез": "telekinesis", "Колдовство": "sorcery",
+  "Void/Пустота": "void", "Soul Ward/Духовная опека": "soulWard"
+};
+
+const voidPowers = VOID_PSYCHIC.map(([name, group, options]) => {
+  const power = P(name, options);
+  const discipline = VOID_DISCIPLINES[group];
+  const ship = !group.includes("/");
+  power.folder = ["Книга Пустоты", ship ? "Корабельные психотехники" : "Дисциплины", group.split("/").at(-1)];
+  power.system.discipline = discipline;
+  if (ship) power.system.subtype = "Корабельные психотехники";
+  return compilePsychicPowerMechanics(power, { bookHint: "void" });
+});
+
 export const PSYCHIC_POWERS_LIBRARY = [].concat(
+  voidPowers,
 
   // ═══════════ ТАУМАТУРГИЯ ═══════════
   // Малые Психосилы: нельзя усиливать; Феномен только на 99; тип «Цикл» не

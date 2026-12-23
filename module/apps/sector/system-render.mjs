@@ -3,7 +3,7 @@
 
 import {
   BODY_TYPES, ZONES, STAR_CLASSES, STAR_CONFIGS, STAR_PROFILES, BODY_SIZES, GRAVITY, ATMOSPHERE_PRESENCE,
-  ATMOSPHERE_TYPE, CLIMATE, HABITABILITY, WORLD_CLASSES, WORLD_ENVIRONMENTS, IMP_CATEGORIES
+  ATMOSPHERE_TYPE, CLIMATE, HABITABILITY, WORLD_CLASSES, WORLD_ENVIRONMENTS, IMP_CATEGORIES, RESOURCE_TYPES
 } from "../../constants/star-system.mjs";
 import {
   BINARY_INTERACTION_PROFILES, WARP_RIFT_TIERS, resolveRiftPalette,
@@ -508,6 +508,13 @@ export function bodyDossierHTML(b, opts = {}) {
     : "";
   const bodyJournalUuid = b.getFlag?.("warhammer-dbc", "journalUuid") || "";
 
+  const deposits = (name, list) => Array.isArray(list) && list.length
+    ? ixSec(name, '<div class="sv-kvs one">' + list.map(d => row(RESOURCE_TYPES[d.key]?.label || d.key,
+      [d.moon ? "Спутник " + d.moon : "", d.detail, d.abundance].filter(v => v || v === 0).join(" · "))).join("") + "</div>") : "";
+  const geography = Array.isArray(s.voidTerritories) && s.voidTerritories.length
+    ? ixSec("Территории", '<div class="sv-kvs one">' + s.voidTerritories.map(t =>
+      row(t.landscape, t.traits?.join?.(" · ") || "Без особенностей")).join("") + "</div>") : "";
+  const concealed = isGM ? deposits("Скрытые залежи", s.hiddenDeposits) : "";
   const tabMain = scouted ? `
     ${lk ? `<div class="ix-art-card ix-planet-card ${s.bodyType === "gasGiant" ? "is-gas" : ""} ${s.exotic ? "is-exotic" : ""}" style="--atm:${lk.atm || "var(--sx-acc)"}"><img src="${planetSprite(b, isGM)}" alt="${esc(b.name)}"/></div>`
       : customLocImg ? `<a class="ix-loc-banner" data-act="body-art-popout" data-src="${esc(customLocImg)}" data-title="${esc(b.name)}" data-tooltip="Открыть арт крупно (можно показать игрокам)"><img src="${esc(customLocImg)}" alt="${esc(b.name)}"/><span class="ix-loc-zoom"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></span></a>`
@@ -517,24 +524,31 @@ export function bodyDossierHTML(b, opts = {}) {
     ${isGM && planetish ? `<div class="sx-btns"><button type="button" data-act="sys-planet-art" data-body="${esc(b.id)}"><i class="fa-solid fa-layer-group"></i>Конструктор планеты</button></div>` : ""}
     ${shatteredHtml}${riftHtml}${gyHtml}
     ${planetish ? ixSec("Мир", `<div class="sv-kvs">
-      ${row("Размер", BODY_SIZES[s.bodySize])}${row("Гравитация", GRAVITY[s.gravity])}
-      ${row("Атмосфера", [ATMOSPHERE_PRESENCE[s.atmospherePresence], ATMOSPHERE_TYPE[s.atmosphereType]].filter(Boolean).join(", "))}
+      ${row("Размер", s.bodyLabel || BODY_SIZES[s.bodySize])}${row("Гравитация", s.gravityLabel || GRAVITY[s.gravity])}
+      ${row("Атмосфера", [ATMOSPHERE_PRESENCE[s.atmospherePresence], ATMOSPHERE_TYPE[s.atmosphereType], s.atmosphereKind].filter(Boolean).join(", "))}
+      ${row("Материки", s.continents)}${row("Облик", s.appearance)}${row("Ориентиры", s.landmarks)}
+      ${row("Эндемик", s.endemic && [s.endemic.archetype, s.endemic.nature].filter(Boolean).join(" · "))}
       ${row("Климат", CLIMATE[s.climate])}${row("Обитаемость", HABITABILITY[s.habitability])}${row("Среда", WORLD_ENVIRONMENTS[s.worldEnv])}</div>`) : ""}
+    ${geography}
     ${(s.population?.size || s.population?.species || s.government || s.stationType) ? ixSec("Население и власть", `<div class="sv-kvs">
-      ${row("Народ", s.population?.species)}${row("Численность", s.population?.size)}${row("Власть", s.government)}${row("Станция", s.stationType)}</div>`) : ""}
+      ${row("Народ", s.population?.species)}${row("Развитие", s.natives ? s.population?.notes : "")}${row("Численность", s.population?.size)}${row("Власть", s.government)}${row("Станция", s.stationType)}</div>`) : ""}
     ${s.threat && isGM ? ixNote(`Угроза: ${esc(s.threat)}`) : ""}`
     : ixNote("Тело известно лишь по каталогу картографов. Нужна разведка, чтобы узнать ресурсы, население и ценность.", "call");
   const tabRes = scouted ? `
     ${ixSec("Ресурсы", chips.length ? `<div class="sx-res">${chips.map(c => `<span data-tooltip="${esc(c.label)}"><img src="${c.icon}" alt=""/><small>${esc(c.label)}</small><b>${c.value}</b></span>`).join("")}</div>` : ixNote("Ресурсов не обнаружено."), "с улучшениями")}
+    ${deposits("Месторождения", s.deposits)}
+    ${deposits("Малые луны", s.minorMoonDeposits)}
     ${ixSec("Развитие колонии", imps.length ? `<div class="sx-chips">${imps.map(im => {
       const cat = IMP_CATEGORIES[im.cat];
       const dim = isGM && !impVisible(im, false, s.scouted, s.revealed);
       return `<span class="sv-imp ${dim ? "dim" : ""}" data-tooltip="${esc(impTooltip(im, cat))}">${cat?.svg ? `<img src="${cat.svg}" alt=""/>` : ""}${esc(im.name)}</span>`;
     }).join("")}</div>` : "")}` : null;
   const tabOrbit = `
+    ${s.orbitalFeatures ? ixNote(esc(s.orbitalFeatures)) : ""}
     ${ixSec("На орбите", moons.map(m => ixRow({ icon: bodyIcon(m, isGM), name: esc(masked(m, isGM) ? "Неопознанный сигнал" : m.name), meta: esc(masked(m, isGM) ? "" : (BODY_TYPES[m.system.bodyType]?.label || "")), data: { "sv-body": m.id } })).join("") || ixNote("Спутников и станций нет."), moons.length ? String(moons.length) : "")}
     ${moveHTML(b, opts)}`;
-  const tabSecret = (scouted && showLore && (hasDef || s.gmNotes)) ? `
+  const tabSecret = (scouted && showLore && (hasDef || s.gmNotes || concealed)) ? `
+    ${concealed}
     ${hasDef ? ixSec(`Оборона${def.strength ? ` · ${esc(def.strength)}` : ""}`, `<div class="sv-kvs one">${row("Орудия", def.weapons)}${row("Гарнизон", def.garrison)}${row("Патрули", def.patrols !== "—" ? def.patrols : "")}${row("Примечание", def.notes)}</div>`) : ""}
     ${s.gmNotes ? `<div class="sx-secret-box"><h5><i class="fa-solid fa-user-secret"></i>${isGM ? (s.revealed ? "Раскрыто игрокам" : "Видно только Мастеру") : "Раскрытые сведения"}</h5><div>${esc(s.gmNotes)}</div></div>` : ""}` : null;
   return ixFrame({ ...base, accent: own ? `var(--oc-${own.key}, var(--brass-hi))` : undefined,

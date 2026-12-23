@@ -600,10 +600,10 @@ function inspShip(f, ctx) {
       <div class="sx-course-to"><small>Цель</small><b>${esc(ctx.nodes[plan.to]?.name || "")}</b></div>
       ${plan.legs.map((l, i) => {
         const km = l.kindMult || (l.kind === "uncharted" ? 3 : l.kind === "stable" ? 1 : 2);
-        return `<div class="sx-leg"><span class="n">${i + 1}</span><span class="t">${esc(l.aName)} → ${esc(l.bName)}<small style="color:${ROUTE_KINDS[l.kind]?.color || "#9c8a5a"}">${KIND[l.kind]}${l.routeId ? "" : " · вне маршрутов"}</small></span><b>${esc(l.formula)}${km > 1 ? `<em class="sx-leg-mult" data-tooltip="Ожидаемый множитель стабильности маршрута (1d10)">×${km}</em>` : ""}</b></div>
+        return `<div class="sx-leg"><span class="n">${i + 1}</span><span class="t">${esc(l.aName)} → ${esc(l.bName)}<small style="color:${ROUTE_KINDS[l.kind]?.color || "#9c8a5a"}">${KIND[l.kind]}${l.routeId ? "" : " · вне маршрутов"}</small></span><b>${esc(l.formula)}${km > 1 ? `<em class="sx-leg-mult" data-tooltip="Ожидаемый множитель категории маршрута (1d10)">×${km}</em>` : ""}</b></div>
         ${l.hazards.map(h => `<div class="sx-leg-hz"><i class="fa-solid fa-triangle-exclamation"></i>${esc(h.name)}: ${h.kind === "warpstorm" ? "−20 к навигации, шторм" : "+10 к Галлюцинациям"}</div>`).join("")}`;
       }).join("")}
-      <div class="sx-est"><b>${mn}–${mx}</b><small>сут.${hasMult ? ` (база ${bmn}–${bmx} × стабильность)` : ""}; бросок стабильности и Навигатор уточнят срок</small></div>
+      <div class="sx-est"><b>${mn}–${mx}</b><small>сут.${hasMult ? ` (база ${bmn}–${bmx} × категория)` : ""}. На борту. В мире ×${Number(sys.voidStores?.timeRatio)||12}. Плазма: ${sys.voidStores?.plasma == null ? "полный бак" : Math.max(0,Number(sys.voidStores.plasma))+" тун."}. Настройки в бортовом журнале.</small></div>
       ${plan.direct ? ixNote("Прямой прыжок вне известных маршрутов: стабильность хуже, путь не записан.") : ""}
       ${by ? ixNote(`Курс проложил: ${esc(by)}`) : ""}
       <div class="sx-btns">

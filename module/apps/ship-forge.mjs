@@ -8,6 +8,8 @@ import { SHIP_MODELS, HULL_MODEL, CHAOS_HULLS, MODEL_FALLBACK } from "../constan
 import { CARGO_TYPES, CREW_RATING_TABLE } from "../constants/ship.mjs";
 import { SHIP_CARGO_PRESETS } from "../constants/ship-cargo-catalog.mjs";
 import { esc } from "../helpers/html.mjs";
+import { rollShipQuirks } from "../constants/void-quirks.mjs";
+import { asBuiltIn, builtInNodes } from "../helpers/void-builtins.mjs";
 import { packIndex } from "../helpers/pack-cache.mjs";
 import { applyShipIdentity } from "../helpers/ship-identity.mjs";
 import { defaultSceneCenter } from "./bestiary-engine.mjs";
@@ -18,7 +20,7 @@ const PACK = "warhammer-dbc.ship-components";
 export const SF_CATS = [
   ["Транспорты", "transport", "transport", "Транспорт"], ["Рейдеры", "raider", "raider", "Рейдер"],
   ["Фрегаты", "frigate", "frigate", "Фрегат"], ["Лёгкие крейсеры", "lightCruiser", "lightCruiser", "Лёгкий крейсер"],
-  ["Крейсеры", "cruiser", "cruiser", "Крейсер"], ["Линейные крейсеры", "cruiser", "battlecruiser", "Линейный крейсер"],
+  ["Крейсеры", "cruiser", "cruiser", "Крейсер"], ["Линейные крейсеры", "battlecruiser", "battlecruiser", "Линейный крейсер"],
   ["Гранд-крейсеры", "grandCruiser", "grandCruiser", "Гранд-крейсер"], ["Линкоры", "battleship", "battleship", "Линкор"]
 ];
 const CAT_ORDER = SF_CATS.map(c => c[0]);
@@ -78,11 +80,11 @@ const CONDITIONS = {
   wreck:    { label: "Развалина", q: { poor: 65, common: 35, good: 0, best: 0 }, dmg: [3, 5], hi: [25, 55], pop: [35, 70], mor: [25, 55], rating: [0, 1], hist: [1, 2] }
 };
 
-const ESSENTIAL = ["drive", "bridge", "lifeSustainer", "quarters", "augur", "voidShield", "gellar", "warp"];
+const ESSENTIAL = ["drive", "bridge", "lifeSustainer", "quarters", "augur", "voidShield", "gellar", "warp", "occulum", "astropath"];
 const ARC = { "Н": "prow", "НП": "dorsal", "ПБ": "star", "ЛБ": "port", "К": "keel" };
 const ARC_LABEL = { prow: "Нос", dorsal: "Хребет", port: "Левый борт", star: "Правый борт", keel: "Киль" };
 const KIND_LABEL = { drive: "Плазм. двигатель", bridge: "Мостик", lifeSustainer: "Жизнеобесп.", quarters: "Жилые отсеки", augur: "Ауспики",
-  voidShield: "Пуст. щиты", gellar: "Поле Геллера", warp: "Варп-двигатель", weapon: "Орудие", hold: "Трюм", supplemental: "Доп. узел", history: "Предыстория" };
+  voidShield: "Пуст. щиты", gellar: "Поле Геллера", occulum: "Оккулум навигатора", astropath: "Астропатический узел", warp: "Варп-двигатель", weapon: "Орудие", hold: "Трюм", supplemental: "Доп. узел", history: "Предыстория" };
 const SUP_COUNT = { "Транспорты": [2, 3], "Рейдеры": [1, 2], "Фрегаты": [1, 2], "Лёгкие крейсеры": [2, 3], "Крейсеры": [3, 4], "Линейные крейсеры": [3, 5], "Гранд-крейсеры": [4, 5], "Линкоры": [5, 6] };
 
 // ── Имена ────────────────────────────────────────────────────────────────────
@@ -126,7 +128,7 @@ function qualityRoll(r, cond) {
 }
 
 // ── Библиотека узлов ────────────────────────────────────────────────────────
-const LIB_FIELDS = ["system.kind", "system.hulls", "system.power", "system.space", "system.sp", "system.hull", "system.chars", "system.weapon", "system.lcBonus", "system.pcBonus", "system.rarity", "folder"];
+const LIB_FIELDS = ["system.kind", "system.voidName", "system.voidId", "system.shipProps", "system.hulls", "system.power", "system.space", "system.sp", "system.hull", "system.chars", "system.weapon", "system.lcBonus", "system.pcBonus", "system.rarity", "folder"];
 let LIB = null;
 let LIB_IDX = null;
 export async function loadShipLib() {
@@ -137,6 +139,7 @@ export async function loadShipLib() {
   const folders = new Map(pack.folders.map(f => [f.id, f.name]));
   const all = idx.map(e => ({ id: e._id, name: e.name, kind: e.system?.kind || "", hulls: e.system?.hulls || "", power: Number(e.system?.power) || 0,
     space: Number(e.system?.space) || 0, sp: Number(e.system?.sp) || 0, hull: e.system?.hull || {}, chars: e.system?.chars || {}, weapon: e.system?.weapon || {},
+    voidId:e.system?.voidId, voidName:e.system?.voidName, shipProps:e.system?.shipProps,
     lc: Number(e.system?.lcBonus) || 0, folder: folders.get(e.folder) || "" }));
   LIB_IDX = idx;
   LIB = { all, hulls: all.filter(e => e.kind === "hull" && CAT_ORDER.includes(e.folder)), byKind: k => all.filter(e => e.kind === k) };
@@ -215,6 +218,14 @@ function genName(r, opts) {
 /** Узлы: обязательные в бюджете, орудия по дугам, доп. узлы по назначению, предыстория. */
 function genComps(r, lib, opts, hull, { onlyWeapons = false, keep = null } = {}) {
   const cat = opts.cat, cond = CONDITIONS[opts.cond], role = ROLES[opts.role];
+  const xeno = { aeldari:"Eldar", drukhari:"Drukhari", necron:"Necrons", ork:"Orks", tau:"Tau" }[opts.faction];
+  const eligible = e => {
+    if (!fits(e.hulls,cat)) return false;
+    const tech = e.shipProps?.find(p => p.key === "xenotech");
+    if (tech) return xeno && (tech.value?.includes(xeno) || tech.value?.includes("любое"));
+    if (e.shipProps?.some(p => p.key === "heretech")) return FACTIONS[opts.faction]?.side === "chaos" || opts.faction === "nightlords";
+    return true;
+  };
   const space0 = Number(hull.hull?.spaceMax) || 0;
   const comps = keep ? keep.filter(c => c.kind !== "weapon") : [];
   const used = () => comps.reduce((s, c) => ({ space: s.space + c.space, power: s.power + c.power }), { space: 0, power: 0 });
@@ -222,33 +233,57 @@ function genComps(r, lib, opts, hull, { onlyWeapons = false, keep = null } = {})
   const powerUse = () => comps.filter(c => c.power > 0).reduce((s, c) => s + c.power, 0);
   const add = (e, extra = {}) => comps.push({ id: e.id, name: e.name, kind: e.kind, space: e.space, power: e.power, sp: e.sp, lc: e.lc, quality: qualityRoll(r, opts.cond), damaged: false, ...extra });
 
+  for (const {entry, ...node} of builtInNodes(hull,lib.all)) {
+    if (!onlyWeapons || entry.kind === "weapon") add(entry, { ...node, sp:0, space:0, quality:"common" });
+  }
   if (!onlyWeapons) {
+    const quirks = rollShipQuirks(r);
+    for (const q of quirks) {
+      comps.push({ name:q.name, kind:"history", space:0, power:0, sp:0, lc:0, quality:"common", damaged:false, quirk:q });
+    }
+    const history = quirks[0];
+    const gifted = history.freeNode ? lib.all.find(e => e.voidId === history.freeNode) : null;
+    if (gifted) add(gifted, { sp:0, quality:"common", freeNode:true });
     const mins = {};
-    for (const k of ESSENTIAL) {
-      const c = lib.byKind(k).filter(e => fits(e.hulls, cat));
+    const essential = ESSENTIAL.filter(k => !comps.some(c => c.kind === k));
+    for (const k of essential) {
+      const c = lib.byKind(k).filter(eligible);
       mins[k] = c.length ? { space: Math.min(...c.map(e => e.space)), power: Math.min(...c.map(e => Math.max(0, e.power))) } : { space: 0, power: 0 };
     }
-    ESSENTIAL.forEach((k, i) => {
-      const rest = ESSENTIAL.slice(i + 1).reduce((s, kk) => ({ space: s.space + mins[kk].space, power: s.power + mins[kk].power }), { space: 0, power: 0 });
-      let cands = lib.byKind(k).filter(e => fits(e.hulls, cat));
+    essential.forEach((k, i) => {
+      const rest = essential.slice(i + 1).reduce((s, kk) => ({ space: s.space + mins[kk].space, power: s.power + mins[kk].power }), { space: 0, power: 0 });
+      let cands = lib.byKind(k).filter(eligible);
+      if (["warp","gellar","occulum"].includes(k) && comps.some(c => c.inertialess)) return;
+      if (k === "drive" && xeno) {
+        const own = cands.filter(e => e.shipProps?.some(p => p.key === "xenotech"));
+        if (own.length) cands = own;
+      }
       if (k !== "drive") cands = cands.filter(e => used().space + e.space + rest.space <= space0 && powerUse() + Math.max(0, e.power) + rest.power <= produced());
       if (!cands.length) return;
       // Двигатель — с запасом энергии; остальное — дешевле при плохом состоянии.
       const e = k === "drive" ? wpick(r, cands, d => -d.power) : wpick(r, cands, d => (opts.cond === "wreck" || opts.cond === "worn" ? 1 / (1 + d.sp) : 1 + d.sp * 0.3));
-      add(e);
+      add(e, { inertialess:!!e.shipProps?.some(p => p.key === "inertialess") });
     });
   }
 
   // Орудия по дугам.
   const slots = parseWC(hull.hull?.weaponCapacity);
-  const wpool = lib.byKind("weapon").filter(e => fits(e.hulls, cat));
+  for (const c of comps.filter(c => c.kind === "weapon" && c.voidBuiltIn)) {
+    const index = slots.indexOf(c.arc);
+    if (index >= 0 && lib.all.find(e => e.id === c.id)?.weapon?.wType !== "bay") slots.splice(index,1);
+  }
+  const wpool = lib.byKind("weapon").filter(eligible);
   const wantType = (arc) => arc === "prow" ? { torpedo: 3, lance: 3, macrobattery: 3, nova: 1 } : arc === "dorsal" ? { lance: 5, macrobattery: 5 } : arc === "keel" ? { lance: 3, macrobattery: 3, bay: 2 } : { macrobattery: 6, lance: 3, bay: CAT_ORDER.indexOf(cat) >= 4 ? 2 : 0 };
   for (const arc of slots) {
     const w = wantType(arc);
     if (opts.faction === "nightlords" || opts.faction === "aeldari") w.lance = (w.lance || 0) * 2;
     if (opts.faction === "ork") w.macrobattery = (w.macrobattery || 0) * 2;
     const left = space0 - used().space, pLeft = produced() - powerUse();
-    const cands = wpool.filter(e => e.space <= left && Math.max(0, e.power) <= pLeft && (w[e.weapon?.wType] || 0) > 0);
+    const cands = wpool.filter(e => {
+      const req = e.shipProps?.find(p => p.key === "locationReq")?.value;
+      if (req && !req.split(",").some(key => ARC[key.trim()] === arc)) return false;
+      return e.space <= left && Math.max(0, e.power) <= pLeft && (w[e.weapon?.wType] || 0) > 0;
+    });
     if (!cands.length) continue;
     const e = wpick(r, cands, d => w[d.weapon?.wType] || 0);
     add(e, { arc });
@@ -258,7 +293,7 @@ function genComps(r, lib, opts, hull, { onlyWeapons = false, keep = null } = {})
   // Доп. узлы по назначению — пока есть место и энергия.
   const [smin, smax] = SUP_COUNT[cat] || [2, 3];
   const want = rint(r, [smin, smax]);
-  const supPool = [...lib.byKind("supplemental"), ...lib.byKind("hold")].filter(e => fits(e.hulls, cat));
+  const supPool = [...lib.byKind("supplemental"), ...lib.byKind("hold")].filter(e => eligible(e) && !e.shipProps?.some(p => p.key === "replacer"));
   const roleW = (e) => {
     let w = 1;
     role.sup.forEach((rx, i) => { if (rx.test(e.name)) w += i === 0 ? 8 : 3; });
@@ -279,11 +314,20 @@ function genComps(r, lib, opts, hull, { onlyWeapons = false, keep = null } = {})
     add(wpick(r, cands, roleW));
   }
 
-  // Предыстория.
-  const hist = lib.byKind("history");
-  for (let n = rint(r, cond.hist); n > 0 && hist.length; n--) {
-    const e = pick(r, hist.filter(h => !comps.some(c => c.id === h.id)));
-    if (e) comps.push({ id: e.id, name: e.name, kind: "history", space: 0, power: 0, sp: e.sp, lc: 0, quality: "common", damaged: false });
+  // Предыстории с выбором бесплатного узла. Для сгенерированного
+  // корабля сначала выбираем один из уже установленных подходящих узлов.
+  const background = comps.find(c => c.quirk)?.quirk;
+  const bonus = background?.roll === 1 ? "archeotech" : background?.roll === 64 ? "xenotech" : "";
+  if (bonus) {
+    const options = lib.all.filter(e => e.shipProps?.some(p => p.key === bonus &&
+      (bonus === "archeotech" || p.scope === "D")) && fits(e.hulls,cat));
+    const present = comps.find(c => !c.voidBuiltIn && options.some(e => e.id === c.id));
+    if (present) Object.assign(present, { sp:0, quality:"common", freeNode:true });
+    else {
+      const fit = options.filter(e => ["supplemental","hold"].includes(e.kind) &&
+        e.space <= space0 - used().space && e.power <= produced() - powerUse());
+      if (fit.length) add(pick(r,fit), { sp:0, quality:"common", freeNode:true });
+    }
   }
   // Повреждения.
   const breakable = comps.filter(c => c.kind !== "history" && c.kind !== "drive");
@@ -500,9 +544,18 @@ export async function sfCreate(sf) {
   const hullDoc = byId.get(p.hull.id);
   if (hullDoc) { const o = hullDoc.toObject(); delete o._id; items.push(o); }
   for (const c of p.comps) {
+    if (c.quirk) {
+      const { parseShipProps } = await import("../constants/ship-components.mjs");
+      const q = c.quirk;
+      items.push({ name:c.name, type:"component", system:{ kind:"history", book:"void", voidPage:6,
+        voidName:q.category + " · " + q.die, description:q.fx, shipProps:parseShipProps(q.props).shipProps } });
+      continue;
+    }
     const d = byId.get(c.id); if (!d) continue;
     const o = d.toObject(); delete o._id;
     o.system.quality = c.quality; o.system.damaged = !!c.damaged; if (c.damaged) o.system.status = "damaged";
+    if (c.voidBuiltIn) asBuiltIn(o,c);
+    if (c.freeNode) { o.system.sp = 0; o.system.voidFreeNode = true; }
     if (c.arc) o.system.weapon = { ...(o.system.weapon || {}), arc: c.arc };
     items.push(o);
   }
@@ -529,7 +582,7 @@ export async function sfCreate(sf) {
     prototypeToken: { displayName: 30 },
     flags: { "warhammer-dbc": { setupDone: true } },
     system: {
-      shipType: cat?.[1] || "cruiser", shipRelation: rel, shipModel: p.model || "auto", origin: p.origin,
+      shipType: cat?.[1] || "cruiser", voidStores: { faction:factionKey }, shipRelation: rel, shipModel: p.model || "auto", origin: p.origin,
       supplies: { value: p.supplies }, defilement: p.dp, crewIsChaos: f.side === "chaos" || factionKey === "nightlords",
       hullIntegrity: { value: p.hi.value, max: p.hi.max }, spMax: Math.ceil((p.sp + 2) / 5) * 5,
       crew: { population: p.crew.population, morale: p.crew.morale, moraleMax: 100, rating: p.crew.rating }, notes
@@ -544,7 +597,7 @@ export async function sfCreate(sf) {
     const comps = actor.items.filter(i => i.type === "component" && i.system.kind !== "hull");
     const poor = comps.find(i => i.system.quality === "poor");
     if (poor) { await poor.update({ "system.quality": "common" }); continue; }
-    const extra = comps.filter(i => ["supplemental", "hold"].includes(i.system.kind)).pop();
+    const extra = comps.filter(i => !i.system.voidBuiltIn && !i.system.voidFreeNode && ["supplemental", "hold"].includes(i.system.kind)).pop();
     if (!extra) break;
     await extra.delete();
   }

@@ -170,6 +170,18 @@
     <label class="wr-label">Ландшафт / территории</label>
     <input type="text" name="system.territories" value="{{system.territories}}" class="wr-input-lg" placeholder="напр. пустыни, океаны, ульи…"/>
   </div>
+  {{#if system.appearance}}
+  <div class="weapon-row"><label class="wr-label">Облик</label><span>{{system.appearance}} · {{system.bodyLabel}} · {{system.gravityLabel}} {{system.atmosphereKind}}</span></div>
+  {{/if}}
+  {{#if system.landmarks}}
+  <div class="weapon-row"><label class="wr-label">Ориентиры</label><span>{{system.landmarks}}</span></div>
+  {{/if}}
+  {{#each system.voidTerritories as |region|}}
+  <div class="weapon-row"><label class="wr-label">{{region.landscape}}</label><span>{{#each region.traits}}{{#unless @first}} · {{/unless}}{{this}}{{/each}}</span></div>
+  {{/each}}
+  {{#if system.endemic}}
+  <div class="weapon-row"><label class="wr-label">Эндемик</label><span>{{system.endemic.archetype}} · {{system.endemic.nature}}</span></div>
+  {{/if}}
   <div class="weapon-row">
     <label class="wr-label">Население (вид)</label>
     <input type="text" name="system.population.species" value="{{system.population.species}}" class="wr-input-md" placeholder="люди / ксеносы / нет"/>

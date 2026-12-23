@@ -6,6 +6,11 @@
 // Исключает рассинхрон между ленивым контекстом и слушателями при достройке вкладки.
 
 export const TAB_MANIFEST = Object.freeze({
+  cogitator: Object.freeze({
+    context: [],
+    listeners: ["cogitator"],
+    draggableItems: false
+  }),
   stats: Object.freeze({
     context: ["statsSkills", "activeBuffs"],
     listeners: ["conditionsUI", "activeBuffsUI", "general", "advance", "activeBuffs"],

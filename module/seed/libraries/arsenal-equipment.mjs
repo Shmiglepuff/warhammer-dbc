@@ -15,7 +15,7 @@ const ARSENAL_WATCH_FILES = [
   "aeldari-arsenal-ext.mjs", "aeldari-gear-ext.mjs", "drukhari-gear.mjs",
   "toad-extra.mjs", "ammo-library.mjs", "psychic-powers-library.mjs",
   "aeldari-psy-library.mjs", "data/libraries/aeldari-psy.json", "toad-psy-library.mjs", "data/libraries/toad-psy.json", "shields.mjs",
-  "ship-components.mjs", "ship-cargo-catalog.mjs", "small-craft.mjs", "tech-powers-library.mjs", "tech-effects-compiler.mjs",
+  "ship-components.mjs", "void-ship-tables.mjs", "void-warheads.mjs", "void-psychic.mjs", "ship-properties.mjs", "ship-cargo-catalog.mjs", "small-craft.mjs", "tech-powers-library.mjs", "tech-effects-compiler.mjs",
   "vehicle-equipment.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
   "aeldari-vehicles-book.mjs", "data/libraries/aeldari-vehicles-book.json", "houserule-daemon-shells.mjs", "death-cult.mjs", "mechanicum-arsenal.mjs",
   ...CATALOG_WATCH_FILES
@@ -64,15 +64,16 @@ async function seedShipComponentsPack(SHIP_COMPONENTS, SHIP_EQUIPMENT) {
   await _unlockPack(pack);
   const docs = await pack.getDocuments();
   const byName = new Map(docs.map(d => [d.name, d]));
+  const byVoidId = new Map(docs.filter(d => d.system?.voidId).map(d => [d.system.voidId, d]));
   const cache = {}, toAdd = [], toUpdate = [], usedShip = new Set();
 
   for (const c of SHIP_COMPONENTS) {
     const path = _normalizeWantPath(c.folder);
     const twins = SHIP_COMPONENTS.filter(x => x.name === c.name).length > 1;
-    const ex = twins
+    const ex = byVoidId.get(c.system.voidId) || (twins
       ? (docs.find(d => d.name === c.name && !usedShip.has(d.id) && _matchesWantPath(pack, d, path))
          || docs.find(d => d.name === c.name && !usedShip.has(d.id) && _folderChainNames(pack, d.folder).at(-1) === path.at(-1)))
-      : byName.get(c.name);
+      : byName.get(c.name));
     if (ex) {
       usedShip.add(ex.id);
       if (seedMode.sync) {
@@ -89,7 +90,7 @@ async function seedShipComponentsPack(SHIP_COMPONENTS, SHIP_EQUIPMENT) {
 
   for (const e of SHIP_EQUIPMENT) {
     const path = _normalizeWantPath(e.folder);
-    const ex = byName.get(e.name);
+    const ex = byVoidId.get(e.system.voidId) || byName.get(e.name);
     if (!ex) {
       toAdd.push({ name: e.name, type: e.type, img: e.img, folder: await _ensureWeaponFolder(pack, path, cache), system: e.system });
     } else if (seedMode.sync) {

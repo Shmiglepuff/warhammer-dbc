@@ -16,6 +16,11 @@
     </div>
     <div class="mnx-bar-acts">
       {{#if minions.canEdit}}
+      {{#if canCreateServitor}}
+      <button type="button" class="mnx-btn cg-raw" data-sv-retinue data-tooltip="Создать сервитора и включить в свиту">
+        <i class="fa-solid fa-microchip"></i> Сервитор
+      </button>
+      {{/if}}
       <button type="button" class="mnx-btn mnx-btn-pri mnx-pick-actor cg-raw" data-tooltip="Выбрать миньона из списка Актёров мира">
         <i class="fa-solid fa-user-plus"></i> Из Актёров
       </button>

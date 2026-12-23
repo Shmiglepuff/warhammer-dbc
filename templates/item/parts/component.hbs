@@ -3,6 +3,7 @@
      shipprop-*, comp-quality-pick — см. module/sheets/item-sheet.mjs.
      ══════════════════════════════════════════════════════════════════════ --}}
 <div class="cmx kind-{{system.kind}}">
+  {{#if system.voidName}}<p class="cmx-hint">{{system.voidName}} · Книга Пустоты, с. {{system.voidPage}}{{#if system.voidBuiltIn}} · Встроен в корпус{{/if}}</p>{{/if}}
 
   {{!-- ── Вид узла: плитки ── --}}
   <section class="cmx-card">
@@ -55,6 +56,7 @@
     <label class="cmx-line" data-tooltip="Классы корпусов, на которые ставится узел: «Все» или через запятую">
       <span>Корпуса</span><input type="text" name="system.hulls" value="{{system.hulls}}" placeholder="Все / Крейсеры, Линейные крейсеры…"/>
     </label>
+    {{#if (eq system.kind "augur")}}<label class="cmx-line"><span>Дальность авгуров, ПЕ</span><input type="number" name="system.augurRange" min="0" value="{{system.augurRange}}"/></label>{{/if}}
     {{#unless cmx.isHull}}
     <div class="cmx-modrow" data-tooltip="Прямой бонус к характеристике корабля (напр. Пустотные щиты для генераторов VS)">
       <label class="cmx-line"><span>Мод. стата</span>
@@ -107,6 +109,8 @@
       <label class="cmx-tile"><i class="wh-gi gi-cargo-crate"></i><small>Пространство</small><input type="number" name="system.hull.spaceMax" value="{{system.hull.spaceMax}}"/><em>SPC</em></label>
       <label class="cmx-tile"><i class="wh-gi gi-lightning-helix"></i><small>Выработка</small><input type="number" name="system.hull.powerGen" value="{{system.hull.powerGen}}"/><em>P.Gen</em></label>
       <label class="cmx-tile"><i class="wh-gi gi-checked-shield"></i><small>Прочность</small><input type="number" name="system.hull.hullIntegrity" value="{{system.hull.hullIntegrity}}"/><em>HI</em></label>
+      <label class="cmx-tile"><i class="wh-gi gi-path-distance"></i><small>Крейсерский ход</small><input type="number" name="system.hull.headway" value="{{system.hull.headway}}" min="0"/><em>HDW</em></label>
+      <label class="cmx-tile"><i class="wh-gi gi-two-shadows"></i><small>Экипаж</small><input type="number" name="system.hull.people" value="{{system.hull.people}}" min="0"/><em>чел.</em></label>
       <label class="cmx-tile"><i class="wh-gi gi-cycle"></i><small>Поворот</small><input type="text" name="system.hull.turnArc" value="{{system.hull.turnArc}}"/><em>T</em></label>
     </div>
     <div class="cmx-tiles six">
@@ -142,6 +146,8 @@
         <label class="cmx-tile"><i class="wh-gi gi-bright-explosion"></i><small>Урон</small><input type="text" name="system.weapon.damage" value="{{system.weapon.damage}}"/><em>dmg</em></label>
         <label class="cmx-tile"><i class="wh-gi gi-skull-crossed-bones"></i><small>Крит</small><input type="number" name="system.weapon.crit" value="{{system.weapon.crit}}"/><em>crit</em></label>
         {{/unless}}
+        <label class="cmx-tile"><i class="wh-gi gi-bullets"></i><small>Боезапас</small><input type="number" name="system.weapon.magazine" value="{{system.weapon.magazine}}" min="0"/></label>
+        <label class="cmx-tile"><i class="wh-gi gi-path-distance"></i><small>Мин. дальность</small><input type="number" name="system.weapon.minRange" value="{{system.weapon.minRange}}" min="0"/><em>ПЕ</em></label>
         <label class="cmx-tile"><i class="wh-gi gi-path-distance"></i><small>Дальность</small><input type="number" name="system.weapon.range" value="{{system.weapon.range}}"/><em>ПЕ</em></label>
       </div>
     </div>

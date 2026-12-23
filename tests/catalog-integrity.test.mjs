@@ -113,7 +113,7 @@ test("1. Количества библиотек и 0 потерянных за�
   assert.ok(VEHICLE_EQUIPMENT.length >= 94, `VEHICLE_EQUIPMENT.length=${VEHICLE_EQUIPMENT.length} < 94`);
   assert.ok(IMPLANT_LIBRARY.length >= 271, `IMPLANT_LIBRARY.length=${IMPLANT_LIBRARY.length} < 271`);
   assert.ok(VEHICLE_LIBRARY.length >= 105, `VEHICLE_LIBRARY.length=${VEHICLE_LIBRARY.length} < 105`);
-  assert.equal(SMALL_CRAFT.length, 11, `SMALL_CRAFT.length=${SMALL_CRAFT.length} !== 11`);
+  assert.equal(SMALL_CRAFT.length, 17, `SMALL_CRAFT.length=${SMALL_CRAFT.length} !== 17`);
 
   if (!ALL_ITEMS || !ALL_VEHICLES) return;
 
@@ -510,8 +510,8 @@ test("4. Точечные регрессии: техника Аэльдари, �
     assert.equal(item.system.book, "aeldari-branches", `${name}.system.book=${item.system.book}`);
   }
 
-  // Все 11 SMALL_CRAFT имеют непустые описания без «Скорость: 0, Манёвренность: 0»
-  assert.equal(SMALL_CRAFT.length, 11);
+  // Все 17 SMALL_CRAFT имеют непустые описания без «Скорость: 0, Манёвренность: 0»
+  assert.equal(SMALL_CRAFT.length, 17);
   for (const sc of SMALL_CRAFT) {
     assert.ok(typeof sc.system.description === "string" && sc.system.description.trim().length > 0, `${sc.name}: пустое описание`);
     assert.ok(!sc.system.description.includes("Скорость: 0, Манёвренность: 0"), `${sc.name}: утекло нулевое описание`);

@@ -91,7 +91,7 @@ export const IMPLANT_SYNC_KEYS = [
 export const SHIP_COMPONENT_SYNC_KEYS = [
   "kind", "power", "space", "sp", "rarity", "hulls", "aspects",
   "description", "notes", "essential", "external", "lcBonus", "pcBonus",
-  "modChar", "modValue", "shipProps", "hull", "chars", "weapon", "book", "source"
+  "modChar", "modValue", "shipProps", "hull", "chars", "voidId", "voidName", "voidPage", "voidSection", "augurRange", "maxPower", "weapon", "book", "source"
 ];
 
 export const TECH_POWER_SYNC_KEYS = [
@@ -114,7 +114,7 @@ export const SHIELD_SYNC_KEYS = [
 ];
 
 export const CARGO_SYNC_KEYS = [
-  "cargoType", "lc", "rarity", "rarityManual", "baseRarity", "shipSupply",
+  "cargoType", "lc", "voidId", "rarity", "rarityManual", "baseRarity", "shipSupply",
   "xenos", "astartes", "archeotech", "contraband", "heretical", "perishable", "volatile",
   "price", "origin", "consignee", "buyers",
   "description", "notes", "book", "source"

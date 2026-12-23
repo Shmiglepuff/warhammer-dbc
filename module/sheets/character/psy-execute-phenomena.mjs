@@ -1,6 +1,7 @@
 // module/sheets/character/psy-execute-phenomena.mjs
 // Лоялистские/астральные побочные эффекты, Феномены Варпа, Прорывы Варпа и Варп-Шок.
 
+import { navigatorPhenomenaImmune } from "../../helpers/navigator.mjs";
 import { readVeil, writeVeil } from "../../helpers/veil-state.mjs";
 import { getPeril, getPhenomenon } from "../../constants/psyker-tables.mjs";
 import { isImperialLoyalist } from "../../constants/races.mjs";
@@ -247,6 +248,8 @@ export async function resolvePsyPhenomenaAndWarpShock({
   let warpShockSection = "";
   if (phenomena && takenLoyalCharge?.noWarpShockBelow75 && !perilTriggered && lastPhenVal < 75) {
     warpShockSection = `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Полый Сосуд Астрономикона: бросок Феноменов (${lastPhenVal}) ниже 75 — без Варп-Шока.</div>`;
+  } else if (phenomena && navigatorPhenomenaImmune(actor,perilTriggered)) {
+    warpShockSection = '<div class="roll-threshold">Ген Навигатора защищает от Порчи за Феномен.</div>';
   } else if (phenomena && isHarlequinCorImmune) {
     warpShockSection = `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Воля Цегораха (Арлекин): иммунитет к Порче от Варп-Шока (Cor остаётся 0).</div>`;
   } else if (phenomena && actor.system.race === "drukhari") {

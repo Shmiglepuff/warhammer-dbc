@@ -96,6 +96,7 @@ Hooks.on("createItem", async (item, options, userId) => {
         `«${item.name}»: боевой профиль «${link}» не найден в компендиуме оружия.`);
     }
     // Повторная проверка после асинхронного поиска в компендиуме (защита от осиротевшего двойника).
+    if (!actor.isToken && !actor.pack && game.actors?.get?.(actor.id) !== actor) return;
     if (!actor.items.get(item.id)) return;
     if (actor.items.some(i => i.getFlag(TWIN_FLAG, "twinOf") === item.id)) return;
 

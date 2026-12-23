@@ -1,3 +1,4 @@
+import { hasServitorProgram, isLobotomizedKataphron, servitorWillBonus } from "../mechanicum/servitor-passives.mjs";
 import { regenerateChaosShield } from "../elite/chaos-shield.mjs";
 import { bloodPenalty, bloodTurn } from "../helpers/elite-blood.mjs";
 // module/combat/turn-effects.mjs
@@ -129,10 +130,11 @@ export async function endOfTurn(actor) {
   }
 
   // Внутренний Био-Монитор: электрошок в конце Хода выводит из Оглушения (не Ступора).
-  if (c.stunned && !c.stupor && actor.system.implantAutoClearStun) {
+  const ogryn = hasServitorProgram(actor, "armed-x") || hasServitorProgram(actor, "armed-jotunn");
+  if (c.stunned && (ogryn || (!c.stupor && actor.system.implantAutoClearStun))) {
     upd["system.conditions.stunned"] = false;
     upd["system.conditions.stunnedRounds"] = 0;
-    lines.push(`⚡ Внутренний Био-Монитор: <span class="roll-success">электрошок вывел персонажа из Оглушения</span>.`);
+    lines.push(ogryn ? "Класс X · Оглушение снято в конце хода." : `⚡ Внутренний Био-Монитор: <span class="roll-success">электрошок вывел персонажа из Оглушения</span>.`);
   }
 
   // Счётчики раундов (0 = постоянное/без счётчика — не снимаем автоматически)
@@ -184,6 +186,8 @@ export async function endOfTurn(actor) {
     const net = dmgRes?.netDamage ?? Math.max(0, roll.total - tb);
     if (actor.type === "horde") {
       lines.push(`🔥 Горение (Орда): ${roll.total} E(Fl) без брони.`);
+    } else if (hasServitorProgram(actor, "armed-incendio")) {
+      lines.push(`🔥 Горение: ${roll.total} E(Fl) без брони → непоглощено ${net}. Инсендио не получает Усталость от Горения.`);
     } else if (net > 0) {
       const f = await addFatigue(actor, 1);
       lines.push(`🔥 Горение: ${roll.total} E(Fl) без брони → непоглощено ${net}, +1 Усталости (${f.val}${f.ko ? " — без сознания!" : ""}).`);
@@ -224,11 +228,16 @@ export async function endOfTurn(actor) {
     const myW = actor.system.characteristics?.wp?.total ?? 0;
     const cmdWDelta = (cmdM.presence.willpower && cmdM.presence.commanderW > myW) ? (cmdM.presence.commanderW - myW) : 0;
     const bestMorale = Math.max(prBonus, cmdM.moraleBonus);
-    const cmdBonus = bestMorale + cmdWDelta;
-    if (cmdM.moraleAutoPass) {
+    const servoBonus = servitorWillBonus(actor);
+    const cmdBonus = bestMorale + cmdWDelta + servoBonus;
+    if (isLobotomizedKataphron(actor)) {
+      await actor.update({ "system.conditions.pinned": false });
+      lines.push("Полная лоботомия Катафрона · Подавление снято.");
+    } else if (cmdM.moraleAutoPass) {
       await actor.update({ "system.conditions.pinned": false });
       lines.push(`📌 Подавление: <span class="roll-success">авто-успех (В Самое Пекло) — Подавление снято</span>.`);
     } else {
+      if (servoBonus) lines.push("Профильный Боец под командованием техножреца · +20 против Подавления.");
       const t = await quickTest(actor, "wp", martyr + cmdBonus); rolls.push(t.roll);
       if (t.success) {
         await actor.update({ "system.conditions.pinned": false });

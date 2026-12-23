@@ -73,9 +73,17 @@ Hooks.once("ready", () => {
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.
 function mountBestiaryButton(element) {
-  if (!game.user.isGM) return;
   const root = element instanceof HTMLElement ? element : element?.[0];
   const footer = root?.querySelector(".directory-footer");
+  if (footer && game.user.can?.("ACTOR_CREATE") && !footer.querySelector(".wh-servitor-open")) {
+    const create = document.createElement("button");
+    create.type = "button";
+    create.className = "wh-servitor-open";
+    create.innerHTML = '<i class="fa-solid fa-microchip"></i> Создать сервитора';
+    create.addEventListener("click", () => game.warhammerDBC.openServitorCreator());
+    footer.append(create);
+  }
+  if (!game.user.isGM) return;
   if (!footer || footer.querySelector(".wh-bestiary-open")) return;
   const button = document.createElement("button");
   button.type = "button";

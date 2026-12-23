@@ -67,6 +67,8 @@ export const KIND_LABELS = {
   hull: "Корпус",
   drive: "Плазм. двигатель",
   warp: "Варп-двигатель",
+  occulum: "Оккулум навигатора",
+  astropath: "Астропатический узел",
   gellar: "Поле Геллера",
   voidShield: "Пуст. щиты",
   bridge: "Мостик",
@@ -75,6 +77,7 @@ export const KIND_LABELS = {
   augur: "Ауспики",
   weapon: "Орудие",
   hold: "Трюм/Отсек",
+  history: "Странность корабля",
   supplemental: "Улучшение",
   other: "Прочее"
 };
@@ -92,6 +95,8 @@ export const KIND_ICONS = {
   hull: "fa-shuttle-space",
   drive: "fa-fire-flame-simple",
   warp: "fa-hurricane",
+  occulum: "fa-eye",
+  astropath: "fa-tower-broadcast",
   gellar: "fa-circle-radiation",
   voidShield: "fa-shield-halved",
   bridge: "fa-tower-observation",
@@ -100,6 +105,7 @@ export const KIND_ICONS = {
   augur: "fa-satellite-dish",
   weapon: "fa-burst",
   hold: "fa-boxes-stacked",
+  history: "fa-book",
   supplemental: "fa-screwdriver-wrench",
   other: "fa-gear"
 };

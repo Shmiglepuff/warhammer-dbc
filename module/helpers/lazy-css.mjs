@@ -131,6 +131,11 @@ function insertRelativeToCore(el, coreNode, preCore) {
 export function ensureStyle(bundleName) {
   if (!bundleName || !isLazyCssActive()) return Promise.resolve(false);
   const key = String(bundleName);
+  const cachedNode = _nodes.get(key);
+  if (cachedNode?.isConnected === false) {
+    _loaded.delete(key);
+    _nodes.delete(key);
+  }
   const existing = _loaded.get(key);
   if (existing) {
     setStyleEnabled(key, true);
@@ -167,7 +172,9 @@ export function ensureStyle(bundleName) {
       }
       resolve(ok);
     };
-    const timer = setTimeout(() => done(false), 2500);
+    // The map relies on absolute canvas sizing. On slow connections do not
+    // discard its stylesheet while the sector's JS chunks are still loading.
+    const timer = setTimeout(() => done(false), key === "sector" ? 15000 : 2500);
     const preCore = PRE_CORE_BUNDLES.has(key);
 
     if (layer) {
@@ -176,12 +183,18 @@ export function ensureStyle(bundleName) {
       const safeHref = String(href).replace(/[\\"]/g, "\\$&");
       const safeLayer = String(layer).replace(/[^a-zA-Z0-9_.-]/g, "") || "system";
       el.textContent = `@import url("${safeHref}") layer(${safeLayer});`;
-      el.addEventListener("load", () => done(true), { once: true });
+      el.addEventListener("load", () => {
+        if (key !== "sector") return done(true);
+        // A style element can finish loading even when its @import failed.
+        checkImportReady();
+        if (!settled) done(false);
+      }, { once: true });
       el.addEventListener("error", () => done(false), { once: true });
       const checkImportReady = () => {
         if (settled) return;
         try {
-          if (el.sheet?.cssRules?.[0]?.styleSheet?.cssRules?.length >= 0) done(true);
+          const count = el.sheet?.cssRules?.[0]?.styleSheet?.cssRules?.length;
+          if (count >= (key === "sector" ? 1 : 0)) done(true);
         } catch { /* ignore pending @import */ }
       };
       insertRelativeToCore(el, core.node, preCore);
@@ -211,6 +224,14 @@ export function ensureStyle(bundleName) {
 
   _loaded.set(key, p);
   return p;
+}
+
+/** В режиме разработки все стили уже входят в основной файл. */
+export async function ensureRequiredStyle(bundleName) {
+  if (!isLazyCssActive()) return;
+  if (await ensureStyle(bundleName)) return;
+  if (await ensureStyle(bundleName)) return;
+  throw new Error(`Не удалось загрузить стили ${bundleName}. Повторите открытие.`);
 }
 
 /** Включить или временно отключить уже загруженный ленивый CSS-бандл (например, неактивную тему). */

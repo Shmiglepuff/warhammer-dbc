@@ -19,11 +19,12 @@ const COMP_KINDS = [
   ["warp", "Варп-двигатель", "Варп", "vortex"], ["gellar", "Поле Геллера", "Геллер", "magic-shield"],
   ["voidShield", "Пустотные щиты", "Щиты", "energy-shield"], ["bridge", "Мостик", "Мостик", "watchtower"],
   ["lifeSustainer", "Жизнеобеспечение", "Жизнеоб.", "lungs"], ["quarters", "Жилые отсеки", "Отсеки", "night-sleep"],
+  ["occulum", "Оккулум навигатора", "Оккулум", "eye"], ["astropath", "Астропатический узел", "Астропат", "radar-dish"],
   ["augur", "Ауспики", "Ауспики", "radar-dish"], ["weapon", "Орудие", "Орудие", "crosshair"],
   ["hold", "Трюм / отсек", "Трюм", "cargo-crate"], ["supplemental", "Улучшение", "Улучшение", "spanner"],
-  ["other", "Прочее", "Прочее", "cog"]
+  ["history", "Странность корабля", "Странность", "cog"], ["other", "Прочее", "Прочее", "cog"]
 ];
-const COMP_ESSENTIAL = new Set(["drive", "warp", "gellar", "voidShield", "bridge", "lifeSustainer", "quarters", "augur"]);
+const COMP_ESSENTIAL = new Set(["drive", "warp", "gellar", "voidShield", "bridge", "lifeSustainer", "quarters", "augur", "occulum", "astropath"]);
 const COMP_ARCS = [["prow", "Н", "Нос"], ["dorsal", "НП", "Надпалубная"], ["port", "ЛБ", "Левый борт"], ["star", "ПБ", "Правый борт"], ["keel", "К", "Киль"]];
 const COMP_STAT_HINTS = {
   intact:        "узел работает",
@@ -86,7 +87,7 @@ export function applyShipSpaceContext(item, context) {
     const wt   = sys.weapon?.wType || "macrobattery", arc = sys.weapon?.arc || "";
     context.cmx = {
       isHull:     kind === "hull", isWeapon: kind === "weapon", isTorpedo: kind === "weapon" && wt === "torpedo",
-      kindLabel:  (COMP_KINDS.find(k => k[0] === kind) || COMP_KINDS[11])[1],
+      kindLabel:  (COMP_KINDS.find(k => k[0] === kind) || COMP_KINDS.at(-1))[1],
       kinds:      COMP_KINDS.map(([key, label, short, gi]) => ({ key, label, short, gi, on: key === kind, essential: COMP_ESSENTIAL.has(key) })),
       powerMode:  pw > 0 ? `потребляет ${pw}` : pw < 0 ? `вырабатывает ${-pw}` : "энергию не тратит",
       powerTone:  pw < 0 ? "gen" : pw > 0 ? "use" : "",

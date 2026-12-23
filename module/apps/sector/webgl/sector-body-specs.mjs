@@ -310,7 +310,7 @@ export function resolveSectorBodySpec(s, { lost = false, isGM = false } = {}) {
     if (s.role === "chaos" || s.role === "xenos") return { ...spec, ring: 1 };
     return spec;
   }
-  if (starCls === "whiteStar") {
+  if (["whiteStar", "blueWhiteStar", "yellowWhiteStar"].includes(starCls)) {
     return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls, ...starCustom }, { asStar: true });
   }
   // Остальные системы чередуем между выразительными 3D-планетами (включая миры с кольцами, ледяные, вулканические, океанские) и 3D-звёздами

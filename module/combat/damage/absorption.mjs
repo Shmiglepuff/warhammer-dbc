@@ -1,3 +1,4 @@
+import { servitorSoak } from "../../mechanicum/servitor-passives.mjs";
 import { chaosNetDamage } from "../../elite/chaos-passives.mjs";
 // module/combat/damage/absorption.mjs
 // Чистый (без БД и UI) расчёт поглощения урона: AP, Pen, Melta/Ceramite, Lance,
@@ -465,6 +466,12 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     }
   }
 
+  // Умножается итоговое Поглощение, уже с учётом пробития и игнорирования AP.
+  const servoFactor = servitorSoak(actor, damageType, sub, totalAbsorption);
+  if (servoFactor > 1) {
+    totalAbsorption *= servoFactor;
+    armorNotes.push(servoFactor === 2 ? "Инсендио · поглощение E(Fl) ×2" : "Орда херувимов · поглощение ×5");
+  }
   let netDamage = Math.max(0, rawDamage - totalAbsorption);
   // Ампутатор (Друкхари): непоглощённый урон утраивается.
   if (tripleNetDamage && netDamage > 0) {

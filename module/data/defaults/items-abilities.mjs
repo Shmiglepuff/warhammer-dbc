@@ -39,7 +39,8 @@ export const ABILITY_ITEM_DEFAULTS = {
       "speedMod": 0,
       "woundsBonus": 0,
       "flyer": 0,
-      "reactionsMod": 0
+      "reactionsMod": 0,
+      "chargeAtRunSpeed": false
     },
     "weaponProps": [],
     "testChar": "",
@@ -117,6 +118,7 @@ export const ABILITY_ITEM_DEFAULTS = {
     "requirement": "",
     "action": "half",
     "sustainable": false,
+    "freeSustain": false,
     "isSustained": false,
     "testChar": "wp",
     "testMod": 0,
@@ -160,6 +162,7 @@ export const ABILITY_ITEM_DEFAULTS = {
       "flyer": 0,
       "flyerAgMult": 0,
       "reactionsMod": 0,
+      "stationary": false,
       "stacksNaturalArmourWithMachine": false
     },
     "stacksNaturalArmourWithMachine": false,

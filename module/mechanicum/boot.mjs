@@ -20,9 +20,10 @@
 //     Боевые Латы Сикарийца (+1⚡ Актуаторных Банок при надевании броней), Бинарная Кора
 //     (+I.b/+½I.b Когниции 2-го мозга), Кибернетическая Кора / Гидравлическая Клешня (−10 A
 //     при Размере ≤ 0 без Фрейма Доминуса/Секутора/Архимагоса).
-//   • game.warhammerDBC.openServitorReflash(actor): 1-клик диалог перепрошивки (56 шаблонов).
+//   • game.warhammerDBC.openServitorReflash(actor): Когитатор сервитора.
 // ════════════════════════════════════════════════════════════════════════════
 
+import { servitorAttackPenalty, servitorTestMods } from "./servitor-passives.mjs";
 import { TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS, ROLL_FX_PROVIDERS } from "../constants/talent-mechanics.mjs";
 import { registerDerivedActorProvider } from "../data/derived/character.mjs";
 import { effectiveImplantQuality } from "../constants/implant-mechanics.mjs";
@@ -49,7 +50,7 @@ import {
   hasGladiatorMomentum,
   hasClimbingSpindles
 } from "../helpers/mechanicum.mjs";
-import { esc } from "../helpers/html.mjs";
+
 
 const SOCIAL_SKILLS = new Set(["charm", "deceive", "intimidate", "command", "commerce", "inquiry", "interrogate"]);
 const PROVOKE_SKILLS = new Set(["intimidate", "charm", "deceive"]);
@@ -67,7 +68,7 @@ export function registerMechanicumMechanics() {
   // ── 1. Модификаторы тестов навыков и характеристик ────────────────────────
   TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
     if (!actor || actor.type !== "character") return [];
-    const out = [];
+    const out = servitorTestMods(actor, { skillKey, charKey });
 
     // Вольтлок Пистолет / Аркебуза: +30 Крафт и Ремонт
     if (CRAFT_SKILLS.has(skillKey) && hasVoltlockWeapon(actor)) {
@@ -246,6 +247,11 @@ export function registerMechanicumMechanics() {
     const wType = String(weapon?.system?.weaponType || "").toLowerCase();
     const sB = charBonus(actor, "s");
     const iB = charBonus(actor, "int");
+
+    const ogrynPenalty = servitorAttackPenalty(actor, weapon);
+    if (ogrynPenalty) {
+      res.hit.push({ key:"mech-ogryn-weapon", label:"Класс X · оружие без Ogrynized", mod:ogrynPenalty, auto:true });
+    }
 
     // Искореняющий Пистолет: 3–7 м (+1d10 Dmg, +3 Pen) / ≤ 3 м (+2d10 Dmg, +6 Pen)
     if (!isMelee && /Eradication\s+Pistol|Искореняющ[а-яё]*\s+Пистолет/i.test(wName)) {
@@ -474,213 +480,42 @@ export function registerMechanicumMechanics() {
     game.warhammerDBC = Object.assign(game.warhammerDBC || {}, {
       effectiveMechanicumRarity,
       loadServitorReflashCatalog: _loadServitorReflash,
-      openServitorReflash
+      openServitorCreator, openServitorReflash
     });
   });
 }
 
-const BASE_LABELS = {
-  armed: "Вооружённый Сервитор (23 класса)",
-  labor: "Трудовой Сервитор (10 классов)",
-  obliviate: "Обеспамятивший (1 вариант)",
-  raptor: "Сервораптор (3 варианта)",
-  mastiff: "Кибер-Мастиф (7 паттернов)",
-  skull: "Сервочереп (5 модификаций)",
-  cherub: "Херувим (3 варианта)",
-  schismatical: "Схизматикал (Супермассив)",
-  redemption: "Самехский Сервитор Искупления (3 паттерна)",
-  techmite: "Техмит (2 варианта)"
-};
-
-/**
- * Диалог перепрошивки / применения каноничного подкласса или паттерна к сервитору/механизму.
- */
-export async function openServitorReflash(actor) {
-  if (!actor) {
-    ui?.notifications?.warn?.("Выберите актёра-сервитора для перепрошивки.");
-    return null;
-  }
-  const { SERVITOR_REFLASH_CATALOG, computeServitorReflashPlan } = await _loadServitorReflash();
-  const groups = {};
-  for (const v of SERVITOR_REFLASH_CATALOG) {
-    if (!groups[v.base]) groups[v.base] = [];
-    groups[v.base].push(v);
-  }
-  const optsHtml = Object.entries(groups).map(([baseKey, list]) => {
-    const grpLabel = BASE_LABELS[baseKey] || baseKey;
-    const inner = list.map(v => {
-      const rTxt = v.raritySet != null ? `R=${v.raritySet}` : (v.rarityDelta ? `R+${v.rarityDelta}` : "R+0");
-      return `<option value="${esc(v.id)}">${esc(v.name)} (${esc(rTxt)})${v.reflashable ? "" : " [не перепрошив.]"}</option>`;
-    }).join("");
-    return `<optgroup label="${esc(grpLabel)}">${inner}</optgroup>`;
-  }).join("");
-
-  const first = SERVITOR_REFLASH_CATALOG[0];
-  const content = `<div class="wh-reflash-dlg">
-    <p class="wh-reflash-lead">Актёр: <b>${esc(actor.name)}</b>. Перепрошивка применяет характеристики, раны, навыки, черты и заметки выбранного канонического класса.</p>
-    <label class="wh-reflash-field">
-      <span>Класс / паттерн механизма:</span>
-      <select name="variantId" class="wh-reflash-sel">${optsHtml}</select>
-    </label>
-    <div class="wh-reflash-preview">${esc(first?.notes || "")}</div>
-  </div>`;
-
-  const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
-  if (!DialogV2) return null;
-
-  const chosen = await new Promise(resolve => {
-    let settled = false;
-    const done = (val) => {
-      if (!settled) {
-        settled = true;
-        resolve(val);
-      }
-    };
+// Both the old macro and the actor directory use the same validated console as the sheet.
+async function servitorDialog(options) {
+  const { mountCogitator } = await import("./servitor-ui.mjs");
+  const DialogV2 = foundry.applications.api.DialogV2;
+  return new Promise((resolve,reject) => {
+    let result = null;
     const dlg = new DialogV2({
-      classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-reflash-dlg-win"],
-      window: { title: "Перепрошивка Сервитора / Шаблон Механизма", icon: "fa-solid fa-microchip" },
-      content,
-      buttons: [
-        {
-          action: "apply",
-          label: "Применить шаблон",
-          icon: "fa-solid fa-check",
-          default: true,
-          callback: (_ev, _btn, dialog) => {
-            const sel = dialog.element?.querySelector(".wh-reflash-sel");
-            done(sel?.value || "");
-          }
-        },
-        { action: "cancel", label: "Отмена", callback: () => done(null) }
-      ]
+      classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-reflash-dlg-win", "sv-dialog"],
+      window: { title: "Когитатор • Механикум", icon: "fa-solid fa-microchip", resizable: true },
+      position: {width:Math.min(innerWidth - 44, 948), height:Math.min(innerHeight - 80, 746)},
+      content: '<section class="sv-console" data-sv-console aria-label="Когитатор сервитора"></section>',
+      buttons: [{action:"cancel",label:"Закрыть",icon:"fa-solid fa-xmark"}]
     });
-    dlg.addEventListener("close", () => done(null));
-    dlg.addEventListener("render", () => {
-      const sel = dlg.element?.querySelector(".wh-reflash-sel");
-      const prev = dlg.element?.querySelector(".wh-reflash-preview");
-      if (sel && prev) {
-        sel.addEventListener("change", () => {
-          const hit = SERVITOR_REFLASH_CATALOG.find(v => v.id === sel.value);
-          prev.textContent = hit ? hit.notes : "";
+    dlg.addEventListener("close",()=>resolve(result));
+    dlg.addEventListener("render",()=>{
+      try {
+        mountCogitator(dlg.element.querySelector("[data-sv-console]"), {
+          ...options, onDone: async value => { result = value; await dlg.close(); }
         });
-      }
-    });
-    dlg.render({ force: true });
+      } catch (e) { reject(e); void dlg.close(); }
+    }, {once:true});
+    dlg.render({force:true}).catch(reject);
   });
+}
 
-  if (!chosen) return null;
-  const plan = computeServitorReflashPlan(actor, chosen);
-  if (!plan.ok) {
-    ui?.notifications?.error?.(plan.error);
-    return null;
-  }
+export function openServitorReflash(actor) {
+  if (!actor) return ui.notifications.warn("Выберите сервитора.");
+  return servitorDialog({actor, editable:actor.isOwner && !actor.pack});
+}
 
-  const actorUpdate = { ...plan.update };
-  if (plan.addAp > 0) {
-    const curArmor = actor.system?.armor || {};
-    for (const loc of ["head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg"]) {
-      actorUpdate[`system.armor.${loc}`] = (Number(curArmor[loc]) || 0) + Number(plan.addAp);
-    }
-  }
-  if (Object.keys(actorUpdate).length) {
-    await actor.update(actorUpdate);
-  }
-
-  const CHAR_ABBR_MAP = {
-    ws: "ws", bs: "bs", s: "s", t: "t", a: "ag", ag: "ag",
-    i: "int", int: "int", p: "per", per: "per", w: "wp", wp: "wp",
-    f: "fel", fel: "fel", inf: "inf"
-  };
-  const parseReflashTraitData = (rawName) => {
-    const tName = String(rawName || "").trim();
-    const ratingM = tName.match(/\(([^)]+)\)/);
-    const numM = ratingM?.[1]?.match(/[+-]?\d+/);
-    const ratingVal = numM ? Number(numM[0]) : 0;
-    const hasRating = numM != null;
-    const effects = {};
-    const unM = tName.match(/^Unnatural\s+([A-Za-z]+)\s*\(\+?(\d+)\)/i);
-    if (unM) {
-      const ck = CHAR_ABBR_MAP[unM[1].toLowerCase()];
-      if (ck) effects.charBonuses = [{ stat: ck, value: Number(unM[2]) || 0 }];
-    } else if (/^Machine\b/i.test(tName) && hasRating) {
-      effects.machine = Math.max(0, ratingVal);
-    } else if (/^(?:Hoverer|Flyer)\b/i.test(tName) && hasRating) {
-      effects.flyer = Math.max(0, ratingVal);
-    } else if (/^Natural\s+Armou?r\b/i.test(tName) && hasRating) {
-      effects.armourAll = Math.max(0, ratingVal);
-    } else if (/^Size\b/i.test(tName) && hasRating) {
-      effects.sizeCategory = ratingVal;
-    }
-    return {
-      name: tName,
-      type: "trait",
-      img: "icons/svg/item-bag.svg",
-      system: {
-        benefit: plan.variant.notes,
-        source: plan.variant.name,
-        hasRating,
-        rating: hasRating ? ratingVal : 0,
-        effects
-      }
-    };
-  };
-
-  const toCreate = [];
-  const itemUpdates = [];
-  if (plan.setMachine != null && Number.isFinite(Number(plan.setMachine))) {
-    const mVal = Number(plan.setMachine);
-    const existingMachine = actor.items.find(i => i.type === "trait" && /^(?:Machine|Машина)(?![A-Za-zА-Яа-яЁё0-9])/i.test(String(i.name || "")));
-    if (existingMachine) {
-      itemUpdates.push({
-        _id: existingMachine.id,
-        name: `Machine (${mVal})`,
-        "system.hasRating": true,
-        "system.rating": mVal,
-        "system.effects.machine": mVal
-      });
-    } else {
-      toCreate.push(parseReflashTraitData(`Machine (${mVal})`));
-    }
-  }
-  for (const tName of plan.newTraits) {
-    if (!actor.items.some(i => i.type === "trait" && i.name === tName)) {
-      toCreate.push(parseReflashTraitData(tName));
-    }
-  }
-  for (const talName of plan.newTalents) {
-    if (!actor.items.some(i => i.type === "talent" && i.name === talName)) {
-      toCreate.push({ name: talName, type: "talent", img: "icons/svg/upgrade.svg", system: { benefit: `Получено по шаблону «${plan.variant.name}».` } });
-    }
-  }
-  for (const wSpec of (plan.newWeapons || [])) {
-    const raw = String(wSpec || "").trim();
-    if (!raw) continue;
-    const baseName = raw.replace(/\s*\(.*\)\s*$/, "").trim() || raw;
-    if (actor.items.some(i => i.type === "weapon" && (i.name === raw || i.name === baseName))) continue;
-    const dmgM = raw.match(/(\d+d10(?:\s*[+-]\s*\d+)?)/i);
-    const penM = raw.match(/Pen\s*(\d+)/i);
-    const isMelee = !/\d+\s*м(?![А-Яа-яЁё])/i.test(raw) || /1[–-]\d+\s*м/i.test(raw);
-    toCreate.push({
-      name: baseName,
-      type: "weapon",
-      img: "icons/svg/sword.svg",
-      system: {
-        weaponClass: isMelee ? "melee" : "basic",
-        weaponType: /Power|Силов/i.test(raw) ? "power" : (/Лаз|Las/i.test(raw) ? "laser" : (/Огнем|Зажиг|Flam/i.test(raw) ? "flame" : "exotic")),
-        damage: dmgM ? dmgM[1].replace(/\s+/g, "") : "1d10",
-        damageType: /\bE\b|Энерг|Лаз|Плазм|Огнем/i.test(raw) ? "energy" : (/\bR\b/i.test(raw) ? "rending" : "impact"),
-        penetration: penM ? (Number(penM[1]) || 0) : 0,
-        special: raw,
-        equipped: true
-      }
-    });
-  }
-  if (itemUpdates.length) {
-    await actor.updateEmbeddedDocuments("Item", itemUpdates);
-  }
-  if (toCreate.length) {
-    await actor.createEmbeddedDocuments("Item", toCreate);
-  }
-  ui?.notifications?.info?.(`${actor.name}: применён шаблон «${plan.variant.name}» (${plan.rarityNote}).`);
-  return plan;
+export function openServitorCreator(owner = null) {
+  if (!game.user.can("ACTOR_CREATE")) return ui.notifications.warn("Нужно право создания персонажей.");
+  return servitorDialog({owner});
 }

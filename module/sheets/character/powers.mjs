@@ -1,5 +1,6 @@
+import { navigatorBlockingPower, navigatorFatigue, navigatorTest, navigatorProximity, tracksInStars } from "../../helpers/navigator.mjs";
+import { WhDialog as NavigatorDialog } from "../../helpers/dialog.mjs";
 // module/sheets/character/powers.mjs — методы листа персонажа (рефакторинг 2026-10-26)
-import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { techIcon } from "../../constants/tech-icons.mjs";
@@ -14,20 +15,50 @@ export class PowerMixin {
   /** Применение Силы навигатора: простой тест характеристики (без Феноменов/Прорывов). */
   async _activateNavigatorPower(item) {
     const sys     = item.system;
-    const charKey = sys.testChar || "wp";
-    const meta    = CHARACTERISTICS[charKey];
-    const charVal = this.actor.system.characteristics[charKey]?.total ?? 0;
+    const blocker = navigatorBlockingPower(this.actor.items, item.id);
+    if (blocker) {
+      ui.notifications.warn("Сначала завершите поддержание силы «" + blocker.name + "».");
+      return;
+    }
+    let age = 0;
+    if (tracksInStars(item)) {
+      const choice = await NavigatorDialog.prompt({
+        title: "Следы среди звёзд",
+        content: '<label>Давность следа в пределах P.b.<select id="track-age"><option value="0">Недели (+0)</option><option value="-10">Месяцы (−10)</option><option value="-30">Годы (−30)</option></select></label>',
+        label: "Проверить",
+        callback: html => html.find("#track-age").val()
+      });
+      if (choice == null) return;
+      age = Number(choice);
+    }
+    const { charKey, abbr, mod, value:charVal, threshold } = navigatorTest(this.actor.system, item, age, this.actor.items);
     const fatigue = this._getFatiguePenalty(charKey);
-    const eff     = charVal + (sys.testMod || 0) + fatigue;
+    const eff = threshold + fatigue;
 
-    const roll    = await new Roll("1d100").evaluate();
-    const rv      = roll.total;
+    const proximity = navigatorProximity(this.actor);
+    let auto = false;
+    if (proximity != null) {
+      const choice = await NavigatorDialog.prompt({
+        title: "Близость к варпу",
+        content: '<label>Проверка силы<select id="nav-proximity"><option value="roll">Обычный бросок</option><option value="spend">Потратить 1 Очко Бесчестия · Успехов ' + proximity + '</option></select></label>',
+        label: "Применить", callback: html => html.find("#nav-proximity").val()
+      });
+      if (choice == null) return;
+      auto = choice === "spend";
+      if (auto) {
+        if (!(this.actor.system.fate?.value > 0)) return ui.notifications.warn("Нет Очков Бесчестия.");
+        await this._ipChange(-1);
+      }
+    }
+    const roll = auto ? null : await new Roll("1d100").evaluate();
+    const rv = roll?.total;
     // Общий тест (стр. 25): 1–5 / 96+ — крит., Предел ≤0 — провал; Unnatural — +½X Успехов.
-    const _t      = evalTest(rv, eff, testOpts(this.actor, charKey));
+    const _t      = auto ? {success:true, deg:proximity} : evalTest(rv, eff, testOpts(this.actor, charKey));
     const success = _t.success;
     const deg     = _t.deg;
     const rollMode = chatMode();
-    const allRolls = [roll];
+    const allRolls = roll ? [roll] : [];
+    const fatigueGain = navigatorFatigue(item,success,deg);
 
     // Урон (если задан и сила сработала)
     let dmgSection = "";
@@ -61,16 +92,17 @@ export class PowerMixin {
           <div class="roll-header">${rollIcon("spark","#8b78ff")}Сила навигатора: ${esc(item.name)}</div>
           ${sys.powerKind ? `<div class="roll-threshold" style="font-size:0.85em;">${esc(sys.powerKind)}</div>` : ""}
           <div class="roll-threshold">
-            ${esc(meta?.abbr ?? charKey)}: <b>${charVal}</b>${sys.testMod ? ` ${sys.testMod >= 0 ? "+" : ""}${sys.testMod}` : ""}${fatigue ? ` 😓 ${fatigue}` : ""} → Порог: <b>${eff}</b>${sys.opposed ? " <span style='font-size:0.85em;'>(встречный — цель бросает свою хар-ку)</span>" : ""}
+            ${esc(abbr)}: <b>${charVal}</b>${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""}${fatigue ? ` 😓 ${fatigue}` : ""} → Порог: <b>${eff}</b>${sys.opposed ? " <span style='font-size:0.85em;'>(встречный — цель бросает свою хар-ку)</span>" : ""}
           </div>
           ${sys.range ? `<div class="roll-threshold" style="font-size:0.85em;">Дальность: <b>${esc(sys.range)}</b></div>` : ""}
-          <div class="roll-dice">Бросок: <b>${rv}</b></div>
+          <div class="roll-dice">${auto ? "Близость к варпу · −1 Очко Бесчестия" : `Бросок: <b>${rv}</b>`}</div>
           <div class="roll-outcome">
             ${success
               ? `<span class="roll-success">Успех — ${deg} ${_degWord(deg)}</span>`
               : `<span class="roll-failure">Провал — ${deg} ${_degWord(deg)}</span>`}
           </div>
           ${dmgSection}
+          ${fatigueGain ? `<div class="roll-threshold">Усталость навигатора +${fatigueGain}</div>` : ""}
           ${sys.effect ? `<div class="roll-threshold">${esc(sys.effect)}</div>` : ""}
           <div class="roll-threshold" style="font-size:0.78em;color:var(--cog-phos-dim, #9fc2b0);">Навигатор не бросает по таблицам Феноменов и Прорывов Варпа.</div>
           <details class="roll-dice-details"><summary>${rollIcon("chart","#8fd0ff")}Показать кубы</summary>${dice}</details>
@@ -78,6 +110,7 @@ export class PowerMixin {
       rolls: allRolls,
       sound: CONFIG.sounds.dice
     }, rollMode));
+    if (fatigueGain) await this._addFatigue(fatigueGain);
   }
 
   // ── Генерация Когниции/Энергии от имплантов Кибернетики Механикум ──────────

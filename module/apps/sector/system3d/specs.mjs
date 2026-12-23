@@ -101,7 +101,7 @@ export function resolveSystemMood(lay, vis) {
   if (cls === "blackHole" || feats.includes("warpTurbulence") || feats.includes("illOmened")) {
     return { moodA: [0.16, 0.07, 0.24], moodB: [0.56, 0.16, 0.34], isBH: cls === "blackHole" ? 1 : 0, hasStar: true };
   }
-  if (cls === "blueGiant" || cls === "whiteStar" || cls === "pulsar") {
+  if (cls === "blueGiant" || cls === "whiteStar" || cls === "blueWhiteStar" || cls === "pulsar") {
     return { moodA: [0.06, 0.18, 0.38], moodB: [0.24, 0.56, 0.86], isBH: 0, hasStar: true };
   }
   if (cls === "redGiant" || cls === "redDwarf" || cls === "protostar") {

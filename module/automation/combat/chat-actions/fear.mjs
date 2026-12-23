@@ -1,4 +1,5 @@
 // module/automation/combat/chat-actions/fear.mjs
+import { isLobotomizedKataphron, servitorWillBonus } from "../../../mechanicum/servitor-passives.mjs";
 import { supernaturalSource } from "../../../elite/beast-context.mjs";
 // Аура Страха: извлечение рейтинга Страха, карточка запроса и чистый расчёт теста Страха и Шока.
 
@@ -113,7 +114,10 @@ export async function resolveFearTest(actor, {
 
   let autoPass = false;
   let autoPassReason = "";
-  if (isFrenzied) {
+  if (isLobotomizedKataphron(actor)) {
+    autoPass = true;
+    autoPassReason = "Полная лоботомия Катафрона · иммунитет к Страху и Шоку";
+  } else if (isFrenzied) {
     autoPass = true;
     autoPassReason = "Иммунитет к Страху (Ярость / Frenzy)";
   } else if (paFearless) {
@@ -134,8 +138,8 @@ export async function resolveFearTest(actor, {
   }
 
   // Модификаторы Страха от фракций/состояний (Повелители Ночи, Книга Трона, Силовая броня, Ментальный Подпор)
-  let factionFearMod = 0;
-  const factionFearNotes = [];
+  let factionFearMod = servitorWillBonus(actor);
+  const factionFearNotes = factionFearMod ? ["Профильный Боец под командованием техножреца +20"] : [];
   let consumedMentalCharge = false;
   if (actor) {
     try {

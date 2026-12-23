@@ -33,7 +33,7 @@ export const DEFAULT_STAR_SIZE_BY_CLASS = Object.freeze({
   variable: 4,
   darkStar: 5,
   yellowDwarf: 5,
-  whiteStar: 5,
+  whiteStar: 5, blueWhiteStar: 6, yellowWhiteStar: 5,
   greenStar: 5,
   violetStar: 5,
   protostar: 6,
@@ -52,7 +52,7 @@ export const CLASS_DEFAULT_HEX = Object.freeze({
   yellowDwarf: "#ffd65a",
   orangeDwarf: "#ffa04d",
   redDwarf: "#ff6a4d",
-  whiteStar: "#eef4ff",
+  whiteStar: "#eef4ff", blueWhiteStar: "#b9dfff", yellowWhiteStar: "#fff1bd",
   blueGiant: "#7ab8ff",
   redGiant: "#ff5040",
   supergiant: "#ffe9a8",
@@ -177,7 +177,7 @@ export const STAR_COLOR_PRESETS = Object.freeze({
 // Якорный оттенок (в градусах HSL) исходных анимированных спрайтов WebP (для точного hue-rotate).
 const BASE_SPRITE_HUE = Object.freeze({
   yellowDwarf: 42, orangeDwarf: 26, redDwarf: 10, redGiant: 12, supergiant: 42,
-  blueGiant: 212, whiteStar: null, whiteDwarf: null, neutronStar: 196, pulsar: 196,
+  blueGiant: 212, whiteStar: null, blueWhiteStar: 207, yellowWhiteStar: 48, whiteDwarf: null, neutronStar: 196, pulsar: 196,
   blackHole: 30, whiteHole: null, redHole: 30, greenStar: 42, violetStar: 312,
   darkStar: 30, magnetar: 196, prismaticStar: null, wolfRayet: 212,
   flareStar: 24, protostar: 312, variable: 42

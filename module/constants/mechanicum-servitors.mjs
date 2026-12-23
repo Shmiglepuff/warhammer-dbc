@@ -7,6 +7,8 @@
 
 import { MECHANICUM_BOOK_KEY, MECHANICUM_SOURCE } from "./mechanicum-arsenal.mjs";
 
+import { servitorOptions, configureServitor } from "./servitor-loadouts.mjs";
+
 export const SERVITORIZATION_RULES = Object.freeze({
   durationHours: 8,
   requiredItems: [
@@ -41,17 +43,17 @@ export const SERVITORIZATION_RULES = Object.freeze({
 });
 
 /**
- * 56 канонических подклассов, модификаций и паттернов механизмов из книги.
+ * 58 канонических подклассов, модификаций и паттернов механизмов из книги.
  * Поля:
  *  - id, base ("armed"|"labor"|"obliviate"|"raptor"|"mastiff"|"skull"|"cherub"|"schismatical"|"redemption"|"techmite")
  *  - name, reflashable (можно ли перепрошить), rarityDelta / raritySet
  *  - incompatible: string[] (несовместимые подклассы)
  *  - setChars / addChars, setWounds, setMachine, setSize, addAp
- *  - addSkills: { [skillKey]: "knows"|"trained"|"expert"|"master" }
+ *  - addSkills: { [skillKey]: "knows"|"trained"|"veteran"|"expert" }
  *  - addTalents: string[], addTraits: string[], addWeapons: string[]
- *  - notes: точное описание всех правил из книги
+ *  - notes: особые правила модели и сведения для ведущего
  */
-export const SERVITOR_REFLASH_CATALOG = Object.freeze([
+const CATALOG = [
   // ══ ВООРУЖЁННЫЙ СЕРВИТОР (23 класса и варианта) ══════════════════════════
   {
     id: "armed-pugnis", base: "armed", name: "Класс Пугнис (Боевой)",
@@ -59,14 +61,14 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     setChars: { bs: 10, ws: 35 },
     addTraits: ["Unnatural S (4)", "Sturdy"],
     addWeapons: ["Servo-Arm / Серво-Рука (1–5м, 1d10+14 I(Cr), Pen 0, Imprecise, Primitive, Reinforced, Bl −2)"],
-    notes: "Перепрошит для рукопашного боя: BS=10, WS=35, Unnatural S (4), Sturdy, 2 таланта 1-го ур. или 1 талант 2-го ур. (Рукопашные/Разбойник/Пугилист/Берсеркер), 1–2 руки-оружия."
+    notes: "Рукопашный бой (BS 10, WS 35). Черты Unnatural S (4) и Sturdy. Выберите два таланта I уровня или один II уровня из веток «Рукопашные», «Разбойник», «Пугилист» и «Берсерк». Доступны 1–2 руки-оружия и серво-рука. Оружие приобретается отдельно."
   },
   {
     id: "armed-jupiter", base: "armed", name: "Класс Юпитерианский (Орудийный)",
     reflashable: true, rarityDelta: 1, incompatible: ["armed-pugnis", "armed-incendio", "armed-clipeus", "armed-spatha", "armed-velox", "armed-killer", "armed-kataphron-breacher", "armed-kataphron-destroyer"],
     setChars: { ws: 10, bs: 35 },
     addTraits: ["Auto-Stabilized"],
-    notes: "Перепрошит для стрельбы: WS=10, BS=35, Auto-Stabilized, 2 таланта 1-го ур. или 1 талант 2-го ур. (Стрелковое/Огнемётчик/Метание/Оружейник), 1–2 руки-оружия."
+    notes: "Стрельба (WS 10, BS 35). Черта Auto-Stabilized и 1–2 руки-оружия. Выберите два таланта I уровня или один II уровня из веток «Стрелок», «Огнемётчик», «Метание» и «Оружейник». Несовместим с другими подклассами."
   },
   {
     id: "armed-incendio", base: "armed", name: "Класс Инсендио (Огнемётный)",
@@ -82,7 +84,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     addTalents: ["Fearless"],
     addTraits: ["Fanatic", "Sturdy", "Unnatural S (4)", "Unnatural T (2)"],
     addWeapons: ["Clipeus Gladius / Гладиус Клипея (Меч, 1–3, 1d10+14 E, Pen 5, Power Field, Shocking, Bl +1)"],
-    notes: "WS=45, 4 таланта 1-го, 2 таланта 2-го и 1 талант 3-го ур. (Рукопашные/Разбойник/Пугилист/Берсеркер), Fearless, Fanatic, Sturdy, Unnatural S (4), Unnatural T (2), встроенное Рефрактор-поле. В теле Геракла R=3."
+    notes: "WS=45, 4 таланта 1-го, 2 таланта 2-го и 1 талант 3-го ур. (Рукопашные/Разбойник/Пугилист/Берсеркер), Fearless, Fanatic, Sturdy, Unnatural S (4), Unnatural T (2), встроенное Рефрактор-поле. Может быть вооружён Гладиусом Клипея. В теле Геракла R=3."
   },
   {
     id: "armed-spatha", base: "armed", name: "Класс Спата",
@@ -90,7 +92,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     addSkills: { awareness: "trained", dodge: "trained" },
     addTalents: ["Fearless", "Blademaster"],
     addTraits: ["Sturdy", "Unnatural S (4)", "Unnatural T (4)"],
-    addWeapons: ["Л. рука: Best.Q Лаз-/Огнемёт-/Плазма-пистолет", "П. рука: Best.Q Силовая перчатка или Дуговая клешня"],
+    addWeapons: ["Л. рука: Best.Q Лазпистолет, Ручной огнемёт и Плазменный пистолет", "П. рука: Best.Q Силовая перчатка или Дуговая клешня"],
     notes: "Awareness+10, Dodge+10, Fearless, Blademaster, Sturdy, Unnatural S (4), Unnatural T (4). Нельзя перепрошить."
   },
   {
@@ -100,7 +102,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     addTalents: ["Berserk Charge", "Bodyguard", "Frenzy", "Lightning Reflexes"],
     addTraits: ["Unnatural S (2)", "Unnatural T (2)", "Unnatural A (2)"],
     addWeapons: ["2× Нейральный кнут (руки-оружия)"],
-    notes: "Загружена карта охраняемой зоны: вне карты теряет Lightning Reflexes и входит в Ярость, атакуя и союзников. Нельзя перепрошить."
+    notes: "Два нейральных кнута вместо рук. Загружена карта охраняемой зоны: вне карты теряет Lightning Reflexes и входит в Ярость, атакуя и союзников. Нельзя перепрошить."
   },
   {
     id: "armed-arco-eviscerator", base: "armed", name: "Класс Арко-Эвисцератор",
@@ -122,6 +124,8 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     addSkills: { acrobatics: "trained", athletics: "trained", awareness: "trained", dodge: "trained", stealth: "trained" },
     addTalents: ["Berserk Charge", "Frenzy", "Crippling Strike", "Lightning Reflexes"],
     addTraits: ["Brutal Charge (4)", "Deadly Natural Weapons (4, Кулаки, Когти)", "Multiple Arms (4)", "Unnatural T (2)"],
+    removeTraits: ["Natural Weapons"],
+    addGroupSkills: [{ group: "navigation", specialty: "Поверхность", rank: "knows" }],
     notes: "Встроенное оружие в рот (Пистолет/Винтовка, обычно огнемёт/токс-спрей). Без прямого контроля техножреца автоматически входит в Ярость и атакует ближайшую цель (вкл. союзников, кроме других Убийц с того же корабля)."
   },
   {
@@ -147,7 +151,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
   },
   {
     id: "armed-psyker", base: "armed", name: "Класс Псайкер (Дивизио Псайкана)",
-    reflashable: false, rarityDelta: 3, incompatible: [],
+    reflashable: false, rarityDelta: 0, incompatible: [],
     addTraits: ["Psyker (1, Связанный или Несвязанный)"],
     notes: "Подключается серво-шунтом к псайкеру-хозяину: может поддерживать до 2 психосил хозяина, либо принять 1 Усталость (снимается за 6 ч зарядки) ради +10 на манифестацию и +1 эPR при успехе. При феномене/прорыве хозяин может экстренно отсоединить сервитора (Полное движение прочь, но хозяин получает 1 Усталость)."
   },
@@ -167,7 +171,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
   {
     id: "armed-clade-technomedic", base: "armed", name: "Класс Техномедик (Боевая Клада)",
     reflashable: false, rarityDelta: 1, incompatible: [],
-    addSkills: { medicae: "expert", techUse: "expert" },
+    addSkills: { medicae: "veteran", techUse: "veteran" },
     addTalents: ["But a Scratch", "Field Surgeon", "Fast Stitches", "Restitching", "Triage"],
     notes: "Встроенные Good.Q Аптечка (2-й эффект) и Good.Q Комби-Инструмент. В полной Кладе: +5 к статам (кроме W/F), +30 Командование, талант Master Chirurgeon."
   },
@@ -181,7 +185,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     id: "armed-tractoris", base: "armed", name: "Класс Тракторис (Тренировочный Астартес)",
     reflashable: false, raritySet: 3, incompatible: [],
     setChars: { ws: 45, t: 50, ag: 40, int: 35, per: 40 }, setWounds: 30, setSize: 1,
-    addSkills: { athletics: "expert", acrobatics: "expert", awareness: "expert", dodge: "expert", parry: "expert" },
+    addSkills: { athletics: "veteran", acrobatics: "veteran", awareness: "veteran", dodge: "veteran", parry: "veteran" },
     addTraits: ["Size (1)", "Unnatural S (4)", "Unnatural T (4)"],
     addTalents: [
       "Lightning Reflexes", "Leap Up", "Half-Step", "Jumper", "Flip", "Speed Awareness",
@@ -189,7 +193,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
       "Swift Attack", "Tenacity", "Headcracker", "Roundhouse Kick", "Unarmed Warrior",
       "Chokehold", "Pounce", "Thunder Charge", "Wrestler", "Flying Kick", "Jockey", "Knee Strike", "Pin Down"
     ],
-    notes: "5 режимов боя (Базовый, Минимум насилия, Зеркальный, Панкратион +10/ход до +50, Свободный). Переживает первую смертельную атаку до ремонта. Версия Примарис: Unnatural S/T (6), +1 AP. Перепрошивка на летальный урон: F.L(Astartes, Mechanicum)+10. R=3."
+    notes: "5 режимов боя (Базовый, Минимум насилия, Зеркальный, Панкратион +10/ход до +50, Свободный). Переживает первую смертельную атаку на тренировке до полного ремонта. Бронелисты дают +2/3/2/2 AP. Версия Примарис: Unnatural S/T (6), +1 AP. Перепрошивка на летальный урон: F.L(Astartes, Mechanicum)+10. R=3."
   },
   {
     id: "armed-herakles", base: "armed", name: "Класс Геракл (Репликант)",
@@ -198,7 +202,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     addSkills: { athletics: "trained" },
     addTalents: ["Bulging Biceps", "Frenzy", "Hardy", "Iron Jaw"],
     addTraits: ["Auto-Stabilized", "Sturdy", "Size (1)", "Unnatural S (4)", "Unnatural T (4)"],
-    notes: "Без штрафов Усталости до рейтинга Unnatural T; владеет оружием Легиона (как Астартес). Без командира в начале хода тест W+30 или Ярость. Броня при реквизиции автоматически имеет Керамит."
+    notes: "Раны 30, Size (1). Без штрафов Усталости до рейтинга Unnatural T; владеет оружием Легиона (как Астартес). Без командира в начале хода тест W+30 или Ярость. Броня при реквизиции автоматически имеет Керамит."
   },
   {
     id: "armed-x", base: "armed", name: "Класс X (Огрин-сервитор)",
@@ -217,7 +221,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     addTalents: ["Bulging Biceps", "Hardy", "Iron Jaw"],
     addTraits: ["Auto-Stabilized", "Sturdy", "Size (1)", "Unnatural S (6)", "Unnatural T (6)"],
     addWeapons: ["2× Бионические руки со встроенными Силовыми Перчатками"],
-    notes: "Подвид Класса X со встроенными Силовыми Перчатками; за ещё +1 Редкости объединяется с Катафроном без замены ног на гусеницы."
+    notes: "Сохраняет преимущества и штрафы класса X, включая снятие Оглушения в конце хода. Обе руки заменены бионическими со встроенными Силовыми Перчатками; за ещё +1 Редкости объединяется с Катафроном без замены ног на гусеницы."
   },
   {
     id: "armed-kataphron-breacher", base: "armed", name: "Катафрон Прорыватель",
@@ -249,12 +253,13 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     id: "labor-loaded", base: "labor", name: "Загруженный Профиль (Профессиональный)",
     reflashable: true, rarityDelta: 3, incompatible: [],
     setChars: { int: 35 },
-    notes: "I=35 + один профиль: Trade+20 ИЛИ Trade+10 + 2 C.L+10 / 1 F.L+0 / 1 S.L+10 ИЛИ Navigation+10 + Operate+10 (+4 R) ИЛИ Linguistics+10 (до 5 языков или 1 ксено/варп +5 R). До 5 профилей (+1 R за каждый доп.)."
+    summary: "Выберите один профиль. С разрешения ГМ можно установить до пяти. К наибольшей редкости прибавляется R +1 за каждый дополнительный профиль, если ГМ не отменил надбавку.",
+    notes: "Интеллект 35. Ремесло +20 либо Ремесло +10 с двумя Общими знаниями +10, одним Запретным +0 или одним Учёным +10. Пилотирование даёт Навигацию и Управление +10 (R +4). Языковой профиль даёт Лингвистику +10 для пяти обычных языков или меньше либо для пары из ксеноязыка или варп-языка и готика или канта. Запретное знание, ксеноязык или варп-язык повышают редкость до R +5. С разрешения ГМ допустимо до пяти профилей, каждый дополнительный даёт R +1, если ГМ не отменил надбавку."
   },
   {
     id: "labor-monotask", base: "labor", name: "Монозадачный Сервитор",
     reflashable: true, rarityDelta: 0, incompatible: [],
-    notes: "Trade (любой 1)+10 и +20 на работы с ним (2 монозадачные био-руки), но −30 на все остальные задачи."
+    notes: "Выберите одно ремесло +10. Две монозадачные биоруки дают ещё +20 к работе по этому ремеслу. Все остальные задачи выполняются со штрафом −30."
   },
   {
     id: "labor-heavy-repair", base: "labor", name: "Тяжёлый Ремонтирующий Сервитор",
@@ -262,13 +267,20 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     setWounds: 20, setSize: 1,
     addSkills: { techUse: "trained" },
     addTraits: ["Unnatural S (4)", "Unnatural T (2)", "Size (1)"],
+    addGroupSkills: [{ group: "commonLore", specialty: "Технология", rank: "veteran" }],
     notes: "Раны 20, Size (1), Unnatural S (4), Unnatural T (2), встроенный Комби-Инструмент, C.L(Tech)+20, Tech-Use+10, Trade(2)+10."
   },
   {
     id: "labor-hunter", base: "labor", name: "Сервитор Охотник (Марсианский)",
     reflashable: false, rarityDelta: 6, incompatible: [],
     setChars: { int: 40 },
-    addSkills: { security: "expert", survival: "expert", techUse: "trained" },
+    addSkills: { security: "veteran", survival: "veteran", techUse: "trained" },
+    addGroupSkills: [
+      { group: "navigation", specialty: "Звёздная", rank: "veteran" },
+      { group: "operate", specialty: "Космос", rank: "veteran", char: "int" },
+      { group: "scholasticLore", specialty: "Астромантия", rank: "veteran" },
+      { group: "scholasticLore", specialty: "Звери", rank: "veteran" }
+    ],
     notes: "I=40, Navigation(Stellar)+20, Operate(Voidship)+20, S.L(Astromancy, Beasts)+20, Security+20, Survival+20, Tech-Use+10. Переброс всех тестов обнаружения цели с детальным досье. Нельзя перепрошить."
   },
   {
@@ -276,6 +288,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     reflashable: false, rarityDelta: 4, incompatible: [],
     setWounds: 35, setSize: 2,
     addTraits: ["Deadly Natural Weapons (2, Кулаки, Ноги)", "Unnatural S (6)", "Unnatural T (6)", "Size (2)"],
+    removeTraits: ["Natural Weapons"],
     notes: "Раны 35, Size (2), 2 механодентрила для тяжёлого шахтёрского оборудования. Нельзя перепрошить."
   },
   {
@@ -283,13 +296,14 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     reflashable: true, rarityDelta: 3, incompatible: [],
     setWounds: 15,
     addTraits: ["Unnatural S (2)", "Unnatural T (2)"],
-    notes: "Раны 15, Unnatural S (2), Unnatural T (2), 1 боевая программа Вооружённого сервитора и оружие охраны."
+    notes: "Раны 15, Unnatural S (2), Unnatural T (2), опционально 1 боевая программа Вооружённого сервитора и оружие охраны."
   },
   {
     id: "labor-munitorum-runner", base: "labor", name: "Сервитор Муниторума (Бегающий)",
     reflashable: true, rarityDelta: 3, incompatible: [],
     setChars: { ag: 30 },
     addTraits: ["Multiple Arms (4)"],
+    addSpeed: 3,
     notes: "A=30, +3 к SPD, 2 дополнительные руки — поднос боеприпасов и экстренная курьерская доставка через фронт."
   },
   {
@@ -300,12 +314,13 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
   {
     id: "labor-imp", base: "labor", name: "Сервитор Бес (Грузчик)",
     reflashable: true, rarityDelta: 3, incompatible: [],
+    addLiftBonus: 6, addPushBonus: 6,
     notes: "+6 S.b в расчёте максимального веса подъёма и толкания."
   },
   {
     id: "labor-janus", base: "labor", name: "Сервитор Янус Симулякр",
     reflashable: false, rarityDelta: 5, incompatible: [],
-    addSkills: { charm: "expert" },
+    addSkills: { charm: "veteran" },
     notes: "Всё тело — Good.Q бионика, сохранённые навыки прошлой жизни + Charm+20, 6 C.L+20, 4 S.L+10, 5 Trade+10. На грани ереси самоосознания."
   },
 
@@ -314,6 +329,8 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     id: "obliviate-deadly", base: "obliviate", name: "Боевой Обеспамятивший (Смертоносные клинки)",
     reflashable: false, rarityDelta: 0, incompatible: [],
     addTraits: ["Deadly Natural Weapons (2, Когти, Укус)"],
+    removeTraits: ["Natural Weapons"],
+    modifyWeapons: [{ match: "melee", removeProps: ["primitive"], addProps: ["reinforced"], addPen: 2 }],
     notes: "Заменяет Natural Weapons на Deadly Natural Weapons (2); редкость прежняя (R=2), но сложнее найти нарративно."
   },
 
@@ -323,12 +340,15 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     reflashable: false, raritySet: 1, incompatible: [],
     setChars: { ws: 40, s: 40, t: 41 },
     addSkills: { athletics: "trained" },
+    addLiftBonus: 4,
+    modifyWeapons: [{ match: "melee", removeProps: ["primitive"], addProps: ["shocking"], addDamage: 4, addPen: 4 }],
     notes: "Снимает Primitive с рукопашного, даёт Shocking, +4 Dmg и +4 Pen; WS=40, S=40, T=41, Athletics+10, +4 S.b на вес Подъёма. R=1."
   },
   {
     id: "raptor-psyber-raven", base: "raptor", name: "Пси-Ворон",
     reflashable: false, raritySet: 2, incompatible: ["raptor-psyber-eagle"],
     addTraits: ["Psyber", "Unnatural Senses (35)"],
+    modifyWeapons: [{ match: "melee", removeProps: ["primitive"] }],
     notes: "Снимает Primitive, встроен Good.Q 5 кг Ауспекс, Unnatural Senses (35), Psyber, даёт +1 тPR своему псайкеру-владельцу. R=2."
   },
   {
@@ -336,6 +356,8 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     reflashable: false, raritySet: 2, incompatible: ["raptor-psyber-raven"],
     addTalents: ["Sure Strike", "Precise Blow"],
     addTraits: ["Psyber", "Deadly Natural Weapons (2, Клюв, Когти)"],
+    removeTraits: ["Natural Weapons"],
+    modifyWeapons: [{ match: "melee", removeProps: ["primitive"], addProps: ["precise", "reinforced"], addPen: 2 }],
     notes: "Снимает Primitive, природное оружие получает Precise и Deadly Natural Weapons (2), Psyber, даёт +1 тPR своему псайкеру-владельцу. R=2."
   },
 
@@ -344,7 +366,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     id: "mastiff-procyon", base: "mastiff", name: "Паттерн Димаксион Прокцион (Следопыт)",
     reflashable: false, rarityDelta: 1, incompatible: [],
     setChars: { per: 40 },
-    addSkills: { survival: "expert" },
+    addSkills: { survival: "veteran" },
     addTalents: ["Heightened Senses (All)"],
     notes: "P=40, Survival+20, Heightened Senses (All). После 1 мин обнюхивания предмета получает Unnatural Senses (30) против цели на 7 дней (игнор маскировки запаха ниже Best.Q)."
   },
@@ -358,6 +380,8 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
     id: "mastiff-hardcase", base: "mastiff", name: "Жёсткий Кибер-Мастиф (Некромунда)",
     reflashable: false, raritySet: 4, incompatible: [],
     setMachine: 6, addAp: 1,
+    setSpeed: 4,
+    modifyWeapons: [{ match: "melee", addProps: ["razorSharp"], addDamage: 4 }],
     notes: "Рукопашные получают Razor Sharp и +4 Dmg; Machine 6, +1/1/1/1 AP, встроенный базовый ауспекс; SPD падает до 4 без Бега. R=4 (на Некромунде R=3)."
   },
   {
@@ -368,6 +392,10 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
   {
     id: "mastiff-sirius", base: "mastiff", name: "Паттерн Сириус (Челюсти)",
     reflashable: false, rarityDelta: 1, incompatible: [],
+    modifyWeapons: [
+      { match: "Claws", setDamage: "1d10+2", setPen: 2 },
+      { match: "Bite", addDamage: 6, addProps: [{ key: "felling", rating: 2 }] }
+    ],
     notes: "Когти падают до 1d10+2 Pen 2, но Укус получает +6 Dmg и Felling (2)."
   },
   {
@@ -397,7 +425,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
   {
     id: "skull-dominator", base: "skull", name: "Маяк Доминатор (Железные Руки)",
     reflashable: false, raritySet: 2, incompatible: [],
-    addSkills: { awareness: "master" },
+    addSkills: { awareness: "expert" },
     notes: "Встроенный 5 кг Ауспекс и Awareness+30. R=2 (для Железных Рук R=1)."
   },
   {
@@ -415,7 +443,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
   // ══ ХЕРУВИМ (3 варианта) ════════════════════════════════════════════════
   {
     id: "cherub-swarm", base: "cherub", name: "Орда Херувимов",
-    reflashable: false, rarityDelta: 1, incompatible: [],
+    reflashable: false, rarityDelta: 0, incompatible: [],
     setWounds: 20, setSize: 1,
     addTraits: ["Swarm (5)", "Size (1)", "Deadly Natural Weapons (1, Крылья)"],
     notes: "Swarm (5), ×5 Раны (20) и ×5 Поглощение, Size (1), Deadly Natural Weapons (1, Крылья)."
@@ -436,7 +464,7 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
   // ══ СХИЗМАТИКАЛ (1 вариант) ═════════════════════════════════════════════
   {
     id: "schismatical-superarray", base: "schismatical", name: "Супермассив Схизматикала",
-    reflashable: false, rarityDelta: 2, incompatible: [],
+    reflashable: false, rarityDelta: 0, incompatible: [],
     addChars: { ws: 10, bs: 10, s: 10, t: 10, ag: 10, int: 22, per: 10, wp: 10, fel: 10 },
     setWounds: 40, setSize: 2,
     addTraits: ["Unnatural I (8)", "Size (2, Ноосфера)"],
@@ -446,19 +474,19 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
   // ══ САМЕХСКИЙ СЕРВИТОР ИСКУПЛЕНИЯ (3 паттерна) ══════════════════════════
   {
     id: "redemption-warden", base: "redemption", name: "Паттерн Страж (Самех)",
-    reflashable: false, rarityDelta: 1, incompatible: [],
+    reflashable: false, rarityDelta: 0, incompatible: [],
     addWeapons: ["2× Встроенное цепное/силовое оружие в шпинделях"],
     notes: "Оба шпинделя для карабканья оснащены встроенным цепным или силовым оружием без помехи карабканью."
   },
   {
     id: "redemption-reclaimer", base: "redemption", name: "Паттерн Восстановитель (Самех)",
-    reflashable: false, rarityDelta: 1, incompatible: [],
+    reflashable: false, rarityDelta: 0, incompatible: [],
     addWeapons: ["Webber / Паутинник (50м, S/–/–, Clip 1, Rld 2, Blast 5, Independent, Linger 5, Snare 3)"],
     notes: "Встроенный 15 кг ауспекс (режим Жизнь) и Паутинник."
   },
   {
     id: "redemption-lurker", base: "redemption", name: "Паттерн Скрытень (Самех)",
-    reflashable: false, rarityDelta: 1, incompatible: [],
+    reflashable: false, rarityDelta: 0, incompatible: [],
     addTraits: ["Fear (2)"],
     notes: "Встроенные вокс-кастер, Best.Q громкоговоритель и вокс-линк; Fear возрастает до 2; саморемонт в 4 раза быстрее."
   },
@@ -466,20 +494,96 @@ export const SERVITOR_REFLASH_CATALOG = Object.freeze([
   // ══ ТЕХМИТ (2 варианта) ═════════════════════════════════════════════════
   {
     id: "techmite-exovator", base: "techmite", name: "Техмит Экзоватор",
-    reflashable: true, rarityDelta: 1, incompatible: ["techmite-oculi"],
+    reflashable: true, rarityDelta: 0, incompatible: ["techmite-oculi"],
     addAp: 3,
-    addTraits: ["Unnatural S (+2 к базе → 5)"],
+    addTraits: ["Unnatural S (5)"],
     notes: "Встроенный шахтёрский инструмент, +3 AP ко всем зонам, Unnatural S +2."
   },
   {
     id: "techmite-oculi", base: "techmite", name: "Техмит Окули (Разведывательный)",
-    reflashable: true, rarityDelta: 1, incompatible: ["techmite-exovator"],
+    reflashable: true, rarityDelta: 0, incompatible: ["techmite-exovator"],
     addChars: { ag: 5 },
     addSkills: { dodge: "trained" },
     addTraits: ["Hoverer (10)", "Unnatural A (2)"],
     notes: "Без ног, Hoverer (10), встроенный Good.Q ауспекс, +5 A, Dodge+10, Unnatural A (2)."
   }
-]);
+];
+
+// Двусторонние запреты из книги. Формулировки «ни с одним другим»
+// разворачиваем здесь же, чтобы каталог, подсказки и расчёт совпадали.
+function conflicts(a, b) {
+  if (a.id === b.id || a.base !== b.base) return false;
+  if (a.incompatible.includes(b.id) || b.incompatible.includes(a.id)) return true;
+  const ids = [a.id, b.id];
+  if (a.base === "armed") {
+    if (ids.some(id => id.startsWith("armed-kataphron-"))) return !ids.includes("armed-jotunn");
+    if (ids.some(id => id.startsWith("armed-clade-")) || ids.includes("armed-jupiter")) return true;
+    if (ids.includes("armed-warden") && ids.includes("armed-jotunn")) return true;
+    const bodies = ["armed-herakles", "armed-x", "armed-jotunn"];
+    if (ids.every(id => bodies.includes(id))) return true;
+  }
+  // Набор из 1–5 профессиональных профилей загружается внутрь одного labor-loaded.
+  if (a.base === "labor") return true;
+  return ids.includes("cherub-nephilim") && ids.includes("cherub-true-nephilim");
+}
+
+export const SERVITOR_REFLASH_CATALOG = Object.freeze(CATALOG.map(v => ({
+  ...v,
+  options: servitorOptions(v.id),
+  incompatible: CATALOG.filter(other => conflicts(v, other)).map(other => other.id)
+})));
+
+/** Проверка только сочетаний и оснащения. Оператор, пластина, начальная
+ * комплектация / прошивка и выбор навыков проверяются уровнем программы. */
+export function resolveServitorVariants(ids, choices = {}) {
+  const fail = error => ({ ok: false, error });
+  if (!Array.isArray(ids) || !choices || typeof choices !== "object") return fail("Неверный формат программы.");
+  const selected = new Set(ids);
+  if (selected.size !== ids.length) return fail("Один класс нельзя устанавливать дважды.");
+  // Порядок применения не должен зависеть от порядка щелчков в интерфейсе.
+  const source = SERVITOR_REFLASH_CATALOG.filter(v => selected.has(v.id));
+  if (source.length !== ids.length) return fail("Неизвестный класс или паттерн.");
+  for (const v of source) {
+    if (v.base !== source[0].base) return fail("Нельзя смешивать программы разных баз.");
+    const conflict = v.incompatible.find(id => selected.has(id));
+    if (conflict) return fail(`«${v.name}» и «${getServitorVariant(conflict).name}» несовместимы.`);
+  }
+  if (selected.has("labor-munitorum-guard") && choices.guardProgram) {
+    const guard = getServitorVariant(choices.guardProgram);
+    if (guard?.base !== "armed" || !guard.reflashable) return fail("Для охраны выберите одну доступную боевую прошивку.");
+    source.push(guard);
+  }
+  const variants = [];
+  for (const v of source) {
+    const opts = {};
+    for (const {key, label, values, kind, min} of v.options) {
+      const value = String(choices[key] ?? values[0].value);
+      const valid = kind === "number"
+        ? /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= min
+        : values.some(o => o.value === value);
+      if (!valid) return fail(`Недопустимое значение «${label}».`);
+      opts[key] = value;
+    }
+    const variant = configureServitor(structuredClone(v), opts, selected);
+    // Плата за программу охраны уже входит в +3 Муниторума.
+    if (v.base === "armed" && selected.has("labor-munitorum-guard")) variant.rarityDelta = 0;
+    variants.push(variant);
+  }
+  const fixed = variants.map(v => v.raritySet).filter(Number.isFinite);
+  let raritySet = fixed.length ? Math.max(...fixed) : null;
+  let rarityDelta = variants.reduce((n, v) => n + (v.rarityDelta || 0), 0);
+  // R3 — цена всего Клипея на шасси Геракла (книга, абз. 988).
+  if (selected.has("armed-clipeus") && selected.has("armed-herakles")) {
+    raritySet = Math.max(3, raritySet ?? 3);
+    rarityDelta -= 6;
+  }
+  if (selected.has("armed-tractoris")) return {ok:true, variants, raritySet:3, rarityDelta:0};
+  if (raritySet !== null) {
+    raritySet += rarityDelta;
+    rarityDelta = 0;
+  }
+  return { ok: true, variants, rarityDelta, raritySet };
+}
 
 export function getServitorVariant(variantId) {
   return SERVITOR_REFLASH_CATALOG.find(v => v.id === variantId) || null;

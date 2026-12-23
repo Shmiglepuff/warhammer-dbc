@@ -1,4 +1,5 @@
 // module/sheets/character/sanity.mjs — методы листа персонажа (рефакторинг 2026-10-26)
+import { isLobotomizedKataphron, servitorWillBonus } from "../../mechanicum/servitor-passives.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { isImperialLoyalist } from "../../constants/races.mjs";
 import { DISORDER_LIBRARY, FEAR_RATINGS, SHOCK_TABLE, TRAUMA_TABLE, lookupTable, rollDisorderEntry } from "../../constants/fear-tables.mjs";
@@ -71,6 +72,8 @@ export class SanityMixin {
     nightMods.push(...powerArmourFearMods(this.actor));
     // Командование (стр. 51–52, 89–90): Присутствие #3 (W Командира/Лидера), Укрепление Морали, Блистательное Присутствие, В Самое Пекло, Железная Дисциплина / Храбрость.
     const cmdMorale = getCommandModifiers(this.actor, { kind: "morale" });
+    const servoBonus = servitorWillBonus(this.actor);
+    if (servoBonus) nightMods.push({ label: "Профильный Боец под командованием техножреца", mod: servoBonus, auto: true });
     if (cmdMorale.presence.willpower && cmdMorale.presence.commanderW > wp) {
       const deltaW = cmdMorale.presence.commanderW - wp;
       nightMods.push({ label: `Командное Присутствие #3: W ${cmdMorale.presence.commanderName} (${cmdMorale.presence.commanderW})`, mod: deltaW, auto: true });
@@ -125,7 +128,7 @@ export class SanityMixin {
           // если собственный рейтинг Страха ≥ рейтинга источника.
           const ratingN  = Number(html.find("#fear-rating").val()) || 1;
           // From Beyond (стр. 108), Stuff of Nightmares, Дары Цегораха, Перерождённые, талант Fearless / активное Бешенство (Frenzy) / Дух героя (транс Fearless) — авто-успех против Страха.
-          const fearImmune = this.actor.items.some(i =>
+          const fearImmune = isLobotomizedKataphron(this.actor) || this.actor.items.some(i =>
             (i.type === "trait" && /^(From Beyond|Stuff of Nightmares|Дары Цегораха|The Reborn)/i.test(i.name))
             || (i.type === "talent" && /^(Fearless|Бесстрашн)/i.test(i.name))
           ) || !!this.actor.system.conditions?.frenzied || paFearless;

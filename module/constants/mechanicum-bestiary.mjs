@@ -44,6 +44,14 @@ const daemonic = (n) => tr(
   n
 );
 
+// Книга Механикум, «База Сервитора» и «Херувим». В профилях НПС
+// характеристики, Machine, размер и раны заданы явно, второй раз их не начисляем.
+const servitorBase = () => tr("Base of Servitor / База Сервитора",
+  "Не нуждается во сне и не получает штрафов за монотонную работу. Нужна питательная паста или 2 часа у зарядной станции. +40 против одержимости, демону −20. У этой модели уже учтены параметры корпуса.");
+const voxBead = () => ({ inline: { type: "gear", name: "Micro-bead / Вокс-бусина",
+  img: "icons/svg/item-bag.svg", system: { description: "Голосовая связь для приёма команд.", quantity: 1 } } });
+const specialty = (name, rank, char = "int") => ({ specialty: name, rank, char, cost: 0, grantedRank: rank, total: 0 });
+
 const F_ROOT = "Механикум и Сервиторы";
 const F_SERV = "Сервиторы";
 const F_SKUL = "Сервочерепа и Херувимы";
@@ -85,13 +93,14 @@ export const MECHANICUM_BESTIARY = [
     wounds: { value: 18, max: 18, critical: 0, firstAidUsed: false },
     skills: SK({
       acrobatics: "trained", athletics: "trained", awareness: "trained",
-      charm: "knows", deceive: "knows", interrogate: "expert", intimidate: "expert",
-      medicae: "expert", scrutiny: "expert", techUse: "knows"
+      charm: "knows", deceive: "knows", interrogate: "veteran", intimidate: "veteran",
+      medicae: "veteran", scrutiny: "veteran", techUse: "knows"
     }),
     notes: "<p><b>Паукообразный пыточный сервитор (R: 2).</b> Дорогая модель с 8 конечностями на рельсах, способная имитировать голоса и личности ради ментальных и физических пыток. Вне пыток — безвольная машина.</p>"
       + "<p><b>Комплексный Мастер Пыток:</b> +20 W, Unnatural P (4) и Unnatural W (4) для пыток и детекции лжи; обширная база знаний (4 C.L+10, 1 F.L+0, 2 S.L+0, 2 L.+0, 3 Trade+0). За 12 ч с Маскировочным Комплектом меняет форму и голос (Fear → 2 против жертвы, +20 соц. тесты против цели маскировки). Может использовать все 8 рук одновременно.</p>"
       + "<p><b>Снаряжение:</b> Вокс-бусина, Good.Q Аптечка (2-й эфф.), 2× Инъектор, Следовательский Набор, Good.Q Маскировочный Комплект, Best.Q Пыточные Инструменты.</p>"
   }, [
+    voxBead(),
     machine(4), fear(1), sizeTr(1),
     unnat("ws", 1, "Ближний Бой"), unnat("s", 4, "Сила"),
     tr("Deadly Natural Weapons (4, Когти, Косы, Укус)", "Смертоносное природное оружие: +4 Pen и Reinforced.", {}, 4),
@@ -112,9 +121,11 @@ export const MECHANICUM_BESTIARY = [
     wounds: { value: 20, max: 20, critical: 0, firstAidUsed: false },
     skills: SK({ athletics: "knows", awareness: "knows" }),
     notes: "<p><b>Базовый боевой/орудийный сервитор (R: −2; Низший миньон, с классом — Средний/Высший/Превосходящий).</b></p>"
-      + "<p><b>Профильный Боец:</b> перепрошивка за 1 смену (Tech-Use+10 и C.L(Tech/War)+10 или F.L(Mechanicum)+0) в любой из 23 классов: Пугнис, Юпитерианский, Инсендио, Клипей, Спата, Велокс, Арко-Эвисцератор, Страж, Убийца, Эвакуационный, Каркинос, Разоритель, Псайкер, Боевая Клада (Прорыватель/Авто-Прокси/Техномедик), Маска Смерти, Тракторис, Геракл, Класс X/Йотун, Катафрон Прорыватель/Уничтожитель. Используйте <code>game.warhammerDBC.openServitorReflash(actor)</code>.</p>"
+      + "<p><b>Профильный Боец.</b> На вкладке «Когитатор» выберите одно Ремесло (+0) и боевой класс. Для разрешённой перепрошивки нужна одна смена, Tech-Use +10 и Common Lore (Tech/War) +10 либо Forbidden Lore (Mechanicum) +0.</p>"
       + "<p>Под командованием техножреца: <b>+20 против Страха и Подавления</b>. Снаряжение: Вокс-бусина, 1–2 опциональных оружия.</p>"
   }, [
+    voxBead(),
+    servitorBase(),
     machine(6), unnat("s", 2, "Сила"),
     tr("Dark Sight", "Зрение в темноте без штрафов."),
     tr("Natural Weapons (1, Кулаки)", "Природное оружие: Кулаки.", {}, 1),
@@ -131,11 +142,14 @@ export const MECHANICUM_BESTIARY = [
     notes: "<p><b>Элитный боевой сервитор Катафрон Прорыватель (R: +3).</b> Гусеничное шасси, Бронелаты Катафрон (9/10/9/9, Hard, Heavy, Sealed). По книге имеет 16 талантов и 12 навыков на выбор создателя. Опция полной лоботомии: прямое управление через Ноосферу + иммунитет к Страху, Шоку и Подавлению.</p>"
       + "<p><b>Правая рука:</b> Дуговая Клешня (+1 Haywire за нечётный Успех ≥ 3) или Гидравлическая Клешня (= 3 руки в Борьбе). <b>Левая рука:</b> Тяжёлая Дуговая Винтовка, Торсионная Пушка (цель удваивает T.b) или Плазменный Каливер.</p>"
   }, [
+    voxBead(),
+    servitorBase(),
+    tr("Гусеничное шасси", "Бионические ноги Катафрона заменены гусеницами."),
     machine(6), sizeTr(1), unnat("s", 4, "Сила"), unnat("t", 4, "Стойкость"),
     tr("Auto-Stabilized", "Всегда считается закреплённым; тяжёлое оружие без штрафа."),
     tr("Dark Sight", "Зрение в темноте."),
     tr("Sturdy", "+20 против опрокидывания и Борьбы."),
-    tal("Ambidextrous"), tal("Jaded"), tal("Nerves of Steel"), tal("Two Weapon Wielder"), tal("Fearless"),
+    tal("Ambidextrous"), tal("Jaded"), tal("Nerves of Steel"), tal("Two Weapon Wielder"),
     arm("Kataphron Breachplate / Бронелаты Катафрон", 9, { armorType: "power", bodyBonus: 1, weight: 65, properties: ["hard", "heavy", "sealed"] }),
     wp("Arc Claw / Дуговая Клешня", { class: "melee", weaponType: "exotic", range: 0, damage: "3d10+2", damageType: "energy", pen: 4, balance: -2, props: [{ key: "arc", rating: 8, rating2: 3 }, "contained", "shocking", { key: "haywire", rating: 0 }], special: "За каждый нечётный Успех на попадание (3, 5, 7…) даёт +1 на броске Haywire." }),
     wp("Hydraulic Claw (Kataphron) / Гидравлическая Клешня Катафрона", { class: "melee", weaponType: "exotic", range: 0, damage: "2d10+38", damageType: "impact", pen: 0, balance: -2, equipped: false, props: ["crunch", "imprecise", "mighty", "powerField"], special: "Считается как 3 руки в Борьбе." }),
@@ -152,11 +166,14 @@ export const MECHANICUM_BESTIARY = [
     notes: "<p><b>Элитный огневой сервитор Катафрон Уничтожитель (R: +3).</b> Гусеничное шасси, Полулаты Катафрон (5/6/2/2, первый за бой Overheats → 1 Непоглощённый E урон в торс; +2 Надёжность плазменного оружия).</p>"
       + "<p><b>Правая рука:</b> Тяжёлая Гравпушка (Grav +1d10 Dmg и удваивает Провалы цели) или Плазменная Кулеврина Катафрона. <b>Левая рука:</b> Фосфорный Бластер или Когнис Огнемёт (авто-Караул Духа Машины).</p>"
   }, [
+    voxBead(),
+    servitorBase(),
+    tr("Гусеничное шасси", "Бионические ноги Катафрона заменены гусеницами."),
     machine(6), sizeTr(1), unnat("s", 4, "Сила"), unnat("t", 4, "Стойкость"),
     tr("Auto-Stabilized", "Всегда считается закреплённым; тяжёлое оружие без штрафа."),
     tr("Dark Sight", "Зрение в темноте."),
     tr("Sturdy", "+20 против опрокидывания и Борьбы."),
-    tal("Ambidextrous"), tal("Jaded"), tal("Nerves of Steel"), tal("Two Weapon Wielder"), tal("Fearless"),
+    tal("Ambidextrous"), tal("Jaded"), tal("Nerves of Steel"), tal("Two Weapon Wielder"),
     { inline: {
       name: "Kataphron Demiplate / Полулаты Катафрон", type: "armor", img: "icons/svg/shield.svg",
       system: {
@@ -177,9 +194,12 @@ export const MECHANICUM_BESTIARY = [
     characteristics: CH({ ws: 15, bs: 15, s: 50, t: 40, ag: 20, int: 30, per: 25, wp: 10, fel: 10, inf: 0 }),
     wounds: { value: 10, max: 10, critical: 0, firstAidUsed: false },
     skills: SK({ athletics: "knows", awareness: "knows" }),
+    groupSkills: { commonLore: [specialty("Технология", "knows")], trade: [specialty("Техномат", "trained")] },
     notes: "<p><b>Базовый промышленный/рабочий сервитор (R: −3; Низший миньон, с профилем — Средний/Высший).</b> Знания: C.L(Tech)+0, Trade(Technomat)+10, 2 любых Trade+0. Бесплатный серво-манипулятор, Вокс-бусина.</p>"
-      + "<p><b>Профильный Рабочий:</b> перепрошивка в 10 классов (Загруженный Профиль, Монозадачный, Тяжёлый Ремонтирующий, Сервитор Охотник, Макро Сервитор, Муниторум Охраняющий/Бегающий, Сервитор Навигатор, Сервитор Бес, Янус Симулякр).</p>"
+      + "<p><b>Профильный Рабочий.</b> На вкладке «Когитатор» выберите два дополнительных Ремесла (+0) и программу. Для перепрошивки нужна одна смена и навыки техножреца. Нужные знания должны быть у мастера или на пластине данных.</p>"
   }, [
+    voxBead(),
+    servitorBase(),
     machine(3),
     tr("Natural Weapons (1, Кулаки)", "Природное оружие: Кулаки.", {}, 1),
     tr("Профильный Рабочий", "Перепрошивка за 1 смену (Tech-Use+10 и C.L(Tech/War)+10 или F.L(Mechanicum)+0) с передачей навыков от мастера или пластины данных."),
@@ -213,6 +233,7 @@ export const MECHANICUM_BESTIARY = [
     notes: "<p><b>Разведывательный микро-сервитор (R: 1).</b> Снаряжение: Вокс-бусина, пикт-кастер в глазах (опц. когитатор/порты взлома).</p>"
       + "<p><b>Контакт:</b> связь по воксу/ноосфере до 5 км (меньше в экранированных зонах), трансляция зрения и чувств оператору.</p>"
   }, [
+    voxBead(),
     machine(1), sizeTr(-3),
     tr("Dark Sight", "Зрение в темноте."),
     tr("Natural Weapons (3, Укус)", "Острые кибер-резцы.", {}, 3),
@@ -226,9 +247,11 @@ export const MECHANICUM_BESTIARY = [
     characteristics: CH({ ws: 35, bs: 1, s: 31, t: 33, ag: 52, int: 35, per: 39, wp: 10, fel: 10, inf: 0 }),
     wounds: { value: 10, max: 10, critical: 0, firstAidUsed: false },
     skills: SK({ acrobatics: "knows", awareness: "trained", dodge: "knows" }),
+    groupSkills: { operate: [specialty("Авиа", "trained", "ag")] },
     notes: "<p><b>Бионическая разведывательная птица (R: 0; Operate(Aero)+10).</b> Снаряжение: Вокс-бусина, пикт-кастер в глазах.</p>"
       + "<p><b>Контакт (15 км):</b> трансляция чувств по воксу/ноосфере (не пробивает тяжёлое экранирование). <b>Варианты:</b> Охотничий Ястреб (R1), Пси-Ворон (R2, +1 тPR, Good.Q Ауспекс), Пси-Орёл (R2, +1 тPR, Precise, Deadly Natural Weapons 2).</p>"
   }, [
+    voxBead(),
     machine(1), sizeTr(-1), unnat("per", 4, "Восприятие"),
     tr("Dark Sight", "Зрение в темноте."),
     tr("Flyer (12)", "Полёт со скоростью 12 (SPD 9/18/27/54).", { flyer: 12 }, 12),
@@ -246,6 +269,7 @@ export const MECHANICUM_BESTIARY = [
     notes: "<p><b>Кибернетический боевой пёс (R: 1; Средний миньон, с паттерном — Высший; +1 R за каждый доп. паттерн).</b> Снаряжение: Вокс-бусина.</p>"
       + "<p><b>7 паттернов (через Перепрошивку):</b> Димаксион Прокцион (следопыт Unnatural Senses 30), Пушечная Гончая (2 бортовых ствола BS 40), Жёсткий Кибер-Мастиф (Некромунда, Machine 6, Razor Sharp +4 Dmg), R-VR (автопопадание Свободной атакой, +30 против Вольта), Паттерн Сириус (Укус +6 Dmg Felling 2), Паттерн Буллпап (маг-лапы, Shocking/двойной Tearing), Обросший (Unn S 4, Unn T 2).</p>"
   }, [
+    voxBead(),
     machine(4), sizeTr(-1),
     tr("Dark Sight", "Зрение в темноте."),
     tr("Deadly Natural Weapons (4, Укус, Когти)", "Смертоносное природное оружие: Pen 4 и Reinforced.", {}, 4),
@@ -269,6 +293,7 @@ export const MECHANICUM_BESTIARY = [
       + "<p><b>Сервочереп:</b> нет торса и ног, иммунен к удушью; 1 «рука» под встроенный пистолет/комп. винтовку/нож или одноручный инструмент (+15 на тесты с ним, нельзя выбить); лёгкие мехатендрилы носят предметы Размера ≤ −2.</p>"
       + "<p><b>Модификации:</b> Усилитель Гнева (R2, Генератор Бета-Волн), Корпус Мимир (R4, Psyker 3, 4 психосилы, 1 ОД/ход до 4 ОД), Маяк Доминатор (R2 / Железные Руки R1, 5 кг Ауспекс + Awareness+30), Нуль Сервочереп (R4 / Инквизиция R3, Пария Сестры Тишины), Многопрофильность (+1 «рука», +1 R).</p>"
   }, [
+    voxBead(),
     machine(2), sizeTr(-2),
     tr("Hoverer (4)", "Антигравитационное парение (SPD 8/16/24/48).", {}, 4),
     tr("Сервочереп", "Нет торса/ног; 1 встроенный слот (+15 на тесты с ним); лёгкие мехатендрилы (Размер ≤ −2)."),
@@ -279,11 +304,13 @@ export const MECHANICUM_BESTIARY = [
     size: -1,
     characteristics: CH({ ws: 10, bs: 10, s: 16, t: 20, ag: 28, int: 16, per: 27, wp: 10, fel: 10, inf: 0 }),
     wounds: { value: 4, max: 4, critical: 0, firstAidUsed: false },
-    skills: SK({ awareness: "expert", stealth: "expert" }),
+    skills: SK({ awareness: "veteran", stealth: "veteran" }),
     notes: "<p><b>Биоскульптурный крылатый фамильяр (R: 2).</b> Знания: 2 C.L+10, 2 Trade+20. Снаряжение: Вокс-бусина.</p>"
       + "<p><b>Запрограммированные Инстинкты:</b> не атакует без прямого приказа; убегает при ранении или испуге; без приказов садится повыше и наблюдает. +40 сопротивление Демонической одержимости (−20 демону).</p>"
       + "<p><b>Варианты:</b> Орда (Swarm 5, Раны 20, ×5 Поглощение, Size 1, Deadly Natural Weapons 1 Крылья), Нефилим (R3; 20 на 1d20 при создании), Истинный Нефилим (R4; все статы +5, I=40, 2 Mastery, обширные знания).</p>"
   }, [
+    voxBead(),
+    tr("Cherub / Херувим", "Херувим сопротивляется демонической одержимости с бонусом +40, демон получает штраф −20. Параметры модели уже учитывают Машину, Полёт, Размер, навыки и раны."),
     machine(2), sizeTr(-1),
     tr("Flyer (5)", "Крылья и гравитационный генератор (Flyer 5).", { flyer: 5 }, 5),
     tr("Запрограммированные Инстинкты", "Не вступает в бой без приказа; при ранении бежит; +40 против Демонической одержимости."),
@@ -300,8 +327,10 @@ export const MECHANICUM_BESTIARY = [
     wounds: { value: 12, max: 12, critical: 0, firstAidUsed: false },
     skills: SK({
       athletics: "trained", awareness: "trained", dodge: "knows",
-      logic: "expert", parry: "knows", techUse: "expert"
+      logic: "veteran", parry: "knows", techUse: "veteran"
     }),
+    groupSkills: { forbiddenLore: [specialty("Механикум", "trained")],
+      linguistics: [specialty("Низкий Готик", "knows"), specialty("Бинарный Кант", "trained")] },
     notes: "<p><b>Одержимый инфовирусом техножрец / Схизматикал Глубоких Инфогробниц (инфопланшет с вирусом R: 4).</b></p>"
       + "<p><b>Машинное Заражение:</b> в начале хода Своб. действием тест I−10 — за 1d10 раундов обращает машинного духа когитатора в отголосок; простые механизмы в 10 м (1 за Успех) переходят под контроль сразу. Против аугментированных: встречные I+0 vs I+0 до 4 Успехов → полный контроль над всей кибернетикой жертвы. Полным действием отделяет отголосок на когитаторе в нового Схизматикала.</p>"
       + "<p><b>Информационный Паразит:</b> урон в мех. зоны бьёт обоих; при смерти тела переселяется в заражённый когитатор в I.b×10 м (либо тест I+30 с накоп. −10/сутки чтобы пережить смерть; гибнет окончательно в ЭМИ / ауре дискорданта [1d10 непогл./ход] / без когитаторов). Без оболочки: Incorporeal, Parasite (до I.b×5 целей, броня = инфоограждение), Fear (1) против техножрецов/скитариев. Изгнание: Tech-Use vs Tech-Use раз в max(1, I.b(вируса)−I.b) ч; литании Гнева (S.L Imperial Creed(I)−20 в 50 м) наносят 1 непогл. урон за Успех.</p>"
@@ -312,7 +341,7 @@ export const MECHANICUM_BESTIARY = [
     tr("Информационный Паразит", "Переселение в заражённые когитаторы; Incorporeal/Parasite в Ноосфере; уязвим к ЭМИ, дискордантам и литаниям Гнева."),
     tal("Ambidextrous"), tal("Analytical Eye"), tal("Binary Dominion"), tal("Calculus Logi"),
     tal("Combat Formation"), tal("Deadeye Shot"), tal("Die Hard"), tal("Fearless"),
-    tal("Igniter"), tal("Iron Jaw"), tal("Litany of Cleaning"), tal("Mechadendrite Use"),
+    tal("Igniter"), tal("Iron Jaw"), tal("Mechadendrite Use"),
     tal("Shocker"), tal("Slow Shift"), tal("Sparks"), tal("Takedown"),
     tal("Total Recall"), tal("Weapon-Tech"), tal("Workaholic"),
     arm("Vulcanized Cloak / Вулканизированный Плащ", 4, { armorType: "flak", weight: 3, properties: ["cloak", "open", "soft"] }),
@@ -444,11 +473,16 @@ export const MECHANICUM_BESTIARY = [
     alignment: "heretic", size: 0,
     characteristics: CH({ ws: 40, bs: 45, s: 50, t: 48, ag: 55, int: 15, per: 40, wp: 10, fel: 10, inf: 0 }),
     wounds: { value: 25, max: 25, critical: 0, firstAidUsed: false },
-    skills: SK({ acrobatics: "trained", athletics: "trained", awareness: "knows", stealth: "knows", techUse: "expert" }),
+    skills: {
+      ...SK({ acrobatics: "trained", athletics: "trained", awareness: "knows", stealth: "knows" }),
+      techUse: { rank: "veteran", char: "per", cost: 0, total: 60 }
+    },
+    groupSkills: { trade: ["Археолог", "Бронник", "Оружейник"].map(n => specialty(n, "veteran", "per")) },
     notes: "<p><b>Автономный сборщик технологий Самеха (R: 4 вне Иерихона / R: 3 в Иерихоне / R: 2 с Самеха).</b> Tech-Use+20 и Trade(Archaeologist, Armourer, Weaponsmith)+20 используют P вместо I (порог 60). Встроенные Good.Q руки/вездеходные ноги, Best.Q черепная и Good.Q подкожная броня (+2), печь плоти, серво-рука, до 4 мехадендритов.</p>"
       + "<p><b>Грабители Руин:</b> голова вращается на 360°; авто-успех Трудного ландшафта в городе/свалках; над металлом Своб. действием вкл/выкл Hoverer (5). При Критическом эффекте разваливается, притворяется мёртвым 1 ч, затем восстанавливает тело и оружие из хлама за 1 смену. Перегруженный щит-купол (1–40/10): 15 мин перезапуска ИЛИ немедленно за 1d3 Усталости.</p>"
       + "<p><b>Паттерны:</b> Страж (цепное/силовое в шпинделях), Восстановитель (15 кг ауспекс + Паутинник), Скрытень (Fear 2, ремонт ×4 быстрее).</p>"
   }, [
+    servitorBase(),
     machine(4), fear(1), unnat("s", 4, "Сила"), unnat("t", 4, "Стойкость"),
     tr("Subdermal & Cranial Armour (2)", "Подкожная и черепная броня: +2 AP ко всем зонам (итого 6/6/6/6 + T.b 8 = 14/14/16/16).", { armourAll: 2 }, 2),
     tr("Auto-Stabilized", "Считается закреплённым."),
@@ -526,6 +560,8 @@ export const MECHANICUM_BESTIARY = [
     characteristics: CH({ ws: 30, bs: 30, s: 35, t: 35, ag: 35, int: 35, per: 35, wp: 10, fel: 10, inf: 0 }),
     wounds: { value: 10, max: 10, critical: 0, firstAidUsed: false },
     skills: SK({ athletics: "trained", acrobatics: "knows", awareness: "trained", logic: "knows", techUse: "knows" }),
+    groupSkills: { commonLore: [specialty("Технология", "knows"), specialty("Sumps", "knows")],
+      trade: [specialty("Техномат", "veteran")] },
     notes: "<p><b>Дрон-помощник железноголовых скватов Некромунды (R: 3 / Некромунда R: 2 / связи со скватами R: 1).</b> Знания: C.L(Tech, Sumps)+0, Trade(Technomat)+20. Снаряжение: Комби-инструменты.</p>"
       + "<p><b>Шасси (автовейер):</b> двуногое (Sturdy), гусеничное или 4-колёсное (SPD 9). <b>Варианты:</b> Экзоватор (+3 AP, Unnatural S +2, шахтёрский инструмент) или Окули (Hoverer 10, Good.Q ауспекс, +5 A, Dodge+10, Unnatural A 2).</p>"
   }, [

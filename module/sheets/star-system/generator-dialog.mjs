@@ -232,7 +232,7 @@ export function openGenerateSystemDialog(actor) {
         <h4><i class="fa-solid fa-sun"></i>Светило и число планет / тел</h4>
         <div class="ss-gen-cols two">
           <label class="ss-gen-field"><span>Звёзд в системе</span>
-            <select id="gen-stars"><option value="0" selected>Случайно (1–3)</option><option value="1">1 звезда</option><option value="2">2 (двойная)</option><option value="3">3 (тройная)</option></select></label>
+            <select id="gen-stars"><option value="0" selected>По книге (1–7)</option><option value="1">1 звезда</option><option value="2">2 (двойная)</option><option value="3">3 (тройная)</option><option value="4">4 звезды</option><option value="5">5 звёзд</option><option value="6">6 звёзд</option><option value="7">7 звёзд</option></select></label>
           <label class="ss-gen-field"><span>Класс главной</span><select id="gen-starclass">${scopts}</select></label>
         </div>
         <div class="ss-gen-cols two" style="margin-top:6px;">

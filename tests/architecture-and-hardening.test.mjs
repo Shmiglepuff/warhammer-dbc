@@ -215,9 +215,9 @@ test("auditSystem reports 0 errors, 0 broken imports, 0 static cycles, and 0 XSS
   assert.equal(report.sections.xss.totalHits, 0, `Expected 0 XSS hits, found: ${JSON.stringify(report.sections.xss.perFile)}`);
 });
 
-test("all 25 compendium packs in system.json are bundled in packs/ with clean LevelDB files (no LOCK/LOG)", () => {
+test("all 28 compendium packs in system.json are bundled in packs/ with clean LevelDB files (no LOCK/LOG)", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "system.json"), "utf8"));
-  assert.equal(manifest.packs.length, 25);
+  assert.equal(manifest.packs.length, 28);
   for (const p of manifest.packs) {
     const rel = String(p.path || "").replace(/^\.\//, "");
     const dir = path.join(root, rel);

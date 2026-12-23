@@ -55,6 +55,9 @@ export function parseWeaponCapacity(str) {
 
 // Категории узлов (Components / Узлы).
 export const SHIP_COMPONENT_CATEGORIES = {
+  occulum:      "Оккулум навигатора",
+  astropath:    "Астропатический узел",
+  gellar:       "Поле Геллера",
   drive:        "Плазменный двигатель",
   warp:         "Варп-двигатель",
   voidShield:   "Пустотные щиты",
@@ -64,6 +67,7 @@ export const SHIP_COMPONENT_CATEGORIES = {
   augur:        "Ауспики / Авгуры",
   weapon:       "Орудие",
   hold:         "Грузовой трюм / Отсек",
+  history: "Странность корабля",
   supplemental: "Улучшение",
   other:        "Прочее"
 };
@@ -81,15 +85,23 @@ export const SHIP_MOD_CHARS = {
 };
 
 // Бюджет Очков Корабля (SP) от Бесчестья/Влияния капитана (Inf).
-//   0-10→30, 11-20→40, 21-30→50, 31-40→60, 41-50→70, 51+→80
+//   Книга Пустоты, с. 5. Среднее Inf округляется вверх.
 export function spFromInfluence(inf) {
-  const v = Number(inf) || 0;
-  if (v >= 51) return 80;
-  if (v >= 41) return 70;
-  if (v >= 31) return 60;
-  if (v >= 21) return 50;
-  if (v >= 11) return 40;
-  return 30;
+  const v = Math.ceil(Number(inf) || 0);
+  if (v >= 51) return 85;
+  if (v >= 41) return 75;
+  if (v >= 31) return 65;
+  if (v >= 21) return 55;
+  if (v >= 11) return 45;
+  return 35;
+}
+
+/** Оборудование обменивают на SP, базовая выучка 30. Стартовый потолок — CR 50. */
+export function startingShipPoints(influences, equipment = 0, crewRating = 30) {
+  const values = (Array.isArray(influences) ? influences : [influences]).map(Number).filter(Number.isFinite);
+  const mean = values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
+  const rating = Math.min(50, Math.max(20, Math.trunc((Number(crewRating) || 30) / 10) * 10));
+  return spFromInfluence(mean) + Math.max(0, Math.trunc(Number(equipment) || 0)) * 2 + (30 - rating) / 2;
 }
 
 // Класс судна (категория корпуса) — для группировки/отыгрыша.
@@ -120,7 +132,9 @@ export const CARGO_TYPES = [
   { key: "chemicals",     group: "Товары",  label: "Химикаты",          rarity: "От −2 до 2", examples: "Флогистон, промышленные газы, кислоты, хладагенты, реагенты", buyers: "Механикус, Флот", rMin: -2, rMax: 2 },
   { key: "medicaments",   group: "Товары",  label: "Медикаменты",       rarity: "От −1 до 4", examples: "Медпакеты, синтеплоть, боевые стимуляторы (Френзон/Слон), ампулы ювената", buyers: "Друзиане, Касбаллика", rMin: -1, rMax: 4 },
   { key: "luxury",        group: "Товары",  label: "Роскошь",           rarity: "От 0 до 4",  examples: "Украшения, шелка, деликатесы шпилей, специи, статуи, предметы искусства", buyers: "Братство, Касбаллика", rMin: 0, rMax: 4 },
-  { key: "plasma",        group: "Товары",  label: "Плазма",            rarity: "1",          examples: "Плазменное топливо и топливные ячейки для корабельных реакторов", buyers: "Флот, Механикус", rMin: 1, rMax: 1 },
+  { key: "shells",      group: "Товары",   label: "Снаряды",          rarity: "R орудия −2", examples: "Выстрелы к макробатареям, ракетным батареям, торпедным аппаратам и нова-орудиям", buyers: "Флот", rMin: null, rMax: null },
+  { key: "mines",       group: "Товары",   label: "Мины",             rarity: "0", examples: "Корабельные мины для постановщика минных полей", buyers: "Флот", rMin: 0, rMax: 0 },
+  { key: "plasma",        group: "Товары",  label: "Плазма",            rarity: "0",          examples: "Плазменное топливо и топливные ячейки для корабельных реакторов", buyers: "Флот, Механикус", rMin: 0, rMax: 0 },
   { key: "fuel",          group: "Товары",  label: "Топливо",           rarity: "От −2 до 0", examples: "Прометий разной степени очистки, горючие смеси", buyers: "Флот, Братство", rMin: -2, rMax: 0 },
   { key: "tools",         group: "Товары",  label: "Инструменты",       rarity: "От −3 до 0", examples: "Промышленные и строительные инструменты — буры, резаки, комбиразводки и пр.", buyers: "Механикус, Флот", rMin: -3, rMax: 0 },
   { key: "weaponry",      group: "Товары",  label: "Вооружение",        rarity: "Любое",      examples: "Лазганы Муниторума, болтеры, плазма/мельта, силовые клинки, модификации", buyers: "Друзиане, Флот, Братство", rMin: null, rMax: null },
@@ -188,7 +202,7 @@ export const CREW_MORALE_TABLE = [
   { t: 50, mutiny: false, fx: "Все тесты Command (корабль/экипаж) становятся −15." },
   { t: 40, mutiny: true,  fx: "−10 к MN; BS при Стрельбе −10; попытка бунта." },
   { t: 20, mutiny: false, fx: "Нельзя Абордаж/Ударил-отступил; в порту CP −1d5 (дезертирство)." },
-  { t: 10, mutiny: true,  fx: "Command −30; −10 к MN, DT и тестам скорости (SPD); попытка бунта." },
+  { t: 10, mutiny: true,  fx: "Command −30; ещё −10 к MN, −10 к DT, SPD вдвое; попытка бунта." },
   { t: 0,  mutiny: false, fx: "Восстание: экипаж убивает облечённых властью и захватывает корабль." }
 ];
 export const CREW_RATING_TABLE = [
@@ -251,7 +265,7 @@ export function cargoRarity(sys) {
  * (узел работает в пустотных костюмах) и не отключает узел.
  */
 export function isShipNodeDown(s) {
-  return !!s?.damaged || (!!s?.status && s.status !== "intact" && s.status !== "depressurized");
+  return !!s?.voidPowerLost || !!s?.damaged || (!!s?.status && s.status !== "intact" && s.status !== "depressurized");
 }
 
 export function shipMoraleMaximum(system) {
@@ -268,13 +282,13 @@ export function crewRatingSkill(rating, fallback = 30) {
 }
 
 // Пороги проверок из книги.
-//   Повреждение узла (не External) или падение INT → 1d100, 51-100 губит груз.
+//   Повреждение узла (не External) или падение HI → 1d100, 51-100 губит груз.
 //   Критический эффект (кроме 3, 4 и 7) → 1d100, 76-100 губит груз.
-//   Падение CP → 1d100, 75-100 губит пассажиров (по 1 PC за провал).
+//   Падение CP → 1d100, 76-100 губит пассажиров (по 1 PC за провал).
 export const CARGO_DAMAGE = {
-  nodeHit:   { threshold: 51, label: "Повреждение узла / падение INT" },
+  nodeHit:   { threshold: 51, label: "Повреждение узла / падение HI" },
   critEffect:{ threshold: 76, label: "Критический эффект", exemptCrits: [3, 4, 7] },
-  passengers:{ threshold: 75, label: "Гибель пассажиров при падении CP" }
+  passengers:{ threshold: 76, label: "Гибель пассажиров при падении CP" }
 };
 
 // Специализированные грузовые узлы: +20 к тесту на воровство; их груз не портится

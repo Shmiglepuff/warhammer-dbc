@@ -9,6 +9,9 @@ import {
 
 export function makeCharacterActorDefaults(overrides = {}) {
   return {
+    book: "",
+    source: "",
+    isDaemon: false,
     bodyType: "male",
     race: "",
     subrace: "",

@@ -25,7 +25,7 @@ export function buildSkillDisplay(key, system) {
     rankN:     RANK_N[rank] ?? 0,
     rankLabel: SKILL_RANKS[rank]?.label ?? "",
     pips:      rankPips(rank),
-    charAbbr:  CHARACTERISTICS[def.char]?.abbr ?? ""
+    charAbbr:  CHARACTERISTICS[sk.testChar || def.char]?.abbr ?? ""
   };
 }
 
@@ -121,7 +121,7 @@ export function applyAdvanceContext(context, system, allItems, actor = null) {
     return {
       key,
       label:       def.label,
-      char:        CHARACTERISTICS[def.char]?.abbr ?? def.char,
+      char:        CHARACTERISTICS[sk.testChar || def.char]?.abbr ?? def.char,
       rank:        sk.rank ?? "untrained",
       grantedRank: sk.grantedRank ?? "untrained",
       // Помечен ли текущий уровень как выданный архетипом/расой (кнопка ★).

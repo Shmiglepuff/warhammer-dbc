@@ -13,6 +13,8 @@
 //      system.qualityCustom.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { VOID_QUALITY_MODELS, VOID_QUALITY_SECTIONS } from "./void-quality-tables.mjs";
+
 /** Цена в SP меняется всегда, даже у узлов со своими зависимостями. */
 export const QUALITY_SP = { poor: -1, common: 0, good: 1, best: 2, artisan: 3 };
 
@@ -95,6 +97,26 @@ export function qualityClass(system) {
 /** Набор доступных вариантов для узла — для интерфейса выбора. */
 export function qualityOptionsFor(system) {
   const q = system?.quality || "common";
+  if (system?.voidSection) {
+    // Разные виды макробатарей используют таблицу с. 70, а улучшения
+    // после с. 88 имеют единый набор зависимостей.
+    const n = Number(system.voidSection);
+    const group = n >= 88 ? 88 : (n >= 70 && n < 77 ? 70 : n);
+    const rule = (VOID_QUALITY_MODELS[system.voidId] ?? VOID_QUALITY_SECTIONS[group])?.[q];
+    if (!rule) return SHIP_QUALITY.other.common;
+    const options = (rule.options || []).filter(m => {
+      if (m.remove && !system.shipProps?.some(p => p.key === m.remove)) return false;
+      if (m.prop && !m.prop.value && system.shipProps?.some(p => p.key === m.prop.key)) return false;
+      if (m.field === "power" && !system.power) return false;
+      if (m.field === "space" && (!system.space || system.external)) return false;
+      if (m.field === "pc" && !system.pcBonus) return false;
+      if (m.field === "crit" && !system.weapon?.crit) return false;
+      if (m.field === "dmg" && !/d/i.test(system.weapon?.damage || "")) return false;
+      if (m.field === "s" && !system.weapon?.strength) return false;
+      return true;
+    });
+    return { pick: Math.min(options.length, rule.pick), fixed: rule.fixed || [], options };
+  }
   return SHIP_QUALITY[qualityClass(system)][q] || SHIP_QUALITY.other.common;
 }
 
@@ -111,10 +133,20 @@ export function shipQualityMods(system) {
                  s: 0, dmg: 0, crit: 0, rng: 0,
                  need: def.pick || 0, picks: [], custom: !!system?.qualityCustom };
 
+  out.props = Array.isArray(system?.shipProps) ? system.shipProps : [];
+  out.dt = 0;
+  out.pc = 0;
   // Свои зависимости от качества заменяют общие — кроме цены в SP.
   if (out.custom) return out;
 
-  const apply = (m) => { if (m && out[m.field] !== undefined) out[m.field] += m.delta; };
+  const apply = m => {
+    if (m.field && out[m.field] !== undefined) out[m.field] += m.delta;
+    if (m.remove || m.replace) out.props = out.props.filter(p => p.key !== (m.remove || m.prop?.key));
+    if (m.prop) out.props = [...out.props, m.prop];
+    for (const k of ["lcMult", "pcMult", "minRange", "magMult", "fatigueDays", "crewRating", "macroRange", "macroAimer", "psyCapacity"]) {
+      if (m[k] != null) out[k] = m[k];
+    }
+  };
   for (const m of (def.fixed || [])) apply(m);
 
   const chosen = Array.isArray(system?.qualityPicks) ? system.qualityPicks : [];
@@ -164,6 +196,9 @@ export function effectiveWeapon(system) {
   }
   return {
     ...w, damage,
+    shipProps: qm.props,
+    magazine: Math.ceil((Number(w.magazine) || 0) * (qm.magMult || 1)),
+    minRange: qm.minRange ?? w.minRange ?? 0,
     strength:   clampQuality(w.strength, qm.s),
     crit:       clampQuality(w.crit,     qm.crit),
     range:      clampQuality(w.range,    qm.rng),

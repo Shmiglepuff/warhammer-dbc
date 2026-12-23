@@ -1,16 +1,12 @@
 // module/apps/sector/sector-bodies-gl.mjs
-// 60 FPS WebGL2-рендерер крупных 3D небесных тел прямо на карте сектора:
-// • Главные планеты систем (ульи с ночными огнями, кузницы с магмой, агримиры, ледяные, лавовые,
-//   расколотые миры, газовые гиганты с наклонными 3D-кольцами и тенью планеты)
-// • Крупные кипящие 3D-светила (жёлтые/голубые/красные гиганты с мягкой короной)
-// • Релятивистские 3D чёрные дыры с наклонным аккреционным диском и фотонным кольцом
-// Рисуется на камерно-ориентированных 3D-квадах прямо в HDR FBO (до Bloom) — 0 лишних пикселей и стабильные 60 FPS!
+// Звёзды систем и сингулярности на карте сектора. Квады ориентированы
+// на камеру и рисуются в буфер сцены до общего прохода свечения.
 
+import { PLANET_STAR_GLSL } from "./webgl/planet-surface.mjs";
 import { atlasSize } from "./atlas-geometry.mjs";
 import { resolveActiveEra, resolveEraNodeState } from "./holo-visual.mjs";
 import { GlbMeshRenderer } from "./glb-mesh-gl.mjs";
 import { createNoise3DTexture } from "./webgl/noise-textures-gl.mjs";
-import { PLANET_STAR_GLSL } from "./webgl/planet-surface.mjs";
 import {
   SECTOR_ORRERY_HIDE_DIST,
   SECTOR_ORRERY_FULL_DIST,
@@ -46,7 +42,7 @@ uniform vec3 uCamRight;
 uniform vec3 uCamUp;
 uniform vec3 uCenter;
 uniform float uWorldRadius;
-uniform float uQuadScale; // 2.45 для колец/короны, 1.55 для обычной планеты
+uniform float uQuadScale;
 
 out vec2 vLocal;
 
@@ -66,7 +62,7 @@ in vec2 vLocal;
 out vec4 outColor;
 
 uniform float uTime;
-uniform int uKind;        // 0..9 планеты, 10 звезда, 11 сингулярность
+uniform int uKind;        // 10 звезда, 11 сингулярность
 uniform int uVariant;     // подтип звезды/сингулярности (11: 0=ЧД, 1=БД, 2=КД; 10: 1=зелёная, 2=варп, 3=тёмная, 4=магнетар, 5=призма, 6=Вольф-Райе)
 uniform int uStarStyle;   // 0 обычная звезда, 1 яркий гигант/ключевая, 2 пульсар/нейтронная с джетами
 uniform int uHasRing;
@@ -79,12 +75,6 @@ uniform vec3 uColB;
 uniform vec3 uAtmoCol;
 uniform vec3 uLightDir;
 uniform highp sampler3D uNoise3D;
-
-float hash31(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.yzx + 33.33);
-  return fract((p.x + p.y) * p.z);
-}
 
 float noise3(vec3 p) {
   vec3 i = floor(p);
@@ -119,18 +109,63 @@ vec3 rotY(vec3 p, float a) {
   return vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
 }
 
-vec3 rotX(vec3 p, float a) {
-  float c = cos(a), s = sin(a);
-  return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+${PLANET_STAR_GLSL}
+
+// The sector shows the whole disc in as few as ten pixels. Fade each
+// frequency before its wavelength falls below two pixels on the projected
+// sphere, including foreshortening at the limb.
+vec3 sectorPhotosphere(vec3 p, float mu, float span, vec3 seed) {
+  float mu2 = mu * mu;
+  float granules = 0.0;
+  float streams = 0.0;
+  if (span > 6.0) {
+    vec3 drift = vec3(0.06, -0.035, 0.025) * uTime;
+    float flow = noise3(p * 3.0 + seed + drift) - 0.5;
+    granules = flow * smoothstep(6.0, 16.0, span);
+    if (span > 14.0) {
+      float band = noise3(p * 7.0 + seed.yzx - drift + flow * 0.83) - 0.5;
+      float fine = smoothstep(14.0, 29.0, span);
+      granules += 0.64 * band * fine;
+      streams = exp(-12.0 * abs(band + flow * 0.18)) * fine;
+      if (span > 30.0) {
+        float cells = noise3(p * 15.0 + seed.zxy + band + drift) - 0.5;
+        granules += 0.45 * cells * smoothstep(30.0, 55.0, span);
+      }
+    }
+  }
+
+  if (uVariant == 3) {
+    // Dark stars and starless systems have a cold, eclipsed centre.
+    return vec3(0.008, 0.012, 0.025) + uColB * 0.08 + uColA * streams * 0.4
+      + uAtmoCol * pow(1.0 - mu, 2.2) * 1.4;
+  }
+  vec3 hot = uColA;
+  if (uVariant == 5) {
+    float ph = p.x * 2.4 + p.y * 3.1 + granules - uTime * 0.7;
+    hot = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
+  }
+  // Palette colours are display values. Output linear light here and let
+  // the sector's HDR bloom + ACES pass handle the highlights exactly once.
+  vec3 tint = mix(uColB, hot, 0.18 + 0.82 * mu);
+  vec3 surface = tint * tint * (0.50 + 1.48 * mu2);
+  surface *= exp2(1.55 * granules);
+  // Let the chromosphere meet the corona without a black outline,
+  // especially on deep green and violet stars.
+  surface += uAtmoCol * uAtmoCol * 0.26 * (1.0 - smoothstep(0.0, 0.26, mu2));
+  surface += hot * (0.49 * streams + uHighlight * 0.20);
+  return surface + vec3(1.0, 0.99, 0.96) * mu2 * mu2 * (0.31 + 0.10 * granules);
 }
 
-${PLANET_STAR_GLSL}
+// Widen subpixel spikes while keeping their integrated intensity stable.
+float starSpike(vec2 p, float pixel) {
+  float width = max(0.035, pixel * 0.56);
+  return (0.035 / width) * exp(-abs(p.y) / width - abs(p.x) * 1.35);
+}
 
 void main() {
   // Орто-перспективный луч в локальном пространстве сферы (радиус сферы = 1.0)
   vec3 ro = vec3(vLocal, 3.6);
   vec3 rd = normalize(vec3(vLocal * 0.08, -1.0));
-  vec3 lightDir = normalize(length(uLightDir) > 0.01 ? uLightDir : vec3(0.66, 0.46, 0.59));
   vec3 seedVec = vec3(fract(uSeed * 0.013) * 19.0, fract(uSeed * 0.029) * 23.0, fract(uSeed * 0.047) * 17.0);
   float dist2d = length(vLocal);
 
@@ -261,83 +296,80 @@ void main() {
     return;
   }
 
-  // Пересечение луча со сферой радиуса 1.0 (аналитическое сглаживание по h — 0 тёмного ободка!)
+  // Keep the system's ray, noise frame and filtering aligned as we zoom.
+  // Compute all derivatives before the per-fragment hit and halo branches.
   float b = dot(ro, rd);
-  float c = dot(ro, ro) - 1.0;
-  float h = b * b - c;
-  float tSphere = -b - sqrt(max(h, 0.0));
+  float h = b * b - (dot(ro, ro) - 1.0);
   float sphereEdge = starCoverage(h);
-  float pixel = starDiscPixel(vLocal);
-
-  // Only stars and singularities are drawn at sector scale.
-
-  // Внешнее свечение короны (звезда) или атмосферного ореола (планета) — точный стык с касательной сферы (0.776)
-  vec3 haloCol = vec3(0.0);
-  float haloA = 0.0;
-  float limbR = 0.77;
-  if (uKind == 10) {
-    float corona = exp(-max(0.0, dist2d - limbR) * 4.2) * 0.42 + exp(-max(0.0, dist2d - limbR) * 9.5) * 0.44;
-    float rays = 0.86 + 0.14 * fbm3(vec3(vLocal * 2.6, uTime * 0.22));
-    // Острые анаморфные дифракционные лучики спектрального светила
-    float ax = exp(-abs(vLocal.y) * 24.0) * exp(-abs(vLocal.x) * 1.45);
-    float ay = exp(-abs(vLocal.x) * 24.0) * exp(-abs(vLocal.y) * 1.45);
-    float spikeGain = (uStarStyle == 1) ? 0.54 : 0.34;
-    float flare = (ax + ay) * (spikeGain + uHighlight * 0.32);
-    if (uStarStyle == 1) {
-      float dx1 = exp(-abs(vLocal.x - vLocal.y) * 22.0) * exp(-dist2d * 1.65);
-      float dx2 = exp(-abs(vLocal.x + vLocal.y) * 22.0) * exp(-dist2d * 1.65);
-      flare += (dx1 + dx2) * 0.24;
-    } else if (uStarStyle == 2) {
-      float jetAng = uSeed * 0.37 + uTime * 0.55;
-      float jc = cos(jetAng), js = sin(jetAng);
-      vec2 jp = vec2(vLocal.x * jc - vLocal.y * js, vLocal.x * js + vLocal.y * jc);
-      float beam = exp(-abs(jp.x) * 15.0) * smoothstep(0.32, 0.92, abs(jp.y)) * exp(-abs(jp.y) * 0.85);
-      float pulseRing = exp(-abs(dist2d - (1.05 + fract(uTime * 0.45 + uSeed * 0.1) * 1.15)) * 14.0) * 0.34;
-      flare += beam * (0.86 + 0.30 * sin(uTime * 5.2 + uSeed)) + pulseRing;
-    }
-    vec3 corTint = mix(uAtmoCol, vec3(1.0, 0.98, 0.94), 0.18);
-    if (uVariant == 3) {
-      float eclRing = exp(-pow(abs((dist2d - limbR - 0.04) * 18.0), 2.0)) * 1.45;
-      corona = eclRing + corona * 0.45;
-      flare *= 0.45;
-    } else if (uVariant == 5) {
-      float ph = atan(vLocal.y, vLocal.x) * 2.0 + dist2d * 3.0 - uTime * 0.9;
-      corTint = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
-    } else if (uVariant == 6) {
-      float shell = exp(-pow(abs((dist2d - 1.32) * 8.0), 2.0)) * 0.58;
-      corona += shell;
-    }
-    haloCol = corTint * (corona * rays + flare);
-    haloA = clamp((corona * 0.64 + flare * 0.82), 0.0, 0.92);
-  } else {
-    float atmGlow = exp(-max(0.0, dist2d - limbR) * 7.2) * (0.34 + uHighlight * 0.24);
-    haloCol = uAtmoCol * atmGlow * 1.06;
-    haloA = clamp(atmGlow * 0.70, 0.0, 0.74);
-  }
-
-  vec3 sphereCol = vec3(0.0);
+  float discPixel = starDiscPixel(vLocal);
+  float pixel = starPixel(vLocal);
+  float radiusPx = 1.0 / max(discPixel, 0.00001);
+  const float limb = 1.0 / sqrt(1.288 * 1.288 - 0.08 * 0.08);
+  float edge = dist2d - limb;
+  vec3 disc = vec3(0.0);
   if (sphereEdge > 0.002) {
-    vec3 hitP = ro + rd * tSphere;
-    vec3 N = normalize(hitP);
-    vec3 V = -rd;
-    vec3 P = planetCoords(N, planetAxis(0.0), planetSpin());
-    sphereCol = planetStar(P, seedVec, saturatePlanet(dot(N,V)), pixel);
+    float tSphere = -b - sqrt(max(h, 0.0));
+    vec3 n = normalize(ro + rd * tSphere);
+    float mu = saturatePlanet(dot(n, -rd));
+    vec3 p = planetCoords(n, planetAxis(0.0), planetSpin());
+    float span = radiusPx * mu;
+    disc = sectorPhotosphere(p, mu, span, seedVec);
+    // Retain broad convection and spectral colour on the sector map. Fade
+    // in the system's detailed filaments only when the pixels resolve them.
+    if (span > 20.0) {
+      vec3 detail = planetStar(p, seedVec, mu, discPixel);
+      float blend = smoothstep(20.0, 60.0, span) * (uVariant == 3 ? 0.12 : 0.30);
+      disc = mix(disc, detail, blend);
+    }
+    if (sphereEdge >= 1.0) {
+      outColor = vec4(disc, uAlpha);
+      return;
+    }
   }
 
-  // Композитинг слоёв: ореол -> задняя половина кольца -> 3D-сфера -> передняя половина кольца
-  vec3 col = haloCol;
-  float a = haloA;
+  float outside = max(0.0, edge);
+  float tail = 1.0 - smoothstep(2.12, 2.54, dist2d);
+  if (tail <= 0.0) discard;
 
-  if (sphereEdge > 0.005) {
-    col = mix(col, sphereCol, sphereEdge);
-    a = max(a, sphereEdge);
+  float corona = 0.41 * exp(-outside * 6.5) + 0.145 * exp(-outside * 1.95);
+  if (radiusPx > 8.0) {
+    float stream = noise3(vec3(vLocal * 3.0, uTime * 0.12) + seedVec) - 0.5;
+    corona *= 1.0 + stream * 0.55 * smoothstep(8.0, 24.0, radiusPx);
+  }
+  float spikeGain = (uStarStyle == 1 ? 0.90 : 0.46) + uHighlight * 0.52;
+  float flare = (starSpike(vLocal, pixel) + starSpike(vLocal.yx, pixel)) * spikeGain;
+  if (uStarStyle == 1) {
+    vec2 diag = vec2(vLocal.x + vLocal.y, vLocal.y - vLocal.x) * 0.707107;
+    flare += (starSpike(diag, pixel) + starSpike(diag.yx, pixel)) * 0.31;
+  } else if (uStarStyle == 2) {
+    float angle = uSeed * 0.37 + uTime * 0.55;
+    vec2 axis = vec2(cos(angle), -sin(angle));
+    float beam = exp(-abs(dot(vLocal, axis)) / max(0.067, pixel * 0.58) - dist2d * 0.85);
+    float phase = fract(uTime * 0.45 + uSeed * 0.1);
+    float pulse = exp(-abs(dist2d - 1.05 - phase * 1.15) / max(0.071, pixel * 0.58));
+    flare += beam * (0.86 + 0.30 * sin(uTime * 5.2 + uSeed)) + pulse * sin(phase * 3.14159) * 0.34;
+  }
+  vec3 corTint = uAtmoCol * uAtmoCol;
+  if (uVariant == 3) {
+    float ring = (edge - 0.045) / max(0.060, pixel * 0.66);
+    corona = 1.25 * exp(-ring * ring) + corona * 0.35;
+    flare *= 0.45;
+  } else if (uVariant == 5) {
+    float ph = atan(vLocal.y, abs(vLocal.x) < 1e-6 ? 1e-6 : vLocal.x) * 2.0 + dist2d * 3.0 - uTime * 0.9;
+    corTint = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
+  } else if (uVariant == 6) {
+    float shell = (dist2d - 1.32) / max(0.125, pixel * 0.7);
+    corona += exp(-shell * shell) * 0.58;
   }
 
-
-  col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
-  float finalA = clamp(a * uAlpha, 0.0, 1.0);
-  if (finalA < 0.008) discard;
-  outColor = vec4(col, finalA);
+  float halo = (corona + flare) * tail;
+  float haloAlpha = min(halo, 0.85);
+  float alpha = sphereEdge + (1.0 - sphereEdge) * haloAlpha;
+  if (alpha * uAlpha < 0.004) discard;
+  vec3 radiance = (corTint * corona + mix(corTint, vec3(1.0), 0.3) * flare) * tail;
+  radiance = mix(radiance, disc, sphereEdge);
+  // This pass uses SRC_ALPHA, ONE_MINUS_SRC_ALPHA.
+  outColor = vec4(radiance / alpha, alpha * uAlpha);
 }
 `;
 

@@ -116,15 +116,15 @@ test("1. prepareShipData: dreadnought, orbitalStrike, devastating, effectiveDist
   assert.equal(c.effectiveDistance.lance, 2);
   assert.equal(c.effectiveDistance.plasma, 3);
   assert.equal(c.effectiveDistance.augur, 5);
-  assert.deepEqual(c.deadlyRammingFormulas, ["1d10", "1d10"]);
+  assert.deepEqual(c.deadlyRammingFormulas, ["1d10"], "с. 47, 94. Таран даёт 1d10, Легат имеет Dreadnought и Easy to Repair");
   assert.equal(c.flickeringShield, true);
   assert.equal(c.turboBatteries, true);
   assert.equal(c.crBonus, 5);
   assert.equal(c.repairTechBonus, 10);
   assert.equal(c.driveRobustRating, 4);
 
-  // Катушка Скартикс: +25% от базовой SPD корпуса с округлением вверх
-  assert.equal(ship.system.derived.chars.speed, baseSpd + Math.ceil(baseSpd * 0.25));
+  // С. 88. Катушка Скартикс имеет Fast (+2).
+  assert.equal(ship.system.derived.chars.speed, baseSpd + 2);
 
   // Если плазменный двигатель уничтожен — Катушка Скартикс не даёт прибавку
   drive.system.status = "destroyed";
@@ -172,7 +172,7 @@ test("2. resolveShipWeaponProperties & computeShipArcAndRange: scoped bonuses, T
   assert.equal(pPlasma.ignoreLongRange, true, "Турбобатареи действуют на макробатареи");
 
   const pPhased = resolveShipWeaponProperties(phased, ship);
-  assert.equal(pPhased.chainReactionTargets, 2, "Chain Reaction (1) → 2 узла при крите 1–2");
+  assert.equal(pPhased.chainReactionTargets, 2, "Chain Reaction (2) → 2 узла при крите 1–2");
 
   const pVolk = resolveShipWeaponProperties(volkite, ship);
   assert.equal(pVolk.volkite, true);

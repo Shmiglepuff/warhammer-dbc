@@ -7,6 +7,7 @@
 // 5. Переключение Фазы (Incorporeal) за Полудействие и Поглощение трупа во Вселении (свободное действие).
 
 import { evalTest, testOpts } from "../helpers/test.mjs";
+import { hasServitorOrCherubTrait } from "../helpers/mechanicum.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
 import { markDead } from "../combat/crit-fx.mjs";
@@ -128,8 +129,10 @@ export async function executePossessionRound(daemon, target, { daemonMod = 0, ta
 
   const dWp = Number(daemon.system?.characteristics?.wp?.total ?? daemon.system?.characteristics?.wp?.base) || 0;
   const tWp = Number(target.system?.characteristics?.wp?.total ?? target.system?.characteristics?.wp?.base) || 0;
-  const dThr = dWp + (Number(daemonMod) || 0);
-  const tThr = tWp + (Number(targetMod) || 0);
+  // Store only the manual adjustments in the duel. Each new round derives these modifiers once.
+  const protectedHost = hasServitorOrCherubTrait(target);
+  const dThr = dWp + (Number(daemonMod) || 0) - (protectedHost ? 20 : 0);
+  const tThr = tWp + (Number(targetMod) || 0) + (protectedHost ? 40 : 0);
   const dUnnat = hasUnnaturalWillpower(daemon);
   const tUnnat = hasUnnaturalWillpower(target);
 
@@ -233,6 +236,7 @@ export async function executePossessionRound(daemon, target, { daemonMod = 0, ta
     content: `<div class="wh-roll-result wh-daemon-card">
       <div class="roll-header">👁️ Атака Одержимостью (Раунд ${roundNum}) — ${esc(daemon.name)} → ${esc(target.name)}</div>
       <div class="roll-threshold">
+        ${protectedHost ? "Сервитор · демону −20 · жертве +40<br/>" : ""}
         Демон W: <b>${dThr}</b> → бросок <b>${dRollObj.total}</b> (${res.daemonResult.success ? `Успех ${res.daemonResult.deg}` : `Провал ${res.daemonResult.deg}`})<br/>
         Жертва W: <b>${tThr}</b> → бросок <b>${tRollObj.total}</b> (${res.targetResult.success ? `Успех ${res.targetResult.deg}` : `Провал ${res.targetResult.deg}`})
       </div>

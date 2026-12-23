@@ -244,6 +244,9 @@ export function hasRunicCircuit(actor) {
 }
 
 export function hasServitorOrCherubTrait(actor) {
+  // Older imported chassis predate the separate Base of Servitor / Cherub trait.
+  if (["armed","labor","primitive","cherub","breacher","destroyer","redemption"].includes(actor?.flags?.["warhammer-dbc"]?.servitor?.base)) return true;
+  if (actorItemsArray(actor).some(i=>i.type === "trait" && /^(?:Профильный (?:Боец|Рабочий)|Запрограммированные Инстинкты)$/i.test(i.name))) return true;
   return actorItemsArray(actor).some(i => i.type === "trait" && SERVITOR_TRAIT_RE.test(String(i.name || "")));
 }
 

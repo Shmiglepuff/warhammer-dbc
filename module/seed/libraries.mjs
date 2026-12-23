@@ -1,5 +1,5 @@
 // module/seed/libraries.mjs — ленивый агрегатор сидеров (загружается ТОЛЬКО динамически из runner.mjs у ГМа).
-// Сохраняет точный канонический порядок регистрации всех 15 сидеров.
+// Сохраняет точный канонический порядок регистрации сидеров.
 import { registerCoreItemSeeders } from "./libraries/items-core.mjs";
 import { registerModAndTalentSeeders } from "./libraries/mods-talents.mjs";
 import { registerNightlordsAndImplantSeeders } from "./libraries/nightlords-implants.mjs";
@@ -13,3 +13,9 @@ registerNightlordsAndImplantSeeders();
 registerArsenalSeeder(seedArsenalPowers);
 registerActorSeeders();
 registerNavigatorPowersSeeder();
+
+import { registerSeeder } from "./runner.mjs";
+registerSeeder("void-edition", [
+  "seed/libraries/void-adversaries.mjs", "constants/void-adversaries-data.mjs", "seed/void-squadron.mjs",
+  "seed/libraries/void-rules-data.mjs", "seed/libraries/void-edition.mjs"
+], async () => (await import("./libraries/void-edition.mjs")).seedVoidEdition());

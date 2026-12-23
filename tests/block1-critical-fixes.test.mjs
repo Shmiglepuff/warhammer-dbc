@@ -147,7 +147,7 @@ test("Block 1: ship derived shipType drives weapon arc even when actor.system.sh
   assert.equal(wGeo.arcOk, false, "Raider prow weapon must use ±45° escort arc, not stale cruiser ±135°");
 });
 
-test("Block 1: ship CM <= 10 applies speedTest penalty (-10) instead of zeroing effSpeed", () => {
+test("Block 1: CM <= 10 halves SPD and adds a second MN penalty (Книга Пустоты, с. 125)", () => {
   const hull = SHIP_COMPONENTS.find(c => c.name === "Лунный" && c.system?.kind === "hull")
     || SHIP_COMPONENTS.find(c => c.system?.kind === "hull" && (c.system?.chars?.speed || 0) >= 5 && (c.system?.chars?.speed || 0) <= 8);
   assert.ok(hull);
@@ -162,8 +162,9 @@ test("Block 1: ship CM <= 10 applies speedTest penalty (-10) instead of zeroing 
     }
   };
   prepareShipData(shipActor);
-  assert.equal(shipActor.system.derived.chars.speed, hull.system.chars.speed, "Base SPD must not drop to 0 at CM <= 10");
-  assert.equal(shipActor.system.derived.penalties.speedTest, -10);
+  assert.equal(shipActor.system.derived.chars.speed, Math.floor(hull.system.chars.speed / 2));
+  assert.equal(shipActor.system.derived.penalties.speedTest, 0);
+  assert.equal(shipActor.system.derived.chars.manoeuvrability, hull.system.chars.manoeuvrability - 20);
   assert.equal(shipActor.system.derived.penalties.command, -30);
   assert.equal(shipActor.system.derived.chars.detection, hull.system.chars.detection - 10);
 });
@@ -195,7 +196,7 @@ test("Block 1: resolveShipTurnStart restores innate shields and reports voidShie
     assert.equal(res.recharged, true);
     assert.equal(shipActor.system.voidShieldsDown, false);
     assert.equal(posted.length, 1);
-    assert.match(posted[0].content, /2 VS/, "Chat message must print voidShieldsBase (2 VS), not stale 0 VS");
+    assert.match(posted[0].content, /1 VS/, "В первый СХ после схлопывания возвращается половина VS (с. 121)");
   } finally {
     globalThis.ChatMessage = origChat;
     globalThis.game = origGame;

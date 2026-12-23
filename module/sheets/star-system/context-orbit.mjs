@@ -20,7 +20,7 @@ import {
 
 // Цвет звезды по классу — для шапки и схемы орбит (как на карте сектора).
 export const STAR_COLOR = Object.freeze({
-  yellowDwarf: "#ffd65a", orangeDwarf: "#ffa04d", redDwarf: "#ff6a4d", whiteStar: "#f2f6ff",
+  yellowDwarf: "#ffd65a", orangeDwarf: "#ffa04d", redDwarf: "#ff6a4d", whiteStar: "#f2f6ff", blueWhiteStar: "#b9dfff", yellowWhiteStar: "#fff1bd",
   blueGiant: "#7ab8ff", redGiant: "#ff5040", supergiant: "#ffe9a8", whiteDwarf: "#dfe8ff",
   neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42",
   whiteHole: "#eef8ff", redHole: "#ff3348", greenStar: "#38f08c", violetStar: "#c062ff",

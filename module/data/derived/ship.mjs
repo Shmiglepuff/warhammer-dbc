@@ -1,4 +1,5 @@
 // module/data/derived/ship.mjs
+import { PROFILE_CREW, componentPower, distributePower, runningOnFumes, shipArmourByArc, shipHeadway, starvedNode } from "./void-profile.mjs";
 import { shipQualityMods, clampQuality } from "../../constants/ship-quality.mjs";
 import { parseWeaponCapacity, SHIP_WEAPON_ARCS, WC_ORDER, isShipNodeDown } from "../../constants/ship.mjs";
 import { SHIP_PROPERTIES } from "../../constants/ship-properties.mjs";
@@ -86,6 +87,13 @@ export function prepareShipData(actor, system = actor.system) {
   let driveRobustRating = 0, hasSkartixCoil = false;
   const mods = { speed: 0, manoeuvrability: 0, detection: 0, voidShields: 0, armour: 0, turretRating: 0, hullIntegrity: 0 };
   let hullItem = null;
+  const stores = system.voidStores || {};
+  const onFumes = runningOnFumes(stores, comps);
+  const extraArmour = {}, unpoweredIds = [];
+  let thrust = 0, hullThrust = 0, harvest = 0, fuelReserve = 0, deepGunRoom = 0;
+  let efficientDrive = false, fuelHungry = false, activeShield = false, bonusShields = 0, augurRange = 0;
+  let torpedoAimer = 0, singleTargetAimer = 0;
+  let builtInPower = 0, crewRatingOverride = 0, macroAimer = 0, fatigueDays = 30;
 
   const applyAuto = (props, isWeapon, isHull = false, comp = null) => {
     const aspects = String(comp?.system?.aspects || "");
@@ -93,13 +101,39 @@ export function prepareShipData(actor, system = actor.system) {
     for (const p of (Array.isArray(props) ? props : [])) {
       const a = SHIP_PROPERTIES[p.key]?.auto;
       const r = Number(p.rating) || 0;
+      const scope = p.scope || "";
+      if (p.key === "thrust") {
+        if (isHull) hullThrust += r;
+        else thrust += r;
+      }
+      if (p.key === "inbuild" && isHull) builtInPower += Number(p.power) || 0;
+      if (p.key === "advancedShields") bonusShields += r;
+      if (p.key === "harvest") harvest += /крупных/i.test(scope) && /Лёгкие крейсеры/.test(comp?.system?.hulls) ? 3 : r;
+      if (p.key === "fuelReserve") fuelReserve += r;
+      if (p.key === "deepGunRoom") deepGunRoom += r;
+      if (p.key === "fuelHungry") fuelHungry = true;
+      if (p.key === "efficientDrive") efficientDrive = true;
+      if (p.key === "proficiency") crBonus += r;
+      if (p.key === "armored" && scope) {
+        const arcs = /нос/i.test(scope) ? ["prow"] : /борт/i.test(scope) ? ["port", "star"] :
+          /корм/i.test(scope) ? ["stern"] : /хребет/i.test(scope) ? ["dorsal"] : /кил/i.test(scope) ? ["keel"] : [];
+        if (arcs.length) {
+          for (const arc of arcs) extraArmour[arc] = (extraArmour[arc] || 0) + r;
+          continue;
+        }
+      }
+      if (scope && ["enduringSpirit", "temperedFlesh", "flakScreen"].includes(p.key)) continue;
       if (a) {
         if (a.charKey && mods[a.charKey] !== undefined) mods[a.charKey] += (a.per || 0) * r;
         if (a.powerGenPer) powerExtra      += a.powerGenPer * r;
         if (a.hiPer)       mods.hullIntegrity += a.hiPer * r;
         if (a.moralePer)   moraleMaxBonus  += a.moralePer * r;
         if (a.crewPer)     crewMaxBonus    += a.crewPer * r;
-        if (a.aimer && !isWeapon) shipAimer += r;
+        if (a.aimer && !isWeapon) {
+          if (/торпед/i.test(scope)) torpedoAimer += r;
+          else if (/одной цели/i.test(scope)) singleTargetAimer += r;
+          else shipAimer += r;
+        }
         if (a.cmLossPer)      cmLossMod     += a.cmLossPer * r;
         if (a.cpLossPer)      cpLossMod     += a.cpLossPer * r;
         if (a.boardingDefPer) boardingDef   += a.boardingDefPer * r;
@@ -112,10 +146,10 @@ export function prepareShipData(actor, system = actor.system) {
         if (a.dpExtraPer)     dpExtra       += a.dpExtraPer * r;
         if (a.silentRunPer)   silentRun     += a.silentRunPer * r;
         if (a.augurVsPer)     augurVs       += a.augurVsPer * (Number(p.rating2) || 0);
-        if (a.suppliesMonths && r > 0) {
+        if (a.suppliesMonths && r !== 0) {
           // Travel Supplies (+X) на доп. узлах (и старые записи <6 мес.) добавляются к базе,
           // а корпус (напр. Армагеддон 3, Оберон 12) или хранилища (12) задают базовый/перекрывающий максимум.
-          if (p.additive || (!isHull && r < 6)) suppliesAdd += r;
+          if (p.additive || r < 0 || (!isHull && r < 6)) suppliesAdd += r;
           else if (isHull) suppliesBase = Math.max(suppliesBase, r);
           else suppliesOverride = Math.max(suppliesOverride, r);
         }
@@ -124,9 +158,13 @@ export function prepareShipData(actor, system = actor.system) {
         const sc = _classifyPropScope(aspects, /Devastating\s*(?:\(\d+\))?\s*[:;]\s*([^.]+)/i);
         devastating[sc] = (devastating[sc] || 0) + (r || 1);
       }
-      if (p.key === "effectiveDistance" && !isWeapon && r) {
-        const sc = _classifyPropScope(aspects, /Effective\s+Distance\s*(?:\(\d+\))?\s*[:;]\s*([^.]+)/i);
-        effectiveDistance[sc] = (effectiveDistance[sc] || 0) + r;
+      if (["effectiveDistance", "longRange"].includes(p.key) && !isWeapon && r) {
+        const sc = _classifyPropScope(aspects, /(?:Long\s+Range|Effective\s+Distance)\s*(?:\(\d+\))?\s*[:;]\s*([^.]+)/i);
+        if (/бортовые/i.test(scope)) effectiveDistance.broadside = (effectiveDistance.broadside || 0) + r;
+        else if (/лэнс/i.test(scope) && /макробатар/i.test(scope)) {
+          effectiveDistance.lance += r;
+          effectiveDistance.macrobattery += r;
+        } else effectiveDistance[sc] = (effectiveDistance[sc] || 0) + r;
       }
       if (p.key === "deadlyRamming") {
         deadlyRammingFormulas.push(_parseDeadlyRammingFormula(aspects, r));
@@ -140,6 +178,8 @@ export function prepareShipData(actor, system = actor.system) {
     }
   };
 
+  const drives = comps.filter(c => c.system?.kind === "drive");
+  const driveAlive = !drives.length || drives.some(c => !isShipNodeDown(c.system));
   const hullItems = comps.filter(i => i.system?.kind === "hull");
   hullItem = hullItems.find(i => !isShipNodeDown(i.system))
     || hullItems[0]
@@ -147,6 +187,8 @@ export function prepareShipData(actor, system = actor.system) {
 
   for (const it of comps) {
     const s = it.system;
+    s.voidPowerLost = starvedNode(s, onFumes);
+    if (s.voidPowerLost) unpoweredIds.push(it.id);
     const qm = shipQualityMods(s);
     s.qualityMods = qm;
     if (s.kind === "hull") {
@@ -159,34 +201,55 @@ export function prepareShipData(actor, system = actor.system) {
     }
     spSpent += (Number(s.sp) || 0) + qm.sp;
     const dmg = isShipNodeDown(s);
-    const p   = clampQuality(s.power, qm.power);
+    const p = s.voidBuiltIn ? (Number(s.power) || 0) : componentPower(s, clampQuality(s.power, qm.power), hullItem?.system.shipProps);
+    const minimal = onFumes && ["drive", "bridge", "lifeSustainer", "augur"].includes(s.kind);
     if (!dmg) {
-      lcBonus += Number(s.lcBonus) || 0;
-      pcBonus += Number(s.pcBonus) || 0;
+      lcBonus += Math.round((Number(s.lcBonus) || 0) * (qm.lcMult || 1));
+      pcBonus += Math.max(0, Math.round((Number(s.pcBonus) || 0) * (qm.pcMult || 1)) + (qm.pc || 0));
+      if (s.kind === "voidShield") activeShield = true;
+      if (s.kind === "augur") augurRange = Math.max(augurRange, clampQuality(s.augurRange, qm.rng));
       if (p > 0) powerUsed += p; else powerExtra += -p;
     }
     if (!s.external) spaceUsed += clampQuality(s.space, qm.space);
     if (!dmg) {
-      if (s.modChar && mods[s.modChar] !== undefined) mods[s.modChar] += Number(s.modValue) || 0;
-      applyAuto(s.shipProps, s.kind === "weapon", false, it);
+      if (s.modChar && mods[s.modChar] !== undefined) {
+        const delta = (Number(s.modValue) || 0) + (s.kind === "augur" ? qm.dt : 0);
+        mods[s.modChar] += minimal ? Math.min(0, delta) : delta;
+      }
+      if (s.voidId?.startsWith("supplemental-scartix-engine-coil") && !driveAlive) continue;
+      const props = qm.props || s.shipProps;
+      const active = minimal ? (props || []).filter(p => Number(p.rating) < 0 || ["fragileEngine", "fuelHungry", "explosive"].includes(p.key)) : props;
+      applyAuto(active, s.kind === "weapon", false, it);
+      if (minimal) continue;
+      if (qm.fatigueDays) fatigueDays = qm.fatigueDays;
+      if (qm.crewRating) crewRatingOverride = qm.crewRating;
+      if (qm.macroRange) effectiveDistance.macrobattery += qm.macroRange;
+      if (qm.macroAimer) macroAimer += qm.macroAimer;
       const cname = String(it.name || "");
       const caspects = String(s.aspects || "");
-      if (/катушка\s+скартикс/i.test(cname) || /\+25%\s*SPD/i.test(caspects)) hasSkartixCoil = true;
+      if (!s.voidId && (/катушка\s+скартикс/i.test(cname) || /\+25%\s*SPD/i.test(caspects))) hasSkartixCoil = true;
       if (/турбобатаре/i.test(cname)) turboBatteries = true;
-      if (/цепное\s+звено\s+когитаторов/i.test(cname)) crBonus += 5;
+      if (!s.voidId && /цепное\s+звено\s+когитаторов/i.test(cname)) crBonus += 5;
       if (s.kind === "bridge" && /боевой\s+мостик/i.test(cname)) repairTechBonus += 10;
     }
   }
 
   const hb = hullItem?.system.hull  || {};
+  // В профилях из XVI главы часть расхода приходится на уникальные узлы.
+  powerUsed += Math.max(0, Number(hb.profilePowerUsed) || 0);
+  spaceUsed += Math.max(0, Number(hb.profileSpaceUsed) || 0);
   const hc = hullItem?.system.chars || {};
-  const drives = comps.filter(c => c.system?.kind === "drive");
-  const driveAlive = drives.length === 0 || drives.some(c => c.system?.status !== "destroyed");
+
   const baseHullSpeed = Number(hc.speed) || 0;
   if (hasSkartixCoil && driveAlive && baseHullSpeed > 0) {
     mods.speed += Math.ceil(baseHullSpeed * 0.25);
   }
-  const powerGen = (Number(hb.powerGen) || 0) + powerExtra;
+  if (activeShield) mods.voidShields += bonusShields;
+  const powerGen = onFumes ? 0 : (Number(hb.powerGen) || 0) + powerExtra;
+  // Без документов In-build (прежняя версия листа) резервируем энергию корпуса.
+  // Новые корабли получают полноценные узлы с индивидуальным состоянием.
+  const installed = hullItem?.system.voidId && comps.some(i => i.system.voidBuiltIn === hullItem.system.voidId);
+  powerUsed = onFumes ? 0 : powerUsed + (installed ? 0 : builtInPower);
   const spaceMax = Number(hb.spaceMax) || 0;
   const spBudget = Number(system.spMax) || 0;
   const cv = (k) => (Number(hc[k]) || 0) + mods[k];
@@ -204,9 +267,9 @@ export function prepareShipData(actor, system = actor.system) {
   const pcBase   = Math.floor(spaceMax / 10);
   const pcMax    = pcBase + pcBonus;
   const pcAboard = Number(system.passengersAboard) || 0;
-  const pcWeakSpirit = Math.min(pcAboard, pcBase);
+  const pcWeakSpirit = Math.min(Math.max(0, pcAboard - pcBonus), pcBase);
 
-  const supMax    = Math.max(suppliesBase || 6, suppliesOverride) + suppliesAdd;
+  const supMax    = Math.max(1, Math.max(suppliesBase || 6, suppliesOverride) + suppliesAdd);
   const supCustom = Boolean(suppliesBase || suppliesOverride || suppliesAdd);
   const rawSup    = system.supplies?.value;
   const blankSup  = rawSup === undefined || rawSup === null || (typeof rawSup === "string" && !rawSup.trim());
@@ -245,6 +308,7 @@ export function prepareShipData(actor, system = actor.system) {
   const crossed   = crossedThresholds(dp);
   const isDaemon  = dp >= DAEMON_SHIP_DP;
   const weakSpiritDp = system.crewIsChaos ? 0 : crossed.length;
+  moraleMaxBonus -= weakSpiritDp * 5;
   const nextThr   = SHIP_DEFILEMENT_THRESHOLDS.find(t => dp < t.dp);
 
   const hiMax    = (Number(hb.hullIntegrity) || 0) + mods.hullIntegrity;
@@ -252,36 +316,45 @@ export function prepareShipData(actor, system = actor.system) {
   const cmNow    = Number(system.crew?.morale) || 0;
   const crippled = hiMax > 0 && (((Number(system.hullIntegrity?.value) || 0) <= 0) || cpNow <= 20);
   // По таблицам CREW_MORALE_TABLE и CREW_POP_TABLE (constants/ship.mjs):
-  // BS: CM ≤ 60 → −5, CM ≤ 40 → −10.
+  // С. 125. Пороги потерь CP и CM действуют совместно.
   // Command: CM ≤ 80 → −5, CM ≤ 50 → −15, CM ≤ 10 → −30; плюс CP ≤ 40 → −5.
-  // MN: CP ≤ 50 → −10, CM ≤ 40 → −10; DT и тесты скорости (SPD): CM ≤ 10 → −10.
-  // Примечание: −10 при CM ≤ 10 — штраф к тестам скорости, а не вычитание 10 ПЕ из самой SPD (иначе SPD падала бы в 0).
   const bsPenalty       = cmNow <= 40 ? -10 : (cmNow <= 60 ? -5 : 0);
   const cmdPenalty      = (cmNow <= 10 ? -30 : (cmNow <= 50 ? -15 : (cmNow <= 80 ? -5 : 0))) + (cpNow <= 40 ? -5 : 0);
   const cpManPen        = (hiMax > 0 && cpNow <= 50) ? -10 : 0;
-  const cmManPen        = (hiMax > 0 && cmNow <= 40) ? -10 : 0;
-  const cmSpeedTestPen  = (hiMax > 0 && cmNow <= 10) ? -10 : 0;
-  const cmDtPen         = (hiMax > 0 && cmNow <= 10) ? -10 : 0;
-  const effSpeed        = Math.max(0, crippled ? Math.floor(Math.max(0, cv("speed")) / 2) : cv("speed"));
-  const effMan          = cv("manoeuvrability") + (crippled ? -10 : 0) + cpManPen + cmManPen;
-  const effDet          = cv("detection") + (crippled ? -10 : 0) + cmDtPen;
+  const cmManPen = hiMax > 0 ? (cmNow <= 10 ? -20 : cmNow <= 40 ? -10 : 0) : 0;
+  const moraleCollapse = hiMax > 0 && cmNow <= 10;
+  const mode = distributePower(stores, powerGen, powerUsed, cv("voidShields"), onFumes);
+  const normalSpeed = Math.max(0, cv("speed") + mode.speed);
+  const effSpeed = onFumes ? 1 : Math.floor(normalSpeed / (crippled ? 2 : 1) / (moraleCollapse ? 2 : 1));
+  const effMan = cv("manoeuvrability") + (crippled ? -10 : 0) + cpManPen + cmManPen + mode.mn;
+  const effDet = cv("detection") + (crippled ? -10 : 0) + (moraleCollapse ? -10 : 0);
+  const { headway, headwayLoaded } = shipHeadway({ hull: hb, baseSpeed: baseHullSpeed,
+    speed: effSpeed, thrust, hullThrust, cargo: lcUsed, capacity: lcMax, onFumes });
+  const shieldCapacity = stores.halfShields ? Math.ceil(mode.vs / 2) : mode.vs;
+  const shieldLive = system.voidShieldsDown ? 0 : Math.max(0, shieldCapacity - Math.max(0, Number(stores.shieldSpent) || 0));
   const effectiveShipType = resolveHullShipType(hullItem, system.shipType);
 
+  if (augurRange > 0) effectiveDistance.augur += augurRange - 20;
   system.derived = {
     hasHull:  !!hullItem,
+    headway, headwayLoaded, people: Number(hb.people) || Number(stores.people)
+      || PROFILE_CREW.get(actor.flags?.["warhammer-dbc"]?.voidId)?.[1] || 0, onFumes, unpoweredIds,
+    fatigueDays, crewRatingOverride, harvest, fuelReserve, fuelHungry, efficientDrive, deepGunRoom, builtInPower,
+    augurRange: augurRange ? Math.max(0, 20 + effectiveDistance.augur) : 0,
+    armourByArc: shipArmourByArc(system, effectiveShipType, cv("armour"), extraArmour),
     hullName: hullItem?.name || "",
     shipType: effectiveShipType,
     power: { generated: powerGen, used: powerUsed, free: powerGen - powerUsed },
     space: { max: spaceMax, used: spaceUsed, free: spaceMax - spaceUsed },
     sp:    { budget: spBudget, spent: spSpent, free: spBudget - spSpent },
     chars: {
-      speed: effSpeed, manoeuvrability: effMan, detection: effDet,
-      voidShields: system.voidShieldsDown ? 0 : cv("voidShields"),
+      speed: effSpeed, headway, manoeuvrability: effMan, detection: effDet,
+      voidShields: shieldLive,
       armour: cv("armour"), turretRating: cv("turretRating")
     },
     dt: effDet,
-    penalties: { bs: bsPenalty, command: cmdPenalty, speedTest: cmSpeedTestPen, crippled, strengthHalved: crippled },
-    voidShieldsBase: cv("voidShields"),
+    penalties: { bs: bsPenalty, command: cmdPenalty, speedTest: 0, crippled, everyOtherTurn: cpNow <= 20 && hiMax > 0 && Number(system.hullIntegrity?.value) <= 0, strengthHalved: crippled },
+    voidShieldsBase: mode.vs,
     voidShieldsDown: !!system.voidShieldsDown,
     hullIntegrityMax: hiMax,
     crippled,
@@ -296,7 +369,7 @@ export function prepareShipData(actor, system = actor.system) {
       effectiveDistance,
       deadlyRammingFormulas,
       flickeringShield,
-      turboBatteries,
+      turboBatteries, macroAimer, torpedoAimer, singleTargetAimer,
       crBonus,
       repairTechBonus,
       driveRobustRating,
@@ -322,7 +395,7 @@ export function prepareShipData(actor, system = actor.system) {
       low: supNow <= 1, empty: supNow <= 0
     },
     crewMods: {
-      cmLoss: cmLossMod + (weakSpiritDp * 5) + pcWeakSpirit,
+      cmLoss: cmLossMod + pcWeakSpirit,
       cpLoss: cpLossMod, boardingDef, repairHiBonus, silentRun, augurVs
     },
     dpMods: { reduce: dpReduce, floor: dpFloor, extra: dpExtra },

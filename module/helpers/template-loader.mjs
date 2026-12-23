@@ -57,6 +57,7 @@ export const HOT_TEMPLATES = Object.freeze([
 ]);
 
 export const RARE_ACTOR_TABS = Object.freeze({
+  cogitator:   `${BASE}/actor/parts/tab-cogitator.hbs`,
   faith:       `${BASE}/actor/parts/tab-faith.hbs`,
   tech:        `${BASE}/actor/parts/tab-tech.hbs`,
   nav:         `${BASE}/actor/parts/tab-nav.hbs`,

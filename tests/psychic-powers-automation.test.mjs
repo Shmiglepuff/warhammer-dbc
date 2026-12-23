@@ -1,5 +1,5 @@
 // tests/psychic-powers-automation.test.mjs
-// Полный набор юнит- и интеграционных тестов автоматизации всех 1 139 психосил (v0.4.0).
+// Полный набор юнит- и интеграционных тестов автоматизации всех 1 175 психосил (v0.4.0).
 
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -135,8 +135,8 @@ test("1. psy-formula: вычисляет все книжные переменн�
   assert.equal(resolved.find(p => p.key === "bane")?.rating, 1);
 });
 
-test("2. Библиотека всех 1 139 психосил: строгие инварианты, 0 битых формул/свойств/дублей, ключевые силы обогащены", () => {
-  assert.equal(PSYCHIC_POWERS_LIBRARY.length, 1139, "Точно 1 139 психосил в объединённой библиотеке");
+test("2. Библиотека всех 1 175 психосил: строгие инварианты, 0 битых формул/свойств/дублей, ключевые силы обогащены", () => {
+  assert.equal(PSYCHIC_POWERS_LIBRARY.length, 1175, "Точно 1 175 психосил в объединённой библиотеке");
 
   const ctx = {
     pr: 5, basePR: 5, currentPR: 5, deg: 3, dof: 2, size: 0, x: 2,
@@ -180,7 +180,7 @@ test("2. Библиотека всех 1 139 психосил: строгие и
     if (buildPsySummaryChips(ev, s).length > 0 || summarizePsyPowerBadges(s).length > 0) withEffects++;
   }
 
-  assert.deepEqual(byBook, { core: 439, aeldari: 192, "aeldari-branches": 108, toad: 203, throne: 197 });
+  assert.deepEqual(byBook, { core: 439, aeldari: 192, "aeldari-branches": 108, toad: 203, throne: 197, void: 36 });
   assert.ok(withEffects >= 600, `Ожидали >= 600 сил с визуальными/механическими эффектами, получили ${withEffects}`);
 
   // Проверка знаковых психосил и исправленных опечаток

@@ -1,3 +1,4 @@
+import { applyDefilementCost } from "../constants/ship-corruption.mjs";
 // module/hooks/document-lifecycle.mjs
 // Централизованные хуки жизненного цикла документов (вынесены из top-level модулей листов):
 // - пресет сигилов/токенов и псайкерства для daemon и demonPrince (preCreateActor / updateActor)
@@ -113,6 +114,7 @@ export function installFatigueSyncHook() {
   if (_fatigueSyncInstalled || typeof globalThis.Hooks?.on !== "function") return;
   _fatigueSyncInstalled = true;
   globalThis.Hooks.on("preUpdateActor", (actor, change) => {
+    if (actor?.type === "ship") return applyDefilementCost(actor.system, change);
     if (!["character", "daemon", "demonPrince"].includes(actor?.type)) return;
     const fu = globalThis.foundry?.utils;
     if (!fu) return;

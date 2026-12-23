@@ -58,7 +58,7 @@ function mockActor(id, name, bodies, extraSystem = {}) {
   };
 }
 
-test("Schema defaults, size tiers (1-10), default maps, and 18 color presets cover all 22 classes", () => {
+test("Schema defaults, size tiers (1-10), default maps, and 18 color presets cover all 24 classes", () => {
   const cb = SYSTEM_DEFAULTS.Item.celestialBody;
   assert.equal(cb.starColorPreset, "");
   assert.equal(cb.starCustomColor, "");

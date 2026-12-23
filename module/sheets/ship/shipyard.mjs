@@ -1,6 +1,7 @@
 // module/sheets/ship/shipyard.mjs — «Верфь» (установка/замена/снятие узлов), библиотека и таблица узлов.
 import { shipHullCategory, resolveHullShipType, SHIPTYPE_CATEGORY } from "../../constants/ship-tokens.mjs";
 const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
+import { hullWithBuiltIns } from "../../helpers/void-builtins.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { KIND_LABELS, isNodeDown } from "./constants.mjs";
@@ -8,10 +9,39 @@ import { openContextMenu } from "../v2/dom-compat.mjs";
 import { executeCompartmentDamageControl } from "./damage-control.mjs";
 
 const SHIPYARD_INDEX_FIELDS = [
-  "system.kind", "system.power", "system.space", "system.sp", "system.hulls",
+  "system.kind", "system.voidName", "system.voidPage", "system.power", "system.space", "system.sp", "system.hulls",
   "system.hull.shipType",
   "system.weapon.wType", "system.weapon.strength", "system.weapon.damage", "system.weapon.range"
 ];
+
+function retainedNodes(actor, hull) {
+  const id = hull?.system?.kind === "hull" && hull.system.voidId;
+  return id ? actor.items.filter(i => i.system?.voidBuiltIn === id).map(i => i.id) : [];
+}
+
+async function uninstall(actor, item, nodes) {
+  if (item.system?.voidBuiltIn) return ui.notifications.warn("Этот узел встроен в корпус.");
+  if (nodes.length) return actor.deleteEmbeddedDocuments("Item", [item.id,...nodes]);
+  return item.delete();
+}
+
+async function addToShip(actor, doc) {
+  const data = doc.toObject();
+  delete data._id;
+  delete data.folder;
+  delete data.sort;
+  if (data.system.kind === "hull" && actor.items.some(i => i.type === "component" && i.system.kind === "hull")) {
+    return ui.notifications.warn("На корабле уже есть корпус. Для замены используйте верфь.");
+  }
+  await actor.createEmbeddedDocuments("Item", await hullWithBuiltIns(data));
+  if (data.system.kind === "hull") {
+    const patch = {};
+    if (data.system.hull?.shipType) patch["system.shipType"] = data.system.hull.shipType;
+    if (data.system.hull?.hullIntegrity > 0) patch["system.hullIntegrity.value"] = data.system.hull.hullIntegrity;
+    if (Object.keys(patch).length) await actor.update(patch);
+  }
+  ui.notifications.info("На корабль установлен узел «" + doc.name + "».");
+}
 
 export const ShipyardMixin = {
   /** Верфь: обработчики вкладки «Узлы». */
@@ -62,6 +92,7 @@ export const ShipyardMixin = {
       const a = el.dataset.ydAct;
       if (a === "edit") return it.sheet.render(true);
       if (!this.isEditable) return;
+      if (it.system.voidBuiltIn) return ui.notifications.warn("Этот узел встроен в корпус.");
       if (a === "replace") {
         const c = root.querySelector(".yd-cands");
         if (c) { c.hidden = !c.hidden; if (!c.hidden) this._bpFillCandidates(c); }
@@ -74,7 +105,7 @@ export const ShipyardMixin = {
           rejectClose: false,
           content: `<p>Снять <b>${foundry.utils.escapeHTML(it.name)}</b> с корабля? Узел будет удалён с листа (в компендиуме он остаётся).</p>`
         });
-        if (ok) { this._bpSel = null; await it.delete(); }
+        if (ok) { this._bpSel = null; await uninstall(this.actor, it, retainedNodes(this.actor,it)); }
       }
     }));
     const cands = root.querySelector(".yd-cands");
@@ -91,12 +122,20 @@ export const ShipyardMixin = {
     const hullItem = this.actor.items.find(i => i.type === "component" && i.system.kind === "hull") || null;
     const hullName = hullItem?.name || "";
     const cat = String(shipHullCategory(hullName, this.actor.system.shipType, hullItem) || "").toLowerCase();
-    const fits = (h) => { const t = String(h || "").toLowerCase(); if (!t || /все|all/.test(t) || !cat) return true; return t.includes(cat.slice(0, 6)); };
+    const fits = (h) => {
+      const t = String(h || "").toLowerCase();
+      if (!t || /все|all/.test(t) || !cat) return true;
+      return t.split(",").some(label => {
+        if (!label.trim().startsWith(cat.slice(0, 7))) return false;
+        const min = label.match(/SPC\s*(\d+)\+/i);
+        return !min || Number(hullItem?.system.hull?.spaceMax) >= Number(min[1]);
+      });
+    };
     const WT = { macrobattery: "Макробатарея", lance: "Лэнс", nova: "Нова", torpedo: "Торпеды", bay: "Ангар" };
     const rows = idx.filter(e => e.system?.kind === kind).map(e => {
       const s = e.system || {}, w = s.weapon || {};
       return {
-        id: e._id, name: e.name, fit: fits(s.hulls), p: s.power ?? 0, spc: s.space ?? 0, sp: s.sp ?? 0, hulls: s.hulls || "",
+        id: e._id, name: e.name, title: s.voidName || "", page: s.voidPage, fit: fits(s.hulls), p: s.power ?? 0, spc: s.space ?? 0, sp: s.sp ?? 0, hulls: s.hulls || "",
         meta: kind === "weapon"
           ? `${WT[w.wType] || ""} · S${w.strength ?? 0} · ${w.damage || "—"} · ${w.range ?? 0} ПЕ`
           : (kind === "hull" ? (SHIPTYPE_CATEGORY[s.hull?.shipType] || "") : "")
@@ -104,8 +143,8 @@ export const ShipyardMixin = {
     }).sort((a, b) => (b.fit - a.fit) || a.name.localeCompare(b.name, "ru"));
     const draw = () => {
       const f = (q?.value || "").trim().toLowerCase();
-      const show = rows.filter(r => !f || r.name.toLowerCase().includes(f)).slice(0, 80);
-      list.innerHTML = show.map(r => `<div class="yd-cand ${r.fit ? "" : "nofit"}" data-tooltip="${esc(r.hulls ? "Корпуса: " + r.hulls : "")}">
+      const show = rows.filter(r => !f || [r.name, r.title].some(label => label.toLowerCase().replaceAll("ё", "е").includes(f.replaceAll("ё", "е")))).slice(0, 80);
+      list.innerHTML = show.map(r => `<div class="yd-cand ${r.fit ? "" : "nofit"}" data-tooltip="${esc([r.title, r.page && "с. " + r.page, r.hulls && "Корпуса: " + r.hulls].filter(Boolean).join(" · "))}">
           <span class="yd-cand-n"><b>${esc(r.name)}</b>${r.meta ? `<small>${esc(r.meta)}</small>` : ""}</span>
           <span class="yd-cand-s"><i data-tooltip="Энергия">${r.p}</i><i data-tooltip="Пространство">${r.spc}</i><i data-tooltip="Очки корабля">${r.sp}</i></span>
           <button type="button" data-yd-install="${r.id}" data-tooltip="${replaceId ? "Поставить вместо текущего" : "Установить на корабль"}"><i class="fa-solid fa-plus"></i></button></div>`).join("")
@@ -122,8 +161,10 @@ export const ShipyardMixin = {
           delete data.sort;
           const old = replaceId ? this.actor.items.get(replaceId) : (kind === "hull" ? this.actor.items.find(i => i.type === "component" && i.system.kind === "hull") : null);
           if (kind === "weapon") data.system.weapon = { ...(data.system.weapon || {}), arc: arc || old?.system?.weapon?.arc || "" };
-          const [it] = await this.actor.createEmbeddedDocuments("Item", [data]);
-          if (old) await old.delete();
+          if (old?.system.voidBuiltIn) return ui.notifications.warn("Этот узел встроен в корпус.");
+          const nodes = retainedNodes(this.actor,old);
+          const [it] = await this.actor.createEmbeddedDocuments("Item", await hullWithBuiltIns(data));
+          if (old) await uninstall(this.actor,old,nodes);
           // При установке/замене корпуса синхронизируем класс корабля (shipType) и инициализируем Прочность при первом корпусе.
           if (kind === "hull") {
             const hullPatch = {};
@@ -179,6 +220,7 @@ export function bindShipyardListeners(sheet, html) {
     await openLibraryBrowser(sheet.actor, {
       title: "Новый корабль — Выбор корпуса",
       packs: ["warhammer-dbc.ship-components"],
+      onPick: doc => addToShip(sheet.actor,doc),
       filter: doc => doc.type === "component" && doc.system.kind === "hull",
       groupBy: doc => doc.folder?.name || "Корпуса",
       custom: { label: "Создать свой корпус", data: { name: "Новый корпус", type: "component", system: { kind: "hull" } } },
@@ -191,6 +233,7 @@ export function bindShipyardListeners(sheet, html) {
     await openLibraryBrowser(sheet.actor, {
       title: "Библиотека — Узлы корабля",
       packs: ["warhammer-dbc.ship-components"],
+      onPick: doc => addToShip(sheet.actor,doc),
       filter: doc => doc.type === "component",
       groupBy: doc => KIND_LABELS[doc.system.kind] || doc.folder?.name || "Прочие узлы",
       custom: { label: "Создать свой", data: { name: "Новый узел", type: "component", system: { kind: "supplemental" } } }
@@ -234,7 +277,7 @@ export function bindShipyardListeners(sheet, html) {
     });
     ctx.menu.querySelector(".wh-ctx-delete")?.addEventListener("click", ev2 => {
       ev2.stopPropagation(); ctx.close();
-      item.delete();
+      void uninstall(sheet.actor,item,retainedNodes(sheet.actor,item));
     });
   });
 }

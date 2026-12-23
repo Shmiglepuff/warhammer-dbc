@@ -43,9 +43,9 @@
         <div class="nav-house">{{#if system.navigatorHouse}}ДОМ {{system.navigatorHouse}}{{else}}НАВИС НОБИЛИТЭ{{/if}}</div>
         <div class="nav-tagline">◈ Третий Глаз · Проводник сквозь Имматериум</div>
         <div class="nav-hint">
-          Навигатор — мутант Навис Нобилитэ с третьим глазом. Считается псайкером для эффектов, нацеленных на псайкеров, но <b>не может психически пробудиться</b>. Силы навигатора активируются простым тестом характеристики — <b>без Феноменов и Прорывов Варпа</b>. Ген Навигатора: <b>не даёт Порчу от Варп-Шока</b>.
+          Навигатор — мутант Навис Нобилитэ с третьим глазом. Считается псайкером для эффектов, нацеленных на псайкеров, но <b>не может психически пробудиться</b>. Силы навигатора активируются простым тестом характеристики — <b>без Феноменов и Прорывов Варпа</b>. Ген Навигатора защищает от <b>Порчи от Феноменов</b>.
         </div>
-        <div class="nav-hint nav-hint-sub">Одновременно можно поддерживать только одну Силу — поддержание не требует броска, но блокирует применение других Сил.</div>
+        <div class="nav-hint nav-hint-sub">Поддержание не требует броска. Свободное поддержание разрешает применять другие силы. В бою кораблей — одна сила за стратегический ход с учётом исключений МИ.</div>
       </div>
     </div>
   </div>
@@ -66,7 +66,7 @@
           <span class="pgx-thr" data-tooltip="Порог теста (без Усталости)"><small>{{p.testAbbr}}≤</small>{{p.threshold}}</span>
           <span class="pgx-meta"><span>{{p.actionLabel}}</span><span>{{p.range}}</span>{{#if p.requirement}}<span class="pgx-req" data-tooltip="Требование"><i class="fa-solid fa-lock"></i> {{p.requirement}}</span>{{/if}}</span>
           {{#if p.sustainable}}
-          <label class="pgx-tgl {{#if p.isSustained}}on{{/if}}" data-tooltip="Поддерживать (без броска; блокирует другие Силы)"><input type="checkbox" class="nav-sustain-cb" data-item-id="{{p.id}}" {{#if p.isSustained}}checked{{/if}}/><i class="fa-solid fa-infinity"></i></label>
+          <label class="pgx-tgl {{#if p.isSustained}}on{{/if}}" data-tooltip="{{#if p.freeSustain}}Свободное поддержание. Можно применять другие силы.{{else}}Обычное поддержание. Блокирует другие силы.{{/if}}"><input type="checkbox" class="nav-sustain-cb" data-item-id="{{p.id}}" {{#if p.isSustained}}checked{{/if}}/><i class="fa-solid fa-infinity"></i></label>
           {{else}}<span class="pgx-tgl-na"></span>{{/if}}
           <button type="button" class="nav-activate-btn pgx-go" data-item-id="{{p.id}}" data-tooltip="Применить силу (тест характеристики)"><i class="fa-solid fa-eye"></i> Применить</button>
         </div>

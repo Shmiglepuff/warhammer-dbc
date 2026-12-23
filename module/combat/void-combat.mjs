@@ -3,6 +3,7 @@
 // геометрия дуг и дистанций в ПЕ, расчёт пустотных щитов и урона корпусу,
 // авто-применение критических попаданий к узлам и начало стратегического хода корабля.
 
+import { watchReset, startOfTurnCosts } from "./void-watch.mjs";
 import { isShipNodeDown } from "../constants/ship.mjs";
 import { getShipCrit } from "../constants/ship-combat.mjs";
 import { effectiveWeapon } from "../constants/ship-quality.mjs";
@@ -104,7 +105,8 @@ export function resolveShipWeaponProperties(weaponItem, shipActor = null) {
   const name = String(weaponItem?.name || "");
   const aspects = String(sys.aspects || "");
   const desc = String(sys.description || "");
-  const props = Array.isArray(sys.shipProps) ? sys.shipProps : [];
+  const props = effectiveWeapon(sys).shipProps || sys.shipProps || [];
+  weaponItem = { system: { ...sys, shipProps: props } , id: weaponItem?.id };
   const combat = shipActor?.system?.derived?.combat || {};
 
   const isLance = wType === "lance";
@@ -113,10 +115,11 @@ export function resolveShipWeaponProperties(weaponItem, shipActor = null) {
     && /плазм|plasma|гекатер|звёздных пушек|звездных пушек/i.test(name);
 
   const penMatch = aspects.match(/Penetrating\s*(?:\(\d+\))?\s*[:;]\s*([^.]+)/i);
-  const penText = String(penMatch?.[1] || "");
-  const penetratingArmour = Boolean(penMatch && /armour|armor|брон/i.test(penText));
-  const penetratingShields = Boolean(penMatch && /void\s*shield|щит/i.test(penText));
-  const penetratingHolofields = Boolean(penMatch && /holofield|голопол/i.test(penText));
+  const penText = [penMatch?.[1], ...Array.from(aspects.matchAll(/Penetrating\s*\(([^)]+)\)/gi), m => m[1]),
+    ...props.filter(p => p.key === "penetrating").map(p => p.value)].filter(Boolean).join(" ");
+  const penetratingArmour = Boolean(penText && /armour|armor|брон/i.test(penText));
+  const penetratingShields = Boolean(penText && /void\s*shield|щит/i.test(penText));
+  const penetratingHolofields = Boolean(penText && /holofield|голопол/i.test(penText));
 
   const ownDevastating = _sumShipProp(weaponItem, "devastating", 1);
   const shipDev = combat.devastating || {};
@@ -126,10 +129,12 @@ export function resolveShipWeaponProperties(weaponItem, shipActor = null) {
     + (isPlasma ? (Number(shipDev.plasma) || 0) : 0)
     + (isMacro ? (Number(shipDev.macrobattery) || 0) : 0);
 
-  const ownRange = props.filter(p => p?.key === "effectiveDistance").reduce((a, p) => a + (Number(p.rating) || 0), 0);
+  const ownRange = props.filter(p => p?.key === "effectiveDistance" || p?.key === "longRange").reduce((a, p) => a + (Number(p.rating) || 0), 0);
   const shipRng = combat.effectiveDistance || {};
-  const rangeBonus = ownRange
+  const ops = shipActor?.system?.voidStores || {};
+  const rangeBonus = ownRange + (ops.rangeGun === weaponItem?.id ? Number(ops.rangeBoost) || 0 : 0)
     + (Number(shipRng.all) || 0)
+    + ((isLance || isMacro) && ["port","star"].includes(w.arc) ? Number(shipRng.broadside) || 0 : 0)
     + (isLance ? (Number(shipRng.lance) || 0) : 0)
     + (isPlasma ? (Number(shipRng.plasma) || 0) : 0)
     + (isMacro ? (Number(shipRng.macrobattery) || 0) : 0);
@@ -137,8 +142,9 @@ export function resolveShipWeaponProperties(weaponItem, shipActor = null) {
   const volkite = _hasShipProp(weaponItem, "volkite");
   const havoc = _sumShipProp(weaponItem, "havoc", 1);
   const hasVapourisation = _hasShipProp(weaponItem, "vapourisation");
-  const chainAdd = _sumShipProp(weaponItem, "chainReaction", 1);
-  const chainReactionTargets = Math.max(1, hasVapourisation ? 2 : 1, chainAdd > 0 ? 1 + chainAdd : 1);
+  const chain = props.filter(p => p.key === "chainReaction").map(p => Number(p.rating) || 2);
+  if (hasVapourisation) chain.push(2);
+  const chainReactionTargets = chain.length ? Math.max(...chain) + chain.length - 1 : 1;
   const lifetakerPerHit = _sumShipProp(weaponItem, "lifetaker", 1);
   const terminalPenetration = props
     .filter(p => p?.key === "terminalPenetration")
@@ -146,7 +152,9 @@ export function resolveShipWeaponProperties(weaponItem, shipActor = null) {
   const slowReload = _hasShipProp(weaponItem, "slowReload");
   const deathFromSky = _hasShipProp(weaponItem, "deathFromSky");
   const isIonDestabilizer = /дестабилизирующ/i.test(name) || /ионный\s+взрыв/i.test(desc);
-  const ignoreLongRange = Boolean(isMacro && combat.turboBatteries);
+  const ignoreLongRange = Boolean((isMacro && combat.turboBatteries) || _hasShipProp(weaponItem, "overreach"));
+  const barrage = props.find(p => p.key === "barrage");
+  const effective = props.find(p => p.key === "effectiveRange");
 
   return {
     wType,
@@ -166,7 +174,12 @@ export function resolveShipWeaponProperties(weaponItem, shipActor = null) {
     slowReload,
     deathFromSky,
     isIonDestabilizer,
-    ignoreLongRange
+    ignoreLongRange,
+    nonLethal: _hasShipProp(weaponItem, "nonLethal"),
+    barrage: /½|1\/2/.test(barrage?.value) ? 0.5 : Number(barrage?.rating) || 0,
+    effective,
+    aimerBonus: (ops.power === "weapon" && ops.powerGun === weaponItem?.id ? 5 : 0)
+      + (isMacro ? Number(combat.macroAimer)||0 : wType === "torpedo" ? Number(combat.torpedoAimer)||0 : 0)
   };
 }
 
@@ -198,7 +211,7 @@ export function computeRelativeBearing(attackerCenter, attackerRotation, targetC
   let rel = ((bearing - (Number(attackerRotation) || 0) + 540) % 360) - 180;
   if (rel === -180) rel = 180;
   const abs = Math.abs(rel);
-  const sector = abs <= 45 ? "prow" : abs >= 135 ? "aft" : (rel > 0 ? "star" : "port");
+  const sector = abs < 45 ? "prow" : abs > 135 ? "aft" : (rel > 0 ? "star" : "port");
   return { relBearing: Math.round(rel * 10) / 10, sector, sectorRu: SHIP_SECTOR_RU[sector] || "" };
 }
 
@@ -216,9 +229,10 @@ export function evaluateShipWeaponArc(weaponLike, shipType, relBearing) {
   const st = String(shipType || "");
   const isEscort = st === "transport" || st === "raider" || st === "frigate";
   const prowWide = !isEscort && wt !== "nova" && (wt !== "torpedo" || st === "battleship");
+  if (wt === "nova" || (wt === "torpedo" && st !== "battleship")) return Math.abs(relBearing) < 45;
   if (arc === "keel") return true;
   if (arc === "dorsal") return Math.abs(relBearing) <= 135;
-  if (arc === "prow") return prowWide ? Math.abs(relBearing) <= 135 : Math.abs(relBearing) <= 45;
+  if (arc === "prow") return prowWide ? Math.abs(relBearing) <= 135 : Math.abs(relBearing) < 45;
   if (arc === "star") return relBearing >= 45 && relBearing <= 135;
   if (arc === "port") return relBearing <= -45 && relBearing >= -135;
   return Math.abs(relBearing) <= 135;
@@ -293,7 +307,7 @@ function _evalWeaponGeo(item, shipActor, relBearing, dist, isVU) {
     if (dist > range * 2) {
       outOfRange = true;
       band = props.ignoreLongRange ? 0 : -10;
-    } else if (dist <= range / 2) {
+    } else if (dist < range / 2) {
       band = 10;
     } else if (dist <= range) {
       band = 0;
@@ -327,6 +341,7 @@ export function resolveVoidShieldsAndHull({
   ignoreArmour = false,
   shieldsApply = true,
   sumDamage = true,
+  orderedVolley = false,
   critTriggered = false,
   volkite = false,
   flickeringShield = false,
@@ -339,7 +354,7 @@ export function resolveVoidShieldsAndHull({
   const vs = Math.max(0, Number(voidShields) || 0);
   const arm = Math.max(0, Number(armour) || 0);
 
-  const ordered = sumDamage ? [...hits].sort((a, b) => a - b) : [...hits];
+  const ordered = sumDamage && !orderedVolley ? [...hits].sort((a, b) => a - b) : [...hits];
   let shieldsUsed = 0;
   let flickerFailed = 0;
   const flickerDetails = [];
@@ -832,10 +847,14 @@ export async function resolveShipTurnStart(shipActor, { postChat = true } = {}) 
     ? vsNodes.some(c => !isShipNodeDown(c.system))
     : vsBase > 0;
 
-  let recharged = false;
-  if (shipActor.system?.voidShieldsDown && vsWorking && typeof shipActor.update === "function") {
-    await shipActor.update({ "system.voidShieldsDown": false });
-    recharged = true;
+  const combatId = globalThis.game?.combat?.id || "";
+  const reset = watchReset(shipActor, vsWorking, combatId);
+  const recharged = vsWorking && !!(shipActor.system?.voidShieldsDown || shipActor.system?.voidStores?.shieldSpent || shipActor.system?.voidStores?.halfShields);
+  if (typeof shipActor.update === "function") {
+    const plan = combatId ? startOfTurnCosts(shipActor, combatId) : null;
+    if (plan?.changes.length) await shipActor.updateEmbeddedDocuments("Item", plan.changes);
+    const patch = { ...reset, ...plan?.patch };
+    if (Object.keys(patch).length) await shipActor.update(patch);
   }
 
   // Slow Reload cooldown tick: 2 → 1 (пропускает этот СХ) → 0 (готово к бою).
@@ -867,7 +886,8 @@ export async function resolveShipTurnStart(shipActor, { postChat = true } = {}) 
 
   if (postChat && (recharged || fires.length || depressurized.length || stillReloading.length || reloadedReady.length) && globalThis.ChatMessage?.create) {
     const lines = [];
-    const vsRestored = Number(shipActor.system?.derived?.voidShieldsBase ?? shipActor.system?.derived?.chars?.voidShields) || vsBase;
+    const capacity = Number(shipActor.system?.derived?.voidShieldsBase ?? vsBase);
+    const vsRestored = reset["system.voidStores.halfShields"] ? Math.ceil(capacity / 2) : capacity;
     if (recharged) lines.push(`<div class="roll-outcome"><span class="roll-success">🛡 Пустотные щиты восстановлены (${vsRestored} VS).</span></div>`);
     if (reloadedReady.length) lines.push(`<div class="roll-outcome"><span class="roll-success">✅ Перезарядка завершена: ${esc(reloadedReady.join(", "))}</span></div>`);
     if (stillReloading.length) lines.push(`<div class="roll-damage-meta">⏳ Медленная перезарядка (пропускает этот СХ): <b>${esc(stillReloading.join(", "))}</b></div>`);

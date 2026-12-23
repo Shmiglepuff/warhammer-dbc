@@ -11,6 +11,13 @@ import { qualityEffects } from "../../../constants/quality.mjs";
 import { calcMovement } from "../movement.mjs";
 import { POWER_ARMOR_TYPES, _findItem, _getFlag, feudalCarryBonusForActor } from "./predicates.mjs";
 
+// Таблица «Максимальный вес», Корбук с. 27. В строках 0, 9 и 13
+// подъём задан отдельно, для остальных равен удвоенному ношению.
+function liftKg(index) {
+  const i = Math.max(0, Math.floor(index));
+  return ({0:2.25, 9:134, 13:450})[i] ?? 2 * _calcMaxCarry(i);
+}
+
 export function prepareEncumbranceAndMovement(ctx) {
   const {
     actor, system, items, itemsById, buckets, chars, tb,
@@ -71,6 +78,12 @@ export function prepareEncumbranceAndMovement(ctx) {
   system.armorCarrySBonus = armorCarrySBonus;
   system.encumbrance.max = _calcMaxCarry(sb + feudalCarryBonus + armorCarrySBonus + tb);
   if (ctx.chaosDoubleCarry) system.encumbrance.max *= 2;
+  const servitor = actor?.flags?.["warhammer-dbc"]?.servitor;
+  if (servitor) {
+    const index = sb + feudalCarryBonus + armorCarrySBonus + tb;
+    system.encumbrance.lift = liftKg(index + (Number(servitor.addLiftBonus) || 0));
+    system.encumbrance.push = 2 * liftKg(index + (Number(servitor.addPushBonus) || 0));
+  }
 
   // ── Мириада Масок Арлекина (Ответвления #2858–2864) ───────────────────
   const isHarlequin = system.race === "harlequin"
@@ -123,6 +136,7 @@ export function prepareEncumbranceAndMovement(ctx) {
   if (lightMaskBonus) spd = Math.max(0.5, spd + lightMaskBonus);
   if (items.some(i => itemHasMech(i, "quadruped"))) spd *= 2;
   if (items.some(i => itemHasMech(i, "amorphous"))) spd = Math.max(0.5, Math.ceil(spd / 2));
+  if (Number.isFinite(servitor?.setSpeed)) spd = servitor.setSpeed;
   if ((system.encumbrance?.current || 0) > (system.encumbrance?.max || 0) && (system.encumbrance?.max || 0) > 0) {
     spd = Math.max(0.5, spd - 1);
   }
@@ -132,6 +146,8 @@ export function prepareEncumbranceAndMovement(ctx) {
   if (navigatorMutations.has("witheredBody")) spd = Math.max(0.5, spd / 2);
   const isProne = !!system.conditions?.prone;
   if (isProne) spd = Math.max(0.5, spd / 2);
+  // Неподвижные организмы (например, защитное щупальце, Книга Пустоты, с. 219).
+  if (buckets.trait.some(i => i.system?.effects?.stationary)) spd = 0;
 
   // Арлекин — Acrobatic Mastery (Ответвления #2783, #2787)
   const hasAcrobaticMastery = isHarlequin
@@ -155,6 +171,7 @@ export function prepareEncumbranceAndMovement(ctx) {
     run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody")) ? 0 : spd * (performance ? 12 : 6);
   }
 
+  if (charge > 0 && run > charge && buckets.talent.some(i => i.system?.effects?.chargeAtRunSpeed)) charge = run;
   if (ctx.elite?.has("fleshmetal")) charge = Math.min(move, charge);
   if (ctx.elite?.has("giant") || ctx.elite?.has("fleshmetal")) run = 0;
 
@@ -174,11 +191,11 @@ export function prepareEncumbranceAndMovement(ctx) {
     move     = 0;
     charge   = 0;
     run      = 0;
-  } else if (armorNoRun || rigFx.noRun) {
+  } else if (armorNoRun || rigFx.noRun || servitor?.noRun) {
     run      = 0;
   }
 
-  system.armorNoRun  = armorNoRun;
+  system.armorNoRun  = servitor?.noRun ? true : armorNoRun;
   system.armorNoMove = armorNoMove;
   system.movement.spd = spd;
   system.movement.halfMove = halfMove;

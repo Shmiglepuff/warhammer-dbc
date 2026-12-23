@@ -130,7 +130,7 @@ export function bindAdvanceSkills(html) {
       const key = ev.currentTarget.dataset.skill;
       const def = SKILLS_DEF[key];
       const sk  = this.actor.system.skills?.[key];
-      this._rollSkill(def?.label ?? key, sk?.total ?? -20, def?.char ?? "ag", { fast });
+      this._rollSkill(def?.label ?? key, sk?.total ?? -20, sk?.testChar ?? def?.char ?? "ag", { fast });
     }
   });
 

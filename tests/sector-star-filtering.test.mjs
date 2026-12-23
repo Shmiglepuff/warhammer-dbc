@@ -56,3 +56,31 @@ test("Субпиксельный сдвиг не гасит фоновые зв�
     }
   }
 });
+
+test("Карта сектора смешивает фотосферу системы с крупными потоками и передаёт HDR корону без повторной тональной компрессии", () => {
+  const src = readFileSync(new URL("../module/apps/sector/sector-bodies-gl.mjs", import.meta.url), "utf8");
+  const star = src.slice(src.indexOf("float sphereEdge = starCoverage(h)"), src.indexOf("export function link"));
+  assert.match(star, /planetCoords\(n, planetAxis\(0\.0\), planetSpin\(\)\)/);
+  assert.match(star, /sectorPhotosphere\(p, mu, span, seedVec\)/);
+  assert.match(star, /if \(span > 20\.0\) \{\s*vec3 detail = planetStar\(p, seedVec, mu, discPixel\)/);
+  assert.match(star, /smoothstep\(20\.0, 60\.0, span\)/);
+  assert.match(star, /starSpike\(vLocal, pixel\)/);
+  assert.match(star, /mix\(radiance, disc, sphereEdge\)/);
+  assert.match(star, /vec4\(radiance \/ alpha, alpha \* uAlpha\)/);
+  assert.doesNotMatch(star, /2\.51|2\.43/);
+  assert.match(src, /blendFunc\(gl\.SRC_ALPHA, gl\.ONE_MINUS_SRC_ALPHA\)/);
+});
+
+// Integral of the exponential profile on either side of the ray. Its
+// brightness must not grow when a subpixel ray widens at lower render scale.
+test("Луч звезды сохраняет энергию при изменении разрешения хололита", () => {
+  const src = readFileSync(new URL("../module/apps/sector/sector-bodies-gl.mjs", import.meta.url), "utf8");
+  const spike = src.slice(src.indexOf("float starSpike(")).split("}")[0];
+  const [, core, factor, gain] = spike.match(/max\(([\d.]+), pixel \* ([\d.]+)\);\s*return \(([\d.]+) \/ width\)/).map(Number);
+  for (const radius of [3, 5, 10, 28, 60, 120]) {
+    const pixel = 1 / radius;
+    const width = Math.max(core, pixel * factor);
+    assert.ok(width >= pixel * 0.5);
+    assert.ok(Math.abs((gain / width) * (2 * width) - 2 * core) < 1e-10);
+  }
+});

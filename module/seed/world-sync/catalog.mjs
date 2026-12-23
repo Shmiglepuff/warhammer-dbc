@@ -54,7 +54,7 @@ export function buildCanonicalCatalog(sources = {}) {
   const bucketOf = (type) => {
     let b = byType.get(type);
     if (!b) {
-      b = { exact: new Map(), en: new Map(), ru: new Map(), list: [] };
+      b = { voidIds: new Map(), exact: new Map(), en: new Map(), ru: new Map(), list: [] };
       byType.set(type, b);
     }
     return b;
@@ -69,6 +69,7 @@ export function buildCanonicalCatalog(sources = {}) {
       }
       const b = bucketOf(item.type);
       b.list.push(item);
+      if (item.system?.voidId) addToBucket(b.voidIds, item.system.voidId, item);
       const nk = normSyncName(item.name);
       addToBucket(b.exact, nk, item);
       const ek = enHalf(item.name);

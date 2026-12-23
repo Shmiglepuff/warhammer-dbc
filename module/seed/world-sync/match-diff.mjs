@@ -36,6 +36,12 @@ export function pickBestCandidate(item, candidates, { actorType = "" } = {}) {
   // 1. Для оружия жёстко разводим бортовое (vehicleMount.isMounted) и личное ДО fast-path length === 1:
   //    личное оружие никогда не сопоставляется с бортовым орудием техники (и наоборот).
   let pool = candidates;
+  if (item.type === "component" && pool.length > 1) {
+    const sameHull = pool.filter(c => deepEqual(c.system?.hulls, sys.hulls) && c.system?.kind === sys.kind);
+    if (sameHull.length === 1) return sameHull[0];
+    if (sameHull.length > 1) pool = sameHull;
+    if (pool.some(c => c.system?.voidId)) return null;
+  }
   if (item.type === "weapon") {
     pool = pool.filter(c => isVehicleMounted(c.system?.vehicleMount) === isVeh);
     if (!pool.length) return null;
@@ -112,6 +118,11 @@ export function resolveCanonicalItem(item, catalog, { actorType = "" } = {}) {
   const rawType = item.type === "cybernetic" ? "implant" : item.type;
   const bucket = catalog.byType.get(rawType);
   if (!bucket) return null;
+  // Имена узлов могут повторяться у разных классов, а игрок может дать узлу своё имя.
+  if ((rawType === "component" || rawType === "cargo") && item.system?.voidId) {
+    const matches = bucket.voidIds?.get(item.system.voidId);
+    return matches?.length === 1 ? { canonical: matches[0], renamed: false } : null;
+  }
 
   const nk = normSyncName(item.name);
   // Защита старой корбучной кибернетики «Voidskin / Пустотная Кожа» от перезаписи друкхарским биоимплантом.
@@ -237,6 +248,9 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
 
   for (const k of keys) {
     if (manualFields.has(k)) continue;
+    // Встроенное оснащение уже учтено в профиле корпуса.
+    if (typeKey === "component" && cur.voidFreeNode && k === "sp") continue;
+    if (typeKey === "component" && cur.voidBuiltIn && ["power", "space", "sp"].includes(k)) continue;
     if (isDynamicAptTalent && k === "aptitudes") continue;
     if (isBoundDaemonWeapon && (k === "damage" || k === "penetration" || k === "weaponProps")) {
       continue;
@@ -248,6 +262,13 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
       continue;
     }
     if (want[k] === undefined) continue;
+    if (typeKey === "component" && (k === "hull" || k === "chars") && want[k] && !Array.isArray(want[k]) && typeof want[k] === "object") {
+      for (const [field, value] of Object.entries(want[k])) {
+        const path = k + "." + field;
+        if (!manualFields.has(path) && !deepEqual(cur[k]?.[field], value)) upd["system." + path] = cloneVal(value);
+      }
+      continue;
+    }
     // Защита уже изменённого веса (напр. миниатюризованный Good.Q Когитатор 1 кг вместо 20 кг):
     // если у предмета уже выставлен ненулевой вес, авто-синхронизация не сбрасывает его к библиотечному.
     if (k === "weight") {
@@ -275,7 +296,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   }
 
   // Корабельные компоненты: синхронизируем только статы орудия, не затирая установленный сектор обстрела weapon.arc.
-  if (typeKey === "component" && want.weapon && typeof want.weapon === "object") {
+  if (typeKey === "component" && !manualFields.has("weapon") && want.weapon && typeof want.weapon === "object") {
     for (const wk of COMPONENT_WEAPON_DEF_KEYS) {
       if (manualFields.has(`weapon.${wk}`)) continue;
       if (want.weapon[wk] === undefined) continue;

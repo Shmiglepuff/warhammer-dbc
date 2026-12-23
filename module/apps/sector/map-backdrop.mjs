@@ -20,6 +20,8 @@ export const STAR_ANIM_ART = {
   supergiant:    `${SECTOR_ANIM_DIR}/star-supergiant.webp`,
   blueGiant:     `${SECTOR_ANIM_DIR}/star-blue.webp`,
   whiteStar:     `${SECTOR_ANIM_DIR}/star-white.webp`,
+  blueWhiteStar:     `${SECTOR_ANIM_DIR}/star-white.webp`,
+  yellowWhiteStar:     `${SECTOR_ANIM_DIR}/star-white.webp`,
   whiteDwarf:    `${SECTOR_ANIM_DIR}/star-white.webp`,
   neutronStar:   `${SECTOR_ANIM_DIR}/star-pulsar.webp`,
   pulsar:        `${SECTOR_ANIM_DIR}/star-pulsar.webp`,
@@ -109,13 +111,13 @@ export const MAP_ART = {
 };
 
 export const STAR_SCALE = {
-  blueGiant: 1.34, redGiant: 1.36, supergiant: 1.46, whiteStar: 1.12, yellowDwarf: 1.04, orangeDwarf: 0.98, redDwarf: 0.88,
+  blueGiant: 1.34, redGiant: 1.36, supergiant: 1.46, whiteStar: 1.12, blueWhiteStar: 1.18, yellowWhiteStar: 1.10, yellowDwarf: 1.04, orangeDwarf: 0.98, redDwarf: 0.88,
   whiteDwarf: 0.80, neutronStar: 1.02, pulsar: 1.14, blackHole: 1.24,
   whiteHole: 1.30, redHole: 1.34, greenStar: 1.08, violetStar: 1.12, darkStar: 1.06,
   magnetar: 1.16, prismaticStar: 1.18, wolfRayet: 1.28,
   flareStar: 0.96, protostar: 1.22, variable: 1.02
 };
-export const STAR_BRIGHT = new Set(["blueGiant", "supergiant", "whiteStar", "whiteHole", "prismaticStar", "wolfRayet"]);
+export const STAR_BRIGHT = new Set(["blueGiant", "supergiant", "whiteStar", "blueWhiteStar", "yellowWhiteStar", "whiteHole", "prismaticStar", "wolfRayet"]);
 
 const _starCache = new Map();
 const _astroCache = new Map();

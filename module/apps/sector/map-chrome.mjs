@@ -406,6 +406,8 @@ export function renderLegend() {
     ["orangeDwarf",   "Оранжевый"],
     ["redDwarf",      "Красный карлик"],
     ["whiteStar",     "Белая звезда"],
+    ["blueWhiteStar", "Бело-голубая"],
+    ["yellowWhiteStar", "Жёлто-белая"],
     ["blueGiant",     "Голубой гигант"],
     ["greenStar",     "Зелёная звезда"],
     ["violetStar",    "Аметистовая"],

@@ -56,6 +56,8 @@ export const ITEM_RENAMES = Object.freeze({
     "icon of just / икона правосудия": "Icon of the Just / Икона Правосудия"
   }),
   talent: Object.freeze({
+    "by the captain's will / по воле капитана": "By the Captain’s Will / По воле капитана",
+    "toy of the gods' chosen / игрушка избранника богов": "Toy of the Gods’ Chosen / Игрушка избранника богов",
     "jaw of the claw / хватка когтя": "Pincer / Клещи",
     "jaw of the claw": "Pincer / Клещи",
     "хватка когтя": "Pincer / Клещи"
@@ -176,17 +178,17 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
     "effect", "description", "discipline", "subtype", "book", "source"
   ]),
   navigatorPower: Object.freeze([
-    "description", "requirement", "action", "sustainable",
+    "description", "requirement", "action", "sustainable", "freeSustain",
     "testChar", "testMod", "opposed", "range", "powerKind",
     "damage", "damageType", "penetration", "effect", "book", "source"
   ]),
   component: Object.freeze([
     "kind", "power", "space", "sp", "rarity", "hulls", "aspects",
     "description", "essential", "external", "lcBonus", "pcBonus",
-    "modChar", "modValue", "shipProps", "hull", "chars", "book", "source"
+    "modChar", "modValue", "shipProps", "hull", "chars", "voidId", "voidName", "voidPage", "voidSection", "augurRange", "maxPower", "book", "source"
   ]),
   cargo: Object.freeze([
-    "description", "cargoType", "lc", "rarity", "rarityManual", "baseRarity",
+    "description", "cargoType", "lc", "voidId", "rarity", "rarityManual", "baseRarity",
     "shipSupply", "xenos", "astartes", "archeotech", "contraband", "heretical", "perishable", "volatile",
     "book", "source"
   ]),
@@ -207,7 +209,7 @@ export const IMPLANT_SHIELD_DEF_KEYS = Object.freeze([
 
 // Статические поля орудия корабельного компонента (сектор обстрела weapon.arc — состояние установки на корабле).
 export const COMPONENT_WEAPON_DEF_KEYS = Object.freeze([
-  "wType", "strength", "damage", "crit", "range"
+  "wType", "strength", "damage", "crit", "range", "minRange", "magazine"
 ]);
 
 // Статические поля зависимости препарата (runtime-флаг addiction.isAddicted сохраняется).

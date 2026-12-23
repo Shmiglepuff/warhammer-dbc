@@ -1,3 +1,7 @@
+import { voidStarLayout, voidStarCount, voidStarClass, starRank, voidZoneCount, voidElement, voidAnomalyZone, VOID_FEATURES } from "./void-system.mjs";
+import { genPopulationSize, genColonyCount, populateNatives, genDefense, depleteColony } from "./void-settlements.mjs";
+import { genPlanetTraits, genMoonTraits, genResources, refreshVoidTerrain } from "./void-planets.mjs";
+import { voidSignal } from "./void-signals.mjs";
 // module/constants/star-system.mjs
 // ─────────────────────────────────────────────────────────────────────────────
 //  Звёздная система (Actor "starSystem") и небесные тела (Item "celestialBody").
@@ -59,6 +63,8 @@ export const ZONES = {
 export const STAR_CLASSES = {
   blueGiant:     "Голубой гигант",
   whiteStar:     "Белая звезда",
+  blueWhiteStar: "Бело-голубая звезда",
+  yellowWhiteStar: "Жёлто-белая звезда",
   yellowDwarf:   "Жёлтый карлик",
   orangeDwarf:   "Оранжевый карлик",
   redDwarf:      "Красный карлик",
@@ -159,20 +165,8 @@ export const STAR_PROFILES = Object.freeze({
   }
 });
 
-// Генерация звезды: [ключ, вес, фактор пригодности для жизни 0..1].
-// Обычные звёзды масштабированы ×2, чтобы экзотические и дыры оставались запоминающейся редкостью.
-const STAR_GEN = [
-  ["yellowDwarf", 12, 1.00], ["orangeDwarf", 10, 0.90], ["redDwarf", 14, 0.50],
-  ["whiteStar", 6, 0.65],    ["blueGiant", 4, 0.25],    ["redGiant", 6, 0.15],
-  ["supergiant", 2, 0.08],   ["whiteDwarf", 4, 0.10],   ["neutronStar", 2, 0.03],
-  ["pulsar", 2, 0.02],       ["blackHole", 2, 0.00],    ["whiteHole", 1, 0.00],
-  ["redHole", 1, 0.00],      ["greenStar", 2, 0.45],    ["violetStar", 2, 0.22],
-  ["darkStar", 1, 0.05],     ["magnetar", 1, 0.02],     ["prismaticStar", 1, 0.40],
-  ["wolfRayet", 2, 0.06],    ["flareStar", 4, 0.20],    ["protostar", 2, 0.05],
-  ["variable", 4, 0.30]
-];
-const STAR_LIFE = Object.fromEntries(STAR_GEN.map(s => [s[0], s[2]]));
-const pickStar = () => pickW(STAR_GEN.map(s => [s[0], s[1]]));
+// С. 190. Класс звезды определяется двумя независимыми бросками.
+const pickStar = () => voidStarClass(d(10), d(10));
 
 // Конфигурации кратных звёзд.
 export const STAR_CONFIGS = {
@@ -183,28 +177,10 @@ export const STAR_CONFIGS = {
   wideBinary:    "Широкая двойная",
   hierarchical:  "Иерархическая",
   trinary:       "Тройная (пара + далёкая)",
-  wideTrinary:   "Тройная (разнесённая)"
+  wideTrinary:   "Тройная (разнесённая)",
+  doublePair: "Две пары",
+  multipleHierarchy: "Иерархия четырёх и более звёзд"
 };
-// Компоновка звёзд: группы для отображения + «хозяева» планет (кто и сколько получает).
-function starLayout(n) {
-  if (n <= 1) return { config: "single", groups: [[0]], hosts: [[0, 1]],
-    note: "" };
-  if (n === 2) {
-    const c = pick(["closeBinary", "wideBinary", "hierarchical"]);
-    if (c === "closeBinary") return { config: c, groups: [[0, 1]], hosts: [[0, 1]],
-      note: "Тесная двойная: звёзды обращаются вокруг общего центра вплотную, и почти все планеты вращаются сразу вокруг обеих." };
-    if (c === "wideBinary") return { config: c, groups: [[0], [1]], hosts: [[0, 1], [1, 0.8]],
-      note: "Широкая двойная: звёзды разнесены и обращаются вокруг общего центра тяжести; у каждой — собственные планеты." };
-    return { config: "hierarchical", groups: [[0, 1]], hosts: [[0, 1], [1, 0.2]],
-      note: "Иерархическая: меньшая звезда обращается по орбите вокруг главной, более массивной." };
-  }
-  const c = pick(["trinary", "wideTrinary"]);
-  if (c === "wideTrinary") return { config: c, groups: [[0], [1], [2]], hosts: [[0, 1], [1, 0.7], [2, 0.5]],
-    note: "Три разнесённые звезды вокруг общего центра тяжести, у каждой свои планеты." };
-  return { config: "trinary", groups: [[0, 1], [2]], hosts: [[0, 1], [2, 0.5]],
-    note: "Тесная пара в центре и третья звезда на огромной орбите в отдалении." };
-}
-
 // Особенности системы (множественный выбор).
 export const SYSTEM_FEATURES = {
   bountiful:      "Изобильная",
@@ -303,6 +279,9 @@ export const RESOURCE_TYPES = {
   adamantium: { label: "Адамантий", cat: "raw" },
   phlogiston: { label: "Флогистон", cat: "raw" },
   organics:   { label: "Органика",  cat: "raw" },
+  gems:       { label: "Драгоценные камни", cat: "raw" },
+  radioactive:{ label: "Радиоактивные вещества", cat: "raw" },
+  xenosRuins: { label: "Руины ксеносов", cat: "other" },
   // Другое
   manpower:   { label: "Людской ресурс", cat: "other" },
   xenotech:   { label: "Ксенотех",  cat: "other" },
@@ -316,6 +295,7 @@ export const RESOURCE_ICONS = {
   phlogiston: _RI + "phlogiston.svg", organics: _RI + "organics.svg", plasteel: _RI + "plasteel.svg",
   weapons: _RI + "weapons.svg", tech: _RI + "tech.svg", provisions: _RI + "provisions.svg",
   manpower: _RI + "manpower.svg", archeotech: _RI + "archeotech.svg", xenotech: _RI + "xenotech.svg",
+  gems: _RI + "adamantium.svg", radioactive: _RI + "phlogiston.svg", xenosRuins: _RI + "xenotech.svg",
   heretek: _RI + "heretek.svg"
 };
 
@@ -523,7 +503,7 @@ function applyWorldClass(p, key, forcedWc) {
   // Заселённый мир: экосистему описываем без «не открыт / девственный».
   const s = p.system;
   const eco = (isLifeHab(s.habitability) || s.exotic)
-    ? " " + generateEcosystem({ habitability: s.habitability, climate: s.climate, exotic: s.exotic, settled: true })
+    ? " " + generateEcosystem({ ...s, settled: true })
     : "";
   p.system.description = prof.blurb + eco;
 }
@@ -949,95 +929,10 @@ const ZONE_GEN = {
     ["derelict", 2], ["warpGate", 1] ] }
 };
 
-const CLIMATE_BY_ZONE = {
-  innerCauldron:    [["burning", 4], ["hot", 3], ["temperate", 1]],
-  primaryBiosphere: [["hot", 2], ["temperate", 5], ["cold", 2]],
-  outerReaches:     [["cold", 4], ["ice", 4], ["temperate", 1]]
-};
-
 const chance = (p) => Math.random() < p;
 const rid = () => globalThis.foundry?.utils?.randomID?.() || Math.random().toString(36).slice(2, 10);
-const emptyRes = () => ({ ore: 0, promethium: 0, adamantium: 0, phlogiston: 0, organics: 0,
+const emptyRes = () => ({ gems: 0, radioactive: 0, xenosRuins: 0, ore: 0, promethium: 0, adamantium: 0, phlogiston: 0, organics: 0,
   plasteel: 0, weapons: 0, tech: 0, provisions: 0, manpower: 0, archeotech: 0, xenotech: 0, heretek: 0, notes: "" });
-
-// Физические характеристики планеты/гиганта (без ресурсов).
-// lifeFactor 0..1 — пригодность звезды для жизни (чёрная дыра ≈ 0).
-function genPlanetTraits(zone, isGiant, lifeFactor = 1) {
-  const t = {};
-  t.bodySize = isGiant ? pickW([["vast", 3], ["gargantuan", 2]])
-                       : pickW([["lowDensity", 1], ["small", 4], ["large", 3], ["vast", 1]]);
-  t.gravity  = t.bodySize === "lowDensity" ? "low"
-             : (t.bodySize === "vast" || t.bodySize === "gargantuan") ? pickW([["high", 3], ["normal", 1]])
-             : pickW([["low", 1], ["normal", 4], ["high", 1]]);
-  t.atmospherePresence = isGiant ? "heavy"
-    : pickW([["none", 2], ["thin", 2], ["moderate", 3], ["heavy", 2]]);
-  if (t.atmospherePresence !== "none") {
-    t.atmosphereType = isGiant ? pickW([["deadly", 3], ["corrosive", 2], ["toxic", 2]])
-      : pickW([["deadly", 1], ["corrosive", 2], ["toxic", 2], ["tainted", 3], ["pure", 3]]);
-    t.climate = pickW(CLIMATE_BY_ZONE[zone] || CLIMATE_BY_ZONE.primaryBiosphere);
-  }
-  if (!isGiant && (t.atmosphereType === "pure" || t.atmosphereType === "tainted") && t.climate === "temperate")
-    t.habitability = pickW([["liquidWater", 3], ["limitedEcosystem", 3], ["verdant", 2], ["trappedWater", 1]]);
-  else if (!isGiant && t.atmospherePresence !== "none")
-    t.habitability = pickW([["inhospitable", 5], ["trappedWater", 2], ["liquidWater", 1]]);
-  else t.habitability = "inhospitable";
-  // Враждебная жизни звезда (красный гигант, белый карлик, чёрная дыра…) глушит обитаемость.
-  const lifeH = ["liquidWater", "limitedEcosystem", "verdant"];
-  if (lifeH.includes(t.habitability) && Math.random() > lifeFactor)
-    t.habitability = pickW([["inhospitable", 3], ["trappedWater", 2]]);
-  // Жизнь — почти исключительно в Первичной Биосфере. Вне её — лишь редкая экзотика.
-  const ecoH = ["limitedEcosystem", "verdant"];
-  if (ecoH.includes(t.habitability) && zone !== "primaryBiosphere") {
-    if (Math.random() < 0.10 * lifeFactor) t.exotic = true;   // экзотическая экосистема
-    else t.habitability = pickW([["inhospitable", 4], ["trappedWater", 2], ["liquidWater", 1]]);
-  }
-  // Газовый гигант: редкая экзотика — живые газовые облака.
-  if (isGiant && chance(0.05 * (lifeFactor + 0.3))) { t.habitability = "limitedEcosystem"; t.exotic = true; }
-  return t;
-}
-
-// Ресурсы по типу тела + (опц.) заселённости pop {populated, key} + особенностям.
-function genResources(type, traits, pop, features) {
-  const r = emptyRes();
-  const ab = (w) => pickW(w);
-  const rocky = ["planet", "moon", "asteroidBelt", "asteroidField", "asteroidCluster"].includes(type);
-  const habit = traits && traits.habitability && traits.habitability !== "inhospitable";
-  if (rocky) {
-    r.ore        = ab([[0, 2], [25, 3], [40, 3], [60, 2], [75, 1], [90, 1]]);   // руда — обычна
-    r.adamantium = ab([[0, 30], [25, 2], [40, 1], [60, 1]]);                    // адамантий — СВЕРХРЕДКИЙ
-    r.phlogiston = ab([[0, 34], [25, 1], [40, 1], [60, 1]]);                    // флогистон — СВЕРХРЕДКИЙ
-    r.promethium = ab([[0, 8], [25, 2], [40, 1]]);                              // прометий на камне — нечаст
-  }
-  if (type === "gasGiant" || type === "dustCloud") {
-    r.promethium = ab([[25, 2], [40, 3], [60, 3], [75, 2], [90, 1]]);           // прометий — обилен на гигантах
-    r.phlogiston = ab([[0, 20], [25, 2], [40, 1]]);                             // флогистон — редок даже здесь
-  }
-  // Органика (биомасса) — ТОЛЬКО на мирах с реальной жизнью (экосистема/экзотика), и много.
-  const lifeWorld = traits && (isLifeHab(traits.habitability) || traits.exotic);
-  r.organics = lifeWorld ? ab([[40, 2], [60, 3], [75, 3], [90, 2]]) : 0;
-  if (type === "derelict") r.archeotech = ab([[0, 3], [25, 3], [40, 2], [60, 1]]);
-  if (features && features.has && features.has("ruinedEmpire"))
-    r.archeotech = Math.max(r.archeotech, ab([[25, 2], [40, 2], [60, 1]]));
-  // Заселённость: мануфактура и спец-ресурсы.
-  if (pop && pop.populated) {
-    const xeno = pop.key === "xenos";
-    // Людской ресурс (рекруты/население) — есть у всех заселённых миров.
-    r.manpower = habit ? ab([[25, 2], [40, 3], [60, 3], [75, 2]]) : ab([[0, 3], [25, 3], [40, 1]]);
-    if (xeno) {
-      // Ксено-миры производят СВОЁ — ксенотех, а не имперскую технику/оружие/пласталь.
-      r.xenotech = Math.max(r.xenotech, ab([[40, 2], [60, 3], [75, 2], [90, 1]]));
-    } else {
-      r.plasteel   = ab([[0, 2], [25, 3], [40, 3], [60, 2]]);
-      r.tech       = ab([[0, 2], [25, 3], [40, 2], [60, 1]]);
-      r.weapons    = ab([[0, 3], [25, 3], [40, 2]]);
-      r.provisions = habit ? ab([[25, 2], [40, 3], [60, 2]]) : ab([[0, 4], [25, 2]]);
-      if (pop.key === "mechanicus") { r.tech = Math.max(r.tech, 60); r.plasteel = Math.max(r.plasteel, 40); r.archeotech = Math.max(r.archeotech, ab([[25, 2], [40, 1]])); }
-      if (pop.key === "heretics")   r.heretek  = Math.max(r.heretek, ab([[25, 2], [40, 2], [60, 1]]));
-      if (pop.key === "pirates")    r.weapons  = Math.max(r.weapons, ab([[25, 2], [40, 2]]));
-    }
-  }
-  return r;
-}
 
 const ALLEG_ENUM = { imperium: "imperial", mechanicus: "mechanicus", astartes: "astartes", rogueTrader: "rogueTrader", humans: "humans", xenos: "xenos", pirates: "unknown", heretics: "chaos" };
 const GOV_LABEL  = { imperium: "Имперское правление", mechanicus: "Адептус Механикус", astartes: "Орден Адептус Астартес", rogueTrader: "Владение Вольного Торговца", humans: "Независимое человечество", xenos: "Ксеносы", pirates: "Пиратская вольница", heretics: "Культ Хаоса" };
@@ -1099,66 +994,9 @@ function canColonize(key, sp) {
   return COLONIZERS.has(sp);
 }
 
-// ── Система обороны (только для ГМа) ───────────────────────────────────────────
-const DEF_STRENGTH = [["Незначительная", 4], ["Умеренная", 5], ["Сильная", 3], ["Грозная", 2], ["Несокрушимая", 1]];
-const DEF_WEAPONS = {
-  imperial:   ["батареи СПО", "макро-пушки ×{n}", "лэнс-турели ×{n}", "ракетные капониры", "пустотные щиты", "орбитальные мины"],
-  mechanicus: ["плазма-батареи ×{n}", "лэнс-турели ×{n}", "пустотные щиты", "роботы-стражи", "автоматические капониры ×{n}"],
-  astartes:   ["орудия звёздной крепости ×{n}", "лэнс-батареи ×{n}", "пустотные щиты Ордена", "орбитальные бомбардировочные платформы", "макро-батареи цитадели ×{n}"],
-  rogueTrader:["наёмные турели ×{n}", "макро-батареи ×{n}", "пустотный щит", "минные поля"],
-  humans:     ["турели поселения ×{n}", "зенитные орудия ×{n}", "самодельные батареи", "СПО колонии", "примитивные укрепления"],
-  chaos:      ["осквернённые батареи ×{n}", "демон-пушки", "варп-турели ×{n}", "пушки скверны", "поля порчи"],
-  xenos:      ["ксено-турели ×{n}", "энергобатареи ×{n}", "гравитационные орудия", "неизвестные эмиттеры"],
-  unknown:    ["разнородные орудия ×{n}", "трофейные турели ×{n}", "самодельные пушки"]
-};
-const DEF_GARRISON = {
-  imperial:   ["рота СПО (~{n})", "взвод Гвардии (~{n})", "отделение Скитариев", "сервиторы-стражи", "арбитры (~{n})"],
-  mechanicus: ["когорта Скитариев (~{n})", "боевые сервиторы", "кастелаксы-роботы", "техножрецы-стражи (~{n})"],
-  astartes:   ["{n} боевых отделений Космодесанта", "боевая рота Ордена (~100)", "ветераны и терминаторы", "дредноуты Ордена", "неофиты и сервиторы (~{n}0)"],
-  rogueTrader:["наёмники (~{n})", "корабельная гвардия (~{n})", "хаускарлы дома"],
-  humans:     ["ополчение (~{n})", "местная дружина (~{n})", "воины племени (~{n})", "колониальная гвардия (~{n})"],
-  chaos:      ["культисты (~{n})", "отступники (~{n})", "Астартес Хаоса (отделение)", "одержимые"],
-  xenos:      ["ксено-воины (~{n})", "рой (~{n})", "конструкты-стражи", "охотники (~{n})"],
-  unknown:    ["разношёрстная банда (~{n})", "наёмный сброд (~{n})"]
-};
-const DEF_PATROLS = {
-  imperial:   ["{n} патрульных эскортника", "{n} системных монитора", "сторожевые катера"],
-  mechanicus: ["{n} исследовательских судна", "вооружённый ковчег", "патрульные сервиторы-дроны"],
-  astartes:   ["{n} ударных крейсера Ордена", "звено «Громовых ястребов»", "барджа Ордена"],
-  rogueTrader:["{n} вооружённых транспорта", "эскортный фрегат"],
-  humans:     ["{n} лёгких корабля", "сторожевые катера", "переоборудованные транспорты"],
-  chaos:      ["{n} налётных рейдера", "осквернённый эскорт"],
-  xenos:      ["{n} ксено-судна", "звено перехватчиков", "рой малых кораблей"],
-  unknown:    ["{n} пиратских судна разного класса", "стая катеров"]
-};
-function defFaction(key) {
-  if (key === "imperium") return "imperial";
-  if (key === "mechanicus") return "mechanicus";
-  if (key === "astartes") return "astartes";
-  if (key === "rogueTrader") return "rogueTrader";
-  if (key === "humans") return "humans";
-  if (key === "heretics") return "chaos";
-  if (key === "xenos") return "xenos";
-  return "unknown";
-}
-// Генерирует блок обороны (масштаб зависит от размера присутствия).
-function genDefense(key, scale) {
-  const fac = defFaction(key);
-  const strength = fac === "astartes" ? pickW([["Сильная", 2], ["Грозная", 3], ["Несокрушимая", 2]]) : pickW(DEF_STRENGTH);
-  const tier = ["Незначительная", "Умеренная", "Сильная", "Грозная", "Несокрушимая"].indexOf(strength);
-  const base = (scale || 1) * (tier + 1);
-  const num = (lo, hi) => Math.max(1, Math.round((lo + Math.random() * (hi - lo)) * (0.6 + base * 0.25)));
-  const fill = (s) => s.replace("{n}", num(2, 6));
-  const fillT = (s) => s.replace("{n}", num(40, 400) * 5);
-  const wp = sample(DEF_WEAPONS[fac], 1 + (tier >= 2 ? 1 : 0)).map(fill).join(", ");
-  const gar = fac === "astartes" ? fill(pick(DEF_GARRISON[fac])) : fillT(pick(DEF_GARRISON[fac]));
-  const pat = tier >= 1 && chance(0.7) ? fill(pick(DEF_PATROLS[fac])) : "—";
-  return { weapons: wp, garrison: gar, patrols: pat, strength, notes: "" };
-}
-
 // Добавляет колонии и станции по выбранной заселённости (комбинируется).
 function addPopulation(bodies, primaries, starId, inhKeys, xenosSpecies, features, useNames, avoid, dynasty, forcedClasses) {
-  const colonizable = primaries.filter(p => p.system.bodyType === "planet");
+  const colonizable = primaries.filter(p => p.system.bodyType === "planet" && !p.system.natives);
   const habitable   = colonizable.filter(p => p.system.habitability && p.system.habitability !== "inhospitable");
   const pool = habitable.length ? habitable : colonizable;
   const claimed = new Set();   // чтобы разные фракции не перезаписывали одну и ту же планету
@@ -1178,12 +1016,8 @@ function addPopulation(bodies, primaries, starId, inhKeys, xenosSpecies, feature
       : sp ? genUnique(avoid, { species: sp })
       : key === "heretics" ? genUnique(avoid, { kind: "chaos" })
       : genUnique(avoid, { kind });
-    // Колонии: надёжно заселяем 1–3 подходящие планеты (по фракции).
     const available = pool.filter(p => !claimed.has(p));
-    let nCol = key === "astartes" ? 1
-      : ["humans", "pirates", "heretics"].includes(key) ? 1 + (chance(0.4) ? 1 : 0)
-      : 1 + (chance(0.6) ? 1 : 0) + (chance(0.35) ? 1 : 0);
-    nCol = Math.min(nCol, available.length);
+    const nCol = Math.min(genColonyCount(key), available.length);
     for (const p of sample(available, nCol)) {
       claimed.add(p);
       p.system.allegiance = allegiance;
@@ -1193,13 +1027,12 @@ function addPopulation(bodies, primaries, starId, inhKeys, xenosSpecies, feature
       const nm = nameFor("planet"); if (nm) p.name = nm;
       // Колонисты — крупное население; Астартес — малочисленный Орден; не-колонисты — опорная точка.
       const size = key === "astartes" ? pick(["боевая рота", "гарнизон крепости", "капитул Ордена", "Орден (рассредоточен)"])
-                 : key === "humans" ? pick(["племя", "вождество", "сотни тысяч", "миллионы", "города-государства", "локальная империя"])
-                 : colonizes ? pick(["колония", "сотни тысяч", "миллионы", "миллиарды", "улей-город"])
-                             : pick(["небольшой отряд", "форпост", "налётчики", "горстка"]);
+                 : genPopulationSize(key, colonizes);
       p.system.population = { species: speciesLabel, size, notes: "" };
       if (key === "rogueTrader" && dynasty) p.system.dynasty = dynasty;
       p.system.resources = genResources(p.system.bodyType, p.system, { populated: colonizes, key }, features);
-      p.system.defense = genDefense(key, colonizes ? 2 : 1);
+      depleteColony(p.system);
+      p.system.defense = genDefense(key, colonizes ? 2 : 1, sp);
       // Имперская классификация мира + десятина (только для имперских ветвей).
       // Гарантированные классы миров расходуются в первую очередь.
       if (IMP_BRANCH.includes(key))
@@ -1220,7 +1053,7 @@ function addPopulation(bodies, primaries, starId, inhKeys, xenosSpecies, feature
         presence: genPresence(key, sp, true),
         population: { species: speciesLabel, size: "", notes: "" },
         resources: genResources(stType, null, { populated: true, key }, features),
-        defense: genDefense(key, 1)
+        defense: genDefense(key, 0, sp)
       };
       if (sp) system.xenosSpecies = sp;
       if (key === "rogueTrader" && dynasty) system.dynasty = dynasty;
@@ -1242,8 +1075,9 @@ function addPopulation(bodies, primaries, starId, inhKeys, xenosSpecies, feature
     p.system.government = GOV_LABEL[key];
     p.system.presence = genPresence(key, "", false);
     const nm = useNames ? genUnique(avoid, { kind: "planet" }) : null; if (nm) p.name = nm;
-    p.system.population = { species: "люди", size: pick(["колония", "сотни тысяч", "миллионы", "миллиарды", "улей-город"]), notes: "" };
+    p.system.population = { species: "люди", size: genPopulationSize(key, true), notes: "" };
     p.system.resources = genResources(p.system.bodyType, p.system, { populated: true, key }, features);
+    depleteColony(p.system);
     p.system.defense = genDefense(key, 2);
     applyWorldClass(p, key, wc);
     p.system.improvements = genImprovements({ worldClass: p.system.worldClass, key, bodyType: "planet" });
@@ -1264,8 +1098,7 @@ export function colonizeUpdate(key, sp, sys, forcedWc) {
     : "люди";
   const size = key === "astartes" ? pick(["боевая рота", "гарнизон крепости", "капитул Ордена"])
     : isStation ? pick(["гарнизон", "персонал", "экипаж"])
-    : colonizes ? pick(["колония", "сотни тысяч", "миллионы", "миллиарды", "улей-город"])
-    : pick(["небольшой отряд", "форпост", "налётчики", "горстка"]);
+    : genPopulationSize(key, colonizes);
   const up = {
     "system.allegiance": allegiance,
     "system.government": GOV_LABEL[key] || "",
@@ -1273,7 +1106,7 @@ export function colonizeUpdate(key, sp, sys, forcedWc) {
     "system.xenosSpecies": key === "xenos" ? sp : "",
     "system.population.species": speciesLabel,
     "system.population.size": size,
-    "system.defense": genDefense(key, isStation ? 1 : (colonizes ? 2 : 1))
+    "system.defense": genDefense(key, isStation ? 0 : (colonizes ? 2 : 1), sp)
   };
   // Имперская классификация мира + десятина для планет имперских ветвей.
   if (["imperium", "mechanicus", "astartes", "rogueTrader"].includes(key) && bodyType === "planet") {
@@ -1338,90 +1171,25 @@ const ANOM_CAT = {
   temporal:   { label: "Темпоральная",  icon: "⏳" },
   daemonic:   { label: "Демоническая",  icon: "🜏" }
 };
-// Что видят сенсоры/экипаж издалека — атмосферно и неоднозначно (не раскрывает сути).
-const ANOM_PUBLIC = [
-  "Авгуры захлёбываются помехами. Что-то здесь искажает свет далёких звёзд, сворачивая его в тусклую линзу, и приборы наотрез отказываются давать чёткую картинку.",
-  "Пустота вокруг неестественно тиха. Ни астропатических шёпотов, ни фоновых сигнатур — лишь ровная, давящая чернота, от которой у вахтенных сводит зубы.",
-  "Слабый ритмичный импульс пробивается сквозь шум — слишком правильный, чтобы быть природным, и слишком чуждый, чтобы быть имперским.",
-  "Сенсоры рисуют контур, которого мгновением позже уже нет. Объект то проступает на голо-картах, то растворяется, будто решает, существовать ему или нет.",
-  "Гравитационные приливы дёргают корабль за корпус, словно невидимая рука. Навигатор бледнеет и просит увести судно подальше.",
-  "Тёмное пятно жадно глотает свет прожекторов и лучи авгуров. Дальномеры показывают то ноль, то бесконечность.",
-  "В эфире — обрывки чужой не-музыки и привкус озона на языке. Сервиторы замирают и поворачивают головы в одну сторону.",
-  "Звёзды за этим участком будто смазаны и сдвинуты, словно смотришь сквозь толщу воды. Геометрия пространства здесь явно неправильная.",
-  "Раз за разом авгуры ловят один и тот же отражённый сигнал — собственный, но пришедший на несколько часов раньше, чем был отправлен.",
-  "Холод стоит даже в прогретых отсеках, лампы тускнеют, а молитвенные свитки сами собой шелестят, будто от сквозняка, которого нет."
-];
-const ANOM_THREAT = ["корабли пропадают здесь без следа", "экипаж видит общие сны", "фоновый шёпот варпа",
-  "приборы откровенно лгут", "манящий чуждый сигнал", "необъяснимый страх среди команды",
-  "немотивированные сбои реакторов", "странные эхо-сигналы из пустоты", "счёт времени сбивается у всех"];
-// Истинная природа — для ГМа, развёрнутой прозой. Всё логически и лорно обосновано.
-const ANOM_TRUTH = {
-  warp: [
-    "Завеса здесь истёрта почти до прозрачности. Имматериум сочится в реальность медленным, маслянистым приливом; всякий, кто задержится дольше нескольких часов, начинает слышать голоса тех, кого давно похоронил. Ещё немного — и разрыв станет постоянным.",
-    "Это застывший варп-шторм, пойманный в материальной вселенной, как муха в янтаре. Внутри него корабли стареют за минуты — или не стареют вовсе, — а экипажи возвращаются, если возвращаются, уже не вполне собой.",
-    "Здесь умер псайкер невообразимой силы, и его последняя мысль так и не угасла. Эхо предсмертной агонии давит на разум каждого одарённого в системе и медленно сводит с ума остальных.",
-    "Невидимый маяк в варпе зовёт. Он терпелив и ласков, он обещает покой — и что-то огромное, голодное уже плывёт на его свет из глубин Имматериума.",
-    "Корабль-призрак Флота, пропавший тысячелетие назад, снова и снова выныривает из варпа в одной и той же точке — и всякий раз на мостике тот же экипаж, и всё так же беззвучно кричит.",
-    "Точка Мандевиля здесь «больная»: каждый выход из варпа выбрасывает суда с разницей в годы, и в системе уже толкутся эскадры из разных десятилетий, не понимающие, как разминулись во времени."
-  ],
-  xeno: [
-    "Под коркой астероидной породы дремлет некроновый монолит. Его системы отсчитывают последние тысячелетия до пробуждения, и каждый громкий двигатель, каждая орудийная вспышка приближают этот час.",
-    "Это улей-зонд генокрадов, дрейфующий по воле течений. Внутри в холодном сне ждут своего часа выводки, которым довольно одного заражённого, чтобы превратить целый мир в кошмар.",
-    "Конструкт чужой расы, чьё назначение не разгадать. Он гудит на частотах, от которых плавятся импланты, и тянется к проходящим кораблям тонкими полями, словно пробуя их на вкус.",
-    "Законсервированный мир-семя Азуриан: спящий сад, ждущий хозяев, что не вернутся. Его незримые стражи всё ещё бдят, и чужаков они не прощают.",
-    "Это ловчая сеть Друкхари — паутина сенсоров и порталов, терпеливо ждущая, когда добыча заберётся достаточно глубоко, чтобы капкан захлопнулся.",
-    "Вокруг крошечной чёрной дыры выстроена исполинская ксено-конструкция из колец и шпилей: древние удержали сингулярность в узде и, похоже, черпали из неё энергию. Механизм всё ещё работает — но створки колец еле заметно расходятся год за годом.",
-    "Орбитальное кольцо чужой работы опоясывает мёртвую луну; внутри — бесконечные залы, чьи стены покрыты картами звёзд, которых больше нет на небе."
-  ],
-  archeotech: [
-    "В сердце объекта спит искусственный интеллект Тёмной Эры Технологий — разум, объявленный анафемой ещё до рождения Империума. Он наблюдает. И он скучал.",
-    "Это фабрикатор-верфь додинастической эпохи, способная строить корабли из голого камня и света. За такой приз Механикус сожжёт половину сектора — и любого, кто доберётся первым.",
-    "Хранилище СШК-шаблонов, потерянных тысячи лет назад. Целое состояние и смертный приговор одновременно: за обладание ими развяжут войну.",
-    "Древний терраформирующий двигатель, всё ещё тёплый. Он способен превратить мёртвый камень в рай — или в пепел, если запустить его неверной рукой.",
-    "Это рукотворная «клетка» вокруг чёрной дыры — додинастическая мегаструктура, гасящая её гравитацию полями немыслимой мощи. Кто-то очень не хотел, чтобы здешняя сингулярность поглотила систему. Или, напротив, копил её голод про запас.",
-    "Спящий строй колоний-ковчегов Тёмной Эры дрейфует в идеальном порядке; в криокапсулах — миллионы предков, не ведающих, что Империум давно поделил их небо."
-  ],
-  physical: [
-    "Обломок нейтронной звезды чертит по системе невидимую борозду убийственной гравитации. Всё, что подходит слишком близко, растягивается в нить и исчезает.",
-    "Тесная пара «нейтронная звезда — белый карлик» сошлась в смертельном танце, и их пляска рвёт пространство приливами; любой варп-прыжок поблизости превращается в рулетку.",
-    "Облако антиматерии мерцает призрачным светом. Одно неосторожное касание пылинки о корпус — и от эскадры останется лишь вспышка.",
-    "Магнетар хлещет систему волнами жёсткого излучения. Электроника слепнет, реакторы сбоят, а незащищённая плоть выгорает изнутри.",
-    "Молодой протопланетный диск ещё кипит столкновениями: камни летят роем, и каждый час пути здесь — игра со смертью.",
-    "Выгоревшая сверхновая оставила расширяющуюся оболочку раскалённого газа и пульсар в центре, что метёт систему лучами, как маяк-убийца."
-  ],
-  temporal: [
-    "Здесь время свернулось в петлю. Сенсоры снова и снова ловят эхо давнего сражения — корабли, что сгорели века назад, опять идут в свою последнюю атаку.",
-    "Карман замедленного времени: снаружи проходят годы, внутри — мгновения. Те, кто вошёл сюда в поисках убежища, всё ещё живы и всё ещё ждут спасения, что опоздало на столетия.",
-    "Зона, где годы спрессованы в часы. Корпуса ржавеют на глазах, провизия гниёт, а люди седеют за одну вахту.",
-    "Сжатый пузырь времени окружает древний обломок: подойдёшь близко — и вернёшься, когда твои близкие уже состарились и забыли тебя."
-  ],
-  daemonic: [
-    "Это врата, и они дышат. За тонкой плёнкой реальности что-то ворочается во сне, и каждое богохульство, каждая пролитая капля крови будит его чуть сильнее.",
-    "Дрейфующий мир, одержимый целиком. Его континенты сложились в исполинский лик, что улыбается проходящим кораблям и шепчет каждому его сокровенное имя.",
-    "Алтарь Тёмных Богов, парящий в пустоте. Он питается страхом, и чем сильнее ужас входящих, тем ярче разгорается его багровое сияние.",
-    "Здесь, за семью печатями, томится принц-демон. Печати стары и слабеют, а имя его так и просится, чтобы его произнесли вслух.",
-    "Обломок чернокаменной крепости, заряженный положительной эмпирейной полярностью: он притягивает варп, как магнит — железо, и медленно сводит округу с ума. В нужных руках это оружие, способное провести через себя саму мощь Хаоса."
-  ]
-};
-
 export function generateAnomaly(o = {}) {
   const avoid = o.avoid || new Set();
-  const cat = o.category && ANOM_CAT[o.category] ? o.category : pickW([["warp", 3], ["xeno", 3], ["archeotech", 3], ["physical", 3], ["temporal", 2], ["daemonic", 2]]);
+  const lookup = { "Варп":"warp", "Ксено":"xeno", "Археотех":"archeotech", "Физическая":"physical", "Темпоральная":"temporal", "Демоническая":"daemonic" };
+  const cat = Object.hasOwn(ANOM_CAT, o.category) ? o.category : lookup[voidSignal("anomaly")];
   const useNames = o.useNames !== false;
-  const truth = pick(ANOM_TRUTH[cat]);
-  let desc = pick(ANOM_PUBLIC);
-  if (chance(0.4)) { let d2 = pick(ANOM_PUBLIC); if (d2 !== desc) desc += " " + d2; }
+  const truth = voidSignal(cat);
+  let desc = voidSignal("sign");
+  if (d(10) >= 7) desc += " " + voidSignal("sign");
   const name = useNames ? genUnique(avoid, { kind: "anomaly" }) : "Неопознанный сигнал";
   return {
     _id: rid(), type: "celestialBody",
     name,
     system: {
-      bodyType: "anomaly", zone: o.zone || "outerReaches", parentId: o.parentId || "",
+      bodyType: "anomaly", zone: o.zone || voidAnomalyZone(d(10)), parentId: o.parentId || "",
       allegiance: "unknown", signal: true,
-      threat: pick(ANOM_THREAT),
+      threat: voidSignal("rumour"),
       description: desc,
       gmNotes: `[Аномалия · ${ANOM_CAT[cat].label}]\n${truth}`,
-      resources: cat === "archeotech" ? { ...emptyRes(), archeotech: pickW([[40, 2], [60, 3], [75, 2], [90, 1]]) } : emptyRes()
+      resources: cat === "archeotech" ? { ...emptyRes(), archeotech: d(100) + 20 } : emptyRes()
     }
   };
 }
@@ -1520,10 +1288,6 @@ const ENC = [
       "Корабль пуст, но его архивы хранят утраченные знания, бесценные для Механикус.",
       "На борту тихо угнездились ксеносы, превратив спящих людей в скот."] }
 ];
-const ENC_TWIST = ["Поблизости зреет варп-шторм, и окно для манёвра стремительно закрывается.",
-  "На сенсорах — ещё одна сигнатура: кто-то идёт следом.", "Времени почти не осталось.",
-  "Всё это слишком похоже на западню.", "За кораблём явно наблюдают чужие глаза."];
-
 // ── Выбросы Красной Дыры (класс Аномалии Гадекса: корабли и обломки из всех времён) ──
 export const HADEX_DERELICTS = [
   {
@@ -1603,9 +1367,15 @@ export function generateHadexEjecta(o = {}) {
 export function generateEncounter(o = {}) {
   const avoid = o.avoid || new Set();
   const useNames = o.useNames !== false;
-  const e = o.kind != null && ENC[o.kind] ? ENC[o.kind] : pick(ENC);
+  // Legacy explicit choices stay available for the editor. Travelling contacts
+  // use the two separate rolls for public observations and the GM's explanation.
+  const roll = d(100);
+  const index = Math.floor((roll - 1) / 6);
+  const random = roll > 90 ? { face: "На выбор МИ", type: "other", desc: ["Неопознанный сигнал"], truths: ["Ведущий выбирает встречу."] }
+    : { face: voidSignal("encounter", roll), type: "other", desc: [voidSignal("face" + index)], truths: [voidSignal("truth" + index)] };
+  const e = o.kind != null && ENC[o.kind] ? ENC[o.kind] : random;
   const truth = pick(e.truths);
-  const twist = chance(0.4) ? ` ${pick(ENC_TWIST)}` : "";
+  const twist = d(10) <= 4 ? " " + voidSignal("complication") : "";
   const name = useNames ? genUnique(avoid, { kind: e.type === "asteroidField" || e.type === "asteroidCluster" ? "asteroid" : "station" }) : "Неопознанный сигнал";
   return {
     _id: rid(), type: "celestialBody",
@@ -1622,93 +1392,28 @@ export function generateEncounter(o = {}) {
 }
 
 // ── Генератор описаний экосистем (для планет с жизнью) ────────────────────────
-const ECO_BIOME = {
-  burning: [
-    "Раскалённый мир, где жизнь ютится в глубоких тенистых каньонах и подземных водоносных слоях.",
-    "Поверхность плавится под яростным светилом, но в сумеречном поясе у терминатора тянется полоса упрямой зелени.",
-    "Кипящие солевые моря и обсидиановые равнины; всё живое прячется от полуденного жара под коркой и в трещинах."],
-  hot: [
-    "Душные экваториальные джунгли тянутся от моря до моря, исходя паром под ярким светилом.",
-    "Тёплые мелкие моря и бесконечные мангровые топи кишат жизнью на каждом уровне.",
-    "Саванны и красноземные плато, иссечённые сезонными ливнями, что за ночь покрывают мир цветами."],
-  temperate: [
-    "Мягкий мир чередующихся лесов, лугов и спокойных морей — почти как сады Святой Терры из легенд.",
-    "Умеренные континенты с полноводными реками, дубравами и плодородными долинами.",
-    "Архипелаги тёплых островов среди ласковых морей, где суша и вода сплелись в единую живую мозаику."],
-  cold: [
-    "Бескрайняя тайга и продуваемые ветрами тундры, где жизнь экономна, но упорна.",
-    "Хвойные леса спускаются к холодным фьордам; короткое лето взрывается яростным цветением.",
-    "Каменистые степи под низким солнцем, поросшие жёстким лишайником и стадами мохнатых исполинов."],
-  ice: [
-    "Ледяной панцирь сковал поверхность, но в тёплых океанах подо льдом кипит скрытая жизнь.",
-    "Мир вечной зимы: гейзеры пробивают лёд, и вокруг них теснятся оазисы причудливых организмов.",
-    "Сплошные снега и торосы, где экосистема ушла под лёд, к чёрным курильщикам на дне."]
-};
-const ECO_LIFE = [
-  "Сушу попирают стада гигантских травоядных, а небо рассекают перепончатые хищники.",
-  "Доминируют рои насекомоподобных созданий, строящих курганы выше имперских ульев.",
-  "На вершине пищевой цепи — стайные хищники, чья координация пугающе осмысленна.",
-  "Здесь обитают разумные земноводные племена, ещё не вышедшие из каменного века.",
-  "Колонии грибов размером с города оплели целые континенты единой сетью.",
-  "Псевдорастительные хищники подстерегают добычу, прикинувшись безобидной флорой.",
-  "Океаны полнятся колоссальными левиафанами, чьи песни слышны за полмира.",
-  "Мелкая, но невероятно плодовитая фауна заполнила каждую нишу до отказа.",
-  "Бронированные звери-исполины бродят по равнинам, не зная естественных врагов.",
-  "Колонии разумных полипов в мелководьях строят рифы-города причудливой формы.",
-  "Перелётные тучи крылатых тварей затмевают солнце в брачный сезон.",
-  "Кочующие травяные «ковры» сами медленно ползут вслед за дождями.",
-  "Гнёзда роющих хищников превратили целые материки в лабиринты нор.",
-  "Симбиоз растений и насекомых тут достиг почти разумной слаженности."];
-const ECO_PECULIAR = [
-  "По ночам вся растительность мерцает мягкой биолюминесценцией.",
-  "Биосфера связана единой грибницей-разумом, реагирующей на чужаков.",
-  "Сезоны тянутся десятилетиями, и жизнь приспособилась засыпать на годы.",
-  "Местная биохимия токсична для человека без долгой адаптации.",
-  "Экосистема агрессивна: сама планета будто отторгает пришельцев.",
-  "Удивительно мирный и щедрый мир, словно созданный для жизни.",
-  "Атмосфера густа от спор, и всякая рана здесь зарастает за часы — или гниёт за минуты.",
-  "Магнитные бури окрашивают небо, а животные мигрируют по силовым линиям планеты.",
-  "Сутки длятся считанные часы, и жизнь здесь бешено тороплива.",
-  "Высокая гравитация выковала приземистых, несокрушимо крепких тварей.",
-  "Местная флора выделяет лёгкий галлюциноген — старожилы давно привыкли.",
-  "Раз в поколение планета вспыхивает буйным цветением, видимым с орбиты.",
-  "Вода здесь несёт целебные минералы, ценимые далеко за пределами мира."];
-const ECO_VALUE = [
-  "Идеальный кандидат для колонии-житницы, если удержать его от ксеносов.",
-  "Потребует серьёзной адаптации, но награда стоит трудов.",
-  "Смертельно опасен для неподготовленных, и всё же манит исследователей.",
-  "Под пышной зеленью скрыты руины давно вымершей цивилизации.",
-  "Девственный мир, ещё не нанесённый ни на одну имперскую карту.",
-  "Богатые угодья — но кто-то уже присматривает за ними из тени.",
-  "В реках поблёскивают самородки — слух о них однажды приведёт сюда орду старателей.",
-  "Слишком ценный, чтобы оставаться ничьим: вопрос лишь, кто доберётся первым."];
-// Описания для УЖЕ заселённых миров (без «не открыт / девственный»).
-const ECO_VALUE_SETTLED = [
-  "Колонисты давно приспособились к местной природе и живут с ней в хрупком ладу.",
-  "Поселения жмутся к самым безопасным уголкам биосферы.",
-  "Дикая жизнь и люди делят этот мир в напряжённом равновесии.",
-  "Местная флора и фауна идут и в пищу, и в дело.",
-  "Биосфера кормит население — и порой пожирает неосторожных.",
-  "Города выросли там, где природа оказалась милостивее всего."];
-const ECO_EXOTIC = [
-  "В верхних слоях атмосферы газового гиганта дрейфуют живые облака — исполинские студенистые организмы, питающиеся молниями.",
-  "У самой звезды, на раскалённом камне, процветают литоиды: кремниевые формы жизни, для которых жар — это пища.",
-  "В радиационных поясах роятся плазмоиды — узоры чистой энергии, что ведут себя пугающе осмысленно.",
-  "Подо льдом, в полной тьме, хемосинтетические колонии вьются вокруг вулканических трещин на дне океана.",
-  "Кристаллические рощи растут в вечной мерзлоте, медленно «поют» в радиодиапазоне и тянутся к теплу кораблей.",
-  "В безвоздушной пустоте на поверхности дрейфующего тела расселились вакуумные лишайники, питающиеся звёздным светом.",
-  "Газовые «медузы» парят в вечных бурях гиганта, неторопливо пожирая друг друга.",
-  "Металлоядные микробы покрыли скалы живой ржавчиной, что медленно ползёт к теплу.",
-  "В жерлах действующих вулканов гнездятся твари, для которых лава — родная стихия.",
-  "Аммиачные моря луны кишат прозрачными созданиями, светящимися в темноте."];
-// Генерирует литературное описание экосистемы по чертам планеты.
-// o.settled — мир уже заселён (тогда без «девственный/не на карте»).
+const ECO_CLIMATE = ["burning", "hot", "temperate", "cold", "ice"];
 export function generateEcosystem(t = {}) {
-  const value = t.settled ? pick(ECO_VALUE_SETTLED) : pick(ECO_VALUE);
-  if (t.exotic) return `${pick(ECO_EXOTIC)} ${pick(ECO_PECULIAR)} ${value}`;
-  const biome = pick(ECO_BIOME[t.climate] || ECO_BIOME.temperate);
-  const rich = t.habitability === "verdant" ? "Биосфера буйная и многоярусная. " : "";
-  return `${rich}${biome} ${pick(ECO_LIFE)} ${pick(ECO_PECULIAR)} ${value}`;
+  const idx = ECO_CLIMATE.indexOf(t.climate);
+  let landscape;
+  if (t.exotic) {
+    const possible = t.gasGiant || t.bodyType === "gasGiant" ? [1, 7]
+      : [8, ...(t.climate === "ice" ? [4, 5] : []), ...(t.climate === "burning" ? [2, 9] : []),
+        ...(t.atmospherePresence === "none" ? [6] : []), ...(t.bodyType === "moon" ? [10] : [])];
+    landscape = voidSignal("exotic", pick(possible));
+  } else landscape = voidSignal("biome" + (idx < 0 ? 2 : idx));
+  return [landscape, voidSignal("life"), voidSignal("biosphere"), voidSignal(t.settled ? "settled" : "wild")].join(" ");
+}
+
+// Keep the campaign's free-text landscape field editable and independent of generated regions.
+function storeRegions(system) {
+  if (!Array.isArray(system.territories)) return;
+  system.voidTerritories = system.territories;
+  system.territories = [...new Set(system.voidTerritories.map(r => r.landscape))].join(", ");
+}
+
+export function generateEndemic(roll = d(10), nature = d(10)) {
+  return { archetype: voidSignal("beast", roll), nature: voidSignal("nature" + Math.floor((roll - 1) / 2), nature) };
 }
 
 const isLifeHab = (h) => h === "limitedEcosystem" || h === "verdant";
@@ -1720,7 +1425,9 @@ function makeLife(sys, type) {
   if (type === "exotic") { sys.exotic = true; sys.habitability = "limitedEcosystem"; }
   else if (type === "verdant") { sys.exotic = false; sys.habitability = "verdant"; }
   else { sys.exotic = chance(0.2); sys.habitability = sys.exotic ? "limitedEcosystem" : pickW([["limitedEcosystem", 2], ["verdant", 2], ["liquidWater", 1]]); }
-  sys.description = generateEcosystem({ habitability: sys.habitability, climate: sys.climate, exotic: sys.exotic });
+  sys.atmosphereKind = "";
+  refreshVoidTerrain(sys);
+  sys.description = generateEcosystem(sys);
 }
 
 // Делает первую букву заглавной (для ГМ-текста).
@@ -1826,7 +1533,9 @@ export function buildManualCelestialBody(o = {}) {
 
   let traits = null;
   if (bodyType === "planet" || bodyType === "planetoid" || bodyType === "gasGiant" || bodyType === "moon") {
-    traits = autoGen ? genPlanetTraits(zone, bodyType === "gasGiant", 1) : {};
+    traits = autoGen ? (bodyType === "moon"
+      ? genMoonTraits(o.parentSystem || { zone }, 1, o.starClass, Math.random, features)
+      : genPlanetTraits(zone, bodyType === "gasGiant", 1, o.starClass, Math.random, features)) : {};
     if (bodyType === "planetoid") {
       traits.bodySize = "planetoid";
       if (!traits.gravity) traits.gravity = "low";
@@ -1873,7 +1582,7 @@ export function buildManualCelestialBody(o = {}) {
     }
   }
 
-  system.resources = autoGen ? genResources(bodyType, traits, null, features) : emptyRes();
+  system.resources = autoGen ? genResources(bodyType, system, null, features) : emptyRes();
 
   // Принадлежность / класс мира (если выбрано в меню или в конструкторе)
   const rawAlleg = String(o.allegiance || "").trim();
@@ -1897,6 +1606,7 @@ export function buildManualCelestialBody(o = {}) {
   if (o.xenosSpecies && XENOS_SPECIES[o.xenosSpecies]) system.xenosSpecies = o.xenosSpecies;
   if (String(o.description || "").trim()) system.description = String(o.description).trim();
 
+  storeRegions(system);
   return { _id: rid(), type: "celestialBody", name, system };
 }
 
@@ -1918,27 +1628,28 @@ export function generateSystem(o = {}) {
   const uncharted = inhabitants.includes("uncharted");
   const inh = inhabitants.filter(k => k && k !== "uninhabited" && k !== "uncharted");
   const uninhabited = inhabitants.includes("uninhabited") || inh.length === 0;
-  const densMul = density === "sparse" ? 0.6 : density === "rich" ? 1.6 : 1;
-  const forcedClass = o.starClass && STAR_LIFE[o.starClass] != null ? o.starClass : null;
+  const forcedClass = o.starClass && Object.hasOwn(STAR_CLASSES, o.starClass) ? o.starClass : null;
 
   const features = new Set(o.features || []);
-  for (const f of sample(Object.keys(SYSTEM_FEATURES), Math.max(0, d(5) - 3))) features.add(f);
+  for (const f of sample(VOID_FEATURES.filter(k => !features.has(k)), Math.max(1, d(5) - 2))) features.add(f);
   if (inh.includes("pirates"))    features.add("pirateDen");
   if (inh.includes("heretics"))   { features.add("illOmened"); if (chance(0.5)) features.add("warpTurbulence"); }
   if ((inh.includes("imperium") || inh.includes("mechanicus")) && chance(0.5)) features.add("haven");
 
   const baseName = useNames ? genUnique(avoid, { kind: "base" }) : "Система";
 
-  // Звёзды и компоновка (1-3, конфигурация кратности).
+  // С. 190–191. Явно выбранная ведущим звезда сохраняет главный слот.
   const bodies = [];
-  const starCount = Number(o.stars) > 0 ? Math.min(3, Number(o.stars)) : pickW([[1, 70], [2, 22], [3, 8]]);
-  const layout = starLayout(starCount);
+  const starCount = Number(o.stars) >= 1 ? Math.min(7, Math.floor(Number(o.stars))) : voidStarCount(d(100));
+  const classes = Array.from({ length: starCount }, (_, i) => i === 0 && forcedClass ? forcedClass : pickStar());
+  if (!forcedClass) classes.sort((a, b) => starRank(a) - starRank(b));
+  const layout = voidStarLayout(starCount, d(10));
   const stars = [];
   const primaryStarColorPreset = String(o.starColorPreset || "").trim();
   const primaryStarCustomColor = sanitizeStarHex(o.starCustomColor || "");
   const primaryStarSize = sanitizeStarSize(o.starSize);
   for (let s = 0; s < starCount; s++) {
-    const sc = (s === 0 && forcedClass) ? forcedClass : pickStar();
+    const sc = classes[s];
     const grp = Math.max(0, layout.groups.findIndex(g => g.includes(s)));
     const sName = !useNames ? `Звезда ${s + 1} (${STAR_CLASSES[sc]})`
       : starCount === 1 ? baseName : `${baseName}-${s + 1}`;
@@ -1955,13 +1666,14 @@ export function generateSystem(o = {}) {
         scouted: true,
         orbitalFeatures: s === 0 ? layout.note : ""
       } });
-    stars.push({ id: _id, life: STAR_LIFE[sc] ?? 1 });
+    stars.push({ id: _id, life: 1 });
   }
   const primaryId = stars[0].id;
   const primaryStarClass = bodies.find(b => b._id === primaryId)?.system?.starClass || "yellowDwarf";
-  const hosts = layout.hosts.map(([si, w]) => ({ id: stars[si].id, life: stars[si].life, w }));
+  const hosts = layout.hosts.map(([si, w]) => ({ id: stars[si].id, life: stars[si].life, sc: classes[si], w }));
 
   // Особенности экзотических звёзд и сингулярностей
+  if (primaryStarClass === "blackHole") features.add("stellarAnomaly");
   if (primaryStarClass === "redHole") {
     features.add("warpTurbulence");
     features.add("stellarAnomaly");
@@ -1998,19 +1710,28 @@ export function generateSystem(o = {}) {
       sysObj.description = generateEcosystem(traits);
     }
   };
-  const pushOrbitalBody = (type, zoneKey, host) => {
+  const pushOrbitalBody = (element, zoneKey, host, flags = features) => {
+    // Use existing hololith representations; the dossier retains the exact book element.
+    const variant = { solarFlares: ["radiationField", "Солнечные вспышки"], navBuoy: ["station", "Навигационный буй"], arkShip: ["derelict", "Корабль-ковчег"] }[element];
+    const type = variant?.[0] ?? element;
     let traits = null;
     const system = { bodyType: type, zone: zoneKey, parentId: host.id };
     if (type === "planet" || type === "gasGiant") {
-      traits = genPlanetTraits(zoneKey, type === "gasGiant", host.life);
+      traits = genPlanetTraits(zoneKey, type === "gasGiant", host.life, host.sc, Math.random, flags);
       Object.assign(system, traits);
       setEco(system, traits);
     }
     if (type === "planet") system.worldEnv = genEnv(system);
-    if (type === "derelict") system.allegiance = "abandoned";
-    system.resources = genResources(type, traits, null, features);
-    const body = { _id: rid(), type: "celestialBody", name: nameBody(type), system };
-    body._life = host.life;
+    if (element === "derelict") system.allegiance = "abandoned";
+    if (variant) {
+      system.voidElement = element;
+      system.description = variant[1];
+    }
+    const detail = { derelict: "station", navBuoy: "buoy", arkShip: "ark", shipGraveyard: "graveyard" }[element];
+    if (detail) system.gmNotes = voidSignal(detail);
+    // The feature rolls below assign resources once all primary bodies exist.
+    const body = { _id: rid(), type: "celestialBody", name: variant ? variant[1] + " · " + nameBody(type) : nameBody(type), system };
+    body._starClass = host.sc;
     bodies.push(body);
     if (type === "planet" || type === "gasGiant") primaries.push(body);
     return body;
@@ -2076,7 +1797,7 @@ export function generateSystem(o = {}) {
     const zWeight = [["innerCauldron", 2], ["primaryBiosphere", 4], ["outerReaches", 3]];
     for (let i = 0; i < rem; i++) {
       const host = hosts.length > 1 && chance(0.28) ? pick(hosts) : hosts[0];
-      const zKey = pickW(zWeight);
+      const zKey = pickW(host.sc === "blackHole" || host.w === 0.2 ? [["outerReaches", 1]] : zWeight);
       // При точном числе планет/тел приоритетно генерируем планеты и газовые гиганты (75%), дополняя поясами/объектами зоны
       const type = chance(0.75)
         ? (zKey === "outerReaches" && chance(0.45) ? "gasGiant" : "planet")
@@ -2086,27 +1807,57 @@ export function generateSystem(o = {}) {
     }
   } else {
     for (const host of hosts) {
-      for (const [zoneKey, cfg] of Object.entries(ZONE_GEN)) {
-        let count = Math.round((cfg.min + d(cfg.die) - 1) * densMul * host.w);
-        count = host.w >= 1 ? Math.max(cfg.min, count) : Math.max(0, count);
-        if (host === hosts[0] && zonePlaced[zoneKey] > 0) {
-          count = Math.max(0, count - zonePlaced[zoneKey]);
-        }
+      for (const zoneKey of Object.keys(ZONE_GEN)) {
+        const slots = voidZoneCount(host.sc, zoneKey, host.w, density, d(5));
+        const count = slots - (host === hosts[0] ? zonePlaced[zoneKey] || 0 : 0);
         for (let i = 0; i < count; i++) {
-          pushOrbitalBody(pickW(cfg.elements), zoneKey, host);
-          totalOrbital++;
+          const element = voidElement(zoneKey, d(100));
+          if (element) pushOrbitalBody(element, zoneKey, host);
         }
+      }
+      const radiation = ["neutronStar", "pulsar"].includes(host.sc);
+      if (radiation || host.sc === "flareStar") {
+        const required = radiation ? "radiationField" : "solarFlares";
+        if (!bodies.some(b => b.system.parentId === host.id && (b.system.voidElement || b.system.bodyType) === required)) {
+          pushOrbitalBody(required, host.w === 0.2 ? "outerReaches" : "innerCauldron", host);
+        }
+      }
+      if (host.sc === "protostar") {
+        for (let i = d(5); i > 0; i--) pushOrbitalBody("dustCloud", host.w === 0.2 ? "outerReaches" : pick(Object.keys(ZONE_GEN)), host);
       }
     }
   }
 
-  // Луны вокруг части планет/гигантов.
+  // С. 188–189. Явное число объектов от МИ имеет приоритет над дополнительными телами.
+  if (!exactBodyCount) {
+    const host = hosts[0];
+    const zones = Object.keys(ZONE_GEN).filter(k => k !== "primaryBiosphere" || host.sc !== "blackHole");
+    if (features.has("haven")) {
+      for (const zone of zones) pushOrbitalBody("planet", zone, host, new Set([...features, "havenAdded"]));
+    }
+    if (features.has("bountiful")) pushOrbitalBody(pick(["asteroidBelt", "asteroidCluster"]), pick(zones), host);
+    if (features.has("gravityTides")) {
+      for (let n = d(5); n > 0; n--) pushOrbitalBody("gravityRiptide", pick(zones), host);
+    }
+  }
+  const planets = primaries.filter(p => p.system.bodyType === "planet");
+  const bonusWorlds = () => new Set(features.has("ruinedEmpire") ? sample(planets, Math.max(1, d(5) - 1)) : []);
+  const ruins = bonusWorlds(), caches = bonusWorlds();
+  for (const b of bodies) {
+    if (b.system.bodyType === "star") continue;
+    const flags = new Set(features);
+    if (ruins.has(b)) flags.add("addXenosRuins");
+    if (caches.has(b)) flags.add("addArcheotech");
+    b.system.resources = genResources(b.system.bodyType, b.system, null, flags);
+  }
+
+  // Полноразмерные луны становятся телами. Малые луны остаются у родительского мира.
   for (const p of primaries) {
-    const moons = p.system.bodyType === "gasGiant" ? Math.max(0, d(4) - 1) : Math.max(0, d(4) - 3);
+    const moons = p.system.moonCount || 0;
     for (let i = 0; i < moons; i++) {
-      const traits = genPlanetTraits(p.system.zone, false, p._life ?? 1);
-      traits.bodySize = pickW([["lowDensity", 2], ["small", 4], ["large", 1]]);
-      const msys = { bodyType: "moon", zone: p.system.zone, parentId: p._id, ...traits, resources: genResources("moon", traits, null, features) };
+      const traits = genMoonTraits(p.system, 1, p._starClass, Math.random, features);
+      const msys = { bodyType: "moon", zone: p.system.moonZone || p.system.zone, parentId: p._id, ...traits };
+      msys.resources = genResources("moon", msys, null, features);
       msys.worldEnv = genEnv(msys);
       setEco(msys, traits);
       const mName = uncharted ? `${p.name}-${i + 1}`
@@ -2122,6 +1873,11 @@ export function generateSystem(o = {}) {
   if (forcedClasses.length && !inhEff.some(k => IMP_BRANCH.includes(k)))
     inhEff = ["imperium", ...inhEff];   // подселяем Империум, чтобы было кому владеть мирами
   const doPopulate = !uninhabited || forcedClasses.length > 0;
+  if (!inhabitants.includes("uninhabited") && o.life !== "none") {
+    // Оставляем свободными миры, которые МИ выделил под заданные имперские классы.
+    const reserved = new Set(planets.slice(0, forcedClasses.length));
+    populateNatives(bodies.filter(b => !reserved.has(b)), doPopulate);
+  }
   if (doPopulate) addPopulation(bodies, primaries, primaryId, inhEff, xenosSpecies, features, useNames, avoid, o.dynasty || "", forcedClasses);
 
   // Тонкая настройка наличия жизни.
@@ -2129,7 +1885,7 @@ export function generateSystem(o = {}) {
   const lifeType = o.lifeType || "any";
   const isLifeBody = (b) => ["planet", "moon", "gasGiant"].includes(b.system.bodyType) && (isLifeHab(b.system.habitability) || b.system.exotic);
   if (lifeMode === "none") {
-    for (const b of bodies) if (isLifeBody(b)) { b.system.habitability = "inhospitable"; b.system.exotic = false; if (b.system.description) b.system.description = ""; }
+    for (const b of bodies) if (isLifeBody(b)) { b.system.habitability = "inhospitable"; b.system.exotic = false; refreshVoidTerrain(b.system); if (b.system.description) b.system.description = ""; }
   } else if (lifeMode !== "auto") {
     const want = lifeMode === "few" ? 1 + (chance(0.5) ? 1 : 0) : lifeMode === "many" ? 4 + d(3) : (Number(lifeMode) || 0);
     let guard = 50;
@@ -2144,12 +1900,12 @@ export function generateSystem(o = {}) {
   // Аномалии и встречи (тонкая настройка; крепятся к главной звезде с зоной).
   const zoneKeys = ["innerCauldron", "primaryBiosphere", "outerReaches"];
   const resolveN = (mode, auto) => (mode == null || mode === "auto") ? auto
-    : mode === "none" ? 0 : mode === "few" ? 1 + (chance(0.5) ? 1 : 0) : mode === "many" ? 3 + d(3) : (Number(mode) || 0);
-  const autoAnom = (() => { let n = pickW([[0, 2], [1, 4], [2, 3], [3, 1]]); if (features.has("stellarAnomaly") || features.has("warpTurbulence")) n++; return Math.round(n * densMul); })();
-  const autoEnc = Math.round(pickW([[0, 2], [1, 4], [2, 3], [3, 1]]) * densMul);
+    : mode === "none" ? 0 : mode === "few" ? 1 + (chance(0.5) ? 1 : 0) : mode === "many" ? 2 + d(5) : (Number(mode) || 0);
+  const autoAnom = (() => { let n = pickW([[0, 2], [1, 4], [2, 3], [3, 1]]); if (features.has("stellarAnomaly") || features.has("warpTurbulence")) n++; return n; })();
+  const autoEnc = 0; // С. 134: подвижные встречи происходят в пути. Явный выбор МИ сохраняется.
   const nAnom = Math.max(guaranteedAnomalies, resolveN(o.anomalies, autoAnom));
   const nEnc = Math.max(0, resolveN(o.encounters, autoEnc));
-  for (let i = 0; i < nAnom; i++) bodies.push(generateAnomaly({ avoid, useNames, zone: pick(zoneKeys), parentId: primaryId }));
+  for (let i = 0; i < nAnom; i++) bodies.push(generateAnomaly({ avoid, useNames, zone: voidAnomalyZone(d(10)), parentId: primaryId }));
   for (let i = 0; i < nEnc; i++) bodies.push(generateEncounter({ avoid, useNames, zone: pick(zoneKeys), parentId: primaryId }));
 
   // Красная Дыра (класс Гадекса) выплёвывает корабли-скитальцы и обломки из всех времён (если встречи не отключены)
@@ -2164,6 +1920,11 @@ export function generateSystem(o = {}) {
     bodies.push(generateAnomaly({ avoid, useNames, zone: pick(["innerCauldron", "primaryBiosphere"]), parentId: primaryId, category: pick(["temporal", "warp"]) }));
   }
 
+  for (const b of bodies) {
+    if (isLifeBody(b)) b.system.endemic = generateEndemic();
+    storeRegions(b.system);
+  }
+
   // Крупные внутренние пространственные зоны (радиационные пояса, туманности, пылевые облака, варп-марево)
   const systemZones = generateSystemZones({
     starClass: primaryStarClass,
@@ -2172,7 +1933,7 @@ export function generateSystem(o = {}) {
     mode: o.systemZones ?? "auto"
   });
 
-  for (const b of bodies) delete b._life;   // служебное поле — не сохраняем
+  for (const b of bodies) delete b._starClass;   // служебное поле — не сохраняем
   return { baseName, config: layout.config, starNote: layout.note, features: [...features], bodies, systemZones };
 }
 
@@ -2186,7 +1947,9 @@ export function generateSystem(o = {}) {
 // ════════════════════════════════════════════════════════════════════════
 const ALLEG_KEY = { imperial: "imperium", mechanicus: "mechanicus", astartes: "astartes", rogueTrader: "rogueTrader",
                     humans: "humans", xenos: "xenos", chaos: "heretics" };
-const TRAIT_KEYS = ["bodySize", "gravity", "atmospherePresence", "atmosphereType", "climate", "habitability", "exotic"];
+const TRAIT_KEYS = ["bodySize", "gravity", "atmospherePresence", "atmosphereType", "climate", "habitability", "exotic",
+  "bodyLabel", "gravityLabel", "atmosphereKind", "appearance", "landmarks", "continents", "voidTerritories", "endemic",
+  "minorMoonDeposits", "minorMoonCount", "moonCount", "moonZone", "dense", "gasGiant", "deposits", "hiddenDeposits"];
 // Классы миров, где люди живут под открытым небом: им нужна пригодная физика.
 const HAB_CLASSES = new Set(["civilised", "agri", "feudal", "feral", "pleasure", "cardinal", "shrine", "knight", "frontier", "cemetery"]);
 const LIVABLE = ["liquidWater", "limitedEcosystem", "verdant"];
@@ -2227,7 +1990,7 @@ export function completeSystemPlan(o = {}) {
     const big = /миллиард/i.test(`${m.population?.size || ""} ${m.description || ""}`);
     const needHab = type === "planet" && (HAB_CLASSES.has(m.worldClass) || (big && !["forge", "hive", "mining", "industrial", "penal", "quarry"].includes(m.worldClass)));
     if (["planet", "moon", "gasGiant"].includes(type) && !m.habitability) {
-      const free = b => b.system.bodyType === type && !b.system.allegiance;
+      const free = b => b.system.bodyType === type && !b.system.allegiance && !b.system.natives;
       const okHab = b => !needHab || LIVABLE.includes(b.system.habitability);
       const donor = create.find(b => free(b) && okHab(b) && b.system.zone === zone) || create.find(b => free(b) && okHab(b))
                  || (needHab ? null : create.find(b => free(b) && b.system.zone === zone) || create.find(free));
@@ -2237,15 +2000,20 @@ export function completeSystemPlan(o = {}) {
         create = create.filter(b => b !== donor);
         for (const b of create) if (b.system.parentId === donor._id) b.system.parentId = o.main.id;
       } else {
-        for (let i = 0; i < 40; i++) { traits = genPlanetTraits("primaryBiosphere", type === "gasGiant", 1); if (!needHab || LIVABLE.includes(traits.habitability)) break; }
-        if (needHab && !LIVABLE.includes(traits.habitability))
+        for (let i = 0; i < 40; i++) { traits = genPlanetTraits(zone, type === "gasGiant", 1, o.starClass, Math.random, features); if (!needHab || LIVABLE.includes(traits.habitability)) break; }
+        if (needHab && !LIVABLE.includes(traits.habitability)) {
           Object.assign(traits, { atmospherePresence: "moderate", atmosphereType: pick(["pure", "tainted"]), climate: "temperate", habitability: pick(["limitedEcosystem", "verdant"]) });
+          refreshVoidTerrain(traits);
+        }
       }
+      storeRegions(traits);
+      if (m.territories) delete traits.territories;
       Object.assign(p, traits);
       if (!m.worldEnv) p.worldEnv = genEnv({ ...m, ...traits });
       if (needHab && p.worldEnv === "death") p.worldEnv = "temperate";   // миллиарды не живут на мире смерти
     }
     const phys = { ...m, ...p };
+    if (!phys.deposits?.length) delete phys.deposits;
     // ── Механика принадлежности ──
     const key = ALLEG_KEY[m.allegiance] || null;
     const IMP = ["imperium", "mechanicus", "astartes", "rogueTrader"];
@@ -2276,6 +2044,8 @@ export function completeSystemPlan(o = {}) {
       if (type === "station") p.stationType = m.stationType || STATION_KIND[key] || "станция";
       p.resources = res;
     }
+    if (!m.deposits?.length && phys.deposits) p.deposits = phys.deposits;
+    if (!m.hiddenDeposits?.length && phys.hiddenDeposits) p.hiddenDeposits = phys.hiddenDeposits;
     mainPatch = Object.fromEntries(Object.entries(p).map(([k, v]) => [`system.${k}`, v]));
   }
 

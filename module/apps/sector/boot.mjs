@@ -4,7 +4,7 @@
 // полный модуль ../sector-drawer.mjs (~422 КБ, 27 файлов) только по первому клику / вызову.
 
 import { resolveActiveSectorName } from "../scene-dock.mjs";
-import { ensureStyle } from "../../helpers/lazy-css.mjs";
+import { ensureRequiredStyle } from "../../helpers/lazy-css.mjs";
 
 const NS = "warhammer-dbc";
 const KEY = "sectorAtlas";
@@ -54,12 +54,15 @@ function _updateHandleLabel() {
 }
 
 async function _ensureDrawer() {
-  if (_mod) return _mod;
+  if (_mod) {
+    await ensureRequiredStyle("sector");
+    return _mod;
+  }
   if (!_loading) {
-    _loading = Promise.all([ensureStyle("sector"), import("../sector-drawer.mjs")])
+    _loading = Promise.all([ensureRequiredStyle("sector"), import("../sector-drawer.mjs")])
       .then(([, m]) => {
-        _mod = m;
         m.initSectorDrawer();
+        _mod = m;
         return m;
       })
       .catch(err => {
@@ -163,6 +166,7 @@ export function refreshSectorDrawer() {
 }
 
 export async function toggleSectorDrawer(force) {
+  if (force === false && _mod) return _mod.toggleSectorDrawer(false);
   const handle = globalThis.document?.querySelector?.(`#${EL_ID} .sx-handle`);
   if (!_mod && handle) handle.classList.add("is-loading");
   try {

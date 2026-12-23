@@ -3,21 +3,19 @@
 //  варп-маршрутам и сам переход по правилам варп-путешествий
 //  (constants/warp-travel.mjs — те же таблицы, что во вкладке «Навигация»
 //  окна Завесы):
-//    1. Стабильность маршрута (1d10, сдвиг по типу маршрута) → множитель.
-//    2. Длительность (формула по расстоянию) × стабильность.
-//    3. Навигатор ведёт корабль: Navigation (Warp) + Завеса + шторма →
-//       степени → множитель длительности. Без Навигатора — слепой прыжок.
-//    4. Варп-столкновения: 1 + по одному на каждые 10 суток (до 3).
-//    5. Выход: Navigation −20; провал — неточный выход (может увести
-//       корабль в другую систему; дальнейшие отрезки отменяются).
+//  Ускоренное разрешение маршрута по с. 144–152. Переговоры, манёвры
+//  уклонения и сюжетные эффекты отдельных столкновений остаются за МИ.
 //  Корабль переезжает, время мира идёт, запасы корабля тают (1 мес./30 сут.).
 //  Публичная карточка — коротко, детали бросков — шёпотом Мастеру.
 //  Данные — в atlas.ships / atlas.plan / atlas.jump (настройка sectorAtlas).
 // ════════════════════════════════════════════════════════════════════════
 
 import { signedDeg } from "../helpers/test.mjs";
-import { ROUTE_STABILITY, JOURNEY_DURATION, jumpDurationMult, WARP_ENCOUNTERS, INACCURATE_EXIT, WARP_STORMS,
-         lookupTable } from "../constants/warp-travel.mjs";
+import { JOURNEY_DURATION, WARP_ENCOUNTERS, WARP_INVASIONS, INACCURATE_EXIT, WARP_STORMS, lookupTable } from "../constants/warp-travel.mjs";
+import { chartRoute, encounterMod, encounterCount, exitCheck, fatigueCost, isBlind, jumpTime, rollRoute, routeNavigation, routeProfile,
+  shipWarpProfile, transit, warpQuantity } from "../helpers/void-voyage.mjs";
+import { storesFor, plasmaCost, applyVoyage, voyagePlan } from "../helpers/void-stores.mjs";
+import { crewRatingSkill } from "../constants/ship.mjs";
 import { buildRitualSkills } from "../constants/rituals.mjs";
 import { veilTotal, veilNavMod } from "../constants/veil.mjs";
 import { resolveVeilContainer } from "../constants/scene-nexus.mjs";
@@ -33,7 +31,6 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const SHIP_TINT = { player: "#e2c26e", ally: "#8fa8c8", enemy: "#c0503a", neutral: "#7f9a86" };
 // Сдвиг броска стабильности по типу маршрута (1d10, выше — хуже).
 export const ROUTE_STAB_MOD = { stable: -2, unstable: 1, perilous: 3, uncharted: 4 };
-const MULT = { "×1/4": 0.25, "×1/2": 0.5, "×3/4": 0.75, "×1": 1, "×2": 2, "×3": 3, "×4": 4 };
 
 /** Формула базовой длительности одного варп-отрезка по его протяжённости на карте.
  *  Границы имперских субсекторов на варп-течения не влияют — соседние системы
@@ -188,108 +185,165 @@ export async function executeCourse(ctx, shipId, plan, { singleLeg = false } = {
   const { A, nodes } = ctx;
   const ship = game.actors.get(shipId);
   const entry = A.ships?.[shipId];
-  if (!ship || !entry || !plan?.legs?.length) return;
+  if (!ship || !entry || !plan?.legs?.length || orbitRunning.has(ship)) return;
   const legsToRun = singleLeg ? plan.legs.slice(0, 1) : plan.legs;
-  const remainingLegs = singleLeg && plan.legs.length > 1 ? plan.legs.slice(1) : [];
+  let remainingLegs = singleLeg && plan.legs.length > 1 ? plan.legs.slice(1) : [];
   _courseBusy = true;
   try {
+  const profile = shipWarpProfile(ship), st = storesFor(ship);
+  const outside = profile.ftl > 0;
+  if (!outside && (profile.disabled || !st.self && !st.fuel)) {
+    ui.notifications?.warn("Нельзя набрать ход для прыжка. Проверьте бак и варп-двигатель.");
+    return;
+  }
+  const timeRatio = Math.max(1,Number(ship.system.voidStores?.timeRatio)||12);
   const navInfo = shipNavigator(ship);
-  const nav = navInfo ? navSkill(navInfo.actor) : null;
+  const nav = navInfo && !isBlind(profile) ? navSkill(navInfo.actor) : null;
+  const skills = nav ? buildRitualSkills(navInfo.actor) : [];
+  const findSkill = (regex, fallback = 0) => Number(skills.find(s=>regex.test(s.label))?.total ?? fallback);
+  const sense = findSkill(/psyniscience|псинисц|псионич.*чуть|психонаук/i);
+  const lore = findSkill(/астромант|astromancy/i);
+  const trade = findSkill(/астрограф|astrographer/i);
   const veilT = currentVeilTotal(), veilMod = veilNavMod(veilT);
   const gmLines = [], rolls = [];
-  let totalDays = 0, at = legsToRun[0].a, diverted = null, lost = false;
-  const newlyCharted = [];
+  let totalDays = 0, worldDays = 0, fuel = 0, at = legsToRun[0].a, diverted = null, lost = false;
+  const newlyCharted = [], changes = [];
+  const charts = {...ship.system.voidStores?.charts};
+  const dice = async formula=>{ const r = await roll(formula); rolls.push(r); return r.total; };
 
   for (const [i, leg] of legsToRun.entries()) {
     const L = { head: `${i + 1}. ${esc(leg.aName)} → ${esc(leg.bName)}`, lines: [] };
-    // 1. Стабильность
-    const sR = await roll("1d10"); rolls.push(sR);
-    const sv = Math.max(1, Math.min(10, sR.total + (ROUTE_STAB_MOD[leg.kind] ?? 0)));
-    const stab = lookupTable(ROUTE_STABILITY, sv);
-    L.lines.push(`Стабильность: 1d10 ${sR.total}${ROUTE_STAB_MOD[leg.kind] ? ` ${ROUTE_STAB_MOD[leg.kind] > 0 ? "+ " : "− "}${Math.abs(ROUTE_STAB_MOD[leg.kind])} (${leg.kind === "stable" ? "стабильный" : leg.kind === "unstable" ? "нестабильный" : leg.kind === "perilous" ? "гибельный" : "неизведанный"})` : ""} → <b>${esc(stab.name)}</b> ×${stab.durMult}`);
-    // 2. Длительность
+    const key = [leg.a,leg.b].sort().join("_")+"_"+(navInfo?.actor.id||"none");
+    const log = charts[key] || {};
+    const raw = await dice("1d10");
+    const stabilityRoll = Math.max(1,Math.min(10,raw+(ROUTE_STAB_MOD[leg.kind]??0)));
+    const route = await rollRoute(dice,1,{
+      stabilityRoll, knowledge:log.visits>=10 ? 3 : log.known ?? (leg.routeId ? 1 : 0)
+    });
+    if (log.visits && route.survey === 10) route.survey = 9;
     const legForm = leg.formula || (nodes[leg.a]?.pos && nodes[leg.b]?.pos ? legFormula(nodes[leg.a], nodes[leg.b], A).formula : "1d10");
-    const dR = await roll(legForm); rolls.push(dR);
-    const base = dR.total * stab.durMult;
-    L.lines.push(`Длительность: ${legForm} = ${dR.total}${stab.durMult > 1 ? ` ×${stab.durMult}` : ""} = <b>${base}</b> сут. (исходно)`);
-    // 3. Навигатор ведёт корабль — ГМ всегда перепроверяет скрытые (gmOnly) зоны на отрезке!
-    let legHaz = leg.hazards || [];
+    const rolledDays = await dice(legForm);
+    const hazard = h=>["warpstorm","chaos"].includes(h.kind);
     const naPos = nodes[leg.a]?.pos, nbPos = nodes[leg.b]?.pos;
-    if (naPos && nbPos && typeof ctx.inPoly === "function") {
-      const gmZones = (A.zones || []).filter(z => ["warpstorm", "chaos"].includes(z.kind) && crosses(naPos, nbPos, z.poly, ctx.inPoly));
-      if (gmZones.length) {
-        legHaz = gmZones.map(z => ({ kind: z.kind, name: z.name || (z.kind === "warpstorm" ? "Варп-шторм" : "Владения Хаоса") }));
+    const hidden = naPos && nbPos && typeof ctx.inPoly === "function"
+      ? (A.zones || []).filter(z=>hazard(z) && crosses(naPos,nbPos,z.poly,ctx.inPoly)) : [];
+    const legHaz = [...(leg.hazards||[]), ...hidden];
+    const storm = !outside && legHaz.some(h=>h.kind==="warpstorm") ? await dice("1d5") : 0;
+    const stormMod = [0,-20,-20,-40,-40,-60][storm];
+    if (storm) L.lines.push(`Варп-шторм ${storm}: ${esc(WARP_STORMS[storm-1].travel)}.`);
+    if (storm>=2) route.light = 10;
+    const p = routeProfile(route), stab = p.row;
+    const base = rolledDays * stab.durMult * (!outside && profile.warpEngineDmg ? 2 : 1);
+    L.lines.push(`${p.labels.map(esc).join(" · ")}. Исходная длительность ${base} сут.`);
+    const tests = [];
+    let beacon = false, estimate = 1, bonus = veilMod + stormMod - (profile.occulum==="damaged" ? 20 : 0);
+    let deg = -3;
+    if (nav && !outside) {
+      const omens = p.known && sense && degrees(await dice("1d100"),sense+p.sense+(stab.psyMod||0)+stormMod)>0;
+      if (!omens) estimate = await dice("1d5");
+      const seen = degrees(await dice("1d100"),sense+p.first+p.sense+stormMod);
+      beacon = seen>0;
+      bonus += Math.trunc(seen/2)*10;
+      const eff = nav.total + bonus + routeNavigation(route);
+      const n = await dice("1d100");
+      deg = degrees(n,eff);
+      tests.push(deg);
+      L.lines.push(`Проводник ${esc(navInfo.actor.name)}. Оценка ${estimate}, маяк ${beacon?"виден":"не виден"}. Навигация: ${n} против ${eff} → ${deg>0?deg+" СУ":-deg+" СП"}.`);
+    } else if (!outside) L.lines.push("Прыжок вслепую: длительность ×4, выход +75.");
+    const timing = jumpTime(base,deg,route,!nav);
+    let days = outside ? Math.ceil(base*profile.ftl) : warpQuantity(timing.days,profile.speed);
+    let extraDays = 0, urgent = !!nav && route.features.includes("undocumented") && deg<=-3;
+    const journey = {...profile,route};
+    if (!outside) {
+      const cm = await dice("1d100");
+      journey.badOmens = degrees(cm,Number(ship.system.crew?.morale ?? 100)) < 0;
+      if (journey.badOmens) {
+        const captain = findSkill(/command|командован/i,crewRatingSkill(ship.system.crew?.rating));
+        journey.badOmens = degrees(await dice("1d100"),captain+stormMod)<0;
+        L.lines.push(journey.badOmens?"Дурные знамения +20.":"Капитан подавил суеверия.");
       }
+      const enc = [];
+      const invade = async ()=>{
+        const mod = (profile.gellar==="ok"?-30:profile.gellar==="off"?30:0)+(route.features.includes("pilgrim")?5:0);
+        const row = lookupTable(WARP_INVASIONS,await dice("1d100")+mod);
+        enc.push(`Вторжение. <b>${esc(row.name)}</b> — ${esc(row.text)}`);
+      };
+      if (profile.gellar!=="ok") await invade();
+      const nEnc = encounterCount(days,profile.luring);
+      const totals = new Map();
+      for (let k=0;k<nEnc;k++) {
+        if (k>=nEnc/2 && route.nextStability) journey.route={...route,stabilityRoll:route.nextStability};
+        const rv = await dice(profile.gellar==="ok" ? "1d100":"2d100kh");
+        const row = lookupTable(WARP_ENCOUNTERS,rv + encounterMod(journey));
+        totals.set(row,(totals.get(row)||0)+1);
+        if (storm>=4) totals.set(WARP_ENCOUNTERS[8],(totals.get(WARP_ENCOUNTERS[8])||0)+1);
+        if (row.min===36) await invade();
+        if (row.min===46 || row.min===86) extraDays += await dice(row.min===46?"1d5":"1d10");
+        if (row.min===96) { urgent=true; break; }
+      }
+      for (const [row,count] of totals) enc.push(`${count} × <b>${esc(row.name)}</b> — ${esc(row.text)}`);
+      L.lines.push(`Столкновения: <ul>${enc.map(e=>`<li>${e}</li>`).join("")}</ul>`);
+      if (legHaz.some(h=>h.kind==="chaos")) L.lines.push("Владения Хаоса. +10 к Галлюцинациям.");
     }
-    const storm = legHaz.some(h => h.kind === "warpstorm");
-    const chaos = legHaz.some(h => h.kind === "chaos");
-    let mult = "×4", deg = -3;
-    if (nav) {
-      const eff = nav.total + veilMod + (storm ? -20 : 0);
-      const nR = await roll("1d100"); rolls.push(nR);
-      deg = degrees(nR.total, eff); mult = jumpDurationMult(deg);
-      L.lines.push(`Навигатор ${esc(navInfo.actor.name)}: ${esc(nav.label)} ${nav.total}${veilMod ? ` ${veilMod > 0 ? "+" : ""}${veilMod} (Завеса)` : ""}${storm ? " −20 (шторм)" : ""} → порог ${eff}, бросок ${nR.total} → ${deg > 0 ? `${deg} СУ` : `${-deg} СП`} → <b>${mult}</b>`);
-    } else L.lines.push(`<span class="bad">Навигатора на борту нет — слепой прыжок: длительность ×4.</span>`);
-    const days = Math.max(1, Math.ceil(base * (MULT[mult] || 1)));
-    // 4. Варп-столкновения: по Книге Пустоты v.2 (стр. 173) — раз в 5 дней пути.
-    const nEnc = Math.min(6, Math.max(1, Math.floor(days / 5))) + (nav ? 0 : 1);
-    const enc = [];
-    for (let k = 0; k < nEnc; k++) {
-      const eR = await roll("1d100"); rolls.push(eR);
-      const row = lookupTable(WARP_ENCOUNTERS, eR.total);
-      enc.push(`${eR.total}: <b>${esc(row.name)}</b> — ${esc(row.text)}`);
+    const legFuel = outside ? 0 : plasmaCost(st,"warp",days+extraDays);
+    const check = voyagePlan(ship,{fuel:fuel+legFuel});
+    if (check.missing) {
+      ui.notifications?.warn(`Для отрезка ${leg.aName} — ${leg.bName} не хватает ${check.missing} тунов плазмы.`);
+      remainingLegs = plan.legs.slice(i);
+      if (!gmLines.length) return;
+      break;
     }
-    if (storm) {
-      const wR = await roll("1d5"); rolls.push(wR);
-      const w = WARP_STORMS[wR.total - 1] || WARP_STORMS[0];
-      enc.push(`<b>Варп-шторм, сила ${w.s}</b> — ${esc(w.travel)}`);
-    }
-    if (chaos) enc.push(`<b>Владения Хаоса</b> — +10 к броскам Галлюцинаций, экипаж слышит голоса.`);
-    L.lines.push(`Варп-столкновения (${enc.length}):<ul>${enc.map(e => `<li>${e}</li>`).join("")}</ul>`);
-    // 5. Выход
     let exitDays = 0, exitNote = "";
-    if (nav) {
-      const eff = nav.total + veilMod - 20;
-      const xR = await roll("1d100"); rolls.push(xR);
-      const xd = degrees(xR.total, eff);
-      if (xd > 0) L.lines.push(`Выход: порог ${eff}, бросок ${xR.total} → <b>точный выход</b>.`);
-      else {
-        const iR = await roll("1d100"); rolls.push(iR);
-        const iv = iR.total + Math.max(0, (-xd - 1) * 10);
-        const row = lookupTable(INACCURATE_EXIT, iv);
-        L.lines.push(`Выход: порог ${eff}, бросок ${xR.total} → <b class="bad">неточный</b> (${iR.total}${iv !== iR.total ? `+${iv - iR.total}` : ""}): ${esc(row.text)}`);
-        ({ exitDays = 0, exitNote = "", diverted = null, lost = false } = await inaccurate(iv, leg, ctx));
-      }
-    } else {
-      // Слепой прыжок без Навигатора (Книга Пустоты v.2, стр. 177): +75 к таблице Неаккуратного выхода.
-      const iR = await roll("1d100"); rolls.push(iR);
-      const iv = iR.total + 75;
-      const row = lookupTable(INACCURATE_EXIT, iv);
-      L.lines.push(`Выход вслепую (${iR.total}+75 = ${iv}): ${esc(row.text)}`);
-      ({ exitDays = 0, exitNote = "", diverted = null, lost = false } = await inaccurate(iv, leg, ctx));
+    const x = exitCheck({estimate,beacon,blind:!nav,urgent,duration:days,extraDays,estimateScale:timing.estimateScale});
+    let exact = outside || x.exact, shift = x.shift;
+    if (!exact && x.roll) {
+      const eff = nav.total + bonus + routeNavigation(route,true) - 20;
+      const xd = degrees(await dice("1d100"),eff);
+      tests.push(xd);
+      if (xd>0 && shift && beacon) shift = 0;
+      else exact = xd>0;
     }
-    const legDays = days + exitDays;
+    if (!exact) {
+      const iv = await dice("1d100") + shift;
+      const row = lookupTable(INACCURATE_EXIT,iv);
+      L.lines.push(`Неточный выход, ${iv}: ${esc(row.text)}`);
+      ({exitDays=0,exitNote="",diverted=null,lost=false} = await inaccurate(iv,leg,ctx));
+    } else L.lines.push(outside ? "Сверхсветовой ход вне варпа." : "Точный выход.");
+    const legDays = days + extraDays + exitDays;
+    fuel += legFuel;
     totalDays += legDays;
-    L.lines.push(`Итого отрезок: <b>${legDays} сут.</b>${exitNote ? ` · ${esc(exitNote)}` : ""}`);
+    worldDays += (days+extraDays)*(outside?1:timeRatio)+exitDays;
+    const stress = nav && !outside ? fatigueCost({...journey,days,extraDays,tests}).fatigue : 0;
+    L.lines.push(`На борту ${legDays} сут., расход ${legFuel} тун.${stress?" Усталость Проводника +"+stress+".":""} ${esc(exitNote)}`);
     gmLines.push(L);
     at = lost ? null : (diverted || leg.b);
-    if (!lost && !diverted && !leg.routeId && !stab.noRecord && nav && deg >= 1) {
-      const exists = (A.routes || []).some(r => (r.a === leg.a && r.b === leg.b) || (r.a === leg.b && r.b === leg.a));
-      if (!exists) {
-        const newKind = deg >= 4 ? "stable" : "unstable";
-        A.routes = [...(A.routes || []), {
-          id: foundry.utils.randomID(10), a: leg.a, b: leg.b, kind: newKind,
-          note: `Проложен навигатором ${navInfo.actor.name} (${ship.name})`
-        }];
-        newlyCharted.push(`${leg.aName} — ${leg.bName} (${newKind === "stable" ? "Стабильный" : "Нестабильный"})`);
+    if (!lost && !diverted && !outside && nav) {
+      const previous = log.points || 0, visits = (log.visits||0)+(route.features.includes("intuitive")?2:1);
+      const progress = {previous,days:rolledDays,route,degrees:tests,exact,shift};
+      let map = {points:previous};
+      if (!leg.routeId && !stab.noRecord) {
+        const bonus = 10*(log.flights||0);
+        progress.lore = degrees(await dice("1d100"),lore+bonus);
+        map = chartRoute(progress);
+        if (map.recordable) map = chartRoute({...progress,trade:degrees(await dice("1d100"),trade+map.mod+bonus)});
+        L.lines.push(`Прокладка: ${map.points}/${map.required} ОМ, карта: ${map.map}.${!lore||!trade?" Проверьте наличие Astromancy и Astrographer.":""}`);
+        if (map.opened && !(A.routes||[]).some(r=>(r.a===leg.a&&r.b===leg.b)||(r.a===leg.b&&r.b===leg.a))) {
+          changes.push({id:foundry.utils.randomID(10),a:leg.a,b:leg.b,kind:route.stabilityRoll<=7?"stable":"unstable",
+            note:`Проложен навигатором ${navInfo.actor.name} (${ship.name})`});
+          newlyCharted.push(`${leg.aName} — ${leg.bName}`);
+        }
       }
+      charts[key] = {flights:(log.flights||0)+1,visits,points:map.points,known:Math.max(log.known||0,map.opened?2:1)};
     }
     if (diverted || lost) break;
   }
 
   // ── Применить: корабль, время, запасы, цикл Протектората ──
-  const acc = (Number(entry.dayAcc) || 0) + totalDays;
+  const acc = (Number(ship.system.voidStores?.days ?? entry.dayAcc) || 0) + totalDays;
   const months = Math.floor(acc / 30);
+  const supply = await applyVoyage(ship,{fuel,months});
+  await ship.update({"system.voidStores.charts":charts,"system.voidStores.days":acc%30});
+  if (changes.length) A.routes = [...(A.routes||[]),...changes];
   entry.dayAcc = acc % 30;
   entry.sys = at || ""; entry.body = ""; entry.inWarp = lost;
   // Пройденный путь (для анимации у всех): до места выхода.
@@ -300,16 +354,12 @@ export async function executeCourse(ctx, shipId, plan, { singleLeg = false } = {
     ? { ...plan, from: at, legs: remainingLegs }
     : null;
   await ctx.saveAtlas(A);
-  if (months > 0 && ship.system.supplies) {
-    const curSup = ship.system.derived?.supplies?.value ?? (Number(ship.system.supplies.value) || 0);
-    await ship.update({ "system.supplies.value": Math.max(0, curSup - months) });
-  }
-  try { await game.time.advance(totalDays * 86400); } catch (e) { /* время мира недоступно */ }
+  try { await game.time.advance(worldDays * 86400); } catch (e) { /* время мира недоступно */ }
   let protWarpDaysAdded = false;
   try {
     if (totalDays > 0 && ship.system?.shipRelation === "player") {
       const eng = await import("./protectorate-engine.mjs");
-      protWarpDaysAdded = await eng.addDaysToCycle(totalDays, { fromTravel: true });
+      protWarpDaysAdded = await eng.addDaysToCycle(worldDays, { fromTravel: true });
     }
   } catch (e) { console.warn("warhammer-dbc | protectorate addDaysToCycle:", e); }
 
@@ -329,7 +379,7 @@ export async function executeCourse(ctx, shipId, plan, { singleLeg = false } = {
       <div class="roll-threshold">${esc(fromName)} → ${esc(arrive)} · <b>${totalDays} сут.</b>${gmLines.length > 1 ? ` · отрезков: ${gmLines.length}` : ""}</div>
       <div class="roll-outcome">${outcome}</div>
       ${newlyCharted.length ? `<div class="roll-threshold" style="color:var(--wh-ok, #5ee39a)"><b>Нанесён новый маршрут в Атлас:</b> ${esc(newlyCharted.join("; "))}</div>` : ""}
-      ${months > 0 ? `<div class="roll-threshold">Запасы: −${months} мес.</div>` : ""}
+      <div class="roll-threshold">Мировое время +${worldDays} сут. Плазма −${fuel} тун. Провизия: ${supply.food} гр.${supply.hungry ? " Голод: "+supply.hungry+" сут." : ""}</div>
     </div>`
   });
   await ChatMessage.create({
@@ -337,7 +387,7 @@ export async function executeCourse(ctx, shipId, plan, { singleLeg = false } = {
     content: `<div class="wh-roll-result wh-warp-card sx-jump-card gm">
       <div class="roll-header">Варп-переход — для Мастера</div>
       ${gmLines.map(L => `<div class="sx-jleg"><b>${L.head}</b>${L.lines.map(x => `<div>${x}</div>`).join("")}</div>`).join("")}
-      <div class="roll-threshold">Завеса сцены: ${veilT >= 0 ? "+" : ""}${veilT} (мод. навигации ${veilMod >= 0 ? "+" : ""}${veilMod}) · Время мира: +${totalDays} сут.${protWarpDaysAdded ? ` · Протекторат: +${totalDays} сут.` : (totalDays > 0 && ship.system?.shipRelation === "player" ? " · учёт перелётов Протектората выкл." : "")}</div>
+      <div class="roll-threshold">Завеса сцены: ${veilT >= 0 ? "+" : ""}${veilT} (мод. навигации ${veilMod >= 0 ? "+" : ""}${veilMod}) · Время мира: +${worldDays} сут.${protWarpDaysAdded ? ` · Протекторат: +${worldDays} сут.` : (totalDays > 0 && ship.system?.shipRelation === "player" ? " · учёт перелётов Протектората выкл." : "")}</div>
     </div>`
   });
   return A;
@@ -425,12 +475,86 @@ async function inaccurate(v, leg, ctx) {
   return { lost: true, exitNote: "корабль затерян в варпе (5d10 DP); где и когда выйдет — решает Мастер" };
 }
 
-/** Перелёт внутри системы: между телами одной зоны — часы, между зонами — сутки. */
+// Положение орбиты, когда на старой карте есть только порядок тел и углы.
+// Пустой id — граница системы. Спутники сохраняют зону и румб планеты.
+function transitPosition(actor, id, items) {
+  if (!id) return { zone:4, bearing:1 };
+  const b = actor.items.get(id);
+  const parent = b && actor.items.get(b.system.parentId);
+  const orbit = parent && parent.system.bodyType !== "star" ? parent : b;
+  const s = orbit?.system || {};
+  const outer = items.filter(i=>i.system.zone==="outerReaches" && i.system.parentId===s.parentId)
+    .sort((a,b)=>(a.system.orbitOrder??1e6)-(b.system.orbitOrder??1e6));
+  const zone = s.zone==="innerCauldron" ? 0 : s.zone==="primaryBiosphere" ? 1 :
+    outer.indexOf(orbit)>=Math.ceil(outer.length/2) ? 3 : 2;
+  const pos = s.orbitPos;
+  const angle = s.orbitAngle ?? (pos?.length===2 ? Math.atan2(pos[0],-pos[1])*180/Math.PI : (s.orbitOrder??items.indexOf(orbit))*137.51);
+  const bearing = 1+Math.floor(((angle%360)+360)%360/36);
+  return {zone,bearing,body:b,station:b?.system.bodyType==="station",satellite:parent && orbit===parent ? parent.id : ""};
+}
+
+async function flyToOrbit(ctx,ship,e,sysActor,bodyId,hdw) {
+  if ((e.body || "")===(bodyId || "")) return;
+  const {voidZoneCount} = await import("../constants/void-system.mjs");
+  const items = Array.from(sysActor.items.contents ?? sysActor.items.values());
+  const a = transitPosition(sysActor,e.body,items), b = transitPosition(sysActor,bodyId,items);
+  const size = Math.max(0,...items.filter(i=>i.system.bodyType==="star").map(i=>
+    voidZoneCount(i.system.starClass,"outerReaches",1,"normal",3)));
+  const moon = !!((a.satellite && a.satellite===bodyId) || (b.satellite && b.satellite===e.body));
+  const t = transit({from:a.zone,to:b.zone,start:a.bearing,end:b.bearing,hdw,star:size===1 ? 0 : size===5 ? 2 : 1,
+    station:a.station||b.station,moon});
+  const arrival = bodyId ? await roll("1d5") : null;
+  const hours = Math.ceil(24*t.days)+Number(arrival?.total||0);
+  const st = storesFor(ship), fuel = plasmaCost(st,"cruise",Math.ceil(t.distance));
+  const onFumes = !st.self && !st.fuel;
+  if (!onFumes && voyagePlan(ship,{fuel}).missing) {
+    ui.notifications?.warn("Плазмы недостаточно для всего перелёта. Пополните бак или разбейте курс на участки.");
+    return;
+  }
+  const time = (Number(ship.system.voidStores?.days ?? e.dayAcc)||0)+hours/24;
+  const supplies = await applyVoyage(ship,{fuel:onFumes?0:fuel,months:Math.floor(time/30)});
+  e.dayAcc = time%30;
+  await ship.update({"system.voidStores.days":e.dayAcc});
+  e.body = bodyId || "";
+  await ctx.saveAtlas(ctx.A);
+  try { await game.time.advance(hours*3600); } catch { /* часы мира могут быть недоступны */ }
+  let prot = 0;
+  if (ship.system.shipRelation==="player") {
+    const eng = await import("./protectorate-engine.mjs");
+    prot = await eng.addDaysToCycle(0,{fromTravel:true,hours});
+  }
+  const rolls = arrival ? [arrival] : [], contacts = [], notes = [];
+  for (let k=0;k<t.encounters;k++) {
+    const check = await roll("1d10");
+    rolls.push(check);
+    if (check.total<t.threshold) continue;
+    const {generateEncounter} = await import("../constants/star-system.mjs");
+    const signal = generateEncounter({useNames:false});
+    contacts.push(`<div>${esc(signal.name)}. ${esc(signal.system.description)}</div>`);
+    notes.push(`<div>${esc(signal.system.gmNotes)}</div>`);
+  }
+  const target = b.body ? (b.body.system.signal && !b.body.system.scouted ? "Неопознанный сигнал" : b.body.name) : "Точка Мандевиля";
+  await ChatMessage.create({speaker:{alias:"Навигация"},rolls,
+    content:`<div class="wh-roll-result wh-warp-card sx-jump-card"><div class="roll-header">${esc(ship.name)} · ${esc(sysActor.name)} → ${esc(target)}</div>
+      <div>${t.distance} VL, HDW ${hdw}. В пути ${moon ? Math.ceil(t.days*24)+" ч." : t.days+" сут."}${arrival?" + "+arrival.total+" ч. сближения":""}.
+      ${onFumes?"На плазменных парах.":"Плазма −"+fuel+" тун."} Провизия: ${supplies.food} гр.${prot?" Протекторат: +"+prot+" сут.":""}</div>${contacts.join("")}</div>`});
+  if (notes.length) await ChatMessage.create({speaker:{alias:"Встречи в пути"},whisper:ChatMessage.getWhisperRecipients("GM").map(u=>u.id),content:notes.join("")});
+}
+
+const orbitRunning = new WeakSet();
+/** Перелёт по таблице VL / HDW. Режим старых карт сохранён для актёров без HDW. */
 export async function orbitShip(ctx, shipId, sysActor, bodyId) {
   if (!game.user.isGM) return;
   const { A } = ctx;
   const e = A.ships?.[shipId], ship = game.actors.get(shipId);
   if (!e || !ship || e.sys !== sysActor.id) return;
+  const hdw = Number(ship.system.derived?.headwayLoaded ?? ship.system.derived?.headway);
+  if (hdw > 0) {
+    if (orbitRunning.has(ship) || _courseBusy) return ui.notifications.warn("Перелёт уже выполняется.");
+    orbitRunning.add(ship);
+    try { return await flyToOrbit(ctx,ship,e,sysActor,bodyId,hdw); }
+    finally { orbitRunning.delete(ship); }
+  }
   const ZI = { innerCauldron: 0, primaryBiosphere: 1, outerReaches: 2 };
   const zoneOf = id => { const b = sysActor.items.get(id); const p = b && sysActor.items.get(b.system.parentId); return (p && p.system.bodyType !== "star" ? p.system.zone : b?.system.zone) || ""; };
   const z1 = e.body ? zoneOf(e.body) : "outerReaches", z2 = bodyId ? zoneOf(bodyId) : "outerReaches";

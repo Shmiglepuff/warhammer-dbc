@@ -17,14 +17,14 @@ import { SHIP_EQUIPMENT } from "../module/constants/ship-components.mjs";
 import { SYSTEM_DEFAULTS } from "../module/data/defaults.mjs";
 import { CARGO_SYNC_KEYS } from "../module/seed/libraries/sync-keys.mjs";
 
-test("CARGO_TYPES preserves all 23 base categories and adds 9 Rogue Trader / CRPG categories", () => {
-  assert.equal(CARGO_TYPES.length, 32);
+test("CARGO_TYPES preserves all 23 base categories plus two ammunition types and 9 Rogue Trader / CRPG categories", () => {
+  assert.equal(CARGO_TYPES.length, 34);
   const keys = new Set(CARGO_TYPES.map(c => c.key));
   assert.equal(keys.size, CARGO_TYPES.length, "All cargo type keys must be unique");
 
   for (const required of [
     "minerals", "rareMinerals", "materials", "rareMaterials",
-    "provisions", "chemicals", "medicaments", "luxury", "plasma", "fuel",
+    "provisions", "chemicals", "medicaments", "luxury", "plasma", "fuel", "shells", "mines",
     "tools", "weaponry", "ammo", "explosives", "parts", "armor",
     "machinery", "techComplex", "equipment", "cybernetics", "civVehicles", "milVehicles", "aviation",
     // Новые категории Rogue Trader / CRPG:

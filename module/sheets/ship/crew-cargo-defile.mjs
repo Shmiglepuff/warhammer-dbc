@@ -9,7 +9,7 @@ import {
   SHIP_CARGO_PRESETS, rollRandomCargoLots
 } from "../../constants/ship-cargo-catalog.mjs";
 import { CARGO_ICONS, resolveCargoIcon } from "../../constants/ship-cargo-icons.mjs";
-import { SHIP_DEFILEMENT_THRESHOLDS, findDistortion, findSubmutation } from "../../constants/ship-corruption.mjs";
+import { SHIP_DEFILEMENT_THRESHOLDS, DAEMON_DISTORTION, resolveShipDistortions, distortionJournalText, submutationPatron } from "../../constants/ship-corruption.mjs";
 const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 const openTradeExchange  = (...args) => import("../../apps/trade-exchange.mjs").then(m => m.openTradeExchange(...args));
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
@@ -20,64 +20,52 @@ import { ICO, STASH_TYPE_LABELS } from "./constants.mjs";
 import { resolveOfficerStat } from "./officers-drop.mjs";
 
 export const ShipCrewCargoDefileMixin = {
-  // Бросок Искажения осквернения (1d100 + модификатор порога с реверсом знака).
+  // Бросок Искажения осквернения (1d100 + табличный модификатор порога).
   async _rollDefileDistortion(html) {
     const lvl = html.find(".ship-distort-threshold").val();
-    const thr = SHIP_DEFILEMENT_THRESHOLDS.find(t => String(t.level) === String(lvl))
+    const thr = [...SHIP_DEFILEMENT_THRESHOLDS, DAEMON_DISTORTION].find(t => String(t.level) === String(lvl))
                 || SHIP_DEFILEMENT_THRESHOLDS[2];
-    const applied = -thr.mod;                       // реверс знака модификатора порога
-    const roll  = await (new Roll("1d100")).evaluate();
-    const raw   = roll.total;
-    const total = Math.max(1, Math.min(100, raw + applied));
-    const dist  = findDistortion(total);
-    const sgn   = (n) => `${n >= 0 ? "+" : ""}${n}`;
-    const allRolls = [roll];
-
-    const range = dist ? (dist.min === dist.max ? `${dist.min === 100 ? "00" : dist.min}` : `${dist.min}–${dist.max}`) : "";
-    const distName = dist ? dist.name : "—";
-    let descBlock = "";
-    let submutText = "";
-    if (dist) {
-      descBlock = dist.desc
-        ? `<div class="roll-distort-desc">${esc(dist.desc)}</div>`
-        : `<div class="roll-distort-desc"><i>(описание не занесено — см. справочник)</i></div>`;
-      if (dist.submut) {
-        const sub = await (new Roll("1d10")).evaluate();
-        allRolls.push(sub);
-        const sm = findSubmutation(dist.submut, sub.total);
-        submutText = sm ? `${sm.name}` : "";
-        descBlock += `<div class="roll-threshold" style="margin-top:5px;">${esc(dist.submut.label)}: <b>${sub.total}</b>${sm ? ` — <b>${esc(sm.name)}</b>` : ""}</div>`;
-        if (sm) descBlock += `<div class="roll-distort-desc">${esc(sm.desc)}</div>`;
-      }
-    }
-
-    // Чат — в стиле броска листа персонажа (wh-roll-result).
-    const rollMode = chatMode();
-    await ChatMessage.create(applyChatMode({
-      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      content: `
-        <div class="wh-roll-result">
-          <div class="roll-header">Осквернение корабля — Искажение</div>
-          <div class="roll-threshold">Порог: <b>${esc(thr.name)}</b> (${thr.dp} DP, мод ${sgn(thr.mod)} → реверс ${sgn(applied)})</div>
-          <div class="roll-dice">1d100: <b>${raw}</b>${applied ? ` ${sgn(applied)} → <b>${total}</b>` : ""}</div>
-          <div class="roll-outcome"><span class="roll-success">Искажение${range ? ` (${range})` : ""}: ${esc(distName)}</span></div>
-          ${descBlock}
-        </div>`,
-      rolls: allRolls,
-      sound: CONFIG.sounds.dice
-    }, rollMode));
-
-    // Записываем искажение в журнал осквернения на листе корабля.
-    const entry = {
-      id: foundry.utils.randomID(), name: distName, range,
-      threshold: thr.name, roll: raw, total,
-      submut: submutText,
-      desc: dist?.desc || "",
-      ts: Date.now()
+    const system = this.actor.system;
+    const allRolls = [];
+    const roll = async formula => {
+      const result = await new Roll(formula).evaluate();
+      allRolls.push(result);
+      return result.total;
     };
-    const arr = foundry.utils.deepClone(this.actor.system.distortions || []);
-    arr.push(entry);
-    await this.actor.update({ "system.distortions": arr });
+    const chooseSubmutation = async ({dist, patron}) => {
+      const prompt = "Вместо 1d10 МИ может выбрать вариант бога корабля или отряда";
+      const choice = await Dialog.prompt({
+        title: dist.name + " · субмутация",
+        content: '<p>' + prompt + (patron ? " (" + esc(patron) + ")" : "") + ", с. " + dist.page
+          + '.</p><select id="distortion-submut">'
+          + '<option value="0">Случайная · 1d10</option>'
+          + dist.submut.table.filter(s => submutationPatron(dist, s)).map(s => '<option value="' + s.min + '">' + submutationPatron(dist, s) + " · " + esc(s.name) + '</option>').join("")
+          + '</select>',
+        label: "Применить", callback: root => root.find("#distortion-submut").val()
+      });
+      return choice == null ? null : Number(choice);
+    };
+    const entries = await resolveShipDistortions({
+      threshold: thr, dp: Number(system.defilement) || thr.dp, history: system.distortions || [], roll, chooseSubmutation
+    });
+    if (!entries.length) return;
+    const blocks = entries.map(e => {
+      const table = e.table ? '<table><tbody>' + e.table.headers.map((h, i) =>
+        '<tr><th>' + esc(h) + '</th><td>' + esc(String(e.table.values[i])) + '</td></tr>').join("") + '</tbody></table>' : "";
+      return '<div class="roll-dice">' + esc(e.threshold) + ' · ' + (e.roll === "авто" ? "авто" : "1d100 = " + e.roll + " → " + e.total)
+        + '</div><div class="roll-outcome"><b>' + esc(e.name) + ' (' + e.range + ')</b> · с. ' + e.voidPage + '</div>'
+        + (e.submut ? '<div class="roll-threshold">' + (e.subRoll ? "1d10 = " + e.subRoll : "Выбор МИ") + ' · <b>' + esc(e.submut) + '</b></div>' : "")
+        + '<div class="roll-distort-desc">' + esc(e.desc) + '</div>' + table;
+    });
+    const data = entries.map(e => ({...e, id:foundry.utils.randomID(), ts:Date.now(), desc:distortionJournalText(e)}));
+    await this.actor.update({"system.distortions":[...(this.actor.system.distortions || []), ...data]});
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({actor:this.actor}),
+      content: '<div class="wh-roll-result"><div class="roll-header">Осквернение корабля — Искажение</div>'
+        + '<div class="roll-threshold">' + thr.dp + ' DP · мод. ' + (thr.mod >= 0 ? "+" : "") + thr.mod + '</div>'
+        + blocks.join("<hr>") + '</div>',
+      rolls: allRolls, sound: CONFIG.sounds.dice
+    }, chatMode()));
   },
 
   _rollMutiny() {
@@ -947,9 +935,19 @@ export function bindCrewCargoDefileListeners(sheet, html) {
     if (ok) await it.delete();
   });
 
+  html.find(".ship-void-console").click(async () => {
+    const { openVoidConsole } = await import("./void-console.mjs");
+    openVoidConsole(sheet);
+  });
   // Запасы путешествия: месяц прошёл / пополнение до максимума.
   html.find(".ship-supplies-step").click(async ev => {
     const d   = Number(ev.currentTarget.dataset.step) || 0;
+    if (d < 0) {
+      const { applyVoyage } = await import("../../helpers/void-stores.mjs");
+      const plan = await applyVoyage(sheet.actor, { months: -d });
+      if (plan.hungry) ui.notifications.warn(`Голод: ${plan.hungry} дн. Потери CP и CM учтены.`);
+      return;
+    }
     const max = sheet.actor.system.derived?.supplies?.max ?? 6;
     const now = sheet.actor.system.derived?.supplies?.value ?? (Number(sheet.actor.system.supplies?.value) || 0);
     await sheet.actor.update({ "system.supplies.value": Math.max(0, Math.min(max, now + d)) });
@@ -963,6 +961,12 @@ export function bindCrewCargoDefileListeners(sheet, html) {
   html.find(".ship-distort-threshold").on("change", ev => ev.stopPropagation());
 
   // Бросок Искажения осквернения и удаление записи из журнала.
+  if (Number(sheet.actor.system.defilement) >= DAEMON_DISTORTION.dp && !sheet.actor.system.distortions?.some(e => e.daemon)) {
+    const selector = html.find(".ship-distort-threshold")[0];
+    if (selector && !selector.querySelector('option[value="daemon"]')) {
+      selector.add(new Option("Демонический корабль · 100 DP", "daemon", false, true));
+    }
+  }
   html.find(".ship-roll-distortion").click(() => sheet._rollDefileDistortion(html));
   html.find(".ship-distort-del").click(async ev => {
     const id  = ev.currentTarget.dataset.id;

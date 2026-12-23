@@ -59,9 +59,9 @@ function mockActor(id, name, bodies, extraSystem = {}) {
   };
 }
 
-test("All 22 star classes have full parity across colors, sprites, filters, scales, 3D specs, moods, and icons", () => {
+test("All 24 star classes have full parity across colors, sprites, filters, scales, 3D specs, moods, and icons", () => {
   const keys = Object.keys(STAR_CLASSES);
-  assert.equal(keys.length, 22, "Expected 14 base + 8 new exotic star/singularity classes");
+  assert.equal(keys.length, 24, "Expected 16 base + 8 new exotic star/singularity classes");
   assert.equal(STAR_ICON_SLOTS.length, 23, "STAR_ICON_SLOTS contract must remain 23");
 
   for (const sc of keys) {

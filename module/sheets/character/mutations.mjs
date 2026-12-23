@@ -1,4 +1,5 @@
 // module/sheets/character/mutations.mjs — методы листа персонажа (рефакторинг 2026-10-26)
+import { rollNavigatorMutation, useNavigatorMutationTable } from "./navigator-mutations.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { Dialog, centerPicker, pickerPos } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -14,6 +15,9 @@ export class MutationMixin {
    * Неделимые бросают дважды и выбирают результат.
    */
   async _rollMutation() {
+    const navigatorTable = await useNavigatorMutationTable(this.actor);
+    if (navigatorTable == null) return;
+    if (navigatorTable) return rollNavigatorMutation(this);
     const { mutationByRoll } = await lazyMutations();
     const infB = this.actor.system.characteristics?.inf?.bonus ?? 0;
     const undivided = (this.actor.system.patronGod || "") === "undivided";

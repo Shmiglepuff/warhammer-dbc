@@ -1,3 +1,4 @@
+import { navigatorTest } from "../../helpers/navigator.mjs";
 // module/sheets/helpers/powers.mjs
 // Психосилы, силы Навигатора, сводка Псайкера и Техночудеса / ресурсы Техножреца.
 
@@ -159,12 +160,11 @@ export function applyPsyPowersContext(context, actor, allItems) {
 export function applyNavigatorPowersContext(context, system, allItems) {
   context.navigatorPowers = allItems.filter(i => i.type === "navigatorPower").map(i => {
     const s    = i.system;
-    const abbr = CHARACTERISTICS[s.testChar]?.abbr ?? s.testChar ?? "";
-    const mod  = s.testMod || 0;
+    const { abbr, mod, threshold } = navigatorTest(system, i, 0, allItems);
     const nm   = splitName(i.name);
     return {
       id: i.id, name: gearNameRu(i.name), nameRu: nm.ru, nameEn: nm.en,
-      threshold:   (system.characteristics?.[s.testChar]?.total ?? 0) + mod,
+      threshold,
       testAbbr:    abbr,
       testLabel:   `${abbr}${mod >= 0 ? "+" : ""}${mod}${s.opposed ? " встр." : ""}`,
       actionLabel: PSY_ACTIONS[s.action] ?? s.action ?? "",
@@ -172,6 +172,7 @@ export function applyNavigatorPowersContext(context, system, allItems) {
       requirement: s.requirement || "",
       powerKind:   s.powerKind || "",
       sustainable: s.sustainable || false,
+      freeSustain: !!s.freeSustain,
       isSustained: s.isSustained || false,
       effect:      s.effect || s.description || ""
     };

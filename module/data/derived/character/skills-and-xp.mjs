@@ -8,15 +8,22 @@ import { SKILL_RANKS } from "../../../constants/characteristics.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../../constants/skills.mjs";
 import { actorHomeworldKey, homeworldByKey } from "../../../constants/homeworlds.mjs";
 import { fastLearnerPctFromTraits } from "../../../constants/fast-learner.mjs";
+import { servitorTask, taskSkillModifier } from "../../../mechanicum/servitor-task.mjs";
 
 export function prepareSkillsAndXp(ctx) {
   const { actor, system, buckets, chars, diseaseAcrobaticsMod, frameState } = ctx;
 
   // ── Навыки ────────────────────────────────────────────────────────────
   const skills = system.skills || {};
+  const task = servitorTask(actor);
   for (const [key, sk] of Object.entries(skills)) {
     const def     = SKILLS_DEF[key];
-    const charVal = def ? (chars[def.char]?.total ?? 0) : 0;
+    // Самехский сервитор Искупления (Механикум, таблица навыков, прим. 1)
+    // опирается на Восприятие при Tech-Use, включая ранние копии из бестиария.
+    const samech = key === "techUse" && (actor?.flags?.["warhammer-dbc"]?.servitor?.base === "redemption"
+      || buckets.trait?.some(t => t.name === "Грабители Руин"));
+    if (samech) sk.testChar = "per";
+    const charVal = def ? (chars[sk.testChar || def.char]?.total ?? 0) : 0;
     let misc      = (key === "acrobatics") ? diseaseAcrobaticsMod : 0;
     // Безусловные модификаторы Фреймов Механикум (DoomBC Core, стр. 273):
     // Эксплоратор (+30 Awareness при активных системах), Ремесленник (−10 Уклонение, снимается Максимусом).
@@ -26,6 +33,7 @@ export function prepareSkillsAndXp(ctx) {
     if (key === "dodge" && frameState?.baseFrame === "artisan" && !frameState.penaltiesNegated) {
       misc -= 10;
     }
+    if (task) misc += taskSkillModifier(task, key);
     sk.miscBonus  = misc;
     sk.total      = charVal + (SKILL_RANKS[sk.rank]?.bonus ?? -20) + misc;
   }
@@ -38,7 +46,9 @@ export function prepareSkillsAndXp(ctx) {
     for (const entry of entries) {
       const entryChar = entry.char || def?.char;
       const charVal   = entryChar ? (chars[entryChar]?.total ?? 0) : 0;
-      entry.total = charVal + (SKILL_RANKS[entry.rank]?.bonus ?? -20);
+      // Лист, быстрые броски и хотбар передают entry.total как готовый порог.
+      entry.total = charVal + (SKILL_RANKS[entry.rank]?.bonus ?? -20)
+        + taskSkillModifier(task, groupKey, entry.specialty);
     }
   }
 

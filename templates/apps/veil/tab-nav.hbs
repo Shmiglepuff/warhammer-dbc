@@ -41,13 +41,48 @@
         <label><small>Поле Геллера</small>
           <select name="jGellar"><option value="ok" {{#if (eq gellar "ok")}}selected{{/if}}>Работает</option><option value="damaged" {{#if (eq gellar "damaged")}}selected{{/if}}>Повреждено</option><option value="off" {{#if (eq gellar "off")}}selected{{/if}}>Не работает</option></select></label>
         <label><small>Оккулум</small>
-          <select name="jOcculum"><option value="ok" {{#if (eq occulum "ok")}}selected{{/if}}>Цел</option><option value="damaged" {{#if (eq occulum "damaged")}}selected{{/if}}>Повреждён (−20)</option><option value="destroyed" {{#if (eq occulum "destroyed")}}selected{{/if}}>Уничтожен (−40)</option></select></label>
+          <select name="jOcculum"><option value="ok" {{#if (eq occulum "ok")}}selected{{/if}}>Цел</option><option value="damaged" {{#if (eq occulum "damaged")}}selected{{/if}}>Повреждён (−20)</option><option value="destroyed" {{#if (eq occulum "destroyed")}}selected{{/if}}>Уничтожен (вслепую)</option></select></label>
         <label class="vx-check"><input type="checkbox" name="jEngine" {{#if warpEngineDmg}}checked{{/if}}/><span>Варп-двигатель повреждён (×2)</span></label>
         <label class="vx-check"><input type="checkbox" name="jEmergency" {{#if emergency}}checked{{/if}}/><span>Экстренный вход (−20)</span></label>
         <label data-tooltip="Чтение знамений и поиск маяка (обычно Psyniscience)"><small>Чутьё</small><select name="jSense">{{#each senseSkills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select></label>
         <label data-tooltip="Направление и выход (обычно Navigation (Warp))"><small>Навигация</small><select name="jNav">{{#each navSkills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select></label>
         <label data-tooltip="Вход в варп (обычно Operate (Voidship) рулевого)"><small>Руление</small><select name="jHelm">{{#each helmSkills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select></label>
       </div>
+      <details class="wide" style="grid-column:1/-1">
+        <summary>Проводник, маршрут и флотилия</summary>
+        <div class="vx-form">
+          <label><small>Проводник</small><select data-journey="route.guide">
+            <option value="nav">Навигатор</option>
+            <option value="psy" {{#if (eq route.guide "psy")}}selected{{/if}}>Псайкер</option>
+            <option value="daemon" {{#if (eq route.guide "daemon")}}selected{{/if}}>Демон</option>
+            <option value="none" {{#if (eq route.guide "none")}}selected{{/if}}>Вслепую</option>
+          </select></label>
+          <label><small>Знание</small><select data-journey="route.knowledge">{{#each levels}}<option value="{{i}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+          <label class="vx-check"><input type="checkbox" data-journey="j.hasMap" {{#if hasMap}}checked{{/if}}/>Есть карта</label>
+          <label><small>Бонус карты к знамениям</small><input type="number" min="-60" max="60" data-journey="j.mapBonus" value="{{mapBonus}}"/></label>
+          <label class="vx-check"><input type="checkbox" data-journey="j.badOmens" {{#if badOmens}}checked{{/if}}/>Дурные знамения</label>
+          <label class="vx-check"><input type="checkbox" data-journey="j.unwarded" {{#if unwarded}}checked{{/if}}/>Без оберегов</label>
+          <label class="vx-check"><input type="checkbox" data-journey="j.urgent" {{#if urgent}}checked{{/if}}/>Ранний выход</label>
+          <label class="vx-check"><input type="checkbox" data-journey="j.allowCorrection" {{#if allowCorrection}}checked{{/if}}/>Вторая коррекция</label>
+          <label><small>Без сознания, № столкновения</small><input type="number" min="0" data-journey="j.unconscious" value="{{unconscious}}"/></label>
+          <label><small>Задержка, дн.</small><input type="number" min="0" data-journey="j.extraDays" value="{{extraDays}}"/></label>
+          <label><small>Иных кораблей</small><input type="number" min="0" data-journey="route.ships" value="{{route.ships}}"/></label>
+          <label><small>Помощников</small><input type="number" min="0" data-journey="route.helpers" value="{{route.helpers}}"/></label>
+          <label><small>Сумма ступеней классов</small><input type="number" min="0" data-journey="route.classes" value="{{route.classes}}"/></label>
+          <label><small>Других двигателей</small><input type="number" min="0" data-journey="route.drives" value="{{route.drives}}"/></label>
+          <label><small>На буксире</small><input type="number" min="0" data-journey="route.tow" value="{{route.tow}}"/></label>
+          <label><small>Practiced Eye</small><input type="number" min="0" data-journey="route.eye" value="{{route.eye}}"/></label>
+          {{#if isGM}}
+          <label><small>Особенностей (1d100 × N)</small><input type="number" min="0" max="12" data-journey="j.featureCount" value="{{featureCount}}"/></label>
+          <label><small>Категория (1d10)</small><input type="number" min="1" max="10" data-journey="route.category" value="{{route.category}}"/></label>
+          <label><small>Тип (1d10)</small><input type="number" min="1" max="10" data-journey="route.type" value="{{route.type}}"/></label>
+          <label><small>Изученность (1d10)</small><input type="number" min="1" max="10" data-journey="route.survey" value="{{route.survey}}"/></label>
+          <label><small>Освещённость (1d10)</small><input type="number" min="1" max="10" data-journey="route.light" value="{{route.light}}"/></label>
+          <label><small>Стабильность (1d10)</small><input type="number" min="1" max="10" data-journey="route.stabilityRoll" value="{{route.stabilityRoll}}"/></label>
+          <small class="wide">{{labels}}</small>
+          {{/if}}
+        </div>
+      </details>
       <div class="vx-jstate">
         <div><small>Маршрут</small><b>{{#if stability}}{{stability}}{{else}}—{{/if}}</b>{{#if stability}}<em>×{{stabilityMult}}</em>{{/if}}</div>
         <div><small>Длительность</small><b>{{#if baseDuration}}{{baseDuration}}{{else}}—{{/if}}</b>{{#if baseDuration}}<em>дн.</em>{{/if}}</div>
@@ -95,7 +130,7 @@
     {{/if}}
     <ol class="vx-steps">
       <li><span class="n">0</span><div class="b"><b>Подготовка</b><div class="bt">
-        <button type="button" class="cg-raw vx-jbtn" data-act="jStability">{{{veilIcon "die"}}}Стабильность</button>
+        <button type="button" class="cg-raw vx-jbtn" data-act="jStability">{{{veilIcon "die"}}}Признаки пути</button>
         <button type="button" class="cg-raw vx-jbtn" data-act="jDuration">{{{veilIcon "hourglass"}}}Длительность</button></div></div></li>
       <li><span class="n">1</span><div class="b"><b>Знамения</b><div class="bt">
         <button type="button" class="cg-raw vx-jbtn" data-act="jOmens">{{{veilIcon "eye"}}}Чтение знамений</button></div></div></li>
@@ -112,7 +147,8 @@
         <button type="button" class="cg-raw vx-jbtn" data-act="jExit">{{{veilIcon "door"}}}Выход из варпа</button>
         <button type="button" class="cg-raw vx-jbtn danger" data-act="jStorm">{{{veilIcon "storm"}}}Варп-шторм</button></div></div></li>
     </ol>
-    <div class="vx-hint">Шаг 0 определяет стабильность и длительность; каждый следующий шаг бросает нужный тест по реальным навыкам Проводника. Варп-столкновения — раз в 5 дней. Варп-шторм истончает Завесу сцены.</div>
+    {{#if pending}}<button type="button" class="cg-raw vx-jbtn" data-act="jSpend">Списать припасы за {{days}} + {{extraDays}} дн. (только для ручного перехода)</button>{{/if}}
+    <div class="vx-hint">Шаг 0 определяет признаки и длительность пути. каждый следующий шаг бросает нужный тест по реальным навыкам Проводника. Варп-столкновения — раз в 5 дней. Варп-шторм истончает Завесу сцены.</div>
   </section>
   {{/with}}
 </div>

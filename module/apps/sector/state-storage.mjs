@@ -45,7 +45,7 @@ export function syncFoundryCanvasThrottle(isOpen) {
 
 // ── Палитра «имперской картографии»: выцветшие, тяжёлые цвета ───────────
 export const STAR_COLOR = {
-  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8eef8",
+  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8eef8", blueWhiteStar: "#b7dafa", yellowWhiteStar: "#ffedbb",
   blueGiant: "#7ab8f0", redGiant: "#d04c2c", supergiant: "#f6e2a6", whiteDwarf: "#d9e4f2",
   neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42",
   whiteHole: "#eef8ff", redHole: "#ff3348", greenStar: "#38f08c", violetStar: "#c062ff",

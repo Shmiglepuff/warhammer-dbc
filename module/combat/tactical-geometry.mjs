@@ -1,3 +1,4 @@
+import { isLobotomizedKataphron, servitorWillBonus } from "../mechanicum/servitor-passives.mjs";
 import { nightSupport, wallArmor } from "../elite/night-support.mjs";
 // module/combat/tactical-geometry.mjs
 // Тактическая геометрия боя DoomBC: дистанции, полосы дальности, окружение/фланг,
@@ -903,7 +904,17 @@ export function wireSuppressiveChatActions() {
         try {
           const pinMod = parseInt(btn.dataset.pinningMod ?? "-20", 10) || -20;
           const wpTotal = Number(targetActor.system?.characteristics?.wp?.total) || 0;
-          const threshold = wpTotal + pinMod;
+          if (isLobotomizedKataphron(targetActor)) {
+            const immune = {
+              speaker: globalThis.ChatMessage.getSpeaker?.({ actor: targetActor }) ?? { alias: targetActor.name },
+              content: `<div class="wh-roll-result"><div class="roll-header">${esc(targetActor.name)}</div>
+                <div class="roll-success">Полная лоботомия Катафрона · иммунитет к Подавлению.</div></div>`
+            };
+            await globalThis.ChatMessage.create(globalThis.game?.settings ? applyChatMode(immune, chatMode()) : immune);
+            return;
+          }
+          const servoBonus = servitorWillBonus(targetActor);
+          const threshold = wpTotal + pinMod + servoBonus;
           const roll = await new globalThis.Roll("1d100").evaluate();
           const res = evalTest(roll.total, threshold, testOpts(targetActor, "wp"));
           const pinnedNow = !res.success;
@@ -917,7 +928,7 @@ export function wireSuppressiveChatActions() {
             speaker: globalThis.ChatMessage.getSpeaker?.({ actor: targetActor }) ?? { alias: targetActor.name },
             content: `<div class="wh-roll-result">
               <div class="roll-header">${rollIcon("shield", pinnedNow ? "#ff6b6b" : "#4dffa6")}Тест на Подавление — ${esc(targetActor.name)}</div>
-              <div class="roll-threshold">WP ${wpTotal} ${pinMod >= 0 ? `+${pinMod}` : pinMod} → Порог: <b>${threshold}</b></div>
+              <div class="roll-threshold">WP ${wpTotal} ${pinMod >= 0 ? `+${pinMod}` : pinMod}${servoBonus ? " +20 (Профильный Боец)" : ""} → Порог: <b>${threshold}</b></div>
               <div class="roll-dice">Бросок 1d100: <b>${roll.total}</b></div>
               <div class="roll-outcome">${outcomeHtml}${testNotes(res)}</div>
             </div>`,

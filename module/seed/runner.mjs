@@ -1,3 +1,4 @@
+import { registerVoidFleetControls } from "./libraries/void-fleet-controls.mjs";
 // module/seed/runner.mjs
 // ════════════════════════════════════════════════════════════════════════════
 //  Заливка встроенных библиотек в компендиумы.
@@ -89,6 +90,13 @@ const SEED_CODE_FILES = [
   "seed/libraries/nightlords-implants.mjs",
   "seed/libraries/arsenal-equipment.mjs",
   "seed/libraries/arsenal-powers.mjs",
+  "constants/void-adversaries-data.mjs", "seed/void-squadron.mjs",
+  "seed/libraries/void-adversaries.mjs",
+  "seed/libraries/void-beasts.mjs",
+  "seed/libraries/void-edition.mjs",
+  "seed/libraries/void-fleet-controls.mjs",
+  "seed/libraries/void-ork-upgrades.mjs",
+  "seed/libraries/void-rules-data.mjs",
   "seed/libraries/actors.mjs"
 ];
 /** Подпись = ETag'и библиотек сидера + самого кода заливки (дедуплицируем общие файлы в прогоне). */
@@ -227,6 +235,7 @@ class SeedMenu extends ApplicationV2 {
       chemistry: "Химия", gear: "Снаряжение", tools: "Инструменты", traits: "Черты",
       "traits+mutations": "Черты рас, мутации и Дары", diseases: "Болезни", "armour-systems": "Системы силовой брони",
       "armor-mods+weapon-mods": "Модификации брони и оружия", talents: "Таланты", implants: "Импланты",
+      "void-edition": "Книга Пустоты · справочник, таблицы и эскадры",
       arsenal: "Оружие, броня, щиты, боеприпасы, психосилы, техночудеса, корабли", vehicles: "Техника", bestiary: "Бестиарий", nightlords: "Повелители Ночи (Liber Noctis)",
       "navigator-powers": "Силы Навигатора"
     };
@@ -324,7 +333,7 @@ export async function runStartupSync() {
     const savedSigs = game.settings.get(NS, "seedSignatures") || {};
     let debugOn = false;
     try { debugOn = Boolean(game.settings.get(NS, "debugLogging")); } catch { /* настройка может отсутствовать */ }
-    const seedAlreadyUpToDate = Boolean(curVer) && seedVer === curVer && Object.keys(savedSigs).length > 0 && !debugOn;
+    const seedAlreadyUpToDate = Boolean(curVer) && seedVer === curVer && Boolean(savedSigs["void-edition"]) && !debugOn;
     if (!seedAlreadyUpToDate) {
       await runSeeding();
     }
@@ -422,6 +431,7 @@ Hooks.once("ready", () => {
     syncWorldActors: syncWorldActorsProxy,
     syncActor: syncActorFromLibrariesProxy
   });
+  registerVoidFleetControls();
   if (!game.user.isGM || (game.users.activeGM && game.users.activeGM !== game.user)) return;
   let resolveSync;
   game.warhammerDBC._startupSyncDone = new Promise(resolve => { resolveSync = resolve; });

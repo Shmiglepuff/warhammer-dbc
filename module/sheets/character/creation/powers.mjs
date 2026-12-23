@@ -1,7 +1,8 @@
 // module/sheets/character/creation/powers.mjs
 // Выдача стартовых психосил, техночудес, сил навигатора и мутаций Дома Навигаторов.
 
-import { NAVIGATOR_MUTATION_BY_KEY, navigatorHouseByKey, navigatorMutationForRoll } from "../../../constants/navigator-houses.mjs";
+import { NAVIGATOR_MUTATION_BY_KEY, navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
+import { canGainNavigatorMutation, chooseNavigatorMutation, navigatorMutationKeys } from "../navigator-mutations.mjs";
 import { techPowerXpCost } from "../../../constants/tech-powers-library.mjs";
 import { packDocs } from "../../../helpers/pack-cache.mjs";
 
@@ -69,13 +70,19 @@ export class PowersCreationMixin {
   /** Фиксированные стартовые Силы навигатора: бесплатны, не создаются повторно. */
   async _grantCreationNavigatorPowers(names, source = "", testMods = {}) {
     const pack = game.packs?.get?.("warhammer-dbc.navigator-powers");
-    if (!pack || !names?.length) return 0;
-    const docs = await packDocs(pack.collection);
+    if (!names?.length) return 0;
+    const docs = pack ? await packDocs(pack.collection) : [];
+    // При создании нового мира пак может ещё заполняться либо быть от старой редакции.
+    let fallback;
     const existing = new Map(this.actor.items.filter(item => item.type === "navigatorPower").map(item => [item.name, item]));
     const data = [];
     const pendingUpdates = [];
     for (const name of [...new Set(names)]) {
-      const doc = docs.find(item => item.type === "navigatorPower" && item.name === name);
+      let doc = docs.find(item => item.type === "navigatorPower" && item.name === name);
+      if (!doc) {
+        fallback ??= (await import("../../../constants/navigator-powers.mjs")).NAVIGATOR_POWER_LIBRARY;
+        doc = fallback.find(item => item.name === name);
+      }
       if (!doc) continue;
       const testMod = Number(testMods?.[name]) || 0;
       const old = existing.get(doc.name);
@@ -93,7 +100,7 @@ export class PowersCreationMixin {
         }
         continue;
       }
-      const itemData = doc.toObject();
+      const itemData = doc.toObject ? doc.toObject() : structuredClone(doc);
       delete itemData._id;
       delete itemData.folder;
       delete itemData.sort;
@@ -111,7 +118,7 @@ export class PowersCreationMixin {
   }
 
   /** Одна стартовая мутация Навигатора: броски и числовые эффекты фиксируются один раз. */
-  async _grantCreationNavigatorMutation(mutation, house, roll = null) {
+  async _grantCreationNavigatorMutation(mutation, house, roll = null, attempts = []) {
     if (!mutation || !house) return { created: false, traits: 0 };
     const old = this.actor.items.find(item => item.type === "mutation" &&
       (item.getFlag("warhammer-dbc", "navigatorMutation.key") === mutation.key || item.name === mutation.name));
@@ -167,17 +174,18 @@ export class PowersCreationMixin {
     }
 
     if (Object.keys(updates).length) await this.actor.update(updates);
-    const traits = await this._createTraitsFromList(mutation.traits || [], `Дом Навигатора: ${house.name}`);
+    const source = house.key === "corruption" ? "Порча · Мутации навигаторов" : `Дом Навигатора: ${house.name}`;
+    const traits = await this._createTraitsFromList(mutation.traits || [], source);
     const [item] = await this.actor.createEmbeddedDocuments("Item", [{
       name: mutation.name,
       type: "mutation",
       system: {
         benefit: [mutation.text, ...resolved].join(" "),
-        source: `Дом Навигатора: ${house.name}`,
+        source,
         roll: roll == null ? "Выбор" : String(roll),
-        notes: "Книга Пустоты, стр. 180."
+        notes: "Книга Пустоты, стр. 154."
       },
-      flags: { "warhammer-dbc": { navigatorMutation: { key: mutation.key, houseKey: house.key, roll, rolls } } }
+      flags: { "warhammer-dbc": { navigatorMutation: { key: mutation.key, houseKey: house.key, roll, rolls, attempts } } }
     }]);
     return { created: true, traits, item };
   }
@@ -187,34 +195,29 @@ export class PowersCreationMixin {
     const house = typeof houseOrKey === "string" ? navigatorHouseByKey(houseOrKey) : houseOrKey;
     if (!house) return { mutations: 0, traits: 0, corruption: 0 };
     const flagged = this.actor.items.filter(item => item.type === "mutation" && item.getFlag("warhammer-dbc", "navigatorMutation"));
-    const used = new Set(flagged.map(item => item.getFlag("warhammer-dbc", "navigatorMutation.key")));
+    const used = navigatorMutationKeys(this.actor.items);
     const selected = [];
-    const incompatible = mutation => used.has(mutation.key)
-      || (mutation.incompatible || []).some(key => used.has(key))
-      || [...used].some(key => NAVIGATOR_MUTATION_BY_KEY[key]?.incompatible?.includes(mutation.key));
 
     if (house.mutationChoices) {
       const have = flagged.filter(item => item.getFlag("warhammer-dbc", "navigatorMutation.houseKey") === house.key).length;
       if (have < 1) {
         const key = house.mutationChoices.includes(mutationKey) ? mutationKey : house.mutationChoices[0];
         const mutation = NAVIGATOR_MUTATION_BY_KEY[key];
-        if (mutation && !incompatible(mutation)) selected.push({ mutation, roll: null });
+        if (canGainNavigatorMutation(mutation,used)) selected.push({ mutation, roll: null });
       }
     } else {
       const have = flagged.filter(item => item.getFlag("warhammer-dbc", "navigatorMutation.houseKey") === house.key).length;
-      let guard = 0;
-      while (have + selected.length < (Number(house.randomMutations) || 0) && guard++ < 200) {
-        const roll = await this._rollWoundsFormula("1d100");
-        const mutation = navigatorMutationForRoll(roll);
-        if (!mutation || incompatible(mutation)) continue; // дубли и запрещённые пары перебрасываются
-        used.add(mutation.key);
-        selected.push({ mutation, roll });
+      while (have + selected.length < (Number(house.randomMutations) || 0)) {
+        const entry = await chooseNavigatorMutation(this.actor,used,()=>this._rollWoundsFormula("1d100"),{start:true});
+        if (!entry) break;
+        used.add(entry.mutation.key);
+        selected.push(entry);
       }
     }
 
     let mutations = 0, traits = 0;
     for (const entry of selected) {
-      const result = await this._grantCreationNavigatorMutation(entry.mutation, house, entry.roll);
+      const result = await this._grantCreationNavigatorMutation(entry.mutation, house, entry.roll, entry.attempts);
       if (result.created) mutations++;
       traits += result.traits || 0;
     }

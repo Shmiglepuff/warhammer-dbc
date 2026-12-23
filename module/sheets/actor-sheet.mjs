@@ -2,6 +2,7 @@
 // Контекст вкладок вынесен в module/sheets/actor/*.mjs, методы — в module/sheets/character/*.mjs.
 
 import { wireEngine } from "../loyalists/engine.mjs";
+import { servitorBase } from "../mechanicum/servitor-bases.mjs";
 import { wireCoreEngines, hasChaosPactElite } from "../automation/apps/elite-hub/sheet-panel.mjs";
 import { handleStaleChunkError } from "../helpers/chunk-guard.mjs";
 import { isAeldariBranch } from "../constants/aeldari-branches.mjs";
@@ -103,6 +104,9 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     const system  = this.actor.system;
     const { whTabOn, tabNeed } = resolveTabNeed(this, options);
     context.whTabOn = whTabOn;
+    context.servitorBase = servitorBase(this.actor);
+    if (context.servitorBase && whTabOn.cogitator) await ensureActorTabTemplate("cogitator");
+    context.canCreateServitor = !!globalThis.game?.user?.can?.("ACTOR_CREATE");
     context.svgUid = String(this.actor.uuid || this.actor.id || "x").replace(/[^A-Za-z0-9_-]/g, "-");
 
     const isChar = this.actor.type === "character";
@@ -624,6 +628,13 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
 
   _bindTabListeners(html, onlyTab = null) {
     const need = (binder) => needListener(onlyTab, binder);
+    if (need("cogitator")) {
+      html.find("[data-sv-console]").each((_i, root) => {
+        import("../mechanicum/servitor-ui.mjs").then(m => {
+          if (root.isConnected) m.mountCogitator(root, {actor:this.actor, editable:this.isEditable});
+        }).catch(e => { root.textContent = e.message; console.error("Warhammer DBC | Когитатор",e); });
+      });
+    }
 
     if (need("haemReadOnly")) {
       html.find(".haem-step-head").click(ev => {
@@ -765,7 +776,13 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (need("conditions"))  bindConditions.call(this, html);
     if (need("activeBuffs")) bindActiveBuffs.call(this, html);
     if (need("combat"))      bindCombat.call(this, html);
-    if (need("minions"))     bindMinions.call(this, html);
+    if (need("minions")) {
+      bindMinions.call(this, html);
+      html.find("[data-sv-retinue]").click(ev => {
+        ev.preventDefault();
+        game.warhammerDBC.openServitorCreator(this.actor);
+      });
+    }
     if (need("relations")) {
       import("./character/listeners/relations.mjs")
         .then(m => m.bindRelations.call(this, html))
