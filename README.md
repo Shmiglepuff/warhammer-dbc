@@ -3,8 +3,8 @@
 Полноценная русскоязычная система для **Foundry VTT (v13 – v14)** по вселенной **Warhammer 40,000: Doom Black Crusade (DoomBC)**, объединяющая правила Хаоса, Лоялистов Империума, Повелителей Ночи, Аэльдари, пустотных перелётов, техники и масштабных битв.
 
 ![Foundry VTT](https://img.shields.io/badge/Foundry%20VTT-v13%20%E2%80%94%20v14-orange)
-![Version](https://img.shields.io/badge/version-0.9.14-emerald)
-![Tests](https://img.shields.io/badge/tests-1501%20passing-brightgreen)
+![Version](https://img.shields.io/badge/version-0.9.15-emerald)
+![Tests](https://img.shields.io/badge/tests-1507%20passing-brightgreen)
 ![Compendiums](https://img.shields.io/badge/compendiums-28%20packs-blue)
 
 ---
@@ -25,7 +25,9 @@
 
 Откройте **Картограф сектора → Паутина → Комморра → Коршпур → В район**. Клавиша **C** опускает камеру на улицу. В редакторе можно строить улицы по точкам, менять ярусы и освещение, связывать карты порталами и переносить кварталы в боевые сцены Foundry.
 
-[Руководство для ведущей](COMMORRAGH-DISTRICTS.md) · [Набор карт для импорта](https://github.com/Shmiglepuff/warhammer-dbc/releases/download/v0.9.14/Commorragh-maps.zip)
+В районе откройте **Объекты → Вид и производительность → Дальность детализации**. По умолчанию действует автоматический режим. Чтобы видеть резьбу и мелкие детали издалека, выберите **Дальняя** или **Максимальная**. Выбор сохраняется отдельно для каждого участника в этом мире на текущем устройстве.
+
+[Руководство для ведущей](COMMORRAGH-DISTRICTS.md) · [Набор карт для импорта](https://github.com/Shmiglepuff/warhammer-dbc/releases/download/v0.9.15/Commorragh-maps.zip)
 
 ## Установка в Foundry VTT
 
