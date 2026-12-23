@@ -72,3 +72,48 @@ export function installPackCache(_warm = []) {
   }
   Hooks.on("updateCompendium", pack => { if (pack?.collection) invalidatePack(pack.collection); });
 }
+
+/**
+ * Свежие поля из БД Foundry без создания Item/Actor. Кэшированный pack.index
+ * используем только для проверки полноты, его folder после переноса устаревает.
+ * Неподдерживаемый запрос или неполный ответ — читаем обычные документы.
+ */
+export async function freshPackRows(pack, fields = []) {
+  const cls = pack.documentClass;
+  if (typeof cls?.database?.get === "function" && pack.index?.size) {
+    try {
+      const rows = await cls.database.get(cls, {
+        query: {}, pack: pack.collection, index: true,
+        indexFields: ["_id", "folder", "name", "type", ...fields]
+      }, game.user);
+      const ids = new Set();
+      const complete = Array.isArray(rows) && rows.length === pack.index.size && rows.every(row => {
+        if (!row?._id || ids.has(row._id) || !pack.index.has(row._id)) return false;
+        if (row.folder !== null && typeof row.folder !== "string") return false;
+        if (!row.name || !row.type || (fields.length && !row.system)) return false;
+        ids.add(row._id);
+        return true;
+      });
+      if (complete) return rows;
+    } catch { /* несовместимый backend — полный запрос ниже */ }
+  }
+  return pack.getDocuments();
+}
+
+/** Загружаем документы только для выбранных строк, сохраняя порядок исходного списка. */
+export async function selectedPackDocs(pack, select) {
+  const rows = await freshPackRows(pack);
+  if (!rows.length || rows[0].id != null) return rows;
+  const wanted = select(rows);
+  if (!wanted.length) return [];
+  const ids = wanted.map(d => d._id);
+  let docs;
+  try { docs = await pack.getDocuments({ _id__in: ids }); }
+  catch { return pack.getDocuments(); }
+  const byId = new Map(docs.map(d => [d.id, d]));
+  if (wanted.some(r => {
+    const d = byId.get(r._id);
+    return !d || d.name !== r.name || (d.folder?.id ?? d.folder ?? null) !== r.folder;
+  })) return pack.getDocuments();
+  return ids.map(id => byId.get(id));
+}

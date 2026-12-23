@@ -2,7 +2,7 @@
 // Идемпотентная заливка трейтов и талантов кастомных элитных архетипов в компендиумы Foundry.
 
 import { NS, isActiveGM, getSetting, toSlug } from "../../core/utils.mjs";
-import { invalidatePack } from "../../../helpers/pack-cache.mjs";
+import { invalidatePack, selectedPackDocs } from "../../../helpers/pack-cache.mjs";
 import {
   CUSTOM_ELITES,
   ROOT_FOLDER,
@@ -121,8 +121,15 @@ export async function seedCustomElitesToCompendiums(elites = CUSTOM_ELITES, opts
       continue;
     }
 
-    const docs = typeof pack.getDocuments === "function" ? await pack.getDocuments() : [];
     let rootFolder = findPackFolder(pack, ROOT_FOLDER, null);
+    const roots = new Set(packFolderList(pack).filter(f => f.name === ROOT_FOLDER).map(folderIdOf));
+    const groups = new Set(validElites.map(e => e.name));
+    const children = new Set(packFolderList(pack)
+      .filter(f => groups.has(f.name) && (roots.has(folderIdOf(f.folder)) || (!rootFolder && !f.folder)))
+      .map(folderIdOf));
+    const docs = typeof pack.getDocuments === "function"
+      ? await selectedPackDocs(pack, rows => rows.filter(row => children.has(row.folder)))
+      : [];
 
     // Предварительно оцениваем недостающие, изменившиеся и устаревшие документы в папке элитки (быстрый выход без unlock)
     const elitePlans = validElites.map(elite => {

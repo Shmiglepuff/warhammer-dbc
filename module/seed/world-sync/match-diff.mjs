@@ -262,7 +262,10 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
       continue;
     }
     if (want[k] === undefined) continue;
-    if (typeKey === "component" && (k === "hull" || k === "chars") && want[k] && !Array.isArray(want[k]) && typeof want[k] === "object") {
+    // Foundry объединяет объекты. Поля разгрузки, которых нет в книге (например, beltMounts),
+    // сохраняются у экземпляра. Повторно писать неизменённую разгрузку не нужно.
+    const mergeFields = (typeKey === "component" && (k === "hull" || k === "chars")) || k === "rig";
+    if (mergeFields && want[k] && !Array.isArray(want[k]) && typeof want[k] === "object") {
       for (const [field, value] of Object.entries(want[k])) {
         const path = k + "." + field;
         if (!manualFields.has(path) && !deepEqual(cur[k]?.[field], value)) upd["system." + path] = cloneVal(value);

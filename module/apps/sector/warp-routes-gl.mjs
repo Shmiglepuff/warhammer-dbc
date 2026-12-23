@@ -6,6 +6,7 @@
 //    янтарно-красные, багровые и пурпурные разряды с бегущей HDR-вспышкой.
 
 import { atlasSize } from "./atlas-geometry.mjs";
+import { startProgramBatch } from "./webgl/shaders.mjs";
 import { routeCurve } from "./map-backdrop.mjs";
 import { systemWorldY } from "./sector-bodies-gl.mjs";
 
@@ -210,45 +211,10 @@ void main() {
 }
 `;
 
-function linkBatch(gl, specs) {
-  const pending = specs.map(([vsSrc, fsSrc, uniformNames]) => {
-    const vs = gl.createShader(gl.VERTEX_SHADER);
-    gl.shaderSource(vs, vsSrc);
-    gl.compileShader(vs);
-    const fs = gl.createShader(gl.FRAGMENT_SHADER);
-    gl.shaderSource(fs, fsSrc);
-    gl.compileShader(fs);
-    const prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    return { vs, fs, prog, uniformNames };
-  });
-  const out = [];
-  try {
-    for (const it of pending) {
-      if (!gl.getProgramParameter(it.prog, gl.LINK_STATUS)) {
-        const log = (!gl.getShaderParameter(it.vs, gl.COMPILE_STATUS) && gl.getShaderInfoLog(it.vs))
-          || (!gl.getShaderParameter(it.fs, gl.COMPILE_STATUS) && gl.getShaderInfoLog(it.fs))
-          || gl.getProgramInfoLog(it.prog) || "warp route program link error";
-        throw new Error(log);
-      }
-      gl.deleteShader(it.vs); gl.deleteShader(it.fs);
-      it.vs = null; it.fs = null;
-      const u = {};
-      for (const k of it.uniformNames) u[k] = gl.getUniformLocation(it.prog, k);
-      out.push({ prog: it.prog, u });
-    }
-    return out;
-  } catch (err) {
-    for (const it of pending) {
-      if (it.vs) gl.deleteShader(it.vs);
-      if (it.fs) gl.deleteShader(it.fs);
-      if (it.prog) gl.deleteProgram(it.prog);
-    }
-    throw err;
-  }
-}
+export const ROUTE_PROGRAMS = [
+  ["stable", STABLE_VS, STABLE_FS, ["uViewProj", "uTime", "uOpacity", "uWidthScale"]],
+  ["perilous", PERILOUS_VS, PERILOUS_FS, ["uViewProj", "uTime", "uOpacity", "uWidthScale", "uJitterScale"]]
+];
 
 function makeBuilder() {
   return { verts: [], indices: [], vertexCount: 0 };
@@ -325,14 +291,10 @@ export function warpRouteArchHeight(span, cw = 2000) {
 }
 
 export class WarpRoutesGL {
-  constructor(gl) {
+  constructor(gl, programs = startProgramBatch(gl, ROUTE_PROGRAMS).poll()) {
     this.gl = gl;
-    const [stableProg, perilousProg] = linkBatch(gl, [
-      [STABLE_VS, STABLE_FS, ["uViewProj", "uTime", "uOpacity", "uWidthScale"]],
-      [PERILOUS_VS, PERILOUS_FS, ["uViewProj", "uTime", "uOpacity", "uWidthScale", "uJitterScale"]]
-    ]);
-    this.stableProg = stableProg;
-    this.perilousProg = perilousProg;
+    this.stableProg = programs.stable;
+    this.perilousProg = programs.perilous;
     this.stableMesh = makeMesh(gl);
     this.perilousMesh = makeMesh(gl);
     this._sig = "";

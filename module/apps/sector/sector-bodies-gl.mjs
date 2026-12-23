@@ -407,14 +407,16 @@ export function link(gl, vsSrc, fsSrc, uniformNames) {
 const _projTmp = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
 const DEFAULT_LIGHT_VIEW = new Float32Array([0.66, 0.46, 0.59]);
 
+export const BODY_PROGRAM = ["body", BODY_VS, BODY_FS, [
+  "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
+  "uTime", "uKind", "uVariant", "uStarStyle", "uHasRing", "uShattered", "uSeed", "uAlpha", "uHighlight",
+  "uColA", "uColB", "uAtmoCol", "uLightDir", "uNoise3D"
+]];
+
 export class SectorBodiesGL {
   constructor(gl, opts = {}) {
     this.gl = gl;
-    this.prog = link(gl, BODY_VS, BODY_FS, [
-      "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
-      "uTime", "uKind", "uVariant", "uStarStyle", "uHasRing", "uShattered", "uSeed", "uAlpha", "uHighlight",
-      "uColA", "uColB", "uAtmoCol", "uLightDir", "uNoise3D"
-    ]);
+    this.prog = opts.program ?? link(gl, ...BODY_PROGRAM.slice(1));
     this.noise3DTex = createNoise3DTexture(gl);
     this.vao = gl.createVertexArray();
     this.vbo = gl.createBuffer();

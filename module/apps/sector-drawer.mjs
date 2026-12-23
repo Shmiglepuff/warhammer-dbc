@@ -3,10 +3,11 @@
 
 import { captureScroll } from "../helpers/scroll-keeper.mjs";
 import { esc } from "../helpers/html.mjs";
+import { setHoloAmbienceActive } from "./sector/holo-audio.mjs";
 import {
   EL_ID, ZONE_KINDS, ROUTE_KINDS, D, RT, editing, setOpenFlag, registerSectorSettings, registerSectorCallbacks,
   atlas, atlasRaw, rawEnvelope, inspObjKey, fitViewRect, activeAtlasName, setActiveAtlas, purgeDeletedActor,
-  findAtlasIdForSystem, isProtectorateEnabled, syncFoundryCanvasThrottle, isRealGM, isActorVisibleInCurrentView
+  findAtlasIdForSystem, isProtectorateEnabled, isRealGM, isActorVisibleInCurrentView
 } from "./sector/state-storage.mjs";
 import { buildCtx, handleSectorFleetSocket } from "./sector/systems-ctx.mjs";
 import {
@@ -22,7 +23,6 @@ import { wireSectorDrawer } from "./sector/editor-wire.mjs";
 import { worldProfile } from "./sector/journal-import.mjs";
 
 export { ZONE_KINDS, ROUTE_KINDS, registerSectorSettings, openProtectorate, openWebwayTab, handleSectorFleetSocket, worldProfile };
-
 export function initSectorDrawer() {
   let el = document.getElementById(EL_ID);
   if (el?.dataset?.sxHydrated === "1") return;
@@ -36,7 +36,7 @@ export function initSectorDrawer() {
   const compassImg = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp")
     ?? "/systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp";
   el.innerHTML = `
-    <a class="sx-handle sx-winged" data-act="toggle" data-tooltip="Картограф сектора">
+    <a class="sx-handle sx-winged" role="button" tabindex="0" data-act="toggle" data-tooltip="Картограф сектора">
       <span class="sx-wing is-left" aria-hidden="true"></span>
       <span class="sx-handle-plate"><i class="fa-solid fa-book-atlas"></i><span class="sx-handle-tx"><small class="sx-handle-eye">КАРТА СЕКТОРА</small><span class="sx-handle-name"></span></span><i class="fa-solid fa-chevron-down sx-handle-car"></i></span>
       <span class="sx-wing is-right" aria-hidden="true"></span>
@@ -139,7 +139,7 @@ export function refreshSectorDrawer() {
   RT.busy = true;
   try {
     el.classList.toggle("open", D.open); document.body?.classList?.toggle("wh-sector-open", Boolean(D.open));
-    syncFoundryCanvasThrottle(Boolean(D.open));
+    setHoloAmbienceActive(D.open);
     el.classList.toggle("is-edit", editing());
     el.classList.toggle("is-player-view", isRealGM() && Boolean(D.asPlayer));
     el.querySelector(".sx-handle-name").textContent = activeAtlasName();

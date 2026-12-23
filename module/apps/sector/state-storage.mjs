@@ -2,7 +2,6 @@
 //  КАРТОГРАФ СЕКТОРА — константы, клиентское состояние и хранилище атласа.
 // ════════════════════════════════════════════════════════════════════════
 
-import { setHoloAmbienceActive } from "./holo-audio.mjs";
 import { getCampaignModeDef } from "../../constants/campaign-modes.mjs";
 import {
   W, H, MIN_W, MAX_W, MIN_H, MAX_H, CANVAS_PRESETS, PRIMARY_ID,
@@ -25,23 +24,6 @@ export {
 export const NS = "warhammer-dbc";
 export const KEY = "sectorAtlas";
 export const EL_ID = "wh-sector";
-
-export function syncFoundryCanvasThrottle(isOpen) {
-  setHoloAmbienceActive(Boolean(isOpen));
-  try {
-    const ticker = globalThis.canvas?.app?.ticker;
-    if (!ticker) return;
-    if (isOpen) {
-      if (globalThis._whPrevCanvasMaxFPS === undefined) {
-        globalThis._whPrevCanvasMaxFPS = Number(ticker.maxFPS) || 0;
-      }
-      ticker.maxFPS = 2;
-    } else if (globalThis._whPrevCanvasMaxFPS !== undefined) {
-      ticker.maxFPS = globalThis._whPrevCanvasMaxFPS;
-      delete globalThis._whPrevCanvasMaxFPS;
-    }
-  } catch { /* ignore */ }
-}
 
 // ── Палитра «имперской картографии»: выцветшие, тяжёлые цвета ───────────
 export const STAR_COLOR = {

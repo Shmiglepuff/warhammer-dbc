@@ -774,7 +774,8 @@ function beginShader(gl, type, src) {
   return sh;
 }
 
-function finalizeProgramBatch(gl, specs) {
+export function startProgramBatch(gl, specs, parallel = false) {
+  const ext = parallel && gl.getExtension?.("KHR_parallel_shader_compile");
   // 1. Компилируем все вершинные/фрагментные шейдеры и линкуем программы в одном пакете,
   // чтобы ANGLE / KHR_parallel_shader_compile компилировал их параллельно на фоновых потоках GPU-драйвера.
   const pending = specs.map(([key, vsSrc, fsSrc, uniformNames]) => {
@@ -786,7 +787,28 @@ function finalizeProgramBatch(gl, specs) {
     gl.linkProgram(prog);
     return { key, vs, fs, prog, uniformNames };
   });
-  // 2. Проверяем статус линковки и собираем uniform-локации одним проходом в конце.
+  // LINK_STATUS может ждать драйвер сотни миллисекунд. Пока нет готовности,
+  // не запрашиваем ни статус линковки, ни расположение uniform-переменных.
+  return {
+    poll() {
+      if (ext && pending.some(p => !gl.getProgramParameter(p.prog, ext.COMPLETION_STATUS_KHR))) return null;
+      return finalizeProgramBatch(gl, pending);
+    },
+    cancel() { releaseBatch(gl, pending); }
+  };
+}
+
+function releaseBatch(gl, pending) {
+  for (const item of pending) {
+    if (item.vs) gl.deleteShader(item.vs);
+    if (item.fs) gl.deleteShader(item.fs);
+    if (item.prog) gl.deleteProgram(item.prog);
+  }
+  pending.length = 0;
+}
+
+function finalizeProgramBatch(gl, pending) {
+  // Проверяем статус линковки и собираем uniform-локации одним проходом в конце.
   const out = {};
   try {
     for (const item of pending) {
@@ -808,20 +830,17 @@ function finalizeProgramBatch(gl, specs) {
       for (const name of item.uniformNames) u[name] = gl.getUniformLocation(item.prog, name);
       out[item.key] = { prog: item.prog, u };
     }
+    pending.length = 0;
     return out;
   } catch (err) {
-    for (const item of pending) {
-      if (item.vs) gl.deleteShader(item.vs);
-      if (item.fs) gl.deleteShader(item.fs);
-      if (item.prog) gl.deleteProgram(item.prog);
-    }
+    releaseBatch(gl, pending);
     throw err;
   }
 }
 
-export function createHololithPrograms(gl, galaxyOpts = {}) {
+export function startHololithPrograms(gl, galaxyOpts = {}, extra = [], parallel = false) {
   const galaxyFs = buildGalaxyFS(galaxyOpts);
-  return finalizeProgramBatch(gl, [
+  return startProgramBatch(gl, [
     ["galaxy", FULLSCREEN_VS, galaxyFs, [
       "uCamEye", "uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY",
       "uDiskScale", "uTime", "uSeed", "uNebulaGain", "uSpiralGain",
@@ -839,6 +858,11 @@ export function createHololithPrograms(gl, galaxyOpts = {}) {
     ]],
     ["bright", FULLSCREEN_VS, BRIGHT_FS, ["uScene", "uSceneUvScale", "uThreshold", "uKnee"]],
     ["blur", FULLSCREEN_VS, BLUR_FS, ["uTex", "uDir"]],
-    ["composite", FULLSCREEN_VS, COMPOSITE_FS, ["uScene", "uBloom", "uBloomGain", "uTexelSize", "uSceneUvScale", "uTacMode", "uTime"]]
-  ]);
+    ["composite", FULLSCREEN_VS, COMPOSITE_FS, ["uScene", "uBloom", "uBloomGain", "uTexelSize", "uSceneUvScale", "uTacMode", "uTime"]],
+    ...extra
+  ], parallel);
+}
+
+export function createHololithPrograms(gl, galaxyOpts = {}) {
+  return startHololithPrograms(gl, galaxyOpts).poll();
 }

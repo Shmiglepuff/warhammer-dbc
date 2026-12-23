@@ -8,6 +8,7 @@
 //  game.warhammerDBC.organizeLibraries(), и сам после каждой заливки библиотек.
 //  Идемпотентно: запись, уже лежащая в папке своей книги, не трогается.
 // ════════════════════════════════════════════════════════════════════════════
+import { freshPackRows } from "../helpers/pack-cache.mjs";
 import { withUnlockedPack } from "./runner.mjs";
 import { BOOKS, BOOK_ORDER as ORDER, normalizeBookKey } from "../constants/books.mjs";
 
@@ -222,17 +223,22 @@ async function _organizeAll(quiet) {
   return { moved, packs: touched };
 }
 
+const BOOK_FIELDS = [
+  "system.book", "system.source", "system.notes", "system.specialization",
+  "system.requirement", "system.description", "system.houserule", "system.drukhari"
+];
+
+const folderId = d => d.folder?.id ?? d.folder ?? null;
+
 export async function organizePack(pack, sets) {
-  // Только настоящие документы: индекс компендиума не обновляет поле folder после переноса,
-  // и решения по нему (особенно удаление «пустых» папок) приводили к потере раскладки.
-  const docs = await pack.getDocuments();
+  const docs = await freshPackRows(pack, BOOK_FIELDS);
   const folders = () => pack.folders.contents;
   const byId = () => new Map(folders().map(f => [f.id, f]));
   const chainOf = (fid, map) => { const out = []; let f = map.get(fid); while (f) { out.unshift(f); f = f.folder ? map.get(f.folder.id ?? f.folder) : null; } return out; };
 
   let map = byId();
   const entries = docs.map(d => {
-    const chain = chainOf(d.folder?.id ?? null, map);
+    const chain = chainOf(folderId(d), map);
     const root = (chain[0]?.name === BOOKS.core && chain[1]?.name) ? chain[1].name : chain[0]?.name;
     return { d, chain, names: chain.map(f => f.name), book: bookOf(d, pack.metadata.name, root, sets) };
   });
@@ -275,7 +281,7 @@ export async function organizePack(pack, sets) {
       // Глубина компендиума Foundry ограничена pack.maxFolderDepth (= 3): книга + не больше maxDepth−1 уровней, хвост склеивается.
       if (segs.length > maxDepth - 1) segs = [...segs.slice(0, maxDepth - 2), segs.slice(maxDepth - 2).join(" · ")];
       const target = await ensurePath(e.book, segs);
-      if (target !== (e.d.folder?.id ?? null)) updates.push({ _id: e.d.id, folder: target });
+      if (target !== folderId(e.d)) updates.push({ _id: e.d._id ?? e.d.id, folder: target });
     }
     if (updates.length) {
       const cls = pack.documentClass;
@@ -293,8 +299,8 @@ export async function organizePack(pack, sets) {
 async function cleanEmpty(pack, initialDocs = null) {
   let removed = 0;
   const findEmpty = async (pass) => {
-    const docs = (pass === 0 && initialDocs) ? initialDocs : await pack.getDocuments();
-    const used = new Set(docs.map(d => d.folder?.id).filter(Boolean));
+    const docs = (pass === 0 && initialDocs) ? initialDocs : await freshPackRows(pack);
+    const used = new Set(docs.map(folderId).filter(Boolean));
     const fl = pack.folders.contents;
     const hasChild = new Set(fl.map(f => f.folder?.id ?? f.folder).filter(Boolean));
     return fl.filter(f => !used.has(f.id) && !hasChild.has(f.id));
@@ -306,7 +312,7 @@ async function cleanEmpty(pack, initialDocs = null) {
     for (let pass = 0; pass < 6; pass++) {
       if (pass > 0) empty = await findEmpty(pass);
       if (!empty.length) break;
-      await Folder.deleteDocuments(empty.map(f => f.id), { pack: pack.collection });
+      await Folder.deleteDocuments(empty.map(f => f.id), { pack: pack.collection, deleteContents: false, deleteSubfolders: false });
       removed += empty.length;
     }
   });

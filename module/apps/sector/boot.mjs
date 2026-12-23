@@ -16,21 +16,18 @@ let _loading = null;
 let _deleteHooked = false;
 let _prefetchScheduled = false;
 
+// До наведения на ручку обычной сцене не нужны ни редактор, ни стили 3D-карты.
+// Прогреваем только модули. Замена ручки в DOM до клика обрывает жест открытия.
 function _scheduleIdlePrefetch() {
   if (_prefetchScheduled || _mod || _loading || typeof window === "undefined") return;
   _prefetchScheduled = true;
   const run = () => {
-    if (_mod || _loading) return;
-    _ensureDrawer().catch(() => { /* тихий фоновый прогрев */ });
+    if (_mod || _loading || document.hidden) { _prefetchScheduled = false; return; }
+    Promise.all([ensureRequiredStyle("sector"), import("../sector-drawer.mjs")])
+      .catch(() => { _prefetchScheduled = false; });
   };
-  const t = setTimeout(() => {
-    if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(run, { timeout: 4500 });
-    } else {
-      run();
-    }
-  }, 1500);
-  t?.unref?.();
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 500 });
+  else setTimeout(run, 0);
 }
 
 function _atlasContainsActor(actorId) {
@@ -107,7 +104,7 @@ export function initSectorDrawer() {
     el.className = "wh-sector";
     document.body.appendChild(el);
     el.innerHTML = `
-      <a class="sx-handle sx-winged" data-act="toggle" data-tooltip="Картограф сектора">
+      <a class="sx-handle sx-winged" role="button" tabindex="0" data-act="toggle" data-tooltip="Картограф сектора">
         <span class="sx-wing is-left" aria-hidden="true"></span>
         <span class="sx-handle-plate">
           <i class="fa-solid fa-book-atlas"></i>
@@ -119,6 +116,14 @@ export function initSectorDrawer() {
         </span>
         <span class="sx-wing is-right" aria-hidden="true"></span>
       </a>`;
+    // Foundry открывает все ссылки с href в новой вкладке. Делегирование
+    // сохраняет управление с клавиатуры и после замены стартовой кнопки.
+    el.addEventListener("keydown", ev => {
+      if (!ev.target.matches?.(".sx-handle") || (ev.key !== "Enter" && ev.key !== " ")) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!ev.repeat) ev.target.click();
+    });
     el.querySelector('[data-act="toggle"]')?.addEventListener("click", ev => {
       ev.preventDefault();
       toggleSectorDrawer(true).catch(err => {
@@ -144,7 +149,9 @@ export function initSectorDrawer() {
   if (wasOpen) {
     _ensureDrawer().catch(err => console.error("warhammer-dbc | sector drawer boot:", err));
   } else {
-    _scheduleIdlePrefetch();
+    const handle = el.querySelector(".sx-handle");
+    handle?.addEventListener("pointerenter", _scheduleIdlePrefetch, { passive: true });
+    handle?.addEventListener("focus", _scheduleIdlePrefetch);
   }
   let syncVer = 0;
   try { syncVer = Number(globalThis.game?.settings?.get?.(NS, SR_SYNC_KEY)) || 0; } catch { syncVer = 0; }

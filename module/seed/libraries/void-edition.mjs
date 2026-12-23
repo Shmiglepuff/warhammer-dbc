@@ -123,6 +123,14 @@ export async function seedVoidEdition() {
   if (!game.user.isGM) return;
   const actors = await seedPack("void-adversaries", Actor, buildVoidAdversaries(), 6);
   const rolls = await seedPack("void-tables", RollTable, voidRollSources(), 12);
+  // Готовые главы не перезаписываются. Если они уже на месте, не загружаем
+  // все корабельные компоненты и не собираем заново HTML справочника.
+  const reference = game.packs.get(NS + ".void-reference");
+  if (reference) {
+    const index = await reference.getIndex({ fields: ["flags.warhammer-dbc.voidId"] });
+    const ids = new Set(Array.from(index, e => e.flags?.[NS]?.voidId));
+    if (VOID_CHAPTERS.every((_, i) => ids.has("chapter-" + (i + 1)))) return;
+  }
   const links = new Map(VOID_ROLLS.map((_, i) => [i, rolls.get("table-" + (i + 1)).uuid]));
   // Link to the actual installed compendium IDs, including migrated packs.
   const compendium = game.packs.get(NS + ".ship-components");

@@ -152,7 +152,7 @@ function ensureMounted(el) {
   H.wrap = stage.closest(".sx-mapwrap");
   H.stageRect = null;
   H.stageRectAt = 0;
-  H.gl = new HololithWebGL(glCanvas, { onAssetReady: () => holoWake() });
+  H.gl = new HololithWebGL(glCanvas, { parallel: true, onAssetReady: () => holoWake() });
   H.ov = new HololithOverlay2D(ovCanvas, { onImageReady: () => holoWake() });
   H.fittedAtlasKey = "";
   H.dirty = true;
@@ -261,7 +261,7 @@ export function syncHololith(el, mapCtx) {
         return;
       }
       try { _syncHololithNow(el, H.ctx || mapCtx); }
-      finally { wrap.classList.remove("is-holo-booting"); }
+      finally { if (!H.gl?.pendingPrograms) wrap.classList.remove("is-holo-booting"); }
     });
     return true;
   }
@@ -272,6 +272,15 @@ export function syncHololith(el, mapCtx) {
 function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   if (!H.stage || !H.gl || !H.ov || !H.ctx) return false;
   const wrap = H.wrap;
+  if (H.gl.pendingPrograms) {
+    if (!H.gl.programsReady()) {
+      wrap?.classList.add("is-holo-booting");
+      H.dirty = true;
+      return false;
+    }
+    wrap?.classList.remove("is-holo-booting");
+    H.dirty = true;
+  }
   if (!H.stageHasRealSize && !H.ro) readStageSizeFallback(H.stage, wrap);
   const hasRealSize = H.stageHasRealSize;
   const vw = Math.max(240, H.stageW || H.cam.vw);
@@ -801,7 +810,8 @@ export function holoSetZoneDensityPreview(zoneId, density) {
 export function holoExportPng(fileName = "sector-hololith.png") {
   if (!H.stage || !H.gl || !H.ov) return false;
   // Принудительно рендерим свежий кадр перед чтением буферов
-  renderOneFrame(performance.now(), 0.001);
+  H.dirty = true;
+  if (!renderOneFrame(performance.now(), 0.001)) return false;
   const glC = H.stage.querySelector(".sx-gl");
   const ovC = H.stage.querySelector(".sx-ov2d");
   if (!glC || !ovC) return false;

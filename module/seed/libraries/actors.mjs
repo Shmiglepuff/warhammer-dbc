@@ -1,4 +1,5 @@
 // module/seed/libraries/actors.mjs — Actor-сидеры: «Техника» и «Бестиарий».
+import { selectedPackDocs } from "../../helpers/pack-cache.mjs";
 import { registerSeeder, seedMode } from "../runner.mjs";
 import { BOOKS, normalizeBookKey } from "../organize.mjs";
 import {
@@ -356,12 +357,16 @@ export function registerActorSeeders() {
     const pack = game.packs.get("warhammer-dbc.bestiary");
     if (!pack) throw new Error("Warhammer DBC | Компендиум 'bestiary' не найден.");
 
-    // Кэш документов исходных компендиумов (для резолва снаряжения).
+    // В новый бестиарий копируются лишь несколько предметов из каждого пака.
+    const kitQueries = new Map();
     const _packCache = {};
     const _getPackDocs = async (key) => {
       if (_packCache[key]) return _packCache[key];
       const p = game.packs.get(`warhammer-dbc.${key}`);
-      _packCache[key] = p ? await p.getDocuments() : [];
+      _packCache[key] = p ? await selectedPackDocs(p, rows => {
+        const chosen = new Set(kitQueries.get(key).map(q => _resolve(rows, q)));
+        return rows.filter(r => chosen.has(r));
+      }) : [];
       if (!p) console.warn(`Warhammer DBC | Бестиарий: компендиум '${key}' не найден.`);
       return _packCache[key];
     };
@@ -452,6 +457,13 @@ export function registerActorSeeders() {
 
       // 2) Неразрушающе добавляем недостающих акторов (по имени).
       const toAdd    = [];
+      for (const d of missing) {
+        for (const entry of d.kit || []) {
+          if (entry.inline) continue;
+          if (!kitQueries.has(entry.pack)) kitQueries.set(entry.pack, []);
+          kitQueries.get(entry.pack).push(entry.q || []);
+        }
+      }
       for (const d of missing) {
         const items = await _buildItems(d.name, d.kit);
         const art = resolveBestiaryArt(d);

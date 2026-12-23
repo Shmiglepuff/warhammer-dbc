@@ -4,11 +4,11 @@
 
 import { atlasSize } from "./atlas-geometry.mjs";
 import { resolveVisualPalette } from "./holo-visual.mjs";
-import { WarpRoutesGL } from "./warp-routes-gl.mjs";
-import { SectorBodiesGL } from "./sector-bodies-gl.mjs";
+import { WarpRoutesGL, ROUTE_PROGRAMS } from "./warp-routes-gl.mjs";
+import { SectorBodiesGL, BODY_PROGRAM } from "./sector-bodies-gl.mjs";
 import { SectorShipsGL } from "./sector-ships-gl.mjs";
 import { ZONE_SDF_SIZE } from "./zone-sdf.mjs";
-import { MAX_ZONES, MAX_LIGHTS, createHololithPrograms } from "./webgl/shaders.mjs";
+import { MAX_ZONES, MAX_LIGHTS, startHololithPrograms } from "./webgl/shaders.mjs";
 import { createNoise2DTexture } from "./webgl/noise-textures-gl.mjs";
 import { SubsectorWallsGL } from "./webgl/subsector-walls-gl.mjs";
 import { makeRng, buildStarFieldData, bakeStarZoneAtten, packSceneUniforms } from "./webgl/scene-packing.mjs";
@@ -49,6 +49,8 @@ function buildPaletteSig(rawVis, sectorKey) {
 export class HololithWebGL {
   constructor(canvas, opts = {}) {
     this.canvas = canvas;
+    this.parallel = Boolean(opts.parallel);
+    this.pendingPrograms = null;
     this.onAssetReady = typeof opts?.onAssetReady === "function" ? opts.onAssetReady : null;
     this.gl = null;
     this.ctx2d = null;
@@ -111,6 +113,7 @@ export class HololithWebGL {
       ev.preventDefault();
       if (this.sectorBodies?.glb) this.sectorBodies.glb.disposed = true;
       this.progs = null;
+      this.pendingPrograms = null;
       this.fboBg = null;
       this.fboSceneMsaa = null;
       this.fboScene = null;
@@ -150,6 +153,8 @@ export class HololithWebGL {
     const gl = this.gl;
     if (!gl) return;
     try {
+      this.pendingPrograms?.cancel();
+      this.pendingPrograms = null;
       destroyBloomFbos(this);
       if (this.progs) {
         for (const p of Object.values(this.progs)) gl.deleteProgram(p.prog);
@@ -199,11 +204,26 @@ export class HololithWebGL {
       this.fallback2d = false;
       this.useFloat = !!gl.getExtension("EXT_color_buffer_float");
 
-      this.progs = createHololithPrograms(gl, {
+      this.pendingPrograms = startHololithPrograms(gl, {
         zoneDensityHeader: GALAXY_ZONE_DENSITY_GLSL,
         territoryBranch: GALAXY_TERRITORY_GLSL
-      });
+      }, [...ROUTE_PROGRAMS, BODY_PROGRAM], this.parallel);
+      if (!this.parallel) this.programsReady();
+    } catch (err) {
+      console.warn("warhammer-dbc | Hololith WebGL2 init fallback:", err);
+      this._enableFallback2D();
+    }
+  }
 
+  // Проверка идёт из уже существующего цикла карты. Закрытой вкладке не нужны таймеры.
+  programsReady() {
+    if (!this.pendingPrograms) return true;
+    const gl = this.gl;
+    try {
+      const linked = this.pendingPrograms.poll();
+      if (!linked) return false;
+      this.pendingPrograms = null;
+      this.progs = linked;
       this.emptyVao = gl.createVertexArray();
       this.starVao = gl.createVertexArray();
       this.starVbo = gl.createBuffer();
@@ -231,14 +251,18 @@ export class HololithWebGL {
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
       this.noise2DTex = createNoise2DTexture(gl);
       this._zoneSdfDirty = true;
-      this.warpRoutes = new WarpRoutesGL(gl);
+      this.warpRoutes = new WarpRoutesGL(gl, linked);
+      delete linked.stable;
+      delete linked.perilous;
       this.subsectorWalls = new SubsectorWallsGL(gl);
-      this.sectorBodies = new SectorBodiesGL(gl, { onAssetReady: this.onAssetReady });
+      this.sectorBodies = new SectorBodiesGL(gl, { onAssetReady: this.onAssetReady, program: linked.body });
+      delete linked.body;
       this.sectorShips = new SectorShipsGL(gl, this.sectorBodies.glb);
     } catch (err) {
       console.warn("warhammer-dbc | Hololith WebGL2 init fallback:", err);
       this._enableFallback2D();
     }
+    return true;
   }
 
   _enableFallback2D() {

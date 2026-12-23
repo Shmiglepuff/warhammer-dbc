@@ -79,7 +79,7 @@ export function toggleHoloAudio(force) {
 export function setHoloAmbienceActive(active) {
   _wantAmbience = Boolean(active);
   wireVisibilityPause();
-  if (!_enabled) return;
+  if (!_enabled || (!_wantAmbience && !_ambience)) return;
   const ctx = ensureCtx();
   if (!ctx) return;
   if (!_ambience) {

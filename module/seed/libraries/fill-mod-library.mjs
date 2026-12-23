@@ -1,6 +1,7 @@
 // module/seed/libraries/fill-mod-library.mjs
 // Универсальный заливщик библиотек модификаций, талантов, черт, мутаций, снаряжения и др.
 
+import { selectedPackDocs } from "../../helpers/pack-cache.mjs";
 import { seedMode } from "../runner.mjs";
 import { inferMechSlug } from "../../constants/mech-slugs.mjs";
 import {
@@ -88,7 +89,10 @@ export async function _fillModLibrary(packId, library) {
       return { byDoc, missing: library.filter(d => !taken.has(d)) };
     };
 
-    const before = await pack.getDocuments();
+    const before = seedMode.sync ? await pack.getDocuments() : await selectedPackDocs(pack, rows => {
+      const names = new Set(library.map(d => d.name));
+      return rows.filter(row => names.has(row.name));
+    });
     const missing = matchDocs(before).missing;
     const toAdd = [];
     for (const d of missing) {
