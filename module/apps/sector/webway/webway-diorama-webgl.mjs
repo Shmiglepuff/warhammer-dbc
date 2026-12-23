@@ -1,3 +1,4 @@
+import { bindSolarField, SOLAR_RESOLUTION } from "./diorama/commorragh-ilmaea.mjs";
 // module/apps/sector/webway/webway-diorama-webgl.mjs
 // Фасад 60 FPS WebGL2-рендерера Уровня 2: каноничный 6-ярусный Комморраг (34 локации, 36 связей, 26 архетипов)
 // и тематические 3D-диорамы любых узлов Паутины.
@@ -8,6 +9,11 @@ import { COMMORRAGH_ARCHETYPE_META, COMMORRAGH_FACTIONS } from "./webway-diorama
 import { commorraghAsset } from "./diorama/commorragh-assets.mjs";
 import { kitMesh } from "./workshop/catalog.mjs";
 import { workshopMatrix } from "./workshop/viewport.mjs";
+import { animateDistrict } from "./workshop/motion.mjs";
+import { workshopFrameKey, unchangedWorkshopFrame } from "./diorama/workshop-frame.mjs";
+import { OCCLUSION_VS, OCCLUSION_FS } from "./diorama/workshop-occlusion.mjs";
+import { GRADE_KEYS, bindDistrictGrade } from "./diorama/workshop-grade.mjs";
+import { districtWeather } from "./diorama/workshop-weather.mjs";
 import { WorkshopStage, WorkshopInstances } from "./diorama/workshop-stage.mjs";
 import { createCityPanorama } from "./diorama/commorragh-panorama.mjs";
 import { buildCityCrossing, buildSolarCage, buildCityAqueduct, isRiverPoint } from "./diorama/commorragh-works.mjs";
@@ -133,16 +139,26 @@ export class WebwayDioramaWebGL {
     this._onRestored = () => {
       if (this.disposed) return;
       this._init();
-      if (this.ok && this.data) this.loadDiorama(this.data);
+      if (this.ok && this.data) {
+        this.loadDiorama(this.data);
+        this.onAssetReady?.();
+      }
     };
     this.canvas.addEventListener("webglcontextlost", this._onLost, false);
     this.canvas.addEventListener("webglcontextrestored", this._onRestored, false);
     this._init();
   }
 
+  invalidateFrame() {
+    this._districtFrame="";
+    this._districtTerrain=null;
+  }
+
   _resetGpuState() {
+    this.invalidateFrame();
     this._kitBatch=null;
     this._stage = null;
+    this._sceneDepthTex = null;
     this._districts = this._flights = this._lighting = null;
     this._panorama = null;
     this._skyStub = null;
@@ -182,15 +198,17 @@ export class WebwayDioramaWebGL {
       const pBEx  = compileProg(gl, FULLSCREEN_VS, BLOOM_EXTRACT_FS);
       const pBBl  = compileProg(gl, FULLSCREEN_VS, BLOOM_BLUR_FS);
       const pBCm  = compileProg(gl, FULLSCREEN_VS, BLOOM_COMP_FS);
+      const pVisibility=compileProg(gl,OCCLUSION_VS,OCCLUSION_FS);
       this.progs = {
-        sky:  { prog: pSky,  u: uOf(pSky,  ["uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY", "uTime", "uDysjunction", "uMood", "uPanorama", "uCity", "uWorkshopSky"]) },
-        arch: { prog: pArch, u: uOf(pArch, ["uViewProj", "uModel", "uCamEye", "uTime", "uDysjunction", "uHighlight", "uCity", "uFloor", "uKitPass","uForge","uSurvey","uCursor"]) },
-        fx:   { prog: pFx,   u: uOf(pFx,   ["uViewProj", "uModel", "uCamEye", "uTint", "uTime", "uDysjunction", "uKind", "uCity"]) },
+        visibility: {prog:pVisibility,u:uOf(pVisibility,["uBox","uNearest"])},
+        sky:  { prog: pSky,  u: uOf(pSky,  ["uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY", "uTime", "uDysjunction", "uMood", "uPanorama", "uCity", "uWorkshopSky", "uSunNoise", "uSunAngle", "uDaylight"]) },
+        arch: { prog: pArch, u: uOf(pArch, ["uViewProj", "uModel", "uCamEye", "uTime", "uDysjunction", "uHighlight", "uCity", "uFloor", "uKitPass","uForge","uSurvey","uCursor","uMarks","uPaintOn"]) },
+        fx:   { prog: pFx,   u: uOf(pFx,   ["uViewProj", "uModel", "uCamEye", "uTint", "uTime", "uDysjunction", "uKind", "uCity","uSunNoise","uSection"]) },
         pt:   { prog: pPt,   u: uOf(pPt,   ["uViewProj", "uDpr"]) },
         bolt: { prog: pBolt, u: uOf(pBolt, ["uViewProj", "uAlpha"]) },
         bEx:  { prog: pBEx,  u: uOf(pBEx,  ["uSceneTex"]) },
         bBl:  { prog: pBBl,  u: uOf(pBBl,  ["uTex", "uDir"]) },
-        bCm:  { prog: pBCm,  u: uOf(pBCm,  ["uSceneTex", "uBloomTex", "uStrength", "uCityGrade"]) }
+        bCm:  { prog: pBCm,  u: uOf(pBCm,  ["uSceneTex", "uBloomTex", "uStrength", "uCityGrade", ...GRADE_KEYS]) }
       };
       this.emptyVao = gl.createVertexArray();
       this._skyStub = gl.createTexture();
@@ -212,6 +230,8 @@ export class WebwayDioramaWebGL {
         return { vao, vbo, ibo, count: data.indices.length };
       };
       this._fxSphere = mkFxMesh(buildUnitSphereUv(20, 30));
+      this._solarSphere=mkFxMesh(buildUnitSphereUv(...SOLAR_RESOLUTION));
+      this._solarNoise=null;
       this._fxQuad   = mkFxMesh(buildUnitQuadUv());
 
       // Динамический буфер частиц (520 пылинок + 110 рейдеров + импульсы на мостах)
@@ -238,7 +258,10 @@ export class WebwayDioramaWebGL {
       this._initAmbientParticles();
       this.glb = new GlbMeshRenderer(gl, {cityLighting:CITY_LIGHT_GLSL});
       this.glb.maxTexSize = 2048;
-      this.glb.onAssetReady = () => this.onAssetReady?.();
+      this.glb.onAssetReady = () => {
+        this.invalidateFrame();
+        this.onAssetReady?.();
+      };
       this.ok = true;
     } catch (err) {
       console.warn("warhammer-dbc | Webway Diorama WebGL2 init failed:", err);
@@ -287,6 +310,7 @@ export class WebwayDioramaWebGL {
   }
 
   _clearSceneMeshes() {
+    this.invalidateFrame();
     this._kitBatch?.dispose();
     this._kitBatch=null;
     this._workshopIndex=null;
@@ -412,6 +436,7 @@ export class WebwayDioramaWebGL {
     const nodeIndex=this._workshopIndex?.get(nodeId);
     const ne = nodeIndex?.entry || this._nodeEntries.find(e => e.node.id === nodeId);
     if (!ne) return;
+    this.invalidateFrame();
     const n = ne.node;
     if (this._city && isRiverPoint(n)) this._syncRiver();
     if(this._workshop) workshopMatrix(n,ne.modelMat);
@@ -464,19 +489,33 @@ export class WebwayDioramaWebGL {
     const cssW = Math.max(120, state.stageW || cam.vw || 960);
     const cssH = Math.max(120, state.stageH || cam.vh || 620);
     const moving=this._workshop&&state.workshopDragging;
-    const dpr = Math.min(moving?1:2, globalThis.devicePixelRatio || 1);
+    const map=this._workshop, w=state.workshop||{};
+    const stopped=map&&(map.frozen||w.edit||w.still||globalThis.document?.documentElement?.classList.contains("wh-anim-off"));
+    const timeSec = stopped ? 0 : Number(state.timeSec) || 0;
+    this._weather=map?districtWeather(map,timeSec):null;
+    const quality=this._weather?.quality??2;
+    const dpr = Math.min(moving||!quality?1:quality===1?1.5:2, globalThis.devicePixelRatio || 1);
     const pw = Math.round(cssW * dpr), ph = Math.round(cssH * dpr);
     if (this.canvas.width !== pw || this.canvas.height !== ph) {
+      this.invalidateFrame();
       this.canvas.width = pw; this.canvas.height = ph;
     }
 
-    const timeSec = Number(state.timeSec) || 0;
-    const map=this._workshop, w=state.workshop||{};
     const selected=new Set(map ? w.selected : []);
     const hot=w.hovered||state.hoveredId;
     cam.setWorkshop(!!map);
     if (!this._city || state.plan !== undefined) cam.setPlan(this._city && state.plan);
-    if(this._kitBatch?.update(selected,hot,cam,moving)) this._refreshShadows=true;
+    const frameKey=workshopFrameKey(cam,map,w,state,pw,ph,timeSec);
+    const terrain=(w.edit&&w.map?w.map:map)?.terrain;
+    if(unchangedWorkshopFrame(this,frameKey,terrain))return;
+    this.invalidateFrame();
+    if(map&&!stopped&&animateDistrict(this,this.data,cam,timeSec)){
+      this._kitBatch.dirty=true;
+      this._refreshShadows=true;
+    }
+    if(this._kitBatch?.occlusion.begin(cam,!cam.plan&&!w.edit&&!map.cut&&!moving&&this._nodeEntries.length>48,
+      quality,[pw,ph,w.landVersion,hot,...selected].join("|"))) this._kitBatch.dirty=true;
+    if(this._kitBatch?.update(selected,hot,cam,moving,quality)) this._refreshShadows=true;
     if (cam.plan && !map) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.clearColor(0.028, 0.036, 0.044, 1.0);
@@ -494,13 +533,13 @@ export class WebwayDioramaWebGL {
     if(this._city) {
       if(this.data.hasTraffic) this._flights?.update(this._nodeEntries,this._linkEntries,visStrata,timeSec);
       else if(this._flights) this._flights.count=0;
-      this._lighting.update(this,visStrata,timeSec);
-      if(!map || this._refreshShadows || this._flights?.count) {
+      this._lighting.update(this,visStrata,timeSec,cam);
+      if(quality&&(!map || this._refreshShadows || this._flights?.count)) {
         this._lighting.drawShadows(this,visStrata);
         this._refreshShadows=false;
       }
     }
-    const useBloom = !moving && ensureBloomFbos(this, gl, pw, ph);
+    const useBloom = !moving && quality>0 && ensureBloomFbos(this, gl, pw, ph);
     const target=useBloom ? this._msaa?.fbo || this._sceneFbo : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER,target);
     gl.viewport(0, 0, pw, ph);
@@ -523,6 +562,11 @@ export class WebwayDioramaWebGL {
     gl.uniform1f(sky.u.uCity, this._city ? this._lighting.count ? 1 : 2 : 0);
     const skyMode=map ? cam.plan ? 1 : Math.max(0,["city","void","mist","blood"].indexOf(map.sky)) : 0;
     gl.uniform1f(sky.u.uWorkshopSky,skyMode);
+    gl.uniform1f(sky.u.uSunAngle,this._weather?.angle||0);
+    gl.uniform4fv(sky.u.uDaylight,this._weather?.sun||[1,.51,.22,-1]);
+    if(this._city && !skyMode && !this._lighting.count) {
+      this._solarNoise=bindSolarField(gl,sky.u.uSunNoise,this._solarNoise);
+    }else gl.uniform1i(sky.u.uSunNoise,9);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this._panorama || this._skyStub);
     gl.uniform1i(sky.u.uPanorama, 0);
@@ -569,7 +613,7 @@ export class WebwayDioramaWebGL {
     gl.depthMask(true);
     gl.uniform1f(arch.u.uHighlight, 0.0);
 
-    if (this._city && this.data.hasTraffic) this._flights?.draw(gl,arch.u.uModel);
+    if (!map && this._city && this.data.hasTraffic) this._flights?.draw(gl,arch.u.uModel);
 
     // 2a. 2K PBR GLB монументы
     const glbDrawnSet = this._glbDrawnSet;
@@ -603,7 +647,7 @@ export class WebwayDioramaWebGL {
         }
         const sc = (n.scale || 1) * ne.glbSpec.scale;
         const diameter = distToCam <= 24 ? Infinity : sc * prTmp.scale*(map?Math.max(n.scaleX||1,n.scaleY||1,n.scaleZ||1):1);
-        const wantHero = n.id === selId || detailedModel(diameter, ne.detailed);
+        const wantHero = n.id === selId || (quality>0 && detailedModel(quality===1?diameter*.68:diameter, ne.detailed));
         ne.detailed = wantHero;
         const lodUrl = ne.glbSpec.lodFile ? dioramaGlbUrl(ne.glbSpec.lodFile)
           : dioramaGlbUrl(ne.glbSpec.file, { lod: true });
@@ -661,7 +705,10 @@ export class WebwayDioramaWebGL {
     // 2b. Все видимые процедурные узлы (только для архетипов без GLB)
     if(this._kitBatch) {
       gl.uniform1f(arch.u.uHighlight,0);
-      this._kitBatch.draw(arch.u.uKitPass);
+      this._kitBatch.draw(arch.u.uKitPass,"buildings");
+      this._kitBatch.occlusion.measure(this,cam,this._kitBatch,selected,hot);
+      if(this.data.hasTraffic)this._flights?.draw(gl,arch.u.uModel);
+      this._kitBatch.draw(arch.u.uKitPass,"objects");
     }
     for (let ni = 0; ni < this._nodeEntries.length; ni++) {
       const ne = this._nodeEntries[ni];
@@ -671,7 +718,8 @@ export class WebwayDioramaWebGL {
       if (ne.waiting) continue;
       if (glbRendered && ne.node.archetype !== "ilmaea_sun") continue;
       if(map) this._lighting.coat(arch.prog,ne.node,selected.has(ne.node.id)?1:hot===ne.node.id?.45:0);
-      const hi = !map && ne.node.id === selId ? 1.0 : 0.0;
+      // The corona already illuminates the cage. A full gold tint clips its metalwork.
+      const hi = !map && ne.node.id === selId ? (ne.node.archetype==="ilmaea_sun" ? .19 : 1) : 0;
       gl.uniform1f(arch.u.uHighlight, hi);
       if (ne.staticGpu && !glbRendered) {
         gl.uniformMatrix4fv(arch.u.uModel, false, ne.modelMat);
@@ -698,6 +746,7 @@ export class WebwayDioramaWebGL {
     gl.uniform3fv(fx.u.uCamEye, cam.eye);
     gl.uniform1f(fx.u.uTime, timeSec);
     gl.uniform1f(fx.u.uCity, this._city ? 1 : 0);
+    gl.uniform4fv(fx.u.uSection,this._weather?.cut||[0,0,0,0]);
 
     const drawFxUnit = (mesh, mat, kind, rgb, dysjVal) => {
       gl.uniformMatrix4fv(fx.u.uModel, false, mat);
@@ -713,6 +762,8 @@ export class WebwayDioramaWebGL {
     ringM.fill(0);
     ringM[15] = 1;
 
+    let solarBound=this._city&&this._lighting.count>0;
+    if(solarBound)this._solarNoise=bindSolarField(gl,fx.u.uSunNoise,this._solarNoise);
     for (const ne of this._nodeEntries) {
       if (visStrata && !visStrata.has(ne.node.stratum)) continue;
       if (ne.waiting) continue;
@@ -729,7 +780,13 @@ export class WebwayDioramaWebGL {
         if (ef.kind === "ilmaea_sun" || ef.kind === "aelindrach_void") {
           gl.depthMask(true);
           gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-          drawFxUnit(this._fxSphere, this._fxScratch, ef.kind === "ilmaea_sun" ? 0.0 : 3.0, ef.col, dysj);
+          if(ef.kind==="ilmaea_sun"){
+            if(!solarBound){
+              this._solarNoise=bindSolarField(gl,fx.u.uSunNoise,this._solarNoise);
+              solarBound=true;
+            }
+            drawFxUnit(this._solarSphere,this._fxScratch,0,this._lighting.sunTint(ne.node.id),dysj);
+          }else drawFxUnit(this._fxSphere,this._fxScratch,3,ef.col,dysj);
         } else {
           gl.depthMask(false);
           gl.blendFunc(gl.SRC_ALPHA, ef.kind === "webway_portal" ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
@@ -764,26 +821,27 @@ export class WebwayDioramaWebGL {
       // World aligned ellipsoids allow the raymarch to intersect the bowl.
       const m=this._fxScratch, tint=locM.subarray(0,3);
       let drawn=0;
-      for (const {node:n} of this._nodeEntries) {
-        if(!n.kitId?.startsWith("brazier"))continue;
+      for (const {node:n,modelMat} of this._nodeEntries) {
+        if(n.unlit||!n.kitId?.startsWith("brazier"))continue;
         const k=n.scale||1,r=k*Math.max(n.scaleX||1,n.scaleZ||1),h=k*(n.scaleY||1);
-        const p=cam.projectWorld(n.x,n.y+h,n.z,this._projScratch);
-        if(!p.visible || p.scale*r<6) continue;
+        const x=n.x+.88*modelMat[4],y=n.y+.88*modelMat[5],z=n.z+.88*modelMat[6];
+        const p=cam.projectWorld(x,y+h*.12,z,this._projScratch);
+        if(!p.visible || p.scale*r<(quality===2?6:quality===1?10:17))continue;
         if(!drawn){
           gl.depthMask(false);
           gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
           m.fill(0); m[15]=1;
         }
         m[0]=m[10]=r*.94; m[5]=h*1.42;
-        m[12]=n.x; m[13]=n.y+h*.88+m[5]*.79; m[14]=n.z;
+        m[12]=x; m[13]=y+m[5]*.79; m[14]=z;
         tint[0]=Math.sin(n.x*7.75+n.z*4.18); tint[1]=.9;
         tint[2]=n.kitId==="brazier-4"?1:0;
         drawFxUnit(this._fxSphere,m,6,tint,0);
-        if(++drawn===32)break;
+        if(++drawn===(quality===2?32:quality===1?20:8))break;
       }
       if(drawn)gl.depthMask(true);
     }
-    if(this._city) this._lighting.scatter(cam,this.emptyVao,timeSec);
+    if(this._city&&quality) this._lighting.scatter(cam,this.emptyVao,timeSec,this._solarNoise);
     // ── 4. 520 пылинок + 110 летящих рейдеров + бегущие импульсы ──
     const ptBuf = this._ptBuf;
     let ptPtr = 0;
@@ -868,11 +926,21 @@ export class WebwayDioramaWebGL {
     if (useBloom) {
       gl.useProgram(this.progs.bCm.prog);
       gl.uniform1f(this.progs.bCm.u.uCityGrade, this._city ? 1 : 0);
-      runBloomComposite(this, gl, pw, ph, this._city ? .14 + dysj * .12 : .34 + dysj * .26);
+      const grade=bindDistrictGrade(this,cam,timeSec);
+      runBloomComposite(this, gl, pw, ph, grade?.23:this._city ? .14 + dysj * .12 : .34 + dysj * .26);
+      if(grade){
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D,null);
+        gl.activeTexture(gl.TEXTURE0);
+      }
     }
 
     gl.bindVertexArray(null);
     gl.depthMask(true);
+    if(frameKey){
+      this._districtFrame=frameKey;
+      this._districtTerrain=terrain;
+    }
   }
 
   dispose({ releaseContext = false } = {}) {
@@ -891,7 +959,8 @@ export class WebwayDioramaWebGL {
       this._stage?.dispose(gl);
       this._districts?.dispose();
       this._flights?.dispose(gl);
-      for (const g of [this._riverGpu, this._fxSphere, this._fxQuad]) {
+      if(this._solarNoise)gl.deleteTexture(this._solarNoise);
+      for (const g of [this._riverGpu, this._fxSphere, this._solarSphere, this._fxQuad]) {
         if (!g) continue;
         gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vbo); gl.deleteBuffer(g.ibo);
       }

@@ -1,4 +1,9 @@
-import { cityEntrance,flyEntrance } from "./navigation.mjs";
+import { scenesForDistrict } from "./set-dressing.mjs";
+import { changeDeck } from "./walking.mjs";
+import { phaseFor,extras } from "./district-data.mjs";
+import { reshape,changeSun,usePlot,editRow,setPlot,startPlot,refreshPlot } from "./studio.mjs";
+import { tacticalAction,stopTactics } from "./tactics.mjs";
+import { cityEntrance,flyEntrance,reducedMotion } from "./navigation.mjs";
 import { generateLandscape } from "./landscape.mjs";
 import { plainTerrain,settle,ground,placeY } from "./terrain.mjs";
 import { saveBlueprint,dropBlueprint,insertBlueprint,repeatSelection,replaceGeometry,liftPlane } from "./blueprints.mjs";
@@ -12,6 +17,8 @@ const value=el=>el.type==="checkbox"?el.checked:el.type==="number"?Number(el.val
 function changeField(w,n,k,v){
   const m=w.map,l=m.layers.find(l=>l.id===w.layer);
   const edge=m.links.find(l=>l.id===w.edge);
+  if(k==="style"){m.style=v;return;}
+  if(k==="layerPhase"&&l){l.when=v;return;}
   if(k==="layerName"&&l){l.name=v||l.name;return;}
   if(k==="layerGM"&&l){l.gmOnly=v;return;}
   if(k==="grid"){m.grid=v;return;}
@@ -30,7 +37,7 @@ function changeField(w,n,k,v){
   if(k==="angle"){n.rotationY=rad(v);return;}
   if(k==="targetMapId")n.targetNodeId="";
   if(k==="name"&&!v)return;
-  if(["name","x","y","z","tint","scale","scaleX","scaleY","scaleZ","layerId","inverted","showLabel","subtitle","lore","notes","gmOnly","targetMapId","targetNodeId","sceneId","arrivalX","arrivalY","damage","uprising","siege"].includes(k))n[k]=v;
+  if(["name","x","y","z","tiltX","tiltZ","tint","scale","scaleX","scaleY","scaleZ","layerId","inverted","showLabel","subtitle","lore","notes","gmOnly","targetMapId","targetNodeId","sceneId","arrivalX","arrivalY","damage","uprising","siege"].includes(k))n[k]=v;
 }
 export function repairTargets(maps){
   const table=new Map(maps.map(m=>[m.id,new Set(m.nodes.map(n=>n.id))]));
@@ -50,7 +57,7 @@ function option(w,k,v){
     w[k]=k==="feather"?v/100:k==="coating"?Number(v):v;
     w.brushPoint=null;
   }
-  if(["category","plane","layer","line","spacing","linkType","yaw","scale"].includes(k))w[k]=v;
+  if(["singleFloor","category","plane","layer","line","spacing","linkType","yaw","scale"].includes(k))w[k]=v;
   w.ghost=null;
 }
 function storeMap(m){
@@ -130,9 +137,28 @@ export async function workAction(name,el,ctx){
     }else refresh(true);
     if(focus){target(st,focus);ctx.frame();}
   }
+  if(name==="tactics"&&w)return tacticalAction(el,ctx);
+  if(w&&["back","maps","close","open","preview","edit","follow","tool","asset","tab"].includes(name))stopTactics(w);
+  if(name==="deck"&&w){changeDeck(st,Number(id),reducedMotion());ctx.frame();return;}
+  if(name==="slice"&&w?.cut){
+    if(id==="flip")w.cut.side*=-1;
+    else w.cut.level=Math.max(-1000,Math.min(1000,w.cut.level+Number(id)));
+    refresh();return;
+  }
+  if(name==="local"&&w){
+    const val=value(el);
+    if(k==="budget"){
+      w.budget=val;
+      try{localStorage.setItem("dbc-district-budget",val);}catch{}
+    }
+    if(["still","stats","reveal"].includes(k))w[k]=val;
+    if(k==="axis")w.cut=val?{axis:val,level:val==="y"?round(cam.ty+3,.25):0,side:1}:null;
+    if(k==="level"&&w.cut&&el.value&&Number.isFinite(val))w.cut.level=Math.max(-1000,Math.min(1000,val));
+    refresh();return;
+  }
   if(name==="enter"&&!w){
     const landing=cityEntrance(parent);
-    const m=landing||normalizeMap(makeMap(parent,parent.name,"metropolis",320,parent.id));
+    const m=landing||normalizeMap(scenesForDistrict(makeMap(parent,parent.name,"metropolis",320,parent.id)));
     return open(m,"",{roam:true,generated:!landing});
   }
   if(name==="edit"&&gm&&w?.roam&&!w.saving){
@@ -208,7 +234,9 @@ export async function workAction(name,el,ctx){
       if(name==="new"){
         const size=Number(get("size"));
         if(!Number.isFinite(size)||size<24||size>500)throw Error("Укажите размер от 24 до 500.");
-        m=normalizeMap(makeMap(parent,get("name"),get("template"),size,get("seed"),get("relief")||"auto"));
+        const template=get("template");
+        const draft=makeMap(parent,get("name"),template,size,get("seed"),get("relief")||"auto");
+        m=normalizeMap(template==="metropolis"?scenesForDistrict(draft):draft);
       }else{
         if(name==="import"){
           const file=await pickJSON();
@@ -239,6 +267,27 @@ export async function workAction(name,el,ctx){
   }
   try{
     switch(name){
+      case "studio":
+        w.page=id;
+        if(id==="plot")startPlot(w);
+        else if(w.tool==="draft")useTool(w,"select");
+        break;
+      case "reshape":reshape(w,id,parent);break;
+      case "plot":usePlot(w,id,parent);break;
+      case "revise":case "discard":{
+        const at=id.indexOf("."),key=id.slice(0,at);
+        if(extras.includes(key))editRow(w,key,id.slice(at+1),name==="discard",parent);
+        break;
+      }
+      case "omit":w.points.splice(Number(id),1);refreshPlot(w);break;
+      case "plotOpt":
+        if(w.tool!=="draft")startPlot(w);
+        if(["count","seed","floors"].includes(k)&&!Number.isInteger(fieldValue))throw Error("Укажите целое число.");
+        setPlot(w,k,fieldValue);break;
+      case "stages":scenesForDistrict(m);break;
+      case "phase":changeSun(w,parent,"phase",id);break;
+      case "sky":changeSun(w,parent,k,fieldValue);break;
+      case "resetSky":m.profiles=m.profiles.filter(o=>o.id!==phaseFor(m,parent));break;
       case "download":case "bake":{
         const cell=Number(get("cell")),walls=!!st.host.querySelector('[data-wf="walls"]')?.checked;
         if(!Number.isFinite(cell)||cell<.25||cell>20)throw Error("Укажите размер клетки от 0,25 до 20.");
@@ -296,8 +345,9 @@ export async function workAction(name,el,ctx){
       case "insert":currentLayer(w);insertBlueprint(w,id,cam);useTool(w,"move");break;
       case "replace":replaceGeometry(w,get("replacement"));break;
       case "undo":case "redo":if(rewind(w,name==="redo"))track(st);refresh();return;
-      case "option":option(w,k,fieldValue);break;
+      case "option":option(w,k,fieldValue);refreshPlot(w);break;
       case "field":{
+        if(w.tab==="map"&&["ambient","sky","hasTraffic","fog"].includes(k)){changeSun(w,parent,k,fieldValue);break;}
         const resize=w.tab==="map"&&["width","depth","base"].includes(k);
         const previous=resize?{...m}:null;
         changeField(w,n,k,fieldValue);
@@ -309,8 +359,11 @@ export async function workAction(name,el,ctx){
         break;
       }
       case "tab":
-        if(id==="land")useTool(w,"terrain");
-        else{if(w.tool==="terrain")useTool(w,"select");w.tab=id;}
+        if(id==="studio"){
+          if(!w.page||w.page==="plot")startPlot(w);
+          else{useTool(w,"select");w.tab=id;}
+        }else if(id==="land")useTool(w,"terrain");
+        else{if(w.tool==="terrain"||w.tool==="draft")useTool(w,"select");w.tab=id;}
         break;
       case "tool":useTool(w,id);break;
       case "grid":w.grid=!w.grid;break;
@@ -327,7 +380,7 @@ export async function workAction(name,el,ctx){
         stamp(w,p);useTool(w,"move");w.tab="props";break;
       }
       case "select":select(w,m.nodes.find(n=>n.id===id),!!el.dataset.multi);useTool(w,"select");break;
-      case "all":w.selected=st.dioramaData.nodes.filter(n=>!n.locked).map(n=>n.id);break;
+      case "all":w.selected=st.dioramaData.nodes.filter(n=>!n.locked&&!n.scenery).map(n=>n.id);break;
       case "turn":
         if(w.tool==="place"){w.yaw=(w.yaw+Number(id))%360;w.ghost=null;}
         else transform(active,{yaw:rad(Number(id))});break;
@@ -361,12 +414,17 @@ export async function workAction(name,el,ctx){
       }
       case "command":if(k==="assign"&&fieldValue)for(const v of active)v.layerId=fieldValue;break;
       case "lock":{const t=m.nodes.find(v=>v.id===id);if(t)t.locked=!t.locked;break;}
-      case "layer":w.layer=id;break;
+      case "layer":{
+        w.layer=id;
+        if(layer?.when&&layer.when!=="always"&&layer.when!==phaseFor(m,parent))changeSun(w,parent,"phase",layer.when);
+        break;
+      }
       case "show":layer.visible=!layer.visible;break;
       case "seal":layer.locked=!layer.locked;break;
       case "newLayer":w.layer=uid();m.layers.push({id:w.layer,name:"Слой "+(m.layers.length+1),visible:true,locked:false,gmOnly:false});break;
       case "removeLayer":
-        if(m.layers.length<=1||m.nodes.some(n=>n.layerId===id))throw Error("Оставьте хотя бы один слой. Удалять можно только пустые.");
+        if(m.layers.length<=1||[m.nodes,...extras.map(k=>m[k])].some(list=>list.some(n=>n.layerId===id)))throw Error("Оставьте хотя бы один слой. Удалять можно только пустые.");
+        m.plans=m.plans?.filter(p=>p.layerId!==id)||[];
         m.layers=m.layers.filter(l=>l.id!==id);w.layer=m.layers[0].id;break;
       case "edge":w.edge=id;break;
       case "cut":m.links=m.links.filter(l=>l.id!==id);w.edge="";break;

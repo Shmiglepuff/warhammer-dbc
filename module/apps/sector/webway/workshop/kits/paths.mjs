@@ -26,6 +26,337 @@ import {
 } from "./form.mjs";
 import { wire, plane, talon, niche, seal, chain } from "./filigree.mjs";
 
+import { ridge, mask, boss } from "./gilding.mjs";
+
+// The inlay follows the actual edge of each tile. Continue the bands up to
+// both ends of a road and reserve the centre for the existing wheel ruts.
+function marquetry(b) {
+  const {w,h,d,k,v,fine,trim}=b;
+  const y=h*.845, broad=k==="crossing"||k==="plaza";
+  if(broad) {
+    const n=k==="crossing" ? [4,3,2,4,1][v] : 4;
+    for(let i=0;i<4;i++) {
+      const a=i*PI/2, arm=k==="crossing"&&i<n;
+      const frame=(u,t,z)=>[cos(a)*u+sin(a)*t,y+z,cos(a)*t-sin(a)*u];
+      const length=arm ? 1.77 : 1.06;
+      // The compass heads point into streets which are actually connected.
+      for(const s of sides) {
+        const path=(t,u,r)=>frame(s*(.012+(arm?t:1-t)*.636+u*.077+.113*sin(t*PI)),2.142+t*length,.002+r*.009);
+        ridge(b,path,7,i%2?steel:trim,black);
+        if(!fine)continue;
+        wire(b,t=>path(t,1,.95),.011,brass,9,.004);
+        wire(b,t=>frame(s*(.673+.423*t+.524*sin(PI*t)),2.021+t*1.029,.007),.021,iron,10,.011);
+        ridge(b,(t,u,r)=>frame(s*(1.498+.263*sin(t*PI)+u*.035),1.69+t*1.312,.003+r*.011),9,iron,trim);
+      }
+      if(!fine)continue;
+      const q=frame(0,arm?2.45:2.726,.003);
+      boss(b,(u,t,z)=>[q[0]+u,q[1]+z*.24,q[2]-t],.159,brass,v===4?wine:black,12);
+      // A tessellated fan between adjacent approaches. Their outlines follow
+      // the same circle as the bronze seal rather than the square tile grid.
+      const leaves=5+(v%3)*2;
+      for(let j=0;j<leaves;j++){
+        const sweep=(j+.5)/leaves;
+        const theta=a+PI*(.202+.096*sweep);
+        const limit=3.33+(1-Math.abs(2*sweep-1))*.462;
+        const panel=(t,u,z)=>{
+          const r=2.19+t*(limit-2.19);
+          const angle=theta+.026*sin(PI*t)*(2*sweep-1)+u*(.126/leaves)*(.07+.93*sin(PI*t));
+          return polar(angle,r,y+.003+.009*z);
+        };
+        ridge(b,panel,6,j%2?iron:black,(j+v)%3?steel:trim);
+      }
+      const m=frame(1.71,1.71,.003);
+      boss(b,(u,t,z)=>[m[0]+u,m[1]+z*.18,m[2]-t],.132,steel,trim,8);
+    }
+    return;
+  }
+  if(k==="canal"){
+    // Recessed liquid with converging wakes below the drain outlets.
+    const level=.634*h, tint=[green,wine,glass,steel,black][v];
+    for(const s of sides) {
+      const path=(t,u,r)=>[w*(t-.5),h*(.782+r*.177),s*(1.481+u*.054)];
+      ridge(b,path,2,tint,trim);
+      if(!fine)continue;
+      row(8,(u,i)=>{
+        const x=u*w;
+        const aperture=plane([x,h*.677,s*1.434],s>0?PI:0);
+        const arch=(t,u,z)=>aperture(cos(PI*t)*(.342+u*.047),(.117+u*.031)*sin(PI*t),.021*z);
+        ridge(b,arch,10,iron,(i+v)%3?steel:brass);
+        const point=(t,q)=>[x+.19*t+q*(.15+.203*t),level+.003+.007*sin(PI*t),s*(1.39-.422*t)];
+        for(const e of sides){
+          wire(b,t=>point(t,e),.013,v===1?red:green,7,.003);
+          b.jewel(...aperture(e*.417,.022,.018),.04,.095,trim);
+        }
+        wire(b,t=>[x-.429+.858*t,level+.003,s*(1.028+.04*sin(t*PI*2+i))],.012,tint,9,.002);
+      });
+      // Buttresses sit on the sidewalls, keeping the channel clear.
+      row(4,(u,i)=>{
+        const p=plane([u*w,.04,s*1.994],s<0?PI:0);
+        for(const e of sides)ridge(b,(t,q,r)=>p(e*(.707*t+.112+q*.079),.297*(1-t*t),.01+r*.033),7,iron,trim);
+        boss(b,(x,y,z)=>p(x,.19+y,z*.6),.112,brass,i%2?green:steel);
+      });
+    }
+    return;
+  }
+  const span=[4,6,8,4,5,6,4,8][v];
+  row(span,(u,i)=>{
+    const x=u*w, width=w/span;
+    for(const s of sides){
+      const offset=s*(v===3?.817:1.291);
+      // Stepped voussoirs alternate the direction of their chiselled face.
+      const path=(t,q,r)=>[x+width*(t-.5)*.965,y+.002+.011*r,
+        offset+s*((i%2?.117:-.143)*sin(PI*t)+q*.048)];
+      ridge(b,path,7,v===7?brass:iron,trim);
+      if(!fine)continue;
+      wire(b,t=>path(t,1,1),.008,steel,8,.003);
+      const core=[x,y+.005,offset-s*.23];
+      boss(b,(a,c,f)=>[core[0]+a,core[1]+f*.21,core[2]-c],.097,black,trim,7);
+      const ornament=(t,q,r)=>[x+width*.402*t*s,y+.003+.008*r,offset-s*(.23+.411*t+.16*sin(PI*t)+q*(.053-.046*t))];
+      ridge(b,ornament,6,i%2?slate:iron,brass);
+      for(const e of sides){
+        // Raised clips fastening individual blocks to the outer curb.
+        const tab=(t,q,r)=>[x+e*width*(.353+q*.036),h*(.854+.073*r),s*(1.828+.166*t)];
+        ridge(b,tab,2,steel,black);
+        b.jewel(x+e*width*.353,h*.917,s*1.913,.033,.015,brass);
+      }
+    }
+  });
+}
+
+// Flared web plates join the deck to the compression arch. The triangular
+// openings between them remain visible from a lower district.
+function spandrels(b) {
+  const {w,d,v,fine,trim}=b;
+  for(const s of sides) {
+    const z=s*d*.48;
+    const joint=(t,q,r)=>[w*(t-.5),.107+.515*sin(PI*t)+q*.087,z+s*(.067+r*.064)];
+    ridge(b,joint,18,v===3?bone:iron,trim);
+    for(const e of sides) {
+      const end=(t,q,r)=>[e*(5.938-1.339*t),.186+.413*t+q*(.117-.093*t),z+s*(.032+r*.096)];
+      ridge(b,end,6,v===3?bone:steel,brass);
+    }
+    if(!fine)continue;
+    row(8,(u,i)=>{
+      const x=u*w*.9813;
+      const p=plane([x,.863,z+s*.068],s<0?PI:0);
+      const arc=v===1||v===4;
+      const high=arc?.26+3*u*u:.61;
+      const hollow=v===3||v===0;
+      for(const e of sides) {
+        const blade=(t,q,r)=>p(e*(.07+.592*t),-.15-(hollow?.217:.243)*t*t+q*(.026+.062*t),r*.043);
+        ridge(b,blade,7,hollow?bone:iron,trim);
+        if(!arc) {
+          const rail=(t,q,r)=>p(e*(.07+.508*t+q*(.013+.026*sin(PI*t))),high*(.76-.62*t*t),.023+r*.027);
+          ridge(b,rail,7,black,steel);
+        }
+        b.line(p(e*.559,-.09,.043),p(e*.559,.028,.043),.02,brass,.019,6);
+      }
+      boss(b,(q,t,r)=>p(q,-.031+t,r),.109,brass,i%3?steel:b.light,7);
+      if((i+v)%2===0) mask(b,(q,t,r)=>p(q,t-.366,r),.243,.354,v===3?bone:steel);
+    });
+    // Anti-slip plates and recessed scuppers occupy the outer deck only.
+    row(12,(u,i)=>{
+      const x=u*w;
+      for(const e of sides)ridge(b,(t,q,r)=>[x+.411*t*e,.897+r*.014,s*(1.339-.484*t+q*.056)],4,i%2?iron:slate,brass);
+      boss(b,(q,t,r)=>[x+q,.895+r*.4,s*1.351-t],.11,trim,black,7);
+    });
+  }
+}
+
+
+// Carapace plates overlap the wall core. The gaps, hooks and banding follow
+// its broken profile, including the missing courses at the breach.
+function battlements(b,n,broken) {
+  const {w,h,d,k,v,fine,trim}=b;
+  const fence=k==="fence", low=k==="barricade", span=w/n;
+  row(n,(u,i)=>{
+    const x=u*w;
+    const top=h*(broken?.33+.94*Math.abs(u):.74+.041*cos(i*2.7));
+    const chainwork=fence&&v===2, bonework=(v===7||fence&&v===3);
+    const surface=bonework?bone:low&&v===1?wood:iron;
+    const open=fence&&v!==5;
+    for(const s of sides) {
+      const p=plane([x,0,s*d*(open?.116:.336)],s===1?0:PI);
+      const rib=(t,q,r)=>p(q*span*(.053+.288*t*t),top*(.664+.29*t),r*d*(open?.062:.124));
+      if(!chainwork)ridge(b,rib,5,surface,trim);
+      else if(!fine)b.jewel(...p(0,h*.628,.055),.079,.157,i%3?brass:b.light,.55);
+      if(!fine)continue;
+      if(chainwork){
+        boss(b,(u,t,z)=>p(u,h*.628+t,.022+z),.073,brass,i%3?black:b.light,7);
+        continue;
+      }
+      if(!open) {
+        const height=low?.32:.439;
+        for(const e of sides) {
+          const join=(t,q,r)=>p(e*span*(.439-.189*t*t+q*(.044+.042*t)),
+            h*.118+top*height*t,d*(.033+.067*r));
+          ridge(b,join,6,surface,trim);
+          wire(b,t=>join(t,-1,.86),low?.013:.021,brass,8,.01);
+          const edge=(t,q,r)=>p(e*span*(.451-.164*t+q*.029),top*(.979-.302*t),d*(.015+.044*r));
+          ridge(b,edge,5,steel,black);
+          for(const j of [.1,.88])b.jewel(...join(j,0,1.08),.035,.059,trim);
+        }
+        // Split muzzle beneath the merlon. Leave arrow slits and trophies open.
+        if(!low&&v!==5&&(v!==3||i%2===0))
+          mask(b,(u,t,r)=>p(u,top*.659+t,d*.078+r*.64),span*.352,Math.min(top*.346,1.13),bonework?bone:steel,i%2?trim:b.light);
+        if(low){
+          for(const t of [.189,.682]){
+            const rail=(u,q,r)=>p(span*.907*(u-.5),h*(t+.044*q),d*(.076+.044*r));
+            ridge(b,rail,3,v===1?wood:iron,brass);
+            for(const f of [.073,.927])b.jewel(...rail(f,0,1),.033,.061,steel);
+          }
+          boss(b,(u,t,z)=>p(u,top*.53+t,z+d*.053),.142,trim,i%3?slate:steel,9);
+        }
+      } else {
+        for(const e of sides) {
+          const loop=(t,q,r)=>p(e*(.305*sin(PI*t)+q*.026),top*(.169+.731*t),d*(.026+.137*r));
+          ridge(b,loop,9,bonework?bone:black,trim);
+        }
+        boss(b,(q,t,r)=>p(q,top*.715+t,d*.094+r),.107,brass,i%3?black:b.light,8);
+      }
+    }
+    if(fine&&chainwork) {
+      b.turn(x,top-.184,0,[[0,.106],[.049,.137,trim],[.104,.092],[.19,0,steel]],iron,8);
+      b.hoop(x,h*.651,0,.142,.023,trim,true,12);
+    }
+  });
+}
+
+function archivolt(b) {
+  const {v,w,h,fine,k,trim}=b;
+  const portal=k==="portal", ivory=!portal&&v===6;
+  for(const s of sides){
+    for(const e of sides){
+      const p=plane([s*w*.41,0,e*.71],e<0?PI:0);
+      // The pier forks into opposing blades above the lamp housing.
+      const blade=(t,q,r)=>p(s*e*(.195+.305*t*t+q*(.286-.279*t)),h*(.42+.493*t),.142-.513*t+.189*(1-t)*r);
+      ridge(b,blade,12,ivory?bone:iron,trim);
+      const jamb=(t,q,r)=>p(s*e*(.457+.174*(1-t)**3+q*(.202-.149*t)),.467+h*.493*t,.164-.347*t+.159*r);
+      ridge(b,jamb,8,black,steel);
+      if(!fine)continue;
+      wire(b,t=>blade(t,0,.93),.026,brass,15,.006);
+      for(const f of [.113,.44,.674]) {
+        const pin=jamb(f,0,1);
+        b.jewel(...pin,.069,.227,ivory?bone:trim);
+      }
+      mask(b,(u,t,r)=>p(u,h*.528+t,r+.032),.721,h*.124,ivory?bone:steel);
+      for(const sign of sides) {
+        const f=(t,q,r)=>p(sign*(.137+.227*t+.087*sin(t*PI)+q*(.071-.062*t)),h*(.551+.139*t),r*.13+.021);
+        ridge(b,f,7,black,trim);
+      }
+      for(const f of [.051,.069,.317]){
+        const at=(t,q,r)=>p((t-.5)*1.363,h*f+q*.044,.261-.294*(2*t-1)**2+r*.052);
+        ridge(b,at,9,f>.1?iron:steel,trim);
+      }
+    }
+  }
+  if(portal){
+    const R=w*.395;
+    const count=12+v;
+    radial(count,(a,i)=>{
+      if(v===1&&i%4===0)return;
+      const crux=(t,q,r)=>{
+        const angle=a+.121*q*(1-t*.983)+.093*sin(t*PI);
+        const length=R*(1+(i%3?.142:.32)*t);
+        return [sin(angle)*length,h*.43+cos(angle)*length*1.16,r*.16];
+      };
+      ridge(b,crux,7,i%4?black:iron,trim);
+      if(!fine)return;
+      for(const e of sides) {
+        const p=(u,t,z)=>[sin(a+u)*t*R,h*.43+cos(a+u)*t*R*1.16,e*z];
+        // Raised, divided segments connected by brackets across the rim.
+        const segment=(t,q,r)=>p((t-.5)*5.796/count,.883+q*.033,.252+.102*r);
+        ridge(b,segment,8,i%2?steel:iron,trim);
+        wire(b,t=>p((t-.5)*5.28/count,.891,.361),.012,i%3?brass:b.light,8);
+        for(const u of [-.093,.093]){
+          const fork=(t,q,r)=>p(u+.041*cos(t*PI)+q*.012,.921+.132*t,.303+.104*r);
+          ridge(b,fork,5,iron,brass);
+        }
+        b.jewel(...p(0,.881,.379),.048,.134,trim);
+      }
+      const bracket=(t,q,r)=>[sin(a+q*.033)*R*(1.021+r*.054),h*.43+cos(a+q*.033)*R*(1.021+r*.054)*1.16,.653*(t-.5)];
+      ridge(b,bracket,4,iron,trim);
+    });
+    return;
+  }
+  // Twin archivolts with closed stone reveals and inset dark keystones.
+  for(const s of sides) {
+    const rail=(t,q,z)=>[s*w*(.359-.359*t*t)*q,h*(.512+.403*t)*q,z];
+    const count=fine?24:5;
+    for(let i=0;i<count;i++){
+      const a=i/count,c=(i+1)/count;
+      for(const f of [.922,1.023]){
+        b.face(f>1?iron:black,rail(a,f,-.794),rail(c,f,-.794),rail(c,f,.794),rail(a,f,.794));
+      }
+      if(fine && i%3===0) {
+        const tab=(u,q,r)=>rail(a+q*.012,.923-r*.013,(u-.5)*1.587);
+        ridge(b,tab,3,steel,trim);
+      }
+      for(const e of sides) {
+        b.face(i%3?slate:iron,rail(a,.921,e*.794),rail(a,1.023,e*.794),rail(c,1.023,e*.794),rail(c,.921,e*.794));
+        if(fine&&i%3===1) {
+          b.line(rail(a,.943,e*.819),rail(a,.996,e*.819),.034,trim);
+          b.jewel(...rail(a,.969,e*.939),.081,.21,i%2?brass:b.light);
+        }
+      }
+    }
+  }
+  for(const e of sides){
+    const p=plane([0,h*.789,e*.957],e<0?PI:0);
+    mask(b,p,.84,h*.149,ivory?bone:steel);
+    if(!fine)continue;
+    for(const s of sides) {
+      const f=(t,q,r)=>p(s*(.29+1.952*t+q*.21*(1-t)),h*(.089+.076*sin(t*PI)-.224*t*t),.062+r*.18);
+      ridge(b,f,13,ivory?bone:iron,trim);
+      wire(b,t=>f(t,0,1),.026,brass,14,.004);
+    }
+    if(v===1||v===5) {
+      for(const y of [1.32,2.139,5.117,5.728]) {
+        b.box(0,y,e*.146,w*.716,.154,.103,steel);
+        row(9,u=>boss(b,(a,c,f)=>[u*w*.682+a,y+c,e*(.194+f)],.082,brass,iron,7));
+      }
+      if(v===5) mask(b,(q,t,r)=>[q,t+2.726,e*(.146+r)],1.308,1.834);
+    }
+  }
+}
+
+function stairWings(b,n){
+  const {w,h,d,v,fine,trim}=b;
+  const ramp=v===3;
+  const ruins=v===4;
+  for(const s of sides) {
+    if(!ruins) {
+      const wing=(t,q,r)=>[s*w*(.458+q*.031),h*(1-t)+.029+.058*r,d*(t-.5)];
+      ridge(b,wing,5,iron,trim);
+      if(fine) for(const e of sides)wire(b,t=>wing(t,e,.73),.019,brass,11,.016);
+    }
+    row(n,(u,i)=>{
+      const y=ramp?h*(.5-u)+.119:h*(n-i)/n;
+      const z=d*(u+(ramp?0:.5/n));
+      const width=w*(ruins?.84+.12*cos(i*4):1);
+      const p=plane([s*width*.321,y-(ramp?.022:.114),z+(ramp?.032:.002)]);
+      if(!fine) {
+        if(i%2===0)b.face(trim,p(-.206,0),p(0,-.071),p(.2,0),p(0,.069));
+        return;
+      }
+      // The leading edge is boxed in bronze. Rivets and the engraved leaf are
+      // on the riser, so the walkable surface stays flat.
+      const inset=(t,q,r)=>p(s*width*(.026-.339*t),.014+.031*sin(2*PI*t)+q*.045,.019*r);
+      ridge(b,inset,7,i%2?iron:black,trim);
+      boss(b,(x,c,f)=>p(x,c,f+.013),.067,trim,steel,7);
+      if(ramp)return;
+      const foot=(t,q,r)=>[s*(width*.498+r*.019),y-.036-t*h*.71/n,z-d*(.083+q*.09+.606*t)/n];
+      ridge(b,foot,6,iron,trim);
+      if(i+1<n) wire(b,t=>foot(t,0,1),.016,steel,7,.009);
+    });
+    if(fine&&(v===1||v===2))row(6,(u,i)=>{
+      const x=s*w*.47,y=h*(.5-u),z=d*u;
+      b.turn(x,y+.083,z,[[0,.106],[.051,.131,trim],[.098,.089],[.342,.054],[.398,.086,brass],[.436,.064]],black,7);
+      if(i<5)wire(b,t=>[x,y+.42-t*h/6-.141*sin(t*PI),z+d*t/6],.023,trim,7,.022);
+    });
+  }
+}
+
 function paving(b) {
   const {w,h,d,k,v,trim}=b;
   const canal=k==="canal", broad=k==="plaza"||k==="crossing";
@@ -224,6 +555,7 @@ function tread(b) {
 }
 
 const road = (b) => {
+  marquetry(b);
   if(b.fine) paving(b);
   const { w, h, d, trim, v, k } = b;
   const plaza = k === "plaza",
@@ -302,6 +634,7 @@ const road = (b) => {
   }
 };
 function bridge(b) {
+  spandrels(b);
   if(b.fine) bridgeWork(b);
   const { w, h, d, v, trim } = b;
   b.box(0, 0.67, 0, w, 0.29, d * 0.92, black);
@@ -327,6 +660,7 @@ function bridge(b) {
   }
 }
 function stairs(b) {
+  stairWings(b,[12,15,12,14,13,8][b.v]);
   if(b.fine) tread(b);
   const { w, h, d, v, trim } = b;
   const n = [12, 15, 12, 1, 13, 8][v];
@@ -356,6 +690,7 @@ function wall(b) {
     cover = k === "barricade",
     broken = !fence && v === 6;
   const n = cover ? 4 : fence ? 10 : 6;
+  battlements(b,n,broken);
   b.box(0, h * 0.061, 0, w, h * 0.122, d, black);
   row(n, (u, i) => {
     const x = u * w;
@@ -411,6 +746,7 @@ function wall(b) {
     });
 }
 function gate(b) {
+  archivolt(b);
   if(b.fine) crown(b);
   const { w, h, d, v, trim, k, light } = b;
   const portal = k === "portal";

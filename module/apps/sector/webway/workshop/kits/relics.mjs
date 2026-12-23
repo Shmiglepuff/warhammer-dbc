@@ -1,3 +1,4 @@
+import { monument, resident } from "./monument.mjs";
 import {
   iron,
   black,
@@ -6,11 +7,9 @@ import {
   brass,
   gold,
   bone,
-  wood,
   red,
   green,
   wine,
-  ash,
   window,
   blood,
   glass,
@@ -23,6 +22,287 @@ import {
   polar
 } from "./form.mjs";
 import { plane, talon, niche, seal, wire, chain } from "./filigree.mjs";
+
+import { ridge, mask, boss } from "./gilding.mjs";
+
+// A radially aligned arcade. The openings face the arena all around the rim,
+// including the two unseated approach sectors.
+function bay(b,point,a,width,height,base,rad,weight) {
+  const {h,fine,trim}=b;
+  const p=plane(point(.5,base,rad),a);
+  for(const s of sides) {
+    const arc=(t,q,f)=>p(s*(width*(1-t*t)+weight*q),h*height*(.45+.55*t),weight*f);
+    const left=p(s*width,0);
+    b.line(left,arc(0,0,0),weight,black,weight*.87);
+    b.pipe([arc(0,0,0),arc(.5,0,0),arc(.8,0,0),arc(1,0,0)],weight,trim,4,weight*.63);
+    if(!fine)continue;
+    ridge(b,arc,6,iron,trim);
+    if(weight>.1) {
+      wire(b,t=>arc(t,1,.6),.033,brass,11,.026);
+      wire(b,t=>arc(t,-1,.6),.049,steel,11,.023);
+      b.turn(...left,[[0,.208],[.15,.24],[.24,.183,trim],[.644,.14],[.788,.198,trim]],iron,8);
+    }
+  }
+}
+
+function velarium(b,point,i) {
+  const {fine,h,v,trim}=b,n=fine?5:1,m=fine?7:1;
+  const panel=(u,t)=>point(u,.747-.089*t-.051*sin(t*PI)-(.048+.011*sin(i*3))*sin(PI*u)*(.48+t*.52),.96-.366*t);
+  for(let k=0;k<n;k++)for(let j=0;j<m;j++) {
+    const u=k/n,w=(k+1)/n,t=j/m,s=(j+1)/m;
+    b.face(v===4?wine:i%2?red:wine,panel(u,t),panel(w,t),panel(w,s),panel(u,s));
+  }
+  b.line(point(0,.292,.969),panel(0,0),.05,gold);
+  b.line(panel(0,0),panel(0,1),.059,trim);
+  if(!fine)return;
+  wire(b,t=>panel(t,1),.03,trim,8);
+  wire(b,t=>panel(1,t),.03,brass,8);
+  const peg=panel(.5,1);
+  b.jewel(...peg,.075,h*.043,brass);
+}
+
+function terraces(b,n,r,pit) {
+  const {fine,h,v,trim}=b;
+  radial(n,(a,i)=>{
+    const angle=TAU/n;
+    const edge=(t,u,f)=>polar(a+angle*(.5+u*.285*(1-t*.913)),r*(.987-.063*t)+f*.1,h*(.097+.394*t));
+    if(pit||i%3===0)ridge(b,edge,7,pit&&v===4?bone:iron,trim);
+    if(!fine)return;
+    const centre=a+angle*.5;
+    if(pit) {
+      const petal=(t,q,z)=>polar(centre+angle*(q*.35*(.07+.93*sin(PI*t))+.128*t),r*(.33+.292*t),h*(.163+z*.051));
+      ridge(b,petal,6,v===3?red:black,trim);
+      const post=plane(polar(centre,.936*r,h*.415),centre);
+      boss(b,post,.135,trim,i%3?steel:b.light,8);
+      if(v===2||v===1){
+        const lock=polar(a,.571*r,h*.418);
+        b.turn(...lock,[[-.064,.092],[0,.093,brass],[.041,.083],[.064,.021,steel]],iron,7);
+      }
+    } else {
+      if(i===0||i===n/2)return;
+      const jamb=(t,q,f)=>polar(a+q*.008,r*(.978-.047*t)+f*.05,h*(.109+.393*t));
+      ridge(b,jamb,4,black,steel);
+      if(i%3===0){
+        const p=plane(polar(a,.961*r,h*.439),a);
+        mask(b,p,.642,.948,v===2?bone:steel);
+      }
+    }
+  });
+  if(!fine)return;
+  if(pit) {
+    const y=h*(v===2||v===1?.416:.165);
+    for(const f of [.19,.33,.449])b.hoop(0,y,0,r*f,.025,f===.33?trim:iron,false,18);
+    if(v===2||v===1)b.drum(0,y-.061,0,.172,.143,iron,9,.084);
+  }else{
+    // Raised, asymmetric knife points around the central seal.
+    radial(12,(a,i)=>{
+      const p=(t,u,z)=>polar(a+.142*sin(t*PI)+u*.054*(1-.917*t),r*(.33+t*(i%2?.112:.148)),h*.157+.031*z);
+      ridge(b,p,6,i%2?slate:iron,brass);
+    });
+  }
+}
+
+function tribuneFrame(b,n){
+  const {fine,w,h,d,v,trim}=b;
+  const covered=v%2===1;
+  for(const s of sides){
+    const p=plane([s*w*.498,0,0],s*PI/2);
+    row(n,(q,i)=>{
+      const top=((n-i)*h/(n+1))*(covered?.71:1);
+      const rib=(t,u,z)=>p(-s*q*d+u*(.411-.259*t)*d/n,top*t,.123*z);
+      ridge(b,rib,6,v===1?wine:slate,trim);
+      if(!fine)return;
+      const post=plane([s*w*.498,top*.619,q*d],s*PI/2);
+      boss(b,(u,t,r)=>post(u,t,r+.107),Math.min(.146,top*.298),brass,i%3?iron:b.light);
+      for(const e of sides) {
+        const rail=(t,q,z)=>post(e*(.024+.091*t+.019*q),top*(.091+.217*t),.042+.028*z);
+        ridge(b,rail,6,black,trim);
+      }
+    });
+    if(!covered)continue;
+    const support=(t,q,r)=>p(s*d*(.369-.569*t*t),h*(.572+.377*t+.016*q),r*.043);
+    ridge(b,support,12,iron,trim);
+    if(!fine)continue;
+    for(const e of sides)wire(b,t=>support(t,e,.8),.021,brass,13,.017);
+    mask(b,(q,t,r)=>p(s*d*.354+q,h*.694+t,r),.352,.631);
+  }
+  if(!fine)return;
+  const level=n*h/(n+1)*(covered?.71:1);
+  for(const f of [.128,.91])b.box(0,level*f,-d*.504,w,.083,.061,iron);
+  row(6,(u,i)=>{
+    const p=plane([u*w,level*.736,-d*.533],PI);
+    if(covered)mask(b,p,.296,.456,steel,i%2?trim:b.light);
+    else boss(b,p,.142,trim,black,9);
+    if(covered) {
+      const x=u*w;
+      wire(b,t=>[x+w/12,h+.066-t*.251,(t*.727-.477)*d],.024,trim,8);
+      for(const e of sides)wire(b,t=>[x+e*w/12*t,h-.253+.18*t*t,d*.247],.023,brass,7);
+    }
+  });
+}
+
+// Each column has a sculpted capital matching its role. The obelisks wear a
+// burial mask, harbour masts carry curved stays, and the masonry columns end
+// in a load-bearing, fluted collar.
+function capital(b,n,r) {
+  const {fine,h,k,v,trim}=b;
+  const mast=k==="mast",tomb=k==="obelisk",ivory=k==="pillar"&&v===4;
+  radial(n,(a,i)=>{
+    const point=(t,u,z)=>polar(a+(u*.281+.051*sin(PI*t))*(1-.887*t),r*(.729-.224*t+.151*z),h*(.68+.267*t));
+    ridge(b,point,8,ivory?bone:tomb?black:iron,trim);
+    if(!fine)return;
+    const claw=(t,u,z)=>polar(a+u*(.242-.194*t),r*(.953-.221*t+.068*z),h*(.023+.18*t));
+    ridge(b,claw,7,ivory?bone:iron,steel);
+    const f=plane(polar(a,.818*r,h*.119),a);
+    for(const e of sides){
+      const inlay=(t,u,z)=>f(e*(.053+.131*sin(PI*t)+.024*u),h*(.048+.484*t),-.116*t+.071*z);
+      ridge(b,inlay,9,tomb?brass:black,steel);
+    }
+    const p=plane(polar(a,.691*r,h*.68),a);
+    if(tomb||v===3)mask(b,(u,t,z)=>p(u,t,z+.127),.436,.74,ivory?bone:steel,i%2?trim:b.light);
+    else boss(b,(u,t,z)=>p(u,.224+t,z+.101),.129,trim,i%3?black:b.light);
+    const tie=plane(polar(a,.922*r,.181),a);
+    boss(b,(u,t,z)=>tie(u,t,z+.039),.079,brass,black,7);
+  });
+  if(mast) for(const s of sides) {
+    const x=s*(v===2?1.46:.958);
+    const bow=(t,u,z)=>[x*t,h*(.476+.389*t)+.053*u-.133*sin(t*PI),.063*z];
+    ridge(b,bow,12,iron,trim);
+    if(!fine)continue;
+    wire(b,t=>[x*t,h*(.97-.11*t)-.186*sin(t*PI),0],.024,brass,11);
+    for(const t of [.4,.56,.72,.88])b.line(bow(t,0,0),[x*t,h*(.774+.09*t),0],.024,iron);
+    b.hoop(x,h*.851,0,.116,.033,trim,true,13);
+  }
+  if(!fine)return;
+  for(const f of [.029,.053,.092,.744,.779]){
+    const radius=r*(f<.04?.985:f<.093?.823:.72);
+    b.hoop(0,h*f,0,radius,.022,f<.093?brass:steel,false,18);
+  }
+  if(k==="pillar"&&v===5){
+    radial(9,(a,i)=>b.line(polar(a,.426,h*.947),polar(a,.437,h*(1.021+.042*sin(i))),.047,i%2?iron:steel,.031));
+  }
+}
+
+
+function reliquary(b) {
+  const {w,d,v,fine,trim}=b;
+  for(const s of sides) {
+    const p=plane([0,.214,s*d*.393],s<0?PI:0);
+    for(const e of sides){
+      const cornice=(t,u,r)=>p(e*(.007+w*.454*t),.917+u*.098+.023*sin(PI*t),.15+r*.063);
+      ridge(b,cornice,7,v===5?bone:iron,trim);
+      const brace=(t,u,r)=>p(e*(1.298-.31*sin(PI*t*.84)+u*(.038+.067*t)),.813*t,.051*r);
+      ridge(b,brace,7,v===3?steel:iron,brass);
+      if(!fine)continue;
+      wire(b,t=>brace(t,1,.92),.021,trim,9,.012);
+      for(const q of [.17,.59,.892])b.jewel(...cornice(q,0,1.19),.036,.068,brass);
+    }
+    const p1=plane([s*w*.346,.154,0],s*PI/2);
+    mask(b,(u,t,r)=>p1(u,t,r),.563,.841,v===5?bone:steel);
+    if(!fine)continue;
+    for(const e of sides){
+      const wing=(t,u,z)=>p1(e*(.14+.446*t+u*(.119-.107*t)),.418+.378*t-.193*sin(t*PI),.063+.063*z);
+      ridge(b,wing,8,iron,trim);
+      b.jewel(...p1(e*.518,.239,.01),.033,.135,brass);
+    }
+    row(5,(q,i)=>boss(b,(u,t,r)=>p(q*w*.716+u,.106+t,.042+r),.094,brass,i%2?steel:trim,7));
+    const top=(t,u,z)=>[w*(t-.5)*.844,1.216+.027*z,s*(.872-.049*u)];
+    ridge(b,top,4,iron,steel);
+    wire(b,t=>top(t,1,.6),.012,brass);
+  }
+  if(!fine)return;
+  if(v<2) {
+    radial(14,(a,i)=>{
+      const flute=(t,u,z)=>polar(a+.119*t+u*.162,.306+.529*t+.07*z,1.216+.445*t);
+      ridge(b,flute,6,i%2?black:iron,trim);
+      b.jewel(...polar(a,.851,1.642),.042,.118,i%2?brass:b.light);
+    });
+    for(const r of [.49,.667])b.hoop(0,1.727,0,r,.009,v===1?brass:blood,false,17);
+  } else if(v===2||v===4) {
+    for(const s of sides) {
+      const rail=(t,q,r)=>[s*(1.046-.994*t*t+q*.067),1.182+.584*t,-.751+r*.12];
+      ridge(b,rail,9,iron,brass);
+      wire(b,t=>rail(t,1,.73),.018,trim,11,.013);
+    }
+    b.drum(0,1.202,-.221,.356,.049,black,13,.291);
+    b.hoop(0,1.246,-.221,.313,.021,trim,false,18);
+  } else {
+    row(7,(q,i)=>{
+      const x=1.94*q;
+      const bind=(t,u,r)=>[x+u*.042,1.457+.014*r,(t-.5)*1.038];
+      ridge(b,bind,3,i%2?steel:brass,black);
+      for(const s of sides)b.jewel(x,1.347,s*.526,.042,.183,trim);
+    });
+  }
+}
+
+function synapse(b) {
+  const {v,fine,h}=b;
+  const ivory=v===0||v===5||v===6;
+  const n=6+v;
+  radial(n,(a,i)=>{
+    const twist=v===4?1.88:.391;
+    const rise=2.077+.781*sin(i*1.722);
+    // A fluted carapace with one central vein and recurved, articulated ribs.
+    const rib=(t,u,z)=>{
+      const centre=a+twist*t;
+      const r=.717+.683*sin(t*PI)-t*(v%2?.527:.147);
+      const y=.318+t*rise;
+      if(v===6)return polar(a+u*(.197-.179*t),.481+.729*t+z*(.227-.21*t),.23+t*(1.883+.772*sin(i)));
+      return polar(centre+u*(.154-.136*t),r+z*(.234-.212*t),y);
+    };
+    ridge(b,rib,13,ivory?bone:wine,ivory?steel:red);
+    if(!fine)return;
+    const attach=f=>plane(rib(f,0,.967),a+twist*f);
+    for(const t of [.18,.341,.476,.58,.684]) {
+      const p=attach(t), span=.19-.133*t;
+      const plate=(u,q,r)=>p(u*span,.194*u+q*.022,.064*sin(PI*u)+.032*r);
+      ridge(b,plate,4,ivory?iron:red,ivory?bone:wine);
+      if(v===1||v===3||v===5)b.jewel(...p(0,0,.006),span*.43,span*1.436,i%2?glass:blood);
+    }
+    for(const sign of sides)wire(b,t=>rib(t,sign*.59,.986),.018,ivory?slate:red,15,.003);
+    const socket=plane(polar(a,1.318,.211),a);
+    for(const s of sides)ridge(b,(t,q,r)=>socket(s*(.161-.051*t+.043*q),.524*t,.061+.181*sin(PI*t)+r*.054),7,wine,ivory?bone:red);
+    if(v===1||v===2) {
+      const flesh=(t,u,z)=>polar(a+.216*t+u*.167,.864+.221*sin(PI*t)-.659*t**6+.126*z,1.054+2.533*t);
+      ridge(b,flesh,10,wine,red);
+      b.jewel(...flesh(.618,.13,1.14),.089,.319,glass);
+    }
+  });
+}
+
+function siphon(b,x,r,pair) {
+  const {fine,v,h,trim}=b;
+  const toxic=v===2||v===5;
+  const n=pair?4:8;
+  radial(n,(a,i)=>{
+    const twist=toxic?.671:.169;
+    const tube=(t,u,z)=>polar(a+twist*sin(PI*t)+u*.124,r*(.898+.193*sin(t*PI)+z*.059),h*(.126+.717*t),x,0);
+    ridge(b,tube,11,toxic?bone:iron,trim);
+    if(!fine)return;
+    for(const s of sides) wire(b,t=>tube(t,s,.83),r*.017,steel,12,.012);
+    const port=(t,u,r0)=>polar(a+u*.194,r*(.833-.237*t+.077*r0),h*(.806+.093*t),x,0);
+    ridge(b,port,4,black,brass);
+    const p=plane(polar(a,r*.947,.29,x,0),a);
+    boss(b,(u,t,z)=>p(u,t,z+.011),r*.102,steel,v===6?b.light:trim,9);
+    const side=plane(polar(a,r*.886,h*.789,x,0),a);
+    boss(b,side,r*.117,brass,i%2?iron:b.light,10);
+    if(i%2===0) {
+      // Mechanical pressure gauge, skewed pointer and two feed hoses.
+      const gauge=plane(tube(.472,0,1.04),a+twist);
+      const dial=r*.18;
+      boss(b,gauge,dial,brass,steel,14);
+      b.line(gauge(0,0,dial*.472),gauge(.36*dial,.453*dial,dial*.446),dial*.069,red,dial*.028);
+      for(const s of sides)wire(b,t=>gauge(s*dial*(.492+.36*sin(t*PI)),-dial*(.773+t*1.79),-.11*t),.023,brass,8);
+    }
+    const rib=(t,u,z)=>polar(a+.17*t+u*.119,r*(.527-.341*t),h*.934+z*.076,x,0);
+    ridge(b,rib,4,steel,trim);
+  });
+  if(!fine)return;
+  b.turn(x,h*.928,0,[[0,r*.392],[.052,r*.416,trim],[.079,r*.349],[.103,r*.31,brass],[.126,r*.193,toxic?glass:iron]],black,14);
+  b.hoop(x,h*.942,0,r*.384,.025,steel,false,14);
+  if(pair)for(const e of sides)wire(b,t=>[x*(1-t),h*(.939-.156*t*t),e*.177],.039,brass,9);
+}
 
 function galleries(b,n,r,tiers,pit) {
   const {h,v,trim}=b;
@@ -87,37 +367,6 @@ function stalls(b,n) {
   row(6,u=>niche(b,plane([-u*w,.1,-d*.502],PI),.84,h*(v%2?.42:.63),black));
 }
 
-function armour(b,y,m) {
-  // Overlapping plackarts, shoulder lames, a ribbed gorget and the two
-  // cheek guards of a crested mask. Keep the decapitated statue headless.
-  for(const s of sides) {
-    for(let i=0;i<6;i++) {
-      const a=y+4.68+i*.303;
-      const width=.81+.053*i;
-      wire(b,t=>[s*width*t,a+.29*t*t,.622+.031*i-.371*t*t],.112,m,12,.062);
-      wire(b,t=>[s*width*t,a+.184+.29*t*t,.654+.031*i-.379*t*t],.024,i%2?steel:brass,11,.011);
-    }
-    for(let i=0;i<3;i++) {
-      const p=plane([s*(1.005+i*.212),y+6.53-i*.118,.182-i*.1]);
-      talon(b,p,.441-i*.041,1.169-i*.092,s*(.42+.163*i),m,b.trim);
-      wire(b,t=>p(s*.461*Math.cos(t*PI),.336*sin(t*PI),.258),.081,steel,11,.046);
-    }
-    if(b.v!==6||b.k==="citizen") {
-      talon(b,plane([s*.316,y+7.204,.452]),.224,.939,s*.216,black,steel);
-      wire(b,t=>[s*(.026+.526*t),y+7.751+.23*t,.669-.42*t*t],.061,b.trim,9,.022);
-      wire(b,t=>[s*(.034+.263*t),y+7.684+.103*t,.678-.077*t],.037,b.light,5,.014);
-    }
-    const knee=[s*.65,y+2.19,s*.331+.28];
-    talon(b,plane([s*.54,y+.321,s*.282+.312]),.355,2.1,s*.114,iron,steel);
-    b.hoop(...knee,.39,.046,b.trim,true,11);
-    for(let i=0;i<4;i++) {
-      const q=plane([s*(.159+i*.199),y+3.146+.164*i,.801-.084*i]);
-      talon(b,q,.175,1.247,-.091*s,i%2?iron:m,b.trim);
-    }
-  }
-  for(const y0 of [4.3,4.52,6.97]) b.hoop(0,y+y0,0,y0>6?.762:1.123,.059,b.trim,false,13,.689);
-}
-
 function column(b,n,r) {
   const {trim,h,k}=b;
   for(const f of [.07,.103,.117,.681,.718,.746]) {
@@ -173,12 +422,13 @@ function arena(b) {
   }
   const start = pit ? 0.632 : 0.588,
     tiers = pit ? 1 : 3 + (v % 3);
+  terraces(b,n,r,pit);
   if(b.fine) galleries(b,n,r,tiers,pit);
   radial(n, (a, i) => {
     const angle = TAU / n;
     const point = (u, y, r0) => polar(a + u * angle, r0 * r, h * y);
     if (!pit && (i === 0 || i === Math.floor(n / 2))) {
-      b.arch(...point(0.5, 0.12, 0.781), r * 0.259, h * 0.398, brass, 0.162);
+      bay(b,point,a+angle/2,r*.1295,.398,.12,.781,.162);
       return;
     }
     for (let j = 0; j < tiers; j++) {
@@ -224,18 +474,10 @@ function arena(b) {
         b.blade(...point(0.5, 0.381, 0.905), 1.69, h * 0.526, v === 2 ? bone : iron, a + PI / 2, 0.233);
     }
     if (v === 3 || (v === 4 && i % 3 === 0)) {
-      b.line(point(0, 0.292, 0.969), point(0, 0.739, 0.957), 0.05, gold);
-      b.face(
-        i % 2 ? red : wine,
-        point(0, 0.747, 0.96),
-        point(1, 0.747, 0.96),
-        point(1, 0.658, 0.594),
-        point(0, 0.658, 0.594)
-      );
-      b.line(point(0, 0.747, 0.96), point(0, 0.658, 0.594), 0.059, trim);
+      velarium(b,point,i);
     }
     if (v === 5 || v === 0) {
-      b.arch(...point(0.5, 0.482, 0.907), r * angle * 0.821, h * (v === 5 ? 0.312 : 0.163), trim, 0.057);
+      bay(b,point,a+angle/2,r*angle*.411,v===5?.312:.163,.482,.907,.057);
       b.line(point(0.5, 0.479, 0.927), point(0.5, 0.731, 0.848), 0.128, v === 5 ? bone : steel, 0.012);
     }
   });
@@ -243,6 +485,7 @@ function arena(b) {
 function tribune(b) {
   const { w, h, d, v, trim } = b;
   const n = 4 + v;
+  tribuneFrame(b,n);
   if(b.fine) stalls(b,n);
   row(n, (q, i) => {
     const top = (((n - i) * h) / (n + 1)) * (v % 2 ? 0.71 : 1);
@@ -257,126 +500,6 @@ function tribune(b) {
     b.cloth(0, h - 0.065, d * 0.248, w * 0.223, h * 0.391, wine);
   }
 }
-function effigy(b) {
-  const { v, k, trim } = b;
-  const person = k === "citizen",
-    m = person
-      ? [wood, iron, wine, black, steel, green, slate, brass][v]
-      : [iron, green, bone, slate, brass, black, ash][v];
-  if (!person)
-    b.turn(
-      0,
-      0,
-      0,
-      [
-        [0, 2.6],
-        [0.26, 2.5, trim],
-        [0.74, 2.1, slate],
-        [0.89, 2.29, brass]
-      ],
-      black,
-      8,
-      0.771
-    );
-  const y = person ? 0 : 0.83;
-  if(b.fine) armour(b,y,m);
-  for (const s of sides) {
-    const foot = [s * 0.57, y + 0.21, s * 0.296],
-      knee = [s * 0.65, y + 2.19, s * 0.331 + 0.28],
-      thigh = [s * 0.422, y + 4.59, 0];
-    b.box(foot[0], foot[1], foot[2] + 0.143, 0.61, 0.41, 0.956, black, s * 0.14);
-    b.pipe([foot, knee, thigh], 0.316, m, 5, 0.47);
-    b.jewel(...knee, 0.407, 0.896, trim);
-    if (!person) b.blade(...knee, s * 0.411, 1.235, iron);
-  }
-  b.turn(
-    0,
-    y,
-    0,
-    [
-      [3.81, 0.974],
-      [4.42, 1.16, m],
-      [4.57, 1.21, trim],
-      [5.41, 0.844, m],
-      [6.62, 1.35, m],
-      [6.863, 1.2, trim],
-      [7.29, 0.387, m]
-    ],
-    black,
-    7,
-    0.665
-  );
-  b.jewel(0, y + 6.48, 0.897, 0.31, 0.881, trim);
-  if (v !== 6 || person) {
-    b.turn(
-      0,
-      y + 7.13,
-      0,
-      [
-        [0, 0.392],
-        [0.407, 0.656, bone],
-        [0.927, 0.648, m],
-        [1.22, 0.526, m],
-        [v === 1 || v === 3 ? 2.459 : 1.591, 0, trim]
-      ],
-      m,
-      6,
-      0.993
-    );
-    for (const s of sides) {
-      b.line([s * 0.091, y + 7.622, 0.592], [s * 0.389, y + 7.734, 0.542], 0.051, person ? brass : b.light, 0.019);
-      if (!person) b.blade(s * 0.372, y + 7.493, 0, s * 0.667, 0.969 + v * 0.108, trim);
-    }
-  }
-  if (!person || v % 2 === 0) b.cloth(0, y + 4.551, 0.773, 1.263, v === 4 ? 3.443 : 2.731, v % 2 ? green : red);
-  for (const s of sides) {
-    const shoulder = [s * 1.14, y + 6.641, 0],
-      elbow = [s * 1.648, y + 5.23, 0.721];
-    const hand = [s * (v === 4 ? 0.728 : 1.551), y + (v === 3 ? 7.292 : v === 1 ? 6.191 : 5.548), 1.317];
-    b.jewel(...shoulder, 0.705, 1.094, trim);
-    b.pipe([shoulder, elbow, hand], 0.374, m, 6, 0.243);
-    b.jewel(...hand, 0.38, 0.666, black);
-    if (v === 5 && !person)
-      b.pipe(
-        [
-          [s * 0.98, y + 6.31, -0.317],
-          [s * 1.941, y + 5, -1.139],
-          [s * 2.174, y + 6.841, -1.207]
-        ],
-        0.261,
-        bone,
-        5,
-        0.126
-      );
-    if (v === 2 || (v === 3 && !person)) {
-      b.blade(s * 1.041, y + 4.67, -0.631, s * 2.437, 5.597, m, 0, 0.232);
-      b.curve((t) => [s * (1.031 + 2.074 * sin(PI * t)), y + 5.441 + t * 4.283, -0.831], 0.177, trim, 6, 0.029);
-    }
-    if ((s > 0 || v === 2) && (v < 3 || v === 7 || (v === 6 && !person))) {
-      const x = hand[0],
-        z = hand[2];
-      b.line([x, y + 0.231, z], [x, y + 8.572, z], 0.085, brass);
-      if (v === 1) b.hoop(x, y + 8.338, z, 0.615, 0.108, gold, true);
-      else b.blade(x, y + 7.739, z, s * 0.932, 2.43, steel);
-    }
-  }
-  if (v === 4)
-    b.turn(
-      0,
-      y + 5.638,
-      1.48,
-      [
-        [0, 0.468],
-        [0.766, 1.621, trim],
-        [0.787, 1.421, blood]
-      ],
-      black,
-      8
-    );
-  if (v === 1) b.hoop(0, y + 7.77, -0.953, 1.89, 0.089, gold, true, 16);
-  if (v === 6 && person) b.box(0, y + 5.734, 1.572, 2.859, 2.077, 1.38, wood);
-  if (v === 5 && person) b.drum(0, 0, 0, 1.36, 5.106, green, 8, 0.883);
-}
 function pillar(b) {
   const { k, v, w, h, trim, light } = b;
   const mono = k === "obelisk",
@@ -384,6 +507,7 @@ function pillar(b) {
   const radius = w * 0.5,
     n = [6, 8, 5, 4, 7, 9][v],
     cap = v === 1 || v === 5 || mast;
+  capital(b,n,radius);
   if(b.fine) column(b,n,radius);
   b.turn(
     0,
@@ -427,6 +551,7 @@ function pillar(b) {
   }
 }
 function altar(b) {
+  reliquary(b);
   if(b.fine) offerings(b);
   const { v, w, h, d, trim, light } = b;
   b.box(0, 0.1, 0, w, 0.2, d, slate);
@@ -455,6 +580,7 @@ function altar(b) {
   for (const s of sides) b.lantern(s * w * 0.382, 1.16, d * 0.302, 0.092, 0.567, light);
 }
 function growth(b) {
+  synapse(b);
   const { w, h, d, v } = b;
   if(b.fine) radial(11,(a,i)=>{
     const spine=t=>polar(a+t*(v===4?1.31:.361),.763+.493*sin(t*PI),.286+t*(1.416+.45*sin(i)));
@@ -511,6 +637,7 @@ function tank(b) {
   for (const s of v === 4 ? sides : [0]) {
     const x = s * 0.86,
       r = s ? 0.67 : 1.274;
+    siphon(b,x,r,!!s);
     if(b.fine) {
       for(const f of [.161,.182,.763,.799]) b.hoop(x,h*f,0,r*.86,.031,brass,false,16);
       radial(s?5:10,(a,i)=>{
@@ -562,8 +689,8 @@ export const relics = {
   arena,
   pit: arena,
   tribune,
-  citizen: effigy,
-  colossus: effigy,
+  citizen: resident,
+  colossus: monument,
   pillar,
   mast: pillar,
   obelisk: pillar,

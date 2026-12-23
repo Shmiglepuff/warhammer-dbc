@@ -265,8 +265,9 @@ void main() {
   float b = dot(ro, rd);
   float c = dot(ro, ro) - 1.0;
   float h = b * b - c;
-  float tSphere = (h >= 0.0) ? (-b - sqrt(h)) : 1e5;
-  float sphereEdge = smoothstep(0.0, 0.014, h);
+  float tSphere = -b - sqrt(max(h, 0.0));
+  float sphereEdge = starCoverage(h);
+  float pixel = starDiscPixel(vLocal);
 
   // Only stars and singularities are drawn at sector scale.
 
@@ -315,13 +316,12 @@ void main() {
   }
 
   vec3 sphereCol = vec3(0.0);
-  if (h >= 0.0 && sphereEdge > 0.002) {
+  if (sphereEdge > 0.002) {
     vec3 hitP = ro + rd * tSphere;
     vec3 N = normalize(hitP);
     vec3 V = -rd;
     vec3 P = planetCoords(N, planetAxis(0.0), planetSpin());
-    float detail = 1.0 - smoothstep(0.013, 0.056, max(length(dFdx(P)), length(dFdy(P))));
-    sphereCol = planetStar(P, seedVec, saturatePlanet(dot(N,V)), detail);
+    sphereCol = planetStar(P, seedVec, saturatePlanet(dot(N,V)), pixel);
   }
 
   // Композитинг слоёв: ореол -> задняя половина кольца -> 3D-сфера -> передняя половина кольца

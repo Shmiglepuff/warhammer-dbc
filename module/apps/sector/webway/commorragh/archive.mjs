@@ -87,8 +87,10 @@ async function stage(entry, name, reader, ref, rev, prior, map) {
     const pack = reader === "gm" ? await vault() : null;
     return await foundry.documents.JournalEntry.create({name,ownership:permission,flags:{[NS]:{[FIELD]:next}}},{renderSheet:false,pack:pack?.collection});
   }
-  await entry.update({["flags."+NS+"."+FIELD]:next,ownership:permission},{recursive:false,render:false});
-  return entry;
+  // Foundry may have evicted a long-open compendium entry. The document
+  // returned by update is authoritative even when the previous instance survives.
+  const updated=await entry.update({["flags."+NS+"."+FIELD]:next,ownership:permission},{recursive:false,render:false});
+  return updated??entry;
 }
 export async function publishCity(clean, existing, atlasId, force=false) {
   const map = clean.dioramas?.commorragh;
@@ -101,8 +103,15 @@ export async function publishCity(clean, existing, atlasId, force=false) {
     // An explicit confirmed GM file is the only recovery path when the compendium was lost.
     if (!cache.has(prior.ref) && force === "restore") prior = null;
   }
-  const parent = prior?.ref ? cache.get(prior.ref) : null;
-  if (prior?.ref) assertPrivate(game.packs.get(packId));
+  let parent = prior?.ref ? cache.get(prior.ref) : null;
+  if (prior?.ref) {
+    const pack=assertPrivate(game.packs.get(packId));
+    if(parent&&typeof pack.getDocument==="function"&&pack.get?.(prior.ref)!==parent){
+      parent=await pack.getDocument(prior.ref);
+      if(parent?.id!==prior.ref||!snapshotFor(archive(parent),prior.rev))throw conflict();
+      cache.set(prior.ref,parent);
+    }
+  }
   if (prior?.ref && (!parent || archive(parent)?.reader !== "gm")) {
     throw new Error("Журнал ведущей недоступен. Откройте полный проект из резервной копии.");
   }

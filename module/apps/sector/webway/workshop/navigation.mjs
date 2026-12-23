@@ -1,3 +1,4 @@
+import { fieldAt,floorAt,traverseField } from "./walking.mjs";
 import { ground,hitLand,onLand } from "./terrain.mjs";
 import { pickWorkshop,workshopPoint,workshopBounds } from "./viewport.mjs";
 
@@ -27,7 +28,7 @@ export function zoomPoint(cam,data,x,y){
   if(!cam.plan&&object){
     const box=workshopBounds(object);
     if(box.top-box.low>1.5){
-      const p=cam.intersectCameraPlane(x,y,object.x,box.center,object.z);
+      const p=cam.intersectCameraPlane(x,y,box.cx??object.x,box.center,box.cz??object.z);
       return {x:p[0],y:clamp(p[1],box.low,box.top),z:p[2],object};
     }
   }
@@ -57,15 +58,27 @@ export function travel(st,dt){
   const m=st.dioramaData.workshopMap;
   if(!m)return;
   const keys=w.held;
+  const walking=!c.plan&&c.dist<=4.2;
+  const {active,power}=walking?fieldAt(m,c.eye):{};
+  if(!active)w.crossed="";
+  if(walking&&!c.fly&&traverseField(w,c,active,reducedMotion())){st.dirtyFrame=true;return;}
+  if(c.fly&&w.crossed)return;
   if(keys?.size&&!st.drag){
     const f=Number(keys.has("KeyW")||keys.has("ArrowUp"))-Number(keys.has("KeyS")||keys.has("ArrowDown"));
     const r=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"));
-    const a=clamp(c.dist*.8,7,90)*(w.fast?2.7:1)*dt/(Math.hypot(f,r)||1);
+    const field=active?.kind==="gravity"?1+power*.85:active?.kind==="storm"?1-power*.58:1;
+    const a=field*clamp(c.dist*.8,7,90)*(w.fast?2.7:1)*dt/(Math.hypot(f,r)||1);
     const co=c.plan?1:Math.cos(c.yaw),si=c.plan?0:Math.sin(c.yaw);
     c.fly=null;c.autoRotate=false;c.zoomAnchor=null;
     const x=clamp(c.tx+(r*co-f*si)*a,-m.width*.5,m.width*.5);
     const z=clamp(c.tz-(r*si+f*co)*a,-m.depth*.5,m.depth*.5);
-    if(!c.plan&&m.base!=="void")c.ty+=ground(m,x,z)-ground(m,c.tx,c.tz);
+    if(walking){
+      const [ex,ey,ez]=c.eye;
+      const base=floorAt(st.dioramaData,ex,ez,ey-1.72);
+      const next=floorAt(st.dioramaData,ex+x-c.tx,ez+z-c.tz,base);
+      c.ty+=next-base;
+      if(active?.kind==="reverse")c.ty+=Math.min(power*3*dt,Math.max(0,active.y+active.radius*.8-ey));
+    }else if(!c.plan&&m.base!=="void")c.ty+=ground(m,x,z)-ground(m,c.tx,c.tz);
     c.tx=x;c.tz=z;c.updateMatrices();st.dirtyFrame=true;
   }
   if(!c.plan&&m.expansive&&!c.fly&&onLand(m,c.eye[0],c.eye[2])){

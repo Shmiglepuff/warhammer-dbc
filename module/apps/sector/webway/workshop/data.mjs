@@ -1,4 +1,5 @@
 // Terrain decoding is independent of the renderer and editor.
+import { phaseFor, layerActive, STYLES, phaseIds, readStudio, studioProjection } from "./district-data.mjs";
 import { readTerrain } from "./terrain.mjs";
 export const MAP_LIMITS = Object.freeze({
   maps: 64, nodes: 800, links: 3200, layers: 16,
@@ -55,15 +56,17 @@ const MAP = {
   gmOnly: flag(true), knownTo: readers, width: range(12, 500, 100), depth: range(12, 500, 100),
   base: option("obsidian", "iron", "sand", "bone", "void"), sky: option("city", "void", "mist", "blood"),
   expansive: flag(), districtEntry: flag(),
+  style:option(...STYLES), phase:option(...phaseIds), syncCity:flag(true), sunAngle:range(-180,180,28),
+  sunPower:range(0,2,1),sunPulse:range(0,1),sunColor:text(7,"#ffae79",s=>/^#[0-9a-f]{6}$/i.test(s)),
   grid: range(.25, 10, 1), ambient: range(.2, 2, 1), fog: range(0, 1, .35), hasTraffic: flag()
 };
-const LAYER = { id: ref, name: text(160, "Основа"), visible: flag(true, false), locked: flag(), gmOnly: flag(false, true) };
+const LAYER = { id: ref, when:option("always",...phaseIds), name: text(160, "Основа"), visible: flag(true, false), locked: flag(), gmOnly: flag(false, true) };
 const NODE = {
   id: ref, name: text(160, "Объект"), archetype: text(128, "kabal_spire", validId), kitId: text(256),
   modelVariant: ref,
   glbFile: text(512, "", s => !s || /^(?:[\w-]+\/)*[\w.-]+\.glb$/i.test(s)),
   glbScale: range(.001, 1000, 1), glbYOff: position, inverted: flag(),
-  x: position, y: position, z: position, rotationY: range(-1e6, 1e6),
+  x: position, y: position, z: position, tiltX:range(-180,180), tiltZ:range(-180,180), rotationY: range(-1e6, 1e6),
   scale: range(.05, 12, 1), scaleX: axis, scaleY: axis, scaleZ: axis,
   tint: text(7, "#ffffff", v => /^#[0-9a-f]{6}$/i.test(v)),
   layerId: ref, locked: flag(), gmOnly: flag(false, true), knownTo: readers,
@@ -83,7 +86,7 @@ function clean(row, schema, strict, fallback) {
   if (strict) {
     if (!validId(row.id)) bad("id");
     for (const key of Object.keys(row)) {
-      if (!Object.hasOwn(schema, key) && !(schema === MAP && (sections.includes(key) || key==="terrain" || key==="entryView"))) {
+      if (!Object.hasOwn(schema, key) && !(schema === MAP && (sections.includes(key) || ["marks","zones","routes","profiles","plans"].includes(key) || key==="terrain" || key==="entryView"))) {
         throw new Error("Карта района содержит неизвестное поле. Проверьте версию файла.");
       }
     }
@@ -125,6 +128,7 @@ function readMap(input, strict, fallback) {
   const layers = input.layers?.length ? input.layers : [{ id: "base" }];
   out.layers = rows(layers, "layers").map((l, i) => clean(l, LAYER, strict, "layer-" + i));
   const layersById = unique(out.layers);
+  readStudio(input,out,strict,{option,flag,range,text,ref,bad,MAP});
   out.nodes = rows(strict ? input.nodes : input.nodes ?? [], "nodes").map((n, i) => {
     const node = clean(n, NODE, strict, "node-" + i);
     if (!node.layerId) node.layerId = out.layers[0].id;
@@ -132,6 +136,8 @@ function readMap(input, strict, fallback) {
     return node;
   });
   const ids = unique(out.nodes);
+  const groups=new Set(out.nodes.map(n=>n.groupId));
+  out.plans=out.plans.filter(p=>groups.has(p.id));
   out.links = rows(strict ? input.links : input.links ?? [], "links").map((l, i) => {
     const link = clean(l, LINK, strict, "link-" + i);
     if (strict && (!ids.has(link.fromId) || !ids.has(link.toId) || link.fromId === link.toId)) {
@@ -180,10 +186,10 @@ export function validateMaps(maps = []) {
 
 // Construct a fresh allowlist projection. No scene IDs, private annotations,
 // authoring state or reader lists travel with the world setting.
-const publicMap = ["id", "name", "description", "width", "depth", "expansive", "districtEntry", "base", "sky", "grid", "ambient", "fog", "hasTraffic"];
+const publicMap = ["id", "name", "description", "width", "depth", "expansive", "districtEntry", "base", "sky", "grid", "ambient", "fog", "hasTraffic", "style","sunAngle","sunPower","sunPulse","sunColor"];
 const publicNode = [
   "id", "name", "archetype", "kitId", "modelVariant", "glbFile", "glbScale", "glbYOff", "inverted",
-  "x", "y", "z", "rotationY", "scale", "scaleX", "scaleY", "scaleZ", "tint", "layerId", "subtitle", "lore",
+  "x", "y", "z", "tiltX", "tiltZ", "rotationY", "scale", "scaleX", "scaleY", "scaleZ", "tint", "layerId", "subtitle", "lore",
   "targetMapId", "targetNodeId", "showLabel", "damage", "siege", "uprising", "rift"
 ];
 const publicLink = ["id", "fromId", "toId", "type", "label", "oneway", "closed"];
@@ -193,19 +199,20 @@ function pick(row, keys) {
   return out;
 }
 
-export function projectMaps(maps = [], { userId = "" } = {}) {
+export function projectMaps(maps = [], { userId = "", parent } = {}) {
   if (!maps.length) return [];
   const allowed = row => (!row.gmOnly && !row.hidden) || Boolean(userId && row.knownTo.includes(userId));
   const destinations = new Map();
   const result = normalizeMaps(maps).filter(allowed).map(map => {
-    const layers = map.layers.filter(l => l.visible && !l.gmOnly).map(l => ({ id:l.id, name:l.name, visible:true }));
+    const phase=phaseFor(map,parent);
+    const layers = map.layers.filter(l => layerActive(l,phase) && !l.gmOnly).map(l => ({ id:l.id, name:l.name, visible:true }));
     const layerIds = new Set(layers.map(l => l.id));
     const nodes = map.nodes.filter(n => layerIds.has(n.layerId) && allowed(n)).map(n => pick(n, publicNode));
     const ids = new Set(nodes.map(n => n.id));
     destinations.set(map.id, ids);
     const links = map.links.filter(l => ids.has(l.fromId) && ids.has(l.toId) && allowed(l)).map(l => pick(l, publicLink));
     if (!layers.length) layers.push({ id:"base", name:"Основа", visible:true });
-    return { ...pick(map, publicMap), ...(map.entryView ? {entryView:map.entryView} : {}), ...(map.terrain ? {terrain:map.terrain} : {}), gmOnly:false, layers, nodes, links };
+    return { ...pick(map, publicMap), ...studioProjection(map,layerIds,phase), ...(map.entryView ? {entryView:map.entryView} : {}), ...(map.terrain ? {terrain:map.terrain} : {}), gmOnly:false, layers, nodes, links };
   });
   // Resolve only against the filtered destination graph, including later maps.
   for (const map of result) for (const n of map.nodes) {

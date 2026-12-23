@@ -87,6 +87,38 @@ export class Form extends DioramaMeshBuilder {
       if (n >= 8) n *= 2;
       levels = rolledProfile(levels);
     }
+    // Keep architectural facets on polygonal piers. Round turned metal along
+    // the circumference only, with distinct normals across each lathed lip.
+    if(this.fine && n>=12 && this.k!=="colossus" && this.k!=="citizen") {
+      const axes=Array.from({length:n},(_,i)=>[sin(angle+i*TAU/n),cos(angle+i*TAU/n)]);
+      const ring=(r,h,mat,dh,dr)=>{
+        const ids=[];
+        for(const [u,v] of axes){
+          const normal=unit([dh*u,-dr,dh*v/depth]);
+          ids.push(this.vertex([x+r*u,y+h,z+r*v*depth],normal,mat));
+        }
+        return ids;
+      };
+      for(let i=1;i<levels.length;i++){
+        const [h0,r0]=levels[i-1],[h1,r1,mat=m]=levels[i];
+        const dy=h1-h0,dr=r1-r0;
+        if(!dy&&!dr || !r0&&!r1)continue;
+        const a=ring(r0,h0,mat,dy,dr),b=ring(r1,h1,mat,dy,dr);
+        for(let l=0;l<n;l++){
+          const j=(l+1)%n;
+          if(r0)this.idx.push(a[l],a[j],b[j]);
+          if(r1)this.idx.push(a[l],b[j],b[l]);
+        }
+      }
+      if(cap)for(const top of [false,true]){
+        const [h,r,mat=m]=top?levels.at(-1):levels[0];
+        if(!(r>0))continue;
+        const sign=top?1:-1;
+        const a=ring(r,h,mat,0,-sign),center=this.vertex([x,y+h,z],[0,sign,0],mat);
+        for(let l=0;l<n;l++)this.idx.push(center,a[l],a[(l+sign+n)%n]);
+      }
+      return;
+    }
     let prev;
     for (let i = 0; i < levels.length; i++) {
       const [dy, r, mat = m] = levels[i];
@@ -135,6 +167,15 @@ export class Form extends DioramaMeshBuilder {
   // Transport the orthogonal frame around bends instead of resetting at verticals.
   pipe(points, r, m = iron, n = 4, end = r) {
     if (this.fine && r>.033 && n<=6) n+=2;
+    // The local normal of a tapered cable also has an axial component.
+    let slope=0;
+    if(this.fine && end!==r){
+      let length=0;
+      for(let j=1;j<points.length;j++)length+=Math.hypot(...sub(points[j],points[j-1]));
+      if(length>1e-6)slope=(r-end)/length;
+    }
+    const caps=this.fine && this.k!=="colossus" && this.k!=="citizen" && Math.max(r,end)>.059 &&
+      Math.hypot(...sub(points[0],points.at(-1)))>1e-4;
     let prev = null,
       normal;
     for (let i = 0; i < points.length; i++) {
@@ -150,7 +191,7 @@ export class Form extends DioramaMeshBuilder {
         const N = normal.map((v, k) => v * cos(a) + B[k] * sin(a));
         this.vertex(
           p.map((v, k) => v + N[k] * size),
-          N,
+          slope?unit(N.map((v,k)=>v+T[k]*slope)):N,
           m
         );
       });
@@ -159,6 +200,18 @@ export class Form extends DioramaMeshBuilder {
           const j = (k + 1) % n;
           this.idx.push(prev + k, prev + j, start + j, prev + k, start + j, start + k);
         }
+      if(caps && (i===0||i===points.length-1) && size>.019){
+        const outward=T.map(v=>i?v:-v);
+        const center=this.vertex(p,outward,m);
+        for(let j=0;j<n;j++){
+          const q=(start+j)*STRIDE;
+          this.vertex(this.verts.slice(q,q+3),outward,m);
+        }
+        for(let j=0;j<n;j++){
+          const a=center+1+j,b=center+1+(j+1)%n;
+          this.idx.push(center,i?a:b,i?b:a);
+        }
+      }
       prev = start;
     }
   }
@@ -221,6 +274,30 @@ export class Form extends DioramaMeshBuilder {
   }
   blade(x, y, z, w, h, m = iron, a = 0, depth = 0.1) {
     const pt = (s, t, l = 0) => add([x, y, z], tilt(s * w, t * h, l * depth, a));
+    if(this.fine && Math.abs(w)>.12 && Math.abs(h)>.28 && depth>.009){
+      // A concave back, a polished cutting edge and a chased central rib.
+      const section=(t,u,side)=>{
+        const rib=.29+.29*sin(PI*t)-.29*t;
+        const width=(.36+.64*sin(PI*(.11+.87*t)))*Math.pow(1-t,.56);
+        const mid=rib-.19*(1-t);
+        return pt(mid+width*u,t,side*(1.17-.96*Math.abs(u)*1.71)*Math.pow(1-t,.52));
+      };
+      const bands=[-.46,-.318,-.077,.018,.411,.56];
+      const mats=[iron,m,this.trim,m,steel];
+      for(const s of sides){
+        for(let i=0;i<9;i++){
+          const v=i/9,r=(i+1)/9;
+          for(let j=0;j<bands.length-1;j++){
+            const l=bands[j],u=bands[j+1];
+            const quad=[section(v,l,s),section(v,u,s),section(r,u,s),section(r,l,s)];
+            this.face(mats[j],...(s*w*h<0?quad.reverse():quad));
+          }
+          const side=s<0?bands[0]:bands.at(-1);
+          this.face(s<0?black:steel,section(v,side,1),section(r,side,1),section(r,side,-1),section(v,side,-1));
+        }
+      }
+      return;
+    }
     const profile = [
       [0, 0],
       [0.5, 0.14],
@@ -240,6 +317,32 @@ export class Form extends DioramaMeshBuilder {
     }
   }
   cloth(x, y, z, w, h, m, a = 0) {
+    if(this.fine){
+      const point=(u,t,off=0)=>{
+        const hem=1-.18*Math.abs(2*u-1);
+        const fold=sin(u*6*PI+t*.83)*(.027+.024*t)+.014*sin(u*13*PI-t*1.1);
+        const sway=.069*sin(7*u+t)*t+fold*(1-(1-t)**3);
+        return add([x,y,z],tilt(w*(u-.5),-t*h*hem,w*(sway+off),a));
+      };
+      const woven={...m,mt:2.33};
+      const cols=18,rows=7;
+      for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+        const l=i/cols,r=(i+1)/cols,u=j/rows,v=(j+1)/rows;
+        this.face(!i||i===cols-1?brass:woven,point(l,u),point(l,v),point(r,v),point(r,u));
+      }
+      this.line(point(0,0),point(1,0),w*.04,brass,w*.04,8);
+      for(const u of [.035,.965]){
+        this.curve(t=>point(u,t,.003),w*.008,gold,5);
+        this.line(point(u,1),add(point(u,1),[0,-h*.056,0]),w*.015,brass,w*.006);
+      }
+      this.curve(t=>point(t,.958,.005),w*.008,gold,9);
+      for(const s of sides){
+        this.curve(t=>point(.5+s*.22*sin(PI*t)*(1-t*.37),.14+t*.49,.012),w*.012,gold,9,w*.004);
+      }
+      const mid=point(.5,.36,.033);
+      this.jewel(...mid,w*.057,h*.26,brass,.58);
+      return;
+    }
     const pt = (u, v) =>
       add([x, y, z], tilt(w * (u - 0.5), -v * h * (1 - 0.18 * Math.abs(2 * u - 1)), 0.092 * w * sin(7 * u + v) * v, a));
     for (let i = 0; i < 6; i++) {
@@ -252,6 +355,20 @@ export class Form extends DioramaMeshBuilder {
     this.jewel(...mid, w * 0.093, h * 0.31, brass);
   }
   arch(x, y, z, w, h, m = iron, thickness = 0.11) {
+    if(this.fine && w>.49 && h>.39){
+      for(const s of sides){
+        const edge=(t,f,offset)=>[x+s*.5*w*f*(1-t*t),y+h*(.48+.52*t),z+offset];
+        this.line([x+s*.5*w,y,z],edge(0,1,0),thickness*1.08,m,thickness,8);
+        this.curve(t=>edge(t,1,0),thickness,m,6,thickness*.57,6);
+        for(const f of [.92,1.05]){
+          this.curve(t=>edge(t,f,.87*thickness*(1-.41*t)),thickness*.21,f<1?brass:steel,5,thickness*.14);
+        }
+        for(const t of [.09,.455]){
+          this.drum(x+s*.5*w,y+h*t,z,thickness*1.33,Math.min(thickness*.54,h*.06),brass,6);
+        }
+      }
+      return;
+    }
     for (const s of sides) {
       this.pipe(
         [

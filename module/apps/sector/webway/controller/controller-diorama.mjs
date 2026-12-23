@@ -3,6 +3,7 @@ import { cityBounds } from "../diorama/commorragh-assets.mjs";
 // Уровень 2 Паутины: переходы, сохранение, редактирование полей и действия 3D-диорамы.
 
 import { stopSound } from "../commorragh/soundscape.mjs";
+import { stopTactics } from "../workshop/tactics.mjs";
 import { cityState, cityView } from "../commorragh/panel.mjs";
 import { WhDialog } from "../../../../helpers/dialog.mjs";
 import { nodeWorldY } from "../webway-meshes-gl.mjs";
@@ -91,6 +92,7 @@ export function mountDiorama(host) {
 /** Единый выход по кнопке, ссылке на узел или при смене сектора. */
 export function closeDioramaView({releaseContext = false} = {}) {
   if (ST.level !== 2) return;
+  stopTactics(ST.city?.workshop);
   ST.level = 1;
   if (ST.dioramaKey === "commorragh") {
     stopSound();ST.dioramaCam.setWorkshop?.(false);
@@ -120,7 +122,7 @@ export function syncActiveDioramaFromWebway(W, isGM, { forceReload = false } = {
   const city = ST.dioramaKey === "commorragh";
   const viewData = city ? cityView(fullData, ST, isGM) : projectDioramaView(fullData, { isGM, asPlayer: ST.asPlayer });
   if (city) {
-    const storm = fullData.skyMood === "breach" || viewData.nodes.some(n=>n.rift) || viewData.links.some(l=>l.rift) ||
+    const storm = viewData.workshopMap?.phase==="breach" || fullData.skyMood === "breach" || viewData.nodes.some(n=>n.rift) || viewData.links.some(l=>l.rift) ||
       (isGM && !ST.asPlayer && fullData.campaign?.events?.some(e => e.active && e.kind === "dysjunction"));
     ST.dioramaDysjunction = Boolean(storm);
     // После смены игрока, отмены изменения или разворота маршрута цель может попасть на другой ярус.

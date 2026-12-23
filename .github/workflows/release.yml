@@ -63,6 +63,12 @@ jobs:
           (cd dist && zip -r -9 warhammer-dbc.zip warhammer-dbc)
           ls -lh dist/system.json dist/warhammer-dbc.zip
 
+      - name: Package importable district maps and guide
+        shell: bash
+        run: |
+          maps="$(node tools/commorragh-art/export-district-maps.mjs)"
+          (cd "$maps" && python3 -m zipfile -c ../Commorragh-maps.zip ./*.json ./COMMORRAGH-DISTRICTS.md)
+
       - name: Publish GitHub Release
         shell: bash
         env:
@@ -100,10 +106,10 @@ jobs:
             fs.writeFileSync("release-notes.md", notes, "utf8");
           '
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/system.json dist/warhammer-dbc.zip --clobber
+            gh release upload "$TAG" dist/system.json dist/warhammer-dbc.zip dist/Commorragh-maps.zip --clobber
             gh release edit "$TAG" --title "Warhammer DBC $TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" dist/system.json dist/warhammer-dbc.zip \
+            gh release create "$TAG" dist/system.json dist/warhammer-dbc.zip dist/Commorragh-maps.zip \
               --title "Warhammer DBC $TAG" \
               --notes-file release-notes.md
           fi

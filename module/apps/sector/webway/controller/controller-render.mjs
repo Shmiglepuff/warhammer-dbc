@@ -3,6 +3,7 @@
 
 import { captureScroll } from "../../../../helpers/scroll-keeper.mjs";
 import { stopSound, updateSound } from "../commorragh/soundscape.mjs";
+import { stopTactics } from "../workshop/tactics.mjs";
 import { library, elevationChart } from "../workshop/panel.mjs";
 import { cityRail, cityInspector, cityTop } from "../commorragh/panel.mjs";
 import { D, activeAtlasId } from "../../state-storage.mjs";
@@ -26,6 +27,7 @@ import {
 import { closeDioramaView, mountDiorama, syncActiveDioramaFromWebway } from "./controller-diorama.mjs";
 
 import { travel } from "../workshop/navigation.mjs";
+import { followSection } from "../workshop/walking.mjs";
 
 export function drawFrame(overrideW = null) {
   const host = ST.host;
@@ -40,6 +42,7 @@ export function drawFrame(overrideW = null) {
     const isGM2 = Boolean(game.user?.isGM);
     const canEdit2 = Boolean(isGM2 && !ST.asPlayer && ST.dioramaEditMode);
     ST.dioramaCam.resize(vw, vh);
+    if(ST.city?.workshop)followSection(ST);
     if (ST.dioramaKey === "commorragh") updateSound(ST);
     ST.diorama.render(ST.dioramaCam, {
       stageW: vw,
@@ -51,6 +54,17 @@ export function drawFrame(overrideW = null) {
       selectedId: ST.dioramaSelId,
       showTerritories: ST.dioramaShowTerritories
     });
+    const workshop=ST.city?.workshop;
+    if(workshop?.stats){
+      const now=performance.now(),batch=ST.diorama._kitBatch;
+      const stats=workshop.cost??={time:now,count:0,fps:0};
+      stats.count++;
+      if(now-stats.time>500){
+        stats.fps=Math.round(1000*stats.count/(now-stats.time));stats.count=0;stats.time=now;
+      }
+      stats.drawn=ST.diorama._nodeEntries?.reduce((s,e)=>s+(!e.culled?1:0),0)||0;
+      stats.buffer=Math.round((batch?.detailBytes||0)/104857.6)/10;
+    }
     const ov = host.querySelector(".ww-ov2d");
     ST.dioramaLabelBoxes = renderDioramaOverlay2D(ov, ST.dioramaCam, ST.dioramaData, {
       stageW: vw,
@@ -230,6 +244,7 @@ export function startLoop() {
 }
 
 export function stopWebwayLoop() {
+  stopTactics(ST.city?.workshop);
   stopSound();
   if (ST.raf) {
     cancelAnimationFrame(ST.raf);
@@ -241,6 +256,7 @@ export function renderChromeAndCanvas(host, ctx) {
   ST.renderEpoch += 1;
   const isGM = Boolean(game.user?.isGM);
   ST.asPlayer = Boolean(isGM && D.asPlayer);
+  if(ST.asPlayer)stopTactics(ST.city?.workshop);
   const aid = activeAtlasId();
   if (ST.atlasId !== aid) {
     ST.atlasId = aid;

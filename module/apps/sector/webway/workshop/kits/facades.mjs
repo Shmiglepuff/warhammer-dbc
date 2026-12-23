@@ -1,3 +1,4 @@
+import { coronet, streetFrame, canopy, wares, lanternRoof, brokenNave } from "./guilds.mjs";
 import {
   iron,
   black,
@@ -73,6 +74,7 @@ function needle(b, x, y, z, r, h, detail = 1, skin = iron, sides = 7) {
   });
 }
 function spire(b) {
+  coronet(b);
   if (b.fine) return fineSpire(b);
   const { w, h, d, k, v, trim, light } = b;
   const r = w / 2,
@@ -230,20 +232,15 @@ function quarter(b) {
   const slab = main / floors,
     skin = shack ? wood : lab ? green : hall ? wine : slate;
   b.box(0, 0.21, 0, w, 0.42, d, black);
+  if (ruin) return brokenNave(b, main);
+  streetFrame(b, main, slab);
+  lanternRoof(b, main + (b.fine ? 0.135 : 0.028));
   for (let level = 0; level < floors; level++) {
     const y = level * slab;
     const width = w * (0.91 - 0.052 * level),
       offset = ((v % 3) - 1) * level * 0.154,
       depth = d * (0.886 - level * 0.017);
-    if (!ruin) b.box(offset, y + slab * 0.5, 0, width, slab, depth, skin);
-    else {
-      row(6, (u, i) => {
-        const hh = slab * (0.59 + 0.327 * cos((v + i) * 3.54));
-        if (level / floors < 0.62 + 0.4 * cos(i + v))
-          b.box(width * u, y + hh / 2, 0, width / 6 - 0.041, hh, depth * 0.956, slate, 0, 0, 0.043 * sin(i * 2));
-      });
-      if (level === floors - 1) break;
-    }
+    b.box(offset, y + slab * 0.5, 0, width, slab, depth, skin);
     b.box(offset, y + slab - (b.fine ? 0.072 : 0.09), 0, width + 0.322, 0.18, depth + 0.278, trim);
     if (b.fine && level === floors - 1) {
       // Standing seam roof. Keep the deck and the cornice at distinct depths.
@@ -260,7 +257,8 @@ function quarter(b) {
         const x = width * u + offset;
         const tall = i === Math.floor(n / 2) && level === 0;
         const aperture = (width / n) * (tall ? 0.58 : 0.317);
-        if (ruin && i % 3 === 0) return;
+        // The near facade owns the complete opening and the recessed sill.
+        if (b.fine) return;
         b.box(x, y + slab * 0.451, z, aperture, slab * (tall ? 0.844 : 0.512), 0.058, black);
         if (tall || hall || lab)
           b.arch(x, y + slab * 0.045, z * 1.025, aperture * 1.09, slab * 0.863, lab ? bone : brass, 0.044);
@@ -310,16 +308,16 @@ function quarter(b) {
         steel,
         6
       );
-      b.hoop(e * w * 0.336, main * 0.492, d * 0.46, 0.873, 0.143, trim, true, 10);
+      b.hoop(e * w * 0.336, main * 0.492, d * 0.46, 0.873, 0.143, trim, true, b.fine ? 18 : 10);
     }
-    if (v === 1 || v === 3) b.box(0, main * 0.471, d * 0.488, 3.257, main * 0.727, 0.341, black);
+    if (!b.fine && (v === 1 || v === 3)) b.box(0, main * 0.471, d * 0.488, 3.257, main * 0.727, 0.341, black);
   }
   if (lab || hall) {
     for (const s of sides) {
       b.blade(s * w * 0.394, 0.341, d * 0.477, s * w * 0.103, h * (v % 2 ? 0.872 : 0.542), lab ? bone : trim, 0, 0.143);
       if (v === 1 || v === 4) b.cloth(s * w * 0.339, main * 0.921, d * 0.531, 1.266, h * 0.426, wine);
     }
-    if (lab) b.hoop(0, main * 0.681, d * 0.489, 1.181, 0.097, brass, true, 8 + v);
+    if (lab && !b.fine) b.hoop(0, main * 0.681, d * 0.489, 1.181, 0.097, brass, true, 8 + v);
     if (hall) row(3 + v, (u) => b.drum(u * w * 0.731, main, 0.831, 0.511, 1.591, iron, 4, 0));
   }
   if (shack && v % 2 === 0)
@@ -346,54 +344,12 @@ function quarter(b) {
       if (lab) b.jewel(x, main + H - 0.19, z, 0.36, 0.91, cold);
       b.curve((t) => [x + t * 0.414, main - 0.18 + 0.63 * sin(t * PI), z + d * 0.47 * t], 0.09, steel, 6);
     });
-  } else if (!ruin) {
+  } else {
     for (const s of sides) {
       const x = s * w * 0.42;
       b.blade(x, main - 0.325, 0, s * 0.591, h * 0.357, trim, 0, 0.226);
       if (hall || v === 4) b.cloth(x, main - 0.156, d * 0.522, w * 0.201, slab * 1.28, red);
     }
-    b.turn(
-      0,
-      main,
-      0,
-      [
-        [0, w * 0.38],
-        [h * 0.143, w * 0.124, black],
-        [h * 0.232, 0, trim]
-      ],
-      slate,
-      4,
-      d / w,
-      PI / 4
-    );
-  }
-  if (ruin) {
-    row(9, (u, i) =>
-      b.box(
-        u * w,
-        0.44 + (0.233 * i) / floors,
-        sin(i + v) * d * 0.322,
-        0.891,
-        0.883,
-        1.1,
-        iron,
-        0.76 * i,
-        0.117 * i,
-        0.471 * i
-      )
-    );
-    b.line([-w * 0.42, 0.23, -d * 0.313], [w * 0.402, main * 0.765, d * 0.391], 0.077, steel);
-  }
-  if (v === 2 || v === 3 || v === 6 || hall) {
-    const z = d * 0.492;
-    b.face(
-      hall ? wine : green,
-      [-w * 0.38, slab * 0.78, z],
-      [w * 0.38, slab * 0.78, z],
-      [w * 0.37, slab * 0.623, z + 0.83],
-      [-w * 0.37, slab * 0.623, z + 0.83]
-    );
-    for (const s of sides) b.line([s * w * 0.37, 0, z + 0.82], [s * w * 0.37, slab * 0.623, z + 0.83], 0.062, brass);
   }
 }
 function market(b) {
@@ -408,6 +364,7 @@ function market(b) {
   for (const side of sides) {
     const z = side * d * 0.417;
     row(stall ? 2 : 4, (u) => {
+      if (b.fine && stall) return;
       const x = u * w * (stall ? 1.773 : 1.209);
       b.drum(x, 0, z, w * 0.018, top, trim, 5, w * 0.011);
       b.jewel(x, top, z, w * 0.031, h * 0.238, gold);
@@ -415,27 +372,29 @@ function market(b) {
     });
     b.line([-w * 0.5, top, z], [w * 0.5, top, z], (0.05 * w) / 4, brass);
     if (side < 0 || !stall) {
-      b.box(0, h * 0.154, z * 0.731, w * 0.801, h * 0.244, d * 0.166, wood);
+      const counter = z * 0.731;
+      b.box(0, h * 0.154, counter, w * 0.801, h * 0.244, d * 0.166, wood);
+      if (b.fine) {
+        b.box(0, h * 0.27, counter, w * 0.826, h * 0.024, d * 0.181, black);
+        for (const e of sides) {
+          const Z = counter + e * d * 0.086;
+          for (const y of [0.087, 0.253]) b.line([-w * 0.408, h * y, Z], [w * 0.408, h * y, Z], w * 0.004, brass);
+          row(cols, (u) => {
+            const x = u * w * 0.785;
+            for (const s of sides) {
+              const X = x + s * w * 0.331 / cols;
+              b.line([X, h * 0.237, Z], [x, h * 0.086, Z], w * 0.0028, trim);
+            }
+          });
+        }
+      }
       row(cols, (u, i) => {
         const x = u * w * 0.789;
-        if ((v + i) % 3 === 0) b.drum(x, h * 0.28, z * 0.731, w * 0.039, h * 0.16, green, 6, w * 0.018);
-        else b.box(x, h * 0.324, z * 0.731, w * 0.054, h * 0.092, d * 0.088, i % 2 ? iron : brass);
+        wares(b, x, counter, w * 0.789 / cols, d * 0.166, h * (b.fine ? 0.282 : 0.276), i);
       });
     }
   }
-  const point = (x, q) => [
-    w * x,
-    h * (1 - 0.18 * Math.abs(q) - 0.063 * sin((x + 0.5) * PI) - 0.042 * cos(q * PI)),
-    q * d * 0.5
-  ];
-  row(cols, (u, i) => {
-    const p = u - 0.5 / cols,
-      q = u + 0.5 / cols;
-    for (const s of sides) {
-      b.face(i % 3 ? roof : trim, point(p, 0), point(p, s), point(q, s), point(q, 0));
-      b.face(i % 2 ? roof : trim, point(p, s), add(point(u, s), [0, -h * (v === 3 ? 0.27 : 0.119), 0]), point(q, s));
-    }
-  });
+  canopy(b, cols, roof);
   if (!stall) {
     for (const s of sides) b.arch(s * w * 0.264, 0.093, d * 0.418, w * 0.351, top * 0.849, trim, 0.067);
     if (v % 2 || palace) b.cloth(0, top * 0.941, d * 0.483, w * 0.177, top * 0.52, red);
@@ -446,7 +405,7 @@ function market(b) {
   if (v === 5) for (const e of sides) b.cloth(e * w * 0.358, top * 0.921, d * 0.416, 0.572, h * 0.486, green);
   if (palace) {
     if (v === 0 || v === 3) for (const s of sides) b.arch(s * w * 0.29, 0, d * 0.343, 2.163, h * 0.881, brass, 0.112);
-    b.drum(0, h * 0.912, 0, w * 0.278, h * (v % 2 ? 0.239 : 0.41), trim, 4, 0);
+    lanternRoof(b, h * 0.891);
   }
 }
 export const facades = {

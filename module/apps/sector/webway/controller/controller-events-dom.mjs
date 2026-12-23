@@ -95,6 +95,11 @@ export function wireWebwayKeyboard() {
           return;
         }
         if(ev.code==="KeyC"&&w.map.expansive)cmd="street";
+        if(!w.edit&&["KeyE","KeyQ"].includes(ev.code)&&!ev.repeat)cmd=ev.code==="KeyE"?"deck:1":"deck:-1";
+        if(w.edit&&w.tool==="draft"){
+          if(ev.code==="Backspace"||ev.code==="Delete")cmd="plot:undo";
+          if(ev.code==="Enter")cmd="plot:apply";
+        }
       }
       if(ev.key==="Home")cmd="fit";
       if(ev.key==="Escape"){

@@ -24,8 +24,10 @@ import {
   radial,
   polar
 } from "./form.mjs";
+import { restraint, illumination, storage, joinery, standard, debris } from "./cabinet.mjs";
 import { pulley } from "./machines.mjs";
 function cage(b) {
+  restraint(b);
   const { w, h, v, trim } = b;
   const y = v === 4 ? 0.581 : 0.014,
     n = 7 + v;
@@ -65,6 +67,7 @@ function cage(b) {
   if (v === 5) b.box(0.909, 1.162, 0.934, 0.796, 1.854, 0.049, iron, 0.841);
 }
 function rack(b) {
+  restraint(b);
   const { k, w, h, d, v, trim } = b;
   const post = k === "stock";
   const table = !post && (v === 0 || v === 1 || v === 3);
@@ -136,6 +139,7 @@ function rack(b) {
   }
 }
 function lamp(b) {
+  illumination(b);
   const { k, h, w, v, trim, light } = b;
   const basin = k === "fountain",
     fire = k === "brazier",
@@ -259,6 +263,7 @@ function lamp(b) {
   }
 }
 function cargo(b) {
+  storage(b);
   const { v, w, h, d, k, trim } = b;
   if (k === "barrel") {
     const curve = [0.461, 0.369, 0.223, 0.412, 0.596, 0.276][v];
@@ -297,6 +302,7 @@ function cargo(b) {
   if (v === 4) b.cloth(0, 1.121, 0.626, 0.511, 0.811, wine);
 }
 function furniture(b) {
+  joinery(b);
   const { v, k, w, h, d, trim } = b;
   const seat = k === "seat",
     base = seat ? 0.483 : 0.663;
@@ -316,7 +322,12 @@ function furniture(b) {
     if (v === 0 || v === 4) b.jewel(0, base + 0.866, -0.328, 0.158, 0.487, gold);
     return;
   }
-  if (v === 4) b.box(0, base + 0.091, 0, 1.371, 0.029, 0.864, bone, -0.09);
+  if (v === 4) {
+    b.box(0, base + 0.091, 0, 1.371, 0.029, 0.864, bone, -0.09);
+    // Keep the vellum clear of the drinking vessels on other tables.
+    for(const s of sides)b.turn(s*.798,.739,.26*s,[[0,.083],[.028,.099,brass],[.122,.087],[.169,.067,trim],[.207,.042,black]],iron,8);
+    return;
+  }
   row(3 + v, (u, i) => {
     if (v === 1 || v === 2)
       b.line(
@@ -326,37 +337,9 @@ function furniture(b) {
         v === 2 ? bone : steel
       );
     else
-      b.drum(w * u * 0.781, base + 0.091, 0.312 * cos(i * 2), 0.097, 0.081 + 0.167 * (i % 2), v === 3 ? green : brass, 6);
+      b.turn(w*u*.781,.739,.312*cos(i*2),[[0,.097],[.018,.088,trim],[.054,.031],
+        [.067+.114*(i%2),.039],[.101+.14*(i%2),.083,trim],[.135+.159*(i%2),.101]],v===3?green:brass,8);
   });
-}
-function banner(b) {
-  const { v, w, h, d, trim } = b;
-  b.drum(0, 0, 0, 0.31, 0.217, iron, 5, 0.238);
-  b.line([0, 0.147, 0], [0, h, 0], 0.089, brass, 0.049);
-  b.jewel(0, h, 0, 0.184, 0.619, v === 2 ? bone : trim);
-  const n = v === 1 ? 2 : v === 4 ? 4 : 1;
-  row(n, (u, i) =>
-    b.cloth(
-      u * w,
-      h * 0.911,
-      0.096,
-      w / n - 0.036,
-      h * (0.751 - 0.079 * (i % 3)),
-      [black, red, green, slate, wine, red][v]
-    )
-  );
-  if (v === 3 || v === 5) for (const s of sides) b.blade(s * 0.329, h * 0.844, 0, s * 0.567, 0.927, trim, 0, 0.06);
-  if (v === 0 || v === 3) b.hoop(0, h * 0.652, 0.187, 0.589, 0.053, gold, true, v === 0 ? 10 : 4);
-}
-function rubble(b) {
-  const { v, trim } = b;
-  radial(6 + v, (a, i) => {
-    const p = polar(a, 0.841 + 0.291 * sin(2.94 * i), 0.18 + 0.093 * cos(i + v));
-    if (v === 2) b.blade(...p, 0.571, 0.639 + 0.276 * sin(i), bone, a, 0.097);
-    else if (v >= 3) b.drum(...p, 0.422, 0.406 + 0.191 * sin(i * 1.713), v === 3 ? ash : wood, 6, 0.344);
-    else b.box(...p, v === 1 ? 0.976 : 0.669, 0.443, 0.533, v === 1 ? iron : slate, a, 0.31 * sin(i), 0.317 * cos(i));
-  });
-  b.box(0, 0.612, 0, 1.67, 0.561, 0.573, trim, v + 0.293, 0.271, 0.231);
 }
 export const decor = {
   cage,
@@ -369,6 +352,6 @@ export const decor = {
   barrel: cargo,
   table: furniture,
   seat: furniture,
-  banner,
-  rubble
+  banner: standard,
+  rubble: debris
 };

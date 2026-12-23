@@ -264,6 +264,12 @@ void main() {
       ? clamp((sz * 1350.0 / max(clip.w, 60.0)) * uDpr, 1.3 * uDpr, 5.2 * uDpr)
       : (sz * uDpr);
   gl_PointSize = pt;
+  if (vKind < 0.5) {
+    // SRC_ALPHA, ONE multiplies the profile by itself. Compensate for
+    // the wider minimum footprint once here, leaving asteroid sizes intact.
+    gl_PointSize = max(pt, 5.15);
+    vTwinkle *= pt / gl_PointSize;
+  }
 }
 `;
 

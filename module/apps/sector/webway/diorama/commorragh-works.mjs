@@ -111,30 +111,66 @@ export function buildCitySkimmer() {
 
 /** Арматура клетки вокруг тлеющей Ильмеа. */
 export function buildSolarCage() {
-  const b = new DioramaMeshBuilder();
-  for(const dy of [-1,1]) {
-    b.addTorus({y:4.5+dy*.43,R:4.68,r:.083,segs:64,tube:5,rx:Math.PI/2,mat:iron});
-    b.addTorus({y:4.5+dy*.29,R:4.73,r:.034,segs:64,tube:4,rx:Math.PI/2,mat:brass});
-    b.addTorus({y:4.5+dy*4.54,R:.91,r:.104,segs:24,tube:5,rx:Math.PI/2,mat:brass});
-    b.addCylinder({y:4.5+dy*4.57,rTop:.51,rBot:.61,h:.25,segs:8,mat:iron});
-    b.addCone({y:4.5+dy*5.28,r:.43,h:1.56,segs:8,rx:dy<0?Math.PI:0,mat:iron});
+  const b=new DioramaMeshBuilder();
+  const iron={col:[.138,.144,.163],em:.035,mt:7.75};
+  const brass={col:[.51,.319,.161],em:.095,mt:7.75};
+  const coal={col:[.071,.058,.063],em:.03,mt:7.75};
+  const seam={col:[1.,.393,.098],em:1.55,mt:5};
+  const ring=(y,R,r,mat,segs=128,tube=6)=>b.addTorus({y:4.5+y,R,r,segs,tube,rx:Math.PI/2,mat});
+  for(const dir of [-1,1]){
+    ring(dir*.415,4.68,.083,iron,160,8);
+    ring(dir*.303,4.73,.029,brass);
+    ring(dir*.45,4.757,.017,brass);
+    ring(dir*4.54,.91,.086,iron,48);
+    ring(dir*4.62,.89,.032,brass,48);
+    const rx=dir<0?Math.PI:0;
+    for(const [dy,rTop,rBot,h,mat] of [
+      [4.52,.62,.34,.26,coal],[4.66,.47,.62,.081,brass],[4.77,.27,.46,.16,iron],
+      [4.901,.28,.32,.094,brass],[5.16,.135,.29,.45,iron],[5.42,.16,.19,.09,brass],
+      [5.82,0,.139,.81,iron]
+    ])b.addCylinder({y:4.5+dir*dy,rTop,rBot,h,segs:12,rx,mat});
   }
   for(let i=0;i<16;i++){
-    const a=2*Math.PI*i/16, x=4.68*Math.cos(a), z=4.68*Math.sin(a);
-    b.addCylinder({x,y:4.5,z,rTop:.14,rBot:.14,h:1.08,segs:6,mat:brass});
-    b.addBox({x,y:4.5,z,sx:.59,sy:.53,sz:.3,ry:-a,mat:iron});
-    b.addOctahedron({x:x*1.074,y:4.5,z:z*1.074,r:.097,sy:2,mat:ember});
-    if(i%2!==0) continue;
+    const a=2*Math.PI*i/16,ca=Math.cos(a),sa=Math.sin(a);
+    const pos=(r,y=0,d=0)=>({x:r*ca-d*sa,y:4.5+y,z:r*sa+d*ca});
+    const pt=(r,y,d=0)=>[r*ca-d*sa,4.5+y,r*sa+d*ca];
+    // Tapered clamps with a recessed luminous eye, bound by bronze cuffs.
+    b.addCylinder({...pos(4.69),rTop:.123,rBot:.123,h:.99,segs:8,mat:brass});
+    b.addOctahedron({...pos(4.82),r:.34,sy:1.75,mat:iron});
+    b.addOctahedron({...pos(5.),r:.174,sy:1.82,mat:brass});
+    b.addOctahedron({...pos(5.061),r:.128,sy:1.72,mat:coal});
+    b.addOctahedron({...pos(5.1),r:.098,sy:1.64,mat:seam});
     for(const dir of [-1,1]){
-      const pts=[];
-      for(let k=0;k<=9;k++){
-        const t=k/9, r=4.68*Math.cos(t*1.38);
-        pts.push([r*Math.cos(a+t*.38),4.5+dir*4.62*Math.sin(t*1.38),r*Math.sin(a+t*.38)]);
+      const rx=dir<0?Math.PI:0;
+      for(const [y,rBot,rTop,h,mat] of [
+        [.314,.146,.151,.078,iron],[.43,.178,.174,.051,brass],[.507,.165,.099,.098,coal]
+      ])b.addCylinder({...pos(4.69,dir*y),rTop,rBot,h,segs:8,rx,mat});
+      if(i%2!==0)continue;
+      // Taper both the width and thickness so a blade seen edge-on still
+      // ends in a point. The outer ridge follows the curve of the barb.
+      let base;
+      for(const [h,r,w,t] of [[.25,4.81,.128,.081],[.51,4.93,.115,.126],[.75,4.98,.088,.085],[1.02,4.964,.045,.045]]){
+        const y=dir*h;
+        const next=[pt(r+w,y),pt(r,y,t),pt(r-w,y),pt(r,y,-t)];
+        if(base)for(let k=0;k<4;k++){
+          const j=(k+1)%4;
+          b._pushQuad(base[k],base[j],next[j],next[k],k===0?brass:iron);
+        }
+        base=next;
       }
-      b.addTube(pts,.069,4,iron);
-      b.addTube(pts.map(([px,py,pz])=>[px*1.014,py+.036,pz*1.014]),.032,4,brass);
-      b.addTube([pts.at(-1),[0,4.5+dir*4.58,0]],.045,4,iron);
-      b.addCone({x,y:4.5+dir*.85,z,r:.22,h:1.1,segs:5,rx:dir<0?Math.PI:0,mat:iron});
+      const tip=pt(4.828,dir*1.49);
+      for(let k=0;k<4;k++)b._pushTri(base[k],base[(k+1)%4],tip,k===0?brass:iron);
+      b.addTube([pt(.91,dir*4.54,.31),pt(.43,dir*4.58,.11)],.059,6,brass);
+      // Twisting longitudinal ribs each have a separate copper inlay.
+      const rail=[],trim=[];
+      for(let k=0;k<=32;k++){
+        const t=k/32,ang=a+t*.38,r=4.68*Math.cos(t*1.38);
+        const y=4.5+dir*4.62*Math.sin(t*1.38);
+        rail.push([r*Math.cos(ang),y,r*Math.sin(ang)]);
+        trim.push([(r+.064)*Math.cos(ang),y+dir*.06*t,(r+.064)*Math.sin(ang)]);
+      }
+      b.addTube(rail,.072,7,iron);
+      b.addTube(trim,.022,5,brass);
     }
   }
   return b.finish();

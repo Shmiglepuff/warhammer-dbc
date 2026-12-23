@@ -1,10 +1,13 @@
+import { portalTarget } from "./window.mjs";
+import { dressDistrict, districtViewSettings, enrichView, visibleSection, storedBudget } from "./district-life.mjs";
 import { populateDistrict } from "./metropolis.mjs";
 import { generateLandscape } from "./landscape.mjs";
 import { ground, settle } from "./terrain.mjs";
 import { CATALOG } from "./catalog.mjs";
-import { COMMORRAGH_ASSETS } from "../diorama/commorragh-assets.mjs";
+import { COMMORRAGH_ASSETS, commorraghVariant } from "../diorama/commorragh-assets.mjs";
 import { DIORAMA_ARCHETYPE_LABELS } from "../webway-diorama-data.mjs";
-import { districtType, districtView } from "../commorragh/district.mjs";
+import { districtView } from "../commorragh/district.mjs";
+import { districtStyle } from "./quarters.mjs";
 
 export const uid = () => globalThis.foundry?.utils?.randomID?.(12) ?? Math.random().toString(36).slice(2);
 export const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n));
@@ -25,28 +28,14 @@ export function piece(id,layerId,x=0,y=0,z=0,rotationY=0,scale=1){
     locked:false,gmOnly:false,knownTo:[],lore:"",notes:"",showLabel:false,arrivalX:0,arrivalY:0};
 }
 
-// The avenue and its grade stay navigable across district themes.
+// The crown keeps the district's own name and silhouette.
 function districtIdentity(map,parent){
   if(!parent?.archetype)return;
-  const theme={
-    arena:["wych-hall","Трибуны дуэлянтов","tribune","blood"],
-    docks:["dock","Верхняя пристань","crane","mist"],
-    coven:["clinic","Дом пересадки","coven-spire","mist"],
-    scar:["cathedral","Святилище запечатанных врат","ruin","blood"],
-    fringe:["bazaar","Рынок изгнанников","shack","city"]
-  }[districtType(parent)];
-  const landmark=assets.get("glb-"+(parent.modelVariant||parent.archetype));
+  const landmark=assets.get("glb-"+(commorraghVariant(parent)||parent.modelVariant||parent.archetype));
   const crown=map.nodes.find(n=>n.archetype==="black_heart_citadel"&&!n.kitId);
   if(crown&&landmark){
     crown.archetype=landmark.archetype;crown.modelVariant=landmark.modelVariant||"";
     crown.name=parent.name||landmark.name;
-  }
-  if(!theme)return;
-  const [hall,title,side,sky]=theme;
-  map.sky=sky;
-  for(const n of map.nodes){
-    if(n.kitId==="archon-palace"){n.kitId=hall;n.name=title;}
-    else if(/^pavilion(-|$)/.test(n.kitId)&&n.z>0){n.kitId=side;n.name=assets.get(side).name;}
   }
 }
 
@@ -55,19 +44,16 @@ export function makeMap(parent,name,type="empty",size=80,seed="Сумерки",r
   const district=type==="metropolis";
   if(district)size=Math.max(240,size);
   const map=layout(parent,name,district?"empty":type,size,seed);
+  map.style=({fortress:"palace",market:"market",arena:"arena",coven:"coven",docks:"docks",temple:"temple"})[type]||districtStyle(parent);
   map.expansive=!["overview","ring","hall","maze"].includes(type);
   if(district){
-    populateDistrict(map,seed,{piece,uid,assets});
+    populateDistrict(map,seed,{piece,uid,assets,relief});
     districtIdentity(map,parent);
+    dressDistrict(map);
     if(!name.trim())map.name=parent?.name||"Городской район";
     map.districtEntry=true;
     map.entryView={tx:0,ty:8,tz:-6,yaw:.06,pitch:.32,dist:88*size/320};
-    if(relief==="auto")return map;
-    if(relief==="flat"){
-      settle(map.nodes,map,{});
-      delete map.terrain;
-      return map;
-    }
+    return map;
   }
   const kind=relief==="auto"?({fortress:"acropolis",temple:"acropolis",market:"terraces",docks:"canyon",arena:"crater",coven:"ruins"})[type]:relief;
   if(kind&&kind!=="flat"){
@@ -144,7 +130,7 @@ function layout(parent,name,type,size,seed){
         if(i>=-2&&i<=2){
           item("table",dir*14,z,-90*dir,1.24);
           item(skin("seat"),dir*16,z,-90*dir,1.12);
-          item(skin("citizen",8),dir*(11+rand()),z+.5,90*dir,1.7);
+        item(skin("banner"),dir*(11+rand()),z+.5,90*dir,1.08);
         }
       }
     }
@@ -191,7 +177,6 @@ function layout(parent,name,type,size,seed){
       for(let j=-1;j<=1;j++){
         const bx=x+3.75*Math.sin(a+Math.PI+j*.7),bz=z+3.75*Math.cos(a+Math.PI+j*.7);
         add(skin(j?"lamp":"banner"),bx,bz,36*i+180,3,.94,y+4.1);
-        add(skin("citizen",8),bx+.6,bz+.5,36*i,2,.8,y+4.1);
       }
       if(i%2===0)d.links.push({id:uid(),fromId:hub.id,toId:deck.id,type:"skybridge"});
       ring.push(deck.id);
@@ -230,7 +215,7 @@ function layout(parent,name,type,size,seed){
       if(type!=="docks")add(skin(type==="temple"?"pillar":type==="coven"?"tank":type==="arena"?"tribune":type==="market"?"shack":"tenement"),dir*(27+rand()*2),z,-dir*90,1,.73+rand()*.37);
       item(type==="market"?"stall":type==="coven"?"cage":type==="docks"?"crate":i%2?"pillar":"colossus",dir*9,z,dir*-90,.8+rand()*.37);
       accent(i%2?"brazier":"lamp",dir*13,z);
-      for(let j=0;j<3;j++)item(skin(rand()>.46?"citizen":"crate",6),dir*(15+rand()*7),z+rand()*4-2,rand()*360,.7+rand()*.5);
+      for(let j=0;j<3;j++)item(skin(rand()>.46?"barrel":"crate",6),dir*(15+rand()*7),z+rand()*4-2,rand()*360,.7+rand()*.5);
     }
     for(const z of [-29,-22,-12,-6])accent("brazier",dir*11,z,0,1.28);
   }
@@ -243,7 +228,7 @@ function layout(parent,name,type,size,seed){
 }
 
 export function createWorkspace(map,edit){
-  return {map,edit,selected:[],tab:"props",tool:"select",plane:0,grid:false,snap:true,
+  return {map,edit,budget:storedBudget(),selected:[],tab:"props",tool:"select",plane:0,grid:false,snap:true,
     grounded:true,follow:true,brush:"raise",brushShape:"circle",brushPoint:null,
     level:0,power:2,feather:.65,radius:Math.max(3,Math.round(Math.max(map.width,map.depth)*.085)),coating:1,landVersion:0,
     amplitude:1,landKind:"acropolis",landSeed:map.terrain?.seed??1,asset:"kabal-tower",yaw:0,scale:1,
@@ -251,14 +236,17 @@ export function createWorkspace(map,edit){
     ghost:null,undo:[],redo:[],dirty:false,favorites:[],category:"",query:"",linkType:"skybridge",line:0,spacing:0,history:[]};
 }
 export function localView(parent,w,map){
-  const layers=new Map(map.layers.filter(l=>l.visible!==false).map(l=>[l.id,l]));
-  const nodes=map.nodes.filter(n=>layers.has(n.layerId)).map(n=>({...n,locked:n.locked||layers.get(n.layerId)?.locked,
+  map=districtViewSettings(map,w,parent);
+  const layers=new Map(map.layers.map(l=>[l.id,l]));
+  const removed=w.edit&&w.tool==="draft"?w.planPreview?.removed:null;
+  const nodes=map.nodes.filter(n=>!removed?.has(n.id)&&layers.has(n.layerId)&&visibleSection(n,w.cut)).map(n=>({...n,locked:n.locked||layers.get(n.layerId)?.locked,
     factionId:parent.factionId,realm:parent.realm,stratum:parent.stratum,origin:-1}));
   const ids=new Set(nodes.map(n=>n.id));
   const links=map.links.filter(l=>ids.has(l.fromId)&&ids.has(l.toId));
   w.selected=w.selected.filter(id=>ids.has(id));
+  enrichView(nodes,map,parent,w);
   return {id:"commorragh",district:parent.id,title:map.name,nodes,links,workshop:true,workshopMap:map,
-    skyMood:"commorragh",hasRiver:false,hasTraffic:map.hasTraffic};
+    portal:portalTarget(parent,w,map,nodes),skyMood:"commorragh",hasRiver:false,hasTraffic:map.hasTraffic};
 }
 export const isLocked=(map,n)=>!n||n.locked||map.layers.some(l=>l.id===n.layerId&&(l.locked||!l.visible));
 export const activeNodes=w=>w.map.nodes.filter(n=>w.selected.includes(n.id)&&!isLocked(w.map,n));
@@ -285,13 +273,14 @@ export function rewind(w,redo=false){
   w.selected=(entry.selected||[]).filter(id=>w.map.nodes.some(n=>n.id===id));
   w.dirty=true;
   w.ghost=null;w.from="";w.brushPoint=null;w.landVersion++;
-  w.tool=w.tab==="land"?"terrain":"select";
+  w.tool=w.tab==="land"?"terrain":"select";w.planPreview=null;w.points=[];
   if(!w.map.layers.some(l=>l.id===w.layer))w.layer=w.map.layers[0].id;
   return true;
 }
 export function deleteNodes(w){
   const ids=new Set(activeNodes(w).map(n=>n.id));
   w.map.nodes=w.map.nodes.filter(n=>!ids.has(n.id));
+  w.map.plans=w.map.plans?.filter(p=>w.map.nodes.some(n=>n.groupId===p.id))||[];
   w.map.links=w.map.links.filter(l=>!ids.has(l.fromId)&&!ids.has(l.toId));
   for(const n of w.map.nodes)if((!n.targetMapId||n.targetMapId===w.map.id)&&ids.has(n.targetNodeId))n.targetNodeId="";
   w.selected=[];w.from="";

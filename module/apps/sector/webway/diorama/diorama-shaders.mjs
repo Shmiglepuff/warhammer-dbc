@@ -1,3 +1,5 @@
+import { DISTRICT_GRADE } from "./workshop-grade.mjs";
+import { PHOTOSPHERE } from "./commorragh-ilmaea.mjs";
 // module/apps/sector/webway/diorama/diorama-shaders.mjs
 // GLSL-шейдеры Уровня 2 (WebGL2 #version 300 es), компилятор программ и примитивы эффектов.
 
@@ -21,6 +23,8 @@ out vec4 outColor;
 uniform sampler2D uPanorama;
 uniform float uCity;
 uniform float uWorkshopSky;
+uniform vec4 uDaylight;
+uniform float uSunAngle;
 float soot(vec2 p) {
   vec3 a = fract(vec3(p.xyx) * vec3(0.1031,0.1137,0.1371));
   a += dot(a,a.yzx+33.33);
@@ -33,13 +37,41 @@ float smoke(vec2 p){
              mix(soot(i+vec2(0,1)),soot(i+vec2(1,1)),u.x),u.y);
 }
 
-vec3 oldCity(vec2 ndc) {
+${PHOTOSPHERE}
+// The distant sun is composited at screen resolution, even when the skyline
+// underneath is cached at a lower resolution. Its alpha carries transmittance.
+vec3 horizonSun(vec3 sky,vec2 q,float visibility) {
+  vec2 p=q/.131;
+  float r=length(p);
+  float aa=clamp(fwidth(r),.001,.4);
+  if(r>=3.2) return sky;
+  float h=max(0.,r-1.);
+  vec3 direction=vec3(p/max(.05,r),0.);
+  vec3 curl=direction*4.8+vec3(.017*uTime,1.3,-1.7*h);
+  vec4 wind=currents(curl);
+  vec4 rays=currents((curl+wind.zxy*.52)*3.2);
+  float strands=smoothstep(-.19,.47,wind.x+.64*rays.w);
+  float arc=abs(wind.z+.38*rays.x-1.6*h+.08);
+  float line=1.-smoothstep(.007,.046+fwidth(arc),arc);
+  float glow=(.36+.44*strands)*exp(-h*17.)+strands*(.3+.41*line)*exp(-h*4.);
+  vec3 outer=sky+vec3(1.,.232,.057)*glow;
+  float z=sqrt(max(0.,1.-r*r));
+  vec3 disk=photosphere(normalize(vec3(p,z)),z,vec3(1.,.325,.078));
+  // A dimmer core preserves the dark silhouette above the rooftops.
+  vec3 body=disk*(.55+.41*exp(-z*4.));
+  float rim=exp(-abs(r-1.)*min(46.,1.4/aa));
+  vec3 star=mix(body,outer,smoothstep(1.-aa*.67,1.+aa*.67,r))+vec3(.51,.28,.14)*rim;
+  if(uDaylight.w<0.)return mix(sky,star,visibility*(1.-smoothstep(2.6,3.2,r)));
+  star*=mix(vec3(1.),uDaylight.rgb*vec3(1.,1.64,2.2),.75);
+  return mix(sky,star*uDaylight.w,visibility*(1.-smoothstep(2.6,3.2,r)));
+}
+
+vec4 oldCity(vec2 ndc,vec2 q) {
   // Удалённая панорама следует за азимутом, крен даёт мягкий параллакс.
   float yaw=atan(uCamFwd.x, -uCamFwd.z)+0.68;
   float lift=clamp(-uCamFwd.y-.352,-.7,.7);
   float heading=yaw+atan(ndc.x*uAspect*uTanHalfY);
   vec2 xy=vec2(heading/3.14159265+.5,(1.0-vUv.y)*.86+.085+lift*.19);
-  vec2 screen=vec2(ndc.x*uAspect,ndc.y);
   vec2 tintCoord=vec2(cos(heading),sin(heading));
   vec2 f=(tintCoord*3.1+vec2(0.,xy.y*7.0))+vec2(uTime*.004,0.);
   float clouds=smoke(f)*.54+smoke(f*2.03)*.26+smoke(f*4.18)*.14+smoke(f*9.19)*.06;
@@ -50,22 +82,9 @@ vec3 oldCity(vec2 ndc) {
   vec3 horizon=mix(vec3(.215,.255,.305),vec3(.314,.133,.105),uDysjunction);
   vec3 sky=mix(zenith,horizon,exp(-abs(xy.y-.47)*4.5))*fog;
   // Закатное зарево. При наличии светил на карте их диски рисуются в 3D.
-  float offset=atan(sin(yaw+.37),cos(yaw+.37));
-  vec2 q=vec2(screen.x+offset*2.37,screen.y-.56-lift*.56);
   float d=length(q);
-  vec3 rust=vec3(.46,.065,.018);
+  vec3 rust=uDaylight.w<0.?vec3(.46,.065,.018):.46*uDaylight.rgb*uDaylight.rgb;
   sky+=rust*(.26+clouds*.71+stratus*.58)*exp(-d*3.1)*(uCity>1.5 ? 1. : .68);
-  if(uCity>1.5 && d<.48) {
-    vec2 v=q/max(d,.0001);
-    float strand=smoke(v*41.+uTime*.009)*.65+smoke(v*116.-d)*.35;
-    float flare=abs(d-.131);
-    vec3 vein=vec3(.93,.255,.092);
-    sky+=vein*(exp(-flare*(28.-strand*18.))*.45*strand + .6*exp(-flare*162.));
-    float face=smoke(q*52.)*.32+smoke(q*11.)*.68;
-    vec3 star=vec3(.035,.014,.017)+vec3(.24,.044,.015)*face*face
-              + vein*exp(-flare*87.)*(.44+strand*.46);
-    sky=mix(sky,star,1.-smoothstep(.128,.133,d));
-  }
   vec4 towers=texture(uPanorama,xy);
   vec3 haze=mix(vec3(.105,.142,.186),vec3(.14,.062,.047),uDysjunction)*clouds;
   float depth=exp(-abs(xy.y-.52)*7.);
@@ -75,12 +94,11 @@ vec3 oldCity(vec2 ndc) {
        *smoothstep(.48,.95,xy.y)*fog;
   float grain=soot(gl_FragCoord.xy)-.5;
   col+=grain*.017;
-  return col*(1.-smoothstep(.42,1.52,length(ndc))*.52);
+  return vec4(col*(1.-smoothstep(.42,1.52,length(ndc))*.52),1.-towers.a);
 }
 void main() {
   vec2 ndc = vUv * 2.0 - 1.0;
-  if(uWorkshopSky>3.5) {outColor=vec4(texture(uPanorama,vUv).rgb,1.);return;}
-  if(uWorkshopSky>.5) {
+  if(uWorkshopSky>.5 && uWorkshopSky<3.5) {
     float edge=1.-.55*smoothstep(.15,1.4,length(ndc));
     float grain=(soot(gl_FragCoord.xy)-.5)*.021;
     vec3 haze=vec3(.052,.073,.086);
@@ -93,7 +111,13 @@ void main() {
     return;
   }
   if (uCity > .5) {
-    outColor=vec4(oldCity(ndc),1.);
+    float yaw=atan(uCamFwd.x,-uCamFwd.z)+1.05-uSunAngle;
+    float lift=clamp(-uCamFwd.y-.352,-.7,.7);
+    vec2 q=vec2(ndc.x*uAspect+atan(sin(yaw),cos(yaw))*2.37,ndc.y-.56-lift*.56);
+    vec4 city=uWorkshopSky>3.5 ? texture(uPanorama,vUv) : oldCity(ndc,q);
+    if(uWorkshopSky<-.5) {outColor=city;return;}
+    if(uCity>1.5) city.rgb=horizonSun(city.rgb,q,city.a);
+    outColor=vec4(city.rgb,1.);
     return;
   }
   vec3 dir = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfY) + uCamUp * (ndc.y * uTanHalfY));
@@ -137,6 +161,7 @@ uniform mat4 uViewProj;
 uniform mat4 uModel;
 out vec3 vWorldPos;
 out vec3 vLocalPos;
+flat out vec3 vCageCenter;
 out vec3 vLocalNorm;
 out vec3 vNorm;
 out vec3 vCol;
@@ -148,6 +173,7 @@ void main() {
   mat4 model=uKitPass?aInstance:uModel;
   vMark=uKitPass?aMark:vec4(0.,0.,0.,-2.);
   vec4 wp = model * vec4(aPos, 1.0);
+  vCageCenter=model[3].xyz+model[1].xyz*4.5;
   vWorldPos = wp.xyz;
   mat3 basis=mat3(model);
   vec3 axis2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
@@ -176,6 +202,7 @@ flat in vec4 vMark;
 ${cityLighting}
 in vec3 vWorldPos;
 in vec3 vLocalPos;
+flat in vec3 vCageCenter;
 in vec3 vNorm;
 in vec3 vCol;
 in float vEm;
@@ -222,6 +249,7 @@ void main() {
   vec3 V = normalize(uCamEye - vWorldPos);
   #ifdef CITY_SURFACE
     if(uEditor.x>0.) {
+      if(dot(vec4(vWorldPos,1.),uSection)>0.)discard;
       if(vMat>9.5&&uSurvey.y>.5) { outColor=workshopSurvey(vWorldPos.xz); return; }
       if(vMat>9.5) {
         float coverage=uFloor.w>.5?districtCoverage(vWorldPos):1.;
@@ -230,6 +258,7 @@ void main() {
       }
       if(dot(N,V)<0.) N=-N;
       if(vMark.w>=0.) {outColor=forgedKit(N,V);return;}
+      if(vMat>=7.99 && vMat<8.51) {outColor=skylineFacade(N,V);return;}
     }
   #endif
   vec3 L1 = normalize(vec3(-0.42, 0.85, 0.34)); // тёплый свет Ильмеа
@@ -283,6 +312,22 @@ void main() {
     baseCol = vec3(0.32, 0.88, 0.96);
     emissive = vec3(0.16, 0.65, 0.78) * (0.45 + fres * 1.25);
     alpha = 0.58;
+  } else if (vMat > 7.72 && vMat < 7.78) {
+    // Reflected heat on the inside faces of the stellar containment cage.
+    vec3 local=vLocalPos-vec3(0.,4.5,0.);
+    vec3 inward=normalize(vCageCenter-vWorldPos);
+    float glow=max(0.,dot(inward,N));
+    float arc=atan(local.z,local.x)*30.55775;
+    float radial=length(local.xz);
+    float wear=.5;
+    #ifdef CITY_SURFACE
+      vec2 grain=vec2(local.y*23.+radial*11.,arc*3.1);
+      wear=mix(workshopStone(grain),.5,smoothstep(.35,1.3,length(fwidth(grain))));
+    #endif
+    float trim=(1.-smoothstep(.017,.036+fwidth(arc),abs(fract(arc)-.5)))*(1.-smoothstep(.17,.48,fwidth(arc)));
+    baseCol=vCol*(.73+.54*wear+.33*fres);
+    emissive=vec3(.87,.187,.041)*(.025+.39*glow+.092*fres+.065*wear);
+    emissive+=vCol*trim*.58;
   } else if (vMat > 5.5) {
     float t = uTime*.65;
     float flow = sin(vWorldPos.x*3.1-vWorldPos.z*5.+t) * cos(vWorldPos.z*2.7-t*.76);
@@ -397,9 +442,11 @@ uniform float uCity;
 uniform float uTime;
 uniform float uDysjunction;
 uniform mat4 uModel;
+uniform vec4 uSection;
 uniform float uKind; // 0=IlmaeaSun, 1=WebwayPortal, 2=KhainesSeal, 3=AelindrachVoid, 4=AcidPool, 5=RingOverlay
 out vec4 outColor;
 
+${PHOTOSPHERE}
 float hash3(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
@@ -423,24 +470,12 @@ float fbm3(vec3 p) {
 void main() {
   vec3 N = normalize(vNorm);
   vec3 V = normalize(uCamEye - vWorldPos);
+  if(dot(vec4(vWorldPos,1.),uSection)>0.)discard;
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
   float fresnel = pow(max(1.0 - ndv, 0.0001), 2.35);
 
   if (uKind < 0.5) {
-    // 0: Пленённое Солнце Ильмеа (кипящая плазма FBM + корона Френеля + импульсы Дисъюнкции)
-    vec3 p = normalize(vLocalPos + vec3(0.0001)) * 3.8;
-    float n1 = fbm3(p + vec3(uTime * 0.18, -uTime * 0.11, uTime * 0.09));
-    float n2 = fbm3(p * 2.2 - vec3(uTime * 0.25, uTime * 0.16, 0.0));
-    float plasma = clamp(n1 * 0.60 + n2 * 0.42, 0.0, 1.0);
-    vec3 col = mix(vec3(0.029, 0.012, 0.019), vec3(0.44, 0.061, 0.032), smoothstep(0.30, 0.66, plasma));
-    col = mix(col, vec3(0.76, 0.21, 0.065), smoothstep(0.65, 0.84, plasma));
-    col += smoothstep(0.65,0.94,n2)*vec3(.21,.081,.021);
-    col += fresnel * (uCity>.5 ? vec3(.79,.24,.073)*(.93+n1) : vec3(.89,.43,.18)*(1.45+n1));
-    if (uDysjunction > 0.01) {
-      float pulse = 0.5 + 0.5 * sin(uTime * 7.5 + n1 * 9.0);
-      col = mix(col, vec3(0.95, 0.18, uCity>.5?.08:.85) * 1.4, uDysjunction * pulse * 0.42);
-    }
-    outColor = vec4(clamp(col * 1.05, 0.0, 1.4), 1.0);
+    outColor=vec4(photosphere(normalize(vLocalPos),ndv,uTint),1.);
   } else if (uKind < 1.5) {
     // 1: Портал Паутины (изумрудно-бирюзовый вихрь)
     vec2 p = vUv * 2.0 - 1.0;
@@ -624,12 +659,14 @@ uniform sampler2D uSceneTex;
 uniform sampler2D uBloomTex;
 uniform float uStrength;
 uniform float uCityGrade;
+${DISTRICT_GRADE}
 out vec4 outColor;
 void main() {
   vec3 base = texture(uSceneTex, vUv).rgb;
   vec3 glow = texture(uBloomTex, vUv).rgb * uStrength;
   vec3 col = base + glow * (1.0 - base * 0.44);
-  if (uCityGrade > .5) {
+  if(uProfile.x>.5) col=exposedStreet(base,glow);
+  else if (uCityGrade > .5) {
     // Собираем отражения в холодную сталь, сохраняем медные огни.
     float luma = dot(col,vec3(.24,.64,.12));
     float fire = smoothstep(.06,.32,col.r-max(col.b,col.g));

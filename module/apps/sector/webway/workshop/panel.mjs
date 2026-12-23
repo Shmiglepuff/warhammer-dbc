@@ -1,3 +1,6 @@
+import { studioControls } from "./studio-panel.mjs";
+import { tacticalPanel, tacticalEnabled } from "./tactics.mjs";
+import { PHASES } from "./district-data.mjs";
 import { blocks } from "./blueprints.mjs";
 import { pieces,assets,pieceOf,templates,round,isLocked } from "./model.mjs";
 import { COMMORRAGH_LINK_TYPES } from "../webway-diorama-data.mjs";
@@ -20,6 +23,7 @@ const select=(k,name,v,opts,cmd="field")=>'<label>'+e(name)+'<select '+key(k,cmd
 const detail=(t,s,open=false)=>'<details data-cc-section="'+e(t)+'" '+(open?"open":"")+'><summary>'+e(t)+'</summary>'+s+'</details>';
 const entries=arr=>arr.map(n=>[n.id,n.name]);
 const links=Object.entries(COMMORRAGH_LINK_TYPES).map(([k,v])=>[k,v.name]);
+const studio=studioControls({row,action,btn,select,field,num,box,cap,tip,detail,entries});
 function rights(o){
   return box("gmOnly","Закрыть от группы",o.gmOnly)+
     (o.gmOnly?detail("Персональный доступ",game.users.filter(u=>!u.isGM).map(u=>box("grant-"+u.id,u.name,o.knownTo?.includes(u.id))).join("")||tip("В этом мире пока нет игроков.")):"");
@@ -30,11 +34,12 @@ export function workshopTop(st){
   const sound=soundLevel();
   const back=w.preview?"К редактору":w.trail?.length?"Назад":st.city.returnView?.direct?"К городу":"Район";
   return '<header class="cc-top wk-top">'+btn("back",back,"arrow-left")+
-    '<div class="cc-mark"><div><b>'+e(m.name)+'</b><small>'+e(m.name===parentOf(st)?.name?(w.generated?"Обзор района":m.width+" × "+m.depth+"　·　"+m.nodes.length+" объектов"):parentOf(st)?.name)+'</small></div></div>'+
+    '<div class="cc-mark"><div><b>'+e(m.name)+'</b><small>'+e(m.name===parentOf(st)?.name?(w.generated?"Обзор района":m.width+" × "+m.depth+"　·　"+st.dioramaData.nodes.filter(n=>!n.scenery).length+" объектов"):parentOf(st)?.name)+'</small></div></div>'+
     (edit?action("undo","rotate-left","Отменить • Ctrl Z","",false,!w.undo.length)+action("redo","rotate-right","Повторить • Ctrl Y","",false,!w.redo.length)+
       action("grid","border-all","Сетка • G","",w.grid)+action("snap","magnet","Привязка к шагу сетки","",w.snap):"")+
-    (!edit&&!w.preview?btn("maps","Карты района","map-location-dot"):"")+
+    (!w.preview?(edit?action("maps","map-location-dot","Карты района"):btn("maps","Карты района","map-location-dot")):"")+
     (m.expansive?action("entry","location-crosshairs","К точке входа")+action("street","person-walking","Опуститься на улицу • C"):"")+
+    (!w.preview&&!st.asPlayer?action("tactics","chess-knight","Бой на сцене Foundry","",tacticalEnabled(st)):"")+
     action("plan",st.city.plan?"cube":"map",st.city.plan?"Объём":"План сверху","",st.city.plan)+action("fit","expand","Показать всю карту • Home")+
     action("!diorama-labels","tags","Подписи", "",st.dioramaShowLabels)+
     action("!cc-audio",sound?"volume-low":"volume-xmark","Звуки города","",!!sound)+
@@ -163,9 +168,9 @@ export function workshopRail(st){
   const w=st.city.workshop;
   if(!w.edit){
     const n=st.dioramaData.nodes.find(n=>n.id===st.dioramaSelId);
-    return n?'<section class="cc-focus">'+cap(st.dioramaData.title)+'<strong>'+e(n.name)+'</strong><span>'+e(n.subtitle||"")+'</span><div>'+btn("focus","Приблизить","crosshairs",n.id)+(n.targetMapId?btn("follow","Перейти","door-open",n.id):"")+'</div></section>':w.map.expansive?'<div class="wk-status"><span>WASD　·　движение　　 Shift　·　быстрее　　 С　·　на улицу</span><small>Home　·　весь район</small></div>':"";
+    return n?'<section class="cc-focus">'+cap(st.dioramaData.title)+'<strong>'+e(n.name)+'</strong><span>'+e(n.subtitle||"")+'</span><div>'+btn("focus","Приблизить","crosshairs",n.id)+(n.targetMapId?btn("follow","Перейти","door-open",n.id):"")+'</div></section>':w.map.expansive?'<div class="wk-status"><span>WASD · движение　 Shift · быстрее　 C · улица　 Q / E · ярусы</span><small>Home　·　весь район</small></div>':"";
   }
-  const help=w.tool==="terrain"?"ЛКМ кисть　·　ПКМ обзор　·　Alt высота":w.tool==="place"?assets.get(w.asset)?.name+"　 ·　 Q / E поворот　 ·　 Esc закончить":w.tool==="link"?(w.from?"Выберите вторую точку":"Укажите начало перехода"):
+  const help=w.tool==="draft"?"ЛКМ · поставить точку　 Enter · применить　 Esc · выйти":w.tool==="terrain"?"ЛКМ кисть　·　ПКМ обзор　·　Alt высота":w.tool==="place"?assets.get(w.asset)?.name+"　 ·　 Q / E поворот　 ·　 Esc закончить":w.tool==="link"?(w.from?"Выберите вторую точку":"Укажите начало перехода"):
     w.tool==="erase"?"Щелчок удаляет один объект":w.tool==="pan"?"Перетащите карту":w.selected.length?"Выбрано "+w.selected.length+"　 ·　 Alt высота　 ·　 Ctrl D копия":"ЛКМ выбор　 ·　 Ctrl добавляет　 ·　 Shift сдвиг";
   return '<div class="wk-tools">'+tools.map(([id,icon,h])=>action("tool",icon,h,id,id===w.tool)).join("")+'<i></i>'+
     action("duplicate","clone","Дублировать • Ctrl D","",false,!w.selected.length)+action("delete","trash","Удалить • Del","",false,!w.selected.length)+
@@ -192,7 +197,8 @@ function props(st,w,n){
   if(!n)return prefs+cap("Работа с картой")+tip("Выберите модель в библиотеке или объект на карте. Пустое место вращает камеру. Колесо меняет масштаб.")+
     tip("V выбор · W сдвиг · R вращение · S размер · X ластик · Ctrl Z отмена · Ctrl S запись.")+
     btn("fit","Показать всю карту","expand");
-  if(w.selected.length>1)return cap("Объекты · "+w.selected.length)+row(btn("group","Связать","object-group"),btn("ungroup","Разделить","object-ungroup"))+
+  const reshape=n.groupId&&m.plans?.some(p=>p.id===n.groupId)?btn("reshape","Изменить контур","bezier-curve",n.groupId,"primary"):"";
+  if(w.selected.length>1)return cap("Объекты · "+w.selected.length)+reshape+row(btn("group","Связать","object-group"),btn("ungroup","Разделить","object-ungroup"))+
     row(btn("align","В линию X","","x"),btn("align","В линию Z","","z"))+
     row(btn("equal","Равный шаг X","","x"),btn("equal","Равный шаг Z","","z"))+
     row(btn("turn","−15°","rotate-left","-15"),btn("turn","+15°","rotate-right","15"))+
@@ -202,11 +208,12 @@ function props(st,w,n){
     btn("conform","Поставить на землю","arrow-down")+btn("delete","Удалить выбранное","trash","","red")+tip("Зажмите Ctrl при выборе, чтобы дополнить группу. Alt и щелчок выбирают одну деталь. Заблокированные элементы сохраняют положение.");
   const others=(parentOf(st)?.districtMaps||[]).map(o=>o.id===m.id?m:o);
   const dest=others.find(o=>o.id===n.targetMapId);
-  return cap(assets.get(pieceOf(n))?.name||"Объект")+
+  return cap(assets.get(pieceOf(n))?.name||"Объект")+reshape+
     (isLocked(m,n)?tip("Объект или слой заблокирован.")+btn("lock","Снять замок объекта","lock-open",n.id):
     field("name","Название",n.name,"field",'maxlength="100"')+
     row(axis(n,"x"),axis(n,"y"),axis(n,"z"))+btn("conform","Поставить на землю","arrow-down")+
     row(num("angle","Поворот, °",round(n.rotationY*180/Math.PI,.1),-720,720,1),num("scale","Масштаб",n.scale,.05,12,.05))+
+    (n.kitId?row(num("tiltX","Наклон X, °",n.tiltX||0,-180,180,1),num("tiltZ","Крен Z, °",n.tiltZ||0,-180,180,1)):"")+
     row(...["X","Y","Z"].map((a,i)=>num("scale"+a,["Ширина","Высота","Глубина"][i],n["scale"+a]||1,.1,12,.1)))+
     row(field("tint","Оттенок",n.tint||"#ffffff","field",'type="color"'),select("layerId","Слой",n.layerId,entries(m.layers)))+
     row(box("showLabel","Подпись",n.showLabel),box("inverted","Перевернуть",n.inverted))+
@@ -227,7 +234,7 @@ function layerPanel(w){
   return cap("Слои · "+m.layers.length)+m.layers.map(l=>
     '<div class="wk-entry">'+btn("layer",l.name,"layer-group",l.id,w.layer===l.id?"lit":"")+
     action("show",l.visible?"eye":"eye-slash","Видимость слоя",l.id)+action("seal",l.locked?"lock":"lock-open","Блокировка слоя",l.id,l.locked)+'</div>'+
-    (w.layer===l.id?field("layerName","Название слоя",l.name,"field")+box("layerGM","Только ведущей",l.gmOnly)+btn("removeLayer","Удалить пустой слой","trash",l.id):"")
+    (w.layer===l.id?field("layerName","Название слоя",l.name,"field")+select("layerPhase","Показывать",l.when||"always",[["always","Всегда"],...PHASES])+box("layerGM","Только ведущей",l.gmOnly)+btn("removeLayer","Удалить пустой слой","trash",l.id):"")
   ).join("")+btn("newLayer","Новый слой","plus")+cap("Объекты рабочего слоя")+
     m.nodes.filter(n=>n.layerId===w.layer).map(n=>'<div class="wk-entry">'+btn("select",n.name,n.gmOnly?"eye-slash":"diamond",n.id,w.selected.includes(n.id)?"lit":"")+
       action("lock",n.locked?"lock":"lock-open","Блокировка объекта",n.id,n.locked)+action("focus","crosshairs","Приблизить",n.id)+'</div>').join("");
@@ -252,8 +259,8 @@ function builder(w){
       action("dropBlock","trash","Удалить чертёж",b.id)+'</div>').join("")+
     tip("Чертежи хранятся в этом браузере для текущего мира. В них входят геометрия, цвета и внутренние связи. Карта вставляет чертёж в центре текущего вида.");
 }
-function settings(w){
-  const m=w.map;
+function settings(w,view){
+  const m={...w.map,...view};
   return field("mapName","Название карты",m.name,"field")+row(num("width","Ширина",m.width,12,500,1),num("depth","Длина",m.depth,12,500,1))+
     box("expansive","Продолжить город за границами",m.expansive)+
     box("districtEntry","Открывать при входе из города",m.districtEntry)+
@@ -264,18 +271,19 @@ function settings(w){
     row(num("ambient","Освещение",m.ambient,.2,2,.1),num("fog","Туман",m.fog,0,1,.05))+
     box("hasTraffic","Полёты по переходам",m.hasTraffic)+rights(m)+
     detail("Боевая карта",num("cell","Единиц на клетку",2,.25,20,.25,"")+box("walls","Стены и ограды",true,"")+
-      row(btn("download","WebP","image"),btn("bake","В сцену","map"))+
-      tip("Снимок сверху без подписей и сетки. Скрытые слои и закрытые объекты исключаются. Стены, ограды и баррикады учитываются на всех высотах. Проверьте проходы вручную.")) +
+      box("singleFloor","Объединить ярусы",w.singleFloor,"option")+row(btn("download","WebP","image"),btn("bake","В сцену","map"))+
+      tip("Снимок сверху без подписей и сетки. Скрытые слои и закрытые объекты исключаются. Сцена Foundry получит уровни, освещение, стены и двери по моделям. Проверьте проходы вручную.")) +
     area("description","Описание для группы",m.description)+area("notes","Заметки ведущей",m.notes)+
     tip("Изменения попадут в мир после сохранения. Для проверки включите вид игрока.")+btn("export","Экспортировать JSON","file-arrow-down",m.id);
 }
 export function workshopInspector(st){
+  if(tacticalEnabled(st))return tacticalPanel(st);
   const w=st.city.workshop,m=st.dioramaData.workshopMap,n=st.dioramaData.nodes.find(n=>n.id===st.dioramaSelId);
-  if(!w.edit)return '<div class="cc-cap cc-site-cap">'+cap("Карта района")+'<h3>'+e(m.name)+'</h3></div><div class="cc-body" data-citytab="reader">'+tip(m.description)+
+  if(!w.edit)return '<div class="cc-cap cc-site-cap">'+cap("Карта района")+'<h3>'+e(m.name)+'</h3></div><div class="cc-body" data-citytab="reader">'+tip(m.description)+studio.display(w)+
     (n?cap(n.name)+tip(n.lore)+(n.targetMapId?btn("follow","Перейти","door-open",n.id):""):"")+
     st.dioramaData.nodes.filter(p=>p.showLabel||p.targetMapId).map(p=>btn("focus",p.name,p.targetMapId?"door-open":"location-dot",p.id,"list")).join("")+'</div>';
   return '<div class="cc-cap wk-cap">'+cap(m.gmOnly?"Частная карта":"Общая карта")+
-    '<nav>'+[["props","Объект"],["build","Сборка"],["land","Рельеф"],["layers","Слои"],["map","Карта"]].map(([k,t])=>btn("tab",t,"",k,w.tab===k?"on":"")).join("")+'</nav></div>'+
-    '<div class="cc-body wk-body" data-citytab="wk-'+w.tab+'">'+(w.tab==="land"?terrainPanel(w):w.tab==="map"?settings(w):w.tab==="build"?builder(w):w.tab==="layers"?layerPanel(w):props(st,w,n))+'</div>'+
+    '<nav>'+[["props","Объект"],["build","Сборка"],["studio","Город"],["land","Рельеф"],["layers","Слои"],["map","Карта"]].map(([k,t])=>btn("tab",t,"",k,w.tab===k?"on":"")).join("")+'</nav></div>'+
+    '<div class="cc-body wk-body" data-citytab="wk-'+w.tab+'">'+(w.tab==="studio"?studio.panel(w,parentOf(st)):w.tab==="land"?terrainPanel(w):w.tab==="map"?settings(w,m):w.tab==="build"?builder(w):w.tab==="layers"?layerPanel(w):props(st,w,n))+'</div>'+
     '<footer class="wk-foot"><span>'+m.nodes.length+' / 800　·　'+m.links.length+' связей</span>'+action("paste","paste","Вставить на рабочий слой")+'</footer>';
 }

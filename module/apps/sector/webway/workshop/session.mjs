@@ -1,3 +1,7 @@
+import { inspectGraphics } from "./district-life.mjs";
+import { layerActive,phaseFor } from "./district-data.mjs";
+import { tacticalDown,tacticalMove } from "./tactics.mjs";
+import { addPoint,plotPoint,refreshPlot } from "./studio.mjs";
 import { ground,hitLand,placeY,startStroke,stroke } from "./terrain.mjs";
 import { boxSelect } from "./blueprints.mjs";
 import { assets, deleteNodes, activeNodes, uid, piece, select, rad, round, record, transform, clamp, localView, isLocked } from "./model.mjs";
@@ -16,9 +20,15 @@ export function renderMap(st,parent,gm){
   if(!gm){w.edit=w.preview=false;w.map=m;}
   else if(w.preview){
     const all=parent.districtMaps.map(x=>x.id===m.id?{...w.map,gmOnly:false}:x);
-    m=projectMaps(all).find(a=>a.id===m.id);
+    m=projectMaps(all,{parent}).find(a=>a.id===m.id);
   }else if(!w.generated&&!w.dirty&&!w.saving&&w.rev!==u.source?.campaign?.rev){
     w.map=structuredClone(m);w.rev=u.source?.campaign?.rev;w.undo=[];w.redo=[];
+  }
+  w.software=inspectGraphics(st.diorama?.gl);
+  const previous=w.livePhase;
+  w.livePhase=phaseFor(w.map,parent);
+  if(previous&&previous!==w.livePhase&&!globalThis.document?.documentElement?.classList.contains("wh-anim-off")&&!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){
+    st.host?.querySelector?.(".ww-dio-gl")?.animate?.([{opacity:.34,filter:"saturate(.46)"},{opacity:1,filter:"none"}],{duration:540,easing:"ease-out"});
   }
   const view=localView(parent,w,w.preview?m:w.map);
   st.dioramaSelId=w.selected.at(-1)||"";
@@ -38,12 +48,13 @@ export function target(st,id){
   const n=st.dioramaData.nodes.find(o=>o.id===id);
   if(!n)return;
   const c=st.dioramaCam,b=workshopBounds(n);
-  const frame={tx:n.x,ty:b.center,tz:n.z,yaw:c.yaw,pitch:c.plan?c.pitch:.36,dist:Math.max(4,b.radius*4,(b.top-b.low)*2.1)};
+  const frame={tx:b.cx??n.x,ty:b.center,tz:b.cz??n.z,yaw:c.yaw,pitch:c.plan?c.pitch:.36,dist:Math.max(4,b.radius*4,(b.top-b.low)*2.1)};
   if(document.documentElement.classList.contains("wh-anim-off")||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches)c.jumpTo(frame);
   else c.flyTo(frame,.56,{arc:true});
   st.dirtyFrame=true;
 }
 export function useTool(w,t){
+  if(w.tool==="draft"&&t!=="draft"){w.points=[];w.cursor=null;w.replacing=null;w.planPreview=null;w.plotError="";}
   w.tool=t;w.ghost=null;w.from="";w.edge="";w.brushPoint=null;
   if(t==="terrain"){w.tab="land";w.selected=[];}
   else if(w.tab==="land")w.tab="props";
@@ -51,7 +62,7 @@ export function useTool(w,t){
 }
 export function currentLayer(w){
   const layer=w.map.layers.find(l=>l.id===w.layer);
-  if(!layer?.visible||layer.locked)throw Error("Покажите и разблокируйте рабочий слой или выберите другой.");
+  if(!layer?.visible||layer.locked||!layerActive(layer,w.livePhase||w.map.phase))throw Error("Покажите и разблокируйте рабочий слой или выберите другой.");
   return layer;
 }
 export function draftKey(st){
@@ -145,6 +156,7 @@ function beginLand(st,w,ev,surf,sx,sy){
 export function cancelWorkshopDrag(st){
   const w=st.city?.workshop,d=st.drag;
   if(!w||!d?.mode?.startsWith("wk-"))return;
+  if(d.mode==="wk-draft"){w.points=d.points;refreshPlot(w);}
   if(d.mode==="wk-land"){
     w.map=JSON.parse(d.before);w.landVersion++;w.brushPoint=null;
   }
@@ -168,7 +180,16 @@ function landMove(st,w,d,surf,sx,sy){
 }
 export function down(st,ev,surf,sx,sy){
   const w=st.city.workshop;
+  if(tacticalDown(st,ev,surf,sx,sy))return true;
   if(!w||ev.button!==0||ev.shiftKey)return false;
+  if(w.edit&&w.tool==="draft"){
+    const base=snapped(w,st.dioramaCam,sx,sy);
+    if(!base)return true;
+    st.drag={mode:"wk-draft",sx,sy,old:w.selected.slice(),points:w.points.slice()};
+    w.cursor=plotPoint(w,base);addPoint(w,w.cursor);
+    surf.setPointerCapture?.(ev.pointerId);
+    st.dirtyFrame=true;return true;
+  }
   if(w.edit&&w.tool==="terrain"&&beginLand(st,w,ev,surf,sx,sy))return true;
   const id=pickWorkshop(st.dioramaCam,st.dioramaData,sx,sy),n=w.map.nodes.find(n=>n.id===id);
   let mode="wk-select";
@@ -191,9 +212,15 @@ export function down(st,ev,surf,sx,sy){
 }
 export function move(st,ev,surf,sx,sy){
   const w=st.city.workshop,d=st.drag,c=st.dioramaCam;
+  if(tacticalMove(st,ev,surf,sx,sy))return true;
   if(!w||(d&&!d.mode.startsWith("wk-")))return false;
   if(w.edit&&w.tool==="terrain"&&(!d||d.mode==="wk-land"))return landMove(st,w,d,surf,sx,sy);
   const p=snapped(w,c,sx,sy,d?.plane);
+  if(w.edit&&w.tool==="draft"){
+    surf.style.cursor="crosshair";w.cursor=plotPoint(w,p);
+    if(d?.mode==="wk-draft"&&(w.plot.kind==="marks"||w.plot.kind==="build"&&!["building","street","utility"].includes(w.plot.mode)))addPoint(w,w.cursor,true);
+    st.dirtyFrame=true;return true;
+  }
   if(w.edit&&p){
     const output=st.host.querySelector("[data-wpos]");
     if(output)output.textContent="X "+p.x+"　Y "+placeY(w,p.x,p.z)+"　Z "+p.z;
@@ -250,6 +277,7 @@ export function move(st,ev,surf,sx,sy){
 export function up(st,ev,d,rect,redraw){
   const w=st.city.workshop;
   if(!w||!d.mode.startsWith("wk-"))return false;
+  if(d.mode==="wk-draft"){refreshPlot(w);redraw();return true;}
   const m=w.map,before=d.before??JSON.stringify(m);
   const n=m.nodes.find(n=>n.id===d.id);
   try{

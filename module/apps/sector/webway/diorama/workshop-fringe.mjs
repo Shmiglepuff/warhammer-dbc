@@ -445,18 +445,36 @@ function skyline(b,x,y,z,r,h,rnd,grand=false) {
     [h*crown,r*.829,brass],[h*(crown+.031),r*.789,soot],[h*.831,r*.339,iron],[h,0,soot]
   ]:[[0,r],[h*crown,r*.754,m],[h*(crown+.042),r*.783,trim],
     [h*(.772+rnd()*.102),r*(.271+rnd()*.224),blue],[h,0,soot]];
-  b.turn(x,y,z,levels,m,n,1,angle,false);
+  // Keep the skyline in the existing belt draw. Each face carries a pair
+  // of coordinates in the two scalar channels unused by the distant shell.
+  // This also keeps lancets attached to leaning and tapered faces.
+  const lean=grand?.14:.59*sin(angle*4+x*.4);
+  const twist=grand?.24:.58*cos(angle*2+z);
+  const at=(a,[dy,radius])=>{
+    const v=dy/h, t=Math.max(0,(v-crown)/(1-crown));
+    const q=polar(a+twist*t*t,radius,y+dy,x,z);
+    q[0]+=r*lean*t*t;
+    q[2]-=r*twist*t*t*.6;
+    return q;
+  };
   const step=TAU/n;
   radial(n,(a,i)=>{
     const glow=rnd()>.92?cold:(grand?ember:cell);
-    const u=grand?.899:.944;
-    if(rnd()>.235){
-      const cross=(s,t)=>p(a+step*(.5+s),t,(u-.21*t/crown)*cos(PI/n)+.105);
-      const top=crown-.084;
-      b.face(glow,cross(-.082,top-.174),cross(.082,top-.174),cross(.053,top-.028),cross(0,top));
+    const lit=rnd()>.235;
+    const seed=1+Math.floor(6*Math.abs(sin(x+a+z*.91)));
+    for(let j=1;j<levels.length;j++){
+      const lo=levels[j-1],hi=levels[j],mat=hi[2]||m;
+      const start=b.verts.length;
+      const end=hi[1]===0;
+      b.face(mat,at(a,lo),at(a+step,lo),at(a+step,hi),end?null:at(a,hi));
+      for(let off=start,l=0;off<b.verts.length;off+=STRIDE,l++){
+        const u=end&&l===2?.5:l===1||l===2?1:0;
+        b.verts[off+9]=(lit?seed:0)+(l<2?lo[0]:hi[0])/h*.95;
+        b.verts[off+10]=8+u*.5;
+      }
     }
     if(!grand)return;
-    const strip=[p(a,0,1.178),p(a,.161,1.001),p(a,crown,.884),p(a,.814,.383),p(a,.986,.036)];
+    const strip=[p(a,0,1.178),p(a,.161,1.001),p(a,crown,.884),at(a,[h*.831,r*.363]),at(a,[h*.992,r*.025])];
     b.pipe(strip,r*.059,i%3?blue:rust,4,r*.011);
     if(i%2===0){
       b.pipe([p(a,.043,1.062),p(a,.273,1.361),p(a,.49,1.216),p(a,.695,.821)],r*.115,iron,4,r*.012);

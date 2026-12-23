@@ -2,6 +2,8 @@ import { WebwayDioramaWebGL, DioramaCamera, dioramaGlbUrl } from "../webway-dior
 import { mulMat4 } from "../diorama/diorama-camera.mjs";
 import { projectMaps } from "./data.mjs";
 import { assets, localView } from "./model.mjs";
+import { battleEnvironment } from "./tactical-export.mjs";
+import { defaultLevel, floorMap, marked } from "./tactical-space.mjs";
 
 const LIMIT = 3072;
 const MAX_PIXELS = 6 * 1024 ** 2;
@@ -38,53 +40,19 @@ export function battleCamera(map, width, height) {
   return camera;
 }
 
-// Clip the centre line before rounding to pixels. Clamping individual endpoints
-// would turn a diagonal outside the map into a false wall along its edge.
-function clip(x, y, dx, dy, width, height) {
-  let start = -1, end = 1;
-  for (const [center, delta, max] of [[x,dx,width],[y,dy,height]]) {
-    if (Math.abs(delta) < 1e-8) {
-      if (center < 0 || center > max) return null;
-      continue;
-    }
-    const a = -center / delta, b = (max-center) / delta;
-    start = Math.max(start,Math.min(a,b));
-    end = Math.min(end,Math.max(a,b));
-    if (start >= end) return null;
-  }
-  const point = t => [Math.round(x+dx*t) || 0,Math.round(y+dy*t) || 0];
-  const [x0,y0] = point(start), [x1,y1] = point(end);
-  if (x0 === x1 && y0 === y1) return null;
-  return x0 > x1 || (x0 === x1 && y0 > y1) ? [x1,y1,x0,y0] : [x0,y0,x1,y1];
-}
-
-function wallLines(map, {width,height}) {
-  const sx = width / map.width, sz = height / map.depth;
-  const unique = new Map();
-  for (const node of map.nodes) {
-    if (!/^(wall|fence|barricade)(-\d+)?$/.test(node.kitId) || node.kitId === "wall-7") continue;
-    const kit = assets.get(node.kitId);
-    if (!kit) continue;
-    const half = kit.width * node.scale * node.scaleX * .5;
-    const c = clip(width/2+node.x*sx, height/2+node.z*sz,
-      Math.cos(node.rotationY)*half*sx, -Math.sin(node.rotationY)*half*sz, width,height);
-    if (c) unique.set(c.join(","),{c});
-  }
-  return Array.from(unique.values());
-}
-
 /** The selected map is the sole visibility override. No named reader, hidden
  * layer, secret route or authoring selection enters the off-screen renderer. */
-export function battlePlan(input, {cell=2, walls=true} = {}) {
+export function battlePlan(input, {cell=2, walls=true, multiple=true, parent} = {}) {
   if (!input) throw Error("Сначала откройте карту района.");
-  const [map] = projectMaps([{...input,gmOnly:false}]);
+  const [map] = projectMaps([{...input,gmOnly:false}],{parent});
   map.hasTraffic = false;
+  map.routes=[];
   for (const node of map.nodes) {
     node.showLabel = false;
     if (node.kitId && !assets.has(node.kitId)) throw Error("В карте есть элемент из другой версии библиотеки.");
   }
   const layout = battleLayout(map,cell);
-  return {map,layout,walls:walls ? wallLines(map,layout) : []};
+  return {map,layout,...battleEnvironment(map,layout,{walls,multiple})};
 }
 
 async function loadModels(renderer) {
@@ -120,18 +88,17 @@ function encode(canvas) {
   });
 }
 
-async function renderImage({map,layout}) {
-  const canvas = document.createElement("canvas");
-  let renderer, resized;
+async function renderImage({map,layout},renderer) {
+  const canvas = renderer.canvas;
+  let resized;
   try {
-    renderer = new WebwayDioramaWebGL(canvas);
     if (!renderer.ok) throw Error("Для экспорта нужен WebGL 2.");
     const {imageWidth,imageHeight} = layout;
     // Use the unbloomed pass. Linear supersampling keeps narrow parapets legible.
     const dpr = Math.min(1,globalThis.devicePixelRatio || 1);
     const scale = Math.min(1.5,LIMIT/Math.max(imageWidth,imageHeight),Math.sqrt(MAX_PIXELS/(imageWidth*imageHeight)));
     const camera = battleCamera(map,imageWidth*scale/dpr,imageHeight*scale/dpr);
-    const workshop = {edit:false,grid:false,selected:[],ghost:null};
+    const workshop = {map,edit:false,grid:false,selected:[],ghost:null,exporting:true};
     const data = localView({id:"plan",stratum:"mid"},workshop,map);
     renderer.loadDiorama(data);
     await loadModels(renderer);
@@ -150,23 +117,39 @@ async function renderImage({map,layout}) {
     ctx.drawImage(canvas,0,0,imageWidth,imageHeight);
     return await encode(resized);
   } finally {
-    renderer?.dispose({releaseContext:true});
-    canvas.width = canvas.height = 1;
     if (resized) resized.width = resized.height = 1;
   }
 }
 
-export function battleScene(plan, src, atlasId) {
-  const {map,layout,walls} = plan;
-  const level = "defaultLevel0000";
+async function renderPlans(plan,all,check) {
+  const canvas=document.createElement("canvas");
+  let renderer;
+  try{
+    renderer=new WebwayDioramaWebGL(canvas);
+    if(!all)return [await renderImage(plan,renderer)];
+    const blobs=[];
+    for(const level of plan.levels){
+      await check();
+      const map=floorMap(plan.map,level);
+      blobs.push(await renderImage({map,layout:plan.layout},renderer));
+    }
+    return blobs;
+  }finally{
+    renderer?.dispose({releaseContext:true});
+    canvas.width=canvas.height=1;
+  }
+}
+
+export function battleScene(plan, src, atlasId, districtId) {
+  const {map,layout,walls,structures,lights,regions,levels} = plan;
   return {
     name:map.name, width:layout.width, height:layout.height,
     active:false, navigation:false, padding:0,
     grid:{type:1,size:layout.grid,distance:layout.cell,units:"м"},
-    initialLevel:level,
-    levels:[{_id:level,name:"Основной уровень",background:{src,color:"#100e11"},elevation:{bottom:0,top:20}}],
-    walls,
-    flags:{"warhammer-dbc":{commorragh:{atlasId,mapId:map.id}}}
+    initialLevel:defaultLevel,
+    levels:levels.map((level,i)=>({...level,background:{src:Array.isArray(src)?src[i]:src,color:"#100e11"}})),
+    walls:[...walls,...structures],lights,regions,tokenVision:true,fog:{mode:1},
+    flags:marked({atlasId,mapId:map.id,...(districtId?{districtId}:{}),width:map.width,depth:map.depth})
   };
 }
 
@@ -193,7 +176,8 @@ export async function exportBattlemap(st,{mode="download",atlasId,checkTarget,co
   if (exporting) throw Error("Дождитесь завершения экспорта текущей карты.");
   if (!["download","scene"].includes(mode) || !globalThis.game?.user?.isGM) throw Error("Экспорт доступен ведущей.");
   const workspace = st?.city?.workshop;
-  const plan = battlePlan(workspace?.map,{cell,walls});
+  const parent=st.city.source?.nodes?.find(n=>n.id===st.city.district);
+  const plan = battlePlan(workspace?.map,{cell,walls,multiple:workspace?.singleFloor!==true,parent});
   const {layout} = plan;
   const world = game.world.id;
   async function check() {
@@ -204,16 +188,18 @@ export async function exportBattlemap(st,{mode="download",atlasId,checkTarget,co
   exporting = true;
   try {
     if (mode === "scene") {
-      const description = "В папке мира появится WebP и будет создана неактивная сцена. "+
+      const description = "Будет создана неактивная сцена с отдельным WebP для каждого яруса. "+
         "Только общедоступное содержимое текущей карты, без подписей. "+
         `Размер изображения ${layout.imageWidth} × ${layout.imageHeight}, клетка ${cell} м. `+
-        (walls ? `Стены по осям прямых секций, оград и баррикад на всех высотах (${plan.walls.length}). Проверьте проходы вручную.`
+        `Ярусов ${plan.levels.length}, светильников ${plan.lights.length}, областей ${plan.regions.length}. `+
+        (walls ? `Стен и створок ${plan.walls.length+plan.structures.length}. Проверьте проходы вручную.`
           : "Стены не создаются.");
       if (!await confirm("Создать боевую сцену?",description)) return null;
       await check();
     }
-    const blob = await renderImage(plan);
+    const blobs = await renderPlans(plan,mode==="scene",check);
     if (mode === "download") {
+      const [blob]=blobs;
       const download = document.createElement("a");
       download.href = URL.createObjectURL(blob);
       download.download = "Commorragh-"+plan.map.id+".webp";
@@ -222,15 +208,18 @@ export async function exportBattlemap(st,{mode="download",atlasId,checkTarget,co
       return blob;
     }
     await check();
-    const path = await uploadImage(blob,check);
+    const paths=[];
     try {
+      for(const blob of blobs)paths.push(await uploadImage(blob,check));
       await check();
-      const scene = await foundry.documents.Scene.create(battleScene(plan,path,atlasId),{renderSheet:false,keepEmbeddedIds:true});
+      const scene = await foundry.documents.Scene.create(battleScene(plan,paths,atlasId,st.city.district),{renderSheet:false,keepEmbeddedIds:true});
       if (!scene) throw Error("Создание сцены отменено.");
+      workspace.battleId=scene.id;
       globalThis.ui?.notifications?.info("Боевая сцена создана и оставлена неактивной.");
       return scene;
     } catch (error) {
-      throw Error(`${error.message} Изображение сохранено в ${path}`);
+      if(!paths.length)throw error;
+      throw Error(`${error.message} Сохранённые изображения — ${paths.join(", ")}`);
     }
   } finally {
     exporting = false;

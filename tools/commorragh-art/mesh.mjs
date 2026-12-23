@@ -1,6 +1,7 @@
 // Headless, reproducible glTF 2.0 writer. No scene engine, CDN or compiler needed.
 import { deflateSync, crc32 } from "node:zlib";
 import { writeFileSync } from "node:fs";
+import { panelCandidate, chiselling } from "./tracery.mjs";
 import { bakeOcclusion } from "./occlusion.mjs";
 
 const sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -56,7 +57,15 @@ function patina() {
       if (inset >= 23 && inset <= 26 && dy > 9 && dy < 52) v -= 14;
       if (inset < 2.1 && dy % 8 < 3) v -= 25;
       if (near >= 1 && near < 2 && dy < 57) v += 14;
-      raw[y * (n + 1) + x + 1] = clamp(v, 0, 255);
+      // Two swept leaves and a keel-shaped clasp. Use the same height
+      // field for the engraved normal and the polished alloy response.
+      const tip = Math.max(0, 1-Math.abs(dy-31)/22);
+      const leaf = Math.abs(inset-3-10*tip*tip);
+      if(leaf<1.12 && dy>10 && dy<54)v-=58;
+      if(leaf>=1.12 && leaf<2.1 && dy>11 && dy<53)v+=22;
+      const rivet = Math.abs(inset*.9+Math.abs(dy-34)*.37-4);
+      if(rivet<.65)v-=43;
+      raw[y * (n + 1) + x + 1] = clamp(Math.round(v/5)*5, 0, 255);
       height[y * n + x] = Math.round(v / 13) * 0.0625;
     }
   const chunk = (tag, buf) => {
@@ -80,7 +89,7 @@ function patina() {
       // Recesses accumulate ash while burnished raised edges retain a hard highlight.
       // Metallic-roughness textures use the green and blue channels in linear space.
       const start = y * (n * 3 + 1) + x * 3 + 1;
-      const polished = clamp((raw[y * (n + 1) + x + 1] - 179) / 70, 0, 1);
+      const polished = Math.round(14*clamp((raw[y * (n + 1) + x + 1] - 179) / 70, 0, 1))/14;
       alloy[start] = 255;
       alloy[start + 1] = Math.round(250 - 118 * polished);
       alloy[start + 2] = Math.round(116 + 134 * polished);
@@ -136,6 +145,7 @@ function material(name, base, metal, rough, emissive = [0, 0, 0]) {
 export class Mesh {
   constructor(name, lod, scale, light) {
     this.name = name;
+    this.panels = [];
     this.lod = lod;
     this.scale = scale;
     const [label, base, metal, rough] = finish(name);
@@ -152,6 +162,7 @@ export class Mesh {
     const v0 = vs[0],
       N = unit(cross(sub(vs[1], v0), sub(vs[2], v0)));
     if (!N) return;
+    if(this.panels && !c[3])panelCandidate(this,vs,N);
     const i = p.pos.length / 3,
       up = Math.abs(N[1]) > 0.72,
       u = Math.abs(N[0]) > Math.abs(N[2]) ? 2 : 0;
@@ -179,6 +190,7 @@ export class Mesh {
   }
 
   write(path) {
+    chiselling(this,palette);
     bakeOcclusion(this.parts[0], this.lod);
     const extensions = ["KHR_mesh_quantization"];
     const parts = [],

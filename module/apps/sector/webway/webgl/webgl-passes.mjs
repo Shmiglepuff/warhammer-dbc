@@ -273,6 +273,8 @@ export function disposeBloomFbos(renderer, gl) {
   if (renderer._sceneFbo) gl.deleteFramebuffer(renderer._sceneFbo);
   if (renderer._sceneTex) gl.deleteTexture(renderer._sceneTex);
   if (renderer._sceneDepth) gl.deleteRenderbuffer(renderer._sceneDepth);
+  if (renderer._sceneDepthTex) gl.deleteTexture(renderer._sceneDepthTex);
+  renderer._sceneDepthTex = null;
   if (renderer._bloomFboA) gl.deleteFramebuffer(renderer._bloomFboA);
   if (renderer._bloomTexA) gl.deleteTexture(renderer._bloomTexA);
   if (renderer._bloomFboB) gl.deleteFramebuffer(renderer._bloomFboB);
@@ -284,7 +286,9 @@ export function disposeBloomFbos(renderer, gl) {
 }
 
 export function ensureBloomFbos(renderer, gl, pw, ph) {
-  if (renderer._bloomOk && renderer._bloomW === pw && renderer._bloomH === ph) return true;
+  const sampleDepth = !!renderer._weather;
+  if (renderer._bloomOk && renderer._bloomW === pw && renderer._bloomH === ph &&
+      sampleDepth === !!renderer._sceneDepthTex) return true;
   disposeBloomFbos(renderer, gl);
   const makeTex = (w, h) => {
     const t = gl.createTexture();
@@ -298,13 +302,26 @@ export function ensureBloomFbos(renderer, gl, pw, ph) {
   };
   const bw = Math.max(64, pw >> 2), bh = Math.max(64, ph >> 2);
   renderer._sceneTex = makeTex(pw, ph);
-  renderer._sceneDepth = gl.createRenderbuffer();
-  gl.bindRenderbuffer(gl.RENDERBUFFER, renderer._sceneDepth);
-  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, pw, ph);
   renderer._sceneFbo = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, renderer._sceneFbo);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, renderer._sceneTex, 0);
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, renderer._sceneDepth);
+  if (sampleDepth) {
+    // Match the MSAA depth format exactly. Reuse this attachment for the
+    // district's contact shadows and mist in the final colour pass.
+    renderer._sceneDepthTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, renderer._sceneDepthTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, pw, ph);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, renderer._sceneDepthTex, 0);
+  } else {
+    renderer._sceneDepth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, renderer._sceneDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, pw, ph);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, renderer._sceneDepth);
+  }
   const okScene = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
 
   renderer._bloomTexA = makeTex(bw, bh);
@@ -338,7 +355,8 @@ export function runBloomComposite(renderer, gl, pw, ph, strength = 0.36) {
   if (renderer._msaa) {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, renderer._msaa.fbo);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, renderer._sceneFbo);
-    gl.blitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    const mask = gl.COLOR_BUFFER_BIT | (renderer._sceneDepthTex ? gl.DEPTH_BUFFER_BIT : 0);
+    gl.blitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, mask, gl.NEAREST);
   }
   const bw = Math.max(64, pw >> 2), bh = Math.max(64, ph >> 2);
   gl.disable(gl.DEPTH_TEST);

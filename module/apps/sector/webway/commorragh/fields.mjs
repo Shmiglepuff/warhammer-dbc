@@ -255,7 +255,7 @@ export function projectCampaign(data, { userId = "", worldTime } = {}) {
       return {
         ...pick(n, PUBLIC_NODE), ...effectFields(n, true), gmOnly: false,
         ...(variant ? { modelVariant: variant } : {}),
-        districtMaps: projectMaps(n.districtMaps, { userId })
+        districtMaps: projectMaps(n.districtMaps, { userId, parent:n })
       };
     });
   const shown = new Set(nodes.map(n => n.id));

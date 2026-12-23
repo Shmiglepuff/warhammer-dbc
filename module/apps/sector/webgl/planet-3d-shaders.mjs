@@ -302,7 +302,9 @@ void main() {
 
   // Пересечение с кольцами (для газовых гигантов и окольцованных миров)
   vec3 axis = surfaceAxis(uTilt - 0.18);
-  float tSphere = (h >= 0.0) ? (-b - sqrt(h)) : 1e9;
+  float tSphere = (uKind == 10 || h >= 0.0) ? (-b - sqrt(max(h, 0.0))) : 1e9;
+  float starMask = uKind == 10 ? starCoverage(h) : 0.0;
+  float pixel = uKind == 10 ? starPixel(uv) * lens * sqrt(ro.z * ro.z - 1.0) : 0.0;
   bool plHit = false;
   vec3 plHitP = vec3(0.0);
   vec3 plN = vec3(0.0, 0.0, 1.0);
@@ -375,16 +377,16 @@ void main() {
   }
 
   float sphereMaskOut = 0.0;
-  if (h >= 0.0) {
+  if (uKind == 10 ? starMask > 0.002 : h >= 0.0) {
     vec3 hitP = (uIsPlanetoid == 1 && uKind != 10) ? plHitP : (ro + rd * tSphere);
     vec3 N = (uIsPlanetoid == 1 && uKind != 10) ? plN : normalize(hitP);
     vec3 V = -rd;
     vec3 P = planetCoords(normalize(hitP), axis, bodySpin);
-    sphereMaskOut = 1.0;
+    sphereMaskOut = uKind == 10 ? starMask : 1.0;
     float shatterVoid;
-    vec3 lit = shadePlanet(P, N, V, lightDir, axis, seedVec, vec3(1.0), 0.0, shatterVoid);
+    vec3 lit = shadePlanet(P, N, V, lightDir, axis, seedVec, vec3(1.0), 0.0, pixel, shatterVoid);
     sphereMaskOut *= 1.0 - shatterVoid * 0.92;
-    col = mix(lit, bg, shatterVoid * 0.92);
+    col = uKind == 10 ? mix(col, lit, starMask) : mix(lit, bg, shatterVoid * 0.92);
   }
 
   // Передняя половина колец поверх сферы

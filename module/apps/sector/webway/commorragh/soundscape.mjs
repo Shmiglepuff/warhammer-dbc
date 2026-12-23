@@ -1,4 +1,5 @@
 // Local Web Audio graph. Nothing is fetched, stored in the campaign or played on entry.
+import { outdoorMix } from "../workshop/spatial-sound.mjs";
 import { districtType } from "./district.mjs";
 const scenes={
   docks:[38,57.4,114.3,210, .15],
@@ -63,8 +64,10 @@ export function createAmbience(ctx,destination=ctx.destination){
   const metal=[1,1.486,2.77,3.8].map((ratio,i)=>osc(135*ratio,amplify(.073/(i+1),strike)));
   const echo=ctx.createDelay(1),feedback=amplify(.316,echo);
   echo.delayTime.value=.34;strike.connect(echo);echo.connect(feedback);echo.connect(bus);
+  const spatial=outdoorMix(ctx,mix);
   let oldKey,ended=false;
   return {
+    spatial,
     level(v){smooth(master.gain,v*.0037,.08);},
     update(key,x,dist,panic){
       if(ended)return;
@@ -87,6 +90,7 @@ export function createAmbience(ctx,destination=ctx.destination){
       if(ended)return;
       ended=true; smooth(master.gain,0,.026);
       for(const source of sources)source.stop(ctx.currentTime+.18);
+      spatial.close();
       echo.disconnect(feedback);
     }
   };
@@ -124,7 +128,8 @@ export function updateSound(st){
   const cam=st.dioramaCam,n=st.dioramaData?.nodes.find(p=>p.id===st.dioramaSelId);
   const point=n&&cam.projectWorld(n.x,n.y,n.z);
   const dx=point?.depth>0 ? (point.x/cam.vw-.5)*1.8:0;
-  mix.update(audioSignature(n),dx,cam.dist,st.dioramaDysjunction||n?.siege||n?.uprising);
+  mix.spatial.update(st.dioramaData,cam);
+  mix.update(audioSignature(n||st.city?.source?.nodes?.find(p=>p.id===st.city.district)),dx,cam.dist,st.dioramaDysjunction||n?.siege||n?.uprising);
 }
 export function stopSound(){
   if(!session)return;

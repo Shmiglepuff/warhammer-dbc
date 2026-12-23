@@ -18,7 +18,9 @@ import {
   polar,
   add
 } from "./form.mjs";
+import { wheel, winch, pier, hull, sailcloth, dynamos, conduit } from "./shipyard.mjs";
 function pulley(b, x, y, z, r, n = 6, m = brass) {
+  if(b.fine)wheel(b,x,y,z,r,n,m);
   b.hoop(x, y, z, r, r * 0.084, m, true, n * 2);
   b.line([x, y, z - r * 0.211], [x, y, z + r * 0.211], r * 0.23, iron, r * 0.23, 7);
   radial(n, (a, i) => {
@@ -28,6 +30,7 @@ function pulley(b, x, y, z, r, n = 6, m = brass) {
   });
 }
 function crane(b) {
+  winch(b);
   const { w, h, d, v, trim, light } = b;
   const y = h * 0.553;
   b.turn(
@@ -93,6 +96,7 @@ function crane(b) {
   }
 }
 function dock(b) {
+  pier(b);
   const { w, h, d, v, trim } = b;
   const n = 6 + v;
   b.box(0, 0.29, -2.79, w, 0.58, 2.399, black);
@@ -141,14 +145,9 @@ function skiff(b) {
     [2.619, 0.416, 0.597],
     [3.594, 0.026, 0.833]
   ];
-  for (const s of sides) {
+  hull(b,rings);
+  for(const s of sides){
     const point = (i, u, q = 0) => [rings[i][1] * u * s, rings[i][2] + q, rings[i][0]];
-    for (let i = 0; i < rings.length - 1; i++) {
-      const j = i + 1;
-      b.face(iron, point(i, 0, -0.423), point(i, 1, 0), point(j, 1), point(j, 0, -0.423));
-      b.face(black, point(i, 1), point(i, 0, 0.079), point(j, 0, 0.079), point(j, 1));
-      b.line(point(i, 1, 0.047), point(j, 1, 0.047), 0.048, trim);
-    }
     const root = point(1, 0.891, 0.211);
     b.pipe([root, [s * 1.403, 0.796, -2.828], [s * 1.49, 1.247, -3.277]], 0.163, iron, 4, 0.015);
     b.line([s * 0.714, 0.41, -2.846], [s * 0.714, 0.41, -1.14], 0.209, steel, 0.117, 6);
@@ -175,17 +174,11 @@ function skiff(b) {
   if (v === 3 || v === 6) row(3, (u, i) => b.box(0, 0.893, u * 2.431 + 0.849, 1.072, 0.549, 0.692, i % 2 ? wood : brass));
   if (sail) {
     b.line([0, 0.297, 0], [0, 2.586, -0.472], 0.087, trim, 0.041);
-    for (const s of sides)
-      b.face(
-        s > 0 ? red : green,
-        [0, 2.412, -0.462],
-        [s * 1.212, 1.681, -1.872],
-        [s * 0.901, 0.901, -1.086],
-        [0, 0.881, 0]
-      );
+    for (const s of sides) sailcloth(b,s);
   } else if (v !== 3) b.arch(0, 0.461, -0.826, 1.074, 0.943, trim, 0.066);
 }
 function pump(b) {
+  dynamos(b);
   const { k, w, h, d, v, trim, light } = b;
   const big = k === "engine";
   b.drum(0, 0, 0, w * 0.5, h * 0.146, black, 8, w * 0.481, d / w);
@@ -228,7 +221,7 @@ function pipe(b) {
       z = d * q;
     const body = v === 1 ? black : v === 5 ? green : iron;
     const A = (t) => [w * (t - 0.5), 0.838 + 0.08 * sin(t * PI), z];
-    if (v === 4)
+    if (v === 4){
       b.pipe(
         [
           [-w / 2, 0.621, -0.328],
@@ -238,19 +231,31 @@ function pipe(b) {
         ],
         r,
         steel,
-        6
+        b.fine?14:7
       );
-    else b.curve(A, r, body, 4, r, 7);
+      conduit(b,1.381,.621,.746,r,"z");
+    }else b.curve(A, r, body, 4, r,b.fine?14:7);
+    const begin=A(0);
+    conduit(b,-w/2+.108,v===4?.621:begin[1],v===4?-.328:z,r,"x",true);
+    if(v!==4)conduit(b,w/2-.108,begin[1],z,r,"x");
+    if(b.fine&&v!==4)for(const e of sides)
+      b.curve(t=>add(A(t),[0,r*.702,e*r*.706]),r*.032,steel,7);
     row(4, (u, j) => {
       if (v === 4 && u > 0) return;
       const x = w * u;
-      b.line([x - 0.104, 0.813, z], [x + 0.104, 0.813, z], r * 1.103, trim, r * 1.103, 7);
+      conduit(b,x,v===4?.621:A(u+.5)[1],v===4?-.328:z,r,"x");
+      if(!i&&b.fine)for(const s of sides){
+        b.box(x,.381,s*d*.348,.196,.387,.149,iron);
+        b.line([x,.611,s*d*.309],[x,.205,s*d*.421],.051,brass);
+        b.drum(x,.323,s*d*.426,.074,.079,steel,6);
+      }
       if (!i) b.box(x, 0.167, 0, 0.351, 0.333, d, slate);
     });
   });
   if (v === 3) pulley(b, 0, 1.277, 0.396, 0.587, 6, red);
 }
 function hoist(b) {
+  winch(b);
   const { w, d, h, v, trim } = b;
   for (const s of sides)
     for (const e of sides) {

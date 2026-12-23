@@ -487,9 +487,9 @@ void main() {
   float b = dot(ro, rd);
   float c = dot(ro, ro) - 1.0;
   float h = b * b - c;
-  float tSphere = (h >= 0.0) ? (-b - sqrt(h)) : 1e5;
-  // Острое аналитическое сглаживание края сферы (~1.5px без мыльного ореола)
-  float sphereEdge = smoothstep(0.0, 0.014, h);
+  float tSphere = (uKind == 10 || h >= 0.0) ? (-b - sqrt(max(h, 0.0))) : 1e5;
+  float sphereEdge = uKind == 10 ? starCoverage(h) : smoothstep(0.0, 0.014, h);
+  float pixel = uKind == 10 ? starDiscPixel(vLocal) : 0.0;
   bool plHit = false;
   vec3 plHitP = vec3(0.0);
   vec3 plN = vec3(0.0, 0.0, 1.0);
@@ -593,13 +593,13 @@ void main() {
   }
 
   vec3 sphereCol = vec3(0.0);
-  if (h >= 0.0 && sphereEdge > 0.002) {
+  if (sphereEdge > 0.002) {
     vec3 hitP = (uIsPlanetoid == 1 && uKind != 10) ? plHitP : (ro + rd * tSphere);
     vec3 N = (uIsPlanetoid == 1 && uKind != 10) ? plN : normalize(hitP);
     vec3 V = -rd;
     vec3 P = planetCoords(normalize(hitP), axis, bodySpin);
     float rimBreak;
-    sphereCol = shadePlanet(P, N, V, L, axis, seedVec, uStarCol, uHighlight, rimBreak);
+    sphereCol = shadePlanet(P, N, V, L, axis, seedVec, uStarCol, uHighlight, pixel, rimBreak);
     sphereEdge *= 1.0 - rimBreak * 0.94;
   }
 

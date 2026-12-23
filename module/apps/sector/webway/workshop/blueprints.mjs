@@ -74,7 +74,9 @@ export function boxSelect(w,st,d){
   const [x0,x1]=[d.sx,d.lastX].sort((a,b)=>a-b),[y0,y1]=[d.sy,d.lastY].sort((a,b)=>a-b);
   const ids=new Set(d.old);
   for(const n of st.dioramaData.nodes){
-    const p=st.dioramaCam.projectWorld(n.x,workshopBounds(n).center,n.z);
+    if(n.scenery)continue;
+    const b=workshopBounds(n);
+    const p=st.dioramaCam.projectWorld(b.cx??n.x,b.center,b.cz??n.z);
     if(!n.locked&&p.visible&&p.x>=x0&&p.x<=x1&&p.y>=y0&&p.y<=y1)ids.add(n.id);
   }
   w.selected=[...ids];

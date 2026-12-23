@@ -1,5 +1,8 @@
 // Редактор мастерской. Основание и рабочая сетка делят плоскость,
 // но рисуются независимо. Сетка не пишет глубину и не участвует в выборе.
+import { tiltedBounds } from "../workshop/tilt.mjs";
+import { WorkshopOcclusion, staticArchitecture } from "./workshop-occlusion.mjs";
+import { SurfacePrints } from "./workshop-weather.mjs";
 import { GroundMesh } from "./workshop-ground.mjs";
 import { WorkshopFringe } from "./workshop-fringe.mjs";
 import { WorkshopFoundations } from "./workshop-foundations.mjs";
@@ -13,7 +16,8 @@ import { drawWebwayAsset } from "../webgl/webgl-passes.mjs";
 // трансформация, цвет и выделение. Одни и те же матрицы в двух проходах.
 const sizes=new Map(CATALOG.map(item=>[item.id,item]));
 const CACHE_BYTES=24*1024*1024;
-const CACHE_TYPES=6;
+const CACHE_TYPES=14;
+const FLOOR_KIT=/^(?:road|crossing|plaza|canal)(?:-|$)/;
 const MAX_TRIANGLES=260000;
 
 /** Учитываем размер именно на экране. Разные пороги приближения и
@@ -22,11 +26,23 @@ export function detailScore(cam,n,active,projected={}) {
   const size=sizes.get(n.kitId);
   if(!size) return 0;
   const s=n.scale||1,h=size.height*s*(n.scaleY||1);
-  const a=cam.projectWorld(n.x,n.y+h*(n.inverted?-.5:.5),n.z,projected);
+  const tilted=(n.tiltX||n.tiltZ)?tiltedBounds(n,size):null;
+  const a=cam.projectWorld(tilted?.cx??n.x,tilted?.center??n.y+h*(n.inverted?-.5:.5),tilted?.cz??n.z,projected);
   if(!(a.depth>0)) return 0;
   const d=Math.max(h,size.width*s*(n.scaleX||1),size.depth*s*(n.scaleZ||1))*a.scale;
-  if(d<(active?122:166) || a.x<-d*.58 || a.y<-d*.58 || a.x>cam.vw+d*.58 || a.y>cam.vh+d*.58) return 0;
-  return Math.min(d,cam.vh*1.6)/(1+Math.hypot(a.x/cam.vw-.5,a.y/cam.vh-.5));
+  const small=Math.max(size.width,size.height,size.depth)<=4;
+  const threshold=small?(active?78:106):(active?122:166);
+  if(d<threshold || a.x<-d*.58 || a.y<-d*.58 || a.x>cam.vw+d*.58 || a.y>cam.vh+d*.58) return 0;
+  // A road seen edge-on has a very large projected length, but rarely needs
+  // more detail than an entire prop in front of it. Keep a separate priority
+  // for selected items below.
+  const bias=FLOOR_KIT.test(n.kitId)?.30:small?1.48:1;
+  // At eye level a distant palace can still span most of the viewport.
+  // Reserve the closest detail for the street, props and people at our feet.
+  const street=cam.plan?0:Math.min(1,Math.max(0,(22-(cam.dist??22))/14));
+  const proximity=1+street*1.6*Math.min(1,Math.max(0,(43-a.depth)/28));
+  const onScreen=a.x>=0&&a.x<=cam.vw&&a.y>=0&&a.y<=cam.vh;
+  return bias*proximity*(onScreen?1:.63)*(active?1.055:1)*Math.min(d,cam.vh*1.3)/(1+Math.hypot(a.x/cam.vw-.5,a.y/cam.vh-.5));
 }
 
 // The bounding sphere also covers diagonal assemblies and elongated bridges.
@@ -35,8 +51,9 @@ export function kitInFrame(c,n){
   const k=sizes.get(n.kitId);
   if(!k||!c.forward||!c.eye||!c.up||!c.right||!c.tanHalfY)return true;
   const scale=Math.abs(n.scale||1);
-  const x=n.x-c.eye[0],z=n.z-c.eye[2],height=k.height*(n.scaleY||1)*scale;
-  const y=n.y+(n.inverted?-.5:.5)*height-c.eye[1];
+  const tilted=(n.tiltX||n.tiltZ)?tiltedBounds(n,k):null;
+  const x=(tilted?.cx??n.x)-c.eye[0],z=(tilted?.cz??n.z)-c.eye[2],height=k.height*(n.scaleY||1)*scale;
+  const y=(tilted?.center??n.y+(n.inverted?-.5:.5)*height)-c.eye[1];
   const r=.7*Math.hypot(k.width*(n.scaleX||1)*scale,k.depth*(n.scaleZ||1)*scale,height)+.8;
   const dot=v=>x*v[0]+y*v[1]+z*v[2];
   const depth=dot(c.forward),h=c.tanHalfY,a=h*c.vw/c.vh;
@@ -53,6 +70,7 @@ export class WorkshopInstances {
     this.detailGroups=new Map();
     this.dirty=true;
     this.groups=new Map();
+    this.occlusion=new WorkshopOcclusion(gl);
     for(const entry of entries){
       const gpu=entry.staticGpu;
       if(!entry.node.kitId||!gpu) continue;
@@ -66,6 +84,7 @@ export class WorkshopInstances {
   allocate(gpu,group) {
       const gl=this.gl;
       group.gpu=gpu;
+      group.structure=staticArchitecture(group);
       group.count=0;
       group.buffer=gl.createBuffer();
       group.array=new Float32Array(group.members.length*20);
@@ -87,12 +106,15 @@ export class WorkshopInstances {
     disposeMesh(this.gl,level.gpu);
   }
 
-  detail(group,pinned) {
+  detail(group,pinned,remaining) {
+    if(group.triangles>remaining)return null;
     const cached=this.detailGroups.get(group);
     if(cached) return cached;
     const id=group.members[0].node.kitId;
     const mesh=kitMesh(id,true);
     if(!mesh||mesh===kitMesh(id)) return null;
+    group.triangles=mesh.indices.length/3;
+    if(group.triangles>remaining)return null;
     const bytes=mesh.vertices.byteLength+mesh.indices.byteLength+group.array.byteLength;
     if(bytes>CACHE_BYTES) return null;
     while(this.detailGroups.size>=CACHE_TYPES || this.detailBytes+bytes>CACHE_BYTES) {
@@ -110,43 +132,59 @@ export class WorkshopInstances {
     return level;
   }
 
-  update(selected,hovered,cam,moving) {
-    const key=[cam.tx,cam.ty,cam.tz,cam.dist,cam.yaw,cam.pitch,cam.vw,cam.vh,cam.plan,moving,hovered,...selected].join("|");
+  update(selected,hovered,cam,moving,quality=2) {
+    const key=[cam.tx,cam.ty,cam.tz,cam.dist,cam.yaw,cam.pitch,cam.vw,cam.vh,cam.plan,quality,moving,hovered,...selected].join("|");
     if(!this.dirty&&this.selection===key) return;
     this.selection=key;
     this.dirty=false;
     const gl=this.gl;
     const candidates=[],point={};
+    const types=quality===1?7:CACHE_TYPES;
+    if(quality===0&&this.detailGroups.size)for(const group of this.detailGroups.keys()) this.release(group);
+    let changed=false;
     for(const group of this.groups.values()){
       group.count=0;
+      group.seen=0;
       for (const entry of group.members) {
-        entry.culled=!kitInFrame(cam,entry.node);
+        const culled=!kitInFrame(cam,entry.node);
+        if(entry.culled!==culled)changed=true;
+        entry.culled=culled;
         if(entry.culled)continue;
-        const score=detailScore(cam,entry.node,!!entry.detail,point);
-        if(score) candidates.push({entry,group,score:score*(selected.has(entry.node.id)?1.35:1)});
+        const score=quality&&detailScore(cam,entry.node,!!entry.detail,point);
+        if(score) {
+          const focus=selected.has(entry.node.id)?cam.vh*5:hovered===entry.node.id?cam.vh*.62:0;
+          candidates.push({entry,group,score:score+focus,focus});
+        }
       }
     }
     for(const level of this.detailGroups.values()) level.count=0;
     candidates.sort((a,b)=>b.score-a.score);
+    // Rank the first instance of each mesh above a run of identical paving
+    // stones. Keep the second copy of a pair of flanking sentinels comparable.
+    for(const c of candidates) {
+      const copies=c.group.seen++;
+      if(!c.focus)c.score/=1+copies*(FLOOR_KIT.test(c.entry.node.kitId)?1.4:.22);
+    }
+    candidates.sort((a,b)=>b.score-a.score);
     const picked=new Map(),pinned=new Set();
-    let remaining=MAX_TRIANGLES;
+    let remaining=quality===1?110000:MAX_TRIANGLES;
     for(const {entry,group} of candidates) {
-      if(picked.size>=20) break;
-      if(pinned.size>=CACHE_TYPES&&!pinned.has(group)) continue;
+      if(picked.size>=(quality===1?14:32)||remaining<256) break;
+      if(pinned.size>=types&&!pinned.has(group)) continue;
       if(moving&&!this.detailGroups.has(group)) continue;
-      const level=this.detail(group,pinned);
+      const level=this.detail(group,pinned,remaining);
       if(!level||level.gpu.count/3>remaining) continue;
       remaining-=level.gpu.count/3;
       pinned.add(group);
       picked.set(entry,level);
     }
-    let changed=false;
     for(const group of this.groups.values()){
       for(const entry of group.members) {
         if(entry.culled)continue;
         const {node,modelMat}=entry, target=picked.get(entry)||group;
         if(Boolean(entry.detail)!==picked.has(entry)) changed=true;
         entry.detail=picked.has(entry);
+        if(!entry.detail&&this.occlusion.hidden.has(entry))continue;
         const array=target.array,i=target.count++*20;
         array.set(modelMat,i);
         const hex=parseInt((node.tint||"#ffffff").slice(1),16);
@@ -156,18 +194,30 @@ export class WorkshopInstances {
         array[i+19]=selected.has(node.id)?1:hovered===node.id?.45:0;
       }
     }
-    for(const {array,buffer,count} of [...this.groups.values(),...this.detailGroups.values()]) {
-      if(!count) continue;
+    // Keep culled instances in the trailing part of the same VBO for
+    // shadow casting. Hiding a parcel must not remove its shadow on the road.
+    for(const group of this.groups.values())group.shadowCount=group.count;
+    for(const entry of this.occlusion.hidden){
+      if(entry.culled||entry.detail)continue;
+      const group=this.groups.get(entry.staticGpu);
+      group.array.set(entry.modelMat,20*group.shadowCount++);
+    }
+    for(const {array,buffer,count,shadowCount} of [...this.groups.values(),...this.detailGroups.values()]) {
+      const size=shadowCount??count;
+      if(!size) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-      gl.bufferSubData(gl.ARRAY_BUFFER,0,array,0,count*20);
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,array,0,size*20);
     }
     return changed;
   }
 
-  draw(uniform) {
+  draw(uniform,pass="shadow") {
     const gl=this.gl;
     gl.uniform1i(uniform,1);
-    for(const {gpu,count} of [...this.groups.values(),...this.detailGroups.values()]){
+    for(const group of [...this.groups.values(),...this.detailGroups.values()]){
+      const gpu=group.gpu;
+      if(pass!=="shadow"&&group.structure!==(pass==="buildings"))continue;
+      const count=pass==="shadow"?(group.shadowCount??group.count):group.count;
       if(!count) continue;
       gl.bindVertexArray(gpu.vao);
       gl.drawElementsInstanced(gl.TRIANGLES,gpu.count,gl.UNSIGNED_INT,0,count);
@@ -176,6 +226,7 @@ export class WorkshopInstances {
   }
 
   dispose() {
+    this.occlusion.reset();
     for(const group of this.detailGroups.keys()) this.release(group);
     for (const group of this.groups.values()) this.gl.deleteBuffer(group.buffer);
   }
@@ -332,7 +383,9 @@ vec3 workshopFloor(vec3 p,vec3 V){
   vec3 reflectance=vec3(.48,.655,.87)*(.27*shine+.082*fres)*(.84+weights.x-.71*weights.y);
   base=(base*(.48+.85*lit)+reflectance)*clamp(vEm,.084,1.14);
   float occ=veil(p+normal*.065,.000022,true);
-  vec3 surface=cityLight(p,normal,V,.66-.32*weights.x,.39+.54*weights.x,base,emission);
+  float rough=.66-.32*weights.x,metallic=.39+.54*weights.x;
+  streetWeather(p,V,normal,base,rough,metallic,emission,1.-wall);
+  vec3 surface=cityLight(p,normal,V,rough,metallic,base,emission);
   float dist=length(uCamEye-p);
   if(uFloor.w>.5)return mix(surface*(.70+.30*occ),cityHaze,max(districtFog(p,dist),fall*.24));
   float fog=uEditor.z>.5?0.:uEditor.y*smoothstep(.47,2.,dist/max(1.,uEditor.w))*.47;
@@ -349,6 +402,7 @@ function disposeMesh(gl,mesh) {
 export class WorkshopStage {
   constructor(r) {
     this.finish=createWorkshopFinish(r.gl);
+    this.prints=new SurfacePrints();
     this.ground=new GroundMesh();
     this.fringe=new WorkshopFringe(r);
     this.foundations=new WorkshopFoundations(r);
@@ -363,6 +417,7 @@ export class WorkshopStage {
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D,this.finish);
     gl.uniform1i(u.uForge,7);
+    this.prints.bind(gl,u,r.data.workshopMap);
     gl.activeTexture(gl.TEXTURE0);
     const kind=["void","obsidian","iron","sand","bone"].indexOf(map.base);
     const seed=((map.terrain?.seed||0)%8191)*.0251;
@@ -452,7 +507,7 @@ export class WorkshopStage {
     const w=Math.round(width*scale),h=Math.round(height*scale);
     if(!this.background) this.background={buffer:gl.createFramebuffer(),depth:gl.createRenderbuffer(),texture:gl.createTexture()};
     const b=this.background;
-    const key=[w,h,cam.yaw,cam.pitch,cam.dist,cam.tx,cam.ty,cam.tz,dys,...r._lighting.sun].join("|");
+    const key=[w,h,cam.yaw,cam.pitch,cam.dist,cam.tx,cam.ty,cam.tz,dys,...r._lighting.sun,r._weather?.angle,...(r._weather?.sun.slice(0,3)||[])].join("|");
     const {prog,u}=r.progs.sky;
     if(b.key!==key) {
       gl.bindFramebuffer(gl.FRAMEBUFFER,b.buffer);
@@ -478,11 +533,14 @@ export class WorkshopStage {
       gl.viewport(0,0,w,h);
       gl.depthMask(true);
       gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.uniform1f(u.uWorkshopSky,-1);
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      // Preserve sky visibility behind translucent silhouettes in the cache.
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE_MINUS_SRC_ALPHA);
       r._districts.draw(cam,time,r._lighting.sun,dys);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       gl.bindFramebuffer(gl.FRAMEBUFFER,target);
       gl.viewport(0,0,width,height);
       gl.disable(gl.DEPTH_TEST);
@@ -497,6 +555,7 @@ export class WorkshopStage {
   }
 
   dispose(gl) {
+    this.prints.dispose(gl);
     gl.deleteTexture(this.finish);
     if(this.background) {
       gl.deleteTexture(this.background.texture);

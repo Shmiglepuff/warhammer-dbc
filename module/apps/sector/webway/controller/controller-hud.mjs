@@ -373,6 +373,8 @@ export function exportWebwayPng(host) {
     out.height = h;
     const ctx = out.getContext("2d");
     if (ST.level === 2) {
+      // PNG reads the WebGL canvas synchronously (preserveDrawingBuffer=false).
+      ST.diorama?.invalidateFrame?.();
       CTRL_HOOKS.drawFrame?.();
       const glC = host.querySelector(".ww-dio-gl");
       const ovC = host.querySelector(".ww-ov2d");

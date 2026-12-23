@@ -12,7 +12,7 @@ export function footings(map,nodes){
   const b=new DioramaMeshBuilder();
   for(const n of nodes){
     const p=pieces.get(n.kitId);
-    if(!p||n.inverted||!supported.test(n.kitId)||!onLand(map,n.x,n.z))continue;
+    if(!p||n.inverted||n.tiltX||n.tiltZ||!supported.test(n.kitId)||!onLand(map,n.x,n.z))continue;
     const floor=ground(map,n.x,n.z);
     if(n.y-floor>.45||n.y-floor<-.7)continue;
     const scale=n.scale||1,road=/^(road|plaza|crossing)/.test(p.id);

@@ -15,8 +15,24 @@ import { vehicleTargetAttackMods } from "../vehicle-defense.mjs";
 import { _executeAttackRoll } from "../attack.mjs";
 import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 
-export async function executeQuickAttack(actor, item, targetToken = null) {
+/** A district shot is measured in world space, including the vertical component.
+ * Other callers continue using the scene's ordinary path measurement. */
+export function quickAttackDistance(attacker, target, district = false) {
+  const grid = canvas.scene?.grid;
+  const factor = unitToMetersFactor(grid?.units);
+  if (district && grid?.size > 0 && grid.distance > 0) {
+    const scale = grid.distance / grid.size;
+    return Math.hypot((target.center.x - attacker.center.x) * scale,
+      (target.center.y - attacker.center.y) * scale,
+      target.document.elevation - attacker.document.elevation) * factor;
+  }
+  return Number(canvas.grid.measurePath([attacker.center, target.center])?.distance) * factor;
+}
+
+export async function executeQuickAttack(actor, item, targetToken = null, districtToken = null) {
   if (!actor || !item) return null;
+  if (districtToken && (districtToken.actor !== actor || districtToken.document?.parent !== canvas.scene ||
+    targetToken?.document?.parent !== canvas.scene || !districtToken.document.isOwner)) return null;
   const sys = item.system || {};
   const isMelee = sys.weaponClass === "melee";
   const isThrown = sys.weaponClass === "thrown";
@@ -80,15 +96,14 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
     ? talentAttackContext(actor, item, { isMelee })
     : { hit: [], range: new Set() };
   let rangeMod = 0, pointBlank = false, shortRange = false;
-  const atkTok = actor.token?.object ?? canvas?.tokens?.controlled?.find(t => t.actor === actor) ?? actor.getActiveTokens?.()[0] ?? null;
+  const atkTok = districtToken ?? actor.token?.object ?? canvas?.tokens?.controlled?.find(t => t.actor === actor) ?? actor.getActiveTokens?.()[0] ?? null;
   if (tgt && atkTok && canvas?.grid?.measurePath) {
     const baseRng = effectiveRange(actor, item, modFx).eff;
     const rng = (isThrown && baseRng <= 0)
       ? Math.max(1, (Number(actor.system?.characteristics?.s?.bonus) || 0) * 3)
       : baseRng;
     if (rng > 0 || isMelee || wp.spray) {
-      const sceneDistance = canvas.grid.measurePath([atkTok.center, tgt.center])?.distance;
-      const dist = Number(sceneDistance) * unitToMetersFactor(canvas.scene?.grid?.units);
+      const dist = quickAttackDistance(atkTok, tgt, !!districtToken);
       const zone = resolveDoomBCRangeBand(dist, rng, { isMelee, isSpray: wp.spray, isThrown });
       if (!zone.inRange) return ui.notifications?.warn(`${item.name}: цель вне дальности (${Math.round(dist * 100) / 100} м).`);
       if (!isMelee) {

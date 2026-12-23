@@ -360,3 +360,19 @@
 #wh-sector .cc-workshop .wk-terrain .cc-tip{color:#baa98e;font:14px/1.3 "WH PT Sans Narrow",sans-serif;margin:7px 1px}
 #wh-sector .cc-workshop .wk-brushes .cc-btn:last-child{grid-column:span 2}
 @media(max-width:1250px){#wh-sector .cc-workshop .wk-cap nav .cc-btn{font-size:13px}}
+
+/* The studio shares its scrolling body with the standard district inspector. */
+#wh-sector .cc-workshop .wk-cap nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:1px}
+#wh-sector .cc-workshop .wk-cap nav .cc-btn{width:100%;height:28px;padding-block:2px;min-height:0}
+#wh-sector .cc-workshop .wk-cap nav [data-id="studio"]:not(.on){color:#e6bc7e}
+#wh-sector .cc-workshop .wk-phases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0}
+#wh-sector .cc-workshop :is(.wk-phases,.wk-body>.cc-row) .cc-btn.lit{color:#ffdc91;background:#442327;border-color:#bb905a}
+#wh-sector .cc-workshop .wk-draft{position:sticky;bottom:0;background:#181313fa;border-block:1px solid #63503c;z-index:2;padding:5px 6px;margin-block:7px}
+#wh-sector .cc-workshop .wk-draft p{margin:0 0 5px}
+#wh-sector .cc-workshop .wk-body input[type=color]{height:28px;padding:2px}
+#wh-sector .cc-workshop .wk-body select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}
+#wh-sector .cc-workshop .wk-top .cc-mark{flex:1 1 11em;min-width:0}
+@media(max-width:1250px){#wh-sector .cc-workshop .wk-top .cc-btn{padding-inline:7px}}
+
+#wh-sector .cc-workshop .wk-draft .cc-row{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px}
+#wh-sector .cc-workshop .wk-draft .cc-row .cc-btn{min-width:0;padding-inline:5px}

@@ -36,13 +36,57 @@ float planetFbm(vec3 p, float detail) {
   return sum;
 }
 
-vec3 planetStar(vec3 p, vec3 seed, float view, float detail) {
+// h is the ray/sphere discriminant. Compute the pixel width before the hit
+// branch, while the neighbouring fragments still have valid derivatives.
+float starCoverage(float h) {
+  float halfWidth = max(0.00001, 0.72 * length(vec2(dFdx(h), dFdy(h))));
+  return smoothstep(-halfWidth, halfWidth, h);
+}
+
+float starPixel(vec2 local) {
+  return max(length(dFdx(local)), length(dFdy(local)));
+}
+
+// Footprint of the unit sphere for the sector and system camera rays
+// ro = (vLocal, 3.6), rd = normalize(vec3(0.08 * vLocal, -1.0)).
+float starDiscPixel(vec2 local) {
+  const float lens = 0.08;
+  const float scale = 1.0 + 3.6 * lens;
+  return starPixel(local) * sqrt(scale * scale - lens * lens);
+}
+
+// Band-limit each octave separately, including the first one for tiny stars.
+// The unresolved part of the signal tends to its mean.
+float starFbm(vec3 p, float footprint) {
+  const mat3 twist = mat3(0.0,0.8,0.6, -0.8,0.36,-0.48, -0.6,-0.48,0.64);
+  float weight = 0.51;
+  float sum = 0.5;
+  for (int i = 0; i < 5; i++) {
+    if (footprint >= 1.0) break;
+    float visibility = 1.0 - smoothstep(0.24, 1.0, footprint);
+    sum += (noise3(p) - 0.5) * weight * visibility;
+    p = twist * p * 2.087 + 7.13;
+    footprint *= 2.087;
+    weight *= 0.5;
+  }
+  return sum;
+}
+
+vec3 planetStar(vec3 p, vec3 seed, float view, float pixel) {
+  // Foreshortening near the limb increases the patch covered by a pixel.
+  float footprint = pixel * inversesqrt(max(max(view * view, pixel), 0.000001));
   vec3 flow = p * 4.7 + seed + uTime * vec3(0.078, -0.051, 0.0);
-  float macro = planetFbm(flow, detail);
-  float plasma = planetFbm(p * 14.5 + seed + macro * 2.8 - uTime * 0.10, detail);
-  float filament = exp(-24.0 * abs(plasma - 0.48 + 0.22 * (macro - 0.5)));
-  float cells = planetFbm(p * 64.0 + seed + plasma * 2.3 + uTime * 0.16, detail);
-  float heat = smoothstep(0.30, 0.72, 0.34 * macro + 0.45 * plasma + 0.21 * cells);
+  float macro = starFbm(flow, footprint * 4.7);
+  float plasma = starFbm(p * 14.5 + seed + macro * 2.8 - uTime * 0.10, footprint * 17.0);
+  float flux = abs(plasma - 0.48 + 0.22 * (macro - 0.5));
+  float width = inversesqrt(1.0 + sqPlanet(footprint * 74.0));
+  float filament = mix(exp(-24.0 * width * flux) * width, 0.24, smoothstep(0.018, 0.052, footprint));
+  float cells = starFbm(p * 64.0 + seed + plasma * 2.3 + uTime * 0.16, footprint * 72.0);
+  float grains = mix(smoothstep(0.56, 0.80, cells), 0.048, smoothstep(0.005, 0.013, footprint));
+  // Keep the larger convection granules when the small cells become subpixel.
+  float granules = starFbm(p * 34.0 + seed + plasma * 1.46 - uTime * 0.08, footprint * 38.0);
+  grains += 0.46 * (granules - 0.5);
+  float heat = smoothstep(0.30, 0.72, 0.34 * macro + 0.45 * plasma + 0.21 * cells + 0.12 * (granules - 0.5));
   float rim = pow(1.0 - view, 2.5);
   if (uVariant == 3) {
     return vec3(0.028, 0.031, 0.057) + uColB * macro * 0.15 + uColA * filament * heat * 1.46
@@ -54,8 +98,8 @@ vec3 planetStar(vec3 p, vec3 seed, float view, float detail) {
     hot = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
   }
   vec3 color = mix(uColB * 0.35, hot * 1.21, heat);
-  color += mix(hot, vec3(1.0, 0.99, 0.9), 0.68) * (0.65 * filament + smoothstep(0.58, 0.81, cells) * 0.75);
-  return color * (0.51 + pow(view, 0.65)) + uAtmoCol * rim * 0.85;
+  color += mix(hot, vec3(1.0, 0.99, 0.9), 0.68) * (0.65 * filament + grains * 0.75);
+  return max(color, vec3(0.0)) * (0.51 + pow(view, 0.65)) + uAtmoCol * rim * 0.85;
 }
 
 `;
@@ -211,14 +255,14 @@ void planetSettlements(int role, vec3 P, vec3 seed, float night, float terrain, 
 }
 
 vec3 shadePlanet(vec3 P, vec3 N, vec3 V, vec3 L, vec3 axis, vec3 seed,
-  vec3 star, float highlight, out float rimBreak) {
+  vec3 star, float highlight, float starPixelSize, out float rimBreak) {
   rimBreak = 0.0;
   float sun = dot(N, L);
   float view = saturatePlanet(dot(N, V));
+  if (uKind == 10) return planetStar(P, seed, view, starPixelSize);
   float edge = 1.0 - view;
   float night = 1.0 - smoothstep(-0.4, 0.42, sun);
   float detail = 1.0 - smoothstep(0.013, 0.056, max(length(dFdx(P)), length(dFdy(P))));
-  if (uKind == 10) return planetStar(P, seed, view, detail);
   if (uHasArt == 1) return shadePlanetArt(P,N,L,V,axis,star,detail,highlight,rimBreak);
 
   int role = int(uSurface.x);

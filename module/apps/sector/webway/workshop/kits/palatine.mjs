@@ -1,3 +1,4 @@
+import { canopyPoint } from "./guilds.mjs";
 // Close architecture, built in the same footprint and sharing the district vertex format.
 // Angles run from the front (+Z) towards +X. A local frame lets the carver work on
 // curved towers and straight galleries with the same pointed apertures.
@@ -700,52 +701,7 @@ export function fineStreet(b) {
   const floors = shack ? 1 : factory || hall || lab ? 2 : 3 + (v % 2);
   const main = h * (factory ? 0.694 : shack ? 0.861 : 0.76),
     slab = main / floors;
-  if (ruin) {
-    for (const s of sides) {
-      const x = s * w * 0.387;
-      b.turn(
-        x,
-        0,
-        -d * 0.327,
-        [
-          [0, 0.573],
-          [0.248, 0.627, lead],
-          [0.388, 0.482, slate],
-          [main * 0.514, 0.29, iron],
-          [main * 0.556, 0.282, scale]
-        ],
-        black,
-        7
-      );
-      b.pipe(
-        [
-          [x, 0.197, d * 0.321],
-          [x * 0.951, main * 0.63, d * 0.122],
-          [x * 0.852, main * 0.907, -d * 0.31]
-        ],
-        0.079,
-        steel,
-        4,
-        0.023
-      );
-      row(8, (u, i) =>
-        b.box(
-          u * w,
-          0.173 + 0.117 * cos(i * 2.7),
-          d * s * 0.441 + 0.392 * cos(i),
-          0.57,
-          0.412,
-          0.631,
-          patina[i],
-          i * 0.713,
-          0.176 * i,
-          0.319 * i
-        )
-      );
-    }
-    b.curve((t) => [(t - 0.5) * w * 0.823, main * 0.511 - 0.882 * sin(t * PI), -d * 0.399], 0.036, rust, 8);
-    return;
-  }
+  if (ruin) return;
   times(floors, (l) => {
     const y = slab * l,
       offset = ((v % 3) - 1) * l * 0.154,
@@ -778,16 +734,24 @@ export function fineStreet(b) {
         black,
         6
       );
-      row(2, (u, i) => {
-        const x = half * s * (i ? 0.815 : 0.397);
-        lancet(
-          b,
-          frame(offset + x, y + slab * 0.16, depth * 0.505 + 0.073),
-          w * 0.087,
-          slab * 0.576,
-          light(b, l + i),
-          hall || lab ? 1 : 0
-        );
+      const n = shack ? 3 : factory ? 7 : 5;
+      const span = (2 * half) / n;
+      const face = frame(offset, y, s * depth * 0.5, s < 0 ? PI : 0);
+      row(n, (u, i) => {
+        if (s > 0 && !l && i === (n - 1) / 2) return;
+        const x = u * half * 2;
+        const grade = !l && s > 0 && (hall || lab || factory) ? 2 : s > 0 || !l ? 1 : 0;
+        const opening = along(face, x, slab * 0.15, 0.016);
+        const trim = hall ? brass : lab ? bone : shack ? wood : steel;
+        lancet(b, opening, span * 0.627, slab * 0.665, light(b, l + i + v), grade, trim);
+        if (grade) {
+          for (const e of sides) {
+            const post = (t, q) => face(x + e * span * 0.414, slab * t, q);
+            b.pipe([post(0.018, 0.103), post(0.284, 0.087), post(0.759, 0.074), post(0.931, 0.138)], 0.042, trim, 4, 0.03);
+            b.line(post(0.703, 0.074), face(x, slab * 0.846, 0.131), 0.028, scale);
+          }
+          b.jewel(...face(x, slab * 0.854, 0.134), span * 0.056, slab * 0.093, trim);
+        }
       });
     }
   });
@@ -830,12 +794,6 @@ export function fineStreet(b) {
         );
     });
   } else {
-    const y = main + 0.133;
-    row(6, (u, i) => {
-      const x = u * w * 0.673;
-      for (const s of sides) b.line([x, y, s * d * 0.317], [x, y + h * 0.121, 0], 0.066, i % 3 ? black : rust, 0.029);
-    });
-    for (const s of sides) b.line([-w * 0.414, y, s * d * 0.369], [w * 0.394, y, s * d * 0.369], 0.062, iron);
     if (!shack && v % 2 === 0) b.cloth(-w * 0.283, main * 0.811, d * 0.551, 0.641, 1.719, green);
   }
 }
@@ -844,11 +802,7 @@ export function fineMarket(b) {
   const stall = k === "stall",
     pavilion = k === "pavilion";
   const n = stall ? 3 : 6 + (v % 3);
-  const ridge = (x, q) => [
-    w * x,
-    h * (1 - 0.18 * Math.abs(q) - 0.063 * sin((x + 0.5) * PI) - 0.042 * cos(q * PI)),
-    q * d * 0.5
-  ];
+  const ridge = (x, q) => canopyPoint(b, x, q);
   for (const s of sides) {
     const z = s * d * 0.427;
     for (const e of sides) {
@@ -871,10 +825,12 @@ export function fineMarket(b) {
     }
     row(n, (u, i) => {
       b.curve((t) => ridge(u + 0.5 / n, t * s), (0.024 * w) / 4, i % 2 ? rust : brass, 5);
-      const A = ridge(u - 0.5 / n, s),
-        B = ridge(u + 0.5 / n, s);
-      b.curve((t) => add(mix(A, B, t), [0, -h * 0.137 * sin(t * PI), 0.037 * s]), 0.019, brass, 4);
-      if (i % 2 !== 0) b.lantern(w * u, h * 0.561, s * d * 0.413, 0.09, h * 0.104, light(b, i));
+      if (i % 2 !== 0) {
+        const at = ridge(u, s);
+        const mount = [w * u, h * 0.665, s * d * 0.413];
+        b.line(at, mount, 0.017, brass);
+        b.lantern(w * u, h * 0.561, s * d * 0.413, 0.09, h * 0.104, light(b, i));
+      }
       if (s === 1 && !pavilion && i % 2 === 0) {
         const x = u * w * 0.849;
         b.drum(x, 0.131, d * 0.141, 0.166, 0.417, wood, 7, 0.139);

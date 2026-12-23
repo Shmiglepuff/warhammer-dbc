@@ -585,11 +585,15 @@ void main() {
   float clamped = clamp(basePt, 0.28, maxPt);
 
   float energy = (clamped < minPt) ? pow(max(1e-4, clamped / minPt), 1.35) : 1.0;
-  gl_PointSize = max(clamped, minPt);
+  // A tiny Gaussian can fall between pixel centres when the camera moves.
+  // Spread it over a few samples while preserving total additive light.
+  float point = max(clamped, minPt);
+  gl_PointSize = max(point, mix(4.32, 2.95, brightTail));
+  float gain = point / gl_PointSize;
 
   float twinkle = 0.86 + 0.14 * sin(uTime * (1.2 + seed * 2.8) + seed * 62.83);
   vColor = mix(starPalette(aAttr.y), uStarTint, 0.24) * (1.34 + brightTail * 1.72);
-  vAlpha = clamp((0.52 + seed * 0.70 + brightTail * 0.74) * energy * twinkle * zoneAtten, 0.0, 1.90);
+  vAlpha = clamp((0.52 + seed * 0.70 + brightTail * 0.74) * energy * twinkle * zoneAtten, 0.0, 1.90) * gain * gain;
   vHalo = brightTail;
 }
 `;

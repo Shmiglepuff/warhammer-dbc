@@ -1,3 +1,5 @@
+import { SOLAR_NOISE,solarTint } from "./commorragh-ilmaea.mjs";
+import { lightAnchor } from "../workshop/tilt.mjs";
 import { StreetLights, STREET_GLSL } from "./workshop-lights.mjs";
 import { fireLights } from "./commorragh-conflict.mjs";
 // Геометрия теней использует готовые VAO моделей. Первичный свет —
@@ -39,8 +41,12 @@ uniform vec4 uLamps[6];
 uniform vec4 uEditor;
 uniform vec4 uCoat;
 uniform sampler2D uReflection;
+uniform vec4 uSection,uSunGloss,uSkyTint,uWear;
 ${STREET_GLSL}
 vec3 cityLight(vec3 p,vec3 N,vec3 V,float roughness,float metal,vec3 base,vec3 emission) {
+  #ifndef ARCH_SURFACE
+    if(dot(vec4(p,1.),uSection)>0.)discard;
+  #endif
   vec3 toSun=uCaptive-p;
   vec3 sun=normalize(toSun);
   vec3 R=reflect(-V,N);
@@ -54,8 +60,24 @@ vec3 cityLight(vec3 p,vec3 N,vec3 V,float roughness,float metal,vec3 base,vec3 e
   float edge=pow(clamp(1.-abs(dot(N,V)),0.,1.),2.);
   vec3 copper=vec3(1.,.276,.091);
   vec3 col=base*mix(.68,1.15,lit);
+  if(uEditor.x>0.){
+    // Свет неба отделён от прямого света Ильмеи. Не гасим очаги и
+    // светящиеся витражи во время затмения.
+    vec3 dome=mix(vec3(.58,.65,.76),uSkyTint.rgb,.65);
+    vec3 key=uSunGloss.rgb*uSunGloss.w;
+    float power=uSunGloss.w;
+    float upright=1.-abs(N.y);
+    vec3 fill=dome*(.61+.17*lit+.12*power+upright*.21);
+    col=base*(fill+lit*(.19+facing*.45)*key);
+    float ribbon=max(0.,dot(R,normalize(vec3(-.8,.32,.5))));
+    float silver=pow(ribbon,13.)*.14+pow(ribbon,52.)*.21;
+    col+=uSkyTint.rgb*silver*metal*upright*(1.-roughness);
+    col+=key*lit*glow*(.061*facing+flare*.56*(1.-roughness*.55));
+    col+=uSkyTint.rgb*edge*metal*mix(.03,.065,lit);
+    copper=mix(copper,uSunGloss.rgb,uWear.y*.72);
+  }
   col+=mirrored*metal*(.031+.24*edge)*(1.-roughness*.7);
-  col+=copper*glow*lit*(.047*facing+flare*.49*(1.-roughness*.55));
+  if(uEditor.x<=0.) col+=copper*glow*lit*(.047*facing+flare*.49*(1.-roughness*.55));
   for (int i=0;i<6;i++) {
     vec4 lamp=(uStreets.x>0.&&i<4)?streetLamp(p,i):uLamps[i];
     vec3 delta=lamp.xyz-p;
@@ -64,6 +86,12 @@ vec3 cityLight(vec3 p,vec3 N,vec3 V,float roughness,float metal,vec3 base,vec3 e
     float h=max(dot(L,N),0.)+.64*pow(max(dot(L,R),0.),12.);
     vec3 color=lamp.w<0.?vec3(.31,.56,.81):copper;
     col+=color*abs(lamp.w)*h/(d2+1.6);
+    if(uEditor.x>0.&&uWear.z>.5&&abs(lamp.w)>.001&&N.y>.5){
+      // Narrow bands of reflected furnace light under the nearest lamps.
+      float streak=pow(max(0.,dot(normalize(L*vec3(1.,.51,1.)),normalize(R*vec3(1.,.51,1.)))),mix(172.,18.,roughness));
+      float sheen=(1.08-roughness)*max(N.y,0.);
+      col+=color*abs(lamp.w)*streak*sheen/(.17*d2+1.4);
+    }
   }
   if(uEditor.x>0.){
     vec4 coat=uCoat;
@@ -84,10 +112,17 @@ layout(location=0) in vec3 aPos;
 layout(location=5) in mat4 aInstance;
 uniform bool uKitPass;
 uniform mat4 uLightClip,uModel;
-void main(){gl_Position=uLightClip*(uKitPass?aInstance:uModel)*vec4(aPos,1.);}`;
+out vec3 vShadowPos;
+void main(){
+  vec4 pos=(uKitPass?aInstance:uModel)*vec4(aPos,1.);
+  vShadowPos=pos.xyz;
+  gl_Position=uLightClip*pos;
+}`;
 const DEPTH_FS=`#version 300 es
 precision highp float;
-void main(){}`;
+in vec3 vShadowPos;
+uniform vec4 uSection;
+void main(){if(dot(vec4(vShadowPos,1.),uSection)>0.)discard;}`;
 
 const SHAFT_VS=`#version 300 es
 precision highp float;
@@ -103,12 +138,16 @@ void main(){
 const SHAFT_FS=`#version 300 es
 precision highp float;
 ${MAP_GLSL}
+${SOLAR_NOISE}
 in vec3 vWorld;
+uniform vec3 uSunTint;
+uniform vec4 uSection;
 uniform vec4 uSource;
 uniform vec3 uEye;
 uniform float uTime;
 out vec4 outColor;
 void main(){
+  if(dot(vec4(vWorld,1.),uSection)>0.)discard;
   vec3 ray=normalize(vWorld-uEye);
   vec3 origin=uEye-uSource.xyz;
   float middle=-dot(origin,ray);
@@ -116,12 +155,29 @@ void main(){
   float d2=dot(closest,closest);
   if(d2>=49. || middle<0.) discard;
   float len=sqrt(max(0.,49.-d2));
-  float jitter=.39+.22*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+  // Use symmetric sampling, independent of pixel coordinates. The old
+  // screen-space dither remained visible as a checkerboard at close range.
+  float radius=sqrt(d2);
+  float h=max(0.,radius-1.);
+  vec3 direction=closest/max(radius,.001);
+  float t=uTime*.061;
+  vec3 field=direction*5.7+vec3(t*.5,.11*t,0.);
+  vec4 wind=currents(field);
+  vec3 curve=field+wind.xyz*.59+vec3(-.75,1.08,-1.47)*h;
+  vec4 strands=currents(curve*3.+vec3(.11*t,-.34*t,t*.23));
+  vec4 wisps=currents((curve+.115*strands.yzw)*8.);
+  float hot=smoothstep(-.26,.31,wind.x+.54*strands.y);
+  float line=abs(wind.z+.38*strands.x+.115*wisps.y-1.6*h+.08);
+  float fine=1.-smoothstep(.007,.038+fwidth(line),line);
+  float edge=exp(-h*25.)*(.44+.48*hot+.23*wisps.x);
+  float prominence=hot*exp(-h*8.)*max(0.,.61*fine+.27+.35*wisps.x+.64*strands.y);
+  float rays=smoothstep(-.16,.41,wind.w+strands.w*.59+wisps.x*.28);
+  float streamers=rays*exp(-h*4.)*(.19+.26*hot);
   float scatter=0.;
   // Накопление рассеяния в ограниченном объёме. Геометрия клинков клетки
   // и зданий из теневого прохода прерывает отдельные пучки.
   for(int i=0;i<11;i++) {
-    vec3 p=closest+ray*len*((float(i)+jitter)*(2./11.)-1.);
+    vec3 p=closest+ray*len*((float(i)+.5)*(2./11.)-1.);
     float r=length(p);
     vec3 dir=p/max(.05,r);
     float grid=cos(atan(dir.x,dir.z)*8.+dir.y*3.);
@@ -130,8 +186,10 @@ void main(){
     float shadow=veil(uSource.xyz+p*uSource.w,.00018,false);
     scatter+=dust*shaft*(.12+.88*shadow)*max(0.,1.-r/7.)/(.6+r*r);
   }
-  float halo=exp(-sqrt(d2)*1.12)*.44;
-  outColor=vec4(vec3(.93,.271,.068)*(halo+.28*scatter*len/5.5),1.);
+  float halo=exp(-radius*1.12)*.45;
+  vec3 color=uSunTint*(halo+.23*scatter*len/5.5+prominence+streamers);
+  color+=mix(uSunTint,vec3(1.,.84,.71),.35)*edge;
+  outColor=vec4(color,1.);
 }`;
 
 function program(gl,vs,fs,keys) {
@@ -151,8 +209,8 @@ export class CityLighting {
     this.view=new Float32Array(16);
     this.matrix=new Float32Array(16);
     this.targets=new WeakMap();
-    this.depth=program(gl,DEPTH_VS,DEPTH_FS,["uLightClip","uModel","uKitPass"]);
-    this.shafts=program(gl,SHAFT_VS,SHAFT_FS,["uLightClip","uSource","uViewProj","uRight","uUp","uEye","uShadowOn","uTime","uOcclusionMap"]);
+    this.depth=program(gl,DEPTH_VS,DEPTH_FS,["uLightClip","uModel","uKitPass","uSection"]);
+    this.shafts=program(gl,SHAFT_VS,SHAFT_FS,["uLightClip","uSource","uViewProj","uRight","uUp","uEye","uShadowOn","uTime","uOcclusionMap","uSunTint","uSunNoise","uSection"]);
     this.fbo=gl.createFramebuffer();
     this.map=gl.createTexture();
     gl.activeTexture(gl.TEXTURE5);
@@ -172,7 +230,15 @@ export class CityLighting {
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  update(r,visible,time) {
+  sunTint(id) {
+    if(!this.weather)return solarTint(id);
+    return this.weather.sun.slice(0,3).map((v,i)=>v*this.weather.energy*[1,.68,.43][i]);
+  }
+
+  update(r,visible,time,cam) {
+    this.weather=r._weather;
+    const weather=this.weather;
+    this.sunIds??=[];
     this.lamps.fill(0);
     this.count=0;
     const map=r.data?.workshopMap;
@@ -189,15 +255,19 @@ export class CityLighting {
         // Верхняя тройка по видимому размеру источника, без полной сортировки.
         if(this.count===3 && this.sources[2][3]>=radius) continue;
         const index=this.count<3?this.count++:2;
+        this.sunIds[index]=n.id;
         this.sources[index].set([n.x,n.y+4.5*(n.scale||1)*(n.inverted?-1:1),n.z,radius]);
         for(let i=index;i>0 && this.sources[i-1][3]<this.sources[i][3];i--){
+          [this.sunIds[i-1],this.sunIds[i]]=[this.sunIds[i],this.sunIds[i-1]];
           [this.sources[i-1],this.sources[i]]=[this.sources[i],this.sources[i-1]];
         }
       } else {
         target[0]+=n.x; target[1]+=n.y; target[2]+=n.z; places++;
+        if(n.unlit)continue;
         if(streets)streets.add(n);
         else if(map && lights<6 && /^(?:brazier|lamp|portal)(?:-|$)/.test(n.kitId)){
-          this.lamps.set([n.x,n.y+(n.kitId.startsWith("brazier")?1.18:2.17)*(n.scale||1)*(n.scaleY||1),n.z,
+          const source=n.kitId.startsWith("brazier")?lightAnchor(n,.88,.3):lightAnchor(n,2.17);
+          this.lamps.set([...source,
             n.kitId.startsWith("portal")?-.65:.54+.054*Math.sin(time*4+n.z)],lights++*4);
         }else if(lights<3 && (n.siege||n.uprising||n.archetype==="webway_gate"||n.archetype==="obsidian_starport")){
           const cool=n.archetype==="webway_gate"&&!n.siege;
@@ -214,7 +284,8 @@ export class CityLighting {
     if(this.count) this.sun.set(this.sources[0].subarray(0,3));
     else if(map) {
       const span=Math.max(map.width,map.depth);
-      this.sun.set([-span*.52,span*.81,-span*.38]);
+      const yaw=(weather?.angle||0)-1.05;
+      this.sun.set([span*.66*Math.sin(yaw),span*.81,-span*.66*Math.cos(yaw)]);
     }else this.sun.set([-73,104,-69]);
     if(places) for(let j=0;j<3;j++) target[j]/=places;
     if(Math.hypot(...target.map((v,j)=>v-this.sun[j]))<1) target[1]-=24;
@@ -223,6 +294,25 @@ export class CityLighting {
       this.mapSpan=map?Math.max(map.width,map.depth):0;
       perspectiveMat4(map?1.85:2.26,1,map?Math.max(.18,this.mapSpan*.012):1.08,map?Math.max(520,this.mapSpan*2.6):520,this.proj);
     }
+    if(weather){
+      // Concentrate the shadow texels on the street in front of the camera.
+      // Quantise the focal area to avoid crawling edges while walking.
+      let radius=Math.max(map.width,map.depth);
+      if(!this.count&&cam&&!cam.plan&&weather.quality){
+        radius=Math.min(radius,Math.max(58,Math.ceil(cam.dist*.12)*14));
+        const forward=Math.max(0,24-cam.dist*.57);
+        for(let i=0;i<3;i++) target[i]=4*Math.round(([cam.tx,cam.ty,cam.tz][i]+cam.forward[i]*forward)/4);
+      }
+      const distance=Math.hypot(...target.map((v,j)=>v-this.sun[j]));
+      const fov=this.count?1.85:2*Math.atan(radius/Math.max(1,distance));
+      const key=[...this.sun,...target,...weather.cut,weather.quality,fov].join("|");
+      if(key!==this.focus){
+        this.focus=key;
+        r._refreshShadows=true;
+        perspectiveMat4(fov,1,this.count?Math.max(.18,this.mapSpan*.012):Math.max(.2,distance*.06),
+          Math.max(520,this.mapSpan*2.6,distance*2.8),this.proj);
+      }
+    }else this.focus=null;
     lookAtMat4(this.sun,target,this.view);
     mulMat4(this.proj,this.view,this.clip);
   }
@@ -239,6 +329,7 @@ export class CityLighting {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.useProgram(prog);
     gl.uniformMatrix4fv(u.uLightClip,false,this.clip);
+    gl.uniform4fv(u.uSection,this.weather?.cut||[0,0,0,0]);
     r._kitBatch?.draw(u.uKitPass);
     const draw=(gpu,mat)=>{
       gl.uniformMatrix4fv(u.uModel,false,mat);
@@ -281,7 +372,7 @@ export class CityLighting {
     const gl=this.gl;
     let u=this.targets.get(prog);
     if(!u) {
-      const keys=["uCityLights","uShadowOn","uOcclusionMap","uLightClip","uLamps[0]","uCaptive","uReflection","uEditor","uCoat","uStreetLamps","uStreets"];
+      const keys=["uCityLights","uShadowOn","uOcclusionMap","uLightClip","uLamps[0]","uCaptive","uReflection","uEditor","uCoat","uStreetLamps","uStreets","uSection","uSunGloss","uSkyTint","uWear"];
       u=Object.fromEntries(keys.map(k=>[k,gl.getUniformLocation(prog,k)]));
       this.targets.set(prog,u);
     }
@@ -301,13 +392,20 @@ export class CityLighting {
       gl.uniform3f(u.uStreets,0,0,0);
     }
     gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1f(u.uShadowOn,this.shadows?1:0);
+    const params=this.weather;
+    gl.uniform4fv(u.uSection,params?.cut||[0,0,0,0]);
+    if(params) {
+      gl.uniform4fv(u.uSunGloss,params.sun);
+      gl.uniform4fv(u.uSkyTint,params.sky);
+      gl.uniform4fv(u.uWear,params.wear);
+    }
+    gl.uniform1f(u.uShadowOn,this.shadows&&params?.quality!==0?1:0);
     gl.uniformMatrix4fv(u.uLightClip,false,this.clip);
     gl.uniform4fv(u["uLamps[0]"],this.lamps);
     gl.uniform3fv(u.uCaptive,this.sun);
   }
 
-  scatter(cam,emptyVao,time) {
+  scatter(cam,emptyVao,time,solarNoise) {
     if(!this.count) return;
     const gl=this.gl,{prog,u}=this.shafts;
     gl.useProgram(prog);
@@ -316,6 +414,9 @@ export class CityLighting {
     gl.depthMask(false);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ONE);
+    gl.activeTexture(gl.TEXTURE9);
+    gl.bindTexture(gl.TEXTURE_3D,solarNoise);
+    gl.uniform1i(u.uSunNoise,9);
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D,this.map);
     gl.uniform1i(u.uOcclusionMap,5);
@@ -327,7 +428,9 @@ export class CityLighting {
     gl.uniform3fv(u.uEye,cam.eye);
     gl.uniform1f(u.uTime,time);
     for(let i=0;i<this.count;i++){
-      gl.uniform1f(u.uShadowOn,!i&&this.shadows?1:0);
+      gl.uniform1f(u.uShadowOn,!i&&this.shadows&&this.weather?.quality!==0?1:0);
+      gl.uniform4fv(u.uSection,this.weather?.cut||[0,0,0,0]);
+      gl.uniform3fv(u.uSunTint,this.sunTint(this.sunIds[i]));
       gl.uniform4fv(u.uSource,this.sources[i]);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     }

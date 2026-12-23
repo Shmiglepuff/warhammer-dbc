@@ -1,3 +1,5 @@
+import { lightAnchor } from "../workshop/tilt.mjs";
+
 // Tiled local lighting for city streets. One texel contains the position and
 // signed power of a light. A cell can address its lights in four lookups,
 // independent of the number of streets or the order in which they were built.
@@ -30,15 +32,16 @@ export class StreetLights {
   }
 
   add(n) {
+    if(n.unlit)return;
     const id=n.kitId;
     if(!/^(?:lamp|brazier|portal)(?:-|$)/.test(id))return;
     const k=n.scale||1,fire=id.startsWith("brazier"),gate=id.startsWith("portal");
     const cold=gate||id==="brazier-4"||id==="lamp-7";
-    const y=n.y+(fire?1.32:gate?3.2:2.28)*k*(n.scaleY||1);
+    const [x,y,z]=fire?lightAnchor(n,.88,.44):lightAnchor(n,gate?3.2:2.28);
     const power=(cold?-1:1)*(gate?3.7:fire?1.39:1.55)*Math.min(7,k*k);
     const a=this.sources,i=this.n;
-    if(a[i]!==n.x||a[i+1]!==y||a[i+2]!==n.z||a[i+3]!==power){
-      a[i]=n.x;a[i+1]=y;a[i+2]=n.z;a[i+3]=power;
+    if(a[i]!==x||a[i+1]!==y||a[i+2]!==z||a[i+3]!==power){
+      a[i]=x;a[i+1]=y;a[i+2]=z;a[i+3]=power;
       this.changed=true;
     }
     this.n+=4;

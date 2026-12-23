@@ -4,7 +4,10 @@ import { MAP_LIMITS } from "./data.mjs";
 import { COMMORRAGH_ASSETS } from "../diorama/commorragh-assets.mjs";
 import { cityBounds } from "../diorama/commorragh-assets.mjs";
 import { COMMORRAGH_ARCHETYPE_META } from "../webway-diorama-data.mjs";
+import { tiltedBounds, tiltedMatrix } from "./tilt.mjs";
 import { composeNodeMat4 } from "../diorama/diorama-camera.mjs";
+import { districtOverlay } from "./studio-overlay.mjs";
+import { tacticalOverlay } from "./tactical-overlay.mjs";
 
 const byId=new Map(CATALOG.map(item=>[item.id,item]));
 export function workshopGhosts(w) {
@@ -39,6 +42,7 @@ export function workshopPoint(cam,sx,sy,y=0) {
 }
 
 export function workshopMatrix(n,out,spec=null) {
+  if(n.kitId&&(n.tiltX||n.tiltZ))return tiltedMatrix(n,out);
   const scale=n.scale||1;
   const y=n.y+(spec?.yOff||0)*scale*(n.scaleY||1)*(n.inverted?-1:1);
   composeNodeMat4(n.x,y,n.z,n.rotationY||0,scale*(spec?.scale||1),!!n.inverted,out);
@@ -52,6 +56,7 @@ export function workshopMatrix(n,out,spec=null) {
 
 export function workshopBounds(n) {
   const kit=byId.get(n.kitId);
+  if(kit&&(n.tiltX||n.tiltZ))return tiltedBounds(n,kit);
   const city=kit?null:cityBounds(n);
   const meta=COMMORRAGH_ARCHETYPE_META[n.archetype];
   const s=n.scale||1,sy=n.scaleY||1;
@@ -72,13 +77,30 @@ export function pickWorkshop(cam,data,sx,sy) {
   const [x,y,z]=cam.plan?cam.intersectCameraPlane(sx,sy,0,1e5,0):cam.eye;
   let best=Infinity,found="";
   for(const n of data.nodes||[]) {
+    if(n.scenery)continue;
     const box=workshopBounds(n);
-    const c=Math.cos(n.rotationY||0),s=Math.sin(n.rotationY||0);
-    const ox=x-n.x,oz=z-n.z;
-    const origin=[ox*c-oz*s,y-box.center,ox*s+oz*c];
-    const dir=[dx*c-dz*s,dy,dx*s+dz*c];
-    const half=[box.w*.5,Math.max(.025,(box.top-box.low)*.5),box.d*.5];
+    let origin,dir,half;
+    if(box.axes) {
+      const [cx,cy,cz]=box.mid;
+      origin=box.axes.map(a=>a[0]*(x-cx)+a[1]*(y-cy)+a[2]*(z-cz));
+      dir=box.axes.map(a=>a[0]*dx+a[1]*dy+a[2]*dz);
+      half=box.half;
+    }else{
+      const c=Math.cos(n.rotationY||0),s=Math.sin(n.rotationY||0);
+      const ox=x-n.x,oz=z-n.z;
+      origin=[ox*c-oz*s,y-box.center,ox*s+oz*c];
+      dir=[dx*c-dz*s,dy,dx*s+dz*c];
+      half=[box.w*.5,Math.max(.025,(box.top-box.low)*.5),box.d*.5];
+    }
     let near=0,far=best;
+    const cut=data.workshopMap?.cut;
+    if(cut){
+      const o=cut.side*((cut.axis==="x"?x:cut.axis==="z"?z:y)-cut.level);
+      const t=cut.side*(cut.axis==="x"?dx:cut.axis==="z"?dz:dy);
+      if(Math.abs(t)<1e-8){if(o>0)continue;}
+      else if(t>0)far=Math.min(far,-o/t);
+      else near=Math.max(near,-o/t);
+    }
     for(let i=0;i<3;i++) {
       if(Math.abs(dir[i])<1e-7) {
         if(Math.abs(origin[i])>half[i]) {far=-1;break;}
@@ -97,6 +119,18 @@ export function pickWorkshop(cam,data,sx,sy) {
 // Чертёжные обозначения поверх настоящего вида сверху. Геометрия остаётся
 // в WebGL, где учитываются высота, окклюзия, вырезы арок и форма лестниц.
 function corners(cam,n,b,y) {
+  if(b.axes){
+    // Use the most horizontal face in plan view. A vertical street's
+    // original underside otherwise collapses to a line in the overlay.
+    const axis=cam.plan?b.axes.reduce((a,v,i)=>Math.abs(v[1])>Math.abs(b.axes[a][1])?i:a,1):1;
+    const face=(y===b.top?1:-1)*(b.axes[axis][1]<0?-1:1);
+    return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{
+      const signs=[u,v];
+      signs.splice(axis,0,face);
+      const xyz=b.mid.map((p,j)=>b.axes.reduce((r,a,i)=>r+signs[i]*b.half[i]*a[j],p));
+      return cam.projectWorld(...xyz);
+    });
+  }
   const c=Math.cos(n.rotationY||0),s=Math.sin(n.rotationY||0);
   return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{
     const x=u*b.w*.5,z=v*b.d*.5;
@@ -147,7 +181,7 @@ function outline(ctx,cam,n,box,color,active,ghost=false) {
 }
 
 function gizmo(ctx,cam,n,box,tool) {
-  const center=cam.projectWorld(n.x,box.center,n.z);
+  const center=cam.projectWorld(box.cx??n.x,box.center,box.cz??n.z);
   if(!center.visible || n.locked) return;
   ctx.save();
   const axes=[["X",cam.right[0],-cam.up[0],"#f79068"],["Z",cam.right[2],-cam.up[2],"#79c8f2"]];
@@ -199,12 +233,13 @@ export function workshopOverlay(ctx,cam,data,state,width,height) {
   ctx.font='600 12px "WH Philosopher","Segoe UI",sans-serif';
   ctx.textAlign="center";ctx.textBaseline="middle";
   for(const n of data.nodes) {
+    if(n.scenery||w.tactics)continue;
     const active=selected.has(n.id),over=n.id===hot;
     const label=active||over||(n.showLabel&&state.showLabels!==false);
     if(!label && !(cam.plan&&w.edit)) continue;
     const box=workshopBounds(n);
-    const center=cam.projectWorld(n.x,box.center,n.z);
-    const top=cam.projectWorld(n.x,box.top,n.z);
+    const center=cam.projectWorld(box.cx??n.x,box.center,box.cz??n.z);
+    const top=cam.projectWorld(box.cx??n.x,box.top,box.cz??n.z);
     if(!(center.depth>0)||(!top.visible&&!center.visible)) continue;
     const color=over&&w.tool==="erase"?"#f07a58":n.locked?"#8e9ba8":active?"#eac48b":over?"#9fd5d7":"#a6987a";
     if(active||over||cam.plan&&w.edit&&center.scale*Math.max(box.w,box.d)>17)
@@ -263,5 +298,7 @@ export function workshopOverlay(ctx,cam,data,state,width,height) {
     }
   }
   ctx.restore();
+  districtOverlay(ctx,cam,data,state,width,height);
+  if(w.tactics)tacticalOverlay(ctx,cam,w,width,height);
   return hits;
 }

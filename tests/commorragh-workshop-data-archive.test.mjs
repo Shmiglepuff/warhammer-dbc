@@ -160,3 +160,21 @@ test("После незавершённой публикации открыва�
   assert.notEqual(restored.dioramas.commorragh.campaign.ref,world.dioramas.commorragh.campaign.ref);
   assert.deepEqual(maps(recovery.loadCity(structuredClone(restored))),maps(makeProject()));
 });
+
+test("Saving a long-open map follows a newly hydrated compendium entry",async t=>{
+  const {game,gmDocs}=mockWorld(t);
+  const W=makeProject();
+  const first=await publishCity(W,null,"expire-test");first();
+  const prior=W.dioramas.commorragh,ref=prior.campaign.ref;
+  const pack=game.packs.get("world.dbc-commorragh");
+  const old=gmDocs.get(ref),fresh={...old,flags:structuredClone(old.flags)};
+  gmDocs.set(ref,fresh);
+  pack.get=()=>undefined;
+  pack.getDocument=async id=>gmDocs.get(id);
+  const d=loadCity({dioramas:{commorragh:prior}}).dioramas.commorragh;
+  d.title="После долгой сессии";
+  const next={dioramas:{commorragh:d}};
+  const check=await publishCity(next,prior,"expire-test");check();
+  assert.equal(fresh.getFlag("warhammer-dbc","commorraghArchive").current.map.title,d.title);
+  assert.notEqual(old.getFlag("warhammer-dbc","commorraghArchive").current.map.title,d.title);
+});
