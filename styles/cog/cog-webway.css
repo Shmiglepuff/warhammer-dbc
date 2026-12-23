@@ -1627,6 +1627,7 @@
 }
 #wh-sector .sx-webway.is-diorama .ww-stage canvas.ww-gl,
 #wh-sector .sx-webway.is-diorama .ww-stage canvas.ww-canvas,
+#wh-sector .sx-webway.is-diorama .ww-stage-top > .ww-menu,
 #wh-sector .sx-webway.is-diorama .ww-legend,
 #wh-sector .sx-webway.is-diorama .ww-stage-ctl,
 #wh-sector .sx-webway.is-diorama .ww-empty-slot {
@@ -1875,30 +1876,28 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   РЕЛИКВАРИЙ ПАУТИНЫ (ПРИЗРАЧНАЯ КОСТЬ И ЗОЛОТО):
-   Подключает готовые живописные ассеты ww-panel-bg.webp & ww-card-frame.webp
-   + 7-темные 9-slice элементы когитатора для всех панелей, карточек и диалогов.
+   Рамки отдельных диорам Паутины. У карты сети и Комморры общее оформление Картографа.
    ═══════════════════════════════════════════════════════════════════════════ */
-#wh-sector .sx-webway .ww-topbar {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) .ww-topbar {
   border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 62%, #000);
   background:
     linear-gradient(180deg, rgba(8, 12, 20, 0.68), rgba(4, 7, 12, 0.84)),
     var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / cover no-repeat;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
 }
-#wh-sector .sx-webway .ww-brand-gem {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) .ww-brand-gem {
   border: none;
   background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
   box-shadow: none;
   filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.9));
 }
-#wh-sector .sx-webway :is(.ww-rail, .ww-insp) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-rail, .ww-insp) {
   background:
     linear-gradient(180deg, rgba(6, 9, 14, 0.76), rgba(4, 6, 10, 0.88)),
     url("../../assets/sector/webway/ww-panel-bg.webp") center / cover no-repeat;
   box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.78);
 }
-#wh-sector .sx-webway :is(.ww-rail-hd, .ww-sec-hd) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-rail-hd, .ww-sec-hd) {
   border: 4px solid transparent;
   border-left-width: 12px;
   border-right-width: 12px;
@@ -1907,7 +1906,7 @@
   color: var(--cs-ink-hi, #f6edd6);
   text-shadow: 0 1px 4px #000000;
 }
-#wh-sector .sx-webway :is(.ww-sec, .ww-card, .ww-special-box, .ww-empty-card, .ww-legend, .ww-strata-rail, .ww-cutaway-box) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-sec, .ww-card, .ww-special-box, .ww-empty-card, .ww-legend, .ww-strata-rail, .ww-cutaway-box) {
   border: 8px solid transparent;
   border-radius: 2px;
   border-image: url("../../assets/sector/webway/ww-card-frame.webp") 54 fill / 8px stretch;
@@ -1916,12 +1915,12 @@
     url("../../assets/sector/webway/ww-panel-bg.webp") center / cover no-repeat;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
 }
-#wh-sector .sx-webway .ww-card-ico {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) .ww-card-ico {
   border: none;
   background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat;
   padding: 4px;
 }
-#wh-sector .sx-webway :is(.ww-btn, .ww-tile, .ww-edge-tab) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-btn, .ww-tile, .ww-edge-tab) {
   border: 4px solid transparent;
   border-left-width: 6px;
   border-right-width: 6px;
@@ -1931,27 +1930,27 @@
   color: var(--cs-ink-hi, #f6edd6);
   text-shadow: 0 1px 3px #000000;
 }
-#wh-sector .sx-webway .ww-btn.is-sm {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) .ww-btn.is-sm {
   height: auto;
   min-height: 28px;
   padding: 2px 9px;
 }
-#wh-sector .sx-webway .ww-btn.is-danger {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) .ww-btn.is-danger {
   border-image: url("../../assets/rogue-trader/ui/rt-btn-crimson.webp") 30 44 30 44 fill / 4px 6px stretch;
   color: #ffe8e6;
 }
-#wh-sector .sx-webway :is(.ww-btn, .ww-tile, .ww-edge-tab):hover,
-#wh-sector .sx-webway :is(.ww-btn.is-on, .ww-tile.is-on) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-btn, .ww-tile, .ww-edge-tab):hover,
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-btn.is-on, .ww-tile.is-on) {
   color: #ffffff;
   filter: brightness(1.22) drop-shadow(0 0 8px var(--cs-glow, rgba(91, 240, 168, 0.42)));
 }
-#wh-sector .sx-webway .ww-ico-btn {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) .ww-ico-btn {
   border: none;
   border-image: none;
   min-height: 0;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat;
 }
-#wh-sector .sx-webway :is(.ww-stab-btn, .ww-strata-btn) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-stab-btn, .ww-strata-btn) {
   border: 4px solid transparent;
   border-left-width: 10px;
   border-right-width: 10px;
@@ -1959,28 +1958,28 @@
   border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 10px stretch;
   background: transparent;
 }
-#wh-sector .sx-webway :is(.ww-stab-btn.is-on, .ww-strata-btn.is-on) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-stab-btn.is-on, .ww-strata-btn.is-on) {
   border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 10px stretch;
   color: #ffffff;
 }
-#wh-sector .sx-webway :is(.ww-metric-pill, .ww-chip, .ww-step-pill, .ww-pill, .ww-stage-hint, .ww-stage-banner) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-metric-pill, .ww-chip, .ww-step-pill, .ww-pill, .ww-stage-hint, .ww-stage-banner) {
   border: 4px solid transparent;
   border-radius: 0;
   border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch;
   background: transparent;
 }
-#wh-sector .sx-webway :is(.ww-list-item, .ww-cond, .ww-tip-box, .ww-tool-lead, .ww-diorama-link-row, .ww-nav-link) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-list-item, .ww-cond, .ww-tip-box, .ww-tool-lead, .ww-diorama-link-row, .ww-nav-link) {
   border: 5px solid transparent;
   border-radius: 0;
   border-image: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) 40 50 40 50 fill / 5px 7px stretch;
   background: transparent;
 }
-#wh-sector .sx-webway :is(.ww-field input, .ww-field textarea, .ww-search-box input, .ww-dio-mini-in) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-field input, .ww-field textarea, .ww-search-box input, .ww-dio-mini-in) {
   border: 1px solid transparent;
   border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 4px 6px stretch;
   background-color: var(--cs-well, rgba(4, 7, 7, 0.86));
 }
-#wh-sector .sx-webway :is(.ww-field select, select.ww-dio-mini-in) {
+#wh-sector .sx-webway:where(.is-diorama:not(.is-commorragh)) :is(.ww-field select, select.ww-dio-mini-in) {
   border: 1px solid transparent;
   border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 4px 6px stretch;
   background-color: var(--cs-well, rgba(4, 7, 7, 0.86));
@@ -2100,12 +2099,12 @@
 #wh-sector .sx-webway .ww-stage-top :is(.ww-legend, .ww-stage-banner),
 #wh-sector .sx-webway .ww-stage .ww-stage-hint {
   box-sizing: border-box;
-  background: rgba(6, 15, 29, 0.94);
-  border: 1px solid rgba(147, 186, 218, 0.36);
+  background: var(--sx-head-1);
+  border: 1px solid var(--sx-edge);
   border-image: none;
   border-radius: 2px;
   box-shadow: 0 3px 14px #0006;
-  color: #daedff;
+  color: var(--sx-ink);
 }
 #wh-sector .sx-webway .ww-stage-top :is(.ww-legend, .ww-stage-banner) {
   position: static;
@@ -2115,27 +2114,27 @@
   padding: 4px 6px;
   gap: 3px;
   white-space: normal;
-  font: 600 calc(12px + var(--wfz, 0px))/1.25 "Segoe UI", sans-serif;
+  font: 600 calc(12px + var(--wfz, 0px))/1.25 var(--f-label);
 }
 #wh-sector .sx-webway .ww-stage-top .ww-leg-item {
   padding: 4px 6px;
   min-height: 23px;
   background: none;
   border-color: transparent;
-  color: #d7e6f4;
+  color: var(--sx-ink);
 }
 #wh-sector .sx-webway .ww-stage-top .ww-leg-item:hover {
-  border-color: #53738e;
-  background: #19324a;
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
 }
 #wh-sector .sx-webway .ww-stage-top .ww-stage-banner {
   gap: 7px;
   padding-inline: 9px;
-  border-left: 2px solid #7affea;
+  border-left: 2px solid var(--sx-acc);
 }
 #wh-sector .sx-webway .ww-stage-top .ww-stage-banner.is-danger {
-  border-left-color: #ff7590;
-  color: #ffc0cf;
+  border-left-color: var(--sx-danger);
+  color: var(--sx-ink-hi);
 }
 #wh-sector .sx-webway .ww-stage-top .ww-stage-banner.is-route {
   flex-wrap: wrap;
@@ -2144,10 +2143,10 @@
   overflow-wrap: anywhere;
 }
 #wh-sector .sx-webway .ww-stage-top .ww-route-summary i {
-  color: #7affea;
+  color: var(--sx-acc);
   margin-right: 3px;
 }
-#wh-sector .sx-webway .ww-stage-top .is-danger .ww-route-summary i { color: #ff7590; }
+#wh-sector .sx-webway .ww-stage-top .is-danger .ww-route-summary i { color: var(--sx-danger); }
 #wh-sector .sx-webway .ww-stage-top .is-route .ww-chip {
   box-sizing: border-box;
   flex: 0 0 auto;
@@ -2156,22 +2155,22 @@
   padding: 4px 6px;
   line-height: 1.15;
   font: inherit;
-  color: #c4d6e8;
-  border: 1px solid #2c435a;
+  color: var(--sx-ink);
+  border: 1px solid var(--sx-edge-soft);
   border-image: none;
-  background: #0c1929;
+  background: var(--sx-well);
   cursor: pointer;
 }
 #wh-sector .sx-webway .ww-stage-top .is-route .ww-chip:is(.is-on, :hover) {
-  color: #b7fff5;
-  background: #0d373d;
-  border-color: #65cfbf;
+  color: var(--sx-on-fg);
+  background: var(--sx-acc-dim);
+  border-color: var(--sx-acc);
 }
 #wh-sector .sx-webway .ww-stage .ww-stage-hint {
   bottom: 11px;
   max-width: min(460px, calc(100% - 475px));
   padding: 5px 8px;
-  font: 500 calc(11px + var(--wfz, 0px))/1.24 "Segoe UI", sans-serif;
+  font: 500 calc(11px + var(--wfz, 0px))/1.24 var(--f-label);
 }
 #wh-sector .sx-webway .ww-stage { container-type: inline-size; }
 @container (max-width: 745px) {
@@ -2182,10 +2181,10 @@
   #wh-sector .sx-webway .ww-stage-top .ww-leg-item { padding-inline: 3px; }
 }
 #wh-sector .sx-webway .ww-route {
-  color: #d8e9f8;
-  font: 600 calc(12px + var(--wfz, 0px))/1.3 "Segoe UI", sans-serif;
-  border-block: 1px solid #35516b;
-  background: #0a1623;
+  color: var(--sx-ink);
+  font: 600 calc(12px + var(--wfz, 0px))/1.3 var(--f-label);
+  border-block: 1px solid var(--sx-edge);
+  background: var(--sx-bg-1);
   padding: 7px 6px;
 }
 #wh-sector .sx-webway .ww-route header {
@@ -2193,7 +2192,7 @@
   align-items: center;
   justify-content: space-between;
   margin: 0 3px 6px;
-  color: #a7fff1;
+  color: var(--sx-acc-hi);
 }
 #wh-sector .sx-webway .ww-route ol {
   margin: 0;
@@ -2215,7 +2214,7 @@
 }
 #wh-sector .sx-webway .ww-route header button {
   width: auto;
-  color: #adc5da;
+  color: var(--sx-ink-dim);
   font-size: 0.92em;
 }
 #wh-sector .sx-webway .ww-route .ww-route-step {
@@ -2227,22 +2226,22 @@
   align-items: center;
 }
 #wh-sector .sx-webway .ww-route button:is([aria-current="step"], :hover, :focus-visible) {
-  color: #e5fff7;
-  background: #143139;
+  color: var(--sx-on-fg);
+  background: var(--sx-acc-dim);
 }
 #wh-sector .sx-webway .ww-route-step b {
   text-align: center;
-  color: #7affea;
+  color: var(--sx-acc);
 }
 #wh-sector .sx-webway .ww-route-step span {
   white-space: normal;
   overflow-wrap: anywhere;
 }
 #wh-sector .sx-webway .ww-route-step small {
-  color: #92afc9;
+  color: var(--sx-ink-dim);
   font-size: 0.88em;
 }
-#wh-sector .sx-webway .ww-route-step.is-breached small { color: #ff9aaf; }
+#wh-sector .sx-webway .ww-route-step.is-breached small { color: var(--sx-danger); }
 
 #wh-sector .sx-webway .ww-stage-ctl { max-width: calc(100% - 24px); }
 #wh-sector .sx-webway .ww-card .ww-cond {
@@ -2257,7 +2256,7 @@
   letter-spacing: 0;
 }
 #wh-sector .sx-webway .ww-stage-top .ww-leg-item.is-off {
-  color: #97aabd;
+  color: var(--sx-ink-dim);
   opacity: 0.62;
 }
 #wh-sector .sx-webway .ww-stage-top .ww-leg-item[aria-pressed="false"] .ww-leg-swatch {
@@ -2275,218 +2274,240 @@
   overflow-wrap: anywhere;
 }
 
-/* Карта Паутины. Одна панель навигации и отдельная мастерская. */
+/* Панели Картографа. Сеть и город наследуют выбранную тему #wh-sector. */
 #wh-sector:has(.sx-body[data-tab="webway"] .ww-atlas) .sx-head :is(.sx-search,.sx-stats,.sx-pview-btn) {display:none}
 #wh-sector:has(.sx-body[data-tab="webway"] .ww-atlas) .sx-head .sx-tabs {margin-left:auto}
-#wh-sector .sx-webway.ww-atlas {
-  --ww-surface: #0b1521;
-  --ww-ink: #e7edf5;
-  --ww-gold: #e1c18b;
-  --ww-stone: #8fe6d6;
-  --ww-faint: #9eb4c9;
-  --ww-rule: #293d51;
-  --ww-type: "Segoe UI",sans-serif;
-  --ww-title: var(--cs-f-display,"Palatino Linotype",serif);
-  grid-template-rows: 62px minmax(0,1fr);
+#wh-sector .sx-webway {
+  --ww-panel:linear-gradient(180deg,var(--sx-head-0),var(--sx-bg-0) 280px);
+  --ww-metal:linear-gradient(180deg,var(--sx-head-0),var(--sx-head-1));
+  --ww-key:linear-gradient(180deg,color-mix(in srgb,var(--sx-edge-hi) 12%,var(--sx-bg-1)),var(--sx-bg-0));
+  --ww-warn:color-mix(in srgb,var(--sx-danger) 75%,var(--sx-ink-hi));
+  --ww-small:calc(11px + var(--wfz,0px));
+  --ww-ui:calc(12px + var(--wfz,0px));
+  --ww-body:calc(14px + var(--wfz,0px));
+  --ww-title:calc(20px + var(--wfz,0px));
 }
-#wh-sector .sx-webway.ww-atlas.ww-browse {grid-template-columns:0 minmax(0,1fr) clamp(316px,23vw,380px)}
+#wh-sector .sx-webway:is(.ww-atlas,.is-commorragh) {grid-template-rows:52px minmax(0,1fr);border-top:0}
+#wh-sector .sx-webway.ww-atlas.ww-browse {grid-template-columns:0 minmax(0,1fr) clamp(310px,24vw,390px)}
 #wh-sector .sx-webway.ww-atlas.ww-browse.is-insp-collapsed {grid-template-columns:0 minmax(0,1fr) 40px}
-#wh-sector .sx-webway.ww-atlas :is(.ww-waybar,.ww-guide,.ww-stage-ctl,.ww-menu,.ww-back-guide) {
-  font: 500 calc(13px + var(--wfz,0px))/1.35 var(--ww-type);
-  color:var(--ww-ink); text-shadow:none; letter-spacing:normal;
+#wh-sector .sx-webway :is(.ww-mapbar,.ww-guide,.ww-stage-ctl,.ww-menu,.ww-back-guide) {
+  font:400 var(--ww-ui)/1.35 var(--f-label);color:var(--sx-ink);text-shadow:none;letter-spacing:normal
 }
-#wh-sector .sx-webway.ww-atlas :is(.ww-waybar,.ww-guide,.ww-stage-ctl,.ww-menu) :is(button,summary),
-#wh-sector .sx-webway.ww-atlas .ww-back-guide {
-  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
-  gap:8px; width:auto; min-width:0; height:auto; min-height:34px; padding:7px 10px;
-  font:600 calc(12px + var(--wfz,0px))/1.3 var(--ww-type); text-transform:none; letter-spacing:normal;
-  text-shadow:none; white-space:nowrap; color:#c2d1e1; border:1px solid transparent;
-  background:transparent; border-image:none; box-shadow:none; border-radius:3px; cursor:pointer;
+#wh-sector .sx-webway :is(.ww-mapbar,.ww-guide,.ww-stage-ctl,.ww-menu) :is(button,summary),
+#wh-sector .sx-webway .ww-back-guide {
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+  gap:7px;width:auto;min-width:0;height:auto;min-height:30px;padding:5px 10px;
+  font:500 var(--ww-ui)/1.25 var(--f-label);text-transform:uppercase;letter-spacing:.025em;
+  text-shadow:none;white-space:nowrap;color:var(--sx-ink);border:1px solid var(--sx-edge-soft);
+  background:var(--sx-well);border-image:none;box-shadow:none;border-radius:1px;cursor:pointer
 }
-#wh-sector .sx-webway.ww-atlas :is(.ww-waybar,.ww-guide,.ww-stage-ctl,.ww-menu) :is(button,summary):hover:not(:disabled),
-#wh-sector .sx-webway.ww-atlas .ww-back-guide:hover {background:#192f43;color:#fff}
-#wh-sector .sx-webway.ww-atlas :is(button,summary,input):focus-visible {outline:2px solid var(--ww-stone);outline-offset:-2px}
-#wh-sector .sx-webway.ww-atlas .ww-guide button:disabled {opacity:.5;cursor:default}
-#wh-sector .sx-webway.ww-atlas .ww-waybar {
-  grid-area:1/1/2/-1; display:flex; align-items:center; justify-content:space-between; gap:14px;
-  padding:0 18px; position:relative; z-index:12; border-bottom:1px solid #53606a;
-  background:linear-gradient(100deg,#13242c,#0d1826 42%,#0d1622 72%,#201720);
+#wh-sector .sx-webway :is(.ww-mapbar,.ww-stage-ctl,.ww-menu,.ww-guide) :is(button,summary) i {color:var(--sx-edge-hi);margin:0}
+#wh-sector .sx-webway :is(button,summary,input,select,textarea):focus-visible {
+  outline:2px solid var(--sx-acc-hi);outline-offset:-2px
 }
-#wh-sector .sx-webway.ww-atlas .ww-waybar :is(.ww-way-title,nav,.ww-way-right) {display:flex;align-items:center;gap:8px}
-#wh-sector .sx-webway.ww-atlas .ww-waybar .ww-way-title {gap:12px}
-#wh-sector .sx-webway.ww-atlas .ww-sigil {height:46px;width:40px;color:var(--ww-gold)}
-#wh-sector .sx-webway.ww-atlas :is(.ww-way-title strong,.ww-way-head strong) {
-  display:block;font:600 calc(19px + var(--wfz,0px))/1.2 var(--ww-title);color:#f2e7d2
+#wh-sector .sx-webway :is(.ww-mapbar,.ww-guide,.ww-stage-ctl,.ww-menu) button:disabled {opacity:.46;cursor:default}
+#wh-sector .sx-webway .ww-mapbar {
+  grid-area:1/1/2/-1;position:relative;z-index:12;display:flex;align-items:center;
+  gap:clamp(7px,1vw,16px);min-width:0;padding:0 14px;border-bottom:1px solid var(--sx-edge);
+  background:var(--ww-metal);box-shadow:0 3px 12px #0006
 }
-#wh-sector .sx-webway.ww-atlas .ww-way-title small {font-size:12px;color:var(--ww-faint)}
-#wh-sector .sx-webway.ww-atlas .ww-waybar nav {height:100%;margin-right:auto;margin-left:clamp(10px,4vw,85px)}
-#wh-sector .sx-webway.ww-atlas .ww-waybar nav button {
-  position:relative;height:100%;border-radius:0;font-size:calc(14px + var(--wfz,0px));padding:0 20px;gap:10px
+#wh-sector .sx-webway .ww-mapbar :is(.ww-way-title,.cc-mark,.ww-way-right,.cc-views) {
+  display:flex;align-items:center;min-width:0;gap:7px
 }
-#wh-sector .sx-webway.ww-atlas .ww-waybar nav button[aria-pressed=true] {
-  background:linear-gradient(0deg,#24525280,transparent);color:var(--ww-stone);border-bottom:2px solid currentColor
+#wh-sector .sx-webway .ww-mapbar :is(.ww-way-title,.cc-mark) {gap:10px;padding-right:14px;border-right:1px solid var(--sx-edge-soft)}
+#wh-sector .sx-webway .ww-mapbar .ww-sigil {height:36px;width:32px;flex:none;color:var(--sx-edge-hi)}
+#wh-sector .sx-webway .ww-sigil-core {fill:var(--sx-bg-2)}
+#wh-sector .sx-webway .ww-sigil-stone {fill:var(--sx-acc)}
+#wh-sector .sx-webway .ww-mapbar :is(.ww-way-title strong,.cc-mark b) {
+  display:block;font:700 var(--ww-title)/1.05 var(--f-engrave);color:var(--sx-ink-hi);letter-spacing:.03em
 }
-#wh-sector .sx-webway.ww-atlas .ww-waybar .ww-city-gate {
-  border-color:#815b54;background:linear-gradient(110deg,#301a29,#231820);color:#f3d9ae;padding-inline:16px
+#wh-sector .sx-webway .ww-mapbar :is(.ww-way-title,.cc-mark) small {
+  display:block;font:400 var(--ww-small)/1.36 var(--f-label);color:var(--sx-ink-dim);letter-spacing:.05em
 }
-#wh-sector .sx-webway.ww-atlas .ww-waybar .ww-city-gate i {color:#eb858f}
-#wh-sector .sx-webway.ww-atlas .ww-menu {position:relative;pointer-events:auto;margin:0;padding:0;border:none}
-#wh-sector .sx-webway.ww-atlas .ww-menu summary {list-style:none}
-#wh-sector .sx-webway.ww-atlas .ww-menu[open] {z-index:10}
-#wh-sector .sx-webway.ww-atlas .ww-menu[open] summary {color:var(--ww-stone);background:#143334}
-#wh-sector .sx-webway.ww-atlas .ww-menu > div {
+#wh-sector .sx-webway .ww-mapbar .ww-mode-tabs {
+  flex:none;display:flex;align-items:stretch;gap:2px;margin:0 auto 0 0;
+  padding:2px;border:1px solid var(--sx-edge-soft);background:var(--sx-well)
+}
+#wh-sector .sx-webway .ww-mapbar .ww-mode-tabs button {
+  min-height:28px;padding:4px clamp(9px,1.3vw,24px);background:none;border:1px solid transparent;
+  color:var(--sx-ink-dim);font:600 var(--ww-ui)/1.2 var(--f-label);letter-spacing:.04em
+}
+#wh-sector .sx-webway .ww-mapbar .ww-mode-tabs button:is(.on,[aria-pressed=true]) {
+  color:var(--sx-on-fg);background:var(--sx-on-bg);border-color:var(--sx-acc);box-shadow:inset 0 -2px var(--sx-acc)
+}
+#wh-sector .sx-webway .ww-mapbar .ww-mode-tabs button:is(.on,[aria-pressed=true]) i {color:var(--sx-acc-hi)}
+#wh-sector .sx-webway .ww-waybar .ww-city-gate {background:var(--ww-key);border-color:var(--sx-edge);color:var(--sx-edge-hi);padding-inline:16px}
+#wh-sector .sx-webway .ww-waybar .ww-pview-btn.is-on {background:var(--sx-on-bg);border-color:var(--sx-acc)}
+#wh-sector .sx-webway .ww-menu {position:relative;pointer-events:auto;margin:0;padding:0;border:none}
+#wh-sector .sx-webway .ww-menu summary {list-style:none}
+#wh-sector .sx-webway .ww-menu[open] {z-index:10}
+#wh-sector .sx-webway .ww-menu[open] summary {color:var(--sx-acc-hi);background:var(--sx-on-bg)}
+#wh-sector .sx-webway .ww-menu > div {
   position:absolute;display:flex;flex-flow:column nowrap;gap:2px;align-items:stretch;
-  top:calc(100% + 6px);right:0;min-width:204px;padding:7px;max-height:58vh;overflow:auto;
-  border:1px solid #41586c;background:#0b1521;box-shadow:0 12px 35px #000b;border-radius:4px
+  top:calc(100% + 6px);right:0;min-width:205px;padding:7px;max-height:58vh;overflow:auto;
+  border:1px solid var(--sx-edge);background:var(--sx-bg-1);box-shadow:0 10px 24px #000a;border-radius:1px
 }
-#wh-sector .sx-webway.ww-atlas .ww-menu > div button {justify-content:flex-start;gap:10px;width:100%;text-align:left}
-#wh-sector .sx-webway.ww-atlas .ww-stage-top .ww-layers-menu > div {right:auto;left:0;min-width:180px}
-#wh-sector .sx-webway.ww-atlas .ww-layers-menu button[aria-pressed=true]::after {content:"✓";margin-left:auto;color:var(--ww-stone)}
-#wh-sector .sx-webway.ww-atlas .ww-menu .ww-leg-swatch {width:18px}
-#wh-sector .sx-webway.ww-atlas .ww-stage-ctl,
-#wh-sector .sx-webway.ww-atlas .ww-stage-top .ww-menu summary {
-  background:#0b1521ee;box-shadow:0 3px 14px #0004;border:1px solid #31475c;border-radius:4px
+#wh-sector .sx-webway .ww-menu > div button {justify-content:flex-start;gap:10px;width:100%;text-align:left}
+#wh-sector .sx-webway .ww-stage-top .ww-layers-menu > div {right:auto;left:0;min-width:180px}
+#wh-sector .sx-webway .ww-layers-menu button[aria-pressed=true]::after {content:"✓";margin-left:auto;color:var(--sx-acc)}
+#wh-sector .sx-webway .ww-menu .ww-leg-swatch {width:18px}
+#wh-sector .sx-webway .ww-stage-ctl {padding:3px;gap:2px;border:1px solid var(--sx-edge-soft);background:var(--sx-head-1)}
+#wh-sector .sx-webway .ww-stage-ctl .ww-camera-menu > div {bottom:calc(100% + 9px);top:auto;left:-3px;right:auto}
+#wh-sector .sx-webway .ww-stage-ctl > button {min-width:32px}
+#wh-sector .sx-webway .ww-stage-ctl .ww-menu button.is-on {color:var(--sx-acc-hi)}
+#wh-sector .sx-webway .ww-stage:not(.is-3d) .ww-3d-only {display:none}
+#wh-sector .sx-webway .ww-help > div {width:284px;padding:15px;font-size:var(--ww-body);line-height:1.45}
+#wh-sector .sx-webway .ww-help b {font:700 var(--ww-title)/1.1 var(--f-engrave);color:var(--sx-edge-hi)}
+#wh-sector .sx-webway .ww-help dl {display:grid;grid-template-columns:100px 1fr;gap:5px;margin:6px 0}
+#wh-sector .sx-webway .ww-help dt {color:var(--sx-acc-hi);font-family:var(--f-data)}
+#wh-sector .sx-webway .ww-help dd {margin:0}
+#wh-sector .sx-webway .ww-help p {margin:6px 0;color:var(--sx-ink)}
+/* Когда ширины не хватает, строка подсказки уходит над камерой. */
+#wh-sector .sx-webway.is-diorama .ww-stage-bottom {display:contents}
+#wh-sector .sx-webway.ww-atlas .ww-stage-bottom {
+  position:absolute;inset:auto 14px 12px;z-index:3;display:flex;flex-flow:row wrap;
+  gap:7px;align-items:flex-end;pointer-events:none
 }
-#wh-sector .sx-webway.ww-atlas .ww-stage-ctl {padding:3px;gap:2px}
-#wh-sector .sx-webway.ww-atlas .ww-stage-ctl .ww-camera-menu > div {bottom:calc(100% + 9px);top:auto;left:-3px;right:auto}
-#wh-sector .sx-webway.ww-atlas .ww-stage-ctl > button {min-width:36px}
-#wh-sector .sx-webway.ww-atlas .ww-stage-ctl > button[data-wwact=zoom] {color:var(--ww-gold);background:#203143}
-#wh-sector .sx-webway.ww-atlas .ww-stage-ctl .ww-menu button.is-on {color:var(--ww-stone)}
-#wh-sector .sx-webway.ww-atlas .ww-stage:not(.is-3d) .ww-stage-ctl .ww-3d-only {display:none}
-#wh-sector .sx-webway.ww-atlas .ww-help > div {width:287px;padding:17px}
-#wh-sector .sx-webway.ww-atlas .ww-help b {font-size:15px;color:var(--ww-gold)}
-#wh-sector .sx-webway.ww-atlas .ww-help dl {display:grid;grid-template-columns:100px 1fr;gap:5px;margin:6px 0}
-#wh-sector .sx-webway.ww-atlas .ww-help dt {color:var(--ww-stone)}
-#wh-sector .sx-webway.ww-atlas .ww-help dd {margin:0}
-#wh-sector .sx-webway.ww-atlas .ww-help p {margin:6px 0;color:#ccdae9}
+#wh-sector .sx-webway.ww-atlas .ww-stage-bottom .ww-stage-ctl {
+  position:static;max-width:100%;margin-left:auto;pointer-events:auto
+}
 #wh-sector .sx-webway.ww-atlas .ww-stage .ww-stage-hint {
-  bottom:65px;font:500 calc(12px + var(--wfz,0px))/1.4 var(--ww-type);color:#c3d6e8;
-  border:none;box-shadow:none;background:#07101bd9;max-width:calc(100% - 28px);padding:5px 9px
+  position:static;max-width:100%;white-space:normal;
+  font:400 var(--ww-ui)/1.4 var(--f-label);color:var(--sx-ink);padding:5px 9px;
+  border-left:2px solid var(--sx-acc);background:var(--sx-head-1)
 }
 #wh-sector .sx-webway.ww-atlas .ww-insp.ww-guided {
   display:flex;min-width:0;min-height:0;overflow:hidden;padding:0;
-  border-left:1px solid #384c5d;background:linear-gradient(#101f2e,#0a1421 230px);box-shadow:none
+  border-left:1px solid var(--sx-edge);background:var(--ww-panel);box-shadow:none
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide {
-  display:flex;flex:1 1 0;flex-direction:column;min-height:0;min-width:0;overflow:hidden;
+#wh-sector .sx-webway .ww-guide {
+  display:flex;flex:1 1 0;flex-direction:column;min-height:0;min-width:0;overflow:hidden
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-head {
-  display:flex;align-items:center;flex:none;padding:12px 8px 8px 15px;gap:2px
+#wh-sector .sx-webway .ww-guide .ww-way-head {
+  display:flex;align-items:center;flex:none;gap:6px;padding:7px 10px;
+  background:var(--ww-metal);border-bottom:1px solid var(--sx-edge)
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-head > :first-child {margin-right:auto}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-head button {padding:5px 7px;gap:6px}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-search {padding:4px 14px 13px;border-bottom:1px solid var(--ww-rule)}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-search label {
-  display:flex;align-items:center;gap:9px;padding:0 11px;background:#060e18;border:1px solid #39536b;border-radius:3px;color:var(--ww-stone)
+#wh-sector .sx-webway .ww-guide .ww-way-head > :first-child {margin-right:auto}
+#wh-sector .sx-webway .ww-guide .ww-way-head strong {
+  display:flex;gap:8px;align-items:center;color:var(--sx-ink-hi);text-transform:uppercase;
+  font:600 var(--ww-ui)/1.3 var(--f-label);letter-spacing:.05em
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-search label:focus-within {border-color:var(--ww-stone)}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-search input {
-  flex:1;min-width:0;height:37px;color:#ebf4ff;border:0;background:transparent;
-  font:normal calc(14px + var(--wfz,0px)) var(--ww-type);box-shadow:none;padding:0
+#wh-sector .sx-webway .ww-way-head strong i {color:var(--sx-edge-hi)}
+#wh-sector .sx-webway .ww-guide .ww-way-head button {padding:4px 7px;min-height:26px;gap:6px;font-size:var(--ww-small)}
+#wh-sector .sx-webway .ww-guide .ww-way-search {padding:10px;border-bottom:1px solid var(--sx-edge-soft)}
+#wh-sector .sx-webway .ww-guide .ww-way-search label {
+  display:flex;align-items:center;gap:9px;padding:0 9px;background:var(--sx-well);
+  border:1px solid var(--sx-edge-soft);color:var(--sx-acc)
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-search input::placeholder {color:#93adbf}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-filters {display:flex;flex-wrap:wrap;gap:2px;margin-top:10px}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-filters button {flex:1;min-height:29px;font-size:12px;padding:4px;min-width:max-content}
-#wh-sector .sx-webway.ww-atlas .ww-guide button[aria-pressed=true] {
-  color:var(--ww-stone);border-color:#3a756f;background:#153637
+#wh-sector .sx-webway .ww-guide .ww-way-search label:focus-within {border-color:var(--sx-acc)}
+#wh-sector .sx-webway .ww-guide .ww-way-search input {
+  flex:1;min-width:0;height:32px;color:var(--sx-ink-hi);border:0;background:transparent;
+  font:400 var(--ww-body)/1.2 var(--f-label);box-shadow:none;padding:0;outline:none
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-scroll {
-  overflow:auto;flex:1 1 0;min-height:0;scrollbar-gutter:stable;scrollbar-width:thin;
-  scrollbar-color:#496376 transparent;overscroll-behavior:contain;padding:0 6px 14px 11px
+#wh-sector .sx-webway .ww-guide .ww-way-search kbd {font:var(--ww-small) var(--f-data);background:var(--sx-bg-2);border:1px solid var(--sx-edge-soft);color:var(--sx-ink-dim);padding:0 4px}
+#wh-sector .sx-webway .ww-guide .ww-way-search input::placeholder {color:var(--sx-ink-dim)}
+#wh-sector .sx-webway .ww-guide .ww-way-filters {display:flex;flex-wrap:wrap;gap:3px;margin-top:8px}
+#wh-sector .sx-webway .ww-guide .ww-way-filters button {flex:1;min-height:26px;font-size:var(--ww-small);padding:4px 5px;min-width:max-content}
+#wh-sector .sx-webway .ww-guide button[aria-pressed=true] {
+  color:var(--sx-on-fg);border-color:var(--sx-acc);background:var(--sx-on-bg)
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide h4 {
-  display:flex;align-items:center;justify-content:space-between;gap:6px;padding:15px 7px 6px;
-  color:var(--ww-gold);font:600 calc(14px + var(--wfz,0px))/1.3 var(--ww-type);
-  text-shadow:none;letter-spacing:normal;text-transform:none;margin:0;border:0
+#wh-sector .sx-webway .ww-guide .ww-way-scroll {
+  display:block;overflow:auto;flex:1 1 0;min-height:0;scrollbar-gutter:stable;scrollbar-width:thin;
+  scrollbar-color:var(--sx-edge) transparent;overscroll-behavior:contain;padding:0 4px 14px 10px
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide h4 span {color:var(--ww-faint);font-size:12px}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-row {
-  display:grid;grid-template-columns:23px minmax(0,1fr) 14px;gap:10px;justify-content:start;
-  width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:54px;
-  padding:9px 7px;border-radius:0;border-bottom:1px solid #203246;
-  color:#e4edf5;font-size:calc(14px + var(--wfz,0px));font-weight:500;line-height:1.26
+#wh-sector .sx-webway .ww-guide h4 {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;
+  color:var(--sx-acc-hi);font:500 var(--ww-small)/1.3 var(--f-label);
+  text-shadow:none;letter-spacing:.05em;text-transform:uppercase;margin:10px 0 5px;
+  border:0;border-left:2px solid var(--sx-acc);background:linear-gradient(90deg,var(--sx-acc-dim),transparent)
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-row i:first-child {font-size:16px;text-align:center;color:#dbbf8f}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-row i:last-child {color:#6b92ad;font-size:11px}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-row:hover i {color:var(--ww-stone)}
-#wh-sector .sx-webway.ww-atlas .ww-guide small {display:block;margin-top:3px;font-size:12px;color:var(--ww-faint);font-weight:400}
-#wh-sector .sx-webway.ww-atlas .ww-guide em {color:#ff97ac;font-style:normal;margin-left:5px}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-place {padding:12px 5px 16px;border-bottom:1px solid #304658}
-#wh-sector .sx-webway.ww-atlas .ww-guide h3 {
-  color:#f6e5c4;font:600 calc(23px + var(--wfz,0px))/1.2 var(--ww-title);
-  letter-spacing:normal;text-shadow:none;text-transform:none;margin:6px 0 17px;border:none;overflow-wrap:anywhere
+#wh-sector .sx-webway .ww-guide h4 span {color:var(--sx-ink);font:var(--ww-small) var(--f-data)}
+#wh-sector .sx-webway .ww-guide .ww-way-row {
+  display:grid;align-items:center;grid-template-columns:28px minmax(0,1fr) 10px;gap:9px;justify-content:start;
+  width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:46px;
+  padding:5px 8px;margin:0 0 4px;border:1px solid color-mix(in srgb,var(--sx-edge-soft) 64%,transparent);
+  color:var(--sx-ink-hi);font:700 calc(15px + var(--wfz,0px))/1.13 var(--f-engrave);text-transform:none;letter-spacing:0
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-place button {
-  width:100%;background:#162535;margin-top:6px;border-color:#334d60;min-height:38px;color:#d9e7f2;font-size:13px
+#wh-sector .sx-webway .ww-guide .ww-way-row .ww-way-symbol {
+  display:grid;place-items:center;width:28px;height:28px;font-size:13px;
+  border:1px solid var(--sx-edge-soft);background:var(--sx-bg-0);color:var(--sx-acc)
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-place .ww-way-primary {color:#9df4e6;background:#17413e;border-color:#3d8882}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-place > div {display:flex;gap:7px}
-#wh-sector .sx-webway.ww-atlas .ww-way-plan {padding:0 14px;margin-bottom:6px;border-bottom:1px solid var(--ww-rule)}
-#wh-sector .sx-webway.ww-atlas .ww-way-ends {display:flex;align-items:center;gap:6px}
-#wh-sector .sx-webway.ww-atlas .ww-way-ends > div {flex:1;min-width:0}
-#wh-sector .sx-webway.ww-atlas .ww-way-ends > div button {
-  width:100%;display:block;text-align:left;background:#08121f;border-color:#2d4153;margin:4px 0;white-space:normal;overflow-wrap:anywhere
+#wh-sector .sx-webway .ww-guide .ww-way-row .ww-way-symbol i {color:inherit}
+#wh-sector .sx-webway .ww-guide .ww-way-row > i:last-child {color:var(--sx-ink-dim);font-size:10px}
+#wh-sector .sx-webway .ww-guide small {display:block;margin-top:2px;font:400 var(--ww-ui)/1.2 var(--f-label);color:var(--sx-ink-dim);letter-spacing:0;text-transform:none}
+#wh-sector .sx-webway .ww-guide em {color:var(--ww-warn);font-style:normal;margin-left:5px}
+#wh-sector .sx-webway .ww-guide em.ww-nexus {color:var(--sx-edge-hi)}
+#wh-sector .sx-webway .ww-guide .ww-way-place {padding:12px 1px;border-bottom:1px solid var(--sx-edge-soft)}
+#wh-sector .sx-webway .ww-guide h3 {
+  color:var(--sx-ink-hi);font:700 calc(23px + var(--wfz,0px))/1.1 var(--f-engrave);
+  letter-spacing:normal;text-shadow:none;text-transform:none;margin:5px 0 12px;border:none;overflow-wrap:anywhere
 }
-#wh-sector .sx-webway.ww-atlas .ww-way-ends button small {margin:0 0 3px}
-#wh-sector .sx-webway.ww-atlas .ww-way-ends > div button span {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#wh-sector .sx-webway.ww-atlas .ww-guide p {color:#bccfe0;margin:10px 0 14px;line-height:1.45}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-route {background:none;border:none;padding:12px 3px}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-route ol {max-height:none;overflow:visible}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-route .ww-route-step {
-  display:grid;grid-template-columns:24px minmax(0,1fr) auto;white-space:normal;width:100%;text-align:left;padding:9px 3px;border-bottom:1px solid var(--ww-rule)
+#wh-sector .sx-webway .ww-guide .ww-way-place button {width:100%;margin-top:5px;min-height:33px;white-space:normal}
+#wh-sector .sx-webway .ww-guide .ww-way-place .ww-way-primary,
+#wh-sector .sx-webway .ww-guide .ww-way-plan [data-wwact=frame-route] {
+  color:var(--sx-on-fg);background:var(--sx-on-bg);border-color:var(--sx-acc)
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-route-step span {overflow-wrap:anywhere;white-space:normal}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-route-step[aria-current=step] {background:#144340}
-#wh-sector .sx-webway.ww-atlas .ww-back-guide {flex:none;align-self:start;color:var(--ww-stone)}
+#wh-sector .sx-webway .ww-guide .ww-way-place > div {display:flex;gap:5px}
+#wh-sector .sx-webway .ww-way-plan {padding:6px 10px 0;border-bottom:1px solid var(--sx-edge-soft)}
+#wh-sector .sx-webway .ww-way-ends {display:flex;align-items:center;gap:6px}
+#wh-sector .sx-webway .ww-way-ends > div {flex:1;min-width:0}
+#wh-sector .sx-webway .ww-way-ends > div button {
+  width:100%;display:block;text-align:left;margin:4px 0;white-space:normal;overflow-wrap:anywhere;text-transform:none
+}
+#wh-sector .sx-webway .ww-way-ends button small {margin:0 0 3px}
+#wh-sector .sx-webway .ww-way-ends > div button span {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 calc(16px + var(--wfz,0px))/1.1 var(--f-engrave)}
+#wh-sector .sx-webway .ww-guide p {color:var(--sx-ink);margin:8px 0 11px;line-height:1.45}
+#wh-sector .sx-webway .ww-guide .ww-route {background:none;border:none;padding:9px 0}
+#wh-sector .sx-webway .ww-guide .ww-route ol {max-height:none;overflow:visible}
+#wh-sector .sx-webway .ww-guide .ww-route .ww-route-step {
+  display:grid;grid-template-columns:25px minmax(0,1fr) auto;white-space:normal;width:100%;text-align:left;
+  padding:9px 7px;margin:0 0 4px;text-transform:none;letter-spacing:0;font:700 calc(15px + var(--wfz,0px))/1.15 var(--f-engrave)
+}
+#wh-sector .sx-webway .ww-route-step b {font:600 var(--ww-ui)/1.7 var(--f-data);border:1px solid var(--sx-edge-soft)}
+#wh-sector .sx-webway .ww-guide .ww-route-step[aria-current=step] {background:var(--sx-on-bg);border-color:var(--sx-acc)}
+#wh-sector .sx-webway .ww-guide .ww-route-step.is-breached small {color:var(--ww-warn)}
+#wh-sector .sx-webway .ww-back-guide {flex:none;align-self:start;color:var(--sx-acc-hi)}
+#wh-sector .sx-webway .ww-guide .ww-way-plan [data-wwact=frame-route] {width:100%;margin-bottom:10px}
+#wh-sector .sx-webway.ww-atlas .ww-guide :is(button,summary):hover:not(:disabled),
+#wh-sector .sx-webway :is(.ww-mapbar,.ww-stage-ctl,.ww-menu) :is(button,summary):hover:not(:disabled),
+#wh-sector .sx-webway .ww-back-guide:hover {
+  background:var(--sx-on-bg);border-color:var(--sx-acc);color:var(--sx-on-fg)
+}
 @media(max-width:1120px) {
-  #wh-sector .sx-webway.ww-atlas .ww-waybar nav {margin-left:0;gap:2px}
-  #wh-sector .sx-webway.ww-atlas .ww-waybar nav button {padding:0 9px}
-  #wh-sector .sx-webway.ww-atlas .ww-waybar {padding-inline:10px;gap:5px}
+  #wh-sector .sx-webway .ww-mapbar {padding-inline:9px;gap:6px}
+  #wh-sector .sx-webway .ww-mapbar .ww-mode-tabs button {padding-inline:9px}
 }
-@media(max-width:910px) {
-  #wh-sector .sx-webway.ww-atlas .ww-way-title div, #wh-sector .sx-webway.ww-atlas .ww-way-right .ww-pview-btn span {display:none}
-  #wh-sector .sx-webway.ww-atlas.ww-browse {grid-template-columns:0 minmax(0,1fr) 282px}
+@media(max-width:940px) {
+  #wh-sector .sx-webway .ww-way-title div, #wh-sector .sx-webway .ww-pview-btn span {display:none}
+  #wh-sector .sx-webway.ww-atlas.ww-browse:not(.is-insp-collapsed) {grid-template-columns:0 minmax(0,1fr) 282px}
 }
 
-#wh-sector .sx-webway.ww-atlas .ww-guide em.ww-nexus {color:#b0bbf9}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-plan [data-wwact=frame-route] {
-  width:100%;margin-bottom:10px;border-color:#376360;background:#133137;color:var(--ww-stone)
+/* Строитель и досье используют базовые размеры инструментов Паутины. */
+#wh-sector .sx-webway:is(.ww-atlas,.is-commorragh) :is(.ww-rail,.ww-insp:not(.ww-guided)) {
+  background:var(--ww-panel);border-color:var(--sx-edge);box-shadow:none;
+  font:400 var(--ww-ui)/1.35 var(--f-label);scrollbar-width:thin;scrollbar-color:var(--sx-edge) transparent
 }
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-way-place [aria-pressed=true] {
-  color:var(--ww-stone);background:#143738;border-color:#45796e
+#wh-sector .sx-webway :is(.ww-rail,.ww-insp) :is(.ww-card,.ww-sec) {flex-shrink:0;min-width:0}
+#wh-sector .sx-webway:is(.ww-atlas,.is-commorragh) :is(.ww-card,.ww-sec,.ww-special-box) {
+  border:none;box-shadow:none;padding:0 0 7px;background:none
 }
-#wh-sector .sx-webway.ww-atlas .ww-stage:not(.is-3d) .ww-menu .ww-3d-only {display:none}
-#wh-sector .sx-webway.ww-atlas .ww-waybar nav button[aria-pressed=true]:hover {background:#153737;color:var(--ww-stone)}
-#wh-sector .sx-webway.ww-atlas .ww-guide .ww-route-step.is-breached small {color:#ff97ac}
-#wh-sector .sx-webway.ww-atlas .ww-insp:not(.ww-guided),
-#wh-sector .sx-webway.ww-atlas .ww-rail {
-  background:linear-gradient(180deg,#0f1c2a,#08111b);border-color:#304355;box-shadow:none;
-  font:500 calc(13px + var(--wfz,0px))/1.35 var(--ww-type);scrollbar-width:thin;scrollbar-color:#496376 transparent
+#wh-sector .sx-webway:is(.ww-atlas,.is-commorragh) :is(.ww-rail-hd,.ww-sec-hd) {
+  color:var(--sx-acc-hi);text-shadow:none;font-family:var(--f-label);letter-spacing:.04em;
+  background:linear-gradient(90deg,var(--sx-acc-dim),transparent);
+  border:0;border-left:2px solid var(--sx-acc);min-height:27px;padding:4px 7px
 }
-#wh-sector .sx-webway.ww-atlas :is(.ww-card,.ww-sec,.ww-rail-hd,.ww-sec-hd,.ww-special-box,.ww-empty-card) {
-  background:transparent;border:0;border-image:none;border-radius:0;box-shadow:none;padding:6px;min-width:0
+#wh-sector .sx-webway .ww-rail .ww-tool-grid {gap:4px}
+#wh-sector .sx-webway:is(.ww-atlas,.is-commorragh) .ww-rail-title {
+  font:600 var(--ww-ui)/1.2 var(--f-label);letter-spacing:.02em
 }
-#wh-sector .sx-webway.ww-atlas :is(.ww-rail-hd,.ww-sec-hd) {
-  color:var(--ww-gold);text-shadow:none;text-transform:none;font-family:var(--ww-type);letter-spacing:normal;
-  border-bottom:1px solid var(--ww-rule);font-weight:600;min-height:34px;padding:4px 2px
+#wh-sector .sx-webway:is(.ww-atlas,.is-commorragh) .ww-btn.is-sm {
+  min-height:30px;height:auto;white-space:normal;line-height:1.2;padding:4px 6px
 }
-#wh-sector .sx-webway.ww-atlas :is(.ww-rail-hd,.ww-sec-hd) span {text-transform:none;letter-spacing:normal}
-#wh-sector .sx-webway.ww-atlas .ww-rail-hd .ww-rail-title {font:600 16px var(--ww-title);min-width:0}
-#wh-sector .sx-webway.ww-atlas .ww-rail .ww-tool-grid {gap:4px}
-#wh-sector .sx-webway.ww-atlas :is(.ww-btn,.ww-tile,.ww-edge-tab,.ww-ico-btn,.ww-chip,.ww-pill,.ww-metric-pill,.ww-stab-btn,.ww-tool-lead) {
-  background:#132231;border:1px solid #30445a;border-image:none;box-shadow:none;text-shadow:none;
-  border-radius:3px;color:var(--ww-ink);text-transform:none;letter-spacing:normal;font-family:var(--ww-type)
-}
-#wh-sector .sx-webway.ww-atlas .ww-sec .ww-tile {min-height:36px;height:auto;padding:6px 9px;white-space:normal;font-size:13px}
-#wh-sector .sx-webway.ww-atlas .ww-tool-lead {padding:9px;font-size:12px;line-height:1.55;color:#bbcadb}
-#wh-sector .sx-webway.ww-atlas :is(.ww-ico-btn,.ww-chip,.ww-tile,.ww-btn):hover,
-#wh-sector .sx-webway.ww-atlas :is(.ww-tile,.ww-chip,.ww-btn).is-on {filter:none;color:var(--ww-stone);border-color:#458477;background:#173736}
-#wh-sector .sx-webway.ww-atlas :is(.ww-ico-btn,.ww-chip,.ww-btn) {white-space:normal;overflow-wrap:anywhere;line-height:1.3}
-#wh-sector .sx-webway.ww-atlas :is(.ww-card,.ww-sec) {flex-shrink:0}
-#wh-sector .sx-webway.ww-atlas .ww-card .ww-card-title small {color:var(--ww-faint);font-size:11px;letter-spacing:.03em}
-#wh-sector .sx-webway.ww-atlas .ww-card .ww-card-title b {font-size:18px;color:#f7e4c3}
-#wh-sector .sx-webway.ww-atlas .ww-btn.is-danger,
-#wh-sector .sx-webway.ww-atlas .ww-tile.is-bad {border-color:#6a394a;color:#ffb4bc}
-#wh-sector .sx-webway.ww-atlas .ww-empty-card {padding:20px;background:#0b1521f7;border:1px solid #596374}
-#wh-sector .sx-webway.ww-atlas .ww-stage .ww-stage-hint {white-space:normal}
-#wh-sector .sx-webway.ww-atlas .ww-way-head button[data-wwact=toggle-insp-collapse] {min-width:25px}
+#wh-sector .sx-webway:is(.ww-atlas,.is-commorragh) .ww-qacts {grid-auto-rows:minmax(30px,auto)}
+#wh-sector .sx-webway:is(.ww-atlas,.is-commorragh) .ww-rail > * {flex-shrink:0}
+#wh-sector .sx-webway.ww-atlas .ww-sec .ww-tile {min-height:33px;height:auto;padding:6px;white-space:normal;font-size:var(--ww-ui)}
+#wh-sector .sx-webway.ww-atlas .ww-tool-lead {padding:8px;line-height:1.5;color:var(--sx-ink-dim)}
+#wh-sector .sx-webway.ww-atlas :is(.ww-ico-btn,.ww-chip,.ww-btn) {white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+#wh-sector .sx-webway.ww-atlas .ww-card .ww-card-title small {font-size:var(--ww-small);letter-spacing:.03em}
+#wh-sector .sx-webway.ww-atlas .ww-card .ww-card-title b {font:700 var(--ww-title)/1.08 var(--f-engrave);color:var(--sx-ink-hi)}
+#wh-sector .sx-webway.ww-atlas .ww-empty-card {padding:20px;background:var(--sx-head-1);border:1px solid var(--sx-edge)}

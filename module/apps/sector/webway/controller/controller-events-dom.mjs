@@ -109,10 +109,14 @@ export function wireWebwayKeyboard() {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       if (ev.repeat) return;
+      const menu = ST.host.querySelector(".ww-menu[open]");
+      if (menu) {
+        menu.open = false;
+        menu.querySelector("summary")?.focus({preventScroll:true});
+        return;
+      }
     }
     if (ST.level === 1 && ev.key === "Escape") {
-      const menu = ST.host.querySelector(".ww-menu[open]");
-      if (menu) { menu.open = false; return; }
       if (ST.dossier || ST.pathMode) {
         if (ST.pathMode) setMapMode(ST, "browse");
         else ST.dossier = false;

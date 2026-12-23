@@ -5,8 +5,8 @@ import { WEBWAY_NODE_KINDS, WEBWAY_ZONE_KINDS, CORRIDOR_WIDTHS, WEBWAY_STABILITY
 const icon = name => `<i class="fa-solid fa-${esc(name)}" aria-hidden="true"></i>`;
 const glyph = `<svg class="ww-sigil" viewBox="0 0 44 48" fill="none" stroke="currentColor" aria-hidden="true">
   <path d="M22 1 36 25 22 47 8 25Z M22 7v34M2 25h40M6 14l16 25 16-25M6 34l16-25 16 25"/>
-  <circle cx="22" cy="25" r="13"/><path d="M22 15l6 10-6 10-6-10Z" fill="#162f3c"/>
-  <path d="m22 19 3 6-3 6-3-6Z" fill="#98f1dc" stroke="none"/></svg>`;
+  <circle cx="22" cy="25" r="13"/><path d="M22 15l6 10-6 10-6-10Z" class="ww-sigil-core"/>
+  <path d="m22 19 3 6-3 6-3-6Z" class="ww-sigil-stone" stroke="none"/></svg>`;
 const filterGroups = {
   all: ["Все"], gates: ["Врата","webwayGate","dolmenGate","warpRift","nexus"],
   hubs: ["Города","city","hub","terminal"], special: ["Особые","special","pocket"], zones: ["Зоны"]
@@ -15,17 +15,17 @@ const norm = s => String(s || "").trim().toLowerCase().replaceAll("ё","е");
 const nodeType = n => WEBWAY_NODE_KINDS[n.kind] || WEBWAY_NODE_KINDS.hub;
 const mark = (item, kind) => {
   const def = kind === "zone" ? WEBWAY_ZONE_KINDS[item.kind] : nodeType(item);
-  return `<i class="fa-solid ${esc(def?.icon || "fa-circle-dot")}" aria-hidden="true"></i>`;
+  return `<b class="ww-way-symbol" aria-hidden="true"><i class="fa-solid ${esc(def?.icon || "fa-circle-dot")}"></i></b>`;
 };
 const cmd = (act, text, ic, attr="") => `<button type="button" data-wwact="${act}" ${attr}>${icon(ic)}<span>${text}</span></button>`;
 
 export function waybar({W, view, isGM, uiState: st}) {
   const gm = isGM && !st.asPlayer, edit = gm && st.editMode && !st.pathMode;
   const mode = (act, text, ic, on) => cmd(act,text,ic,`aria-pressed="${!!on}"`);
-  return `<header class="ww-waybar">
+  return `<header class="ww-waybar ww-mapbar">
     <div class="ww-way-title">${glyph}<div><strong>Паутина Древних</strong>
       <small>Узлы ${view.nodes.length}　 Коридоры ${view.edges.length}</small></div></div>
-    <nav aria-label="Режим Паутины">
+    <nav class="ww-mode-tabs" aria-label="Режим Паутины">
       ${mode("browse-webway","Обзор","compass",!edit && !st.pathMode)}
       ${mode("toggle-path-mode","Маршрут","route",st.pathMode)}
       ${gm ? mode("toggle-edit-mode","Редактор","pen-ruler",edit) : ""}
@@ -72,7 +72,7 @@ function directory(view, st) {
   const chips = Object.entries(filterGroups).filter(([id])=>!st.pathMode || id!=="zones").map(([id,[label]]) =>
     `<button type="button" data-wwact="set-overview-filter" data-val="${id}" aria-pressed="${(st.overviewFilter || "all") === id}">${label}</button>`).join("");
   return `<div class="ww-way-search"><label>${icon("magnifying-glass")}<input type="search" data-wwsearch="1" value="${esc(st.searchQuery)}"
-    placeholder="${st.pathMode ? "Найти узел" : "Название или тип места"}" aria-label="Поиск по Паутине"></label>
+    placeholder="${st.pathMode ? "Найти узел" : "Название или тип места"}" aria-label="Поиск по Паутине"><kbd aria-hidden="true">/</kbd></label>
     <div class="ww-way-filters">${chips}</div></div>
     <div class="ww-way-scroll ww-overview-results">${guideResults(view,st)}</div>`;
 }
@@ -148,7 +148,7 @@ export function renderWayfinder(view, st, steps) {
   const route = st.pathMode;
   return `<section class="ww-guide">
     <div class="ww-way-head">
-      ${!route && item ? cmd("back-to-overview","Все места","arrow-left") : `<strong>${route ? "Маршрут" : "Поиск по карте"}</strong>`}
+      ${!route && item ? cmd("back-to-overview","Все места","arrow-left") : `<strong>${icon(route ? "route" : "book-atlas")}${route ? "Маршрут" : "Указатель мест"}</strong>`}
       ${!route && !item ? cmd("guide-dossier","Сводка","chart-pie") : ""}
       ${route ? cmd("toggle-path-mode","Закрыть","xmark") : ""}
       <button type="button" data-wwact="toggle-insp-collapse" aria-label="Свернуть панель" data-tooltip="Свернуть панель">${icon("chevron-right")}</button>

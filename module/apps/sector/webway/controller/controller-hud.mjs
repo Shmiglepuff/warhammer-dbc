@@ -280,20 +280,22 @@ export function ensureScaffold(host) {
       </div>
       <div class="ww-empty-slot"></div>
       <div class="ww-strata-slot"></div>
-      <div class="ww-stage-hint"></div>
-      <div class="ww-stage-ctl">
-        <details class="ww-menu ww-camera-menu"><summary><i class="fa-solid fa-video"></i> Камера <i class="fa-solid fa-chevron-up"></i></summary><div>
-          <button type="button" class="ww-3d-only" data-wwact="cam-preset" data-val="overview"><i class="fa-solid fa-cube"></i>Объёмный обзор</button>
-          <button type="button" class="ww-3d-only" data-wwact="cam-preset" data-val="top"><i class="fa-solid fa-border-all"></i>Вид сверху</button>
-          <button type="button" class="ww-3d-only" data-wwact="cam-preset" data-val="cinematic"><i class="fa-solid fa-jet-fighter-up"></i>Низкий облёт</button>
-          <button type="button" class="ww-3d-only" data-wwact="cam-tilt"><i class="fa-solid fa-layer-group"></i>Сменить наклон</button>
-          <button type="button" class="ww-3d-only" data-wwact="cam-pause"><i class="fa-solid fa-pause"></i>Анимация</button>
-          <button type="button" data-wwact="export-png"><i class="fa-solid fa-camera"></i>Снимок карты</button>
-        </div></details>
-        <button type="button" class="ww-mode-switch" data-wwact="toggle-engine" data-tooltip="Переключить между схемой и сферой"><i></i><span>Схема 2D</span></button>
-        <button type="button" data-wwact="fit" data-tooltip="Показать всю Паутину"><i class="fa-solid fa-expand"></i>Вся карта</button>
-        <button type="button" data-wwact="zoom" data-val="0.8" aria-label="Отдалить" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></button>
-        <button type="button" data-wwact="zoom" data-val="1.25" aria-label="Приблизить" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></button>
+      <div class="ww-stage-bottom">
+        <div class="ww-stage-hint"></div>
+        <div class="ww-stage-ctl">
+          <details class="ww-menu ww-camera-menu"><summary><i class="fa-solid fa-video"></i> Камера <i class="fa-solid fa-chevron-up"></i></summary><div>
+            <button type="button" class="ww-3d-only" data-wwact="cam-preset" data-val="overview"><i class="fa-solid fa-cube"></i>Объёмный обзор</button>
+            <button type="button" class="ww-3d-only" data-wwact="cam-preset" data-val="top"><i class="fa-solid fa-border-all"></i>Вид сверху</button>
+            <button type="button" class="ww-3d-only" data-wwact="cam-preset" data-val="cinematic"><i class="fa-solid fa-jet-fighter-up"></i>Низкий облёт</button>
+            <button type="button" class="ww-3d-only" data-wwact="cam-tilt"><i class="fa-solid fa-layer-group"></i>Сменить наклон</button>
+            <button type="button" class="ww-3d-only" data-wwact="cam-pause"><i class="fa-solid fa-pause"></i>Анимация</button>
+            <button type="button" data-wwact="export-png"><i class="fa-solid fa-camera"></i>Снимок карты</button>
+          </div></details>
+          <button type="button" class="ww-mode-switch" data-wwact="toggle-engine" data-tooltip="Переключить между схемой и сферой"><i></i><span>Схема 2D</span></button>
+          <button type="button" data-wwact="fit" data-tooltip="Показать всю Паутину"><i class="fa-solid fa-expand"></i>Вся карта</button>
+          <button type="button" data-wwact="zoom" data-val="0.8" aria-label="Отдалить" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></button>
+          <button type="button" data-wwact="zoom" data-val="1.25" aria-label="Приблизить" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></button>
+        </div>
       </div>
       <div class="ww-warp-flash" aria-hidden="true"></div>
     </div>

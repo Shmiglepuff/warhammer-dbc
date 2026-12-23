@@ -1,3 +1,4 @@
+import { mapTheme } from "../overlay/map-theme.mjs";
 import { nodeWorldY } from "../webway-meshes-gl.mjs";
 // module/apps/sector/webway/controller/controller-render.mjs
 // Цикл отрисовки 3D/2D Паутины и Уровня 2 (3D-диорамы), синхронизация DOM-хрома и публичные хуки камеры.
@@ -39,6 +40,7 @@ export function drawFrame(overrideW = null) {
   if (!stage) return;
   const { vw, vh } = measureStage(stage);
   if (vw < 20 || vh < 20) return;
+  const theme = mapTheme(host);
 
   if (ST.level === 2) {
     if (!ST.diorama?.ok || !ST.dioramaData) return;
@@ -73,6 +75,7 @@ export function drawFrame(overrideW = null) {
       stageW: vw,
       stageH: vh,
       plan: ST.city?.plan, path: ST.city?.path, workshop: ST.city?.workshop, workshopDragging:Boolean(ST.drag?.moved),
+      theme,
       showLabels: ST.dioramaShowLabels,
       gallery: ST.inspCollapsed,
       showHidden: Boolean(isGM2 && !ST.asPlayer),
@@ -113,9 +116,10 @@ export function drawFrame(overrideW = null) {
   const toolKey = `${ST.tool}:${ST.nodeKind}:${ST.stability}:${ST.zoneKind}:${ST.corridorNexus ? 1 : 0}:${ST.editMode ? 1 : 0}`;
   const baseKey = isOverride ? "" : `${ST.dataRev}|${isGM ? 1 : 0}|${ST.asPlayer ? 1 : 0}|${layerKey}`;
   const geomKey = baseKey ? `${baseKey}|${pathKey}|${intelKey}` : "";
-  const ovKey = baseKey ? `${baseKey}|${toolKey}|${selKey}|${hovKey}|${ST.corridorFrom || ""}|${pathKey}|${intelKey}` : "";
+  const ovKey = baseKey ? `${theme.key}|${baseKey}|${toolKey}|${selKey}|${hovKey}|${ST.corridorFrom || ""}|${pathKey}|${intelKey}` : "";
 
   const renderState = {
+    theme,
     sel: ST.sel,
     hover: ST.hover,
     layers: ST.layers,
@@ -312,9 +316,7 @@ export function renderChromeAndCanvas(host, ctx) {
   host.classList.toggle("ww-atlas", !isDio);
   host.classList.toggle("ww-browse", !isDio && !editingMap);
   host.classList.toggle("ww-routing", !isDio && ST.pathMode);
-  if (!isDio) {
-    for (const menu of host.querySelectorAll(".ww-menu[open]")) menu.open = false;
-  }
+  for (const menu of host.querySelectorAll(".ww-menu[open]")) menu.open = false;
   if (isDio) {
     syncActiveDioramaFromWebway(W, isGM);
     if (ST.asPlayer && ST.dioramaSelId && !ST.dioramaData?.nodes?.some(n => n.id === ST.dioramaSelId)) {

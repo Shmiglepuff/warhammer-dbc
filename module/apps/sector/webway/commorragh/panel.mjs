@@ -50,7 +50,8 @@ const title = t=>'<h3>'+esc(t)+'</h3>';
 const tip = t=>'<p class="cc-tip">'+esc(t)+'</p>';
 const row = (...args)=>'<div class="cc-row">'+args.join("")+'</div>';
 function button(cmd, name, icon="", id="", cls="", help="", disabled=false) {
-  return '<button type="button" class="cc-btn '+cls+'" data-wwact="'+esc(cmd)+'" data-id="'+esc(id)+'" aria-label="'+esc(help||name)+'" title="'+esc(help||name)+'" '+(disabled?"disabled":"")+'>'+(icon?'<i class="fa-solid fa-'+icon+'"></i>':'')+(name?'<span>'+esc(name)+'</span>':'')+'</button>';
+  const pressed = cls.startsWith("cc-mode") ? ' aria-pressed="'+cls.endsWith(" on")+'"' : "";
+  return '<button type="button"'+pressed+' class="cc-btn '+cls+'" data-wwact="'+esc(cmd)+'" data-id="'+esc(id)+'" aria-label="'+esc(help||name)+'" title="'+esc(help||name)+'" '+(disabled?"disabled":"")+'>'+(icon?'<i class="fa-solid fa-'+icon+'"></i>':'')+(name?'<span>'+esc(name)+'</span>':'')+'</button>';
 }
 const cmd=(name,...args)=>button("cc-"+name,...args);
 const option=(id,v,sel)=>'<option value="'+esc(id)+'" '+(String(id)===String(sel)?"selected":"")+'>'+esc(v)+'</option>';
@@ -128,10 +129,10 @@ export function cityRail(st) {
   const d=st.dioramaData;
   const n=d.nodes.find(node=>node.id===st.dioramaSelId && st.dioramaStrata.has(node.stratum));
   const names=["Ильмеа","Верхний город","Порты","Нижний город","Ковены","Бездна"];
-  const count=st.dioramaStrata.size;
-  const all=count===levels.length;
-  const layer=(key,name,total,lit)=>'<button type="button" class="'+(lit?"active":"")+'" data-wwact="cc-level" data-id="'+key+'" aria-pressed="'+lit+'" title="Показать ярус. Shift и нажатие меняют видимость одного яруса." '+(total?"":"disabled")+'><span>'+esc(name)+'</span><small>'+String(total).padStart(2,"0")+'</small></button>';
-  const list=layer("all","Все ярусы",d.nodes.length,all)+levels.map(({id},i)=>layer(id,names[i],d.nodes.filter(p=>p.stratum===id).length,!all&&st.dioramaStrata.has(id))).join("");
+  const all=st.dioramaStrata.size===levels.length;
+  const levelsIcon = ["sun", "chess-rook", "anchor", "city", "flask", "dungeon"];
+  const layer=(key,name,total,lit,icon="layer-group")=>'<button type="button" class="'+(lit?"active":"")+'" data-wwact="cc-level" data-id="'+key+'" aria-pressed="'+lit+'" title="Показать ярус. Shift и нажатие меняют видимость одного яруса." '+(total?"":"disabled")+'><i aria-hidden="true" class="fa-solid fa-'+icon+'"></i><span>'+esc(name)+'</span><small>'+String(total).padStart(2,"0")+'</small></button>';
+  const list=layer("all","Все ярусы",d.nodes.length,all)+levels.map(({id},i)=>layer(id,names[i],d.nodes.filter(p=>p.stratum===id).length,!all&&st.dioramaStrata.has(id),levelsIcon[i])).join("");
   const here=levels.findIndex(l=>l.id===n?.stratum);
   const title=n?.name.split(" — ")||[];
   const sub=cityStatus(n||{})||title[1]||n?.subtitle?.split(" · ")[0]||houses[n?.factionId]?.name||"";
@@ -139,29 +140,49 @@ export function cityRail(st) {
     '<section class="cc-focus">'+tag([names[here],n.realm].filter(Boolean).join("　/　"))+
       '<strong>'+esc(title[0])+'</strong><span>'+esc(sub)+'</span>'+
       '<div>'+(d.district?cmd("open","Здание","door-open","place"):
-      (hasDistrict(n)?cmd("descend","В район","archway",n.id,"cc-edit","Спуститься на улицы · приближайте колесом")+cmd("districtIn","Здания","city"):"")+cmd("open","Досье","feather-pointed","place")+cmd("open","Пути","route","routes"))+cmd("fly","","crosshairs","","","Приблизить место")+'</div></section>':"";
+      (hasDistrict(n)?cmd("descend","В район","archway",n.id,"primary","Спуститься на улицы · приближайте колесом")+cmd("districtIn","Здания","city"):"")+cmd("open","Досье","feather-pointed","place")+cmd("open","Пути","route","routes"))+cmd("fly","","crosshairs","","","Приблизить место")+'</div></section>':"";
   if(d.district&&!st.inspCollapsed)return "";
   if(d.district)return '<nav class="cc-levels cc-site-list" aria-label="Здания">'+d.nodes.map((p,i)=>cmd("visit",p.name,"",p.id,n===p?"active":"")).join("")+'</nav>'+dossier;
   return '<nav class="cc-levels" aria-label="Ярусы города">'+list+'</nav>'+dossier;
 }
+function cityModes(st,edit) {
+  const overview=st.inspCollapsed;
+  const routes=!overview && st.city.tab==="routes";
+  const label=edit?"Редактор":"Атлас";
+  const mode=active=>active?"cc-mode on":"cc-mode";
+  return '<nav class="ww-mode-tabs" aria-label="Режим Комморры">'+
+    cmd(overview?"fit":"collapse","Обзор","compass","",mode(overview),overview?"Показать весь город":"Вернуться к обзору")+
+    cmd("open","Пути","route","routes",mode(routes))+
+    cmd(overview?"collapse":"open",label,edit?"pen-ruler":"book-atlas","atlas",mode(!overview&&!routes))+
+    '</nav>';
+}
+
+function cityHelp(district) {
+  return '<details class="ww-menu ww-help"><summary aria-label="Управление" title="Управление"><i class="fa-regular fa-circle-question"></i></summary><div>'+
+    '<b>Управление картой</b><dl><dt>WASD</dt><dd>Полёт</dd><dt>Shift</dt><dd>Ускорение</dd>'+
+    '<dt>PgUp / PgDn</dt><dd>Высота</dd><dt>ЛКМ</dt><dd>Выбор и вращение</dd><dt>ПКМ</dt><dd>Панорама</dd>'+
+    '<dt>Колесо</dt><dd>Масштаб</dd><dt>Esc</dt><dd>'+(district?"К городу":"В Паутину")+'</dd></dl>'+
+    (district?"":'<p>Нажмите на ярус, чтобы показать его отдельно. Удерживайте Shift, чтобы выбрать несколько ярусов.</p>')+
+    '</div></details>';
+}
+
 export function cityTop(st,gm){
   if(st.city.workshop)return workshopTop(st);
   const u=st.city, edit=gm&&!st.asPlayer;
   const sound=soundLevel();
-  return '<header class="cc-top">'+(u.district?cmd("city","К городу","arrow-left"):button("exit-diorama","Паутина","arrow-left"))+
-    '<div class="cc-mark"><svg viewBox="0 0 42 46" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><path d="M21 1 25 20 21 44 17 20ZM2 6Q4 32 21 34Q38 32 40 6Q31 22 25 22M17 22Q9 21 2 6M8 36 21 28 34 36M11 6l3 5-3 5-3-5zM31 6l3 5-3 5-3-5z"/></svg><div><b>Комморра</b><small>'+esc(st.dioramaData.title)+'</small></div></div>'+
-    (u.district?cmd("w-enter","На улицы","archway")+cmd("w-list","Карты района","map-location-dot","",u.maps?"lit":"cc-edit"):"")+
-    cmd("plan",u.plan?"Объём":"План",u.plan?"cube":"map","","",u.plan?"Объёмная карта":"Вид сверху")+
-    cmd("fit","","expand","","","Вся карта · WASD — полёт · Shift — быстрее · PgUp / PgDn — высота")+
+  return '<header class="cc-top ww-mapbar">'+(u.district?cmd("city","К городу","arrow-left"):button("exit-diorama","Паутина","arrow-left"))+
+    '<div class="cc-mark"><svg class="ww-sigil" viewBox="0 0 42 46" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><path d="M21 1 25 20 21 44 17 20ZM2 6Q4 32 21 34Q38 32 40 6Q31 22 25 22M17 22Q9 21 2 6M8 36 21 28 34 36M11 6l3 5-3 5-3-5zM31 6l3 5-3 5-3-5z"/></svg><div><b>Комморра</b><small>'+esc(st.dioramaData.title)+'</small></div></div>'+
+    (u.district?cmd("w-enter","На улицы","archway")+cmd("w-list","Карты района","map-location-dot","",u.maps?"lit":"cc-edit"):cityModes(st,edit))+
+    '<div class="cc-views">'+cmd("plan",u.plan?"Объём":"План",u.plan?"cube":"map","","",u.plan?"Объёмная карта":"Вид сверху")+
+    (!u.district && st.inspCollapsed ? "" : cmd("fit","","expand","","","Вся карта"))+
     button("diorama-labels","","tags","",st.dioramaShowLabels?"lit":"","Подписи мест")+
     button("diorama-territories","","layer-group","",st.dioramaShowTerritories?"lit":"","Владения фракций")+
-    (edit&&!u.district&&!st.inspCollapsed?cmd("builder","Строитель","compass-drafting","",u.builder?"lit":"")+
-    button("undo","","rotate-left","","","Отменить",!st.undo.length)+button("redo","","rotate-right","","","Вернуть",!st.redo.length):"")+
-    (gm?button("toggle-as-player",st.asPlayer?"К ведущей":"Игрок","eye","",st.asPlayer?"lit":""):"")+
+    (u.district?"":cmd("png","","camera","","","Снимок карты для игроков"))+
     cmd("audio","",sound?"volume-low":"volume-xmark","",sound?"lit":"","Звуки города")+
     (sound?'<input type="range" min="1" max="100" value="'+sound+'" class="cc-volume" data-wwact="cc-volume" aria-label="Громкость города" title="Громкость города">':"")+
-    (u.district?"":cmd("png","","file-image","","","PNG для игроков"))+
-    cmd("collapse",st.inspCollapsed?(u.district?"Здание":edit?"Редактор":"Атлас"):"Скрыть",st.inspCollapsed?(edit?"pen-nib":"book-open"):"angles-right","","cc-edit","Панель карты")+
+    cityHelp(u.district)+'</div>'+
+    (gm?button("toggle-as-player",st.asPlayer?"К ведущей":"Как игрок","eye","",st.asPlayer?"lit":""):"")+
+    (u.district?cmd("collapse",st.inspCollapsed?"Здание":"Скрыть",st.inspCollapsed?"book-open":"angles-right","","cc-edit","Панель карты"):"")+
     cmd("close","","xmark","","","Свернуть карту")+'</header>';
 }
 function atlasPanel(st,edit){
@@ -301,6 +322,8 @@ export function cityInspector(st,gm,W) {
   const tabs=[["atlas","Город"],["place","Место"],["routes","Пути"],...(edit?[["politics","Власть"],["events","Разлом"]]:[])];
   const body=u.tab==="routes"?routesPanel(st,n,edit):u.tab==="place"?placePanel(st,n,edit,W):u.tab==="politics"?politics(st,n):u.tab==="events"?eventsPanel(st,n):atlasPanel(st,edit);
   return '<div class="cc-cap">'+tag(edit?"Кабинет архонта":"Известные владения")+
+    (edit?'<div class="cc-tools">'+cmd("builder",u.builder?"Скрыть строитель":"Строитель","compass-drafting","",u.builder?"lit":"")+
+      (u.builder?"":button("undo","","rotate-left","","","Отменить",!st.undo.length)+button("redo","","rotate-right","","","Вернуть",!st.redo.length))+'</div>':"")+
     (gm&&st.asPlayer?sel("user","Показывать как",[["","Без личных открытий"],...xy(game.users.filter(u=>!u.isGM))],u.user,true):"")+
     '<datalist id="cc-realms">'+u.realmNames.map(k=>option(k,k,"")).join("")+'</datalist>'+
     sel("filter","",[["","Все владения"],...u.realmNames.map(k=>[k,k])],u.realm,true)+

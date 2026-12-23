@@ -1,13 +1,10 @@
 // Общее экранное оформление схемы и трёхмерной карты Паутины.
 // Все размеры заданы в CSS-пикселях независимо от масштаба карты и DPR.
+import { defaultMapTheme } from "./map-theme.mjs";
 import { WEBWAY_STABILITY } from "../webway-catalog.mjs";
 import { drawHiddenEyeBadge, measureCached, rectsOverlap } from "./overlay-widgets.mjs";
 
-const PATH = "#7affea";
-const SELECTED = "#ffda8b";
 const BREACH = "#ff7590";
-const FONT = '600 12px "Segoe UI", sans-serif';
-const SUB = '600 11px "Segoe UI", sans-serif';
 const anchors = new WeakMap();
 
 export function projectNode(n, pr, screenR, state) {
@@ -24,7 +21,7 @@ export function projectNode(n, pr, screenR, state) {
   return { n, pr, screenR, isSel, isHov, isFrom, inPath, inIntel, step, hidden, weight, priority };
 }
 
-export function drawNodeTarget(ctx, it, { tool, stability }) {
+export function drawNodeTarget(ctx, it, { tool, stability, theme = defaultMapTheme }) {
   const { pr: { x, y }, screenR, isSel, isHov, isFrom, inPath, inIntel, hidden } = it;
   const active = isSel || isHov || isFrom || inPath || inIntel;
   const r = screenR + (isSel ? 6 : 4);
@@ -45,7 +42,7 @@ export function drawNodeTarget(ctx, it, { tool, stability }) {
     }
   }
   if (active) {
-    let color = isSel ? SELECTED : isFrom || inPath ? PATH : inIntel ? "#8cdbff" : SELECTED;
+    let color = isSel ? theme.edge : isFrom || inPath ? theme.accent : inIntel ? "#8cdbff" : theme.edge;
     if (isHov && tool === "erase") color = BREACH;
     if (isHov && tool === "fog") color = "#a8bcff";
     if (isHov && tool === "stability") color = WEBWAY_STABILITY[stability]?.color || color;
@@ -115,6 +112,7 @@ function findAnchor(it, w, h, cw, ch, preferred, occupied, pinned) {
 /** Располагаем выноски за пределами узлов и служебных областей. Сохраняем
  * свободную позицию после наведения, иначе подпись уедет из-под курсора. */
 export function layoutLabels(ctx, projected, cw, ch, state, occupied, detail) {
+  const theme = state.theme || defaultMapTheme;
   const prev = anchors.get(ctx) || new Map(), next = new Map(), items = [];
   const labelsOn = state.layers?.labels !== false;
   const budget = Math.min(60, cw * ch / (detail ? 38000 : 94000));
@@ -136,19 +134,19 @@ export function layoutLabels(ctx, projected, cw, ch, state, occupied, detail) {
     // В тесном месте сначала сокращаем название, сохраняя порядковый
     // номер шага. Полное имя остаётся в досье и доступно по клику.
     for (const width of (step >= 0 ? [limit, 115, 68] : [limit])) {
-      title = ellipsize(ctx, FONT, n.name, Math.min(width, limit));
-      subtitle = sub ? ellipsize(ctx, SUB, sub, Math.min(width, limit)) : "";
-      const w = Math.ceil(Math.max(measureCached(ctx, FONT, title), measureCached(ctx, SUB, subtitle)))
+      title = ellipsize(ctx, theme.font, n.name, Math.min(width, limit));
+      subtitle = sub ? ellipsize(ctx, theme.sub, sub, Math.min(width, limit)) : "";
+      const w = Math.ceil(Math.max(measureCached(ctx, theme.font, title), measureCached(ctx, theme.sub, subtitle)))
         + (step >= 0 ? 36 : 20);
-      box = findAnchor(it, w, subtitle ? 36 : 22, cw, ch, prev.get(n.id), occupied, pinned);
+      box = findAnchor(it, w, subtitle ? 36 + theme.size * 2 : 22 + theme.size, cw, ch, prev.get(n.id), occupied, pinned);
       if (box) break;
     }
     if (!box) continue;
     if (!pinned) ambient++;
     next.set(n.id, box.index);
-    const color = isSel ? SELECTED : it.inPath ? PATH : n.stability === "breached" ? BREACH
-      : n.stability === "sealed" ? "#e4ae76" : isHov ? SELECTED : "#8eafce";
-    items.push({ box, title, subtitle, it, color });
+    const color = isSel ? theme.edge : it.inPath ? theme.accent : n.stability === "breached" ? BREACH
+      : n.stability === "sealed" ? "#e4ae76" : isHov ? theme.edge : theme.muted;
+    items.push({ box, title, subtitle, it, color, theme });
   }
   anchors.set(ctx, next);
   return items;
@@ -168,7 +166,7 @@ export function paintLabels(ctx, items) {
     ctx.stroke();
   }
   ctx.textBaseline = "middle";
-  for (const { box: { x1, y1, x2, y2 }, it, title, subtitle, color } of items) {
+  for (const { box: { x1, y1, x2, y2 }, it, title, subtitle, color, theme } of items) {
     const x = x1 + 0.5, y = y1 + 0.5, w = x2 - x1 - 1, h = y2 - y1 - 1;
     const slot = it.step >= 0;
     ctx.beginPath();
@@ -179,24 +177,24 @@ export function paintLabels(ctx, items) {
     ctx.lineTo(x, y + h);
     ctx.lineTo(x, y + 5);
     ctx.closePath();
-    ctx.fillStyle = it.isSel ? "#251f18f5" : slot ? "#092127f5" : "#081321ef";
+    ctx.fillStyle = (it.isSel || slot ? theme.panel : theme.base) + "f5";
     ctx.fill();
     ctx.strokeStyle = color + (it.priority >= 40 ? "d9" : "82");
     ctx.stroke();
     ctx.textAlign = "center";
-    ctx.font = FONT;
+    ctx.font = theme.font;
     if (slot) {
       ctx.fillStyle = color;
       ctx.fillText(String(it.step + 1), x1 + 12, y1 + h / 2);
       ctx.fillStyle = color + "75";
       ctx.fillRect(x1 + 22, y1 + 4, 1, y2 - y1 - 8);
     }
-    ctx.fillStyle = it.isSel ? "#ffeac1" : slot ? "#c4fff2" : it.n.stability === "breached" ? "#ffb8ca" : "#e2edf7";
-    ctx.fillText(title, (x1 + x2) / 2 + (slot ? 10 : 0), y1 + 11);
+    ctx.fillStyle = it.isSel ? theme.edge : slot ? theme.active : it.n.stability === "breached" ? "#ffb8ca" : theme.bright;
+    ctx.fillText(title, (x1 + x2) / 2 + (slot ? 10 : 0), y1 + 11 + theme.size / 2);
     if (subtitle) {
-      ctx.font = SUB;
+      ctx.font = theme.sub;
       ctx.fillStyle = color;
-      ctx.fillText(subtitle, (x1 + x2) / 2 + (slot ? 10 : 0), y1 + 25);
+      ctx.fillText(subtitle, (x1 + x2) / 2 + (slot ? 10 : 0), y1 + 25 + theme.size * 1.5);
     }
   }
   ctx.restore();

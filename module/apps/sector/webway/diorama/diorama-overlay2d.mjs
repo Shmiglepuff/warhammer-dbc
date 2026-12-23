@@ -2,6 +2,7 @@
 // 2D-оверлей меток и хит-тест Уровня 2 (3D-диорама Комморрага и узлов Паутины).
 
 import { COMMORRAGH_ARCHETYPE_META, COMMORRAGH_FACTIONS, COMMORRAGH_LINK_TYPES } from "../webway-diorama-data.mjs";
+import { defaultMapTheme } from "../overlay/map-theme.mjs";
 import { cityBounds } from "./commorragh-assets.mjs";
 import { pickWorkshop, workshopOverlay } from "../workshop/viewport.mjs";
 import { metalTint, paintRoutes } from "./commorragh-plan.mjs";
@@ -112,7 +113,8 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
   const strataKey = visStrata ? [...visStrata].sort().join(",") : "all";
   const plan = Boolean(cam.plan);
   const path = new Set(state.path?.ids);
-  const stateKey = `${data.id || ""}|${state.dataRev || 0}|${data.nodes?.length || 0}|${selId}|${hovId}|${showLbl ? 1 : 0}|${showHidden ? 1 : 0}|${tool}|${strataKey}|${pw}x${ph}|${plan}|${state.path?.edges?.join(",") || ""}|${[...path].join(",")}|${state.showTerritories}`;
+  const theme = state.theme || defaultMapTheme;
+  const stateKey = `${theme.key}|${state.gallery}|${data.id || ""}|${state.dataRev || 0}|${data.nodes?.length || 0}|${selId}|${hovId}|${showLbl ? 1 : 0}|${showHidden ? 1 : 0}|${tool}|${strataKey}|${pw}x${ph}|${plan}|${state.path?.edges?.join(",") || ""}|${[...path].join(",")}|${state.showTerritories}`;
 
   if (!resized && !hasInteractive) {
     const prev = _dioOvCache.get(canvas);
@@ -318,10 +320,10 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
   const bodies = [];
   if (atlas && state.gallery && !plan) {
     bodies.push({x1:cssW-190,x2:cssW,y1:cssH*.5-155,y2:cssH*.5+155,depth:-120});
-    bodies.push({x1:0,x2:Math.min(450,cssW*.35),y1:cssH-192,y2:cssH,depth:-120});
+    bodies.push({x1:0,x2:Math.min(465,cssW-215),y1:cssH-192,y2:cssH,depth:-120});
   }
-  ctx.font = landscape ? '500 14px "WH Cormorant SC", Georgia, serif' : '600 12px "Segoe UI", sans-serif';
-  if(landscape) ctx.letterSpacing="1.15px";
+  ctx.font = landscape ? `600 ${14+theme.size}px "WH Cormorant SC", Georgia, serif` : theme.font;
+  ctx.letterSpacing = landscape ? "1.15px" : "0px";
 
   for (const n of (data.nodes || [])) {
     if (visStrata && !visStrata.has(n.stratum)) continue;
@@ -351,13 +353,14 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
       n.archetype!=="ilmaea_sun" && (n.influence<100 || isSel || isHov) ? ` · ${n.influence}%` : "";
     const txt = ((showHidden && n.gmOnly) ? `[ГМ] ${rawLbl}` : rawLbl) + control;
     const label=landscape ? txt.toLocaleUpperCase("ru") : txt;
-    let tw = _dioTwCache.get(label);
+    const measureKey = ctx.font + "|" + label;
+    let tw = _dioTwCache.get(measureKey);
     if (tw === undefined) {
       tw = ctx.measureText(label).width;
       if (_dioTwCache.size > 400) _dioTwCache.clear();
-      _dioTwCache.set(label, tw);
+      _dioTwCache.set(measureKey, tw);
     }
-    const w = Math.min(cssW-16, Math.ceil(tw)+26), h = landscape?26:23;
+    const w = Math.min(cssW-16, Math.ceil(tw)+26), h = (landscape?26:23) + theme.size;
     const fac = COMMORRAGH_FACTIONS[n.factionId] || { color: "#25f4c8" };
     candidates.push({
       id: n.id, label, x: pr.x, y: high, bottom: low, radius, w, h, depth: base.depth,
@@ -392,25 +395,25 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
     if (landscape) {
       const active=c.isSel||c.isHov||c.inPath;
       const cx=(x1+x2)/2,cy=(y1+y2)/2;
-      ctx.fillStyle=active?"#100e0cd9":"#090a0d99";
+      ctx.fillStyle=active ? theme.panel+"ed" : theme.base+"bc";
       ctx.shadowColor="#020305";
       ctx.shadowBlur=10;
       ctx.fillRect(x1,y1,x2-x1,y2-y1);
       ctx.shadowBlur=0;
-      ctx.strokeStyle=active?"#d3b889":"#ac9b7955";
+      ctx.strokeStyle=active ? theme.accent : theme.edge+"75";
       ctx.lineWidth=1;
       ctx.beginPath();
       ctx.moveTo(x1+4,y2);ctx.lineTo(x2-4,y2);
       ctx.stroke();
-      ctx.fillStyle=active?"#ffdfa9":"#e7ded0";
+      ctx.fillStyle=active ? theme.active : theme.bright;
       ctx.textAlign="center";
       ctx.textBaseline="middle";
       ctx.fillText(c.label,cx,cy+1,c.w-18);
       ctx.restore();
       continue;
     }
-    ctx.fillStyle = c.isSel ? "#382519f5" : (c.isHov ? "#252529f4" : "#0a0c10e8");
-    ctx.strokeStyle = (c.isHov && tool === "erase") ? "#ec8068" : (c.isSel || c.inPath ? "#d6ac72" : (c.isHidden ? "#a98b97" : (c.isHov ? c.color : "#73695d94")));
+    ctx.fillStyle = (c.isSel || c.isHov ? theme.panel : theme.base) + "f5";
+    ctx.strokeStyle = (c.isHov && tool === "erase") ? "#ec8068" : (c.isSel || c.inPath ? theme.accent : (c.isHidden ? "#a98b97" : (c.isHov ? c.color : theme.muted+"94")));
     ctx.lineWidth = c.isSel || (c.isHov && tool === "erase") ? 1.6 : 1.0;
     if (c.isHidden) ctx.setLineDash([4, 3]);
     ctx.beginPath();
@@ -428,7 +431,7 @@ export function renderDioramaOverlay2D(canvas, cam, data, state = {}) {
     ctx.lineTo(x1+9,y2-5);ctx.lineTo(x1+6,y1+11.5);ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = c.isSel || c.inPath ? "#f8d49f" : "#e4dfd4";
+    ctx.fillStyle = c.isSel || c.inPath ? theme.active : theme.bright;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(c.label, x1 + 17, y1 + c.h * 0.5 + 0.5, c.w-23);

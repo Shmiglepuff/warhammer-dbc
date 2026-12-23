@@ -33,7 +33,7 @@ export function workshopTop(st){
   const w=st.city.workshop,m=st.dioramaData.workshopMap,edit=w.edit;
   const sound=soundLevel();
   const back=w.preview?"К редактору":w.trail?.length?"Назад":st.city.returnView?.direct?"К городу":"Район";
-  return '<header class="cc-top wk-top">'+btn("back",back,"arrow-left")+
+  return '<header class="cc-top wk-top ww-mapbar">'+btn("back",back,"arrow-left")+
     '<div class="cc-mark"><div><b>'+e(m.name)+'</b><small>'+e(m.name===parentOf(st)?.name?(w.generated?"Обзор района":m.width+" × "+m.depth+"　·　"+st.dioramaData.nodes.filter(n=>!n.scenery).length+" объектов"):parentOf(st)?.name)+'</small></div></div>'+
     (edit?action("undo","rotate-left","Отменить • Ctrl Z","",false,!w.undo.length)+action("redo","rotate-right","Повторить • Ctrl Y","",false,!w.redo.length)+
       action("grid","border-all","Сетка • G","",w.grid)+action("snap","magnet","Привязка к шагу сетки","",w.snap):"")+
@@ -45,7 +45,7 @@ export function workshopTop(st){
     action("!cc-audio",sound?"volume-low":"volume-xmark","Звуки города","",!!sound)+
     (sound?'<input type="range" min="1" max="100" value="'+sound+'" class="cc-volume" data-wwact="cc-volume" aria-label="Громкость города">':"")+
     (w.roam&&game.user.isGM&&!st.asPlayer?btn("edit",w.generated?"Создать и править":"Редактор","pen-nib","","primary",w.generated?"Сохранить район как закрытую карту и открыть редактор":"Править карту"):"")+
-    (edit?btn("preview","Игрок","eye")+btn("save",w.saving?"Запись…":w.dirty?"Сохранить •":"Сохранено","floppy-disk","","primary","Сохранить карту • Ctrl S",w.saving||!w.dirty):
+    (edit?btn("preview","Как игрок","eye")+btn("save",w.saving?"Запись…":w.dirty?"Сохранить •":"Сохранено","floppy-disk","","primary","Сохранить карту • Ctrl S",w.saving||!w.dirty):
       (w.preview?btn("preview","К редактору","pen-nib","","primary"):btn("info",st.inspCollapsed?"Объекты":"Скрыть","list")))+
     action("close","xmark","Свернуть карту")+'</header>';
 }
