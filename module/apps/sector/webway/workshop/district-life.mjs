@@ -35,8 +35,27 @@ export function dressDistrict(map) {
   return map;
 }
 
-export function storedBudget(){
-  try{return localStorage.getItem("dbc-district-budget")||"auto";}catch{return "auto";}
+const preferences = {
+  budget:["auto","low","medium","high"],
+  detailRange:["auto","near","far","max"]
+};
+// Two players using the same browser can choose different rendering costs.
+function localKey(key) {
+  const {world,user} = globalThis.game ?? {};
+  return `dbc-district-${key}:${world?.id||""}:${user?.id||""}`;
+}
+export function readGraphicsChoice(key) {
+  try {
+    const value = localStorage.getItem(localKey(key)) ??
+      (key==="budget" ? localStorage.getItem("dbc-district-budget") : null);
+    if (preferences[key].includes(value)) return value;
+  } catch {}
+  return "auto";
+}
+export function setGraphicsChoice(w,key,value) {
+  if (!Object.hasOwn(preferences,key) || !preferences[key].includes(value)) return;
+  w[key]=value;
+  try { localStorage.setItem(localKey(key),value); } catch {}
 }
 const graphics=new WeakMap();
 export function inspectGraphics(gl){

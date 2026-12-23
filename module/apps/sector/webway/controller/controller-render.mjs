@@ -195,10 +195,10 @@ export function startLoop() {
   }
   ST.lastTick = performance.now();
   const tick = now => {
-    if (!D.open || D.tab !== "webway" || (typeof document !== "undefined" && document.hidden)) {
-      ST.raf = 0;
-      return;
-    }
+    // Текущий запрос уже исполнен. При ошибке кадра следующий вызов
+    // startLoop должен суметь запустить цикл без переключения вкладок.
+    ST.raf = 0;
+    if (!D.open || D.tab !== "webway" || (typeof document !== "undefined" && document.hidden)) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - ST.lastTick) / 1000));
     if (ST.level === 2) {
       const targetDysj = ST.dioramaDysjunction ? 1 : 0;
@@ -245,7 +245,7 @@ export function startLoop() {
         ST.lastDrawAt = now;
       }
     }
-    ST.raf = requestAnimationFrame(tick);
+    if (!ST.raf) ST.raf = requestAnimationFrame(tick);
   };
   ST.raf = requestAnimationFrame(tick);
 }

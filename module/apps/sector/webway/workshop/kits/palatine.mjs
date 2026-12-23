@@ -122,7 +122,8 @@ function talon(b, p, h, r, bend, outset, mat = iron, N = 13, spoke = false) {
     const sweep = outset * sin(PI * t * 0.987) + bend * t * t;
     return p(u * r * weight, h * t, sweep + r * l * weight);
   };
-  const cross = [
+  if (!b.fine) N = 5;
+  const cross = b.fine ? [
     [-0.61, -0.68],
     [-0.54, 0.48],
     [-0.094, 1.42],
@@ -130,7 +131,7 @@ function talon(b, p, h, r, bend, outset, mat = iron, N = 13, spoke = false) {
     [0.54, 0.48],
     [0.61, -0.68],
     [0, -1.057]
-  ];
+  ] : [[-.61,-.68],[0,1.42],[.61,-.68],[0,-1.057]];
   let base = cross.map(([u, l]) => point(0, u, l));
   for (let j = 1; j <= N; j++) {
     const A = cross.map(([u, l]) => point(j / N, u, l));
@@ -141,7 +142,7 @@ function talon(b, p, h, r, bend, outset, mat = iron, N = 13, spoke = false) {
     }
     base = A;
   }
-  if (spoke) for (const s of sides) b.curve((t) => point(t * 0.811, s * 0.583, -0.309), r * 0.062, brass, 10, r * 0.009);
+  if (b.fine && spoke) for (const s of sides) b.curve((t) => point(t * 0.811, s * 0.583, -0.309), r * 0.062, brass, 10, r * 0.009);
 }
 
 function carvedShaft(b, x, y, z, r, h, grade, metal = iron, n = 8) {
@@ -170,6 +171,17 @@ function carvedShaft(b, x, y, z, r, h, grade, metal = iron, n = 8) {
     [...R(0.029, 0.963), black],
     [...R(0.004, 1), pewter]
   ];
+  if (!b.fine) {
+    const rings = (grade ? [0,4,5,7,10,11,14,16,18,21] : [0,4,7,11,16,18,21]).map(i => levels[i]);
+    b.turn(x, y, z, rings, metal, n, 1, PI / n, false);
+    if (grade) radial(n, (a, i) => {
+      const p = frame(x, y, z, a);
+      const wall = 0.676 * r * cos(PI / n) + 0.003;
+      b.face(light(b, i + b.v), p(-r * .04, h * .45, wall), p(r * .04, h * .45, wall),
+        p(r * .04, h * .59, wall), p(-r * .04, h * .59, wall));
+    });
+    return;
+  }
   b.turn(x, y, z, levels, metal, n, 1, PI / n, false);
   const pitch = cos(PI / n);
   radial(
@@ -243,7 +255,16 @@ function vestibule(b, x, y, z, w, h, ornate = true, angle = 0) {
   const metal = b.k === "coven-spire" ? bone : brass;
   const f = (s, t) => [s * (1 - t * t) * 0.493, 0.541 + t * 0.459];
   for (const s of sides) {
-    for (const [d, span, m] of [
+    if (!b.fine) {
+      for (const [d, span, m] of [[.046, 1, lead], [.116, .746, metal]]) {
+        const pts = [q(s * .493 * span, 0, d)];
+        for (let i=0;i<=4;i++) {
+          const [u,v] = f(s,i/4);
+          pts.push(q(u * span, v * span, d));
+        }
+        b.pipe(pts, w * .028, m, 4, w * .016);
+      }
+    } else for (const [d, span, m] of [
       [0.046, 1, iron],
       [0.082, 0.919, lead],
       [0.13, 0.834, black],
@@ -265,6 +286,11 @@ function vestibule(b, x, y, z, w, h, ornate = true, angle = 0) {
     for (let i = 1; i < door.length - 1; i++) {
       const v = (j) => q(s * door[j][0], door[j][1], 0.05);
       b.face(i % 2 ? scale : black, v(0), v(i), v(i + 1));
+    }
+    if (!b.fine) {
+      b.line(q(.562*s,.019,.132),q(.562*s,.799,.132),w*.08,iron,w*.012);
+      b.jewel(...q(.563*s,.417,.218),w*.06,h*.109,warm);
+      continue;
     }
     times(4, (i) => {
       const u = s * (0.051 + 0.081 * i);
@@ -302,7 +328,7 @@ function vestibule(b, x, y, z, w, h, ornate = true, angle = 0) {
   }
   b.jewel(...q(0, 1.185, 0.044), w * 0.041, h * 0.221, lead);
   const center = 0.777;
-  b.curve((t) => q(0.132 * sin(TAU * t), center + ((0.137 * w) / h) * cos(TAU * t), 0.148), w * 0.017, brass, 18);
+  if (b.fine) b.curve((t) => q(0.132 * sin(TAU * t), center + ((0.137 * w) / h) * cos(TAU * t), 0.148), w * 0.017, brass, 18);
   radial(6, (a) => {
     const pt = (t, s) => q(0.119 * t * sin(a + s), center + ((0.119 * t * w) / h) * cos(a + s), 0.14);
     b.face(warm, pt(0.24, 0), pt(0.621, -0.308), pt(1, 0), pt(0.621, 0.308));
@@ -325,6 +351,18 @@ function vestibule(b, x, y, z, w, h, ornate = true, angle = 0) {
 function gallery(b, x, y, z, a, length, h, n, grade, skin = slate, entrance = false) {
   const p = frame(x, y, z, a),
     span = length / n;
+  if (!b.fine) {
+    b.box(...p(0, .92*h, .025), length+.05, h*.07, .28, lead, a);
+    row(n, (u, i) => {
+      if (entrance && Math.abs(u) < .201) return;
+      const window = (s,t,d) => p(u*length + s*span, h*t, d);
+      for (const [r,d,m] of [[.35,.025,black],[.063,.033,light(b,i+b.v)]]) {
+        b.face(m,window(-r,.15,d),window(r,.15,d),window(r,.64,d),window(-r,.64,d));
+        b.face(m,window(-r,.64,d),window(r,.64,d),window(0,.83,d));
+      }
+    });
+    return;
+  }
   for (const [t, d, q, m] of [
     [0.018, 0.034, 0.157, black],
     [0.052, 0.032, 0.138, lead],
@@ -362,6 +400,7 @@ function gallery(b, x, y, z, a, length, h, n, grade, skin = slate, entrance = fa
 
 // Short arched viaducts, supported from beneath rather than isolated bands in the air.
 function viaduct(b, A, B, w, arched = true) {
+  if (!b.fine) return b.line(A,B,w*.43,slate);
   const dx = B[0] - A[0],
     dz = B[2] - A[2],
     d = Math.hypot(dx, dz);
@@ -388,6 +427,7 @@ function standard(b, x, y, z, w, h, coat, a = 0) {
         -h * t * (1 - 0.337 * Math.abs(2 * u - 1)),
         w * t * (0.093 * cos(11 * u + 3 * t) + 0.119 * sin(4 * t))
       );
+  if (!b.fine) return b.cloth(x,y,z,w,h,coat,a);
   b.line(q(-0.13, 0), q(1.13, 0), w * 0.047, brass);
   times(8, (i) =>
     times(8, (j) => {
@@ -399,6 +439,8 @@ function standard(b, x, y, z, w, h, coat, a = 0) {
   for (const s of sides)
     b.curve((t) => add(q(0.5 + s * 0.174 * sin(PI * t), 0.171 + t * 0.316), [0, 0, 0.016]), w * 0.021, brass, 9);
 }
+// Both levels use the same plan, stair landing, doorway, roofs and tower axes.
+// At a distance simplify cross sections and ornament, never move the wings.
 function court(b) {
   const { w, d, h, k, v } = b;
   const palace = k === "archon-palace",
@@ -449,6 +491,12 @@ function court(b) {
   // remains clear between the flying buttresses when viewed from above.
   for (const s of sides) {
     const shape = (u, t) => [s * (L * 0.498 - L * 0.313 * t), height + 0.049 + h * 0.088 * t * t, u * Z];
+    if (!b.fine) {
+      for (const [lo,hi] of [[0,.5],[.5,1]]) {
+        b.face(scale,shape(-.5,lo),shape(-.5,hi),shape(.5,hi),shape(.5,lo));
+      }
+      continue;
+    }
     row(11, (u, i) => {
       const a = u - 0.5 / 11,
         c = u + 0.5 / 11;
@@ -498,7 +546,7 @@ function court(b) {
     scale,
     12
   );
-  if (palace)
+  if (palace && b.fine)
     radial(12, (a, i) => {
       const P = (t) => polar(a, L * (0.309 - 0.182 * t), height + 0.52 + t * h * 0.219, 0, -d * 0.058);
       b.pipe([P(0), add(P(0.5), [0, -0.321, 0]), P(1)], i % 2 ? 0.048 : 0.081, scale, 6, 0.023);
@@ -524,8 +572,8 @@ function court(b) {
         hh * (0.416 + t * 0.555) - 0.193 * hh * sin(PI * t),
         z * (1 - 0.753 * t) + u
       ];
-      b.curve((t) => spine(t, 0), 0.139, iron, 10, 0.072, 6);
-      if (palace) {
+      b.curve((t) => spine(t, 0), 0.139, iron, b.fine ? 10 : 4, 0.072, b.fine ? 6 : 4);
+      if (palace && b.fine) {
         b.curve((t) => spine(t, 0.123), 0.047, rust, 10, 0.018);
         b.curve((t) => add(spine(t, 0), [0, -0.382 * sin(PI * t), 0]), 0.038, steel, 10);
         row(5, (t) => b.line(spine(t + 0.5, 0), add(spine(t + 0.5, 0), [0, -0.382 * cos(PI * t), 0]), 0.026, brass));
@@ -565,7 +613,7 @@ function court(b) {
   }
 }
 
-export function fineSpire(b) {
+export function tower(b) {
   const { w, d, h, v, k } = b;
   if (k === "archon-palace" || k === "cathedral") return court(b);
   const watch = k === "watch",
@@ -643,7 +691,7 @@ export function fineSpire(b) {
             iron,
             8
           );
-          for (const s of sides)
+          if (b.fine) for (const s of sides)
             b.curve(
               (t) => add(mount(0.451 * s, 0.29 * h + 2.139 * t, 0.23), [0, 0.591 * sin(t * PI), 0]),
               0.048,
@@ -653,7 +701,7 @@ export function fineSpire(b) {
             );
         }
       }
-      if (!watch) {
+      if (b.fine && !watch) {
         const edge = (u, t) => polar(a + u, 0.477 * r + 0.337 * r * sin(t * PI), base + t * h * 0.341);
         b.curve((t) => edge(0.298 * t, t), 0.089, steel, 10, 0.022);
         b.curve((t) => edge(-0.298 * t, t), 0.059, rust, 10, 0.021);
@@ -677,8 +725,8 @@ export function fineSpire(b) {
       black,
       12
     );
-    b.hoop(0, y + 0.808, 0, r * 0.778, 0.029, brass, false, 16);
-    radial(16, (a, i) => {
+    if (b.fine) b.hoop(0, y + 0.808, 0, r * 0.778, 0.029, brass, false, 16);
+    if (b.fine) radial(16, (a, i) => {
       const p = (t, u) => polar(a, r * u, y + t);
       b.line(p(0.421, 0.774), p(0.91, 0.776), 0.037, steel, 0.017);
       if (i % 2 === 0) b.line(p(0.421, 0.711), p(-0.414, 0.341), 0.062, scale, 0.031);

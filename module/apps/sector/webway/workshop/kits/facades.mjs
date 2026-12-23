@@ -12,21 +12,15 @@ import {
   green,
   wine,
   cold,
-  glass,
   PI,
   sin,
-  cos,
   sides,
   row,
-  radial,
-  polar,
-  add
 } from "./form.mjs";
-import { fineSpire, fineStreet, fineMarket } from "./palatine.mjs";
-// Façades have real recesses, narrow lit slits and outer ribs. Reuse this form for
-// satellite towers without paying for separate mesh instances or materials.
-function needle(b, x, y, z, r, h, detail = 1, skin = iron, sides = 7) {
-  const { trim, light, v } = b;
+import { tower, fineStreet, fineMarket } from "./palatine.mjs";
+// Small rooftop needles for pavilions.
+function needle(b, x, y, z, r, h, skin, sides) {
+  const { trim } = b;
   const ring = (radius, dy, m) => [h * dy, r * radius, m];
   b.turn(
     x,
@@ -47,177 +41,11 @@ function needle(b, x, y, z, r, h, detail = 1, skin = iron, sides = 7) {
     skin,
     sides
   );
-  if (!detail) return;
-  radial(sides, (a, i) => {
-    const p = (u, e, t = 0) => polar(a, r * u, y + h * e, x + cos(a) * r * t, z - sin(a) * r * t);
-    b.pipe(
-      [p(0.96, 0.059), p(0.847, 0.192), p(0.729, 0.471), p(0.89, 0.516), p(0.58, 0.737), p(0.104, 0.936)],
-      r * 0.065,
-      i % 3 ? black : trim,
-      4,
-      r * 0.012
-    );
-    if (i % 2 !== v % 2 || detail === 2) {
-      const af = a + PI / sides;
-      for (const [dy, len, dist] of [
-        [0.206, 0.188, 0.701],
-        [0.583, 0.104, 0.579]
-      ]) {
-        const P = (u, q) =>
-          polar(af, r * (dist - 0.049 * q), y + h * (dy + len * q), x + cos(af) * r * u, z - sin(af) * r * u);
-        const m = (i + v) % 4 ? light : brass;
-        b.face(m, P(-0.062, 0), P(0.062, 0), P(0.047, 0.72), P(-0.047, 0.72));
-        b.face(m, P(-0.047, 0.72), P(0.047, 0.72), P(0, 1));
-      }
-    }
-    if (detail === 2 && i % 2 === 0) b.blade(...p(0.859, 0.16), 0.69 * r, 0.523 * h, trim, a - PI / 2, r * 0.051);
-  });
 }
+
 function spire(b) {
   coronet(b);
-  if (b.fine) return fineSpire(b);
-  const { w, h, d, k, v, trim, light } = b;
-  const r = w / 2,
-    palace = k === "archon-palace",
-    small = k === "watch",
-    coven = k === "coven-spire",
-    cult = k === "shrine",
-    temple = k === "cathedral";
-  const skin = coven ? green : cult || temple ? wine : iron;
-  const n = [6, 5, 4, 8, 7, 6, 9, 5][v],
-    siblings = small ? 0 : palace || temple ? 6 : 3 + (v % 3);
-  const y = h * (small ? 0.18 : 0.12);
-  b.turn(
-    0,
-    0,
-    0,
-    [
-      [0, r],
-      [0.15, r, trim],
-      [y * 0.86, r * 0.816, black],
-      [y, r * 0.873, skin],
-      [y * 1.04, r * 0.839, trim]
-    ],
-    slate,
-    8,
-    d / w,
-    PI / 8
-  );
-  if (v === 2 && !small) {
-    for (const s of sides) needle(b, s * r * 0.237, y, 0, r * 0.338, h - y, 2, skin, 6);
-    b.arch(0, y + h * 0.306, 0, r * 0.48, h * 0.26, brass, 0.135);
-  } else needle(b, 0, y, 0, r * (palace ? 0.432 : 0.544), h - y, 2, skin, n);
-  if (temple || palace) {
-    b.box(0, y + h * 0.132, 0, w * 0.716, h * 0.29, d * 0.614, slate);
-    const a = d * 0.31;
-    for (const s of sides) {
-      b.box(0, y + h * 0.281, s * a, w * 0.746, 0.247, 0.306, trim);
-      row(7, (u, i) => {
-        const x = u * w * 0.682;
-        b.arch(x, y, s * a, w * 0.078, h * (i % 2 ? 0.185 : 0.235), trim, 0.059);
-        b.box(x, y + h * 0.087, s * a, 0.084, h * 0.135, 0.077, i % 3 ? light : black);
-      });
-    }
-  }
-  radial(
-    siblings,
-    (a, i) => {
-      const point = (u, t, q = 0) => polar(a, u * r, t * h, cos(a) * q, -sin(a) * q);
-      const top = 0.435 + 0.179 * sin(i * 2.03 + v) + (v === 3 ? 0.135 : 0);
-      const p = point(0.704, 0.055);
-      needle(b, ...p, r * (palace ? 0.278 : 0.204), top * h, 0, i % 2 ? skin : slate, 5);
-      const walk = point(0.736, top * 0.561);
-      b.line(point(0.195, top * 0.551), walk, 0.218, black, 0.19);
-      b.pipe([point(0.319, top * 0.61), point(0.563, top * 0.543), point(0.705, top * 0.594)], 0.041, trim);
-      if (v === 5 || v === 1 || temple)
-        b.cloth(...point(0.877, top * 0.561), r * 0.32, h * 0.158, temple ? red : green, a);
-      if (coven) {
-        const q = point(0.871, 0.294);
-        b.turn(
-          ...q,
-          [
-            [-1.13, 0.061],
-            [-0.69, 0.42, bone],
-            [0.638, 0.399, glass],
-            [0.76, 0.48, brass],
-            [1.28, 0, black]
-          ],
-          iron,
-          6
-        );
-        b.curve((t) => point(0.759 + 0.249 * sin(t * PI), 0.34 + t * 0.259), 0.089, bone, 6, 0.019);
-      }
-    },
-    siblings ? PI / siblings : 0
-  );
-  // Crowns are separate architectural features, readable even in the palette icons.
-  if (v === 1) for (const s of sides) b.blade(s * r * 0.738, y, r * 0.2, s * r * 0.527, h * 0.702, skin, 0, r * 0.075);
-  if (v === 3 || v === 7) {
-    b.turn(
-      0,
-      h * 0.63,
-      0,
-      [
-        [0, r * 0.338],
-        [h * 0.081, r * 0.814, trim],
-        [h * 0.133, r * 0.757, black],
-        [h * 0.153, r * 0.491, trim]
-      ],
-      skin,
-      8
-    );
-    radial(7, (a, i) => b.drum(...polar(a, r * 0.67, h * 0.741), 0.176, h * (i % 2 ? 0.091 : 0.164), steel, 5, 0));
-  }
-  if (v === 4) {
-    b.hoop(0, h * 0.682, -0.39, r * 0.859, 0.205, iron, true, 20);
-    radial(12, (a) => b.jewel(r * 0.859 * sin(a), h * 0.682 + r * 0.859 * cos(a), -0.19, 0.147, 0.46, trim));
-  }
-  if (v === 5) {
-    b.arch(0, y, -0.253, r * 1.93, h * 0.922, trim, 0.221);
-    b.line([-r * 0.812, h * 0.517, 0.172], [r * 0.812, h * 0.517, 0.172], 0.233, black);
-  }
-  if (v === 6) radial(4, (a) => needle(b, ...polar(a, r * 0.734, y), r * 0.177, h * 0.656, 0, trim, 4));
-  if (coven && v % 2)
-    for (const s of sides)
-      b.turn(
-        s * r * 0.761,
-        y,
-        0,
-        [
-          [0, 0.476],
-          [1.566, 0.735, bone],
-          [5.173, 0.821, glass],
-          [5.817, 0.421, trim],
-          [6.419, 0, bone]
-        ],
-        black,
-        7
-      );
-  radial(
-    small ? 4 : 6,
-    (a, i) => {
-      const p = (r0, t) => polar(a, r * r0, h * t);
-      const peak = [0.85, 0.68, 0.94, 0.71, 0.76, 0.93, 0.79, 0.64][v];
-      if (!small && (i % 2 === 0 || coven)) {
-        const arc = (t) => p(0.924 + 0.182 * sin(PI * t) - 0.731 * t * t, 0.054 + t * (peak - 0.052));
-        b.curve(arc, r * 0.051, coven ? bone : trim, 8, 0.014, 5);
-        if (v === 0 || v === 6)
-          b.curve((t) => p(0.846 + 0.29 * sin(PI * t) - 0.661 * t, 0.096 + 0.733 * t), 0.079, black, 7, 0.011);
-      }
-      if (i === 1 || i === 4) b.lantern(...p(0.952, 0.088), 0.166, 0.661);
-    },
-    PI / 6
-  );
-  if (v === 7 || v === 6 || coven) {
-    for (const s of sides)
-      b.hoop(0, h * (0.572 + s * 0.042), 0, r * (0.627 + 0.081 * s), 0.051, coven ? bone : gold, false, 14);
-    if (v === 7) b.hoop(0, h * 0.716, 0, r * 0.69, 0.113, trim, true, 16);
-  }
-  if (v === 4 || cult || temple) {
-    for (const s of sides) b.blade(s * r * 0.45, h * 0.092, r * 0.699, s * r * 0.442, h * 0.521, skin);
-    b.arch(0, 0.021, r * 0.843, r * 0.876, h * 0.376, brass, 0.157);
-    b.jewel(0, h * 0.33, r * 0.892, r * 0.083, h * 0.134, light);
-  }
+  tower(b);
 }
 function quarter(b) {
   if (b.fine) fineStreet(b);
@@ -368,7 +196,7 @@ function market(b) {
       const x = u * w * (stall ? 1.773 : 1.209);
       b.drum(x, 0, z, w * 0.018, top, trim, 5, w * 0.011);
       b.jewel(x, top, z, w * 0.031, h * 0.238, gold);
-      if (palace) needle(b, x, 0.031, z, 0.469, h * 0.821, 0, black, 5);
+      if (palace) needle(b, x, 0.031, z, 0.469, h * 0.821, black, 5);
     });
     b.line([-w * 0.5, top, z], [w * 0.5, top, z], (0.05 * w) / 4, brass);
     if (side < 0 || !stall) {

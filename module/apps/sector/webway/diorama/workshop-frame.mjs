@@ -8,7 +8,7 @@ export function workshopFrameKey(cam,map,w,state,width,height,time){
   return JSON.stringify([
     width,height,cam.vw,cam.vh,cam.plan,...cam.viewProj,time,
     state.dysjunction,state.selectedId,state.path?.edges,state.path?.ids,
-    map.quality,map.cut,map.phase,map.sky,map.style,map.frozen,
+    map.quality,w.detailRange,map.cut,map.phase,map.sky,map.style,map.frozen,
     map.sunColor,map.sunAngle,map.sunPower,map.sunPulse,map.ambient,map.fog,
     map.marks,map.zones,map.hasTraffic,
     land.width,land.depth,land.base,land.expansive,land.terrain?.seed,

@@ -1,4 +1,5 @@
 import { scenesForDistrict } from "./set-dressing.mjs";
+import { setGraphicsChoice } from "./district-life.mjs";
 import { changeDeck } from "./walking.mjs";
 import { phaseFor,extras } from "./district-data.mjs";
 import { reshape,changeSun,usePlot,editRow,setPlot,startPlot,refreshPlot } from "./studio.mjs";
@@ -147,10 +148,7 @@ export async function workAction(name,el,ctx){
   }
   if(name==="local"&&w){
     const val=value(el);
-    if(k==="budget"){
-      w.budget=val;
-      try{localStorage.setItem("dbc-district-budget",val);}catch{}
-    }
+    if(k==="budget"||k==="detailRange") setGraphicsChoice(w,k,val);
     if(["still","stats","reveal"].includes(k))w[k]=val;
     if(k==="axis")w.cut=val?{axis:val,level:val==="y"?round(cam.ty+3,.25):0,side:1}:null;
     if(k==="level"&&w.cut&&el.value&&Number.isFinite(val))w.cut.level=Math.max(-1000,Math.min(1000,val));

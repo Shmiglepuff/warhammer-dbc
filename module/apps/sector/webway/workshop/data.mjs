@@ -131,6 +131,7 @@ function readMap(input, strict, fallback) {
   readStudio(input,out,strict,{option,flag,range,text,ref,bad,MAP});
   out.nodes = rows(strict ? input.nodes : input.nodes ?? [], "nodes").map((n, i) => {
     const node = clean(n, NODE, strict, "node-" + i);
+    if (node.kitId === "banner" && node.name === "Штандарт кабалы") node.name = "Штандарт кабала";
     if (!node.layerId) node.layerId = out.layers[0].id;
     if (strict && !layersById.has(node.layerId)) bad("слой объекта");
     return node;

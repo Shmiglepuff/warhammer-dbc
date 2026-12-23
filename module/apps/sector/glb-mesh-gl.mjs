@@ -3,6 +3,7 @@
 // Supports Blender 5.3 exports (COLOR_0 baked cavity AO, KHR_materials_emissive_strength, PBR factors)
 // AND external textured .glb assets (e.g. Meshy baseColorTexture / emissiveTexture) drop-in!
 
+import { startProgramBatch } from "./webgl/shaders.mjs";
 import {
   mat4Mul,
   normalMat3FromMat4,
@@ -222,20 +223,18 @@ void main() {
 
 // ── WebGL2 GPU Mesh Cache & PBR Renderer ─────────────────────────────────────
 
-function compileGlbShader(gl, type, src) {
-  const sh = gl.createShader(type);
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(sh) || "glb shader compile error";
-    gl.deleteShader(sh);
-    throw new Error(log);
-  }
-  return sh;
+export function glbProgramSpec(cityLighting = "") {
+  return ["glb", GLB_VS, glbFragmentShader(cityLighting), [
+      "uViewProj", "uModel", "uNormalMat", "uCamEye", "uLightDir", "uStarCol", "uAtmoCol",
+      "uHighlight", "uTime", "uFogCol", "uBaseColor", "uMetallic", "uRoughness", "uEmissive",
+      "uNormalScale", "uOccStrength", "uHasBaseTex", "uHasEmissiveTex", "uHasMrTex",
+      "uHasNormalTex", "uHasOccTex", "uLinearOutput", "uBaseTex", "uEmissiveTex",
+      "uMrTex", "uNormalTex", "uOccTex"
+  ]];
 }
 
 export class GlbMeshRenderer {
-  constructor(gl, { cityLighting = "" } = {}) {
+  constructor(gl, { cityLighting = "", program = null } = {}) {
     this.gl = gl;
     this.cache = new Map(); // url -> { url, state: 'loading'|'ready'|'error', prims: [], pendingTex: 0 }
     this.disposed = false;
@@ -254,36 +253,15 @@ export class GlbMeshRenderer {
     this._tmpModel = new Float32Array(16);
     this._tmpNormal = new Float32Array(9);
 
-    const vs = compileGlbShader(gl, gl.VERTEX_SHADER, GLB_VS);
-    const fs = compileGlbShader(gl, gl.FRAGMENT_SHADER, glbFragmentShader(cityLighting));
-    const prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      const log = gl.getProgramInfoLog(prog) || "glb program link error";
-      gl.deleteProgram(prog);
-      throw new Error(log);
-    }
-    this.prog = prog;
+    const linked = program ?? startProgramBatch(gl, [glbProgramSpec(cityLighting)]).poll().glb;
+    this.prog = linked.prog;
+    this.u = linked.u;
     this.anisoExt = gl.getExtension?.("EXT_texture_filter_anisotropic")
       || gl.getExtension?.("WEBKIT_EXT_texture_filter_anisotropic")
       || null;
     this.maxAniso = this.anisoExt
       ? Math.min(8, Number(gl.getParameter(this.anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) || 4)
       : 1;
-    this.u = {};
-    for (const k of [
-      "uViewProj", "uModel", "uNormalMat", "uCamEye", "uLightDir", "uStarCol", "uAtmoCol",
-      "uHighlight", "uTime", "uFogCol", "uBaseColor", "uMetallic", "uRoughness", "uEmissive",
-      "uNormalScale", "uOccStrength", "uHasBaseTex", "uHasEmissiveTex", "uHasMrTex",
-      "uHasNormalTex", "uHasOccTex", "uLinearOutput", "uBaseTex", "uEmissiveTex",
-      "uMrTex", "uNormalTex", "uOccTex"
-    ]) {
-      this.u[k] = gl.getUniformLocation(prog, k);
-    }
   }
 
   /** Triggers bounded non-blocking fetch + GPU upload of a .glb model if not already cached. */

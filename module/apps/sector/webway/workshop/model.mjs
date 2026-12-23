@@ -1,5 +1,5 @@
 import { portalTarget } from "./window.mjs";
-import { dressDistrict, districtViewSettings, enrichView, visibleSection, storedBudget } from "./district-life.mjs";
+import { dressDistrict, districtViewSettings, enrichView, visibleSection, readGraphicsChoice } from "./district-life.mjs";
 import { populateDistrict } from "./metropolis.mjs";
 import { generateLandscape } from "./landscape.mjs";
 import { ground, settle } from "./terrain.mjs";
@@ -228,7 +228,7 @@ function layout(parent,name,type,size,seed){
 }
 
 export function createWorkspace(map,edit){
-  return {map,edit,budget:storedBudget(),selected:[],tab:"props",tool:"select",plane:0,grid:false,snap:true,
+  return {map,edit,budget:readGraphicsChoice("budget"),detailRange:readGraphicsChoice("detailRange"),selected:[],tab:"props",tool:"select",plane:0,grid:false,snap:true,
     grounded:true,follow:true,brush:"raise",brushShape:"circle",brushPoint:null,
     level:0,power:2,feather:.65,radius:Math.max(3,Math.round(Math.max(map.width,map.depth)*.085)),coating:1,landVersion:0,
     amplitude:1,landKind:"acropolis",landSeed:map.terrain?.seed??1,asset:"kabal-tower",yaw:0,scale:1,

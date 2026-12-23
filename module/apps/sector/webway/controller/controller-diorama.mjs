@@ -6,6 +6,7 @@ import { stopSound } from "../commorragh/soundscape.mjs";
 import { stopTactics } from "../workshop/tactics.mjs";
 import { cityState, cityView } from "../commorragh/panel.mjs";
 import { WhDialog } from "../../../../helpers/dialog.mjs";
+import { D } from "../../state-storage.mjs";
 import { nodeWorldY } from "../webway-meshes-gl.mjs";
 import {
   COMMORRAGH_STRATA, COMMORRAGH_STRATA_MAP, COMMORRAGH_ARCHETYPE_META, COMMORRAGH_FACTIONS,
@@ -67,24 +68,32 @@ export function focusCityDeck(id, host, multiple=false) {
   showDecks(decks, host, true);
 }
 
+function makeRenderer(canvas, city, parallel) {
+  let pending = false;
+  const renderer = new WebwayDioramaWebGL(canvas, {
+    city, parallel,
+    onAssetReady: () => {
+      if (ST.diorama !== renderer || ST.level !== 2) return;
+      ST.dirtyFrame = true;
+      if (pending || !D.open || D.tab !== "webway" || (ST.raf && !ST.paused && !isAnimOff())) return;
+      pending = true;
+      requestAnimationFrame(() => {
+        pending = false;
+        if (ST.diorama !== renderer || !ST.dirtyFrame || !D.open || D.tab !== "webway") return;
+        if (ST.paused || isAnimOff()) CTRL_HOOKS.drawFrame?.();
+        else CTRL_HOOKS.startLoop?.();
+      });
+    }
+  });
+  return renderer;
+}
+
 /** После замены холста при перерисовке окна требуется новая загрузка геометрии. */
 export function mountDiorama(host) {
   const canvas = host.querySelector(".ww-dio-gl");
   if (!ST.diorama && canvas) {
     ST.dioramaLoadedSig = "";
-    let pending=false;
-    const renderer = new WebwayDioramaWebGL(canvas, {
-      onAssetReady: () => {
-        ST.dirtyFrame=true;
-        if(pending||(!ST.paused&&!isAnimOff()))return;
-        pending=true;
-        requestAnimationFrame(()=>{
-          pending=false;
-          if(ST.diorama===renderer&&ST.level===2&&ST.dirtyFrame)CTRL_HOOKS.drawFrame?.();
-        });
-      }
-    });
-    ST.diorama=renderer;
+    ST.diorama = makeRenderer(canvas, ST.dioramaKey === "commorragh", false);
   }
   return Boolean(ST.diorama?.ok);
 }
@@ -112,6 +121,12 @@ export function closeDioramaView({releaseContext = false} = {}) {
   ST.dioramaLoadedSig = "";
 }
 
+// Замена ссылки на тот же атлас меняет dataRev. Сравниваем содержимое
+// доступного вида, чтобы не удалять и не загружать те же буферы повторно.
+function viewSignature(key,isGM,data) {
+  return `${key}|${isGM ? 1 : 0}|${ST.asPlayer ? 1 : 0}|${JSON.stringify(data)}`;
+}
+
 /** Подтянуть актуальную 3D-диораму из `W.dioramas` (автоматически синхронизирует Undo, Redo, «Игрок» и правки ГМа). */
 export function syncActiveDioramaFromWebway(W, isGM, { forceReload = false } = {}) {
   if (!ST.dioramaKey) return null;
@@ -133,7 +148,7 @@ export function syncActiveDioramaFromWebway(W, isGM, { forceReload = false } = {
       ST.dioramaCam.fitNodes(viewData.nodes.filter(n => ST.dioramaStrata.has(n.stratum)), {animated: !motionOff()});
     }
   }
-  const sig = `${ST.dataRev}|${ST.dioramaKey}|${isGM ? 1 : 0}|${ST.asPlayer ? 1 : 0}|${JSON.stringify(viewData)}`;
+  const sig = viewSignature(ST.dioramaKey,isGM,viewData);
   if (forceReload || sig !== ST.dioramaLoadedSig) {
     ST.dioramaData = viewData;
     ST.dioramaLoadedSig = sig;
@@ -186,13 +201,14 @@ export async function enterDiorama(nodeOrNull, host) {
   const flash = host.querySelector(".ww-warp-flash");
   const animOff = motionOff();
   const atlasId = ST.atlasId;
+  const canvas = host.querySelector(".ww-dio-gl");
+  const current = () => D.open && D.tab === "webway" && ST.host === host && ST.atlasId === atlasId
+    && host.isConnected !== false && canvas === host.querySelector(".ww-dio-gl");
+  let incoming;
   ST.dioramaReturnView = null;
   try {
-    const W = currentWebway();
-    const isGM = Boolean(game.user?.isGM);
+    const W = currentWebway(ST.ctx?.A);
     const key = dioramaKeyForNode(nodeOrNull);
-    const fullData = resolveOrGenerateDioramaForNode(W, nodeOrNull);
-    const data = projectDioramaView(fullData, { isGM, asPlayer: ST.asPlayer });
     if (ST.level === 1 && is3DActive() && !animOff) {
       const {tx, ty, tz, yaw, pitch, dist} = ST.cam3d;
       ST.dioramaReturnView = {tx, ty, tz, yaw, pitch, dist};
@@ -205,19 +221,36 @@ export async function enterDiorama(nodeOrNull, host) {
       }
       CTRL_HOOKS.startLoop?.();
     }
+    // Запускаем линковку во время пролёта камеры. Пока драйвер занят,
+    // прежняя сцена продолжает рисоваться, в том числе при медленном первом входе.
+    if (!current()) return false;
+    if (canvas) incoming = makeRenderer(canvas, key === "commorragh", true);
     if (flash && !animOff) {
       flash.classList.add("is-on");
       await waitMs(250);
     }
-    if (ST.host !== host || ST.atlasId !== atlasId || host.isConnected === false) return;
-
-    if (!mountDiorama(host)) {
+    while (current() && incoming?.pendingPrograms) {
+      incoming.finishSetup();
+      if (incoming.pendingPrograms) await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    if (!current()) return false;
+    if (!incoming?.ok) {
       ui.notifications?.warn("WebGL2 недоступен — 3D-диорама не может быть открыта.");
       return;
     }
 
+    const isGM = Boolean(game.user?.isGM);
+    const atlas = currentWebway(ST.ctx?.A);
+    const source = atlas.nodes?.find(n => n.id === nodeOrNull?.id) ?? nodeOrNull;
+    const fullData = resolveOrGenerateDioramaForNode(atlas, source);
+    const city = cityState();
+    const data = key === "commorragh" ? cityView(fullData, {city, asPlayer:ST.asPlayer}, isGM)
+      : projectDioramaView(fullData, {isGM, asPlayer:ST.asPlayer});
+    incoming.loadDiorama(data);
+    ST.diorama = incoming;
+    incoming = null;
     ST.dioramaKey = key;
-    ST.city = cityState();
+    ST.city = city;
     ST.dioramaCam.setPlan?.(false);
     if (key === "commorragh") {
       ST.city.previousInspector = ST.inspCollapsed;
@@ -227,10 +260,9 @@ export async function enterDiorama(nodeOrNull, host) {
       ST.dioramaPlaceFaction = "black_heart";
       ST.dioramaPlaceArchetype = "kabal_spire";
     }
-    ST.dioramaSourceNode = nodeOrNull ? { ...nodeOrNull } : null;
-    ST.diorama.loadDiorama(data);
+    ST.dioramaSourceNode = source ? { ...source } : null;
     ST.dioramaData = data;
-    ST.dioramaLoadedSig = `${ST.dataRev}|${key}|${isGM ? 1 : 0}|${ST.asPlayer ? 1 : 0}|${JSON.stringify(data)}`;
+    ST.dioramaLoadedSig = viewSignature(key,isGM,data);
     ST.dioramaSelId = "";
     ST.dioramaHovId = "";
     ST.dioramaTool = "select";
@@ -276,7 +308,9 @@ export async function enterDiorama(nodeOrNull, host) {
       CTRL_HOOKS.drawFrame?.();
     }
     if (flash && !animOff) await waitMs(60);
+    return current() && ST.level === 2;
   } finally {
+    incoming?.dispose();
     if (ST.level === 1 && ST.atlasId === atlasId && ST.dioramaReturnView) {
       ST.cam3d.jumpTo(ST.dioramaReturnView);
       ST.dioramaReturnView = null;
@@ -448,14 +482,14 @@ export async function handleDioramaAction(act, el, host, W, isGM) {
     case "enter-diorama": {
       const nid = el?.dataset?.id || (ST.sel?.kind === "node" ? ST.sel.id : "");
       const node = W.nodes.find(x => x.id === nid) || null;
-      await enterDiorama(node, host);
+      if (node) await enterDiorama(node, host);
       return true;
     }
     case "enter-diorama-builder": {
       if (!isGM || ST.asPlayer) return true;
       const nid = el?.dataset?.id || (ST.sel?.kind === "node" ? ST.sel.id : "");
       const node = W.nodes.find(x => x.id === nid) || null;
-      await enterDiorama(node, host);
+      if (!node || !await enterDiorama(node, host)) return true;
       ST.dioramaEditMode = true;
       CTRL_HOOKS.renderChromeAndCanvas?.(host, ST.ctx);
       await CTRL_HOOKS.handleWebwayAction?.("diorama-open-generator", null, host);

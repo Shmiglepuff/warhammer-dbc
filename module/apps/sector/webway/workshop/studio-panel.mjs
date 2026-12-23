@@ -4,6 +4,7 @@ import { PHASES,SURFACES,SOUNDS,RIFTS,phaseFor,skyFor } from "./district-data.mj
 import { localBudget } from "./district-life.mjs";
 
 const quality=[["auto","Автоматически"],["low","Лёгкая"],["medium","Сбалансированная"],["high","Полная"]];
+const ranges=[["auto","Автоматически"],["near","Ближняя"],["far","Дальняя"],["max","Максимальная"]];
 const label=(options,id)=>options.find(a=>a[0]===id)?.[1]||id;
 export function studioControls({row,action,btn,select,field,num,box,cap,tip,detail,entries}){
   function display(w){
@@ -11,6 +12,8 @@ export function studioControls({row,action,btn,select,field,num,box,cap,tip,deta
     return cap("Вид и производительность")+
       select("budget","Детализация на этом устройстве",w.budget,quality,"local")+
       (w.budget==="auto"?tip("По ресурсам устройства выбрана «"+label(quality,localBudget(w.budget,w.software))+"»."):"")+
+      select("detailRange","Дальность детализации",w.detailRange||"auto",ranges,"local")+
+      tip("На большой дальности мелкие детали видны раньше, но нагрузка выше. Выбор сохраняется для вас на этом устройстве.")+
       box("still","Остановить анимацию",w.still,"local")+
       box("reveal","Скрывать перекрытия над целью",w.reveal,"local")+
       row(select("axis","Разрез",c?.axis||"",[["","Целиком"],["y","По высоте"],["x","Вдоль Z"],["z","Вдоль X"]],"local"),

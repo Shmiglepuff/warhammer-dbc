@@ -19,10 +19,37 @@ const CACHE_BYTES=24*1024*1024;
 const CACHE_TYPES=14;
 const FLOOR_KIT=/^(?:road|crossing|plaza|canal)(?:-|$)/;
 const MAX_TRIANGLES=260000;
+const LANDMARK=/^(?:archon-palace|cathedral)(?:-|$)/;
+
+// A longer viewing distance also needs room for more simultaneous meshes.
+// Keep ceilings even at maximum. Explicit choices can enable geometry on
+// low settings without also enabling shadows, bloom or extra pixel density.
+const profiles=[0,1,2].map(quality=>{
+  function profile(scale,cost,enabled=quality>0) {
+    const full=quality===2;
+    return {
+      scale:enabled?scale:0,
+      types:enabled?Math.floor((full?CACHE_TYPES:7)*cost):0,
+      bytes:enabled?CACHE_BYTES*cost:0,
+      instances:enabled?Math.floor((full?32:14)*cost):0,
+      triangles:enabled?(full?MAX_TRIANGLES:110000)*cost:0
+    };
+  }
+  return {
+    auto:profile(1,1),
+    near:profile(.72,quality?1:.75,true),
+    far:profile(1.65,1.5,true),
+    max:profile(2.5,2,true)
+  };
+});
+export function districtDetail(quality,range) {
+  const choices=profiles[quality];
+  return Object.hasOwn(choices,range)?choices[range]:choices.auto;
+}
 
 /** Учитываем размер именно на экране. Разные пороги приближения и
  * удаления предотвращают дрожь на границе между сетками. */
-export function detailScore(cam,n,active,projected={}) {
+export function detailScore(cam,n,active,projected={},range=1) {
   const size=sizes.get(n.kitId);
   if(!size) return 0;
   const s=n.scale||1,h=size.height*s*(n.scaleY||1);
@@ -32,17 +59,18 @@ export function detailScore(cam,n,active,projected={}) {
   const d=Math.max(h,size.width*s*(n.scaleX||1),size.depth*s*(n.scaleZ||1))*a.scale;
   const small=Math.max(size.width,size.height,size.depth)<=4;
   const threshold=small?(active?78:106):(active?122:166);
-  if(d<threshold || a.x<-d*.58 || a.y<-d*.58 || a.x>cam.vw+d*.58 || a.y>cam.vh+d*.58) return 0;
+  const landmark=LANDMARK.test(n.kitId);
+  if(d*range*(landmark?1.35:1)<threshold || a.x<-d*.58 || a.y<-d*.58 || a.x>cam.vw+d*.58 || a.y>cam.vh+d*.58) return 0;
   // A road seen edge-on has a very large projected length, but rarely needs
   // more detail than an entire prop in front of it. Keep a separate priority
   // for selected items below.
-  const bias=FLOOR_KIT.test(n.kitId)?.30:small?1.48:1;
+  const bias=FLOOR_KIT.test(n.kitId)?.30:small?1.48:landmark?1.32:1;
   // At eye level a distant palace can still span most of the viewport.
   // Reserve the closest detail for the street, props and people at our feet.
   const street=cam.plan?0:Math.min(1,Math.max(0,(22-(cam.dist??22))/14));
   const proximity=1+street*1.6*Math.min(1,Math.max(0,(43-a.depth)/28));
   const onScreen=a.x>=0&&a.x<=cam.vw&&a.y>=0&&a.y<=cam.vh;
-  return bias*proximity*(onScreen?1:.63)*(active?1.055:1)*Math.min(d,cam.vh*1.3)/(1+Math.hypot(a.x/cam.vw-.5,a.y/cam.vh-.5));
+  return bias*proximity*(onScreen?1:.63)*(active?1.28:1)*Math.min(d,cam.vh*1.3)/(1+Math.hypot(a.x/cam.vw-.5,a.y/cam.vh-.5));
 }
 
 // The bounding sphere also covers diagonal assemblies and elongated bridges.
@@ -106,7 +134,7 @@ export class WorkshopInstances {
     disposeMesh(this.gl,level.gpu);
   }
 
-  detail(group,pinned,remaining) {
+  detail(group,pinned,remaining,limits) {
     if(group.triangles>remaining)return null;
     const cached=this.detailGroups.get(group);
     if(cached) return cached;
@@ -116,8 +144,8 @@ export class WorkshopInstances {
     group.triangles=mesh.indices.length/3;
     if(group.triangles>remaining)return null;
     const bytes=mesh.vertices.byteLength+mesh.indices.byteLength+group.array.byteLength;
-    if(bytes>CACHE_BYTES) return null;
-    while(this.detailGroups.size>=CACHE_TYPES || this.detailBytes+bytes>CACHE_BYTES) {
+    if(bytes>limits.bytes) return null;
+    while(this.detailGroups.size>=limits.types || this.detailBytes+bytes>limits.bytes) {
       const stale=[...this.detailGroups.keys()].find(g=>!pinned.has(g));
       if(!stale) return null;
       this.release(stale);
@@ -132,15 +160,14 @@ export class WorkshopInstances {
     return level;
   }
 
-  update(selected,hovered,cam,moving,quality=2) {
-    const key=[cam.tx,cam.ty,cam.tz,cam.dist,cam.yaw,cam.pitch,cam.vw,cam.vh,cam.plan,quality,moving,hovered,...selected].join("|");
+  update(selected,hovered,cam,moving,quality=2,range="auto") {
+    const key=[cam.tx,cam.ty,cam.tz,cam.dist,cam.yaw,cam.pitch,cam.vw,cam.vh,cam.plan,quality,range,moving,hovered,...selected].join("|");
     if(!this.dirty&&this.selection===key) return;
     this.selection=key;
     this.dirty=false;
     const gl=this.gl;
     const candidates=[],point={};
-    const types=quality===1?7:CACHE_TYPES;
-    if(quality===0&&this.detailGroups.size)for(const group of this.detailGroups.keys()) this.release(group);
+    const limits=districtDetail(quality,range);
     let changed=false;
     for(const group of this.groups.values()){
       group.count=0;
@@ -150,9 +177,10 @@ export class WorkshopInstances {
         if(entry.culled!==culled)changed=true;
         entry.culled=culled;
         if(entry.culled)continue;
-        const score=quality&&detailScore(cam,entry.node,!!entry.detail,point);
+        const score=limits.scale&&detailScore(cam,entry.node,!!entry.detail,point,limits.scale);
         if(score) {
-          const focus=selected.has(entry.node.id)?cam.vh*5:hovered===entry.node.id?cam.vh*.62:0;
+          // Moving the mouse should highlight a prop, not replace nearby façades.
+          const focus=selected.has(entry.node.id)?cam.vh*5:0;
           candidates.push({entry,group,score:score+focus,focus});
         }
       }
@@ -167,16 +195,21 @@ export class WorkshopInstances {
     }
     candidates.sort((a,b)=>b.score-a.score);
     const picked=new Map(),pinned=new Set();
-    let remaining=quality===1?110000:MAX_TRIANGLES;
+    let remaining=limits.triangles;
     for(const {entry,group} of candidates) {
-      if(picked.size>=(quality===1?14:32)||remaining<256) break;
-      if(pinned.size>=types&&!pinned.has(group)) continue;
+      if(picked.size>=limits.instances||remaining<256) break;
+      if(pinned.size>=limits.types&&!pinned.has(group)) continue;
       if(moving&&!this.detailGroups.has(group)) continue;
-      const level=this.detail(group,pinned,remaining);
+      const level=this.detail(group,pinned,remaining,limits);
       if(!level||level.gpu.count/3>remaining) continue;
       remaining-=level.gpu.count/3;
       pinned.add(group);
       picked.set(entry,level);
+    }
+    // When the user lowers the range, also retire inactive high-detail buffers.
+    for(const group of this.detailGroups.keys()){
+      if(this.detailGroups.size<=limits.types && this.detailBytes<=limits.bytes) break;
+      if(!pinned.has(group)) this.release(group);
     }
     for(const group of this.groups.values()){
       for(const entry of group.members) {

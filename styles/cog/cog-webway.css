@@ -1640,7 +1640,7 @@
   display: block !important;
   z-index: 2;
 }
-#wh-sector .sx-webway.is-diorama .ww-stage-hint {
+#wh-sector .sx-webway.is-diorama .ww-stage .ww-stage-hint {
   top: 12px;
   left: 14px;
   bottom: auto;

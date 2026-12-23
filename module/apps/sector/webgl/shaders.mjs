@@ -794,7 +794,22 @@ export function startProgramBatch(gl, specs, parallel = false) {
       if (ext && pending.some(p => !gl.getProgramParameter(p.prog, ext.COMPLETION_STATUS_KHR))) return null;
       return finalizeProgramBatch(gl, pending);
     },
-    cancel() { releaseBatch(gl, pending); }
+    cancel({afterLink=false} = {}) {
+      if (!afterLink || !ext || !pending.length) return releaseBatch(gl, pending);
+      // ANGLE may still query the link status internally. Deleting the program
+      // before that query completes leaves INVALID_VALUE on a reused canvas.
+      const retired = pending.splice(0);
+      const deadline = Date.now() + 5000;
+      const release = () => {
+        if (gl.isContextLost?.()) return;
+        if (Date.now() < deadline && retired.some(p => !gl.getProgramParameter(p.prog, ext.COMPLETION_STATUS_KHR))) {
+          setTimeout(release, 32);
+          return;
+        }
+        releaseBatch(gl, retired);
+      };
+      release();
+    }
   };
 }
 
