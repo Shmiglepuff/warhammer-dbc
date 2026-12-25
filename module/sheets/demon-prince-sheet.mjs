@@ -33,7 +33,7 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["warhammer-dbc", "sheet", "actor", "demon-prince", "wh-holo", "wh-dp"],
       template: "systems/warhammer-dbc/templates/actor/demon-prince-sheet.hbs",
-      width: 960,
+      width: 1080,
       height: 920,
       tabs: [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "stats" }]
     });

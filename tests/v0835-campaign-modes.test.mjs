@@ -10,6 +10,7 @@ import {
 } from "../module/constants/campaign-modes.mjs";
 import {
   normalizeCampaignState, switchCampaignMode, computeRadialLayout,
+  clampRadialPos, snapRadialPosToOrbit,
   computeStealthSummary, computeWarfrontSummary,
   getActiveCampaignMode, getActiveCampaignModeMeta
 } from "../module/apps/campaign/state.mjs";
@@ -20,7 +21,12 @@ import {
   campaignUnitToBattleFormation, syncBattleOutcomeToCampaignUnit,
   syncCampaignUnitsToBattleHQ, pullBattleCasualtiesToCampaign
 } from "../module/apps/campaign/battle-bridge.mjs";
-import { computeRetinueAssistThreshold, renderRetinuePanel } from "../module/apps/campaign/radial-retinue.mjs";
+import {
+  computeRetinueAssistThreshold, renderRetinuePanel, wireRetinueRadialDrag
+} from "../module/apps/campaign/radial-retinue.mjs";
+import {
+  handleCampaignAction, saveRetinueMemberPosition
+} from "../module/apps/campaign/controller.mjs";
 import { normalizeProtectorateState } from "../module/apps/protectorate/state.mjs";
 import { CHANGELOG_RELEASES } from "../module/constants/changelogs.mjs";
 
@@ -359,4 +365,208 @@ test("Radial Retinue renders interactive action bar and computes assist check th
   assert.match(html, /data-pact="cm-ret-assist"/);
   assert.match(html, /data-pact="cm-ret-downtime"/);
   assert.match(html, /data-pact="cm-ret-actions"/);
+  assert.match(html, /data-can-drag="1"/);
+  assert.match(html, /class="cm-rad-node[^"]*is-draggable/);
+  assert.doesNotMatch(html, /data-pact="cm-ret-reset-pos"/, "Reset button hidden when no custom positions exist");
+
+  const playerHtml = renderRetinuePanel({ retinue: preset.retinue, modeKey: "inquisition", D: {}, isGM: false });
+  assert.match(playerHtml, /data-can-drag="0"/);
+  assert.doesNotMatch(playerHtml, /is-draggable/);
+});
+
+test("Radial Retinue custom positions: circular clamping, Shift orbit snap, 5+2 non-collision layout, dynamic spokes & persistence", async () => {
+  // 1. Clamping keeps dragged profiles inside the astrolabe circle (radius <= 246 around 300,300)
+  const clamped = clampRadialPos(900, 300);
+  assert.equal(clamped.x, 546);
+  assert.equal(clamped.y, 300);
+  assert.deepEqual(clampRadialPos("bad", undefined), { x: 300, y: 300 });
+
+  // 2. Orbit snap snaps near center to (300,300) and outer drags onto rInner / rOuter
+  assert.deepEqual(snapRadialPosToOrbit(315, 290), { x: 300, y: 300 });
+  const snappedOuter = snapRadialPosToOrbit(510, 300, { rInner: 142, rOuter: 218 });
+  assert.equal(snappedOuter.x, 518);
+  assert.equal(snappedOuter.y, 300);
+
+  // 3. 5-inner + 2-outer auto-layout (user's exact party shape) must not place an outer node on the exact angle of an inner node
+  const party52 = {
+    members: [
+      { id: "c", name: "Лидер", ring: "center" },
+      ...Array.from({ length: 5 }, (_, i) => ({ id: `i${i}`, name: `Офицер ${i}`, ring: "inner" })),
+      { id: "o0", name: "Агент 1", ring: "outer" },
+      { id: "o1", name: "Агент 2", ring: "outer" }
+    ]
+  };
+  const lay52 = computeRadialLayout(party52);
+  const inAng = lay52.nodes.filter(n => n.ring === "inner").map(n => Math.atan2(n.y - 300, n.x - 300));
+  const outAng = lay52.nodes.filter(n => n.ring === "outer").map(n => Math.atan2(n.y - 300, n.x - 300));
+  for (const oa of outAng) {
+    for (const ia of inAng) {
+      let diff = Math.abs(oa - ia);
+      if (diff > Math.PI) diff = 2 * Math.PI - diff;
+      assert.ok(diff >= (15 * Math.PI) / 180, `5+2 outer node collided with inner spoke (${(diff * 180 / Math.PI).toFixed(1)} deg)`);
+    }
+  }
+
+  // 4. Custom posX/posY override node coordinates, move connected SVG spokes, survive normalize + switchCampaignMode
+  const preset = buildCampaignPreset("inquisition");
+  const movedId = preset.retinue.members[1].id;
+  preset.retinue.members[1].posX = 435.4;
+  preset.retinue.members[1].posY = 188.2;
+  const norm = normalizeCampaignState(preset);
+  assert.equal(norm.retinue.members[1].posX, 435.4);
+  assert.equal(norm.retinue.members[1].posY, 188.2);
+  assert.equal(norm.retinue.members[0].posX, null);
+
+  const layCustom = computeRadialLayout(norm.retinue);
+  assert.equal(layCustom.hasCustomPositions, true);
+  const movedNode = layCustom.nodes.find(n => n.member.id === movedId);
+  assert.equal(movedNode.x, 435.4);
+  assert.equal(movedNode.y, 188.2);
+  assert.equal(movedNode.hasCustomPos, true);
+  const spoke = layCustom.edges.find(e => e.toId === movedId);
+  assert.ok(spoke);
+  assert.equal(spoke.x2, 435.4);
+  assert.equal(spoke.y2, 188.2);
+
+  // Vault round-trip preserves custom coordinates across campaign mode switches
+  const sw = switchCampaignMode(norm, "guard");
+  const restored = switchCampaignMode(sw, "inquisition");
+  assert.equal(restored.retinue.members[1].posX, 435.4);
+  assert.equal(restored.retinue.members[1].posY, 188.2);
+
+  // Reset controls appear in toolbar & inspector when custom positions exist
+  const htmlCustom = renderRetinuePanel({ retinue: norm.retinue, modeKey: "inquisition", D: { cmRetSel: movedId }, isGM: true });
+  assert.match(htmlCustom, /data-pact="cm-ret-reset-pos"/);
+  assert.match(htmlCustom, /data-pact="cm-ret-reset-one"/);
+  assert.match(htmlCustom, /data-from="/);
+  assert.match(htmlCustom, /data-to="/);
+
+  // 5. Persistence & reset controller actions via mocked Foundry world settings
+  const prevGame = globalThis.game;
+  const prevUi = globalThis.ui;
+  let savedProt = normalizeProtectorateState({ campaign: norm });
+  try {
+    globalThis.game = {
+      user: { isGM: true },
+      settings: {
+        get: () => savedProt,
+        set: async (_ns, _k, v) => { savedProt = v; }
+      }
+    };
+    globalThis.ui = { notifications: { info: () => {}, warn: () => {} } };
+
+    let renders = 0;
+    await saveRetinueMemberPosition(movedId, 210, 420, () => { renders++; });
+    assert.equal(savedProt.campaign.retinue.members[1].posX, 210);
+    assert.equal(savedProt.campaign.retinue.members[1].posY, 420);
+    assert.equal(renders, 1);
+
+    await handleCampaignAction("cm-ret-reset-one", { dataset: { id: movedId } }, {}, { render: () => { renders++; } });
+    assert.equal(savedProt.campaign.retinue.members[1].posX, null);
+    assert.equal(savedProt.campaign.retinue.members[1].posY, null);
+
+    await saveRetinueMemberPosition(movedId, 160, 260, () => {});
+    await saveRetinueMemberPosition(norm.retinue.members[0].id, 310, 290, () => {});
+    await handleCampaignAction("cm-ret-reset-pos", { dataset: {} }, {}, { render: () => {} });
+    assert.ok(savedProt.campaign.retinue.members.every(m => m.posX === null && m.posY === null));
+  } finally {
+    globalThis.game = prevGame;
+    globalThis.ui = prevUi;
+  }
+});
+
+test("wireRetinueRadialDrag moves medallion & SVG spokes live, suppresses post-drag click, supports Shift-snap, Escape cancel & arrow keys", async () => {
+  const makeTarget = () => {
+    const map = new Map();
+    return {
+      addEventListener(type, fn, cap = false) {
+        const k = `${type}:${Boolean(cap)}`;
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push(fn);
+      },
+      removeEventListener(type, fn, cap = false) {
+        const k = `${type}:${Boolean(cap)}`;
+        const arr = map.get(k);
+        if (arr) map.set(k, arr.filter(x => x !== fn));
+      },
+      emit(type, ev = {}, cap = false) {
+        const arr = [...(map.get(`${type}:${Boolean(cap)}`) || [])];
+        for (const fn of arr) fn(ev);
+      }
+    };
+  };
+
+  const doc = makeTarget();
+  const win = makeTarget();
+  doc.defaultView = win;
+
+  const makeClassList = () => {
+    const s = new Set();
+    return { add: (...a) => a.forEach(x => s.add(x)), remove: (...a) => a.forEach(x => s.delete(x)), has: (x) => s.has(x) };
+  };
+
+  const spoke = {
+    dataset: { from: "c", to: "m1" },
+    attrs: { x1: "300", y1: "300", x2: "442", y2: "300" },
+    setAttribute(k, v) { this.attrs[k] = v; }
+  };
+  const node = {
+    dataset: { id: "m1", name: "Ганс Кайзер", rx: "442", ry: "300" },
+    style: { left: "73.7%", top: "50%" },
+    classList: makeClassList(),
+    closest(sel) { return sel.includes("cm-rad-node") ? this : null; }
+  };
+  const live = { textContent: "" };
+  const stage = Object.assign(makeTarget(), {
+    ownerDocument: doc,
+    dataset: { rInner: "142", rOuter: "218", canDrag: "1" },
+    classList: makeClassList(),
+    contains: (el) => el === node,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 600 }),
+    querySelector: (sel) => sel === ".cm-rad-live" ? live : null,
+    querySelectorAll: (sel) => sel === ".cm-rad-spoke" ? [spoke] : []
+  });
+  const container = {
+    dataset: {},
+    querySelectorAll: (sel) => sel.includes("cm-rad-stage") ? [stage] : []
+  };
+
+  const commits = [];
+  wireRetinueRadialDrag(container, { isGM: true, onMoveCommit: (id, x, y) => commits.push({ id, x, y }) });
+
+  // 1. Drag m1 by (+40, -60) -> (482, 240); spoke updates live & click immediately after is suppressed
+  stage.emit("pointerdown", { button: 0, pointerId: 1, clientX: 442, clientY: 300, target: node });
+  doc.emit("pointermove", { pointerId: 1, clientX: 482, clientY: 240, shiftKey: false });
+  assert.equal(node.classList.has("is-dragging"), true);
+  assert.equal(node.dataset.rx, "482");
+  assert.equal(node.dataset.ry, "240");
+  assert.equal(spoke.attrs.x2, "482");
+  assert.equal(spoke.attrs.y2, "240");
+
+  doc.emit("pointerup", { pointerId: 1 });
+  assert.equal(node.classList.has("is-dragging"), false);
+  assert.equal(commits.length, 1);
+  assert.deepEqual(commits[0], { id: "m1", x: 482, y: 240 });
+
+  let stopped = false;
+  stage.emit("click", { preventDefault() {}, stopPropagation() { stopped = true; } }, true);
+  assert.equal(stopped, true, "Immediate post-drag synthetic click must be suppressed");
+
+  // 2. Escape mid-drag reverts node and spoke cleanly without committing
+  stage.emit("pointerdown", { button: 0, pointerId: 2, clientX: 482, clientY: 240, target: node });
+  doc.emit("pointermove", { pointerId: 2, clientX: 400, clientY: 200, shiftKey: false });
+  assert.equal(node.dataset.rx, "400");
+  win.emit("keydown", { key: "Escape", preventDefault() {}, stopPropagation() {} });
+  assert.equal(node.dataset.rx, "482");
+  assert.equal(node.dataset.ry, "240");
+  assert.equal(spoke.attrs.x2, "482");
+  assert.equal(commits.length, 1, "Cancelled drag must not commit");
+
+  // 3. Keyboard arrow key nudges by 12 units and commits cleanly
+  stage.emit("keydown", { key: "ArrowLeft", shiftKey: false, altKey: false, target: node, preventDefault() {} });
+  assert.equal(node.dataset.rx, "470");
+  assert.equal(spoke.attrs.x2, "470");
+  await new Promise(r => setTimeout(r, 280));
+  assert.equal(commits.length, 2);
+  assert.deepEqual(commits[1], { id: "m1", x: 470, y: 240 });
 });

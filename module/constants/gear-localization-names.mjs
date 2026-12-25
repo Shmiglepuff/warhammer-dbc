@@ -242,6 +242,7 @@ export const GEAR_LIBRARY_NAMES = Object.freeze({
   "reductor": "Редуктор (Астартес)",
   "rendering kit": "Раздирающий Комплект",
   "repulsion shield dome": "Силовой Отталкивающий Купол",
+  "resonance device": "Резонанс Устройство",
   "resonator shard": "Осколок Резонатора",
   "respirator": "Респиратор",
   "retinal display": "Ретинальный Дисплей",

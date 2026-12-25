@@ -4,6 +4,7 @@
 // Mental Fortitude и Feast of Fear.
 
 import { hasHomeworld } from "../constants/homeworlds.mjs";
+import { resolveCombatTraits } from "../constants/combat-traits-mechanics.mjs";
 import { actorItemsArray } from "./utils.mjs";
 
 const NS = "warhammer-dbc";
@@ -110,6 +111,37 @@ export function evaluateFatiguePenalty(actor, charKey, opts = {}) {
       immune: true,
       suppressed: true,
       reason: "Ярость (Frenzy): игнорирует штраф −10 от Усталости"
+    };
+  }
+
+  // Бесконечный Крестовый Поход (Чудо Веры I Круга): игнорирует штрафы от первых 2 уровней Усталости
+  // (не игнорирует неблокируемую усталость после «Духа Мученика»).
+  if (!_readFlag(actor, NS, "martyrFatigueLock")) {
+    let miracleIgnoreFat = 0;
+    for (const ef of (actor?.effects || [])) {
+      if (!ef || ef.disabled) continue;
+      const fm = _readFlag(ef, NS, "faithMiracle");
+      if (Number(fm?.ignoreFatigueLevels) > miracleIgnoreFat) {
+        miracleIgnoreFat = Number(fm.ignoreFatigueLevels);
+      }
+    }
+    if (miracleIgnoreFat > 0 && fatVal <= miracleIgnoreFat) {
+      return {
+        penalty: 0,
+        immune: true,
+        suppressed: true,
+        reason: `Бесконечный Крестовый Поход (Усталость ${fatVal} ≤ ${miracleIgnoreFat})`
+      };
+    }
+  }
+
+  const ctFatigue = resolveCombatTraits(actor);
+  if (ctFatigue.fatigueIgnoreLevels > 0 && fatVal <= ctFatigue.fatigueIgnoreLevels && !_readFlag(actor, NS, "martyrFatigueLock")) {
+    return {
+      penalty: 0,
+      immune: true,
+      suppressed: true,
+      reason: `Отвратительная Стойкость (Усталость ${fatVal} ≤ ${ctFatigue.fatigueIgnoreLevels})`
     };
   }
 

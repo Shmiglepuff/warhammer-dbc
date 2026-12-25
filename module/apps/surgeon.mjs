@@ -15,6 +15,7 @@ import { implantCatColor } from "../constants/body-map.mjs";
 import { effectiveImplantQuality, isMechanicusFrame, resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 import { buildBioscan } from "../sheets/bioscan.mjs";
 import { MECHADENDRITE_PRESET_ORDER, MECHADENDRITE_PRESET_META, resolveSingleMechadendritePreset } from "../sheets/bioscan-mechadendrites.mjs";
+import { buildScourgeNaturalWeaponData } from "../constants/scourge-natural-weapons.mjs";
 import { SURGEON_SLOT_TEMPLATE, ensureTemplates } from "../helpers/template-loader.mjs";
 import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
@@ -56,6 +57,21 @@ const SYSTEMS = SURGEON_SYSTEMS;
 
 const _surgeonWinId = (actor) => "wh-surgeon-" + String(actor?.uuid || actor?.id || "").replace(/[^A-Za-z0-9_-]/g, "-");
 const _canEditActor = (actor) => !!(actor && (game.user?.isGM || actor.isOwner));
+
+/** Создаёт естественное оружие Бичевателя для установленного биоимпланта (дедуплицировано по grantedByImplantId). */
+export async function ensureScourgeNaturalWeapon(actor, implantItem) {
+  if (!actor || !implantItem) return null;
+  const scourgeWpn = buildScourgeNaturalWeaponData(implantItem);
+  if (!scourgeWpn) return null;
+  const implId = implantItem.id || implantItem._id;
+  const items = Array.isArray(actor.items) ? actor.items : (actor.items?.contents ?? [...(actor.items || [])]);
+  const exists = items.some(i => i?.type === "weapon" && (
+    i.flags?.[NS]?.grantedByImplantId === implId || i.getFlag?.(NS, "grantedByImplantId") === implId
+  ));
+  if (exists) return null;
+  const res = await actor.createEmbeddedDocuments("Item", [scourgeWpn]);
+  return Array.isArray(res) ? res[0] : res;
+}
 
 export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
@@ -350,6 +366,10 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
 
+  async _ensureScourgeNaturalWeapon(actor, implantItem) {
+    return ensureScourgeNaturalWeapon(actor, implantItem);
+  }
+
   async _installFromKey(key) {
     if (this._busy) return;
     const actor = this.actor;
@@ -378,6 +398,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
           patch["system.quality"] = this._catQuality;
         }
         await activateImplant(actor, item, patch, framePlan.toExtract);
+        await this._ensureScourgeNaturalWeapon(actor, item);
         const repNote = replaced.length ? ` (заменён: ${replaced.join(", ")})` : "";
         ui.notifications?.info(`Имплантировано со склада: ${splitImplantTitle(item.name).ru}${side ? (side === "left" ? " (Л)" : " (П)") : ""}${repNote}`);
         this._scheduleRender();
@@ -445,6 +466,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       }
       const qTag = !framePlan.isFrame && QUAL[obj.system?.quality] ? ` · ${QUAL[obj.system.quality]}` : "";
       const repNote = replaced.length ? ` (заменён: ${replaced.join(", ")})` : "";
+      await this._ensureScourgeNaturalWeapon(liveActor, created);
       ui.notifications?.info(`Имплантировано: ${entry.ruName}${side ? (side === "left" ? " (Л)" : " (П)") : ""}${qTag}${repNote}`);
       this._scheduleRender();
     } catch (err) {
@@ -486,6 +508,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
         defaultInstalled: sysDef.defaultInstalled || ""
       });
       const [created] = await actor.createEmbeddedDocuments("Item", [obj]);
+      await this._ensureScourgeNaturalWeapon(actor, created);
       this._customDraft = { ...this._customDraft, name: "", effect: "" };
       this._view = "body";
       ui.notifications?.info(`Создан и установлен имплант: ${name}`);
@@ -602,6 +625,8 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       const item = actor.items.get(b.dataset.remove);
       if (!item) return;
       await item.unsetFlag(NS, NS_INST);
+      const grantedWpns = actor.items.filter(i => i.type === "weapon" && i.flags?.[NS]?.grantedByImplantId === item.id).map(i => i.id);
+      if (grantedWpns.length) await actor.deleteEmbeddedDocuments("Item", grantedWpns);
       if (item.system?.shield?.status === "active" || item.system?.shield?.equipped) {
         const shPatch = { "system.shield.status": "inactive", "system.shield.equipped": false };
         if (!item.system.shield.isSpecialRating) shPatch["system.shield.currentRating"] = 0;

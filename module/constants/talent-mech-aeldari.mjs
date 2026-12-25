@@ -17,6 +17,17 @@ const isShurikenOrRocket = (w) => ["shuriken", "rocket", "launcher"].includes(w?
 const isMono = (props) => (props || []).some(p => p.key === "monofilament");
 const isDrukhariWeapon = (w) => ["splinter", "darklight"].includes(w?.system?.weaponType || "")
   || /друкхари|оскол|т[ёе]мн[а-яё]*\s+копь|теплов[а-яё]*\s+копь|дезинтегратор|оссефактор|шреддер|разжижитель|бластер|splinter|darklight/i.test(`${w?.name || ""} ${w?.folder?.name || ""}`);
+const isAssassinElimWpn = (w) => {
+  const nm = `${w?.name || ""} ${w?.system?.special || ""}`;
+  return /нож|кинжал|knife|dagger|игольч|needle/i.test(nm)
+    || (w?.system?.weaponType === "splinter" && w?.system?.weaponClass === "pistol");
+};
+const hasQuietElimTrait = (a) => (a?.items || []).some?.(i =>
+  i?.type === "trait" && /^Quiet Elimination\b/i.test(String(i.name || ""))
+);
+const hasSilentElimEntry = (a) => (a?.items || []).some?.(i =>
+  (i?.type === "talent" || i?.type === "trait") && /^(?:Silent Elimination\b|Тихое Устранение$)/i.test(String(i.name || "").trim())
+);
 
 export const TALENT_MECH_AELDARI = {
   // ── Друкхари и Таланты Боли ────────────────────────────────────────────────
@@ -75,17 +86,17 @@ export const TALENT_MECH_AELDARI = {
 
   // ── Друкхари — Элиты (Ведьма, Суккуб, Ламия, Длань Архонта, Инкуб) ─────────
   "Bloodbride": {
-    test: [{ char: ["ws", "wp"], mod: 0, note: "Кровавая Невеста: вход/выход из Ярости свободным действием без штрафов; убийство в Ярости → +1 ОД на доп. атаку (до +3)." }]
+    test: [{ char: ["ws", "wp"], mod: 0, note: "Кровавая Невеста: вход/выход из Ярости свободным действием без штрафов (кроме штрафа к BS); убийство в Ярости → +1 ОД (не для Атак)." }]
   },
   "Superagility": {
     dmgIn: { superagility: true },
     test: [{ skill: ["dodge"], char: ["ag"], mod: 0, when: (a) => `Сверхловкость (без брони/Ведьмин костюм): −${half(bonus(a, "ag"))} видимого урона (мин 1) и −${Math.ceil(bonus(a, "ag") / 3)} попад. очередей, быстрых и молниеносных атак (мин 1)` }]
   },
   "Lhamaean Kiss": {
-    test: [{ skill: ["trade"], mod: 10, when: "Ламеянский Поцелуй (Chymist I+10 vs T+0): 1d5 непоглощ. C(Tx)/Успех, Toxic (+1)" }]
+    test: [{ skill: ["trade"], mod: 10, when: "Ламийский Поцелуй (Chymist I+10 vs T+0): 1d5 непоглощ. C(Tx)/Успех, Toxic (+1); воздушный поцелуй в T.b м (BS+30 в Голову, 1d10+I.b C(Tx), 0 Pen)" }]
   },
   "Salt On The Wound": {
-    test: [{ char: ["ag"], mod: 10, when: "после непоглощ. урона нанести яд Рана/Контакт (−10 сопротивление цели)" }]
+    test: [{ char: ["ag"], mod: 10, when: (a) => `после непоглощ. урона достать с удобной разгрузки яд Рана/Контакт (−${bonus(a, "int") * 2} сопротивление цели)` }]
   },
   "Hands In A Poison": {
     test: [{ char: ["t"], mod: 0, note: "Руки В Яде: иммунитет к ядам R≤2 (низших рас R≤3), авто-распознавание; касание без перчаток наносит Best.Q Смертельный Яд." }]
@@ -342,10 +353,27 @@ export const TALENT_MECH_AELDARI = {
   },
   "Silent Elimination": {
     hit: [{ melee: true, mod: 20, when: "атака Врасплох со спины (Незримая, +1d10 и +1/СУ к Dmg)" }],
+    roll: ({ actor, weapon, aimTarget }) => {
+      if (!hasQuietElimTrait(actor)) return null;
+      const aim = aimTarget?.value || "";
+      if (aim !== "joint" && aim !== "eye") return null;
+      return isAssassinElimWpn(weapon)
+        ? { props: [{ key: "tearing" }], label: "Quiet Elimination (Шея/Глаза): Tearing" }
+        : null;
+    },
     toggle: {
-      melee: true,
-      label: "Тихое Устранение (Врасплох со спины): +1d10 Dmg (+1/СУ)",
-      fx: (_a, ctx) => ({ bonusDice: 1, dmg: Math.max(0, Number(ctx?.deg) || 0), label: "Silent Elimination: +1d10 Dmg (+1/СУ)" })
+      label: "Тихое Устранение (Врасплох): +1d10 Dmg (+1/СУ для Мимика; бесшумная гибель)",
+      fx: (a, ctx) => {
+        const isMime = hasSilentElimEntry(a) || !hasQuietElimTrait(a);
+        const degDmg = isMime ? Math.max(0, Number(ctx?.deg) || 0) : 0;
+        return {
+          bonusDice: 1,
+          dmg: degDmg,
+          label: degDmg > 0
+            ? `Silent Elimination: +1d10 Dmg (+${degDmg} за СУ)`
+            : "Quiet Elimination: +1d10 Dmg (Врасплох, бесшумная гибель)"
+        };
+      }
     }
   },
   "To Fan The Flames": {

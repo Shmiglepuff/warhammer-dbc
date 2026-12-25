@@ -6,6 +6,7 @@ import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
          RIG_COMFORT, RIG_SLOT_SIZES }           from "../../constants/items.mjs";
 import { resolveRigProfile, RIG_COMFORT_LABEL }  from "../../constants/rig.mjs";
 import { implantMech, isImplantToggleActive, formatImplantAutoChips, resolveActorFrameState } from "../../constants/implant-mechanics.mjs";
+import { formatMutationAutoChips } from "../../constants/mutation-effects.mjs";
 import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/disease-meta.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
@@ -46,6 +47,11 @@ export function applyCharacterContext(item, context, addons = {}) {
     }
     context.hasLegacyCharBonus = Boolean(sys.effects.charBonusStat || Number(sys.effects.charBonusValue));
     context.hasLegacyArmourAll = Boolean(Number(sys.effects.armourAll));
+  }
+
+  // ── Мутация / Дар Бога: выбор субмутации и роспись авто-механик ────────────
+  if (item.type === "mutation") {
+    context.mutationMech = formatMutationAutoChips(item, item.parent || null);
   }
 
   // ── Талант: склонности ─────────────────────────────────────────────────────

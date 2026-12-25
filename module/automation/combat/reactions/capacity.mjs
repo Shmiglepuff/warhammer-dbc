@@ -173,6 +173,9 @@ export function calcDetailedReactions(actor) {
     actor.type === "vehicle"
     && Boolean(sys.derived?.extraSwerveReaction || sys.derived?.traitFlags?.extraSwerveReaction)
   ) ? 1 : 0;
+  const vehCrewTalents = actor.type === "vehicle" ? (sys.derived?.crewTalents || {}) : {};
+  const vehParryReact = Math.max(0, Number(vehCrewTalents.parryExtraReaction) || 0);
+  const vehCrewBaseReact = Math.max(0, (Number(vehCrewTalents.extraReaction) || 0) - vehParryReact);
 
   const frenzied = isFrenziedActor(actor);
   const battleRage = frenzied ? actorHasBattleRage(actor) : false;
@@ -189,10 +192,12 @@ export function calcDetailedReactions(actor) {
   if (xenos.base != null) notes.push("Последний Актёр · базовые Реакции равны A.b");
   if (xenos.parryOnly) notes.push("Гидрае · +" + xenos.parryOnly + " только для Парирования");
   notes.push(...(loyal.notes || []));
-  const base = (xenos.base ?? (1 + racialReact)) + extra.base + hrReact + (loyal.base || 0);
+  if (vehParryReact > 0) notes.push(`Адамантиевое Парирование (экипаж): +${vehParryReact} Реакция (только Парирование)`);
+  if (vehCrewBaseReact > 0) notes.push(`Таланты пилота: +${vehCrewBaseReact} базовая Реакция`);
+  const base = (xenos.base ?? (1 + racialReact)) + extra.base + hrReact + (loyal.base || 0) + vehCrewBaseReact;
   let evadeOnly = stepAsideBonus + defStanceReact + danceOfDeathReact + extra.evadeOnly + (loyal.evadeOnly || 0);
   let dodgeOnly = (loyal.dodgeOnly || 0) + extra.dodgeOnly + vehSwerveReact + (hasCognitionOfDance ? 1 : 0);
-  let parryOnly = extra.parryOnly + (loyal.parryOnly || 0) + xenos.parryOnly;
+  let parryOnly = extra.parryOnly + (loyal.parryOnly || 0) + xenos.parryOnly + vehParryReact;
   if (elitePassives(items).has("guard") && (!frenzied || battleRage)) {
     parryOnly++;
     notes.push("Охранный Клинок · +1 Реакция только для Парирования");

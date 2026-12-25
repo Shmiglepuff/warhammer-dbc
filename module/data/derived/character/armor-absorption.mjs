@@ -5,6 +5,7 @@
 
 import { getArmorModEffects, armorModApForLocation } from "../../../combat/armor-mods.mjs";
 import { shieldArmorByLocation } from "../../../combat/hand-shield.mjs";
+import { getCorrosiveDegradation, checkHardArmorOverlap } from "../../../combat/weapon-fx-wave4.mjs";
 import { qualityEffects } from "../../../constants/quality.mjs";
 import { fieldModeEffects, builtInArmorShieldFor } from "../../../constants/drukhari-armor-fields.mjs";
 import { isHelmetOffEffective } from "../../../constants/power-armour-history.mjs";
@@ -141,7 +142,8 @@ export function prepareArmorAbsorption(ctx) {
     for (const k of HIT_LOCATIONS) {
       const rawVal = Number(s[k]) || 0;
       const effBase = (isLaughingGodMantle && rawVal === 0) ? laughingGodBaseAP : rawVal;
-      ap[k] = calcLocationAP(effBase, k, calcOpts);
+      const corroded = getCorrosiveDegradation(item, k);
+      ap[k] = Math.max(0, calcLocationAP(effBase, k, calcOpts) - corroded);
     }
     if (hsInfo) {
       system.hardenedSkin = {
@@ -368,14 +370,15 @@ export function prepareArmorAbsorption(ctx) {
     const sg = Number(m.system?.effects?.safeGuardArmAp) || (/Безопасная\s+Гарда/i.test(String(m.name || "")) ? 2 : 0);
     if (sg > safeGuardArmAp) safeGuardArmAp = sg;
   }
-  const chaosFuryActive = Boolean(chaosFury && system.conditions?.frenzy);
+  const chaosFuryActive = Boolean(chaosFury && (system.conditions?.frenzied || system.conditions?.frenzy));
 
   const armorManual = system.armor || {};
   const shieldAP = shieldArmorByLocation(actor);
   system.shieldArmor = shieldAP;
   system.armorQualityMods = armorQualityMods;
   const carapaceAP = { body: system.physio?.carapace ? 4 : 0 };
-  const wornAP = (k) => Math.max(armorFromItems[k], armorManual[k] || 0, carapaceAP[k] || 0);
+  const manualAP = (k) => Math.max(0, (Number(armorManual[k]) || 0) - getCorrosiveDegradation(actor, k));
+  const wornAP = (k) => Math.max(armorFromItems[k], manualAP(k), carapaceAP[k] || 0);
   const apPen = diseaseApAllPenalty;
 
   // Имплантные добавки брони/поглощения, зависящие от финального T.b и качества (Гемункулы, Друкхари, Ядро)
@@ -415,7 +418,7 @@ export function prepareArmorAbsorption(ctx) {
 
   const natural = Object.fromEntries(HIT_LOCATIONS.map(k => [k, effTraitArmourAll + traitArmorLoc[k]]));
   const withNat = (acc, useShield = true) => Object.fromEntries(HIT_LOCATIONS.map(k =>
-    [k, Math.max(0, Math.max(acc[k] || 0, armorManual[k] || 0, carapaceAP[k] || 0) + (useShield ? (shieldAP[k] || 0) : 0) + natural[k] - apPen)]));
+    [k, Math.max(0, Math.max(acc[k] || 0, manualAP(k), carapaceAP[k] || 0) + (useShield ? (shieldAP[k] || 0) : 0) + natural[k] - apPen)]));
 
   const tbMult = Math.max(1, Number(ctx.implantTbMult) || 1);
   const effSoakTb = tb * tbMult;
@@ -471,6 +474,7 @@ export function prepareArmorAbsorption(ctx) {
     openHelmet:     hasOpenHeadArmor && !hasClosedHeadArmor,
     wraithboneRegen: effectiveArmorProps.includes("wraithboneRegen"),
     hardOverlapZones,
+    hardOverlapWarning: checkHardArmorOverlap(actor, { helmetlessEnabled }).warning || "",
     headRedirectToBody,
     headRedirectSource,
     kataphronOverheatSink,

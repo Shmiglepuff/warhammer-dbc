@@ -105,6 +105,34 @@
 
 {{!-- Мутация --}}
 {{#if (eq item.type "mutation")}}
+{{#if mutationMech.any}}
+<div class="item-section implant-mech">
+  <div class="item-section-title">АВТОМАТИКА МУТАЦИИ <span class="implant-mech-tag">авто-расчёт</span></div>
+  {{#if mutationMech.subOptions.length}}
+  <div class="weapon-row" style="margin-bottom:4px;">
+    <label class="wr-label">Субмутация</label>
+    <select name="system.specialization" class="wr-select-sm" style="min-width:190px;">
+      <option value="">— без субмутации —</option>
+      {{#each mutationMech.subOptions as |sub|}}
+      <option value="{{sub}}" {{#if (eq ../mutationMech.currentSub sub)}}selected{{/if}}>{{sub}}</option>
+      {{/each}}
+    </select>
+  </div>
+  {{/if}}
+  {{#if mutationMech.chips.length}}
+  <div class="implant-mech-auto">
+    <span class="implant-mech-lbl">Эффекты:</span>
+    {{#each mutationMech.chips as |c|}}<span class="implant-mech-chip">{{c}}</span>{{/each}}
+  </div>
+  {{/if}}
+  {{#if mutationMech.testChips.length}}
+  <div class="implant-mech-row">
+    <span class="implant-mech-lbl">Тесты:</span>
+    {{#each mutationMech.testChips as |t|}}<span class="implant-mech-chip is-skill">{{t}}</span>{{/each}}
+  </div>
+  {{/if}}
+</div>
+{{/if}}
 <div class="item-section">
   <div class="item-section-title">ЧТО ДАЁТ (описание)</div>
   <textarea name="system.benefit" class="item-textarea"

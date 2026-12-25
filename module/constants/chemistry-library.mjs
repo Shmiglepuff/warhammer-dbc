@@ -53,6 +53,7 @@ const _CHEMISTRY_LIBRARY = [
     system: {
       description: "Мощный препарат, выводящий токсины из организма, часто вызывая тошноту.",
       drugCategory: "medicine", deliveryMethod: "injection", availability: -1, quantity: 1,
+      toxicity: 0, instant: true,
       effect: "Немедленно прекращает эффекты и пост-эффекты всех химикатов и ядов.",
       specialEffects: { counteractsDrugs: true },
       hasAfterEffect: true,
@@ -89,7 +90,7 @@ const _CHEMISTRY_LIBRARY = [
       duration: "1d5+T.b",
       effect: "1d5+T.b минут: +20 на тесты против ядов, длительность ядов вдвое, d10→d5 в уроне ядов; но −5 к S и Ag.",
       statMods: { s: -5, ag: -5 },
-      specialEffects: { bonusVsPoisons: 20 }
+      specialEffects: { bonusVsPoisons: 20, countertox: true }
     }
   },
   {
@@ -1012,7 +1013,7 @@ const _CHEMISTRY_LIBRARY = [
       book: "aeldari-branches",
       description: "Специализированный детокс Комморага (Книга Аэльдари: Ответвления; на 1 редкость ниже базового Детокса). Работает только на друкхари.",
       drugCategory: "medicine", deliveryMethod: "injection", availability: -2, quantity: 1,
-      duration: "1 минута",
+      duration: "1 минута", toxicity: 0, instant: true,
       effect: "Работает только на друкхари и НЕ Оглушает при использовании. В течение 1 минуты выводит токсины из организма (бесполезен против более быстродействующих препаратов), снижает Токсичность на 1 за каждый выведенный препарат и ослабляет пост-эффекты вдвое. Остаток Токсичности проходит сам.",
       specialEffects: { counteractsDrugs: true, customEffect: "Только друкхари; не Оглушает; −1 Токсичность/препарат; пост-эффекты ÷2." },
       hasAfterEffect: false

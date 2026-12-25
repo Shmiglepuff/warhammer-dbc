@@ -64,6 +64,11 @@ export function defenderActor(message) {
 /** Данные урона из data-атрибутов кнопки «Применить урон». */
 export function dmgFromDataset(ds = {}) {
   const distortionRating = Math.max(0, safeInt(ds.distortionRating, 0) || safeInt(ds.distortion, 0));
+  const rawCorrosive     = String(ds.corrosiveRating ?? ds.corrosive ?? "").trim();
+  const corrosiveFormula = /^\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?$/i.test(rawCorrosive) ? rawCorrosive : "";
+  const corrosiveRating  = corrosiveFormula ? 0 : Math.max(0, safeInt(rawCorrosive, 0));
+  const cripplingRating  = Math.max(0, safeInt(ds.cripplingRating, 0) || safeInt(ds.crippling, 0));
+  const piercingRating   = Math.max(0, safeInt(ds.piercingRating, 0) || safeInt(ds.piercing, 0));
   const basePenetration = safeOptNonNegInt(ds.basePenetration);
   const weaponProps = parseDatasetWeaponProps(ds.weaponProps);
   const out = {
@@ -78,6 +83,15 @@ export function dmgFromDataset(ds = {}) {
     felling:             Math.max(0, safeInt(ds.felling, 0)),
     primitive:           ds.primitive    === "1",
     ignoreShield:        ds.ignoreShield === "1",
+    ignoreIncorporeal:   ds.ignoreIncorporeal === "1",
+    ignoreCover:         ds.ignoreCover === "1",
+    ignoreDaemonic:      ds.ignoreDaemonic === "1",
+    ignoreNaturalArmour: ds.ignoreNaturalArmour === "1",
+    ignoreStuffOfNightmares: ds.ignoreStuffOfNightmares === "1",
+    reduceDaemonic:      Math.max(0, safeInt(ds.reduceDaemonic, 0)),
+    ignoreTargetTb:      ds.ignoreTargetTb === "1",
+    ignoreMeltaImmunity: ds.ignoreMeltaImmunity === "1",
+    shieldOverloadBonus: Math.max(0, safeInt(ds.shieldOverloadBonus, 0)),
     ignoreDome:          ds.ignoreDome   === "1",
     ignoreHandShield:    ds.ignoreHandShield === "1",
     ignoreArmor:         ds.ignoreArmor  === "1",
@@ -102,6 +116,7 @@ export function dmgFromDataset(ds = {}) {
     force:               ds.force        === "1",
     tainted:             ds.tainted      === "1",
     isDaemon:            ds.isDaemon     === "1",
+    isPsy:               ds.isPsy        === "1",
     template:            ds.template     === "1",
     extreme:             ds.extreme      === "1",
     extremeLevel:        Math.max(0, safeInt(ds.extremeLevel, 0)),
@@ -122,6 +137,14 @@ export function dmgFromDataset(ds = {}) {
     painOnHit:           Math.max(0, safeInt(ds.painOnHit, 0)),
     painOnLiving:        Math.max(0, safeInt(ds.painLiving, 0)),
     painBonus:           Math.max(0, safeInt(ds.painBonus, 0)),
+    naturalRoll:         Math.max(0, safeInt(ds.naturalRoll, 0)),
+    isSplinter:          ds.isSplinter === "1",
+    toxicRating:         Math.max(0, safeInt(ds.toxicRating, 0)),
+    corrosiveRating,
+    ...(corrosiveFormula ? { corrosiveFormula } : {}),
+    cripplingRating,
+    piercingRating,
+    piercing:            piercingRating > 0,
     distortionRating,
     distortion:          distortionRating > 0
   };

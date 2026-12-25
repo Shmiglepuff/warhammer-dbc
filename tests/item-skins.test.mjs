@@ -513,6 +513,7 @@ test("all 88 natural & exotic weapon icons (8 base + 10x8 faction skins) exist o
   assert.equal(resolveWeaponIconSlot({ name: "Пронзающие Рога", system: { weaponClass: "melee" } }), "horn");
   assert.equal(resolveWeaponIconSlot({ name: "Кислотный Плевок", system: { weaponClass: "basic" } }), "spit");
   assert.equal(resolveWeaponIconSlot({ name: "Агонайзер", system: { weaponClass: "melee" } }), "whip");
+  assert.equal(resolveWeaponIconSlot({ name: "Агонатор", system: { weaponClass: "melee" } }), "whip");
   assert.equal(resolveWeaponIconSlot({ name: "Фраг-граната", system: { weaponClass: "thrown" } }), "grenade");
   assert.equal(resolveWeaponIconSlot({ name: "Гранатомёт", system: { weaponClass: "heavy" } }), "heavy");
   assert.equal(resolveWeaponIconSlot({ name: "Длинный лук", system: { weaponClass: "basic" } }), "bow");
@@ -520,6 +521,8 @@ test("all 88 natural & exotic weapon icons (8 base + 10x8 faction skins) exist o
   // Drukhari Agoniser & Mechanicus Mechadendrite (with GM override)
   const agoniser = makeMockItem({ type: "weapon", system: { weaponClass: "melee" }, parent: drukhariOwner });
   agoniser.name = "Агонайзер";
+  assert.equal(resolveHudWeaponIcon(agoniser), `${HUD_ICON_DIR}/skins/drukhari/nat-whip.webp`);
+  agoniser.name = "Агонатор";
   assert.equal(resolveHudWeaponIcon(agoniser), `${HUD_ICON_DIR}/skins/drukhari/nat-whip.webp`);
 
   const mechTendril = makeMockItem({ type: "weapon", system: { weaponClass: "melee" }, parent: mechOwner, skinFlag: "mechanicus" });

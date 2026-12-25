@@ -355,11 +355,11 @@ test("Map editor keeps active drawing tool open and wires per-zone storm density
   assert.match(webglSrc, /bool isIntrinsicBh = \(mt\.z < 0\.0\)/);
   assert.match(webglSrc, /float zDens = isIntrinsicBh \? 1\.0 : clamp\(mt\.z/);
 
-  // UI инспектора зоны и левой панели кисти содержат редактор плотности шторма и кнопку редактора в тулбаре
+  // UI инспектора зоны, левой панели кисти и шапки карты содержат редактор плотности шторма и кнопку редактора
   assert.match(inspSrc, /data-f="density"/);
   assert.match(inspSrc, /data-act="set-zone-density"/);
   assert.match(chromeSrc, /data-act="zone-density"/);
-  assert.match(chromeSrc, /sx-ov-edit/);
+  assert.match(chromeSrc, /sx-editbtn/);
 });
 
 test("Progressive Zoom-LOD reveals only subsectors far out and progressively lights up details on zoom-in", () => {

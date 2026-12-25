@@ -41,22 +41,17 @@ export function renderEraBar(ctx) {
 }
 
 export function renderOverlays() {
-  const realGM = isRealGM();
   const gmView = isGmView();
   const audioOn = isHoloAudioEnabled();
   const audioBtn = `<a class="sx-ov-btn sx-audio-btn ${audioOn ? "on" : ""}" data-act="holo-audio-toggle" data-tooltip="${audioOn ? "Выключить фоновый звук мостика" : "Включить атмосферный звук Когитатора мостика"}"><i class="fa-solid ${audioOn ? "fa-volume-high" : "fa-volume-xmark"}"></i></a>`;
-  const pviewBtn = realGM
-    ? `<a class="sx-ov-btn sx-pview-ov ${D.asPlayer ? "on" : ""}" data-act="toggle-player-view" data-tooltip="${D.asPlayer ? "Режим «Вид игрока» включён — нажмите, чтобы вернуться в вид Мастера" : "Посмотреть карту сектора, систем и Паутины глазами игрока (скрывает туман, gmOnly-зоны, маршруты и тайны ГМа)"}"><i class="fa-solid ${D.asPlayer ? "fa-user-check" : "fa-eye"}"></i><span>${D.asPlayer ? "Вид игрока" : "Как игрок"}</span></a>`
-    : "";
   if (D.layer === "system") {
     const wwBack = D.returnTab === "webway"
       ? `<a class="sx-ov-btn sx-tab-webway active" data-act="sys-exit" data-tooltip="Вернуться из Карманного измерения в Атлас Паутины (Esc)"><i class="fa-solid fa-dharmachakra"></i><span>← В Паутину</span></a>`
       : "";
-    const baseBtns = gmView
+    const genBtn = gmView
       ? `<a class="sx-ov-btn" data-act="sys-open-generator" data-tooltip="Открыть Астрокартографический конструктор (плотность, точное число планет, газовые гиганты, миры)"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Конструктор</span></a>`
-        + `<a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование системы" : "Открыть панель редактора системы справа (планеты, звёзды, спутники по ЛКМ)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор системы"}</span></a>`
       : "";
-    return wwBack + baseBtns + pviewBtn + audioBtn;
+    return wwBack + genBtn + audioBtn;
   }
   const protOn = isProtectorateEnabled();
   const OVS = [
@@ -73,17 +68,12 @@ export function renderOverlays() {
     <div class="sx-lp-h"><span>СЛОИ КАРТЫ</span><a data-act="layers-reset" data-tooltip="Показать все слои">Сброс</a></div>
     ${LAYER_OPTS.map(([k, lbl, ic]) => `<label class="sx-lp-row"><input type="checkbox" data-act="layer-opt" data-layer="${k}" ${lay[k] !== false ? "checked" : ""}/><i class="fa-solid ${ic}"></i><span>${lbl}</span></label>`).join("")}
   </div>` : "";
-  const editPill = gmView && D.layer === "sector"
-    ? `<a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование карты" : "Открыть студию редактирования карты (кисть, зоны, маршруты, звёзды)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор"}</span></a>`
-    : "";
-  const gmBar = realGM ? `<span class="sx-ov-sep" aria-hidden="true"></span>${pviewBtn}${editPill}` : "";
   return OVS.map(o => `<a class="sx-ov-btn ${D.overlay === o.k ? "on" : ""}" data-ov="${o.k}" data-tooltip="Тактический слой: ${o.label}"><i class="fa-solid ${o.icon}"></i><span>${o.label}</span></a>`).join("")
     + `<a class="sx-ov-btn ${D.ruler ? "on" : ""}" data-act="ruler-toggle" data-tooltip="Дальномер: выберите две системы для расчёта дистанции и перелёта"><i class="fa-solid fa-ruler"></i></a>`
     + `<span class="sx-layers-wrap"><a class="sx-ov-btn ${D.layersOpen ? "on" : ""}" data-act="layers-toggle" data-tooltip="Видимость слоёв карты (маршруты, подписи, зоны, сетка)"><i class="fa-solid fa-layer-group"></i><span>Слои</span></a>${layPop}</span>`
     + (isHolo ? `<a class="sx-ov-btn sx-tac-btn ${tacOn ? "on" : ""}" data-act="holo-tac-toggle" data-tooltip="Тактический режим проектора мостика (золотой/изумрудный гололит со сканлайнами)"><i class="fa-solid fa-tower-broadcast"></i><span>Мостик</span></a>` : "")
     + audioBtn
-    + `<a class="sx-ov-btn sx-engine-btn ${isHolo ? "on" : ""}" data-act="engine-toggle" data-tooltip="Переключить движок карты: 3D Гололит (WebGL2 + 2D) / Классическая карта (SVG). Все данные сектора сохраняются."><i class="fa-solid ${isHolo ? "fa-cube" : "fa-scroll"}"></i><span>${isHolo ? "3D Гололит" : "SVG Классика"}</span></a>`
-    + gmBar;
+    + `<a class="sx-ov-btn sx-engine-btn ${isHolo ? "on" : ""}" data-act="engine-toggle" data-tooltip="Переключить движок карты: 3D Гололит (WebGL2 + 2D) / Классическая карта (SVG). Все данные сектора сохраняются."><i class="fa-solid ${isHolo ? "fa-cube" : "fa-scroll"}"></i><span>${isHolo ? "3D Гололит" : "SVG Классика"}</span></a>`;
 }
 
 /** Баннер активного режима «Вид игрока» поверх карты сектора / системы. */

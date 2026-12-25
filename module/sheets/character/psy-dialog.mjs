@@ -8,6 +8,7 @@ import { esc } from "../../helpers/html.mjs";
 import { toadFailK, toadSplitOn } from "../../helpers/toad-rules.mjs";
 import { peekLoyalEngineCharge } from "../../loyalists/engine.mjs";
 import { evaluateActorWarpZones } from "../../regions/tactical-regions.mjs";
+import { isActorPariah } from "../../automation/combat/chat-actions/psy-defense.mjs";
 import { Dialog } from "./shared.mjs";
 import {
   WORLD_SINGER_BIOMES,
@@ -40,8 +41,11 @@ export function showManifestDialog(sheet, item) {
   const isAeldariRace = AELDARI_RACES.includes(sheet.actor.system.race);
   const nature = isEldar ? "ancientMastery" : (psy.class || "bound");
 
-  if (sheet.actor.system?.implantBlocksPsy || sheet.actor.system?.implantPariah) {
-    ui.notifications.error("Манифестация невозможна: установленный имплант (Ментальная Цитадель / Нуль-Паразит) полностью блокирует психосилы.");
+  if (sheet.actor.system?.implantBlocksPsy || isActorPariah(sheet.actor)) {
+    const pariahOnly = isActorPariah(sheet.actor) && !sheet.actor.system?.implantBlocksPsy && !sheet.actor.system?.implantPariah;
+    ui.notifications.error(pariahOnly
+      ? "Манифестация невозможна: Пария (Неприкасаемый) полностью лишён психического дара."
+      : "Манифестация невозможна: установленный имплант (Ментальная Цитадель / Нуль-Паразит) или природа Парии полностью блокирует психосилы.");
     return;
   }
   if (isImperialLoyalist(sheet.actor) && !isAeldariRace && sys.discipline === "highSorcery") {

@@ -5,6 +5,11 @@ import { chaosNetDamage } from "../../elite/chaos-passives.mjs";
 // Primitive, Flak, Cover, Hand-Shield, Power-Armour, Warp-Soak, Felling, T.b.
 
 import { talentDamageIn } from "../../constants/talent-mechanics.mjs";
+import { resolveCombatTraits } from "../../constants/combat-traits-mechanics.mjs";
+import { archetypeDamageIn } from "../../constants/archetype-passives.mjs";
+import { loyalistEliteWave5DamageIn } from "../../constants/loyalist-elites-wave5.mjs";
+import { wave5EliteDamageIn } from "../../constants/elites-wave5-passives.mjs";
+import { wave6DamageIn } from "../../constants/legion-curses-subraces.mjs";
 import { unnaturalRating } from "../../helpers/test.mjs";
 import { physiology } from "../../helpers/physiology.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -106,7 +111,15 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
   const sub        = String(subtype || "").toLowerCase();
   const phys       = physiology(actor);
   const dmgIn      = talentDamageIn(actor);
+  const ct         = resolveCombatTraits(actor);
   const armorNotes = [];
+
+  const weaponPropsList = Array.isArray(damageData.weaponProps)
+    ? damageData.weaponProps.map(p => (typeof p === "string" ? p : p?.key)).filter(Boolean)
+    : typeof damageData.weaponProps === "string"
+      ? damageData.weaponProps.split(",").map(s => s.trim()).filter(Boolean)
+      : [];
+  const hasWeaponProp = (k) => weaponPropsList.includes(k);
 
   // Робы Мучения (Слаанеш): +1 входящий урон в тело и конечности (любые попадания кроме головы).
   if (absorption.chaosTorment && !unsoakable && armorKey !== "head" && rawDamage > 0) {
@@ -142,6 +155,66 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     armorNotes.push(`Самосожжение (Immortolator): прочий E урон ÷2 ▼ (${beforeImm} → ${rawDamage})`);
   }
 
+  // Бесплотный / Фаза (Incorporeal / Phase): нематериальное существо неуязвимо к обычному физ. оружию.
+  const bypassIncorporeal = Boolean(
+    unsoakable || warpSoak || force || sanctified || powerField
+    || damageData.ignoreIncorporeal
+    || damageData.isDaemon || damageData.daemonic || damageData.daemonWeapon
+    || damageData.tainted || damageData.psyAttack || damageData.psychic
+    || damageData.bypassIncorporeal
+    || damageType === "warp" || sub === "warp"
+    || hasWeaponProp("force") || hasWeaponProp("warpWeapon") || hasWeaponProp("sanctified")
+    || hasWeaponProp("powerField") || hasWeaponProp("tainted")
+  );
+  if (ct.incorporeal && !bypassIncorporeal && rawDamage > 0) {
+    rawDamage = 0;
+    extreme = false;
+    armorNotes.push("Бесплотный / Фаза: немагическое оружие не причиняет вреда");
+  }
+
+  // Канонический контекст защитных модификаторов Волны 5 / Волны 6 (иммунитеты, ½ Energy, Варп-броня, снижение урона).
+  const w5DmgCtx = {
+    damageType,
+    dmgType: damageType,
+    subtype: sub,
+    pen: penetration,
+    isDaemon: Boolean(damageData.isDaemon || damageData.attackerIsDaemon),
+    isHeretic: Boolean(damageData.isHeretic || damageData.attackerIsHeretic),
+    fromPsy: Boolean(damageData.fromPsy || damageData.isPsy || damageData.psyAttack || warpSoak),
+    isPsy: Boolean(damageData.fromPsy || damageData.isPsy || damageData.psyAttack || warpSoak),
+    isBlast: Boolean(damageData.blastHit || damageData.isBlast),
+    isPossessed: Boolean(damageData.isPossessed),
+    isWarpWeapon: Boolean(warpSoak),
+    isPowerField: Boolean(damageData.isPowerField || powerField),
+    isMelta: Boolean(damageData.melta),
+    isLance: Boolean(damageData.lance),
+    isExtreme: Boolean((Number(damageData.extremeLevel) || 0) > 0 || extreme),
+    incomingDamage: rawDamage,
+    toxicRating: Number(damageData.toxicRating) || 0,
+    isRanged: Boolean(damageData.isRanged ?? (damageData.isMelee === false)),
+    fromDisease: Boolean(damageData.fromDisease)
+  };
+  const loyalW5In = loyalistEliteWave5DamageIn(actor, w5DmgCtx);
+  const w5In      = wave5EliteDamageIn(actor, w5DmgCtx);
+  const w6In      = wave6DamageIn(actor, w5DmgCtx);
+
+  let w5HalfEnergyDeduct = 0;
+  if (w5In?.immuneFire && !unsoakable && rawDamage > 0) {
+    rawDamage = 0;
+    extreme = false;
+    armorNotes.push(w5In.notes?.[0] || "Иммунитет к огню (E(Fl)) — урон отменён");
+  } else if (w5In?.halfEnergy && !dmgIn.immortolatorActive && !unsoakable && rawDamage > 0) {
+    const beforeHalfE = rawDamage;
+    const halfVal = Math.floor(beforeHalfE / 2);
+    w5HalfEnergyDeduct = halfVal;
+    rawDamage = halfVal;
+    armorNotes.push(`${w5In.notes?.[0] || "Снижение E урона вдвое"} (${beforeHalfE} → ${rawDamage})`);
+  }
+
+  if (damageData.ignoreStuffOfNightmares) {
+    armorNotes.push("Игнорирует Stuff of Nightmares (Ткань Кошмаров)");
+  }
+
   if (hasDistortion) {
     armorNotes.push(`Деформирование (${distRating}): щиты кроме исключений игнорируются (исключения −${distRating * 5}); тест T−${distRating * 10} → +${distRating}+Провалы непоглощ. X`);
   }
@@ -160,10 +233,17 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     };
   }
 
+  // Притуплённый (Blunted X): отменяет игнорирование брони и T.b от Warp Weapon.
+  let effectiveWarpSoak = Boolean(warpSoak);
+  if (effectiveWarpSoak && !unsoakable && ct.bluntedRating > 0) {
+    effectiveWarpSoak = false;
+    armorNotes.push(`Притуплённый (${ct.bluntedRating}): отменяет игнорирование брони/T.b от Warp Weapon`);
+  }
+
   if (unsoakable) {
     tb = 0; armorAP = 0; effArmorAP = 0; totalAbsorption = 0;
     armorNotes.push("Непоглощаемый урон: игнорирует AP и T.b");
-  } else if (warpSoak) {
+  } else if (effectiveWarpSoak) {
     tb = 0; armorAP = 0; effArmorAP = 0;
     totalAbsorption = system.characteristics?.wp?.bonus ?? 0;
     const hs = dmgIn.warpSoak;
@@ -184,19 +264,28 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       + (armorKey === "body" ? warpTorsoAP : 0);
     const warpNoteTorsoOnly = (legacyTorsoOnly && warpAllAP > 0) || (warpTorsoAP > 0 && warpAllAP === 0);
     const allowApVsWarp = Boolean(absorption.apVsWarpWeapon || dmgIn.apVsWarpWeapon);
-    if (allowApVsWarp || warpExtraAP > 0) {
+    const w5WarpArmour = damageData.ignoreNaturalArmour ? 0 : Math.max(0, Number(w5In?.warpArmour) || 0);
+    if (allowApVsWarp || warpExtraAP > 0 || w5WarpArmour > 0) {
       let wAp = 0;
       if (allowApVsWarp && !damageData.ignoreArmor) {
         const baseApSet = absorption.armorOnly;
         const zoneTb = absorption.tbByZone?.[armorKey] ?? absorption.toughnessBonus ?? 0;
         wAp = baseApSet ? (baseApSet[armorKey] ?? 0) : Math.max(0, (absorption[armorKey] ?? 0) - zoneTb);
+        if (damageData.ignoreNaturalArmour) {
+          const natW = Math.max(0, Number(absorption.natural?.[armorKey]) || 0);
+          if (natW > 0) wAp = Math.max(0, wAp - natW);
+        }
         if (isEye && absorption.natural) {
           const vis = Number(absorption.visorAP ?? system.armorQualityMods?.visorAP) || 0;
-          wAp = (absorption.natural.head ?? 0) + vis;
+          wAp = (damageData.ignoreNaturalArmour ? 0 : (absorption.natural.head ?? 0)) + vis;
         } else if (isJoint) {
           wAp = Math.floor(wAp / 3);
         }
         if (lance && wAp > 20) wAp = 20;
+      }
+      if (w5WarpArmour > 0) {
+        if (!allowApVsWarp) wAp += w5WarpArmour;
+        else if (wAp < w5WarpArmour) wAp = w5WarpArmour;
       }
       if (warpExtraAP > 0) wAp += warpExtraAP;
       armorAP = wAp;
@@ -205,6 +294,8 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       totalAbsorption += effArmorAP;
       if (allowApVsWarp) {
         armorNotes.push(`Защита от Варп-оружия: AP ${armorAP}${effectivePenetration ? ` − Pen ${effectivePenetration} = ${effArmorAP}` : ""}`);
+      } else if (w5WarpArmour > 0) {
+        armorNotes.push(`Варп-броня (элита): +${w5WarpArmour} AP против Варп-оружия`);
       }
       if (warpExtraAP > 0) {
         armorNotes.push(`Руническая защита от Варп-оружия: +${warpExtraAP} AP${warpNoteTorsoOnly ? " (Торс)" : ""}`);
@@ -244,13 +335,22 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       armorNotes.push(`Брюхо-Носильщик (тыл): +${absorption.rearTbBonus} T.b поглощения`);
     }
     const dTb = Number(system.daemonicTb) || 0;
-    if (dTb > 0 && (sanctified || force)) {
+    const reduceDaemonic = Math.max(0, Number(damageData.reduceDaemonic) || 0);
+    if (dTb > 0 && (sanctified || force || damageData.ignoreDaemonic)) {
       tb = Math.max(0, tb - dTb);
-      armorNotes.push(`Daemonic −${dTb} T.b`);
+      armorNotes.push(`Daemonic −${dTb} T.b${damageData.ignoreDaemonic && !sanctified && !force ? " (игнор Daemonic)" : ""}`);
+    } else if (dTb > 0 && reduceDaemonic > 0) {
+      const drop = Math.min(dTb, reduceDaemonic);
+      tb = Math.max(0, tb - drop);
+      armorNotes.push(`Daemonic −${drop} T.b (снижено атакой)`);
     }
     if (felling > 0 && !soakWithWp) {
       const unnaturalT = Math.max(0, unnaturalRating(actor, "t"));
       tb = Math.max(0, tb - Math.min(felling, unnaturalT));
+    }
+    if (damageData.ignoreTargetTb && !soakWithWp && tb > 0) {
+      tb = 0;
+      armorNotes.push("Игнорирует T.b цели");
     }
     if (halfTargetTb && tb > 0) {
       const prevTb = tb;
@@ -298,6 +398,15 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       }
       const zoneTb = absorption.tbByZone?.[armorKey] ?? absorption.toughnessBonus ?? 0;
       armorAP = apSet ? (apSet[armorKey] ?? 0) : Math.max(0, (absorption[armorKey] ?? 0) - zoneTb);
+      if (damageData.ignoreNaturalArmour) {
+        const natAp = Math.max(0, Number(absorption.natural?.[armorKey]) || 0);
+        if (natAp > 0) {
+          armorAP = Math.max(0, armorAP - natAp);
+          armorNotes.push(`Игнор Natural Armour: −${natAp} AP`);
+        } else {
+          armorNotes.push("Игнор Natural Armour");
+        }
+      }
 
       if (absorption.rear && !isJoint && !isEye && isRearAttack) {
         const rearAp = absorption.rear[armorKey] ?? armorAP;
@@ -333,11 +442,11 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       const isFaceShot = Boolean(damageData.faceShot) || hitLocation === "Лицо (Голова)";
       if (isEye && absorption.natural) {
         const vis = Number(absorption.visorAP ?? aqm.visorAP) || 0;
-        armorAP = (absorption.natural.head ?? 0) + vis;
+        armorAP = (damageData.ignoreNaturalArmour ? 0 : (absorption.natural.head ?? 0)) + vis;
         armorNotes.push(vis ? `Глаз: линзы/визор ${vis} AP` : "Глаз: AP шлема игнорируется");
         if (aqm.jointApBonus && vis > 0) { armorAP += aqm.jointApBonus; armorNotes.push(`Best.Q визор: +${aqm.jointApBonus} AP`); }
       } else if (isFaceShot && armorKey === "head" && absorption.openHelmet && absorption.natural) {
-        armorAP = absorption.natural.head ?? 0;
+        armorAP = damageData.ignoreNaturalArmour ? 0 : (absorption.natural.head ?? 0);
         armorNotes.push("Открытый шлем (Open): избирательная атака в лицо игнорирует AP шлема");
       } else {
         if (damageData.calledShot && armorKey === "head" && !isJoint && absorption.openHelmet) {
@@ -397,8 +506,10 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
         }
       }
 
-      const effCover = Math.max(0, (Number(cover) || 0) - (Number(changeRating) || 0));
-      if (cover > 0 && !ignoreHandShield) {
+      const effCover = damageData.ignoreCover ? 0 : Math.max(0, (Number(cover) || 0) - (Number(changeRating) || 0));
+      if (cover > 0 && damageData.ignoreCover) {
+        armorNotes.push(`Укрытие (${cover} AP) проигнорировано`);
+      } else if (cover > 0 && !ignoreHandShield) {
         let mult = 1;
         if (blastHit) mult = (normDmgType === "blast") ? (sub === "fr" ? 4 : 3) : 2;
         armorAP += effCover * mult;
@@ -409,11 +520,14 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       // Иммунитет к Мельте (Керамит): отменяет удвоение Pen ТОЛЬКО когда удвоение действительно применялось (meltaDoubled === true).
       // Драконий Топор / Магма-Резаки (bypassMeltaPen): против иммунных к Melta Pen снижается до указанного порога (15).
       let penBase = Math.max(0, Number(penetration) || 0);
-      if (bypassMeltaPen > 0 && absorption.immuneMelta && penBase > bypassMeltaPen) {
+      if (bypassMeltaPen > 0 && absorption.immuneMelta && !damageData.ignoreMeltaImmunity && penBase > bypassMeltaPen) {
         armorNotes.push(`Иммунитет к Мельте: Pen ${penBase} → ${bypassMeltaPen}`);
         penBase = bypassMeltaPen;
       }
-      const meltaNegated = Boolean(melta && absorption.immuneMelta);
+      const meltaNegated = Boolean(melta && absorption.immuneMelta && !damageData.ignoreMeltaImmunity);
+      if (melta && absorption.immuneMelta && damageData.ignoreMeltaImmunity) {
+        armorNotes.push("Иммунитет цели к Мельте проигнорирован");
+      }
       if (meltaNegated) {
         if (damageData.meltaDoubled === true) {
           if (damageData.basePenetration !== undefined && Number.isFinite(Number(damageData.basePenetration))) {
@@ -505,6 +619,41 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     armorNotes.push(`Живая Кровь (Алхимическая лава): E(Fl) после поглощения ÷2 ▲ (${beforeHalf} → ${netDamage})`);
   }
   netDamage = chaosNetDamage(actor, { netDamage, armorKey, damageData, armorNotes });
+  // Рой (Swarm): половина урона (▲) от атак без Blast/Flame/Spray/Scatter; иммунитет к обычным критэффектам.
+  const isSwarmVuln = Boolean(
+    blastHit || damageData.template || damageData.spray || damageData.scatter || damageData.flame
+    || sub === "fl" || damageType === "flame" || damageType === "fire"
+    || hasWeaponProp("blast") || hasWeaponProp("flame") || hasWeaponProp("spray") || hasWeaponProp("scatter")
+  );
+  if (ct.swarm && !unsoakable && !isSwarmVuln && netDamage > 0) {
+    const beforeSwarm = netDamage;
+    netDamage = Math.ceil(netDamage / 2);
+    armorNotes.push(`Рой (Swarm): ½ урона от атаки без Blast/Flame/Spray/Scatter (${beforeSwarm} → ${netDamage}); иммунитет к обычным критэффектам`);
+  }
+  // Отвратительная Стойкость (Disgustingly Resilient): −2 входящего не-святого урона после поглощения.
+  if (ct.disgustinglyResilient && !unsoakable && netDamage > 0) {
+    if (sanctified) {
+      armorNotes.push("Отвратительная Стойкость: Священное оружие (Sanctified) игнорирует снижение урона");
+    } else {
+      const beforeDr = netDamage;
+      netDamage = Math.max(0, netDamage - 2);
+      armorNotes.push(`Отвратительная Стойкость: −2 входящего урона (${beforeDr} → ${netDamage})`);
+    }
+  }
+  const archDmgIn = archetypeDamageIn(actor, w5DmgCtx);
+  if (archDmgIn.dmgReduce > 0 && !unsoakable && netDamage > 0) {
+    const beforeArch = netDamage;
+    netDamage = Math.max(0, netDamage - archDmgIn.dmgReduce);
+    armorNotes.push(`${archDmgIn.notes?.[0] || "Архетип / Орден"}: −${beforeArch - netDamage} урона (${beforeArch} → ${netDamage})`);
+  }
+  const w5EffReduce = Math.max(0, (Number(w5In?.dmgReduce) || 0) - w5HalfEnergyDeduct);
+  for (const [srcIn, effRed] of [[loyalW5In, Number(loyalW5In?.dmgReduce) || 0], [w5In, w5EffReduce], [w6In, Number(w6In?.dmgReduce) || 0]]) {
+    if (effRed > 0 && !unsoakable && netDamage > 0) {
+      const beforeW5 = netDamage;
+      netDamage = Math.max(0, netDamage - effRed);
+      armorNotes.push(`${srcIn?.notes?.[0] || "Элитный архетип"}: −${beforeW5 - netDamage} урона (${beforeW5} → ${netDamage})`);
+    }
+  }
   if (extreme && netDamage === 0) {
     netDamage = 1;
     armorNotes.push("Экстремальный урон: минимум 1");
@@ -531,6 +680,8 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     armorNotes,
     distRating,
     hasDistortion,
-    isRearAttack
+    isRearAttack,
+    swarmImmuneCrit: Boolean(ct.swarm),
+    ignoreStuffOfNightmares: Boolean(damageData.ignoreStuffOfNightmares)
   };
 }

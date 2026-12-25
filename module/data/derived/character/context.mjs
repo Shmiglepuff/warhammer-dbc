@@ -128,15 +128,21 @@ export function buildCharacterContext(actor, system = actor.system) {
   for (const item of buckets.drug) {
     const ae = item.system?.activeEffect;
     if (!ae?.isActive) continue;
-    const mods = ae.isAfterEffect
-      ? (item.system.afterEffectStatMods || {})
+    const isAfter = Boolean(ae.isAfterEffect);
+    const hasLegacyBase = isAfter
+      && ae.baseAfterEffectStatMods
+      && typeof ae.baseAfterEffectStatMods === "object"
+      && Object.keys(ae.baseAfterEffectStatMods).length > 0;
+    const mods = isAfter
+      ? (hasLegacyBase ? ae.baseAfterEffectStatMods : (item.system.afterEffectStatMods || {}))
       : (item.system.statMods || {});
+    const mult = isAfter ? Math.max(1, Number(ae.afterEffectMult) || 1) : 1;
     for (const [k, v] of Object.entries(mods)) {
       if (typeof v === "number" && v !== 0) {
-        drugCharMods[k] = (drugCharMods[k] || 0) + v;
+        drugCharMods[k] = (drugCharMods[k] || 0) + (v * mult);
       }
     }
-    if (ae.isAfterEffect && ae.charDamageStat && (ae.charDamageAmount || 0) > 0) {
+    if (isAfter && ae.charDamageStat && (ae.charDamageAmount || 0) > 0) {
       const stat = ae.charDamageStat;
       drugCharMods[stat] = (drugCharMods[stat] || 0) - ae.charDamageAmount;
     }

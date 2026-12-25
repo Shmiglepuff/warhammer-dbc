@@ -2,7 +2,16 @@
 // Слушатели боевых действий, орудий, оснащения, повреждений, пустотных щитов, Дредноута и Демонических Оболочек.
 
 import { VEHICLE_BREAKAGES, VEHICLE_STATUS_EFFECTS } from "../../constants/vehicle.mjs";
-import { _performSwerve, showRamDialog, showTerrainDialog, showRepairDialog } from "../../combat/vehicle.mjs";
+import {
+  _performSwerve,
+  showRamDialog,
+  showTerrainDialog,
+  showRepairDialog,
+  setVehicleAltitude,
+  showVehicleCrashDialog,
+  dischargeWaveSerpentShield,
+  rechargeWaveSerpentShield
+} from "../../combat/vehicle.mjs";
 const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
@@ -48,13 +57,18 @@ async function rollDreadnoughtSanity(actor) {
   const wp = pilot?.system?.characteristics?.wp?.total ?? 40;
   const hasPod = actor.items.some(i => i.type === "vehicleGear" && i.system.active !== false && /Hibernation|Гибернац/i.test(i.name));
   const hasIron = pilot?.items?.some(i => i.type === "talent" && /Ironclad Will|Железная Воля/i.test(i.name));
+  const hasEternal = Boolean(
+    s.derived?.crewTalents?.sanityLossHalved
+    || pilot?.items?.some(i => i.type === "talent" && /Eternal Vigil|Вечное Бдение/i.test(i.name))
+  );
   const bonus = (hasPod ? 20 : 0) + (hasIron ? 20 : 0);
   const thr = wp + bonus;
   const r = await new Roll("1d100").evaluate();
   const res = evalTest(r.total, thr, pilot ? testOpts(pilot, "wp") : {});
   const curSan = Number(s.dreadnought?.sanity ?? 50);
-  const nextSan = res.success ? curSan : Math.max(0, curSan - res.deg);
-  if (!res.success) await actor.update({ "system.dreadnought.sanity": nextSan });
+  const sanityLoss = res.success ? 0 : (hasEternal ? Math.floor(res.deg / 2) : res.deg);
+  const nextSan = res.success ? curSan : Math.max(0, curSan - sanityLoss);
+  if (!res.success && sanityLoss > 0) await actor.update({ "system.dreadnought.sanity": nextSan });
 
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
@@ -63,7 +77,7 @@ async function rollDreadnoughtSanity(actor) {
       <div class="roll-threshold">W пилота (${pilot ? esc(pilot.name) : "баз. 40"}): <b>${wp}</b>${bonus ? ` + ${bonus} (Гибернация/Железная Воля)` : ""} → Порог: <b>${thr}</b> · 1d100: <b>${r.total}</b></div>
       <div class="roll-outcome">${res.success
         ? `<span class="roll-success">Рассудок сохранён (${res.deg} СУ)!</span> Текущий Рассудок: <b>${curSan}</b>.`
-        : `<span class="roll-failure">Потеря рассудка (−${res.deg})!</span> Рассудок: <b>${curSan} → ${nextSan}</b>${nextSan === 0 ? " — ДРЕДНОУТ ПОГРУЖАЕТСЯ В БЕЗУМИЕ!" : ""}.`}</div>
+        : `<span class="roll-failure">Потеря рассудка (−${sanityLoss}${hasEternal ? `, Вечное Бдение: ${res.deg}÷2 ▼` : ""})!</span> Рассудок: <b>${curSan} → ${nextSan}</b>${nextSan === 0 ? " — ДРЕДНОУТ ПОГРУЖАЕТСЯ В БЕЗУМИЕ!" : ""}.`}</div>
     </div>`,
     rolls: [r], sound: CONFIG.sounds.dice
   }, chatMode()));
@@ -252,6 +266,19 @@ export function bindVehicleCombatListeners(sheet, html) {
   html.find(".veh-terrain").on("click", () => showTerrainDialog(actor));
   html.find(".veh-repair").on("click", () => showRepairDialog(actor));
   html.find(".veh-swerve").on("click", () => _performSwerve(actor));
+  html.find(".veh-crash").on("click", () => showVehicleCrashDialog(actor));
+  html.find(".veh-altitude-select").on("change", async ev => {
+    ev.stopPropagation();
+    await setVehicleAltitude(actor, ev.currentTarget.value);
+  });
+  html.find(".veh-ws-discharge").on("click", async ev => {
+    ev.preventDefault();
+    await dischargeWaveSerpentShield(actor);
+  });
+  html.find(".veh-ws-recharge").on("click", async ev => {
+    ev.preventDefault();
+    await rechargeWaveSerpentShield(actor);
+  });
 
   // ── Трекер состояний машины ──
   html.find(".veh-state-select").on("change", ev => ev.stopPropagation());
@@ -269,6 +296,12 @@ export function bindVehicleCombatListeners(sheet, html) {
   html.find(".veh-state-del").on("click", async ev => {
     const id = ev.currentTarget.closest("[data-state-id]")?.dataset.stateId;
     const states = (actor.system.damageStates || []).filter(s => s.id !== id);
-    await actor.update({ "system.damageStates": states });
+    const hasActiveFire = states.some(s => {
+      const txt = typeof s === "string" ? s : String(s?.label || s?.name || s?.key || "");
+      return /(?:^|[^а-яёa-z0-9_])Пожар(?!отуш)/i.test(txt) && !/Последствия\s+Пожара/i.test(txt);
+    });
+    const upd = { "system.damageStates": states };
+    if (!hasActiveFire) upd["system.fireRounds"] = 0;
+    await actor.update(upd);
   });
 }

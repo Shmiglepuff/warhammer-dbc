@@ -189,6 +189,46 @@ export function buildVehicleCrewAndRulesContext(actor, sys, context, deps) {
   const rawNotes = String(sys.notes || "");
   context.loreText = rawLore || (/<[a-z][^>]*>/i.test(rawNotes) ? stripHtmlToPlain(rawNotes) : "");
 
+  // ── Активные таланты экипажа и пилота Дредноута ──
+  const ct = sys.derived?.crewTalents || {};
+  const matched = Array.isArray(ct.matched) ? ct.matched.map(m => ({
+    ...m,
+    roleLabel: CREW_ROLES[m.role] || (m.role === "dreadnought" ? "Дредноут" : "Экипаж"),
+    icon: ROLE_ICON[m.role] || "fa-user-gear"
+  })) : [];
+  const summaryChips = [];
+  if (ct.spdBonus)         summaryChips.push({ text: `SPD ${sgn(ct.spdBonus)}`, tone: "ok" });
+  if (ct.manoeuvreBonus)   summaryChips.push({ text: `Манёвр ${sgn(ct.manoeuvreBonus)}`, tone: "ok" });
+  if (ct.swerveBonus)      summaryChips.push({ text: `Вираж ${sgn(ct.swerveBonus)}`, tone: "ok" });
+  if (ct.swerveReroll)     summaryChips.push({ text: "Вираж ♻", tone: "ok" });
+  if (ct.bsBonus)          summaryChips.push({ text: `BS ${sgn(ct.bsBonus)}`, tone: "ok" });
+  if (ct.wsBonus)          summaryChips.push({ text: `WS ${sgn(ct.wsBonus)}`, tone: "ok" });
+  if (ct.twinLinkedBonus)  summaryChips.push({ text: `Спаренн. +${ct.twinLinkedBonus} попад.`, tone: "cy" });
+  if (ct.ramBonusDice || ct.ramBonusFlat || ct.ramPen) {
+    const rb = ["Таран"];
+    if (ct.ramBonusDice) rb.push(`+${ct.ramBonusDice}d10`);
+    if (ct.ramBonusFlat) rb.push(sgn(ct.ramBonusFlat));
+    if (ct.ramPen) rb.push(`Pen +${ct.ramPen}`);
+    summaryChips.push({ text: rb.join(" "), tone: "warn" });
+  }
+  if (ct.ramCounterReduce) summaryChips.push({ text: `Ответн. Таран −${ct.ramCounterReduce}`, tone: "ok" });
+  if (ct.critReduce)       summaryChips.push({ text: `Крит −${ct.critReduce}`, tone: "ok" });
+  if (ct.apAllBonus)       summaryChips.push({ text: `AP Все ${sgn(ct.apAllBonus)}`, tone: "ok" });
+  if (ct.apFrontBonus)     summaryChips.push({ text: `AP Лоб ${sgn(ct.apFrontBonus)}`, tone: "ok" });
+  if (ct.siegeBonusPen || ct.siegeBonusDmg) {
+    summaryChips.push({ text: `Осада +${ct.siegeBonusDmg || 0} Dmg / +${ct.siegeBonusPen || 0} Pen`, tone: "warn" });
+  }
+  if (ct.extraReaction)    summaryChips.push({ text: `+${ct.extraReaction} Реакция`, tone: "cy" });
+  if (ct.commandAuraBonus) summaryChips.push({ text: `Команд. ${sgn(ct.commandAuraBonus)}`, tone: "cy" });
+  if (ct.ignoreTerrainPenalty) summaryChips.push({ text: "Игнор ландшафта", tone: "ok" });
+  if (ct.sanityLossHalved) summaryChips.push({ text: "Потеря Рассудка ÷2", tone: "cy" });
+  context.crewTalents = {
+    count: matched.length,
+    matched,
+    summaryChips,
+    notes: Array.isArray(ct.notes) ? ct.notes : []
+  };
+
   return { stations, labelById };
 }
 
@@ -203,6 +243,15 @@ export function buildVehicleAlertsContext(sys, derived, context, stations, sMax,
   if (derived.spdDamaged || Number(sys.chassis?.spdDamage) > 0) alerts.push({ cls: "warn", icon: "fa-gears", text: `Ходовая −${sys.chassis?.spdDamage || 0} SPD`, tip: "Повреждения ходовой" });
   if (derived.swerveDisabled) alerts.push({ cls: "warn", icon: "fa-ban", text: "Вираж недоступен", tip: "" });
   if (context.damageStates.length) alerts.push({ cls: "warn", icon: "fa-screwdriver-wrench", text: `Поломок: ${context.damageStates.length}`, tip: context.damageStates.map(x => x.label).join(", ") });
+  if (derived.altitude && derived.altitude !== "ground") {
+    alerts.push({ cls: "warn", icon: "fa-plane-up", text: derived.altitudeLabel || derived.altitude, tip: `Эшелон высоты: наземный огонь ${derived.altitudeRangedMod || 0}` });
+  }
+  if (derived.waveSerpentShield && derived.waveSerpentDischarged) {
+    alerts.push({ cls: "warn", icon: "fa-wave-square", text: "Щит Волнореза разряжен", tip: "Пассивная защита отключена до перезарядки" });
+  }
+  if (Number(derived.legionPenalty) < 0) {
+    alerts.push({ cls: "warn", icon: "fa-helmet-safety", text: `Легион ${derived.legionPenalty}`, tip: derived.legionNote || "" });
+  }
   const crewFilled = stations.filter(x => x.occupied).length;
   if (stations.length && !crewFilled) alerts.push({ cls: "warn", icon: "fa-user-slash", text: "Нет экипажа", tip: "Посадите персонажей на вкладке «Экипаж»" });
 

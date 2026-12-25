@@ -1,8 +1,8 @@
-# Warhammer DBC — Полная карта системы (`v0.6.14`)
+# Warhammer DBC — Полная карта системы (`v0.9.15`)
 
 > **Назначение документа:** точный навигатор по всей кодовой базе **Warhammer DBC** (Foundry VTT v13–v14) для быстрого поиска нужной механики, безопасного редактирования и контроля границ между блоками.
 >
-> **Снимок кодовой базы (`v0.6.14`):** `718` runtime `.mjs` файлов (`717` в `module/` + `warhammer-dbc.mjs`), `125` шаблонов `.hbs` (**0** шаблонов ≥ 300 строк), `101` CSS-файл (сшиваются в 2 файла на релизе), `25` встроенных LevelDB-компендиумов (`7 600` документов), **48** тонких фасадов с модульными блоками, `0` циклических зависимостей, `0` битых импортов, `0` XSS-точек.
+> **Снимок кодовой базы (`v0.9.15`):** `1 290` runtime `.mjs` файлов (`1 288` в `module/` — `445 908` LOC + `warhammer-dbc.mjs` и `critical-tables.mjs`), `162` шаблона `.hbs` (**0** шаблонов ≥ 300 строк), `137` CSS-файлов (сшиваются в 2 core-файла + ленивые бандлы на релизе), `28` встроенных LevelDB-компендиумов, **60** тонких фасадов с модульными блоками, `205` тестовых файлов (`1 507` тестов), `0` циклических зависимостей, `0` битых импортов, `0` XSS-точек.
 
 ---
 
@@ -28,17 +28,20 @@
 | **Ожёг Души (Soul Burn) и поглощение Очками Боли Друкхари** | `module/combat/soul-burn.mjs`, `module/hooks/soul-burn.mjs`, `module/helpers/socket-auth/validate-soul-burn.mjs` |
 | **Парный бой (Two-Weapon) и Кнопки чата (перебросы, страх, пси-защита, контратака)** | `module/automation/combat/two-weapon/` (`classifiers`, `rules`, `dialog`), `module/automation/combat/chat-actions/` (`card-parser`, `rerolls`, `psy-defense`, `fear`, `counter-attack`, `inject`) |
 | **Бой на технике (вираж, таран, попадания, ремонт, стрельба) и лист техники** | `module/combat/vehicle/` (`swerve`, `terrain`, `ram`, `damage`, `fire`, `repair`), `module/sheets/vehicle-sheet.mjs`, `module/sheets/vehicle/*`, `module/apps/vehicle-hud.mjs` |
-| **Космический бой, корабли, верфь, ангар МЛА, трюм и грузы (69 пресетов)** | `module/sheets/ship-sheet.mjs`, `module/sheets/ship/*`, `module/apps/ship-hud.mjs`, `module/constants/ship-models.mjs`, `module/constants/ship-components.mjs`, `module/constants/ship-cargo-catalog.mjs` |
+| **Космический бой, Книга Пустоты (ред. 22.12.2026), корабли, верфь, ангар МЛА, трюм, бортовой журнал и эскадры** | `module/sheets/ship-sheet.mjs`, `module/sheets/ship/*` (`void-console.mjs`, `apothecarion*.mjs`, `drop-assault.mjs`, `damage-control.mjs`), `module/apps/ship-hud.mjs`, `module/constants/ship-*.mjs`, `module/constants/void-*.mjs`, `module/seed/libraries/void-*.mjs` |
 | **Отряды и приказы Командования (Command Console)** | `module/combat/command/` (`schema`, `relay`, `store`, `rolls`, `actions`, `morale-talents`, `turn-hook`), `module/apps/command-console.mjs`, `module/apps/command/{context,wire}.mjs` |
 | **Активные Эффекты (AE) автоматизации и производный снимок `system.wda`** | `module/automation/core/derived/` (`ability-index`, `snapshot-schema`, `snapshot`, `propagation`, `frenzy`, `movement-ablative`), `module/automation/core/derived/ae/` (`modes-collect`, `key-classifier`, `appliers-stats`, `appliers-combat`) |
-| **Элитные архетипы (151 элитка) и Хаб Движков Элиток** | `module/constants/elite-archetypes.mjs`, `module/constants/elites/{zagonshchik,cold-trader}.mjs`, `module/automation/apps/elite-hub/` (`definitions`, `defs-core`, `defs-expansions`, `state`, `actions`, `view`), `module/automation/rules/elite/*`, `module/sheets/character/elite-{become,requirements}.mjs` |
+| **Элитные архетипы (152 элитки), панель элиток в листе и Хаб Движков** | `module/elite/` (`registry`, `loyal*`, `chaos*`, `xenos*`, `wych*`, `succubus*`, `beast-*`, `blades`, `contest*`, `passive-rules`, `reversal`), `module/constants/elite-archetypes.mjs`, `module/constants/elites/*`, `module/automation/apps/elite-hub/*`, `module/automation/rules/elite/*`, `module/sheets/character/elite-{become,requirements}.mjs` |
+| **Импланты, Био-Скан, Хирургеон и Автоматизация Оружия/Брони/Психоматриц** | `module/implants/{boot,test-mods}.mjs`, `module/weapons/{boot,aeldari-drukhari,core-factions}.mjs`, `module/combat/psy-matrices.mjs`, `module/constants/{implants,implant-mechanics,body-map,drukhari-armor-fields}.mjs`, `module/sheets/bioscan.mjs`, `module/apps/surgeon.mjs` |
+| **Механикум и Когитатор Сервиторов (12 моделей, 58 программ, пластины, сервиторизация)** | `module/mechanicum/` (`boot`, `servitor-{bases,choices,choices-operator,engine,engine-items,passives,program,surgery,task,ui}`), `module/constants/mechanicum-*.mjs`, `SERVITOR_COGITATOR.md` |
+| **Тактические регионы v14, Погода, Языки чата и PDF/Импорт статблоков** | `module/regions/tactical-regions.mjs`, `module/weather/{boot,renderer,shelter-behavior}.mjs`, `module/chat/languages-*.mjs`, `module/apps/character-pdf-*.mjs`, `module/apps/actor-pdf-sheets.mjs`, `module/apps/statblock-importer.mjs` |
 | **Миньоны / Спутники (связывание, общая инициатива, UI в окне и в листе «Бой → Свита»)** | `module/automation/apps/minions/` (`links`, `rules`, `initiative`, `conditions-ui`, `templates`, `view`), `module/sheets/actor/context-minions.mjs`, `module/sheets/character/listeners/minions.mjs`, `templates/actor/parts/combat-minions.hbs` |
-| **Импланты, Био-Скан (SVG тела) и окно Хирургеона** | `module/constants/implants.mjs`, `module/constants/implant-mechanics.mjs`, `module/constants/body-map.mjs`, `module/sheets/bioscan.mjs`, `module/apps/surgeon.mjs` |
-| **Лоялисты (Throne of the Damned: движки, Чудеса Веры, Святые, Порча)** | `module/constants/loyalist-affiliations.mjs`, `module/constants/loyalist-engines/*`, `module/loyalists/` (`throne`, `engine`, `engines`, `faith`, `fate`, `saint`, `corruption`, `boot`) |
+| **Лоялисты (Throne of the Damned: движки, Чудеса Веры, Святые, Порча)** | `module/constants/loyalist-affiliations.mjs`, `module/constants/loyalist-engines/*`, `module/loyalists/` (`throne`, `engine`, `engines`, `faith`, `fate`, `saint`, `corruption`, `boot`), `module/deathcult/boot.mjs` |
 | **Повелители Ночи (Liber Noctis: террор, вкладка, виджет, элитные консоли, некро-взлом)** | `module/constants/nightlords-{chargen,data,elites,library}.mjs`, `module/nightlords/` (`core`, `boot`, `tab`, `tab-render`, `tab-actions`, `widget`, `elite-consoles`, `necro-hack`, `library`, `elites`, `chargen`) |
-| **Аэльдари (5 ветвей, Пути Асуриана, Очки Боли, Гемонкулы, каталог)** | `module/constants/aeldari-*.mjs`, `module/constants/drukhari-*.mjs`, `module/sheets/character/listeners/paths.mjs`, `module/apps/chargen/step-aeldari-origin.mjs` |
-| **Мастер создания персонажа (CharGen)** | `module/apps/chargen.mjs`, `module/apps/chargen/` (`constants`, `visuals`, `state-draft`, `choice-helpers`, `draft-storage`, `randomizer`, `step-origin`, `step-align-loyalist`, `step-homeworld`, `step-aeldari-origin`, `step-chars`, `step-aptitudes`, `step-faith`, `step-training`, `step-powers`, `step-aspirations`, `step-gear-dossier`, `events-*`, `commit`) |
-| **Карта Сектора (Атлас v3, слои, орбиты систем, флот, Протекторат)** | `module/apps/sector-drawer.mjs`, `module/apps/sector/` (`atlas-geometry`, `atlas-envelope`, `atlas-transform`, `map-backdrop`, `map-camera`, `map-chrome`, `map-svg`, `editor-dialogs`, `editor-map-actions`, `editor-panel-wire`, `editor-canvas-pointer`, `inspector`, `protectorate-tab`, `system-look`, `system-layout`, `system-render`), `module/apps/protectorate/*` |
+| **Аэльдари (5 ветвей, Пути Асуриана, Очки Боли, Гемонкулы, каталог)** | `module/constants/aeldari-*.mjs`, `module/constants/drukhari-*.mjs`, `module/constants/haemonculus*.mjs`, `module/sheets/character/listeners/paths.mjs`, `module/apps/chargen/step-aeldari-origin.mjs` |
+| **Мастер создания персонажа (CharGen)** | `module/apps/chargen.mjs`, `module/apps/chargen/*` (`30` модулей) |
+| **Карта Сектора, 3D-оррерий, Конструктор планет, Паутина, Комморраг и 3D-мастерская районов** | `module/apps/sector-drawer.mjs`, `module/apps/sector/` (`220` файлов: `atlas-*`, `map-*`, `editor-*`, `planet-*`, `system3d/*`, `webgl/*`, `overlay2d/*`, `webway/{workshop/*,diorama/*,controller/*,commorragh/*,webgl/*,inspector/*,canvas/*,overlay/*}`), `module/apps/protectorate/*`, `module/apps/campaign/*`, `PLANET_STUDIO.md`, `COMMORRAGH.md`, `COMMORRAGH-DISTRICTS.md` |
+| **GM-Консоль, Взлом Ноосферы, Доска связей/расследований, Биржа и Межсессионка** | `module/apps/gm-console/*`, `module/apps/hacking/*`, `module/apps/relations/*`, `module/apps/trade/*`, `module/apps/downtime/*`, `module/apps/session-recap.mjs`, `module/apps/world-setup-wizard.mjs`, `module/apps/homebrew-studio.mjs` |
 | **Завеса, Ритуалы, Варп-Навигация, Императорское Таро, Осквернение оружия** | `module/helpers/veil-state.mjs`, `module/apps/veil/` (`state`, `app`, `rituals`, `warp-journey`, `tarot`, `defile`), `module/apps/veil-overlay.mjs` |
 | **Когитатор-терминалы (журналы, взлом, трансляция, аудио, скрин-режимы)** | `module/apps/cogitator/` (`model`, `render-text`, `manager`, `console`, `authoring`, `hack`, `effects`, `cast`, `generator`), `module/ui/cogitator-audio.mjs`, `module/ui/cogitator-terminal.mjs` |
 | **Боевой HUD, Радиальное колесо действий, Верхне-левая панель сцены («ВЫ ЗДЕСЬ» / «ТЕХ. ИНФА»), Сцена-Нексус, Бестиарий, Крафт, Battle HQ** | `module/apps/hud/*`, `module/apps/action-wheel/*`, `module/apps/scene-dock.mjs`, `module/apps/nexus/*`, `module/apps/bestiary/*`, `module/apps/craft/*`, `module/apps/battle-hq.mjs`, `module/apps/environment.mjs` |
@@ -55,13 +58,13 @@
 
 ```mermaid
 flowchart TB
-  L1["Уровень 1 · module/constants/ (177 файлов, 145k LOC)\nЧистые каталоги, таблицы, правила, формулы psy/tech, оверлеи"]
-  L2["Уровень 2 · module/helpers/ (34 файла, 6.6k LOC)\nУтилиты, rolls, html/XSS, fatigue, vision, veil-state, tech-iron, socket-auth/*"]
-  L3["Уровень 3 · module/data/ & documents/ (24 файла, 5.6k LOC)\nTypeDataModel (v13/v14), defaults, derived/*, WarhammerActor/Item"]
-  L4["Уровень 4 · combat/ (63) · loyalists/ (8) · nightlords/ (14)\nБоевое ядро (attack, damage, psy, command, vehicle, auto-combat, soul-burn) и фракции"]
-  L5["Уровень 5 · module/automation/ (71 файл, 15.8k LOC)\nAE-процессор (wda), аблатив/Undo, реакции, ход, 2-оружия, чат-действия, элитки, миньоны"]
-  L6["Уровень 6 · ui/ (10) · sheets/ (114) · apps/ (140)\nТемы/звук/select-skin, ApplicationV2 листы, все приложения (CharGen, Sector, Veil, HUD, Settings...)"]
-  L7["Уровень 7 · hooks/ (9) · seed/ (23) · boot/ (8) · migrations/ (1)\nЧат- и документ-хуки, GM-сидеры, world-sync/*, оркестрация init/setup/ready"]
+  L1["Уровень 1 · module/constants/ (230 файлов, 124k LOC)\nЧистые каталоги (12 книг, 152 элитки, Книга Пустоты, Комморра, сервиторы)"]
+  L2["Уровень 2 · module/helpers/ (88 файлов, 19.9k LOC)\nУтилиты, rolls, html/XSS, fatigue, vision, veil-state, tech-iron, socket-auth/* (11)"]
+  L3["Уровень 3 · data/ (30) · documents/ (2) · regions/ (1)\nTypeDataModel (v13/v14), defaults, derived/*, WarhammerActor/Item, 4 RegionBehavior"]
+  L4["Уровень 4 · combat/ (70) · elite/ (47) · mechanicum/ (11) · implants/ (2) · weapons/ (3) · loyalists/ (16) · nightlords/ (14) · chat/ (7) · weather/ (3) · deathcult/ (1)\nБоевое ядро, движок 152 элиток, Когитатор сервиторов, импланты/оружие, фракции, погода и языки чата"]
+  L5["Уровень 5 · module/automation/ (74 файла, 18.4k LOC)\nAE-процессор (wda), аблатив/Undo, реакции, ход, 2-оружия, чат-действия, элитки, миньоны"]
+  L6["Уровень 6 · ui/ (13) · sheets/ (158, 49.7k LOC) · apps/ (466, 165.7k LOC)\nТемы/звук/select-skin, ApplicationV2 листы, Сектор/Паутина/Комморра (220), Планеты, GM-консоль, Биржа, Хакинг, Связи, PDF"]
+  L7["Уровень 7 · hooks/ (8) · seed/ (34) · boot/ (8) · migrations/ (1)\nЧат- и документ-хуки, GM-сидеры 28 паков, world-sync/*, оркестрация init/setup/ready"]
 
   L7 --> L6
   L7 --> L5
@@ -113,7 +116,7 @@ flowchart LR
 
 ---
 
-## 4. Полный реестр 48 модульных фасадов и их блоков
+## 4. Реестр модульных фасадов (60 проверенных) и ключевых блоков
 
 ### Уровни 1–3: `constants/`, `helpers/`, `data/`
 | Фасад | Строк | Внутренние блоки |
@@ -209,46 +212,45 @@ flowchart LR
 | **Эффекты свойств оружия** (`whWeaponPropEffect`) | `module/hooks/weapon-prop-effects.mjs` | `validate-wprop.mjs` | `resolveAuthorizedScene`, whitelist эффектов (`haywire`/`distortion`/`monofilament`/`vibro`), валидация формулы `Roll.validate` |
 | **Ночной террор (Liber Noctis)** (`whNightOp`) | `module/nightlords/boot.mjs` | `validate-night.mjs` | `Number.isFinite` для `terror`/`shift`/`round`, права сцены/актёра |
 | **Отряды Командования** (`whCommandActorOp`) | `module/combat/command/relay.mjs` | `command/relay.mjs` | `isSquadLeaderActor` по строгому UUID, запрет добавления врагов/чужих NPC без прав |
+| **Ноосферный взлом и кибер-статусы** | `module/apps/hacking/*`, `module/helpers/noosphere-hacking.mjs` | `validate-hack.mjs`, `validate-cyber.mjs` | Проверка сессии/участников, прав на цель и валидация кибер-эффектов |
 
 ---
 
 ## 6. Шаблоны (`.hbs`) и стили (`.css`)
 
-### Шаблоны (`templates/` — 118 файлов, 0 файлов ≥ 300 строк)
-- **Горячий кеш (`HOT_TEMPLATES` = 14 файлов, ≤ 15)** в `module/helpers/template-loader.mjs` — грузится на `init` для мгновенного открытия базовых окон (включая `stats-buffs-strip.hbs`).
-- **Ленивые партиалы (`DEFERRED_TEMPLATES`)** — догружаются по требованию через `ensureActorTabTemplate`, `ensureShipTemplates`, `ensureVehicleTemplates`, `ensureItemPartTemplates`, `ensureTemplates`:
-  - `templates/actor/parts/{gear,effects}/*` (8 партиалов, включая `effects/sub-active-effects.hbs`), `templates/actor/ship/*` (8), `templates/actor/vehicle/*` (6)
-  - `templates/item/parts/{ammo,armor,drug,psy,shared,tech,weapon}/*` (24 партиала)
-  - `templates/apps/{veil,command,craft}/*` (10 партиалов)
+### Шаблоны (`templates/` — 162 файла: `actor/` 58, `apps/` 57, `item/` 47; 0 файлов ≥ 300 строк)
+- **Горячий кеш (`HOT_TEMPLATES` = 15 файлов, ≤ 15)** в `module/helpers/template-loader.mjs` — грузится на `init` для мгновенного открытия базовых окон (включая `stats-buffs-strip.hbs` и `apps/hud.hbs`).
+- **Ленивые партиалы (`DEFERRED_TEMPLATES`)** — догружаются по требованию через `ensureActorTabTemplate`, `ensureShipTemplates`, `ensureVehicleTemplates`, `ensureItemPartTemplates`, `ensureTemplates` (редкие вкладки, включая `tab-cogitator.hbs` и `elite-panel.hbs`, корабли, техника, предметы и приложения).
 
-### Стили (`styles/` — 100 файлов)
+### Стили (`styles/` — 137 файлов: `cog/` 65, `ui/` 30, `sheets/` 25, `themes/` 8, `base/` 2, root 7)
 - `styles/warhammer-dbc.css` — корневой манифест `@import` для слоёв `themes/`, `base/`, `sheets/`, `ui/`, `cog/`.
 - `styles/automation.css` — автономные стили встроенного движка автоматизации.
-- `styles/themes/tokens.css` — `2 302` CSS-токенов `--c-*` / `--cr-*` (на релизе `tools/build-release.mjs` сшивает все 100 файлов в 2 минифицированных CSS и вырезает неиспользуемые токены).
+- На релизе `tools/build-release.mjs` сшивает и минифицирует CSS в 2 core-файла + ленивые бандлы (включая темы и Картограф/Паутину/Комморру) с вырезкой неиспользуемых токенов.
 
 ---
 
-## 7. Компендиумы (`packs/`, 25 шт.) и автообновление мира
+## 7. Компендиумы (`packs/`, 28 шт.) и автообновление мира
 
 | Папка компендиумов | Паки (`system.json`) | Сидер (`module/seed/libraries/`) |
 |---|---|---|
-| **Арсенал** | `weapons`, `ammunition`, `armor`, `shields`, `armour-systems`, `armor-mods`, `weapon-mods`, `gear`, `tools`, `chemistry`, `implants` | `arsenal-equipment.mjs`, `items-core.mjs`, `aeldari.mjs`, `imperial.mjs`, `nightlords-implants.mjs` |
-| **Продвижение** | `traits`, `talents` | `items-core.mjs`, `elites.mjs`, `aeldari.mjs`, `imperial.mjs` |
-| **Псайкана и Мистика** | `psychic-powers`, `tech-powers`, `navigator-powers` | `arsenal-powers.mjs` (`169` техночудес, `170+` базовых + `300` аэльдарских + `400` ToAD психосил) |
+| **Арсенал** | `weapons`, `ammunition`, `armor`, `shields`, `armour-systems`, `armor-mods`, `weapon-mods`, `gear`, `tools`, `chemistry`, `implants` | `arsenal-equipment.mjs`, `items-core.mjs`, `aeldari.mjs`, `imperial.mjs`, `nightlords-implants.mjs`, `mods-talents.mjs` |
+| **Продвижение** | `traits`, `talents` | `items-core.mjs`, `elites.mjs`, `aeldari.mjs`, `imperial.mjs`, `mods-talents.mjs` |
+| **Псайкана и Мистика** | `psychic-powers`, `tech-powers`, `navigator-powers` | `arsenal-powers.mjs` |
 | **Порча и Хаос** | `diseases`, `mutations` | `items-core.mjs`, `houserules.mjs` |
 | **Корабли и техника** | `ship-components`, `vehicle-equipment`, `vehicle-traits`, `vehicle-weapons`, `vehicles`, `small-craft` | `arsenal-equipment.mjs`, `actors.mjs`, `aeldari.mjs`, `houserules.mjs` |
-| **Другое** | `bestiary` | `actors.mjs` (`149/149` уникальных артов, `displayName: 30`) |
+| **Книга Пустоты** | `void-reference` (JournalEntry), `void-tables` (RollTable), `void-adversaries` (Actor) | `void-rules-data.mjs`, `void-edition.mjs`, `void-adversaries.mjs`, `void-beasts.mjs`, `void-ork-upgrades.mjs` |
+| **Другое** | `bestiary` | `actors.mjs` |
 
 - Сервис в рантайме: `game.warhammerDBC.seed` (`getStatus`, `runSeed`, `organizeLibraries`, `syncWorldActors`, `syncActorFromLibraries`).
-- При старте новой версии активный ГМ запускает `runStartupSync()` (`module/seed/runner.mjs`), который атомарно обновляет компендиумы (пропуская неизменённые по ETag), раскладывает папки книг и неразрушающе синхронизирует актёров и непривязанные токены через `module/seed/world-sync/`.
+- При старте новой версии активный ГМ запускает `runStartupSync()` (`module/seed/runner.mjs`), который выборочно обновляет компендиумы (пропуская неизменённые по ETag), раскладывает папки книг и неразрушающе синхронизирует актёров и непривязанные токены через `module/seed/world-sync/`.
 
 ---
 
 ## 8. Команды проверки и релиза
 
 ```powershell
-npm.cmd run check       # Синтаксис всех .mjs файлов (745+ файлов)
-npm.cmd test            # Полный прогон всех unit/regression/architecture тестов
-npm.cmd run validate    # Граф импортов, 0 циклов, 25 паков, 94 свойства, 151 элитка, XSS-сканер, CSS-токены
+npm.cmd run check       # Синтаксис всех .mjs файлов (1 529 файлов)
+npm.cmd test            # Полный прогон всех unit/regression/architecture тестов (1 507 тестов)
+npm.cmd run validate    # Граф импортов, 0 циклов, 28 паков, 94 свойства, 152 элитки, XSS-сканер, CSS-токены
 npm.cmd run release     # Сборка чистого оптимизированного релиза в dist/warhammer-dbc/
 ```

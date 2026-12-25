@@ -75,7 +75,7 @@ export function buildJourneyData(app) {
   }
   if (!J.route || typeof J.route !== "object") J.route = { knowledge:1, guide:"nav" };
   const occMod = J.occulum === "damaged" ? -20 : (J.occulum === "destroyed" ? -40 : 0);
-  const navMod = occNavMod(J,activeRift);
+  const navMod = occNavMod(J, activeRift, false, ship);
 
   const nav = resolveNavigator(app);
   const skills = nav ? buildRitualSkills(nav) : [];
@@ -114,8 +114,11 @@ export function buildJourneyData(app) {
   };
 }
 
-export function occNavMod(journey, riftHazardOverride = undefined, exit = false) {
-  const base = (journey?.occulum === "damaged" ? -20 : journey?.occulum === "destroyed" ? -40 : 0) + routeNavigation(journey?.route,exit)
+export function occNavMod(journey, riftHazardOverride = undefined, exit = false, shipOverride = null) {
+  const ship = shipOverride ?? (journey?.shipId ? globalThis.game?.actors?.get?.(journey.shipId) : null);
+  const warpNavBonus = Number(ship?.system?.derived?.crewTalents?.warpNavBonus) || 0;
+  const base = (journey?.occulum === "damaged" ? -20 : journey?.occulum === "destroyed" ? -40 : 0)
+    + routeNavigation(journey?.route, exit, warpNavBonus)
     + (journey?.emergency ? -20 : 0) + (journey?.beaconMod || 0);
   if (journey?.ignoreRiftHazard) return base;
   const riftPen = riftHazardOverride !== undefined

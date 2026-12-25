@@ -8,8 +8,10 @@ import { removeAblativeLayer } from "../../../automation/combat/ablative-undo.mj
 import { toggleFrenzy } from "../../../automation/core/derived/frenzy.mjs";
 import { WhDialog as Dialog } from "../../../helpers/dialog.mjs";
 import { esc } from "../../../helpers/html.mjs";
+import { applyChatMode, chatMode } from "../../../helpers/utils.mjs";
 import { buildPsySustainUpdate } from "../shared.mjs";
 import { toggleTechSustain } from "../tech-rules.mjs";
+import { buildDeactivateDrugPatch } from "../../../helpers/drug-runtime.mjs";
 
 const QUICK_PRESETS = [
   { key: "charMod",     label: "Модификатор характеристики (напр. WS +10 / −10)", needsStat: true,  defaultVal: 10, keyFn: s => `wda.char.${s}.mod`,       mode: 2 },
@@ -305,18 +307,132 @@ export function bindActiveBuffs(html) {
         } else if (kind === "drug" && itemId) {
           const it = this.actor.items.get(itemId);
           if (it) {
-            await it.update({
-              "system.activeEffect.isActive": false,
-              "system.activeEffect.isAfterEffect": false,
-              "system.activeEffect.roundsRemaining": 0,
-              "system.activeEffect.charDamageStat": "",
-              "system.activeEffect.charDamageAmount": 0
-            });
+            await it.update(buildDeactivateDrugPatch(it));
           }
+        } else if (kind === "stopMiracle") {
+          const { stopSustainedMiracle } = await import("../powers.mjs");
+          await stopSustainedMiracle(this.actor);
+        } else if (kind === "stopPrayer") {
+          const { stopActivePrayer } = await import("../powers.mjs");
+          await stopActivePrayer(this.actor);
         } else if (kind === "ablative" && layerId) {
           await removeAblativeLayer(this.actor, layerId);
         } else if (kind === "frenzy") {
           await toggleFrenzy(this.actor, false);
+        } else if (kind === "shadowFieldRepair" && itemId) {
+          const it = this.actor.items.get(itemId);
+          if (it) await it.setFlag("warhammer-dbc", "shadowFieldAblative", 40);
+        } else if (kind === "shadowFieldOff" && itemId) {
+          const it = this.actor.items.get(itemId);
+          if (it) await it.setFlag("warhammer-dbc", "shadowFieldActive", false);
+        } else if (kind === "shadowFieldOn" && itemId) {
+          const it = this.actor.items.get(itemId);
+          if (it) await it.setFlag("warhammer-dbc", "shadowFieldActive", true);
+        } else if (kind === "mutAblRegen") {
+          const ma = this.actor.system?.mutationAblative;
+          const step = Math.max(1, Number(ma?.regen) || 1);
+          const nextUsed = Math.max(0, (Number(ma?.used) || 0) - step);
+          await this.actor.setFlag("warhammer-dbc", "mutationAblativeUsed", nextUsed);
+        } else if (kind === "mutAblFull") {
+          await this.actor.setFlag("warhammer-dbc", "mutationAblativeUsed", 0);
+        } else if (kind === "cycleCodexDoctrine") {
+          const order = ["devastator", "tactical", "assault"];
+          const cur = String(this.actor.getFlag("warhammer-dbc", "codexDoctrine") || "");
+          const next = order[(order.indexOf(cur) + 1) % order.length];
+          await this.actor.setFlag("warhammer-dbc", "codexDoctrine", next);
+        } else if (kind === "phaseOff") {
+          await this.actor.setFlag("warhammer-dbc", "phasedIncorporeal", false);
+          const phaseUpdates = [...(this.actor.items || [])]
+            .filter(it => it?.system?.active === true && (
+              (it.type === "trait" && (String(it.system?.slug || "").toLowerCase() === "phase"
+                || /(?:^|[\s/])(?:phase|фаза|фазирование)(?=$|[\s/(.,;:-])/i.test(String(it.name || ""))))
+              || (it.type === "armorMod" && (it.system?.effects?.grantsPhase
+                || /Фазово-Шаговая\s+Ткань|Phase-?Step\s+Weave/i.test(String(it.name || ""))))
+            ))
+            .map(it => ({ _id: it.id, "system.active": false }));
+          if (phaseUpdates.length) {
+            if (typeof this.actor.updateEmbeddedDocuments === "function") {
+              await this.actor.updateEmbeddedDocuments("Item", phaseUpdates);
+            } else {
+              for (const u of phaseUpdates) await this.actor.items.get(u._id)?.update?.({ "system.active": false });
+            }
+          }
+        } else if (kind === "phaseOn") {
+          await this.actor.setFlag("warhammer-dbc", "phasedIncorporeal", true);
+        } else if (kind === "warMaskOff") {
+          await this.actor.setFlag("warhammer-dbc", "warMaskActive", false);
+        } else if (kind === "warMaskOn") {
+          await this.actor.setFlag("warhammer-dbc", "warMaskActive", true);
+        } else if (kind === "logisInc") {
+          const ld = this.actor.system?.logisData || { cur: 0, max: 3 };
+          const next = Math.min(Math.max(1, Number(ld.max) || 1), (Number(ld.cur) || 0) + 1);
+          const prevLd = this.actor.getFlag?.("warhammer-dbc", "logisData") ?? this.actor.flags?.["warhammer-dbc"]?.logisData;
+          await this.actor.setFlag("warhammer-dbc", "logisData", { ...(prevLd && typeof prevLd === "object" ? prevLd : {}), cur: next, max: ld.max });
+        } else if (kind === "logisDec") {
+          const ld = this.actor.system?.logisData || { cur: 0, max: 3 };
+          const next = Math.max(0, (Number(ld.cur) || 0) - 1);
+          const prevLd = this.actor.getFlag?.("warhammer-dbc", "logisData") ?? this.actor.flags?.["warhammer-dbc"]?.logisData;
+          await this.actor.setFlag("warhammer-dbc", "logisData", { ...(prevLd && typeof prevLd === "object" ? prevLd : {}), cur: next, max: ld.max });
+        } else if (kind === "overwatchOff") {
+          const { clearOverwatch } = await import("../../../combat/maneuver-opposed.mjs");
+          await clearOverwatch(this.actor);
+        } else if (kind === "extractPiercing") {
+          const { extractPiercingProjectile } = await import("../../../combat/weapon-fx-wave4.mjs");
+          const res = await extractPiercingProjectile(this.actor, {});
+          if (res?.note) ui.notifications?.info(res.note);
+          if (res?.extracted && Number(res.extractionDamage) > 0 && typeof globalThis.ChatMessage?.create === "function") {
+            const removed = Array.isArray(res.removed) && res.removed.length ? res.removed : [{ hitLocation: "Торс" }];
+            const btns = removed.length > 1
+              ? removed.map(r => {
+                  const loc = String(r.hitLocation || "Торс");
+                  return `<button class="wh-apply-dmg-btn" type="button" data-damage="1" data-penetration="0" data-damage-type="rending" data-hit-location="${esc(loc)}" data-weapon-name="Извлечение снаряда (Piercing)" data-attacker="${esc(this.actor.name)}">Применить урон извлечения: 1 R (Pen 0) → ${esc(loc)}</button>`;
+                }).join("")
+              : `<button class="wh-apply-dmg-btn" type="button" data-damage="${res.extractionDamage}" data-penetration="0" data-damage-type="rending" data-hit-location="${esc(String(removed[0]?.hitLocation || "Торс"))}" data-weapon-name="Извлечение снаряда (Piercing)" data-attacker="${esc(this.actor.name)}">Применить урон извлечения: ${res.extractionDamage} R (Pen 0) → ${esc(String(removed[0]?.hitLocation || "Торс"))}</button>`;
+            await ChatMessage.create(applyChatMode({
+              speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+              content: `<div class="wh-roll-result"><div class="roll-header">🩹 Извлечение снаряда (Piercing) — ${esc(this.actor.name)}</div><div class="roll-threshold">${esc(res.note || "")}</div><div class="roll-damage-section">${btns}</div></div>`
+            }, chatMode()));
+          }
+        } else if (kind === "legionCurseOn") {
+          await this.actor.setFlag("warhammer-dbc", "legionCurseActive", true);
+        } else if (kind === "legionCurseOff") {
+          await this.actor.setFlag("warhammer-dbc", "legionCurseActive", false);
+        } else if (kind === "necroReact" && (itemId || btn.dataset.specKey)) {
+          const { evaluateNecroReaction, resolveNecroReactionSpec } = await import("../../../constants/necro-implants.mjs");
+          const specKeyHint = String(btn.dataset.specKey || "").trim();
+          const directItem = itemId
+            ? (this.actor.items?.get?.(itemId) || [...(this.actor.items || [])].find(it => (it?.id || it?._id) === itemId))
+            : null;
+          const implItem = directItem || [...(this.actor.items || [])].find(it => {
+            if (!it || (it.type !== "implant" && it.type !== "cybernetic")) return false;
+            const installed = typeof it.getFlag === "function" ? it.getFlag("warhammer-dbc", "installed") : it.flags?.["warhammer-dbc"]?.installed;
+            if (!installed) return false;
+            const rSpec = resolveNecroReactionSpec(it.system?.effects?.reactiveActionKey || it.name);
+            return Boolean(rSpec && (rSpec.key === specKeyHint || rSpec.key === itemId || rSpec.implantKey === itemId));
+          }) || null;
+          const lookupKey = specKeyHint || implItem?.system?.effects?.reactiveActionKey || implItem?.name || itemId;
+          const evRes = evaluateNecroReaction(lookupKey, { actor: this.actor, item: implItem || undefined });
+          if (!evRes) {
+            ui.notifications?.warn?.("Не удалось определить реакцию импланта Некродермиса.");
+            return;
+          }
+          const cost = Math.max(1, Number(evRes.cogCost) || 1);
+          const curCog = Number(this.actor.system?.cognition?.value) || 0;
+          if (curCog < cost) return ui.notifications?.warn(`Недостаточно Когниции: нужно ${cost}⚙, есть ${curCog}⚙.`);
+          await this.actor.update({ "system.cognition.value": Math.max(0, curCog - cost) });
+          if (evRes.aeData && typeof this.actor.createEmbeddedDocuments === "function") {
+            await this.actor.createEmbeddedDocuments("ActiveEffect", [evRes.aeData]);
+          }
+          await ChatMessage.create(applyChatMode({
+            speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+            content: `<div class="wh-roll-result"><div class="roll-header">⚙ Некродермис: ${esc(evRes.label || lookupKey)}</div><div class="roll-threshold">Потрачено <b>${cost}⚙</b> Когниции (${curCog} → ${curCog - cost}). ${esc(evRes.summary || "")}</div></div>`
+          }, chatMode()));
+        } else if (kind === "oxygenRefill") {
+          const { refillActorOxygen } = await import("../../../combat/environment-hazards.mjs");
+          await refillActorOxygen(this.actor);
+        } else if (kind === "oxygenStop") {
+          const { stopOxygenTracking } = await import("../../../combat/environment-hazards.mjs");
+          await stopOxygenTracking(this.actor);
         } else if (kind === "stance") {
           await this.actor.update({ "system.meleeStance": "standard" });
         }

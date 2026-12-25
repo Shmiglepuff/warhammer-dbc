@@ -66,6 +66,21 @@ export function formatTraitEffectChips(item) {
   if (Number(e.commandBonus)) chips.push({ text: `Команд. ${sgn(Number(e.commandBonus))}`, tone: "ok" });
   if (Number(e.repairBonus)) chips.push({ text: `Ремонт ${sgn(Number(e.repairBonus))}`, tone: "ok" });
   if (Number(e.fearRating) > 0) chips.push({ text: `Страх (${e.fearRating})`, tone: "warp" });
+  if (e.waveSerpentShield) chips.push({ text: "Щит Волнореза", tone: "cy" });
+  if (e.legion) chips.push({ text: "Легион", tone: "cy" });
+  if (e.indestructibleChassis) chips.push({ text: "Неразрушимое Шасси", tone: "ok" });
+  if (e.multiTargeter) chips.push({ text: "Мультиприцел", tone: "ok" });
+  if (e.advancedControls) chips.push({ text: "Огонь на ходу", tone: "ok" });
+  if (e.advancedTargeting) chips.push({ text: "Залп орудий", tone: "ok" });
+  if (e.amphibious) chips.push({ text: "Амфибия", tone: "cy" });
+  if (e.assaultRamp) chips.push({ text: "Штурм. рампа", tone: "ok" });
+  if (e.fallBreaks) chips.push({ text: "Тормоза падения", tone: "ok" });
+  if (e.onslaught) chips.push({ text: "Огонь в Натиске", tone: "warn" });
+  if (e.orbitalDeployment) chips.push({ text: "Орбит. высадка", tone: "cy" });
+  if (e.superHeavy) chips.push({ text: "Сверхтяжёлая", tone: "cy" });
+  if (e.vectorThrusters) chips.push({ text: "Поворот +90°", tone: "ok" });
+  if (e.voidcraft) chips.push({ text: "Космолёт", tone: "cy" });
+  if (e.vtol) chips.push({ text: "VTOL", tone: "cy" });
   return chips;
 }
 
@@ -151,6 +166,38 @@ export function resolveDefenseBadges(actor, sys, derived) {
     badges.push({
       cls: "", icon: "fa-robot", text: "Автопилот",
       tip: `Автопилот: BS ${d.autonomousBS} · Operate ${d.autonomousOperate} · Awareness ${d.autonomousAwareness}`
+    });
+  }
+  if (d.waveSerpentShield || tf.waveSerpentShield) {
+    const discharged = Boolean(d.waveSerpentDischarged || tf.waveSerpentDischarged);
+    const wsDefl = Number(d.waveSerpentDeflector || tf.waveSerpentDeflector) || 30;
+    badges.push({
+      cls: discharged ? "warn" : "cy",
+      icon: "fa-wave-square",
+      text: discharged ? "Волнорез: РАЗРЯЖЕН" : `Щит Волнореза 1–${wsDefl}`,
+      tip: discharged
+        ? "Щит Волнореза разряжен — пассивная защита Лба и Бортов отключена до перезарядки."
+        : "Щит Волнореза активен (защищает Лоб и Борта; доступен Разряд на вкладке «Бой»)."
+    });
+  }
+  if (d.multiTargeter || tf.multiTargeter) {
+    badges.push({
+      cls: "ok", icon: "fa-crosshairs", text: "Мультиприцел",
+      tip: "Независимая стрельба из разных орудий по разным целям без штрафа за разделение огня."
+    });
+  }
+  if (d.legion || tf.legion) {
+    badges.push({
+      cls: d.legionPenalty < 0 ? "warn" : "cy",
+      icon: "fa-helmet-safety",
+      text: d.legionSynergy ? "Легион · Астартес" : "Легион",
+      tip: d.legionNote || "Машина Адептус Астартес: не-Астартес (Размер < 1 и S.b < 8) получают −20 на управление."
+    });
+  }
+  if (d.indestructibleChassis || tf.indestructibleChassis) {
+    badges.push({
+      cls: "ok", icon: "fa-shield-halved", text: "Неразрушимое Шасси",
+      tip: "Крит −1; ремонт крит-повреждений восстанавливает 1 Стр. за нечётный СУ; уничтоженную машину можно чинить от −10 Стр."
     });
   }
 

@@ -4,10 +4,12 @@
 
 import { _calcMaxCarry } from "../../../helpers/utils.mjs";
 import { getArmorModEffects } from "../../../combat/armor-mods.mjs";
+import { getSceneGravity, computeGravityWeightFactor } from "../../../combat/environment-hazards.mjs";
 import { getHarlequinRoleMask } from "../../../constants/harlequin-role-masks.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { computeRigEncumbranceAndMove } from "../../../constants/rig.mjs";
 import { qualityEffects } from "../../../constants/quality.mjs";
+import { resolveCombatTraits } from "../../../constants/combat-traits-mechanics.mjs";
 import { calcMovement } from "../movement.mjs";
 import { POWER_ARMOR_TYPES, _findItem, _getFlag, feudalCarryBonusForActor } from "./predicates.mjs";
 
@@ -64,7 +66,18 @@ export function prepareEncumbranceAndMovement(ctx) {
   if (rigFx.weightDiscount > 0) {
     totalWeight = Math.max(0, totalWeight - rigFx.weightDiscount);
   }
-  system.encumbrance.current = Math.round(totalWeight * 100) / 100;
+  const baseWeight = Math.round(totalWeight * 100) / 100;
+  const gravScene = ctx.scene ?? actor?.token?.parent ?? globalThis.canvas?.scene ?? globalThis.game?.scenes?.current ?? null;
+  const gravityG = getSceneGravity(gravScene);
+  const gravInfo = computeGravityWeightFactor(gravityG);
+  const carriedWeight = gravityG !== 1
+    ? Math.round(baseWeight * gravInfo.weightFactor * 100) / 100
+    : baseWeight;
+  system.encumbrance.baseWeight = baseWeight;
+  system.encumbrance.gravityG = gravityG;
+  system.encumbrance.gravityFactor = gravInfo.weightFactor;
+  system.encumbrance.gravityLabel = gravInfo.gravityLabel;
+  system.encumbrance.current = carriedWeight;
   system.rigEffects = {
     weightDiscount: rigFx.weightDiscount,
     ignoredWeight: rigFx.ignoredWeight,
@@ -243,6 +256,26 @@ export function prepareEncumbranceAndMovement(ctx) {
     };
   } else if (system.movement.flyer && typeof system.movement.flyer === "object") {
     delete system.movement.flyer;
+  }
+
+  // ── Парящий (Hoverer X): скорость парения X м, игнорирует Трудный Ландшафт ─
+  const combatTraits = resolveCombatTraits(actor, { chars });
+  system.combatTraits = combatTraits;
+  const hovererRating = Number(combatTraits.hovererRating) || 0;
+  system.hovererRating = hovererRating;
+  if (hovererRating > 0) {
+    system.movement.hover = {
+      spd: hovererRating,
+      halfMove: hovererRating,
+      move: hovererRating * 2,
+      half: hovererRating,
+      full: hovererRating * 2,
+      charge: hovererRating * 3,
+      run: hovererRating * 6,
+      ignoresDifficultTerrain: true
+    };
+  } else if (system.movement.hover && typeof system.movement.hover === "object") {
+    delete system.movement.hover;
   }
 
   // ── Инициатива ────────────────────────────────────────────────────────

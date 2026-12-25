@@ -205,6 +205,26 @@ export function hasHomeworld(actor, key) {
     && String(i.name || "").toLowerCase().replace(/ё/g, "е").includes(featLow));
 }
 
+export const CIVILIZED_COR_NOTE = "Благословенное Невежество (Цивилизованный мир): получаемая Порча от моральных или интеллектуальных причин уменьшается на 1 (до минимума 1).";
+
+/**
+ * Цивилизованный мир («Благословенное Невежество»): при получении Порчи от моральных
+ * или интеллектуальных причин уменьшает прирост на 1 (до минимума в 1).
+ * @param {object} actor
+ * @param {number} amount
+ * @param {boolean} [isMental=true]
+ * @returns {{ amount: number, raw: number, reduced: number, applied: boolean, note: string }}
+ */
+export function applyCivilizedCorReduction(actor, amount, isMental = true) {
+  const raw = Math.max(0, Math.trunc(Number(amount) || 0));
+  if (!isMental || raw <= 1 || !hasHomeworld(actor, "civilized")) {
+    return { amount: raw, raw, reduced: 0, applied: false, note: "" };
+  }
+  const next = Math.max(1, raw - 1);
+  const reduced = raw - next;
+  return { amount: next, raw, reduced, applied: reduced > 0, note: reduced > 0 ? CIVILIZED_COR_NOTE : "" };
+}
+
 /**
  * Разбор списка дружественных специализаций Исследовательской станции (Research Station).
  * Формат записей: "scholasticLore:Occult" | "forbiddenLore:Warp" или просто название специализации.

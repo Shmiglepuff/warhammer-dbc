@@ -423,5 +423,26 @@ export function buildShipContext(sheet, context) {
   buildApothecarionContext(sheet, context);
   context.treasury = buildActorWalletVM(actor);
 
+  // ── Wave 7B (P3.14): Таланты экипажа, приказы мостика, корабельная псайкана, варп-бой ──
+  context.crewTalents = D.crewTalents || { matched: [] };
+  context.activeBridgeEffects = (D.bridgeEffects?.list || []).map(e => ({
+    id: e.id || e.key,
+    key: e.key,
+    name: e.name,
+    label: e.data?.label || e.name,
+    deg: e.deg || 1,
+    turnsLeft: e.turnsLeft
+  }));
+  context.activeVoidPsychic = (D.voidPsychic?.list || []).map(e => ({
+    key: e.key,
+    name: e.name,
+    label: e.data?.label || e.name,
+    deg: e.deg || 1,
+    turnsLeft: e.turnsLeft
+  }));
+  context.voidPsychicTempVS = Number(D.voidPsychic?.tempVS) || 0;
+  context.warpCombat = D.warpCombat || { active: false, dtPenalty: 0, noOrdnance: false, noBoarding: false };
+  context.burningCount = compItems.filter(c => c.system?.status === "fire").length;
+
   return context;
 }

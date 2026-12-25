@@ -114,7 +114,7 @@ test("v0.5.5 Aeldari Origin Bundle: все 5 ветвей (включая кро
   });
   assert.equal(hq.resolvedMods.ws, 3);
   assert.equal(hq.resolvedMods.fel, -5);
-  assert.equal(hq.fateMod, -2);
+  assert.equal(hq.fateMod, 0);
   assert.ok(hq.roleMaskObj?.id === "light");
   assert.ok(hq.bandObj?.id === "crowSpirits");
 

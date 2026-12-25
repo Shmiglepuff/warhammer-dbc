@@ -11,22 +11,59 @@ import {
 } from "../propagation.mjs";
 import { applyNumericMode } from "./modes-collect.mjs";
 
-function applyForceFieldChannel(system, changes, modes, { prop, defaultLabel, nature }) {
+function _iterEffects(actor) {
+  const ef = actor?.effects;
+  if (!ef) return [];
+  if (Array.isArray(ef)) return ef;
+  if (Array.isArray(ef.contents)) return ef.contents;
+  if (typeof ef[Symbol.iterator] === "function") return [...ef];
+  return [];
+}
+
+function applyForceFieldChannel(system, changes, modes, { prop, defaultLabel, nature, defaultShieldType = "dome", actor = null }) {
   if (!changes.length) return 0;
-  const existing = Number(system[prop]?.rating) || 0;
+  const cur = system[prop] || {};
+  const existing = Number(cur.rating) || 0;
   let rating = existing;
-  let label = system[prop]?.label || "";
+  let label = cur.label || "";
+  let shieldType = cur.shieldType || defaultShieldType;
+  let overloadThreshold = Math.max(0, Number(cur.overloadThreshold) || 0);
+  let sourceId = cur.sourceId || "";
+  let effNature = cur.nature || nature || "";
+  const effects = _iterEffects(actor);
+  const findMeta = (lbl) => {
+    if (!lbl) return null;
+    for (const ef of effects) {
+      if (!ef || ef.disabled === true || ef.isSuppressed === true) continue;
+      const pe = ef.flags?.["warhammer-dbc"]?.psyEffect;
+      if (pe && (pe.powerName || ef.name || "") === lbl) return pe;
+    }
+    return null;
+  };
   for (const ch of changes) {
     const prev = rating;
     rating = applyNumericMode(rating, ch.mode, ch.value, modes);
-    if (rating > prev && ch.ffLabel) label = ch.ffLabel;
+    if (rating > prev) {
+      if (ch.ffLabel) label = ch.ffLabel;
+      const meta = findMeta(ch.ffLabel);
+      if (ch.ffShieldType || meta?.shieldType) shieldType = String(ch.ffShieldType || meta.shieldType);
+      if (ch.ffOverload != null || meta?.overloadThreshold != null) {
+        overloadThreshold = Math.max(0, Number(ch.ffOverload ?? meta.overloadThreshold) || 0);
+      }
+      if (ch.ffSourceId || meta?.powerId) sourceId = String(ch.ffSourceId || meta.powerId);
+      if (ch.ffNature || meta?.forceFieldNature) effNature = String(ch.ffNature || meta.forceFieldNature);
+    }
   }
   rating = Math.max(0, Math.min(100, Math.round(rating)));
   if (rating > 0) {
+    const keepExisting = Boolean(cur.label && rating <= existing);
     const obj = {
       rating,
-      label: (system[prop]?.label && rating <= existing) ? system[prop].label : (label || defaultLabel),
-      ...(nature ? { nature } : {})
+      label: keepExisting ? cur.label : (label || defaultLabel),
+      ...(effNature ? { nature: effNature } : {}),
+      shieldType: shieldType || defaultShieldType,
+      overloadThreshold,
+      sourceId
     };
     system[prop] = obj;
     system.derived ??= {};
@@ -192,12 +229,15 @@ export function applyCombatChanges(actor, system, buckets, modes, index) {
     const techFFChanges = buckets.forceFieldChanges.filter(ch => ch.isTechFF);
     aePsyForceField = applyForceFieldChannel(system, psyFFChanges, modes, {
       prop: "psyForceField",
-      defaultLabel: "Пси-щит (ActiveEffect)"
+      defaultLabel: "Пси-щит (ActiveEffect)",
+      nature: "warp",
+      actor
     });
     aeTechForceField = applyForceFieldChannel(system, techFFChanges, modes, {
       prop: "techForceField",
       defaultLabel: "Техно-щит (ActiveEffect)",
-      nature: "technological"
+      nature: "technological",
+      actor
     });
   }
 

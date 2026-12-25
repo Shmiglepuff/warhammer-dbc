@@ -136,6 +136,52 @@ function _weaponMatchesBuffScope(weapon, scope = "equipped") {
   return true;
 }
 
+function _weaponMatchesBuffFilter(weapon, filter) {
+  if (!Array.isArray(filter) || !filter.length) return true;
+  if (!weapon) return false;
+  const s = weapon.system || {};
+  const wt = String(s.weaponType || "").toLowerCase();
+  const wc = String(s.weaponClass || "").toLowerCase();
+  const name = String(weapon.name || "").toLowerCase().replace(/ё/g, "е");
+  const special = String(s.special || "").toLowerCase().replace(/ё/g, "е");
+  const props = (Array.isArray(s.weaponProps) ? s.weaponProps : [])
+    .map(p => String(typeof p === "string" ? p : (p?.key || "")).toLowerCase())
+    .filter(Boolean);
+  const tags = (Array.isArray(s.tags) ? s.tags : [])
+    .map(t => String(t || "").toLowerCase().replace(/ё/g, "е"))
+    .filter(Boolean);
+  const hay = `${name} ${wt} ${wc} ${special} ${props.join(" ")} ${tags.join(" ")}`;
+  return filter.some(raw => {
+    const tok = String(raw || "").trim().toLowerCase().replace(/ё/g, "е");
+    if (!tok) return false;
+    if (tok === "bolter" || tok === "bolt") return wt === "bolt" || wt === "bolter" || hay.includes("bolt") || hay.includes("болт");
+    if (tok === "melta" || tok === "fusion") return wt === "melta" || wt === "fusion" || props.includes("melta") || hay.includes("melta") || hay.includes("мельт") || hay.includes("fusion") || hay.includes("фузион");
+    if (tok === "flame" || tok === "flamer") return wt === "flame" || props.includes("flame") || hay.includes("flame") || hay.includes("огнем") || hay.includes("incinerator") || hay.includes("инсинератор");
+    if (tok === "laser" || tok === "las") return wt === "laser" || wt === "las" || hay.includes("las") || hay.includes("лаз");
+    if (tok === "plasma") return wt === "plasma" || hay.includes("plasma") || hay.includes("плазм");
+    if (tok === "shuriken") return wt === "shuriken" || hay.includes("shuriken") || hay.includes("сюрикен");
+    if (tok === "splinter") return wt === "splinter" || hay.includes("splinter") || hay.includes("осколоч");
+    if (tok === "solid" || tok === "sp") return wt === "solid" || wt === "sp" || hay.includes("solid") || hay.includes("твердотел") || hay.includes("shotgun") || hay.includes("дробов");
+    if (tok === "power") return wt === "power" || props.includes("powerfield") || hay.includes("power") || hay.includes("силов");
+    if (tok === "chain") return wt === "chain" || hay.includes("chain") || hay.includes("цепн") || hay.includes("eviscerator") || hay.includes("эвисцератор");
+    if (tok === "melee") return wc === "melee";
+    if (tok === "ranged") return wc !== "melee";
+    return wt === tok || wc === tok || props.includes(tok) || tags.includes(tok) || hay.includes(tok);
+  });
+}
+
+function _applyWeaponBuffToFx(fx, wb, extraNoJam = false) {
+  fx.damageMod += Number(wb.damageMod ?? wb.dmg ?? 0) || 0;
+  fx.penMod += Number(wb.penMod ?? wb.pen ?? 0) || 0;
+  fx.rangeMod += Number(wb.rangeMod) || 0;
+  fx.reliabilityMod += Number(wb.reliabilityMod ?? wb.reliability ?? 0) || 0;
+  if (wb.noJam || extraNoJam) fx.noJam = true;
+  fx.singleShotDmgBonus += Number(wb.singleShotDmgBonus) || 0;
+  if (wb.damageType) fx.damageType = wb.damageType;
+  if (wb.damageSubtype) fx.damageSubtype = wb.damageSubtype;
+  for (const p of (wb.addProps || [])) fx.addProps.push(p);
+}
+
 /** Все установленные на данное оружие модификации (среди предметов актора). */
 export function getInstalledMods(actor, weapon) {
   if (!actor || !weapon) return [];
@@ -168,7 +214,7 @@ export function getModEffects(actor, weapon) {
     sightsWithoutAim: false, ignoreLongRangeAim: false, ignoreDarknessAim: false,
     ignoreSmokeAim: false, ignoreSpeedAim: false,
     shieldDeflector: 0, defensiveDomeShield: 0, safeGuardArmAp: 0, stealthPenalty: 0,
-    weightPct: 0,
+    weightPct: 0, noJam: false, singleShotDmgBonus: 0,
     damageType: "", damageSubtype: "",
     addProps: [], removeProps: [], propDeltas: [], condMods: [], names: []
   };
@@ -304,16 +350,12 @@ export function getModEffects(actor, weapon) {
     const wbRaw = power.system?.effects?.weaponBuff;
     if (!wbRaw || !wbRaw.enabled) continue;
     if (!_weaponMatchesBuffScope(weapon, wbRaw.scope || "equipped")) continue;
+    if (!_weaponMatchesBuffFilter(weapon, wbRaw.weaponFilter)) continue;
     const pr = Number(power.system?.manifestedEPR) || curPR || basePR;
     const deg = Number(power.system?.manifestedDoS) || 1;
     const ev = evaluatePsyEffects(power, { pr, basePR, currentPR: curPR, deg, actor });
     const wb = ev.weaponBuff;
-    fx.damageMod += Number(wb.damageMod) || 0;
-    fx.penMod    += Number(wb.penMod)    || 0;
-    fx.rangeMod  += Number(wb.rangeMod)  || 0;
-    if (wb.damageType)    fx.damageType    = wb.damageType;
-    if (wb.damageSubtype) fx.damageSubtype = wb.damageSubtype;
-    for (const p of (wb.addProps || [])) fx.addProps.push(p);
+    _applyWeaponBuffToFx(fx, wb);
     fx.names.push(power.name);
     seenPowerNames.add(power.name);
   }
@@ -325,6 +367,7 @@ export function getModEffects(actor, weapon) {
     const wbRaw = power.system?.effects?.weaponBuff;
     if (!wbRaw || !wbRaw.enabled) continue;
     if (!_weaponMatchesBuffScope(weapon, wbRaw.scope || "equipped")) continue;
+    if (!_weaponMatchesBuffFilter(weapon, wbRaw.weaponFilter)) continue;
     const ev = evaluateTechEffects(power, {
       actor,
       x: Number(power.system?.activatedX) || Number(power.system?.rating) || 1,
@@ -332,12 +375,7 @@ export function getModEffects(actor, weapon) {
       ironIbDelta: Number(power.system?.activatedIbDelta) || 0
     });
     const wb = ev.weaponBuff;
-    fx.damageMod += Number(wb.damageMod) || 0;
-    fx.penMod    += Number(wb.penMod)    || 0;
-    fx.rangeMod  += Number(wb.rangeMod)  || 0;
-    if (wb.damageType)    fx.damageType    = wb.damageType;
-    if (wb.damageSubtype) fx.damageSubtype = wb.damageSubtype;
-    for (const p of (wb.addProps || [])) fx.addProps.push(p);
+    _applyWeaponBuffToFx(fx, wb);
     fx.names.push(power.name);
     seenPowerNames.add(power.name);
   }
@@ -346,17 +384,17 @@ export function getModEffects(actor, weapon) {
   for (const ef of _iterEffects(actor)) {
     if (!ef || ef.disabled === true || ef.isSuppressed === true) continue;
     const pe = ef.flags?.[NS]?.psyEffect;
+    const fm = ef.flags?.[NS]?.faithMiracle;
     const wb = pe?.weaponBuff;
     if (!wb || !wb.enabled) continue;
     const pName = String(pe.powerName || ef.name || "Психосила");
     if (seenPowerNames.has(pName)) continue;
     if (!_weaponMatchesBuffScope(weapon, wb.scope || "equipped")) continue;
-    fx.damageMod += Number(wb.damageMod) || 0;
-    fx.penMod    += Number(wb.penMod)    || 0;
-    fx.rangeMod  += Number(wb.rangeMod)  || 0;
-    if (wb.damageType)    fx.damageType    = wb.damageType;
-    if (wb.damageSubtype) fx.damageSubtype = wb.damageSubtype;
-    for (const p of (wb.addProps || [])) fx.addProps.push(p);
+    const wf = Array.isArray(wb.weaponFilter) && wb.weaponFilter.length
+      ? wb.weaponFilter
+      : (Array.isArray(fm?.weaponFilter) ? fm.weaponFilter : null);
+    if (!_weaponMatchesBuffFilter(weapon, wf)) continue;
+    _applyWeaponBuffToFx(fx, wb, Boolean(fm?.noJam));
     fx.names.push(pName);
     seenPowerNames.add(pName);
   }

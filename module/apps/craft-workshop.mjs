@@ -67,7 +67,7 @@ export class CraftWorkshop extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-craft-workshop",
     classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-craft", "wh-cwx"],
-    position: { width: Math.min(1120, (globalThis.innerWidth || 1200) - 60), height: Math.min(760, (globalThis.innerHeight || 900) - 60) },
+    position: { width: Math.min(1120, (globalThis.innerWidth || 1200) - 60), height: Math.min(840, (globalThis.innerHeight || 960) - 60) },
     window: { title: "Мастерская — Крафт и Исследования", resizable: true, icon: "fa-solid fa-hammer" }
   };
   static PARTS = {
@@ -77,7 +77,7 @@ export class CraftWorkshop extends BaseApp {
   constructor(options = {}) {
     const pos = {
       width: Math.min(1120, (globalThis.innerWidth || 1200) - 60),
-      height: Math.min(760, (globalThis.innerHeight || 900) - 60)
+      height: Math.min(840, (globalThis.innerHeight || 960) - 60)
     };
     super(foundry.utils.mergeObject({ position: pos }, options, { inplace: false }));
     this.projects = [];

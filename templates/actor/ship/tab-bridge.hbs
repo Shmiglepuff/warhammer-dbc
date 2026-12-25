@@ -137,6 +137,11 @@
               <div class="shx-empty">{{#if officers.length}}Все должности ({{officers.length}}) вакантны — перетащите персонажей на вкладке «Экипаж».{{else}}Должностей нет — назначьте офицеров на вкладке «Экипаж».{{/if}}</div>
               {{/if}}
             </div>
+            {{#if crewTalents.matched.length}}
+            <div class="shx-gun-sub" style="padding:4px 10px 8px;display:flex;flex-wrap:wrap;gap:5px;">
+              {{#each crewTalents.matched as |ct|}}<span class="shx-tag" data-tooltip="{{ct.actorName}} ({{ct.role}}): {{ct.summary}}">{{ct.ru}}</span>{{/each}}
+            </div>
+            {{/if}}
           </section>
         </div>
       </div>

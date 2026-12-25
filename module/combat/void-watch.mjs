@@ -2,6 +2,13 @@
 import { isShipNodeDown } from "../constants/ship.mjs";
 import { inStoreQueue, plasmaCost, storesFor, voyagePlan } from "../helpers/void-stores.mjs";
 
+function _readVoidPsychicFlag(actor) {
+  try {
+    if (typeof actor?.getFlag === "function") return actor.getFlag("warhammer-dbc", "voidPsychic");
+  } catch { /* ignore */ }
+  return actor?.flags?.["warhammer-dbc"]?.voidPsychic;
+}
+
 export const FACE_NAMES = { prow: "Нос", side: "Борта", stern: "Корма", dorsal: "Хребет", keel: "Киль" };
 export function targetDefence(actor, face = "side") {
   const s = actor?.system || {}, d = s.derived || {}, ops = s.voidStores || {};
@@ -9,8 +16,15 @@ export function targetDefence(actor, face = "side") {
   const armour = d.armourByArc?.[arc] ?? d.chars?.armour ?? 0;
   const facingAway = ops.shieldFace && ops.shieldFace !== face;
   const value = Number(d.chars?.voidShields) || 0;
-  const vs = s.voidShieldsDown || facingAway ? 0 : Math.max(0, value);
-  return { armour: Math.max(0, Number(armour)), vs, blocks: vs + (vs && ops.reinforced ? 1 : 0),
+  const derTemp = Math.max(0, Math.floor(Number(d.voidPsychic?.tempVS) || 0));
+  const psyFlag = _readVoidPsychicFlag(actor);
+  const hasFlagTemp = Boolean(psyFlag && typeof psyFlag === "object" && "tempVS" in psyFlag);
+  const tempVS = hasFlagTemp ? Math.max(0, Math.floor(Number(psyFlag.tempVS) || 0)) : derTemp;
+  const realValue = Math.max(0, value - derTemp);
+  const realVS = s.voidShieldsDown || facingAway ? 0 : realValue;
+  const vs = realVS + tempVS;
+  return { armour: Math.max(0, Number(armour)), vs, realVS, tempVS,
+    blocks: vs + (realVS && ops.reinforced ? 1 : 0),
     crit: face === "dorsal" ? 1 : 0, turret: ["dorsal", "keel"].includes(face) ? 1 : 0 };
 }
 
@@ -22,16 +36,37 @@ export async function spendShields(ship, count, receipt = "", face = "side", { p
     const receipts = ops.shieldReceipts ?? [];
     if (receipt && receipts.includes(receipt)) return { repeat: true };
     const t = targetDefence(ship, pulse ? (ops.shieldFace || face) : face);
-    if (!t.vs || !Number.isInteger(count) || count < 1) return { used: 0 };
-    const used = Math.min(t.vs, Math.max(0, count - (ops.reinforced && !pulse ? 1 : 0)));
-    const patch = {
-      "system.voidStores.shieldSpent": (Number(ops.shieldSpent) || 0) + used,
-      "system.voidShieldsDown": used === t.vs
-    };
-    if (!pulse) patch["system.voidStores.reinforced"] = false;
+    if (!t.vs || !Number.isInteger(count) || count < 1) return { used: 0, tempUsed: 0, realUsed: 0 };
+    const reinforcedBlock = t.realVS > 0 && ops.reinforced && !pulse ? 1 : 0;
+    const hitsToSpend = Math.max(0, count - reinforcedBlock);
+    const tempUsed = Math.min(t.tempVS, hitsToSpend);
+    const realUsed = Math.min(t.realVS, Math.max(0, hitsToSpend - tempUsed));
+    const used = tempUsed + realUsed;
+    const patch = {};
+    if (tempUsed > 0) {
+      const prevPsy = _readVoidPsychicFlag(ship);
+      const nextPsy = (prevPsy && typeof prevPsy === "object")
+        ? { ...prevPsy, active: { ...(prevPsy.active || {}) } }
+        : { active: {}, tempVS: 0, usedCombat: {}, usedEncounter: {} };
+      const nextTemp = Math.max(0, t.tempVS - tempUsed);
+      nextPsy.tempVS = nextTemp;
+      if (nextTemp <= 0) delete nextPsy.active.psychicDeflection;
+      else if (nextPsy.active.psychicDeflection) {
+        nextPsy.active.psychicDeflection = {
+          ...nextPsy.active.psychicDeflection,
+          data: { ...(nextPsy.active.psychicDeflection.data || {}), tempVS: nextTemp, label: `Психический щит (+${nextTemp} VS)` }
+        };
+      }
+      patch["flags.warhammer-dbc.voidPsychic"] = nextPsy;
+    }
+    if (realUsed > 0) {
+      patch["system.voidStores.shieldSpent"] = (Number(ops.shieldSpent) || 0) + realUsed;
+      patch["system.voidShieldsDown"] = realUsed === t.realVS;
+    }
+    if (!pulse && reinforcedBlock) patch["system.voidStores.reinforced"] = false;
     if (receipt) patch["system.voidStores.shieldReceipts"] = [...receipts.slice(-39), receipt];
     const chant = ops.chant && ops.combatId === globalThis.game?.combat?.id && !ops.chanted;
-    if (chant && used === t.vs) {
+    if (chant && t.realVS > 0 && realUsed === t.realVS) {
       const r = await new Roll("1d10").evaluate();
       patch["system.voidStores.chanted"] = true;
       if (r.total >= 7) {
@@ -39,8 +74,9 @@ export async function spendShields(ship, count, receipt = "", face = "side", { p
         patch["system.voidShieldsDown"] = false;
       }
     }
-    await ship.update(patch);
-    return { used, down: patch["system.voidShieldsDown"] };
+    if (Object.keys(patch).length) await ship.update(patch);
+    const down = Boolean(realUsed > 0 ? patch["system.voidShieldsDown"] : s.voidShieldsDown);
+    return tempUsed > 0 ? { used, tempUsed, realUsed, down } : { used, down };
   });
 }
 

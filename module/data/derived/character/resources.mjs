@@ -172,12 +172,11 @@ export function prepareResources(ctx) {
       const eldanarFate = (system.subrace === "eldanar"
         || buckets.trait.some(i => /Blood of Eldanesh|Кровь Эльданеша/i.test(String(i.name || "")))) ? 1 : 0;
       const altansarFate = system.world === "altansar" ? 1 : 0;
-      const crowSpiritsFate = (system.band === "crowSpirits" || system.band === "ravenSpirits") ? -2 : 0;
       const gazeOfFate = (/Аэльдарии|Aeldarii/i.test(String(system.archetype || ""))
         || buckets.trait.some(i => /Gaze of Fate|Взор Судьбы|Just Civilian|Просто Гражданский/i.test(String(i.name || "")))) ? 1 : 0;
       const eternalExile = (/^Изгнанник(?=$|[\s(/:—–-])|Eternal Exile/i.test(String(system.archetype || ""))
         || buckets.trait.some(i => /Eternal Exile|Вечное Изгнание/i.test(String(i.name || "")))) ? 1 : 0;
-      computedMax = Math.max(0, aelBase + aelTouched + echoOfFate + eldanarFate + altansarFate + crowSpiritsFate + gazeOfFate + eternalExile);
+      computedMax = Math.max(0, aelBase + aelTouched + echoOfFate + eldanarFate + altansarFate + gazeOfFate + eternalExile);
     } else if (system.alignment === "loyalist") {
       let touched = items.filter(i => itemHasMech(i, "touched-by-fate") && !(_getFlag(i, "warhammer-dbc", "saintNature") && saintSup))
         .reduce((best, i) => Math.max(best, Number(i.system?.rating) || Number(String(i.name).match(/\+?(\d+)/)?.[1]) || 1), 0);

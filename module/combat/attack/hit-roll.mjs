@@ -30,8 +30,9 @@ export function calcStormMultiplier(wp, sys, rofMode) {
 export async function resolveAttackHit(actor, item, profile, { charKey, threshold, rofMode, aimTarget, opts = {}, attackTargets = null }) {
   const {
     sys, chars, isThrown, isMelee, tfx, wProps, wp,
-    effMagMax, effRofSemi, effRofFull, hasMag, pointBlank, maximalOn
+    effMagMax, effRofSemi, effRofFull, hasMag, pointBlank, maximalOn, ammoSys, loadedAmmo
   } = profile;
+  const isInfiniteClip = Boolean(ammoSys?.clipInfinite ?? loadedAmmo?.system?.clipInfinite);
 
   // Тест по правилам стр. 25: 1–5 / 96+ — крит, Предел ≤0 — авто-провал,
   // Unnatural WS/BS — +½X Успеха к успешной атаке.
@@ -101,7 +102,7 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     const overheat = wProps.some(p => p.key === "overheats");
     // Клин портит 2×RoF боеприпасов в магазине (стр. 35); при Перегреве клина нет.
     const rofN    = rofMode === "single" ? 1 : (effBaseAmmo || 1);
-    const spoiled = overheat ? 0 : Math.min(sys.magazineCur || 0, 2 * rofN);
+    const spoiled = (overheat || isInfiniteClip) ? 0 : Math.min(sys.magazineCur || 0, 2 * rofN);
     if (spoiled > 0 && !opts.skipAmmo) {
       await item.update({ "system.magazineCur": (sys.magazineCur || 0) - spoiled });
     }
@@ -220,9 +221,12 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
         case "wideSemi":
           rofLabel = "Широкая короткая";
           hitsCount = Math.min(Math.ceil(deg / 2), Math.max(0, effRofSemi - 2)); break;
-        case "wideFull":
+        case "wideFull": {
           rofLabel = "Широкая длинная";
-          hitsCount = Math.min(deg, Math.max(0, effRofFull - 2)); break;
+          const cageDrop = tfx?.cageFiring ? 3 : 0;
+          hitsCount = Math.min(deg, Math.max(0, effRofFull - 2 - cageDrop));
+          break;
+        }
         case "full":
           // Длинная Очередь (стр. 35): одно попадание за КАЖДЫЙ Успех
           // до максимума в третью позицию RoF.
@@ -236,10 +240,25 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
           break;
         }
       }
+      // Wave 3 extraHits (напр. Lasgun Volley: +1 попадание очередью в пределах макс. RoF).
+      const extraHits = Math.max(0, Number(tfx?.extraHits) || 0);
+      if (extraHits > 0 && hitsCount > 0) {
+        if (rofMode === "semi") hitsCount = Math.min(effRofSemi || (hitsCount + extraHits), hitsCount + extraHits);
+        else if (rofMode === "full") hitsCount = Math.min(effRofFull || (hitsCount + extraHits), hitsCount + extraHits);
+        else if (rofMode === "wideSemi") hitsCount = Math.min(Math.max(1, (effRofSemi || 0) - 2), hitsCount + extraHits);
+        else if (rofMode === "wideFull") hitsCount = Math.min(Math.max(1, (effRofFull || 0) - 2 - (tfx?.cageFiring ? 3 : 0)), hitsCount + extraHits);
+        else hitsCount += extraHits;
+      }
       // Шторм (X) и Спаренное/Квад работают независимо (стр. 170; осколочное Друкхари — также на одиночном, Ответвления #1265).
       const stormMult = calcStormMultiplier(wp, sys, rofMode);
       if (stormMult > 1 && rofMode !== "suppression") hitsCount *= stormMult;
-      if (wp.twinLinked && hitsCount > 0 && twinBoth) hitsCount += 1;
+      if (wp.twinLinked && hitsCount > 0 && twinBoth) {
+        const vehTwinExtra = actor?.type === "vehicle" ? Math.max(0, Number(actor.system?.derived?.crewTalents?.twinLinkedBonus) || 0) : 0;
+        hitsCount += 1 + vehTwinExtra;
+      }
+    }
+    if (isMelee && hitsCount > 0 && (Number(tfx?.extraHits) || 0) > 0) {
+      hitsCount += Math.max(0, Number(tfx.extraHits) || 0);
     }
   } else if (!isMelee) {
     switch (rofMode) {
@@ -263,19 +282,23 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
 
   // Место конкретного попадания: у техники 1-е и 2-е — в часть, остальные в Корпус;
   // у существ — множественные (3+) идут в Торс.
+  // Double Tap (не-Избирательная очередь): 1-е попадание → Торс, 2-е → Голова, остальные промах.
   // Импульсное (Impulse, Эльдар): каждый 4-й выстрел в очереди попадает в Сочленение.
   const isBurstRof = rofMode === "semi" || rofMode === "full" || rofMode === "wideSemi" || rofMode === "wideFull";
+  const doubleTapActive = Boolean(!isMelee && isBurstRof && !aimTarget?.value && !targetIsVehicle && tfx?.doubleTap && hit && hitsCount > 0);
+  if (doubleTapActive && hitsCount > 2) hitsCount = 2;
   const locForHit = (i) => {
+    if (doubleTapActive) return i === 0 ? "Торс" : "Голова";
     if (!targetIsVehicle && wp.impulse && isBurstRof && ((i + 1) % 4 === 0)) return "Сочленение / Шея";
     return targetIsVehicle
       ? (i < 2 ? vehPart : "Корпус")
       : ((hitsCount > 1 && i >= 2) ? "Торс" : hitLocLabel);
   };
 
-  // Тратим патроны (оружие без магазина 0/0 патроны не тратит).
+  // Тратим патроны (оружие без магазина 0/0 и боеприпасы с clipInfinite патроны не тратят).
   // Шторм (X) умножает расход на очередях, а для осколочного оружия Друкхари — и на одиночных выстрелах.
   let ammoWarning = "";
-  if (!isMelee && !isThrown && rofMode !== "melee" && hasMag) {
+  if (!isMelee && !isThrown && rofMode !== "melee" && hasMag && !isInfiniteClip) {
     const stormAmmoMult = calcStormMultiplier(wp, sys, rofMode);
     ammoSpent = effBaseAmmo * (wp.ammoMult || 1) * stormAmmoMult * (maximalOn ? 2 : 1);
     // При перебросе/+10 за Очко Судьбы это тот же выстрел — патроны не тратятся повторно.

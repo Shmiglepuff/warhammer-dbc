@@ -4,7 +4,7 @@ import { resolveImplantEffects } from "../constants/implant-mechanics.mjs";
 const normalize = s => String(s || "").trim().toLowerCase().replace(/ё/g, "е").replace(/[’' -]/g, "");
 const talents = new Map();
 for (const pair of [
-  ["Shaving Dance", "Бритвенный Танец"], ["Agonizing Dance", "Агонизирующий Танец"],
+  ["Razor Dance", "Shaving Dance", "Бритвенный Танец"], ["Agonizing Dance", "Агонизирующий Танец"],
   ["Power Dance", "Силовой Танец"], ["Yraqnae", "Иракнае"], ["Hydrae", "Гидрае"],
   ["Bloodbride", "Кровавая Невеста"], ["Performance of Blades", "Представление Клинков"],
   ["Prerogative of Strike", "Прерогатива Удара"], ["Blood Dancer", "Кровавый Танцор"],

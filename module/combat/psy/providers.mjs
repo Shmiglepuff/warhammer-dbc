@@ -83,6 +83,40 @@ function _scopeMatchesTest(scope, { skillKey = "", charKey = "" } = {}) {
   return { match: false, auto: false };
 }
 
+function _weaponMatchesFilter(weapon, filter) {
+  if (!Array.isArray(filter) || !filter.length) return true;
+  if (!weapon) return false;
+  const s = weapon.system || {};
+  const wt = String(s.weaponType || "").toLowerCase();
+  const wc = String(s.weaponClass || "").toLowerCase();
+  const name = String(weapon.name || "").toLowerCase().replace(/ё/g, "е");
+  const special = String(s.special || "").toLowerCase().replace(/ё/g, "е");
+  const props = (Array.isArray(s.weaponProps) ? s.weaponProps : [])
+    .map(p => String(typeof p === "string" ? p : (p?.key || "")).toLowerCase())
+    .filter(Boolean);
+  const tags = (Array.isArray(s.tags) ? s.tags : [])
+    .map(t => String(t || "").toLowerCase().replace(/ё/g, "е"))
+    .filter(Boolean);
+  const hay = `${name} ${wt} ${wc} ${special} ${props.join(" ")} ${tags.join(" ")}`;
+  return filter.some(raw => {
+    const tok = String(raw || "").trim().toLowerCase().replace(/ё/g, "е");
+    if (!tok) return false;
+    if (tok === "bolter" || tok === "bolt") return wt === "bolt" || wt === "bolter" || hay.includes("bolt") || hay.includes("болт");
+    if (tok === "melta" || tok === "fusion") return wt === "melta" || wt === "fusion" || props.includes("melta") || hay.includes("melta") || hay.includes("мельт") || hay.includes("fusion") || hay.includes("фузион");
+    if (tok === "flame" || tok === "flamer") return wt === "flame" || props.includes("flame") || hay.includes("flame") || hay.includes("огнем") || hay.includes("incinerator") || hay.includes("инсинератор");
+    if (tok === "laser" || tok === "las") return wt === "laser" || wt === "las" || hay.includes("las") || hay.includes("лаз");
+    if (tok === "plasma") return wt === "plasma" || hay.includes("plasma") || hay.includes("плазм");
+    if (tok === "shuriken") return wt === "shuriken" || hay.includes("shuriken") || hay.includes("сюрикен");
+    if (tok === "splinter") return wt === "splinter" || hay.includes("splinter") || hay.includes("осколоч");
+    if (tok === "solid" || tok === "sp") return wt === "solid" || wt === "sp" || hay.includes("solid") || hay.includes("твердотел") || hay.includes("shotgun") || hay.includes("дробов");
+    if (tok === "power") return wt === "power" || props.includes("powerfield") || hay.includes("power") || hay.includes("силов");
+    if (tok === "chain") return wt === "chain" || hay.includes("chain") || hay.includes("цепн") || hay.includes("eviscerator") || hay.includes("эвисцератор");
+    if (tok === "melee") return wc === "melee";
+    if (tok === "ranged") return wc !== "melee";
+    return wt === tok || wc === tok || props.includes(tok) || tags.includes(tok) || hay.includes(tok);
+  });
+}
+
 /** Провайдер модификаторов тестов характеристик и навыков (`TEST_MOD_PROVIDERS`). */
 export function psySustainedTestModProvider(actor, { skillKey = "", charKey = "" } = {}) {
   if (!actor) return [];
@@ -98,6 +132,9 @@ export function psySustainedTestModProvider(actor, { skillKey = "", charKey = ""
       const adv = Boolean(tm.adv);
       const dis = Boolean(tm.dis);
       if (!mod && !adv && !dis) continue;
+      const hasWeaponFilter = Array.isArray(tm.weaponFilter) && tm.weaponFilter.length > 0;
+      const hasRof = Boolean(Array.isArray(tm.rof) ? tm.rof.length : tm.rof);
+      const isConditional = Boolean(tm.conditional) || hasWeaponFilter || hasRof;
       out.push({
         key: `psy#${src.id}#${i}`,
         talent: src.name,
@@ -107,7 +144,7 @@ export function psySustainedTestModProvider(actor, { skillKey = "", charKey = ""
         dis,
         deg: 0,
         degX2: false,
-        auto: chk.auto,
+        auto: isConditional ? false : chk.auto,
         note: dis
           ? (src.ev.sourceKind === "tech" ? "Помеха от техночуда" : "Помеха от психосилы")
           : (adv ? (src.ev.sourceKind === "tech" ? "Преимущество от техночуда" : "Преимущество от психосилы") : "")
@@ -134,7 +171,7 @@ export function psySustainedTestModProvider(actor, { skillKey = "", charKey = ""
 psySustainedTestModProvider.__psyProviderId = "psy:test-mods";
 
 /** Провайдер контекста атаки (`ATTACK_CTX_PROVIDERS`) — сохраняет `adv`/`dis` даже при `mod === 0`. */
-export function psySustainedAttackCtxProvider(actor, _weapon, ctx = {}, res) {
+export function psySustainedAttackCtxProvider(actor, weapon, ctx = {}, res) {
   if (!actor || !res) return;
   const isMelee = Boolean(ctx?.isMelee);
   const atkChar = isMelee ? "ws" : "bs";
@@ -146,20 +183,26 @@ export function psySustainedAttackCtxProvider(actor, _weapon, ctx = {}, res) {
       const tm = src.ev.testMods[i];
       const sc = String(tm.scope || "").toLowerCase();
       if (sc !== "attack" && sc !== "all" && sc !== atkChar) continue;
+      if (Array.isArray(tm.weaponFilter) && tm.weaponFilter.length && !_weaponMatchesFilter(weapon, tm.weaponFilter)) {
+        continue;
+      }
       const mod = Number(tm.mod) || 0;
       const adv = Boolean(tm.adv);
       const dis = Boolean(tm.dis);
       if (!mod && !adv && !dis) continue;
       const key = `psy#${src.id}#atk#${i}`;
       if (res.hit.some(h => h.key === key)) continue;
+      const rofList = tm.rof
+        ? (Array.isArray(tm.rof) ? tm.rof.filter(Boolean) : [String(tm.rof)])
+        : null;
       res.hit.push({
         key,
         label: tm.label ? `${src.name}: ${tm.label}` : src.name,
         mod,
         adv,
         dis,
-        auto: true,
-        rof: null
+        auto: !tm.conditional,
+        rof: rofList && rofList.length ? rofList : null
       });
       if (adv) {
         const note = `${src.name}: Преимущество`;

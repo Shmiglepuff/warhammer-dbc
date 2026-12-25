@@ -340,7 +340,7 @@ function renderWizardHtml(st) {
     const done = st.step > s.n;
     const border = active ? "var(--cs-rim-hi, #e8ca82)" : done ? "var(--wh-ok, #88dda9)" : "var(--cs-line, rgba(182,144,73,0.34))";
     const col = active ? "var(--cs-rim-hi, #e8ca82)" : done ? "var(--wh-ok, #88dda9)" : "var(--cs-muted, #97b3a4)";
-    return `<button type="button" data-wiz-goto="${s.n}" style="flex:1 1 0;padding:7px 8px;cursor:pointer;border:1px solid ${border};background:${active ? "var(--cs-bg-1, #0c1210)" : "transparent"};color:${col};font-size:12px;font-weight:${active ? "700" : "500"};text-align:center;">
+    return `<button type="button" data-wiz-goto="${s.n}" style="flex:1 1 0;height:auto;min-height:0;line-height:1.25;padding:7px 8px;cursor:pointer;border:1px solid ${border};background:${active ? "var(--cs-bg-1, #0c1210)" : "transparent"};color:${col};font-size:12px;font-weight:${active ? "700" : "500"};text-align:center;">
       ${done ? "✓ " : ""}${esc(s.title)}
     </button>`;
   }).join("");
@@ -350,7 +350,7 @@ function renderWizardHtml(st) {
     const modeCards = CAMPAIGN_MODE_KEYS.map(key => {
       const m = CAMPAIGN_MODES[key];
       const on = st.campaignMode === key;
-      return `<button type="button" data-wiz-mode="${esc(key)}" style="text-align:left;padding:7px 9px;cursor:pointer;border:1px solid ${on ? esc(m.accent) : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);display:flex;flex-direction:column;gap:3px;">
+      return `<button type="button" data-wiz-mode="${esc(key)}" style="width:100%;height:auto;min-height:0;line-height:1.25;white-space:normal;text-align:left;padding:8px 10px;cursor:pointer;border:1px solid ${on ? esc(m.accent) : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;">
         <span style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;color:${on ? esc(m.accent) : "var(--cs-ink-hi, #f3e6c8)"};">
           <i class="fa-solid ${esc(m.icon)}" aria-hidden="true"></i> ${esc(m.tabLabel)}
         </span>
@@ -364,7 +364,7 @@ function renderWizardHtml(st) {
       const sw = (th?.swatches || []).slice(0, 4).map(c =>
         `<i style="display:inline-block;width:11px;height:11px;border-radius:2px;background:${esc(c)};border:1px solid rgba(255,255,255,0.2);"></i>`
       ).join("");
-      return `<button type="button" data-wiz-theme="${esc(key)}" style="text-align:left;padding:6px 8px;cursor:pointer;border:1px solid ${on ? "var(--cs-rim-hi, #e8ca82)" : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);display:flex;flex-direction:column;gap:4px;">
+      return `<button type="button" data-wiz-theme="${esc(key)}" style="width:100%;height:auto;min-height:0;line-height:1.25;white-space:normal;text-align:left;padding:7px 8px;cursor:pointer;border:1px solid ${on ? "var(--cs-rim-hi, #e8ca82)" : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);display:flex;flex-direction:column;align-items:flex-start;gap:4px;">
         <span style="font-weight:700;font-size:12px;color:${on ? "var(--cs-rim-hi, #e8ca82)" : "var(--cs-ink-hi, #f3e6c8)"};">${esc(th?.short || key)}</span>
         <span style="display:flex;gap:3px;">${sw}</span>
       </button>`;
@@ -372,7 +372,7 @@ function renderWizardHtml(st) {
 
     const engBtn = (val, title, sub) => {
       const on = st.mapEngine === val;
-      return `<button type="button" data-wiz-engine="${esc(val)}" style="flex:1 1 0;text-align:left;padding:8px 10px;cursor:pointer;border:1px solid ${on ? "var(--cs-acc, #5bf0a8)" : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);">
+      return `<button type="button" data-wiz-engine="${esc(val)}" style="flex:1 1 0;height:auto;min-height:0;line-height:1.25;white-space:normal;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:8px 10px;cursor:pointer;border:1px solid ${on ? "var(--cs-acc, #5bf0a8)" : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);">
         <div style="font-weight:700;color:${on ? "var(--cs-acc, #5bf0a8)" : "var(--cs-ink-hi, #f3e6c8)"};">${esc(title)}</div>
         <small style="color:var(--cs-muted, #97b3a4);">${esc(sub)}</small>
       </button>`;
@@ -381,7 +381,7 @@ function renderWizardHtml(st) {
     body = `<div style="display:flex;flex-direction:column;gap:12px;">
       <div>
         <div style="font-weight:700;margin-bottom:6px;color:var(--cs-rim-hi, #e8ca82);">Режим кампании</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));gap:6px;max-height:200px;overflow-y:auto;padding-right:2px;">${modeCards}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));gap:6px;max-height:244px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px 4px 2px 0;align-items:stretch;">${modeCards}</div>
       </div>
       <div>
         <div style="font-weight:700;margin-bottom:6px;color:var(--cs-rim-hi, #e8ca82);">Тема оформления интерфейса</div>
@@ -398,7 +398,7 @@ function renderWizardHtml(st) {
   } else if (st.step === 2) {
     const cards = WIZARD_SECTOR_PRESETS.map(p => {
       const on = st.sectorPreset === p.key;
-      return `<button type="button" data-wiz-sector="${esc(p.key)}" style="text-align:left;padding:10px 12px;cursor:pointer;border:1px solid ${on ? "var(--cs-rim-hi, #e8ca82)" : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);display:flex;flex-direction:column;gap:4px;">
+      return `<button type="button" data-wiz-sector="${esc(p.key)}" style="width:100%;height:auto;min-height:0;line-height:1.25;white-space:normal;text-align:left;padding:10px 12px;cursor:pointer;border:1px solid ${on ? "var(--cs-rim-hi, #e8ca82)" : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);display:flex;flex-direction:column;align-items:flex-start;gap:4px;">
         <span style="font-weight:700;font-size:13.5px;color:${on ? "var(--cs-rim-hi, #e8ca82)" : "var(--cs-ink-hi, #f3e6c8)"};">
           <i class="${esc(p.icon)}" aria-hidden="true" style="margin-right:6px;"></i>${esc(p.label)}
         </span>
@@ -418,7 +418,7 @@ function renderWizardHtml(st) {
     const modeDef = getCampaignModeDef(st.campaignMode);
     const hullCards = Object.values(STARTER_HULL_PRESETS).map(h => {
       const on = st.hullClass === h.key;
-      return `<button type="button" data-wiz-hull="${esc(h.key)}" ${st.createFlagship ? "" : "disabled"} style="text-align:left;padding:7px 9px;cursor:${st.createFlagship ? "pointer" : "default"};opacity:${st.createFlagship ? "1" : "0.5"};border:1px solid ${on ? "var(--cs-rim-hi, #e8ca82)" : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);">
+      return `<button type="button" data-wiz-hull="${esc(h.key)}" ${st.createFlagship ? "" : "disabled"} style="width:100%;height:auto;min-height:0;line-height:1.25;white-space:normal;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 10px;cursor:${st.createFlagship ? "pointer" : "default"};opacity:${st.createFlagship ? "1" : "0.5"};border:1px solid ${on ? "var(--cs-rim-hi, #e8ca82)" : "var(--cs-line, rgba(182,144,73,0.34))"};background:${on ? "var(--cs-bg-1, #0c1210)" : "var(--cs-well, #050907)"};color:var(--cs-ink, #e7dec9);">
         <div style="font-weight:700;color:${on ? "var(--cs-rim-hi, #e8ca82)" : "var(--cs-ink-hi, #f3e6c8)"};">${esc(h.label)}</div>
         <small style="font-size:11px;color:var(--cs-muted, #97b3a4);">Прочность ${h.hullIntegrity} · Щиты ${h.voidShields} · Броня ${h.armour}</small>
       </button>`;
@@ -603,7 +603,7 @@ export function openWorldSetupWizard() {
     close: () => { if (_wizardDlg === dlg) _wizardDlg = null; }
   }, {
     id: "wh-world-setup-wizard",
-    classes: ["wh-holo", "wh-gmc-dlg", "wh-setup-wizard"],
+    classes: ["wh-holo", "wh-gmc-dlg", "wh-setup-wizard", "wh-dialog-no-buttons"],
     width: 780,
     resizable: true
   });

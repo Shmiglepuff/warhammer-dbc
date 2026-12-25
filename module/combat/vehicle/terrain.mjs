@@ -15,11 +15,11 @@ export async function showTerrainDialog(actor) {
   const der     = actor.system.derived || {};
   const operate = Number(der.effectiveOperate ?? actor.system.operate) || 0;
   const gearTer = Number(der.terrainMod) || (der.traitFlags?.dozerBlade ? 10 : 0);
-  if (der.traitFlags?.ignoreDifficultTerrain) {
+  if (der.traitFlags?.ignoreDifficultTerrain || der.crewTalents?.ignoreTerrainPenalty) {
     return ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("burst", "#b0a080")}Трудный Ландшафт — ${esc(actor.name)}</div>
-        <div class="roll-outcome"><span class="roll-success">Игнорирует Трудный Ландшафт, тест не требуется.</span></div></div>`
+        <div class="roll-outcome"><span class="roll-success">Игнорирует Трудный Ландшафт (черта/талант экипажа), тест не требуется.</span></div></div>`
     }, chatMode()));
   }
 

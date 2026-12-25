@@ -353,25 +353,70 @@ export function evaluateTokenTerrain(token, actor = null, { scene = null, region
   };
 }
 
-async function _postHazardCard(actor, evalRes, triggerLabel = "Вход в зону") {
-  if (!actor || typeof globalThis.ChatMessage?.create !== "function") return;
-  const modStr = evalRes.testMod >= 0 ? `+${evalRes.testMod}` : `${evalRes.testMod}`;
-  const charUpper = evalRes.testChar.toUpperCase();
-  const sevShown = evalRes.effectiveSeverity ?? evalRes.severity;
+const HAZARD_SUBTYPE_MAP = Object.freeze({ fire: "Fl", acid: "Ac" });
+const HAZARD_CONDITION_MAP = Object.freeze({ fire: "burning", toxic: "poisoned", radiation: "radiation" });
+
+/**
+ * Генерирует HTML карточки опасного региона (`TacticalHazardBehavior`) с кликабельными кнопками
+ * `.wh-hazard-roll-btn` (`data-environmental="1"` для активации `Protective (X)`).
+ */
+export function buildHazardCardHtml(actor, evalRes, triggerLabel = "Вход в зону") {
+  const modNum = Math.trunc(Number(evalRes.testMod) || 0);
+  const modStr = modNum >= 0 ? `+${modNum}` : `${modNum}`;
+  const charKey = String(evalRes.testChar || "t").toLowerCase();
+  const charUpper = charKey.toUpperCase();
+  const sevShown = evalRes.effectiveSeverity ?? evalRes.severity ?? 1;
+  const penNum = Math.max(0, Math.trunc(Number(evalRes.penetration) || 0));
+  const dmgFormula = String(evalRes.damageFormula || "").trim();
+  const dmgType = String(evalRes.dmgType || "energy").trim().toLowerCase();
+  const subtype = HAZARD_SUBTYPE_MAP[evalRes.kind] || "";
+  const condition = HAZARD_CONDITION_MAP[evalRes.kind] || "";
+  const actorUuid = String(actor?.token?.uuid || actor?.document?.uuid || actor?.uuid || (actor?.id ? `Actor.${actor.id}` : "")).trim();
+  const actorId = String(actor?.id || "").trim();
+
   const radNote = evalRes.radiationReduction > 0
     ? ` (${evalRes.severity} → ${sevShown}, ${esc(evalRes.protectedReason)})`
     : "";
-  const body = evalRes.protected
-    ? `<div class="roll-outcome"><span class="roll-success"><i class="fa-solid fa-shield-halved"></i> Защищён: ${esc(evalRes.protectedReason)}</span></div>`
-    : `<div class="roll-damage-meta">Требуется проверка <b>${charUpper}${modStr}</b> (степень опасности ${sevShown}${radNote})${evalRes.damageFormula ? ` · при провале: <b>${esc(evalRes.damageFormula)}</b> (Pen ${evalRes.penetration})` : ""}.</div>`;
 
-  await globalThis.ChatMessage.create(applyChatMode({
-    speaker: globalThis.ChatMessage.getSpeaker?.({ actor }) || { alias: actor.name },
-    content: `<div class="wh-roll-result">
-      <div class="roll-header"><i class="${esc(evalRes.icon)}" style="color:${esc(evalRes.color)};margin-right:6px;"></i>${esc(evalRes.label)} → ${esc(actor.name)}</div>
+  let body;
+  if (evalRes.protected) {
+    body = `<div class="roll-outcome"><span class="roll-success"><i class="fa-solid fa-shield-halved"></i> Защищён: ${esc(evalRes.protectedReason)}</span></div>`;
+  } else {
+    const resistBtn = `<button type="button" class="wh-hazard-roll-btn"`
+      + ` data-hazard-action="resist" data-environmental="1"`
+      + ` data-actor-uuid="${esc(actorUuid)}" data-actor-id="${esc(actorId)}"`
+      + ` data-hazard-kind="${esc(evalRes.kind || "radiation")}" data-hazard-label="${esc(evalRes.label || "")}"`
+      + ` data-test-char="${esc(charKey)}" data-test-mod="${modNum}" data-severity="${sevShown}"`
+      + ` data-damage="${esc(dmgFormula)}" data-penetration="${penNum}"`
+      + ` data-damage-type="${esc(dmgType)}" data-subtype="${esc(subtype)}" data-condition="${esc(condition)}">`
+      + `<i class="fa-solid fa-dice-d20"></i> Проверка ${esc(charUpper)}${esc(modStr)}</button>`;
+
+    const dmgBtn = dmgFormula
+      ? `<button type="button" class="wh-hazard-roll-btn"`
+        + ` data-hazard-action="damage" data-environmental="1"`
+        + ` data-actor-uuid="${esc(actorUuid)}" data-actor-id="${esc(actorId)}"`
+        + ` data-hazard-kind="${esc(evalRes.kind || "radiation")}" data-hazard-label="${esc(evalRes.label || "")}"`
+        + ` data-severity="${sevShown}" data-damage="${esc(dmgFormula)}" data-penetration="${penNum}"`
+        + ` data-damage-type="${esc(dmgType)}" data-subtype="${esc(subtype)}">`
+        + `<i class="fa-solid fa-burst"></i> Урон среды (${esc(dmgFormula)}, Pen ${penNum})</button>`
+      : "";
+
+    body = `<div class="roll-damage-meta">Требуется проверка <b>${esc(charUpper)}${esc(modStr)}</b> (степень опасности ${sevShown}${radNote})${dmgFormula ? ` · при провале: <b>${esc(dmgFormula)}</b> (Pen ${penNum})` : ""}.</div>`
+      + `<div class="roll-defense-section wh-hazard-actions" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${resistBtn}${dmgBtn}</div>`;
+  }
+
+  return `<div class="wh-roll-result">
+      <div class="roll-header"><i class="${esc(evalRes.icon)}" style="color:${esc(evalRes.color)};margin-right:6px;"></i>${esc(evalRes.label)} → ${esc(actor?.name || "")}</div>
       <div class="roll-damage-meta">${esc(triggerLabel)}</div>
       ${body}
-    </div>`
+    </div>`;
+}
+
+async function _postHazardCard(actor, evalRes, triggerLabel = "Вход в зону") {
+  if (!actor || typeof globalThis.ChatMessage?.create !== "function") return;
+  await globalThis.ChatMessage.create(applyChatMode({
+    speaker: globalThis.ChatMessage.getSpeaker?.({ actor }) || { alias: actor.name },
+    content: buildHazardCardHtml(actor, evalRes, triggerLabel)
   }, chatMode()));
 }
 

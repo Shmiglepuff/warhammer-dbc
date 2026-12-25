@@ -39,7 +39,7 @@ async function modify(ctx) {
 async function agony(ctx) {
   const target = xenosTarget();
   if (target?.type !== "character" || target === ctx.actor) return warn("Отметьте одну жертву.");
-  const pick = await choose("Агонайзер · после непоглощённого урона", "Проверить",
+  const pick = await choose("Агонатор · после непоглощённого урона", "Проверить",
     number("snare", "Провалы Snare (2) · 0 для обычной атаки", 0, 0, 99) + check("apply", "Нанести урон характеристикам · " + target.name));
   if (!pick || !valid(ctx) || !whole(pick.snare, 0, 99) || xenosTarget() !== target) return;
   const t = +pick.snare ? null : await rollTest(target.system.characteristics.t.total + 10, testOpts(target, "t"));
@@ -104,7 +104,7 @@ async function solo(ctx) {
 
 export function extraTools(actor, item, key, button) {
   switch (key) {
-    case "agony": button("agony", "Агонайзер", agony); return "После урона · T+10 либо по 3 урона за провал Snare.";
+    case "agony": button("agony", "Агонатор", agony); return "После урона · T+10 либо по 3 урона за провал Snare.";
     case "cheap": button("modify", "Cheap Shot", modify); return "Добавить или снять свойство за 1 ОД.";
     case "spider": button("modify", "Изменить мононить", modify); return "Смена работы · Monofilament +1, Surge (2).";
     case "shock": button("shock", "Шок свидетеля", shock); return "После убийства в голову · Страх (3).";

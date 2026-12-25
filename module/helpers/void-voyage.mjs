@@ -7,7 +7,7 @@ const vl = [
   [19,20,20,21,21,21], [17,19,21,22,22,23], [14,19,24,26,28,28],
   [44,45,45,45,45,45], [43,44,45,45,46,46], [40,43,46,47,49,49], [37,47,55,60,64,65]
 ];
-export function transit({ from, to, start, end, hdw, star = 1, moon = false, orbitalAu = null, detour = 0, course = 0, hard = 0, station = false, gravity = 0, body = "" }) {
+export function transit({ from, to, start, end, hdw, star = 1, moon = false, orbitalAu = null, detour = 0, course = 0, hard = 0, station = false, gravity = 0, body = "", orbitalReckoner = false, slingshotMaster = false }) {
   const d = Math.abs(start - end) % 10, angle = Math.min(d, 10 - d);
   const a = Math.min(from, to), b = Math.max(from, to);
   if (!Number.isInteger(angle) || a < 0 || b > 4 || a === 4 || !(hdw > 0)) throw new RangeError("Проверьте деканы и HDW.");
@@ -21,13 +21,16 @@ export function transit({ from, to, start, end, hdw, star = 1, moon = false, orb
   const boost = hard > 0 ? Math.min(Math.floor(hdw/2), 1 + Math.floor(hard/2)) : 0;
   const speed = hdw + boost;
   const normal = Math.max(1, Math.ceil(distance / speed));
-  const reduction = normal > 3 ? course <= -3 ? -1 : Math.max(0, Math.min(Math.floor(normal/4), Math.floor(course/2))) : 0;
+  const maxFrac = orbitalReckoner ? Math.floor(normal / 3) : Math.floor(normal / 4);
+  const reduction = normal > 3 ? course <= -3 ? -1 : Math.max(0, Math.min(maxFrac, Math.floor(course/2))) : 0;
   let days = moon ? distance / speed : normal - reduction + cap(detour,0,7);
   if (!moon && body && gravity !== 0) {
     if (body === "star" && a !== 0 && angle < 4) throw new RangeError("Манёвр у звезды возможен только в Котле или при разнице румбов 4–5.");
     if (gravity < 0) days -= gravity;
     else {
-      const gain = Math.min(gravity,3) * ({ star:2, gas:1, planet:0 }[body] || 0);
+      const gain = body === "planet" && slingshotMaster
+        ? Math.floor(gravity / 2)
+        : Math.min(gravity, body === "gas" && slingshotMaster ? 4 : 3) * ({ star:2, gas:1, planet:0 }[body] || 0);
       days = Math.max(Math.ceil(normal / 2),days - gain - (body === "star" ? 0 : cap(detour,0,7)));
     }
   }
@@ -83,10 +86,10 @@ export function routeProfile({ category = 1, type = 5, survey = 5, light = 5, st
       ...ROUTE_FEATURES.filter(([,k]) => features.includes(k)).map(x=>x[2]), KNOWLEDGE[known]] };
 }
 
-export function routeNavigation(route, exit = false) {
-  if (!route) return 0;
+export function routeNavigation(route, exit = false, crewTalentBonus = 0) {
+  if (!route) return Number(crewTalentBonus) || 0;
   const { nav, fleetMod, guide } = routeProfile(route);
-  return nav + fleetMod - (guide === "psy" ? 20 : guide === "daemon" && exit ? 30 : 0) - (!exit && route.features?.includes("reef") ? 10 : 0);
+  return nav + fleetMod + (Number(crewTalentBonus) || 0) - (guide === "psy" ? 20 : guide === "daemon" && exit ? 30 : 0) - (!exit && route.features?.includes("reef") ? 10 : 0);
 }
 
 export function encounterMod(journey, extra = 0) {

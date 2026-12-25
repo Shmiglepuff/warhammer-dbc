@@ -15,7 +15,7 @@
 .warhammer-dbc .psy-theme-eldar    { --pc: var(--c-33d0c0); --pc2: var(--c-a6f0dc); --pc-soft: rgba(var(--cr-33d0c0), 0.15); }
 
 /* ── Анимированный варп-фон ─────────────────────────────── */
-.warhammer-dbc .psy-veil-bg { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; opacity: 0.55; }
+.warhammer-dbc .psy-veil-bg { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: clip; opacity: 0.55; }
 .warhammer-dbc .psy-veil-bg span {
   position: absolute; border-radius: 50%; filter: blur(38px);
   background: radial-gradient(circle, var(--pc), transparent 70%);

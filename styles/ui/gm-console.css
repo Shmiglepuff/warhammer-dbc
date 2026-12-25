@@ -597,8 +597,9 @@ button.gmc-bar { cursor: pointer; width: 100%; }
 .gmc-acc-sum i { font-size: 10px; opacity: 0.7; transition: transform 0.14s ease; }
 .gmc-ref-acc[open] > .gmc-acc-sum i { transform: rotate(180deg); }
 .gmc-ref-rows { list-style: none; margin: 7px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; }
-.gmc-ref-rows li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding: 3px 4px; }
-.gmc-ref-rows b { color: var(--gmc-ink-hi); text-align: right; }
+.gmc-ref-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding: 3px 4px; }
+.gmc-ref-rows li > span { flex: 1 1 auto; min-width: 0; }
+.gmc-ref-rows b { flex: 0 0 auto; color: var(--gmc-ink-hi); text-align: right; white-space: nowrap; font-size: 11px; }
 .gmc-ref-click li { cursor: pointer; border-radius: 2px; }
 .gmc-ref-click li:hover { background: var(--gmc-bg-2); }
 .gmc-ref-click li.is-easy b   { color: var(--gmc-ok); }

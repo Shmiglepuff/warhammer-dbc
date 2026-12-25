@@ -55,7 +55,7 @@ dialog.dbc-planet-studio {
 .dbc-planet-studio [data-do=roll] { color:var(--ps-gold); border-color:#6f603f; }
 .dbc-planet-studio .ps-workbench { display:grid; grid-template-columns: minmax(0, .84fr) minmax(0,1fr); min-height:0; }
 .dbc-planet-studio .ps-stage {
-  display: grid; grid-template-rows:auto minmax(0,1fr) auto; position:relative; min-height:0; overflow:hidden;
+  display: grid; grid-template-rows:auto minmax(0,1fr) auto; position:relative; min-height:0; overflow:clip;
   background:
     radial-gradient(ellipse at 60% 51%, #1c494a59, transparent 62%),
     radial-gradient(ellipse at 9% 85%, #1c36594f, transparent 50%),
@@ -70,7 +70,7 @@ dialog.dbc-planet-studio {
 .dbc-planet-studio .ps-caption { padding:18px 20px 2px; color:#c8dbda; }
 .dbc-planet-studio .ps-caption span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
 .dbc-planet-studio .ps-caption button { flex-shrink:0; }
-.dbc-planet-studio .ps-orbit { position:relative; isolation:isolate; display:grid; place-items:center; min-height:0; container-type:size; }
+.dbc-planet-studio .ps-orbit { position:relative; isolation:isolate; display:grid; place-items:center; min-height:0; overflow:clip; container-type:size; }
 .dbc-planet-studio .ps-astrolabe, .dbc-planet-studio .ps-astrolabe::before, .dbc-planet-studio .ps-astrolabe::after {
   display:block; content:""; position:absolute; border:1px solid #89764e52; border-radius:100%; pointer-events:none;
 }
@@ -82,9 +82,9 @@ dialog.dbc-planet-studio {
 .dbc-planet-studio .ps-controls { display:grid; gap:14px; justify-content:center; padding:4px 12px 24px; }
 .dbc-planet-studio .ps-mouse { text-align:center; font-size:12px; color:var(--ps-mute); }
 .dbc-planet-studio .ps-mouse i { margin-right:4px; }
-.dbc-planet-studio .ps-seed { display:flex; align-items:center; gap:7px; }
-.dbc-planet-studio .ps-seed label { color:#b9c9c4; }
-.dbc-planet-studio #ps-seed { max-width:104px; font:15px Consolas, monospace; color:#f4dfb6; }
+.dbc-planet-studio .ps-seed { display:flex; align-items:center; justify-content:center; flex-wrap:nowrap; gap:6px; max-width:100%; }
+.dbc-planet-studio .ps-seed label { color:#b9c9c4; white-space:nowrap; }
+.dbc-planet-studio #ps-seed { width:92px; max-width:92px; flex:0 1 92px; font:14.5px Consolas, monospace; color:#f4dfb6; }
 .dbc-planet-studio .ps-editor { display:grid; grid-template-rows:auto minmax(0,1fr); min-height:0; border-left:1px solid var(--ps-line); }
 .dbc-planet-studio nav { display:flex; width:100%; border-bottom:1px solid var(--ps-line); }
 .dbc-planet-studio nav button { flex:1; border:none; border-radius:0; background:none; color:var(--ps-mute); height:49px; padding:0 6px; border-bottom:2px solid transparent; }
@@ -103,7 +103,15 @@ dialog.dbc-planet-studio {
   padding:2px 3px 8px; background:radial-gradient(ellipse at 50% 33%,#1e2f34,#0b141b 76%); font-size:12px; text-align:center;
 }
 .dbc-planet-studio .ps-presets button[aria-pressed=true] { box-shadow:inset 0 0 0 1px #72c4b1; color:#8ef0d3; }
-.dbc-planet-studio .ps-presets canvas { width:min(100%,91px); aspect-ratio:1; height:auto; pointer-events:none; }
+.dbc-planet-studio .ps-presets canvas { width:min(100%,91px); aspect-ratio:1; height:auto; pointer-events:none; border-radius:50%; }
+.dbc-planet-studio .ps-presets canvas:not([data-ready="1"]) {
+  background: radial-gradient(circle at 38% 35%, rgba(131, 227, 201, 0.22), rgba(20, 42, 46, 0.42) 56%, transparent 66%);
+  animation: psThumbPulse 1.4s ease-in-out infinite;
+}
+@keyframes psThumbPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
 .dbc-planet-studio .ps-presets span { overflow-wrap:anywhere; }
 .dbc-planet-studio .ps-mix { margin-top:17px; border-top:1px solid var(--ps-line); padding-top:14px; }
 .dbc-planet-studio input[type=range] { appearance:auto; cursor:pointer; padding:0; border:none; background:none; width:100%; accent-color:var(--ps-mint); height:20px; margin-top:6px; }

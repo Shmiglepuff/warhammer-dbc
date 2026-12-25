@@ -9,6 +9,69 @@ import { isSplinter, splinterReminders }                from "../../constants/dr
 import { testNotes }                                    from "../../helpers/test.mjs";
 import { esc }                                          from "../../helpers/html.mjs";
 import { hasHomeworld }                                 from "../../constants/homeworlds.mjs";
+import { isOverwatchActive, clearOverwatch }            from "../maneuver-opposed.mjs";
+
+function _actorHasTalentName(actor, rx) {
+  const items = actor?.items;
+  if (!items) return false;
+  const arr = Array.isArray(items) ? items : (Array.isArray(items.contents) ? items.contents : [...items]);
+  return arr.some(i => i?.type === "talent" && rx.test(String(i.name || "")));
+}
+
+function _formatAmmoOnHitEffect(eff) {
+  if (!eff || typeof eff !== "object") return "";
+  const k = String(eff.kind || "").trim().toLowerCase();
+  if (!k) return "";
+  switch (k) {
+    case "stealth":
+      return `Скрытность выстрела: слух ${Number(eff.hearingPenalty) || -20}${eff.invisibleBeam ? ", невидимый луч" : ""}${eff.silentWithSuppressor ? " (бесшумно с глушителем)" : ""}`;
+    case "bleeding":
+      return `Кровотечение при попадании (${eff.rollFormula || "1d10"} ≤ непогл. урон)`;
+    case "knockdown":
+      return `Сбивание с ног: тест ${String(eff.testChar || "s").toUpperCase()}${Number(eff.testMod) >= 0 ? `+${Number(eff.testMod) || 0}` : Number(eff.testMod)}`;
+    case "scrapcode":
+      return `Скрапкод (импланты Механикум): тест I${Number(eff.testMod) >= 0 ? `+${Number(eff.testMod) || 0}` : Number(eff.testMod)}, обрыв Ноосферы/Вокса (${eff.cutoffNoosphereVoxDuration || "1d5"} р.)`;
+    case "soul_burn":
+    case "warp_mental_debuff":
+      return `Анти-варп эффект: ${Number(eff.mentalAndWarpPenalty) || -30} к ментальным и варп-тестам до след. Хода`;
+    case "witchbane":
+      return `Ведьмобой: снимает ${Number(eff.dispelPowers) || 1} пси-силу, ${Number(eff.currentPrMod) || -1} тPR (${eff.durationFormula || "1d10"} р.), Warp Instability`;
+    case "nullbolt":
+      return `Нуль-болт: тест W${Number(eff.testMod) || -10}, ${Number(eff.currentPrMod) || -2} тPR (${eff.durationFormula || "1d3"} р.), Warp Instability`;
+    case "purgatus":
+      return `Пургатус: штраф W (${Number(eff.penaltyPerSustained) || -5}/поддерж. силу) и Феномены +${Number(eff.phenomenaBonusPerSustained) || 5}/силу`;
+    case "anti_heal":
+      return `Блок исцеления на ${Number(eff.blocksHealingRounds) || 2} р.`;
+    case "anti_daemon_toxin":
+      return "Анти-демонический токсин (игнор Daemonic и Stuff of Nightmares)";
+    case "mindscourge_toxin":
+      return `Токсин против псайкеров: Избегание ${Number(eff.psykerEvadeBase) || -10} (${Number(eff.psykerEvadePerBasePR) || -5}/бPR)`;
+    case "daemon_instability_reroll":
+      return "Переброс успеха Warp Instability демона";
+    case "warp_disruptor":
+      return "Разрушитель Варпа: игнор варп-щитов и Daemonic, тест Warp Instability";
+    case "warp_eater":
+      return `Пожиратель Варпа: +(${eff.bonusDmgFormula || "Cor.b+Daemonic"}) урона, развеивание и ${Number(eff.currentPrMod) || -1} тPR`;
+    case "cryo_shatter":
+      return `Крио-осколки: тест T+${Number(eff.testMod) || 10} или ${eff.damageFormula || "1d5"} непогл. R, −1 AP (${eff.armorApDuration || "1d5"} р.)`;
+    case "fear":
+      return `Страх (${Number(eff.rating) || 1}${eff.multiHitRating ? `, при ${eff.multiHitThreshold || 3}+ попад. — Страх (${eff.multiHitRating})` : ""})`;
+    case "marker":
+      return "Маркер: подсвечивает цель в темноте";
+    case "spasm":
+      return `Спазм: тест T+${Number(eff.testMod) || 20} или Повален + Оглушён (${Number(eff.durationRounds) || 1} р.)`;
+    case "phase_pierce":
+      return "Фазовое пробивание (игнор щитов и первого укрытия/техники)";
+    case "secondary_hit":
+      return `Вторичное попадание (${eff.hitLocation || "Сочленение / Шея"}): ${eff.damageFormula || "1d5"} ${eff.damageSubtype || ""}`.trim();
+    case "toxic_char_damage":
+      return `Токсичный урон по характеристикам (${(eff.stats || []).map(s => String(s).toUpperCase()).join("/")})`;
+    case "bonus_vs_corruption":
+      return `Доп. эффект по Порче (${eff.formula || "Cor.b"})`;
+    default:
+      return `Особый эффект боеприпаса (${k})`;
+  }
+}
 
 export const DEATH_WORLD_SURPRISE_NOTE = "Паранойя Выжившего (Мир смерти): атаки Врасплох не получают бонус +30.";
 
@@ -150,6 +213,10 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const aimingNote = opts.aimingLabel
     ? `<div class="roll-aiming-note">${opts.aimingLabel}</div>` : "";
 
+  const silencedAmmo = !isMelee && Boolean(profile.silenced || ammoSys?.silenced);
+  const ammoOnHitEff = (!isMelee && (profile.onHitEffect || ammoSys?.onHitEffect)) || null;
+  const ammoOnHitText = _formatAmmoOnHitEffect(ammoOnHitEff);
+
   let ammoInfoHtml = "";
   if (!isMelee && !isThrown) {
     const modStr = loadedAmmo ? _buildAmmoModString(ammoSys) : "";
@@ -161,17 +228,50 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         ${modStr ? `<span class="roll-ammo-mods">(${esc(modStr)})</span>` : ""}
         ${hasMag ? `| Магазин: <b>${magCur}/${magMax}</b>` : ""}
         ${ammoSpent > 0 ? `<span class="roll-ammo-spent">(израсходовано: ${ammoSpent})</span>` : ""}
+        ${silencedAmmo ? `<div class="roll-ammo-special">🔇 Бесшумный боеприпас (−20 к обнаружению выстрела на слух)</div>` : ""}
+        ${ammoOnHitText ? `<div class="roll-ammo-special">⚡ Эффект при попадании: ${esc(ammoOnHitText)}</div>` : ""}
         ${ammoSpecial ? `<div class="roll-ammo-special">${esc(ammoSpecial)}</div>` : ""}
         ${(opts.ammoCondLabels || []).length
           ? `<div class="roll-ammo-cond">Учтено: ${opts.ammoCondLabels.map(esc).join("; ")}</div>` : ""}
       </div>
       ${ammoWarning}`;
+  } else if (silencedAmmo || ammoOnHitText) {
+    ammoInfoHtml = `
+      <div class="roll-ammo-block">
+        ${silencedAmmo ? `<div class="roll-ammo-special">🔇 Бесшумный боеприпас (−20 к обнаружению выстрела на слух)</div>` : ""}
+        ${ammoOnHitText ? `<div class="roll-ammo-special">⚡ Эффект при попадании: ${esc(ammoOnHitText)}</div>` : ""}
+      </div>`;
   }
 
   // Модификаторы Избеганий цели: приём, Агрессивная стойка атакующего (−10 к
   // Избеганиям от его рукопашных атак, стр. 38), Критический Успех атаки (−30, стр. 34),
   // Широкая очередь (−20 только к Уклонению, стр. 35), Рассеивание в упор/на короткой (−20 к Избеганиям, стр. 170),
-  // модификации оружия и боеприпасы (targetEvadeMod).
+  // модификации оружия и боеприпасы (targetEvadeMod), а также post-hit DoS-масштабирование Sure Shot / Grenade Cooking.
+  const togglesList    = Array.isArray(opts.talentToggles) ? opts.talentToggles : [];
+  const dosActual      = Math.max(1, Number(deg) || 1);
+  const tfxNotesList   = Array.isArray(tfx?.notes) ? [...tfx.notes] : [];
+  let postHitEvadeDelta = 0;
+  if (hit && !isMelee && togglesList.includes("Sure Shot")) {
+    const preIdx = tfxNotesList.findIndex(n => /Sure Shot/i.test(String(n || "")));
+    if (preIdx >= 0 || _actorHasTalentName(actor, /Sure\s+Shot|Верн[а-яё]*\s+Выстрел/i)) {
+      const targetMod = -10 * dosActual;
+      postHitEvadeDelta += preIdx >= 0 ? (targetMod - (-10)) : targetMod;
+      const updatedLabel = `Sure Shot: цель ${targetMod} к Избеганиям (−10×${dosActual} СУ)`;
+      if (preIdx >= 0) tfxNotesList[preIdx] = updatedLabel;
+      else tfxNotesList.push(updatedLabel);
+    }
+  }
+  if (hit && !isMelee && togglesList.includes("Grenade Cooking")) {
+    const preIdx = tfxNotesList.findIndex(n => /Grenade Cooking/i.test(String(n || "")));
+    if (preIdx >= 0 || _actorHasTalentName(actor, /Grenade\s+Cooking|Выдержк[а-яё]*\s+Гранат/i)) {
+      const targetMod = -5 * dosActual;
+      postHitEvadeDelta += preIdx >= 0 ? (targetMod - (-10)) : targetMod;
+      const updatedLabel = `Grenade Cooking: Уклонения цели ${targetMod} (−5×${dosActual} СУ)`;
+      if (preIdx >= 0) tfxNotesList[preIdx] = updatedLabel;
+      else tfxNotesList.push(updatedLabel);
+    }
+  }
+
   const atkStanceMod   = isMelee ? (MELEE_STANCES[actor.system.meleeStance || "standard"]?.targetEvadeMod ?? 0) : 0;
   // Чарующее Присутствие (Слаанеш, Книга Хаоса): все враги −10 на Избегания против атак демона.
   const alluringMod    = (((actor.type === "daemon" || actor.type === "demonPrince") && actor.system.allegiance === "slaanesh")
@@ -179,14 +279,15 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const critOnlyMod    = test.critSuccess ? -30 : 0;
   const wideBurstMod   = (rofMode === "wideSemi" || rofMode === "wideFull") ? -20 : 0;
   const scatterEvMod   = (!isMelee && wp.scatter && (shortRange || pointBlank)) ? -20 : 0;
-  const itemEvadeMod   = Number(profile.targetEvadeMod ?? ((Number(modFx?.targetEvadeMod) || 0) + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0)))) || 0;
+  const itemEvadeMod   = (Number(profile.targetEvadeMod ?? ((Number(modFx?.targetEvadeMod) || 0) + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0)))) || 0) + postHitEvadeDelta;
   const targetDodgeMod = (techOpts.targetDodgeMod ?? 0) <= -900 ? -999 : (techOpts.targetDodgeMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + wideBurstMod + scatterEvMod + itemEvadeMod + (profile.xenosDodgeMod || 0);
   const targetParryMod = (techOpts.targetParryMod ?? 0) <= -900 ? -999 : (techOpts.targetParryMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + scatterEvMod + itemEvadeMod;
 
   // Избегание не встречное (стр. 33): Успех отменяет по одному попаданию за Успех;
-  // от Cheap Shot каждое попадание стоит 2 Успеха (стр. 166).
-  const evadeHits   = Math.max(1, hitsCount || 1);
-  const evadeCost   = Math.max(wp.cheapShot ? 2 : 1, Number(profile.condEvadeCost) || 1);
+  // от Cheap Shot каждое попадание стоит 2 Успеха (стр. 166); Cage Firing умножает стоимость (evadeCostMult).
+  const evadeHits      = Math.max(1, hitsCount || 1);
+  const evadeCostMult  = Math.max(1, Number(tfx?.evadeCostMult) || ((!isMelee && togglesList.includes("Cage Firing") && _actorHasTalentName(actor, /Cage\s+Firing|Огнев[а-яё]*\s+Клет/i)) ? 2 : 1));
+  const evadeCost      = Math.max(wp.cheapShot ? 2 : 1, Number(profile.condEvadeCost) || 1) * evadeCostMult;
   const cannotDodge = targetDodgeMod <= -900;
   // Стрелковые атаки нельзя парировать; Гибкое оружие (Flexible) парируется только Силовым Мечом Арлекинов (проверяется в _performParry).
   const cannotParry = !isMelee || targetParryMod <= -900;
@@ -281,6 +382,17 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   // Spray +Rng/5 (▼). Применяются, только если цель урона — Орда.
   const hordeHits = extraHordeHits(wProps, wp, sys);
 
+  // Wave 4A: рейтинги Corrosive (X), Crippling (X) и Piercing для кнопки применения урона.
+  const corrosiveEntry  = wProps.find(p => p.key === "corrosive");
+  const corrosiveRaw    = (Number(wp.corrosiveRating) || 0) > 0
+    ? String(wp.corrosiveRating)
+    : (wp.corrosiveFormula || String(corrosiveEntry?.ratingText || corrosiveEntry?.rating || "").trim());
+  const corrosiveActive = Boolean(wp.corrosive || corrosiveEntry) && corrosiveRaw !== "" && corrosiveRaw !== "0";
+  const cripplingRating = Math.max(0, Number(wp.cripplingRating) || Number(wProps.find(p => p.key === "crippling")?.rating) || 0);
+  const piercingRating  = (wp.piercing || wProps.some(p => p.key === "piercing"))
+    ? Math.max(1, Number(wp.piercingRating) || Number(wProps.find(p => p.key === "piercing")?.rating) || 1)
+    : 0;
+
   // Кнопка применения урона (только если было попадание и есть урон)
   const applyDmgButtons = (hit && damageRolls.length > 0) ? damageRolls.map((d, i) => {
     const loc = locForHit(i);
@@ -296,6 +408,15 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-felling="${wp.fellingRating}"
       data-primitive="${wp.primitive ? 1 : 0}"
       data-ignore-shield="${wp.ignoreShield ? 1 : 0}"
+      data-ignore-incorporeal="${(tfx?.ignoreIncorporeal || (!isMelee && ammoSys?.ignoreIncorporeal)) ? 1 : 0}"
+      data-ignore-cover="${profile.ignoreCover ? 1 : 0}"
+      data-ignore-daemonic="${profile.ignoreDaemonic ? 1 : 0}"
+      data-ignore-natural-armour="${profile.ignoreNaturalArmour ? 1 : 0}"
+      data-ignore-stuff-of-nightmares="${profile.ignoreStuffOfNightmares ? 1 : 0}"
+      data-reduce-daemonic="${Math.max(0, Number(profile.reduceDaemonic) || 0)}"
+      data-ignore-target-tb="${profile.ignoreTargetTb ? 1 : 0}"
+      data-ignore-melta-immunity="${profile.ignoreMeltaImmunity ? 1 : 0}"
+      data-shield-overload-bonus="${Math.max(0, Number(profile.shieldOverloadBonus) || 0)}"
       data-ignore-hand-shield="${wp.ignoreHandShield ? 1 : 0}"
       data-warp-soak="${wp.warpSoak ? 1 : 0}"
       data-lance="${wp.lance ? 1 : 0}"
@@ -326,6 +447,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-weapon-props="${esc(wProps.map(p => p.key).join(","))}"
       data-tainted="${wp.taintedCorB ? 1 : 0}"
       data-is-daemon="${(actor.type === "daemon" || actor.type === "demonPrince") ? 1 : 0}"
+      data-is-psy="${(actor.system?.isPsyker || wp.forcePR || wp.warpSoak || wp.witchsEdge || Boolean(opts.isPsy) || Boolean(profile.isPsy)) ? 1 : 0}"
       data-template="${(wp.spray || wProps.some(p => p.key === "blast")) ? 1 : 0}"
       data-half-target-tb="${tfx?.halfTargetTb ? 1 : 0}"
       data-triple-net="${tfx?.tripleNetDamage ? 1 : 0}"
@@ -340,6 +462,9 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-pain-on-hit="${profile.painOnHit || 0}"
       data-pain-living="${profile.painOnLiving || 0}"
       data-pain-bonus="${profile.painBonus || 0}"
+      data-natural-roll="${Number(rv) || 0}"
+      data-is-splinter="${isSplinter(sys) ? 1 : 0}"
+      data-toxic-rating="${Number(wProps.find(p => p.key === "toxic")?.rating) || 0}"${corrosiveActive ? `\n      data-corrosive-rating="${esc(corrosiveRaw)}"` : ""}${cripplingRating > 0 ? `\n      data-crippling-rating="${cripplingRating}"` : ""}${piercingRating > 0 ? `\n      data-piercing-rating="${piercingRating}"` : ""}
       data-subtype="${esc(dmgSubtype)}">
       ${techOpts.stunOnly ? `Оглушение ${i + 1}: <b>${d.total}</b> → ${loc}` : `Применить урон ${i + 1}: <b>${d.total}</b> → ${loc}`}
     </button>`;
@@ -400,7 +525,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
 
   // Пост-бросковые спец-уведомления (Клэйв 5+ СУ в сочленение, Солнечный Пистолет, Выстрел Насквозь, Резонирующее, Карабин, Квад).
   const specialPostNotes = [];
-  if (hit && deg >= 5 && aimTarget?.value === "joint" && /^(?:Клэйв|Клейв|Klaive)\b/i.test(String(item.name || "")) && !/Полуклэйв|Полуклейв|Demiklaive/i.test(String(item.name || ""))) {
+  if (hit && deg >= 5 && aimTarget?.value === "joint" && /^(?:Клэйв|Клейв|Klaive)(?![а-яёa-z0-9_])/i.test(String(item.name || "")) && !/Полуклэйв|Полуклейв|Demiklaive/i.test(String(item.name || ""))) {
     specialPostNotes.push(`⚔️ Клэйв (${deg} СУ в сочленение): можно совершить бесплатную дополнительную атаку поверх лимита в то же сочленение БЕЗ штрафа за сочленение!`);
   }
   if (hit && /Солнечный Пистолет/i.test(String(item.name || ""))) {
@@ -489,7 +614,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         ${offNote ? `<div class="roll-wprop-note">${esc(offNote)}</div>` : ""}
         ${feralOldWaysNote ? `<div class="roll-wprop-note">${esc(feralOldWaysNote)}</div>` : ""}
         ${deathWorldNote ? `<div class="roll-wprop-note">${esc(deathWorldNote)}</div>` : ""}
-        ${tfx.notes.length ? `<div class="roll-wprop-note">Таланты и оружие: ${tfx.notes.map(esc).join(" · ")}</div>` : ""}
+        ${tfxNotesList.length ? `<div class="roll-wprop-note">Таланты и оружие: ${tfxNotesList.map(esc).join(" · ")}</div>` : ""}
         ${specialPostNotes.map(n => `<div class="roll-wprop-note">${esc(n)}</div>`).join("")}
         ${corNotes}
         ${band ? `<div class="roll-wprop-note">Дистанция: ${esc(band.label)}${band.dice ? ` (+${band.dice}d10 урона)` : ""}${band.dmg ? ` (+${band.dmg} урона)` : ""}${band.pen ? ` (+${band.pen} Проб.)` : ""}</div>` : ""}
@@ -527,4 +652,8 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   });
 
   await ChatMessage.create(messageData);
+
+  if (!isMelee && isOverwatchActive(actor)) {
+    await clearOverwatch(actor);
+  }
 }

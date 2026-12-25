@@ -4,8 +4,13 @@ import { arenaAttacker, pendingArena, settleArena, arenaNote } from "../../elite
 // Применение урона к персонажу / демону (или маршрутизация к технике / Орде).
 
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
+import { splinterCascadeTest } from "../../constants/drukhari-splinter.mjs";
 import { applyCriticalEffects, isLethalCritEffect } from "../crit-fx.mjs";
 import { talentDamageIn } from "../../constants/talent-mechanics.mjs";
+import { resolveWave3TalentDerived } from "../../constants/talent-mech-wave3.mjs";
+import { acidBloodSplashSpec, warpSplitSpawnSpec } from "../../constants/combat-traits-mechanics.mjs";
+import { belisarianFurnaceCheck, activateBelisarianFurnace } from "../../constants/legion-curses-subraces.mjs";
+import { applyCorrosiveArmorDegradation, applyCripplingStatus, applyPiercingStatus } from "../weapon-fx-wave4.mjs";
 import { applyDamageToVehicle } from "../vehicle.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { chatMode, applyChatMode, actorItemsArray, getSystemSetting } from "../../helpers/utils.mjs";
@@ -39,7 +44,7 @@ function _actorHasRegeneration(actor) {
     const nm = String(it.name || "");
     if (/Wraithbone/i.test(nm)) continue;
     const slug = String(it.system?.mechSlug || it.system?.slug || it.flags?.["warhammer-dbc"]?.mechSlug || "").toLowerCase();
-    if (slug === "regeneration" || /^(?:Regeneration|Регенерация)\b/i.test(nm)) return true;
+    if (slug === "regeneration" || /^(?:Regeneration|Регенерация)(?![а-яёa-z0-9_])/i.test(nm)) return true;
   }
   return false;
 }
@@ -174,8 +179,67 @@ export async function applyDamageToActor(actor, damageData = {}) {
     }
   }
 
+  // ── Теневое Поле Друкхари (SHADOW_FIELD: 30 AP + 40 аблатива, 100% перехват, −E, ½X, Best ≤40) ──
+  let effDamageForCalc = effDamageData;
+  const sf = system.shadowField;
+  if (sf?.active && !unsoakable) {
+    const dt = String(damageType || "").toLowerCase();
+    const subLower = String(damageData.subtype || damageData.damageSubtype || "").toLowerCase();
+    const natRoll = Number(damageData.naturalRoll ?? damageData.attackRoll ?? 0);
+    if (sf.quality === "best" && natRoll > 0 && natRoll <= 40) {
+      await ChatMessage.create(applyChatMode({
+        speaker: { alias: "Система" },
+        content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("shield", "#9d7eff")}Теневое Поле (Best.Q) → ${esc(actor.name)}</div>
+          <div class="roll-outcome"><span class="roll-success">Атака (бросок ${natRoll} ≤ 40) полностью поглощена и рассеяна во тьме.</span></div></div>`
+      }, chatMode()));
+      return { netDamage: 0, blocked: true, shadowField: true };
+    }
+    if (dt === "energy" && (sf.quality !== "poor" || subLower === "ls")) {
+      await ChatMessage.create(applyChatMode({
+        speaker: { alias: "Система" },
+        content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("shield", "#9d7eff")}Теневое Поле → ${esc(actor.name)}</div>
+          <div class="roll-outcome"><span class="roll-success">Энергетическая атака (${esc(weaponName || "E")}) полностью рассеяна во тьме.</span></div></div>`
+      }, chatMode()));
+      return { netDamage: 0, blocked: true, shadowField: true };
+    }
+    let sfRaw = Math.max(0, Number(effDamageForCalc.rawDamage) || 0);
+    let sfPen = Math.max(0, Number(effDamageForCalc.penetration) || 0);
+    if (dt === "explosive" && sf.quality !== "poor") {
+      sfRaw = Math.floor(sfRaw / 2);
+      sfPen = Math.floor(sfPen / 2);
+      effDamageForCalc = { ...effDamageForCalc, rawDamage: sfRaw, penetration: sfPen };
+      preRedirectNotes.push(`Теневое Поле: урон и пробитие X уменьшены вдвое (${sfRaw} / Pen ${sfPen})`);
+    }
+    if (sf.quality !== "poor" && sf.ablativeCur > 0 && sfRaw > 0) {
+      const sfEffAp = Math.max(0, sf.ap - sfPen);
+      const sfOverflow = Math.max(0, sfRaw - sfEffAp);
+      const sfAbsorbed = Math.min(sf.ablativeCur, sfOverflow);
+      const nextAbl = Math.max(0, sf.ablativeCur - sfAbsorbed);
+      const sfSpill = Math.max(0, sfOverflow - sf.ablativeCur);
+      const sfItem = actorItemsArray(actor).find(i => (i.id ?? i._id) === sf.itemId);
+      if (sfItem) {
+        if (typeof sfItem.setFlag === "function") await sfItem.setFlag("warhammer-dbc", "shadowFieldAblative", nextAbl);
+        else if (typeof sfItem.update === "function") await sfItem.update({ "flags.warhammer-dbc.shadowFieldAblative": nextAbl });
+        else { sfItem.flags ??= {}; sfItem.flags["warhammer-dbc"] ??= {}; sfItem.flags["warhammer-dbc"].shadowFieldAblative = nextAbl; }
+      }
+      if (sfSpill <= 0) {
+        await ChatMessage.create(applyChatMode({
+          speaker: { alias: "Система" },
+          content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("shield", "#9d7eff")}Теневое Поле → ${esc(actor.name)}</div>
+            <div class="roll-damage-meta">Урон ${sfRaw} − AP поля ${sfEffAp} (30 − Pen ${sfPen}) = ${sfOverflow} · аблатив поля: <b>${sf.ablativeCur} → ${nextAbl}/${sf.ablativeMax}</b></div>
+            <div class="roll-outcome"><span class="roll-success">Попадание полностью остановлено Теневым Полем.${nextAbl === 0 ? " <b>Запас исчерпан — требуется ремонт (8 ч, Tech-Use −30).</b>" : ""}</span></div></div>`
+        }, chatMode()));
+        return { netDamage: 0, blocked: true, shadowField: true, shadowFieldAblative: nextAbl };
+      }
+      effDamageForCalc = { ...effDamageForCalc, rawDamage: sfSpill, penetration: 0 };
+      preRedirectNotes.push(`Теневое Поле пробито (аблатив ${sf.ablativeCur} → 0/${sf.ablativeMax}, остаток урона ${sfSpill})`);
+    } else if (sf.quality !== "poor" && sf.ablativeCur <= 0) {
+      preRedirectNotes.push("Теневое Поле: аблативный запас 0/40 (действуют только тьма, −E и ½X)");
+    }
+  }
+
   // ── Чистый расчёт поглощения (стр. 42, 240: Силовой щит катится ПОСЛЕ Поглощения) ──
-  const chains = await interceptChaosShield(actor, effDamageData);
+  const chains = await interceptChaosShield(actor, effDamageForCalc);
   const wych = damageData.arenaHit && arenaAttacker(damageData.arenaHit);
   const boost = wych && pendingArena(wych, damageData, actor);
   if (chains) {
@@ -184,8 +248,8 @@ export async function applyDamageToActor(actor, damageData = {}) {
   }
   // Владелец атакующего выбрал один кубик. Проверяем щит по возможному урону,
   // но не меняем Раны, штрафы и экстремальный урон до разрешения защиты.
-  const estimate = boost ? { ...effDamageData, rawDamage:effDamageData.rawDamage + boost.spent,
-    extreme:effDamageData.extreme || boost.extreme } : effDamageData;
+  const estimate = boost ? { ...effDamageForCalc, rawDamage:effDamageForCalc.rawDamage + boost.spent,
+    extreme:effDamageForCalc.extreme || boost.extreme } : effDamageForCalc;
   const calcOpts = { rearAttack: Boolean(rearAttack) };
   let calc = calculateDamageAbsorption(actor, estimate, calcOpts);
   const { distRating, hasDistortion, armorKey, isRearAttack } = calc;
@@ -201,13 +265,14 @@ export async function applyDamageToActor(actor, damageData = {}) {
         ignoreHandShield: Boolean(damageData.ignoreHandShield),
         distortionRating: distRating,
         shieldRatingPenalty,
+        shieldOverloadBonus: Math.max(0, Number(damageData.shieldOverloadBonus) || 0),
         armorKey,
         rearAttack: isRearAttack
       })
     : null;
   const paid = boost && await settleArena(wych, damageData, actor, boost, !!shieldResult?.blocked);
   if (shieldResult?.blocked) return { netDamage: 0, blocked: true };
-  if (boost && !paid) calc = calculateDamageAbsorption(actor, effDamageData, calcOpts);
+  if (boost && !paid) calc = calculateDamageAbsorption(actor, effDamageForCalc, calcOpts);
   if (paid) {
     if (paid.extreme && calc.extreme) extremeLevel = (await new Roll("1d5").evaluate()).total + paid.extraExtreme;
     calc.armorNotes.unshift(arenaNote(paid));
@@ -282,6 +347,26 @@ export async function applyDamageToActor(actor, damageData = {}) {
     armorNotes.push(`Погибель (${baneRating}): тест T−${baneRating * 10} или Провалы непоглощаемого C-урона`);
   }
 
+  // Разъедающее / Corrosive (X): снижает AP брони на зоне попадания; избыток поверх AP 0 → непоглощаемый C-урон.
+  const corrosiveRating = Math.max(0, Number(damageData.corrosiveRating) || 0);
+  const corrosiveFormula = String(damageData.corrosiveFormula || "").trim();
+  if (!unsoakable && rawDamage > 0 && (corrosiveRating > 0 || corrosiveFormula)) {
+    const corRes = await applyCorrosiveArmorDegradation(actor, {
+      hitLocation: effectiveHitLocation,
+      armorKey,
+      corrosiveRating,
+      corrosiveFormula,
+      ignoreArmor: Boolean(damageData.ignoreArmor),
+      unsoakable
+    });
+    if (corRes?.applied) {
+      if (corRes.note) armorNotes.push(corRes.note);
+      if (corRes.excessDamage > 0) {
+        netDamage += corRes.excessDamage;
+      }
+    }
+  }
+
   // Приём «Оглушить» (стр. 38): непоглощённый урон игнорируется → Оглушение на 1 Ход за каждый нечётный урон.
   if (damageData.stunOnly && netDamage > 0) {
     const stunR = Math.ceil(netDamage / 2);
@@ -325,13 +410,26 @@ export async function applyDamageToActor(actor, damageData = {}) {
     }
   }
 
+  // Мутационный аблативный запас (напр. Дар Нургла «Абсурдно Толстый»: 10 аблат. Ран) тратится раньше настоящих Ран.
+  let mutationAblativeAbsorbed = 0;
+  const mutAbl = system.mutationAblative;
+  if (netDamage > 0 && !unsoakable && mutAbl && mutAbl.cur > 0) {
+    const mutUsed = Math.min(mutAbl.cur, netDamage);
+    mutationAblativeAbsorbed = mutUsed;
+    netDamage -= mutUsed;
+    const nextMutUsed = mutAbl.used + mutUsed;
+    actorUpdate["flags.warhammer-dbc.mutationAblativeUsed"] = nextMutUsed;
+    const mutLine = `Мутационный аблатив: <b>${mutAbl.cur}</b> → <b>${mutAbl.cur - mutUsed}/${mutAbl.max}</b>`;
+    ablativeLine = ablativeLine ? `${ablativeLine}<br>${mutLine}` : mutLine;
+  }
+
   // Временные аблативные пулы и единый атомарный Undo-снимок (через зарегистрированный consumer).
-  // Вызываем consumer также если броневая аблативная защита поглотила весь удар, чтобы Undo-снимок восстановил её.
+  // Вызываем consumer также если броневая/мутационная аблативная защита поглотила весь удар, чтобы Undo-снимок восстановил её.
   let tempAblativeAbsorbed = 0;
   let ablUndoSnapshotId = null;
-  if ((netDamage > 0 || armorAblativeSnapshot.length > 0 || priorCoating) && typeof _ablativeConsumer === "function") {
-    const consumerDamageData = armorAblativeSnapshot.length
-      ? { ...damageData, armorAblativeSnapshot }
+  if ((netDamage > 0 || armorAblativeSnapshot.length > 0 || mutationAblativeAbsorbed > 0 || priorCoating) && typeof _ablativeConsumer === "function") {
+    const consumerDamageData = (armorAblativeSnapshot.length || mutationAblativeAbsorbed > 0)
+      ? { ...damageData, ...(armorAblativeSnapshot.length ? { armorAblativeSnapshot } : {}), ...(mutationAblativeAbsorbed > 0 ? { mutationAblativeAbsorbed } : {}) }
       : damageData;
     const ablRes = await _ablativeConsumer({ actor, netDamage, priorCoating, hitLocation: effectiveHitLocation, damageData: consumerDamageData });
     if (ablRes && typeof ablRes === "object") {
@@ -353,6 +451,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
   // Таланты и силовая броня атакующего/цели при уходе Ран в минус — после Аблативных Ран.
   const attackerActor = resolveDamageAttacker(damageData);
   const defTalentIn = talentDamageIn(actor);
+  const w3t = resolveWave3TalentDerived(actor);
   if (defTalentIn.oneAgainstAHundred && attackerActor?.type === "horde" && netDamage > 10) {
     armorNotes.push(`Один Против Сотни: урон от Орды ограничен 10 (было ${netDamage})`);
     netDamage = 10;
@@ -383,9 +482,55 @@ export async function applyDamageToActor(actor, damageData = {}) {
       }
     }
   }
+  if (w3t.eyeOfTheGods && netDamage > 0 && !unsoakable) {
+    const curRound = Number(globalThis.game?.combat?.round ?? 0);
+    const prevRec = (typeof actor.getFlag === "function"
+      ? actor.getFlag("warhammer-dbc", "eyeOfTheGodsRound")
+      : actor.flags?.["warhammer-dbc"]?.eyeOfTheGodsRound) || {};
+    const lostSoFar = Number(prevRec.round) === curRound ? Math.max(0, Number(prevRec.lost) || 0) : 0;
+    const room = Math.max(0, 10 - lostSoFar);
+    if (netDamage > room) {
+      armorNotes.push(`Взор Богов: потеря Ран в Раунд ограничена 10 (${lostSoFar} уже потеряно; удар ${netDamage} → ${room})`);
+      netDamage = room;
+    }
+    actorUpdate["flags.warhammer-dbc.eyeOfTheGodsRound"] = { round: curRound, lost: lostSoFar + netDamage };
+  }
+
+  // Активные Чудеса Веры на цели: «Дух Мученика» (порог Ран 0 без критов, кроме Tainted) и «Милость Императора» (1-раз. спасение от смерт. удара).
+  const _faithMiracleEffects = [...(actor.effects || [])].filter(ef =>
+    ef && !ef.disabled && (ef.getFlag?.("warhammer-dbc", "faithMiracle") || ef.flags?.["warhammer-dbc"]?.faithMiracle)
+  );
+  const _readFm = (ef) => ef.getFlag?.("warhammer-dbc", "faithMiracle") ?? ef.flags?.["warhammer-dbc"]?.faithMiracle;
+  const martyrEffect = _faithMiracleEffects.find(ef => _readFm(ef)?.spiritOfMartyr);
+  const graceEffect = _faithMiracleEffects.find(ef => {
+    const fm = _readFm(ef);
+    return fm?.graceFatalSave && !fm?.graceFatalSaveUsed;
+  });
 
   // Итоговый непоглощённый урон (после effCritBonus и True Grit, включая снятое с аблативных слоёв).
-  const pierced = netDamage + armorAblativeAbsorbed + tempAblativeAbsorbed;
+  const pierced = netDamage + armorAblativeAbsorbed + mutationAblativeAbsorbed + tempAblativeAbsorbed;
+  if (pierced > 0) {
+    actorUpdate["flags.warhammer-dbc.tookUnsoakedCombatDamage"] = true;
+    const cripplingRating = Math.max(0, Number(damageData.cripplingRating) || 0);
+    if (cripplingRating > 0) {
+      const cripRes = await applyCripplingStatus(actor, {
+        cripplingRating,
+        netDamage: pierced,
+        damageType,
+        hitLocation: effectiveHitLocation
+      });
+      if (cripRes?.note) armorNotes.push(cripRes.note);
+    }
+    if (Boolean(damageData.piercing) || Number(damageData.piercingRating) > 0) {
+      const prcRes = await applyPiercingStatus(actor, {
+        hitLocation: effectiveHitLocation,
+        armorKey,
+        netDamage: pierced,
+        weaponName
+      });
+      if (prcRes?.note) armorNotes.push(prcRes.note);
+    }
+  }
 
   let extremeCritLevel = 0;
   if (netDamage > 0) {
@@ -433,6 +578,12 @@ export async function applyDamageToActor(actor, damageData = {}) {
           critEffect = null;
         }
       }
+    } else if (martyrEffect && !damageData.tainted) {
+      newWounds   = 0;
+      newCritical = currentCritical;
+      gotCritical = false;
+      critEffect  = null;
+      armorNotes.push("Дух Мученика: Раны не опускаются ниже 0 и критические эффекты не накладываются (обходит только Tainted)");
     } else {
       const overflow = netDamage - currentWounds;
       newWounds      = 0;
@@ -485,9 +636,22 @@ export async function applyDamageToActor(actor, damageData = {}) {
     if (resolveActorPowerArmour(actor).pristineActive) {
       armorNotes.push("Первозданная броня повреждена — отметьте «Запятнана»");
     }
+    if (calc.swarmImmuneCrit && (gotCritical || extremeCritLevel > 0) && critEffect) {
+      critEffect = null;
+      armorNotes.push("Рой (Swarm): иммунитет к обычным критическим эффектам");
+    }
     if ((gotCritical || extremeCritLevel > 0) && critEffect && defTalentIn.painIsAnIllusion) {
       armorNotes.push("Боль — Лишь Иллюзия: тест W+0 уменьшает уровень Критического Эффекта на Успехи (мин. 1)");
     }
+    if ((gotCritical || extremeCritLevel > 0) && critEffect && w3t.neverDie) {
+      armorNotes.push("Не Умирать: можно потратить 1 ОБ, чтобы полностью проигнорировать Критический Эффект");
+    }
+    if ((gotCritical || extremeCritLevel > 0) && critEffect && w3t.finalPush) {
+      armorNotes.push("Последний Рывок: тест T+0 откладывает применение Критического Эффекта до конца своего Хода");
+    }
+  }
+  if (w3t.hellishResilience && pierced > 0 && !unsoakable) {
+    armorNotes.push(`Адская Живучесть: можно потратить 1 ОБ → +${w3t.hellishResilienceSoak} (Cor.b) к поглощению от этого удара и до конца след. Хода`);
   }
 
   // Болевые модификации оружия Друкхари (Болевые Каналы / Похититель Боли / Болевой Проводник) при нанесении непоглощённого урона.
@@ -539,18 +703,72 @@ export async function applyDamageToActor(actor, damageData = {}) {
     }
   }
 
-  const mockery = Boolean(gotCritical && !sanctified && (
+  // Каскад яда осколочного оружия Друкхари (drukhari-splinter.mjs): повторное попадание по отравленной цели.
+  let splinterCascadeInfo = null;
+  const isSplinterHit = Boolean(
+    damageData.isSplinter
+    || String(damageData.weaponType || "").toLowerCase() === "splinter"
+    || /осколочн|splinter/i.test(String(weaponName || ""))
+  );
+  if (isSplinterHit && (netDamage > 0 || mutationAblativeAbsorbed > 0)) {
+    const prevSplinterToxic = Number(
+      typeof actor.getFlag === "function"
+        ? actor.getFlag("warhammer-dbc", "splinterToxicRating")
+        : actor.flags?.["warhammer-dbc"]?.splinterToxicRating
+    ) || 0;
+    const curToxic = Math.max(1, Number(damageData.toxicRating) || 2);
+    if (prevSplinterToxic > 0 || actor.system?.conditions?.poisoned) {
+      const cas = splinterCascadeTest(prevSplinterToxic || curToxic);
+      splinterCascadeInfo = cas;
+      armorNotes.push(`Каскад яда (осколочное): цель уже отравлена — тест T${cas.rating > 0 ? `−${cas.rating * 10}` : "+0"} (Toxic ${cas.rating}), провал → ${cas.damage} C-урона`);
+    }
+    actorUpdate["flags.warhammer-dbc.splinterToxicRating"] = Math.max(prevSplinterToxic, curToxic);
+  }
+
+  // Милость Императора (III Круг): проверяем ДО записи ран, Горнила Велизария и applyCriticalEffects,
+  // чтобы смертельный удар, обращённый в промах, не тратил Горнило и не накладывал крит-травмы.
+  const preTextLethal = Boolean(critEffect && isLethalCritEffect(critEffect));
+  const preMinorLethal = Boolean(netDamage > 0 && newWounds <= 0 && actor.system?.minorNpc);
+  let graceSavedFatal = false;
+  if (graceEffect && (preTextLethal || preMinorLethal)) {
+    graceSavedFatal = true;
+    newWounds = currentWounds;
+    newCritical = currentCritical;
+    gotCritical = false;
+    extremeCritLevel = 0;
+    critEffect = null;
+    netDamage = 0;
+    const prevFm = _readFm(graceEffect) || {};
+    const nextFm = { ...prevFm, graceFatalSaveUsed: true };
+    if (typeof graceEffect.setFlag === "function") await graceEffect.setFlag("warhammer-dbc", "faithMiracle", nextFm);
+    else if (typeof graceEffect.update === "function") await graceEffect.update({ "flags.warhammer-dbc.faithMiracle": nextFm });
+    else { graceEffect.flags ??= {}; graceEffect.flags["warhammer-dbc"] ??= {}; graceEffect.flags["warhammer-dbc"].faithMiracle = nextFm; }
+  }
+
+  const mockery = Boolean(!graceSavedFatal && gotCritical && !sanctified && (
     ((actor.type === "daemon" || actor.type === "demonPrince") && actor.system.allegiance === "nurgle")
     || actor.items?.some(i => i.type === "trait" && /Mockery of Life|Насмешка Над Жизнью/i.test(i.name))
   ));
   const mockeryId = mockery ? foundry.utils.randomID() : "";
-  if (mockeryId || (gotCritical && actor.getFlag?.("warhammer-dbc", "mockeryId"))) {
+  if (!graceSavedFatal && (mockeryId || (gotCritical && actor.getFlag?.("warhammer-dbc", "mockeryId")))) {
     actorUpdate["flags.warhammer-dbc.mockeryId"] = mockeryId;
   }
-  if (Object.keys(actorUpdate).length > 0) {
+  if (!graceSavedFatal && Object.keys(actorUpdate).length > 0) {
     const updateOpts = { whAblativeHandled: true };
     if (ablUndoSnapshotId) updateOpts.whUndoSnapshotId = ablUndoSnapshotId;
     await actor.update(actorUpdate, updateOpts);
+  }
+  if (!graceSavedFatal && netDamage > 0) {
+    const belOpts = {
+      woundsAfter: newWounds,
+      woundsMax: Number(system.wounds?.max) || 0,
+      critical: newCritical
+    };
+    const belChk = belisarianFurnaceCheck(actor, belOpts);
+    if (belChk?.triggered) {
+      const belRes = await activateBelisarianFurnace(actor, belOpts);
+      if (belRes?.note) armorNotes.push(belRes.note);
+    }
   }
 
   // ── Сообщение в чат ──────────────────────────────────────────────────────
@@ -582,23 +800,34 @@ export async function applyDamageToActor(actor, damageData = {}) {
         ${propNotes.length ? `<div class="dmg-tb-note">${propNotes.join(" · ")}</div>` : ""}
       </div>`;
 
-  const woundsLine = (ablativeLine ? `${ablativeLine}<br>` : "") + (netDamage > 0
-    ? `Раны: <b>${currentWounds}</b> → <b>${newWounds}</b>`
-    : ablativeLine ? `Настоящие Раны не тронуты` : `Урон поглощён полностью`);
+  const woundsLine = graceSavedFatal
+    ? `Раны сохранены: <b>${currentWounds}</b> (смертельный удар обращён в промах)`
+    : ((ablativeLine ? `${ablativeLine}<br>` : "") + (netDamage > 0
+      ? `Раны: <b>${currentWounds}</b> → <b>${newWounds}</b>`
+      : ablativeLine ? `Настоящие Раны не тронуты` : `Урон поглощён полностью`));
 
-  // Насмешка Над Жизнью (Нургл) и Сус-ан Мембрана (Астартес, Раны не ниже −15).
+  // Насмешка Над Жизнью (Нургл) и Сус-ан Мембрана (Астартес, Раны не ниже −15; «Сон Героя» расширяет порог до −(10+T.b)).
   // Для Сус-ан сначала даём откатиться условному спасброску крита (напр. T+0) через applyCriticalEffects:
   // кнопка Сус-ан W+30 появляется ТОЛЬКО если спасбросок провален или крит безусловно смертелен.
-  const canSusan = Boolean(((gotCritical && newCritical <= 15) || extremeCritLevel > 0) && actor.type === "character" && phys.susan);
-  const critFx = critEffect
+  const susanLimit = w3t.herosSleep ? Math.max(15, 10 + (system.characteristics?.t?.bonus ?? 0)) : 15;
+  const canSusan = Boolean(!graceSavedFatal && ((gotCritical && newCritical <= susanLimit) || extremeCritLevel > 0) && actor.type === "character" && phys.susan);
+  const critFx = (!graceSavedFatal && critEffect)
     ? await applyCriticalEffects(actor, critEffect, { noDeath: canSusan || mockery })
     : { html: "", rolls: [], died: false, savedFromDeath: false, pendingDeath: false, sawDeadOp: false, autoApplied: false };
 
-  const textLethal = Boolean(critEffect && isLethalCritEffect(critEffect));
-  const deadly = (critFx.autoApplied && critFx.sawDeadOp)
-    ? Boolean(critFx.died || critFx.pendingDeath)
-    : Boolean(textLethal && !critFx.savedFromDeath);
+  const textLethal = Boolean(!graceSavedFatal && critEffect && isLethalCritEffect(critEffect));
+  const rawDeadly = graceSavedFatal
+    ? false
+    : ((critFx.autoApplied && critFx.sawDeadOp)
+      ? Boolean(critFx.died || critFx.pendingDeath)
+      : Boolean(textLethal && !critFx.savedFromDeath));
+
+  const deadly = rawDeadly;
   const susan = Boolean(deadly && canSusan);
+  const graceSaveBlock = graceSavedFatal ? `
+    <div class="dmg-critical-block" style="border-color:rgba(229,199,107,0.65);">
+      <b>✨ Милость Императора</b> — смертельный удар ушёл в сторону как промах (Раны сохранены: <b>${currentWounds}</b>; защита для этой цели израсходована).
+    </div>` : "";
 
   const critLine = gotCritical ? `
     <div class="dmg-critical-block">
@@ -625,6 +854,40 @@ export async function applyDamageToActor(actor, damageData = {}) {
     whFlags.undoRef = { actorUuid: actor.uuid, snapshotId: ablUndoSnapshotId };
   }
 
+  const cascadeTargetUuid = actor.token?.uuid || actor.getActiveTokens?.()[0]?.document?.uuid || "";
+  const splinterCascadeBtn = splinterCascadeInfo ? `
+    <div class="roll-apply-dmg-section" style="margin-top:6px;">
+      <button type="button" class="wh-wprop-apply-btn"
+        data-wp-key="toxic" data-wp-kind="toxic"
+        data-wp-label="${esc(`Каскад яда (Toxic ${splinterCascadeInfo.rating})`)}"
+        data-wp-test-char="t" data-wp-test-mod="${-splinterCascadeInfo.rating * 10}"
+        data-wp-damage="${esc(splinterCascadeInfo.damage)}"
+        data-wp-rating="${splinterCascadeInfo.rating}"
+        data-wp-target-uuid="${esc(cascadeTargetUuid)}">
+        ${rollIcon("skull", "#8ec957")}Каскад яда: тест T${splinterCascadeInfo.rating > 0 ? `−${splinterCascadeInfo.rating * 10}` : "+0"} → ${esc(splinterCascadeInfo.damage)} C
+      </button>
+    </div>` : "";
+
+  const acidSpec = (damageData.isMelee && pierced > 0) ? acidBloodSplashSpec(actor) : null;
+  const acidAttackerUuid = damageData.attackerTokenUuid || attackerActor?.token?.uuid || attackerActor?.uuid || "";
+  const acidBloodBtn = acidSpec ? `
+    <div class="roll-apply-dmg-section" style="margin-top:6px;">
+      <button type="button" class="wh-acid-blood-btn"
+        data-rating="${acidSpec.rating}"
+        data-attacker-uuid="${esc(acidAttackerUuid)}"
+        data-source-name="${esc(actor.name)}">
+        ${rollIcon("skull", "#8ec957")}${esc(acidSpec.label)} → атакующему
+      </button>
+    </div>` : "";
+
+  const finalPierced = graceSavedFatal ? 0 : pierced;
+  const isLethalOutcome = Boolean(!graceSavedFatal && ((gotCritical && deadly) || (netDamage > 0 && newWounds <= 0 && actor.system?.minorNpc)));
+  const warpSplitSpec = isLethalOutcome ? warpSplitSpawnSpec(actor) : null;
+  const warpSplitBlock = warpSplitSpec ? `
+    <div class="dmg-critical-block" style="border-color:rgba(195,120,255,0.65);">
+      <b>⚡ ${esc(warpSplitSpec.note)}</b>
+    </div>` : "";
+
   const messageData = applyChatMode({
     speaker: { alias: "Система" },
     ...(critFx.rolls.length ? { rolls: critFx.rolls } : {}),
@@ -640,15 +903,19 @@ export async function applyDamageToActor(actor, damageData = {}) {
         ${shieldFailNote}
         <div class="roll-damage-section">
           <div class="roll-section-head">Итог</div>
-          ${pierced > 0
+          ${finalPierced > 0
             ? `<div class="roll-hit-line">
                  <span class="roll-hit-idx">Непоглощённый урон</span>
-                 <span class="roll-hit-dmg roll-hit-dmg-bad">${pierced}</span>
+                 <span class="roll-hit-dmg roll-hit-dmg-bad">${finalPierced}</span>
                </div>`
-            : `<div class="roll-outcome"><span class="roll-success">Урон поглощён (${rawDamage} ≤ ${totalAbsorption})</span></div>`
+            : `<div class="roll-outcome"><span class="roll-success">${graceSavedFatal ? "Смертельный удар отклонён Милостью Императора" : `Урон поглощён (${rawDamage} ≤ ${totalAbsorption})`}</span></div>`
           }
           <div class="roll-damage-meta">${woundsLine}</div>
         </div>
+        ${splinterCascadeBtn}
+        ${acidBloodBtn}
+        ${graceSaveBlock}
+        ${warpSplitBlock}
         ${critLine}
       </div>`
   }, rollMode);
@@ -693,5 +960,5 @@ export async function applyDamageToActor(actor, damageData = {}) {
     }
   } catch (e) { console.warn("warhammer-dbc | maybeMarkDefeated:", e); }
 
-  return { netDamage: pierced, woundsAfter: newWounds, criticalAfter: newCritical, blocked: false };
+  return { netDamage: finalPierced, woundsAfter: newWounds, criticalAfter: newCritical, blocked: false, ...(graceSavedFatal ? { graceSavedFatal: true } : {}) };
 }

@@ -84,8 +84,9 @@ export async function _reloadWeapon(actor, weapon) {
     ui.notifications.info(`${weapon.name}: не использует магазины.`);
     return false;
   }
+  const isLoadedInfinite = Boolean(loadedAmmo?.system?.clipInfinite);
   const curMag = sys.magazineCur || 0;
-  const needed = maxMag - curMag;
+  const needed = isLoadedInfinite ? 0 : (maxMag - curMag);
 
   const compatAmmo = _getCompatibleAmmo(actor, weapon);
   if (!compatAmmo.length) {
@@ -101,7 +102,9 @@ export async function _reloadWeapon(actor, weapon) {
 
   const selectableAmmo = needed <= 0 ? availableAmmo.filter(a => a.id !== loadedAmmoId) : availableAmmo;
   if (needed <= 0 && !selectableAmmo.length) {
-    ui.notifications.info(`${weapon.name}: магазин уже полон (${curMag}/${maxMag}).`);
+    ui.notifications.info(isLoadedInfinite
+      ? `${weapon.name}: заряжен бесконечный боезапас (${loadedAmmo.name}), перезарядка не требуется.`
+      : `${weapon.name}: магазин уже полон (${curMag}/${maxMag}).`);
     return false;
   }
 
@@ -157,7 +160,7 @@ export async function _reloadWeapon(actor, weapon) {
         </div>
         <div class="roll-outcome">
           <span class="roll-success">
-            Вставлен магазин · Заряд <b>${newMag}/${effMaxForAmmo}</b> · В запасе: <b>${newQty}</b> маг.
+            Вставлен магазин · Заряд <b>${ammoSys.clipInfinite ? "∞ (бесконечный)" : `${newMag}/${effMaxForAmmo}`}</b> · В запасе: <b>${newQty}</b> маг.
           </span>
         </div>
         ${newQty === 0

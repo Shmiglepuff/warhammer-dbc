@@ -138,7 +138,12 @@ export async function executeLog(sheet, action, v) {
   } else if (action === "journey" || action === "transit") {
     let fuel;
     if (action === "transit") {
-      const t = transit(v);
+      const tFlags = d.crewTalents?.flags || {};
+      const t = transit({
+        ...v,
+        orbitalReckoner: Boolean(v.orbitalReckoner || tFlags.orbitalReckoner),
+        slingshotMaster: Boolean(v.slingshotMaster || tFlags.slingshotMaster)
+      });
       fuel = plasmaCost(st,v.hard ? "hard" : "cruise",Math.ceil(t.distance));
       lines.push(`${t.distance} VL при HDW ${t.speed}. Срок: ${v.moon ? (24*t.days).toFixed(1)+" ч." : t.days+" сут."}. Плазма: ${fuel} тун.`);
       if (t.failure) lines.push("Срыв перегона. Критический эффект «Отказ двигателей» посреди пути.");

@@ -19,7 +19,7 @@ import {
 } from "../constants/tech-constructor.mjs";
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
 import { evaluateTechIron } from "./tech-iron.mjs";
-import { computeNoosphereUpkeep } from "./noosphere-hacking.mjs";
+import { actorHasDigitalHatred, computeNoosphereUpkeep } from "./noosphere-hacking.mjs";
 import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 import { getBionicsOfVeneration, hasCorposantStave, corposantLuminenShockRange } from "./mechanicum.mjs";
 import { evaluateFatiguePenalty } from "./fatigue.mjs";
@@ -280,9 +280,25 @@ function resolveDefaultFatiguePenalty(actor, charKey) {
   return evaluateFatiguePenalty(actor, charKey).penalty;
 }
 
+/** Проверяет, является ли Техночудо негативно воздействующим (для таланта Digital Hatred). */
+export function isHostileTechMiracle(itemSys) {
+  const s = itemSys || {};
+  if (s.miracleType === "passive" || s.miracleType === "doctrine") return false;
+  const ef = s.effects || {};
+  const tMode = String(s.targetMode || "").toLowerCase();
+  const tScope = String(ef.targetScope || "").toLowerCase();
+  if (tMode === "enemy" || tScope === "enemies") return true;
+  if (String(s.damage || "").trim() || String(s.charDamageFormula || "").trim()) return true;
+  if (Array.isArray(ef.inflictConditions) && ef.inflictConditions.length > 0) return true;
+  if (ef.fatigueTarget || ef.corTarget || ef.insanityTarget) return true;
+  if (Number(ef.fearRating) > 0 || String(ef.fearFormula || "").trim()) return true;
+  if ((s.opposed?.char || s.opposed?.skill) && tMode !== "self" && tMode !== "ally" && tScope !== "self" && tScope !== "allies") return true;
+  return false;
+}
+
 /**
  * Превью активации Техночуда: навык, порог теста, проверка Железа, стоимость
- * Когниции/Энергии с учётом переменной X, порог Компенсатора и Славословия.
+ * Когниции/Энергии с учётом переменной X, Digital Hatred, порог Компенсатора и Славословия.
  */
 export function resolveTechCastPreview(actor, itemSys, opts = {}) {
   const s = itemSys || {};
@@ -331,7 +347,13 @@ export function resolveTechCastPreview(actor, itemSys, opts = {}) {
     && isNooOrAnimaTech(s))
     ? frameState.nooAnimaCogCostMod
     : 0;
-  const cogCost = baseCogCost + engineseerCogPen;
+  // Талант Digital Hatred / Цифровая Ненависть: −1⚙ к цене активации (не Процессов) негативных Техночудес по Ненавистным целям (мин. 0).
+  const hasDigitalHatred = actorHasDigitalHatred(actor);
+  const digitalHatredEligible = hasDigitalHatred && isHostileTechMiracle(s);
+  const digitalHatredActive = digitalHatredEligible && Boolean(opts.digitalHatred ?? opts.hatedTarget);
+  const rawCogCost = baseCogCost + engineseerCogPen;
+  const digitalHatredDiscount = digitalHatredActive ? Math.min(1, rawCogCost) : 0;
+  const cogCost = Math.max(0, rawCogCost - digitalHatredDiscount);
   const effSlavoX = meta.isSlavo
     ? ((meta.slavoX || 1) + (frameState.slavoslovieRatingMod > 0 && !isCybertheurgyTech(s) ? frameState.slavoslovieRatingMod : 0))
     : meta.slavoX;
@@ -373,6 +395,9 @@ export function resolveTechCastPreview(actor, itemSys, opts = {}) {
     isSlavo: meta.isSlavo,
     slavoX: effSlavoX,
     engineseerCogPen,
+    digitalHatredEligible,
+    digitalHatredActive,
+    digitalHatredDiscount,
     meta
   };
 }

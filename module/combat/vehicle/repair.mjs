@@ -15,6 +15,7 @@ export async function showRepairDialog(actor) {
   const sys       = actor.system;
   const structMax = Number(sys.derived?.structureMax ?? sys.structure?.max) || 0;
   const repairBonus = Number(sys.derived?.traitFlags?.repairBonus) || 0;
+  const hasIndestructible = Boolean(sys.derived?.indestructibleChassis || sys.derived?.traitFlags?.indestructibleChassis);
 
   const condOpts = REPAIR_CONDITIONS
     .map(c => `<option value="${c.mod}"${c.mod === 0 ? " selected" : ""}>${c.label}</option>`).join("");
@@ -41,6 +42,7 @@ export async function showRepairDialog(actor) {
         ${stateOpts}
         <div class="atk-range-info" style="font-size:0.82em;">
           Восстанавливает Структуру (макс. ${structMax || "—"}). За каждый Успех поверх первого время ремонта −5%.
+          ${hasIndestructible ? "<b>Неразрушимое Шасси:</b> ремонт критических повреждений восстанавливает 1 Стр. за каждый нечётный Успех; уничтоженная машина ремонтопригодна от −10 Стр. " : ""}
           Доп. требования по Навыкам и Условия — на вкладке «Повреждения».
         </div>
       </div>`,
@@ -64,7 +66,14 @@ export async function showRepairDialog(actor) {
   }, { classes: ["warhammer-dbc", "dialog", "wh-attack-dialog"], width: 460 }).render(true);
 }
 
-async function _resolveRepair(actor, { skill, cond, pace, mod, per, stateId }) {
+export function _hasActiveVehicleFire(states) {
+  return (Array.isArray(states) ? states : []).some(s => {
+    const txt = typeof s === "string" ? s : String(s?.label || s?.name || s?.key || "");
+    return /(?:^|[^а-яёa-z0-9_])Пожар(?!отуш)/i.test(txt) && !/Последствия\s+Пожара/i.test(txt);
+  });
+}
+
+export async function _resolveRepair(actor, { skill, cond, pace, mod, per, stateId }) {
   const totalMod  = cond + pace + mod;
   const threshold = skill + totalMod;
   const roll      = await new Roll("1d100").evaluate();
@@ -74,10 +83,14 @@ async function _resolveRepair(actor, { skill, cond, pace, mod, per, stateId }) {
   const structMax = Number(actor.system.derived?.structureMax ?? actor.system.structure?.max) || 0;
   const curVal    = Number(actor.system.structure?.value) || 0;
   const curCrit   = Number(actor.system.structure?.critical) || 0;
+  const hasIndestructible = Boolean(actor.system.derived?.indestructibleChassis || actor.system.derived?.traitFlags?.indestructibleChassis);
 
   let body, gain = 0, clearedLabel = "";
   if (passed) {
-    gain = per * deg;
+    // Неразрушимое Шасси: ремонт критических повреждений восстанавливает +1 Структуры за каждый нечётный Успех.
+    gain = (curVal <= 0 && curCrit > 0 && hasIndestructible)
+      ? Math.max(1, Math.ceil(deg / 2))
+      : per * deg;
     let g = gain, newCrit = curCrit, newVal = curVal;
     if (newCrit > 0) { const take = Math.min(newCrit, g); newCrit -= take; g -= take; }
     // Не обнуляем структуру, если structMax === 0 (не задан максимум на листе).
@@ -87,7 +100,12 @@ async function _resolveRepair(actor, { skill, cond, pace, mod, per, stateId }) {
     if (stateId) {
       const states = Array.isArray(actor.system.damageStates) ? actor.system.damageStates : [];
       const st = states.find(s => s.id === stateId);
-      if (st) { clearedLabel = st.label; upd["system.damageStates"] = states.filter(s => s.id !== stateId); }
+      if (st) {
+        clearedLabel = st.label;
+        const remaining = states.filter(s => s.id !== stateId);
+        upd["system.damageStates"] = remaining;
+        if (!_hasActiveVehicleFire(remaining)) upd["system.fireRounds"] = 0;
+      }
     }
     await actor.update(upd);
 

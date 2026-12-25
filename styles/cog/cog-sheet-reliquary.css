@@ -1223,11 +1223,23 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
 html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs {
   padding: 10px 7px 12px 7px !important;
   gap: 5px !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   background:
     linear-gradient(180deg, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.72)),
     var(--cs-bg-0) !important;
   border-right: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000) !important;
   box-shadow: inset -8px 0 18px rgba(0, 0, 0, 0.65) !important;
+}
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs:has(> .item:nth-child(11)) {
+  padding: 6px 7px 8px 7px !important;
+  gap: 3px !important;
+}
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs:has(> .item:nth-child(11)) .item {
+  min-height: 31px !important;
+  border-top-width: 4px !important;
+  border-bottom-width: 4px !important;
 }
 html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item::before { display: none !important; }
 

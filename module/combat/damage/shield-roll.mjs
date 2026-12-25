@@ -7,7 +7,35 @@ import { resolveImplantShieldStats } from "../../constants/implant-mechanics.mjs
 import { getModEffects } from "../weapon-mods.mjs";
 import { isHandShield, shieldCoversLocation } from "../hand-shield.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
+import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
+
+function _iterActorEffects(actor) {
+  const ef = actor?.effects;
+  if (!ef) return [];
+  if (Array.isArray(ef)) return ef;
+  if (Array.isArray(ef.contents)) return ef.contents;
+  if (typeof ef[Symbol.iterator] === "function") return [...ef];
+  return [];
+}
+
+function _readActorFlag(actor, key) {
+  if (!actor) return undefined;
+  if (typeof actor.getFlag === "function") return actor.getFlag("warhammer-dbc", key);
+  return actor.flags?.["warhammer-dbc"]?.[key];
+}
+
+function _collectFaithShields(actor) {
+  const out = [];
+  for (const ef of _iterActorEffects(actor)) {
+    if (!ef || ef.disabled === true || ef.isSuppressed === true) continue;
+    const fm = ef.flags?.["warhammer-dbc"]?.faithMiracle;
+    const fs = fm?.faithShield;
+    if (!fs || !(Number(fs.rating) > 0)) continue;
+    out.push({ effect: ef, miracle: fm, shield: fs });
+  }
+  return out;
+}
 
 // Исключения силовых щитов для Деформирования (Distortion X, Книга Аэльдари #1729)
 const DISTORTION_EXEMPT_SHIELD_RES = [
@@ -86,8 +114,11 @@ export async function rollActiveShield(actor, {
   ignoreHandShield = false,
   distortionRating = 0,
   shieldRatingPenalty = 0,
+  shieldOverloadBonus = 0,
   armorKey = "",
-  rearAttack = false
+  rearAttack = false,
+  isHereticOrDaemon = undefined,
+  autoRollPureFaith = false
 } = {}) {
   // Ищем самый мощный активный щит (по эффективному рейтингу), включая встроенные щиты имплантов/кибернетики (стр. 240).
   const isDaemonActor = actor.type === "daemon" || actor.type === "demonPrince";
@@ -283,19 +314,40 @@ export async function rollActiveShield(actor, {
     }
   }
 
-  // Психическое силовое поле (Психический Барьер, Мрачная Форма, Нимб Молний — чародейский купол без перегрузки).
+  // Психическое силовое поле (Психический Барьер, Мрачная Форма, Нимб Молний и др.).
   const psyFF = actor.system?.psyForceField || actor.system?.derived?.psyForceField;
-  if (!ignoreDome && psyFF) {
-    const psyNature = psyFF.nature === "technological" ? "technological" : "warp";
-    if (!skipWarp || psyNature !== "warp") {
-      const pRating = Number(psyFF.rating) || 0;
-      const pDist = evaluateDistortionShield({ name: psyFF.label || "Психический щит", shieldType: "dome", quality: "common", rating: pRating }, distortionRating);
-      if (pDist.exempt && pRating > 0 && (!picked || (picked.effRating ?? 0) < pDist.effectiveRating)) {
-        picked = {
-          item: { name: `${psyFF.label || "Психический щит"} (1–${pRating})`, update: async () => {} },
-          s: { currentRating: pRating, overloadThreshold: 0, shieldType: "dome", shieldNature: psyNature },
-          p: "", qual: "common", isSynthetic: true, effRating: pDist.effectiveRating, distPenalty: pDist.penalty
-        };
+  if (psyFF) {
+    const psyShieldType = psyFF.shieldType || "dome";
+    const psyItem = psyFF.sourceId ? _findActorItemById(actor, psyFF.sourceId) : null;
+    const psyOverloaded = Boolean(psyItem && _isOverloadedFlag(psyItem));
+    if (!psyOverloaded && !(ignoreDome && psyShieldType === "dome")) {
+      const psyNature = psyFF.nature === "technological" ? "technological" : "warp";
+      if (!skipWarp || psyNature !== "warp") {
+        const pRating = Number(psyFF.rating) || 0;
+        const pOverload = Math.max(0, Number(psyFF.overloadThreshold) || 0);
+        const pDist = evaluateDistortionShield({
+          name: psyFF.label || "Психический щит",
+          shieldType: psyShieldType,
+          quality: "common",
+          rating: pRating
+        }, distortionRating);
+        if (pDist.exempt && pRating > 0 && (!picked || (picked.effRating ?? 0) < pDist.effectiveRating)) {
+          picked = {
+            item: {
+              name: `${psyFF.label || "Психический щит"} (1–${pRating}${pOverload ? `/${pOverload}` : ""})`,
+              update: async () => {
+                if (psyItem && typeof psyItem.update === "function") {
+                  await psyItem.update({
+                    "flags.warhammer-dbc.shieldOverloaded": true,
+                    "flags.warhammer-dbc.shieldOverloadedAt": Date.now()
+                  });
+                }
+              }
+            },
+            s: { currentRating: pRating, overloadThreshold: pOverload, shieldType: psyShieldType, shieldNature: psyNature },
+            p: "", qual: "common", isSynthetic: true, effRating: pDist.effectiveRating, distPenalty: pDist.penalty
+          };
+        }
       }
     }
   }
@@ -380,13 +432,108 @@ export async function rollActiveShield(actor, {
       };
     }
   }
-  if (!picked) return null;
+  // Божественные щиты от Чудес Веры (Щит Веры 1–45/—, Чистая Вера 1–50/—):
+  // божественная природа — НЕ игнорируются Sanctified (skipWarp), НЕ перегружаются, НЕ купол (игнорируют ignoreDome),
+  // Щит Веры НЕ гасится нуль-полем; свободны от штрафа Distortion.
+  const inNullField = Boolean(actor.system?.conditions?.nullField);
+  const faithShieldEntries = _collectFaithShields(actor);
+  let pureFaithCandidate = null;
+  for (const { effect, shield: fs } of faithShieldEntries) {
+    const fRating = Math.max(0, Number(fs.rating) || 0);
+    if (fRating <= 0) continue;
+    if (inNullField && !fs.ignoresNullField) continue;
+    const fType = fs.shieldType || "deflector";
+    const fNature = fs.nature || "divine";
+    if (fs.requiresTest) {
+      if (!pureFaithCandidate || fRating > pureFaithCandidate.rating) {
+        pureFaithCandidate = { effect, fs, rating: fRating, shieldType: fType, shieldNature: fNature };
+      }
+      continue;
+    }
+    if (!picked || (picked.effRating ?? 0) < fRating) {
+      picked = {
+        item: { name: `${fs.label || effect.name || "Щит Веры"} (1–${fRating}/—)`, update: async () => {} },
+        s: { currentRating: fRating, overloadThreshold: 0, shieldType: fType, shieldNature: fNature },
+        p: "", qual: "common", isSynthetic: true, isDivineFaith: true, effRating: fRating, distPenalty: 0
+      };
+    }
+  }
+
+  // Чистая Вера (II Круг): 1/раунд, только против Еретика или Демона, требует успеха теста W+0.
+  let pureFaithFailed = false;
+  if (pureFaithCandidate && (!picked || (picked.effRating ?? 0) < pureFaithCandidate.rating)) {
+    const { effect, fs, rating: pfRating, shieldType: pfType, shieldNature: pfNature } = pureFaithCandidate;
+    const combat = globalThis.game?.combat;
+    const curRound = combat?.started ? (Number(combat.round) || 0) : null;
+    const usedRound = _readActorFlag(actor, "pureFaithUsedRound");
+    const alreadyUsedThisRound = Boolean(
+      fs.oncePerRound
+      && curRound !== null
+      && usedRound !== undefined
+      && usedRound !== null
+      && Number(usedRound) === curRound
+    );
+    if (!alreadyUsedThisRound && isHereticOrDaemon !== false) {
+      let allowPureFaith = Boolean(isHereticOrDaemon === true || autoRollPureFaith);
+      if (!allowPureFaith) {
+        const confirmFn = globalThis.foundry?.applications?.api?.DialogV2?.confirm;
+        if (typeof confirmFn === "function") {
+          allowPureFaith = Boolean(await confirmFn({
+            window: { title: `${fs.label || "Чистая Вера"} — Божественный дефлектор (1–${pfRating}/—)`, icon: "fa-solid fa-shield-halved" },
+            classes: ["warhammer-dbc"],
+            rejectClose: false,
+            content: `<p>Атака от <b>Еретика или Демона</b>? Пройти тест <b>W${(Number(fs.testMod) || 0) >= 0 ? `+${Number(fs.testMod) || 0}` : Number(fs.testMod)}</b> ради божественного дефлектора <b>1–${pfRating}/—</b> (1/раунд, без Реакции)?</p>`
+          }));
+        } else {
+          // Без интерактивного диалога (headless / тесты) выполняем проверку W+0 автоматически.
+          allowPureFaith = true;
+        }
+      }
+      if (allowPureFaith) {
+        const testChar = String(fs.testChar || "wp").toLowerCase();
+        const testMod = Number(fs.testMod) || 0;
+        const charTotal = Number(actor.system?.characteristics?.[testChar]?.total ?? actor.system?.characteristics?.[testChar]?.base) || 0;
+        const thr = charTotal + testMod;
+        const wpRoll = await new Roll("1d100").evaluate();
+        const wpRes = evalTest(wpRoll.total, thr, testOpts(actor, testChar));
+        if (fs.oncePerRound && curRound !== null) {
+          try {
+            if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "pureFaithUsedRound", curRound);
+            else if (typeof actor.update === "function") await actor.update({ "flags.warhammer-dbc.pureFaithUsedRound": curRound });
+          } catch { /* ignore flag write failure on synthetic actor */ }
+        }
+        if (wpRes.success) {
+          picked = {
+            item: { name: `${fs.label || effect.name || "Чистая Вера"} (1–${pfRating}/— · W+0: ${wpRoll.total}/${thr})`, update: async () => {} },
+            s: { currentRating: pfRating, overloadThreshold: 0, shieldType: pfType, shieldNature: pfNature },
+            p: "", qual: "common", isSynthetic: true, isDivineFaith: true, effRating: pfRating, distPenalty: 0
+          };
+        } else {
+          pureFaithFailed = true;
+          await ChatMessage.create(applyChatMode({
+            speaker: { alias: "Система" },
+            content: `
+              <div class="wh-roll-result wh-shield-roll">
+                <div class="roll-header">${esc(fs.label || "Чистая Вера")}: тест W${testMod >= 0 ? `+${testMod}` : testMod} провален</div>
+                <div class="roll-threshold">Порог W: <b>${thr}</b> · Бросок: <b>${wpRoll.total}</b></div>
+                <div class="roll-outcome"><span class="roll-failure">Божественный дефлектор 1–${pfRating}/— не проявился против этой атаки.</span></div>
+              </div>`,
+            rolls: [wpRoll],
+            sound: CONFIG.sounds.dice
+          }, chatMode()));
+        }
+      }
+    }
+  }
+  if (!picked) return pureFaithFailed ? { blocked: false, overloaded: false, pureFaithFailed: true } : null;
 
   const { item: shieldItem, s, p, qual, effRating, distPenalty = 0 } = picked;
   const rawBaseRating = effRating ?? (s.currentRating ?? 0);
   const penAbs        = Math.abs(Number(shieldRatingPenalty) || 0);
   const rating        = Math.max(0, rawBaseRating - penAbs);
-  const threshold     = applyShieldOverloadQuality(s.overloadThreshold ?? 0, qual, shieldItem);
+  const baseThreshold = applyShieldOverloadQuality(s.overloadThreshold ?? 0, qual, shieldItem);
+  const ovBonus       = Math.max(0, Number(shieldOverloadBonus) || 0);
+  const threshold     = baseThreshold > 0 ? Math.min(100, baseThreshold + ovBonus) : 0;
   const shieldType    = s.shieldType || "dome";
   const shieldNature  = s.shieldNature || "technological";
 
@@ -411,7 +558,7 @@ export async function rollActiveShield(actor, {
   }
 
   const typeLabels   = { dome: "Купол", deflector: "Дефлект.", penetrating: "Сквозной" };
-  const natureLabels = { technological: "Технологический", warp: "Чародейский" };
+  const natureLabels = { technological: "Технологический", warp: "Чародейский", divine: "Божественный" };
   const typeLabel    = typeLabels[shieldType]    ?? shieldType;
   const natureLabel  = natureLabels[shieldNature] ?? shieldNature;
 
@@ -437,7 +584,7 @@ export async function rollActiveShield(actor, {
         </div>
         <div class="roll-threshold">
           Порог: <b>${rating}</b>${distPenalty > 0 ? ` (Деформирование −${distPenalty})` : ""}${penAbs > 0 ? ` (Мод/боеприпас −${penAbs})` : ""}
-          ${threshold > 0 ? ` · Перегрузка ≤ <b>${threshold}</b>` : ""}
+          ${threshold > 0 ? ` · Перегрузка ≤ <b>${threshold}</b>${ovBonus > 0 ? ` (+${ovBonus})` : ""}` : ""}
           · Тип: <b>${typeLabel}</b> · Природа: <b>${natureLabel}</b>
         </div>
         <div class="roll-dice">Бросок: <b>${rv}</b></div>

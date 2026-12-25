@@ -9,6 +9,7 @@
 //  Cor 21+ (Чудеса закрыты) и Cor 40+ (−1 к максимуму Очков Судьбы) считает actor.mjs.
 // ════════════════════════════════════════════════════════════════════════
 import { LOYAL_VIRTUES, loyalVirtueByKey } from "../constants/imperial-faith.mjs";
+import { applyCivilizedCorReduction } from "../constants/homeworlds.mjs";
 import { isImperialLoyalist, isNonImperialRace } from "../constants/races.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
@@ -34,6 +35,45 @@ export const insanityOf = (a) => Number(a?.system?.insanity?.value) || 0;
 export const activeSigns = (a) => LOYAL_SIGNS.filter(s => corOf(a) >= s.cor);
 /** +5 к тестам Страха и выходу из Шока за каждые полные 20 Безумия (до +20) — Книга Трона Revised, стр. 195. */
 export const insanityFearBonus = (a) => isLoyalist(a) ? Math.min(20, Math.floor(insanityOf(a) / 20) * 5) : 0;
+
+/**
+ * Суммарный внешний бонус к Ритуалу Экзорцизма (Книга Трона Revised, потолок +30):
+ *  • Талант Exorcist / Экзорцист: +10
+ *  • Орден Эбенового Кубка (Древнейший Орден): +10
+ *  • Активная Молитва «Катехизис Изгнания»: +10 (+5 сверх при Эбеновом Кубке, кап Молитвы +20)
+ */
+export function computeExorcismBonus(actor) {
+  if (!actor) return { total: 0, rawTotal: 0, capped: false, exorcistBonus: 0, ebonExorcismBonus: 0, catechismBonus: 0, sources: [] };
+  const sys = actor.system || {};
+  const rawItems = actor.items;
+  const items = Array.isArray(rawItems)
+    ? rawItems
+    : (Array.isArray(rawItems?.contents) ? rawItems.contents : [...(rawItems?.values?.() ?? rawItems ?? [])]);
+  const hasExorcist = items.some(i => i?.type === "talent" && /^(?:Exorcist|Экзорцист)\b/i.test(String(i.name || "")));
+  const isEbonChalice = /Эбенового Кубка|Ebon Chalice/i.test(String(sys.loyalAffil || ""))
+    || items.some(i => i?.type === "trait" && /Древнейший Орден|Эбенового Кубка|Ebon Chalice/i.test(String(i.name || "")));
+  const ap = typeof actor.getFlag === "function"
+    ? actor.getFlag(SYS, "activePrayer")
+    : actor.flags?.[SYS]?.activePrayer;
+  let catechismBonus = 0;
+  if (ap?.id && Number(ap.rounds) > 0) {
+    const prayerItem = (typeof rawItems?.get === "function" ? rawItems.get(ap.id) : null)
+      || items.find(i => i && (i.id === ap.id || i._id === ap.id));
+    if (prayerItem && /Катехизис Изгнания|Catechism of (?:Banishment|Exorcism)/i.test(String(prayerItem.name || ""))) {
+      const ebonPrayerAdd = Math.max(0, Number(ap.ebonBonus) || 0);
+      catechismBonus = Math.min(20, 10 + ebonPrayerAdd);
+    }
+  }
+  const exorcistBonus = hasExorcist ? 10 : 0;
+  const ebonExorcismBonus = isEbonChalice ? 10 : 0;
+  const sources = [];
+  if (exorcistBonus) sources.push(`Exorcist +${exorcistBonus}`);
+  if (ebonExorcismBonus) sources.push(`Эбеновый Кубок +${ebonExorcismBonus}`);
+  if (catechismBonus) sources.push(`Катехизис Изгнания +${catechismBonus}`);
+  const rawTotal = exorcistBonus + ebonExorcismBonus + catechismBonus;
+  const total = Math.min(30, rawTotal);
+  return { total, rawTotal, capped: rawTotal > 30, exorcistBonus, ebonExorcismBonus, catechismBonus, sources };
+}
 
 /** Расчёт снятия Порчи с учётом 2:1 для Порчи от Провала (стр. 194) и порога Cor 10 для не-святых. */
 export function applyCleansingPoints(actor, rawPoints) {
@@ -72,6 +112,17 @@ export function registerCorruptionHooks() {
   _registered = true;
 
   Hooks.on("preUpdateActor", (actor, change, options) => {
+    if (options?.whMentalCor && !options?.whNoCivilized && foundry.utils.hasProperty(change, "system.corruption.value")) {
+      const curCor = corOf(actor);
+      const nextCor = Number(foundry.utils.getProperty(change, "system.corruption.value"));
+      if (Number.isFinite(nextCor) && nextCor > curCor) {
+        const civ = applyCivilizedCorReduction(actor, nextCor - curCor, true);
+        if (civ.applied) {
+          foundry.utils.setProperty(change, "system.corruption.value", curCor + civ.amount);
+          options.whCivilizedCorReduced = civ.reduced;
+        }
+      }
+    }
     if (!isLoyalist(actor)) return;
     if (!foundry.utils.hasProperty(change, "system.corruption") && !foundry.utils.hasProperty(change, "system.insanity")) return;
     options.whLoyalOld = { cor: corOf(actor), ins: insanityOf(actor), salvation: !!options?.whSalvationIns };
@@ -278,6 +329,10 @@ export async function openPurification(actor) {
   const floor = isSaintPath ? 0 : 10;
   const owner = await import("./throne.mjs").then(m => m.godOwner(actor)).catch(err => { console.warn("warhammer-dbc | openPurification godOwner:", err); return null; });
   const hasExorcist = actor.items.some(i => i.type === "talent" && /^Exorcist|Экзорцист/i.test(i.name));
+  const exBonusInfo = computeExorcismBonus(actor);
+  const exBonusLabel = exBonusInfo.sources.length
+    ? ` · бонусы: <b>+${exBonusInfo.total}</b> (${exBonusInfo.sources.join(", ")}${exBonusInfo.capped ? ", потолок +30" : ""})`
+    : "";
   const faithLocked = !!actor.getFlag?.(SYS, "faithLocked");
   const omenFrozen = !!actor.getFlag?.(SYS, "omenFrozen");
   const saintSuppressed = !!actor.getFlag?.(SYS, "saintSuppressed");
@@ -297,7 +352,7 @@ export async function openPurification(actor) {
       <ul class="loy-list">
         <li><b>Покаяние</b> (1 мес., тест <b>W+0</b>): снимает <b>1 Порчу за каждый Успех</b> (не ниже Cor ${floor}). Самоистязание: +10 W (цена — 1 неснижаемая Усталость и −10 физ. тестам на неделю).</li>
         ${owner ? "<li><b>Исповедь</b> (1/мес., тест W+0): −1 Притязание Бога-хозяина (отдельно от Покаяния).</li>" : ""}
-        <li><b>Очищающий Экзорцизм</b> (1 час, 1/мес., тест <b>Scholastic Lore (Imperial Creed) (W)+0</b> или <b>Common Lore (Imperial Creed) (W)−10</b>; внешний потолок +30): снимает <b>1d5 Порчи ИЛИ 1d5 Притязания</b>${hasExorcist ? " (+1 от Exorcist)" : ""} — не ниже Cor ${floor}.</li>
+        <li><b>Очищающий Экзорцизм</b> (1 час, 1/мес., тест <b>Scholastic Lore (Imperial Creed) (W)+0</b> или <b>Common Lore (Imperial Creed) (W)−10</b>; внешний потолок +30${exBonusLabel}): снимает <b>1d5 Порчи ИЛИ 1d5 Притязания</b>${hasExorcist ? " (+1 от Exorcist)" : ""} — не ниже Cor ${floor}.</li>
         <li><b>Святыня / Паломничество</b>: −1d10 Порчи (однажды на святыне, до 0).</li>
         ${canRedeemTransgression ? "<li><b>Искупление Прегрешения (ГМ)</b>: снимает блокировку Веры, заморозку Знамения и подавление Святой Природы, при необходимости возвращая Добродетель.</li>" : ""}
       </ul>
@@ -350,7 +405,9 @@ export async function openPurification(actor) {
     const slThr = sl ? (wpVal + rankBonus(sl.rank)) : -Infinity;
     const clThr = cl ? (wpVal + rankBonus(cl.rank) - (isClergy ? 0 : 10)) : -Infinity;
     const baseThr = (sl || cl) ? Math.max(slThr, clThr) : (wpVal - 20);
-    const extBonus = Math.min(30, hasExorcist ? 10 : 0);
+    const exBon = computeExorcismBonus(actor);
+    const extBonus = exBon.total;
+    const exSrcTxt = exBon.sources.length ? `, ${exBon.sources.join(" + ")}${exBon.capped ? " → кап +30" : ""}` : "";
     const thr = baseThr + extBonus + fatPen;
     const r = await new Roll("1d100").evaluate(); rolls.push(r);
     const t = evalTest(r.total, thr, testOpts(actor, "wp"));
@@ -360,14 +417,14 @@ export async function openPurification(actor) {
       if (mode.exClaim && owner) {
         const th = await import("./throne.mjs");
         await th.shiftClaim(actor, -pts, "Очищающий Экзорцизм");
-        lines.push(`Очищающий Экзорцизм (${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Притязание Бога-хозяина: <b>−${pts}</b>.`);
+        lines.push(`Очищающий Экзорцизм (${thr}${exSrcTxt}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Притязание Бога-хозяина: <b>−${pts}</b>.`);
       } else {
         const res = applyCleansingPoints(actor, pts);
         await actor.update({ "system.corruption.value": res.nextCor, "system.failureCorruption": res.nextFail, "system.failureCleanseHalf": res.nextHalf }, { whNoClaim: true });
-        lines.push(`Очищающий Экзорцизм (${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Очищение: ${pts}${hasExorcist ? " (+1 Exorcist)" : ""} → Порча <b>−${res.removed}</b> (${cor} → ${res.nextCor}).`);
+        lines.push(`Очищающий Экзорцизм (${thr}${exSrcTxt}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Очищение: ${pts}${hasExorcist ? " (+1 Exorcist)" : ""} → Порча <b>−${res.removed}</b> (${cor} → ${res.nextCor}).`);
       }
     } else {
-      lines.push(`Очищающий Экзорцизм (${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-failure">Провал (${t.deg} Пров.)</span>.`);
+      lines.push(`Очищающий Экзорцизм (${thr}${exSrcTxt}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-failure">Провал (${t.deg} Пров.)</span>.`);
     }
   } else if (mode.mode === "shrine") {
     const clean = await new Roll("1d10").evaluate(); rolls.push(clean);

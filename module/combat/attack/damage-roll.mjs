@@ -129,7 +129,8 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   const meltaDoubled = Boolean(wp.meltaShort && (shortRange || pointBlank));
   const penBeforeMelta = pen;
   if (meltaDoubled) pen *= 2;
-  const postMeltaPenAdd = (maximalOn ? 2 : 0) + (Number(band?.pen) || 0) + forcePen + tfx.pen;
+  const postMeltaPenAdd = (maximalOn ? 2 : 0) + (Number(band?.pen) || 0) + forcePen + tfx.pen
+    + (actor?.type === "vehicle" && (isMelee || targetIsVehicle) ? (Number(actor.system?.derived?.crewTalents?.siegeBonusPen) || 0) : 0);
   pen = Math.max(0, pen + postMeltaPenAdd);
   const basePenetration = meltaDoubled ? Math.max(0, penBeforeMelta + postMeltaPenAdd) : pen;
 
@@ -184,13 +185,17 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
 
   const condDmg     = Number(profile.condDmg ?? opts.ammoCondDmg) || 0;
   const modeDmgMod  = Number(profile.modeDmgMod) || 0;
+  const singleShotDmgBonus = (rofMode === "single") ? (Number(profile.singleShotDmgBonus) || 0) : 0;
   const bandDmg     = Number(band?.dmg) || 0;
   const addSb       = isMelee || (isThrown && !isGrenade);
   // Для метательного оружия с явным "+S.b" в формуле не прибавляем sbEff дважды — корректируем лишь дельту (напр. Техника Эльданеша).
   const formulaHasSb = /\bS\.b\b/i.test(String(effDamage || ""));
   const sbFlatAdd    = !addSb ? 0 : (formulaHasSb ? (sbEff - sbRaw) : sbEff);
-  const flatBonus   = tfx.dmg + sbFlatAdd + drawSbAdjust + taintedAdd + bftbgBonus
-    + (isMelee ? 0 : ammoDmgMod) + condDmg + modeDmgMod + forceBonus + bandDmg + offDmgMod
+  const vehSiegeDmg = (actor?.type === "vehicle" && (isMelee || targetIsVehicle))
+    ? (Number(actor.system?.derived?.crewTalents?.siegeBonusDmg) || 0)
+    : 0;
+  const flatBonus   = tfx.dmg + sbFlatAdd + drawSbAdjust + taintedAdd + bftbgBonus + vehSiegeDmg
+    + (isMelee ? 0 : ammoDmgMod) + condDmg + modeDmgMod + singleShotDmgBonus + forceBonus + bandDmg + offDmgMod
     + (modFx?.damageMod || 0) + (qAuto.damageMod || 0);
 
   // Защита: убираем тип урона, если он по ошибке попал в формулу ("1d10+4 R",

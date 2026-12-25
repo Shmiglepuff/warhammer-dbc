@@ -248,6 +248,9 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
   const attackerPowerField = parryBtn?.dataset.powerField === "1";
   const attackerFlexible = parryBtn?.dataset.flexible === "1";
   const attackerUnarmedWarrior = parryBtn?.dataset.unarmedWarrior === "1";
+  const atkMeta = message?.flags?.[NS]?.attack || null;
+  const feintAttacker = atkMeta?.tokenUuid || atkMeta?.actorUuid || atkMeta?.actorId || null;
+  const attackMsgId = message?.id || "";
 
   let lastRes = null;
   const updatedTargets = {};
@@ -312,7 +315,9 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
           grouped,
           unarmedAttack, attackerSize, attackerPowerField, attackerFlexible,
           attackerPowerFieldChance: parseInt(parryBtn?.dataset.powerFieldChance || "75", 10) || 75,
-          unarmedWarrior: attackerUnarmedWarrior
+          unarmedWarrior: attackerUnarmedWarrior,
+          attacker: feintAttacker,
+          messageId: attackMsgId
         });
         if (r?.ok) {
           await spendReaction(actor, 1, "parry");
@@ -320,7 +325,10 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
           verb = "Парирование";
         }
       } else if (pick === "dodge") {
-        const r = await _performDodge(actor, dodgeMod, hits.length, evCost, grouped);
+        const r = await _performDodge(actor, dodgeMod, hits.length, evCost, grouped, {
+          attacker: feintAttacker,
+          messageId: attackMsgId
+        });
         if (r?.ok) {
           await spendReaction(actor, 1, "dodge");
           evaded = r.evaded || 0;

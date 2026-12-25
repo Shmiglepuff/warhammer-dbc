@@ -3,11 +3,12 @@
 
 import {
   CHASSIS_TYPES, CHASSIS_NOTES, VEHICLE_TYPES, CREW_ROLES,
-  MOUNT_TYPES, ARMOUR_SIDES,
+  MOUNT_TYPES, ARMOUR_SIDES, VEHICLE_ALTITUDE_BANDS,
   VEHICLE_HIT_LOCATIONS, CREW_ACTIONS, VEHICLE_CRITS, VEHICLE_CRIT_LABEL,
   VEHICLE_BREAKAGES, VEHICLE_STATUS_EFFECTS,
   REPAIR_CONDITIONS, REPAIR_REQUIREMENTS, REQUISITION_NOTES
 } from "../../constants/vehicle.mjs";
+import { getAllowedAltitudeBands } from "../../combat/vehicle.mjs";
 import {
   formatTraitRating,
   formatTraitEffectChips,
@@ -245,6 +246,58 @@ export function prepareVehicleContext(sheet, context) {
   });
   context.weapons = buildVehicleWeaponsContext(actor, stations, labelById);
   context.vhx = buildVehicleAlertsContext(sys, derived, context, stations, sMax, sVal);
+
+  // Эшелон высоты и Крушение (для Скиммеров, Самолётов, Летунов, VTOL, Космолётов, Орбитальной высадки).
+  const allowedAlt = getAllowedAltitudeBands(actor);
+  const curAlt = String(derived.altitude || sys.altitude || "ground");
+  const curAltBand = VEHICLE_ALTITUDE_BANDS[curAlt] || VEHICLE_ALTITUDE_BANDS.ground;
+  context.altitudeControl = {
+    canFly: allowedAlt.canFly,
+    current: curAlt,
+    currentLabel: curAltBand.label,
+    rangedMod: curAltBand.rangedFromGroundMod,
+    options: allowedAlt.bands.map(k => ({
+      key: k,
+      label: VEHICLE_ALTITUDE_BANDS[k]?.label || k,
+      selected: k === curAlt
+    }))
+  };
+
+  // Щит Волнореза (пассивная защита Лба/Бортов + активный Разряд / Перезарядка).
+  const hasWS = Boolean(derived.waveSerpentShield || derived.traitFlags?.waveSerpentShield);
+  context.waveSerpent = hasWS ? {
+    present: true,
+    discharged: Boolean(derived.waveSerpentDischarged || derived.traitFlags?.waveSerpentDischarged),
+    strength: Number(derived.waveSerpentStrength || derived.traitFlags?.waveSerpentStrength) || 1,
+    deflector: Number(derived.waveSerpentDeflector || derived.traitFlags?.waveSerpentDeflector) || 0,
+    rechargeRounds: Number(
+      actor.getFlag?.("warhammer-dbc", "waveSerpentRechargeRounds")
+      ?? actor.flags?.["warhammer-dbc"]?.waveSerpentRechargeRounds
+      ?? 0
+    ) || 0
+  } : null;
+
+  // Бейджи ключевых систем наведения/шасси на вкладке «Бой».
+  const combatFeatureBadges = [];
+  if (derived.multiTargeter || derived.traitFlags?.multiTargeter) {
+    combatFeatureBadges.push({ cls: "ok", icon: "fa-crosshairs", text: "Мультиприцел", tip: "Стрельба по разным целям без штрафа за разделение огня." });
+  }
+  if (derived.legion || derived.traitFlags?.legion) {
+    combatFeatureBadges.push({
+      cls: derived.legionPenalty < 0 ? "warn" : "cy",
+      icon: "fa-helmet-safety",
+      text: derived.legionSynergy ? "Легион (Астартес)" : "Легион",
+      tip: derived.legionNote || "Техника Адептус Астартес."
+    });
+  }
+  if (derived.indestructibleChassis || derived.traitFlags?.indestructibleChassis) {
+    combatFeatureBadges.push({ cls: "ok", icon: "fa-shield-halved", text: "Неразрушимое Шасси", tip: "Крит −1; восстановление после уничтожения." });
+  }
+  context.combatFeatureBadges = combatFeatureBadges;
+  context.hasTacticalStrip = Boolean(
+    context.altitudeControl.canFly || context.waveSerpent || combatFeatureBadges.length
+  );
+
   context.vehImg = (actor.img && !/mystery-man\.svg|actor-icons\/vehicle\.svg/i.test(actor.img))
     ? actor.img
     : "systems/warhammer-dbc/assets/rogue-trader/icons/rt-vehicle-tank.webp";

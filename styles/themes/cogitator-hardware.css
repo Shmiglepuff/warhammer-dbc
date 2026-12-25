@@ -1387,7 +1387,9 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   gap: 10px;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 11px;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 12px 11px 16px;
   border-left: 1px solid var(--rt-rim);
   background: linear-gradient(180deg, var(--rt-well), var(--rt-shell-0));
   box-shadow: inset 6px 0 16px rgba(0, 0, 0, 0.45);
@@ -1597,6 +1599,18 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   color: var(--hw-crt-hi);
 }
 
+@media (max-height: 860px) {
+  .wh-cgn.wh-cog.wh-holo .cg-telem {
+    gap: 6px;
+    padding: 8px 10px 12px;
+  }
+  .wh-cgn .cgt-id { padding: 6px 8px; gap: 2px; }
+  .wh-cgn .cgt-st { padding: 3px 2px; }
+  .wh-cgn .cgt-st b { font-size: 13.5px; }
+  .wh-cgn .cgt-metrics > div { padding: 3px 5px; }
+  .wh-cgn .cgt-tarot-card { height: 138px; }
+  .wh-cgn .cgt-tarot-cta { bottom: 7px; padding: 3px 6px; }
+}
 @media (max-width: 1080px) {
   .wh-cgn.wh-cog.wh-holo .cg-root { grid-template-columns: 204px minmax(0, 1fr); }
   .wh-cgn.wh-cog.wh-holo .cg-telem { display: none; }

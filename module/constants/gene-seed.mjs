@@ -81,32 +81,90 @@ export const GENE_ORGAN_BY_ID = Object.fromEntries(
 // noCarapaceNimble — Чёрный Панцирь не сохраняет Nimble.
 // Ордена без своей записи: «Как у …» в тексте — наследуют легион, иначе мутаций нет.
 const LEGION = {
+  I:    { notes: ["Геносемя Тёмных Ангелов: стабильное, без генетических мутаций органов."] },
   III:  { tests: [{ skill: "awareness", label: "Ухо Лимана: тест слуха", mod: 20 }] },
+  IV:   { bionicRecoveryMult: 4,
+          tests: [{ skill: "medicae", label: "Бископея/Оолитическая Почка (Железные Воины): операции бионики и имплантация", mod: 20 }],
+          notes: ["Бископея/Оолитическая Почка: +20 на операции бионики, ×4 восстановление; Прогеноиды: нет отторжения, +20 на имплантацию, возраст 10–18 (можно с 1 физ. мутацией)."] },
   V:    { tests: [{ skill: "operate", label: "Ухо Лимана (Белые Шрамы): байки / Fast", mod: 10 }] },
   VI:   { traits: [
-            { name: "Bite (2) / Укус (2)", benefit: "Оссмодула Космических Волков: клыки хищника." }
+            { name: "Bite (2) / Укус (2)", benefit: "Оссмодула Космических Волков: клыки хищника (к 80 годам куб укуса 1d10)." }
           ],
-          tests: [{ skill: "awareness", label: "Спираль Каниса: обоняние / вкус", mod: 10 }] },
+          tests: [{ skill: "awareness", label: "Спираль Каниса: обоняние / вкус", mod: 10 }],
+          notes: ["Канис Хеликс: Heightened Senses (Smell, Taste); к 80 годам укус 1d10; Прогеноиды +5 лет к верхнему возрасту имплантации."] },
   VII:  { off: ["susan", "betcher"], wounds: 5 },
   VIII: { noBlindCap: true,
           traits: [{ name: "Dark Sight / Тёмное Зрение", benefit: "Оккулоб Повелителей Ночи: видит во тьме; зрение во тьме +20, в полутьме +10, на свету +0, на ярком свету −10. Не защищает от ослепления." }] },
+  IX:   { tests: [{ char: "int", label: "Омофагея (Кровавые Ангелы): память из выпитой крови", mod: 0 }],
+          notes: ["Гемастамен: стареет в 5 раз медленнее; Омофагея считывает память из выпитой крови; Прогеноиды совместимы с «почти-людьми»."] },
+  X:    { notes: ["Геносемя Железных Рук: стабильное, без генетических мутаций органов."] },
+  XII:  { tests: [{ char: "wp", label: "Каталептический Узел (Пожиратели Миров): против ментальных расстройств (без Гвоздей Мясника)", mod: 30 }],
+          notes: ["Каталептический Узел: +30 против ментальных расстройств от регулярного дружеского общения (Гвозди Мясника подавляют эффект)."] },
+  XIII: { notes: ["Геносемя Ультрамаринов: эталонная стабильность и чистота, без мутаций органов."] },
   XIV:  { tests: [{ char: "t", label: "Оолитическая Почка: против болезней и ядов", mod: 20 }] },
-  XVIII:{ noBlindCap: true, fireSoak: 4, val: { s: 10, t: 10, ag: -10 }, init: -2,
+  XV:   { traits: [
+            { name: "Psyker / Псайкер (Вирд — Тысяча Сынов)", benefit: "Каталептический Узел Тысячи Сынов: мутация Вирд (как Связанный псайкер) и Талант Psy Rating." }
+          ],
+          notes: ["Каталептический Узел: мутация Вирд (Связанный) и Талант Psy Rating."] },
+  XVI:  { notes: ["Оссмодула (Чёрный Легион): 10% шанс внешнего сходства черт лица с Хорусом."] },
+  XVII: { notes: ["Геносемя Несущих Слово: стабильное, без генетических мутаций органов."] },
+  XVIII:{ noBlindCap: true, fireSoak: 4, radSoak: 1, val: { s: 10, t: 10, ag: -10 }, init: -2,
           tests: [{ char: "t", label: "Мукраноид: против жара", mod: 20 }] },
-  XIX:  { off: ["mucranoid", "betcher"] }
+  XIX:  { off: ["mucranoid", "betcher"] },
+  XX:   { notes: ["Оссмодула: на 10–25% выше обычного десантника (Размер 1)."] },
+  GK:   { notes: ["Геносемя Серых Рыцарей (от Императора): не подвержено генетической деградации и мутациям."] },
+  BR:   { off: ["mucranoid", "betcher"],
+          tests: [{ char: "int", label: "Омофагея (Кровавые Вороны): память из выпитой крови", mod: 0 }],
+          notes: ["Мукраноид и Железа Бетчера не работают; Гемастамен — старение ×5 медленнее; Омофагея — память из выпитой крови; Каталептический Узел — 20% мутация Вирд (Связанный) и Psy Rating."] },
+  RS:   { betcherUpgrade: { damage: "1d10", corrosive: 4, rerollBest: true },
+          notes: ["Гиперактивная Железа Бетчера: урон плевка 1d10, Corrosive (4), дополнительный переброс с выбором лучшего поверх прочих бонусов; эталонная чистота геносемени."] }
 };
 const CHAPTER = {
-  firelords:    { off: ["multilung"] },
-  mortifactors: { off: ["susan"] },
-  stormgiants:  { noCarapaceNimble: true },
-  carcharodons: { traits: [{ name: "Bite (2) / Укус (2)", benefit: "Оссмодула Кархародонов: заострённые треугольные зубы (выбитые отрастают за 1d5 дней).", rating: 2, hasRating: true }] }
+  consortium:    { unnatural: { int: 2 },
+                   notes: ["Каталептический Узел Консорциума: Трейт Unnatural Intelligence (+2)."] },
+  mantis:        { notes: ["Преомнор (Воины Богомолы): связан с боевым трансом «Боевая Дымка»."] },
+  destroyers:    { tests: [{ char: "wp", label: "Каталептический Узел (Уничтожители): против ментальных расстройств и травм", mod: -20 }],
+                   notes: ["Каталептический Узел: −20 против ментальных расстройств/травм; Прогеноиды: 50% несовместимости; в тестах Лоялистов против мутаций выбирается худший результат."] },
+  invaders:      { notes: ["Прогеноиды (Захватчики): совместимость с «почти-людьми» миров смерти."] },
+  souldrinkers:  { tests: [{ char: "int", label: "Омофагея (Испивающие Души): память из спинного мозга и эмоции за последний день", mod: 0 }],
+                   notes: ["Омофагея: считывает память из съеденного спинного мозга и ощущает эмоции жертвы за последний день."] },
+  firelords:     { off: ["multilung"],
+                   notes: ["Мульти-лёгкое не работает как обычно, но хранит до 5 зарядов прометия (плевок как Л. Ручной Огнемёт, Independent)."] },
+  sanguine:      { notes: ["Бископея (Ангелы Сангвина): усыхание мышц (вид мумии, без снижения силы); Меланохром: серая холодная кожа."] },
+  atlantian:     { notes: ["Каталептический Узел (Атлантские Копья): нет снов; псайкер получает фокус Прорицания или Либрариум."] },
+  stardragons:   { off: ["betcher"],
+                   notes: ["Оккулоб: чёрные радужки, частичная цветовая слепота (не различает красный); Железа Бетчера не работает."] },
+  ironsnakes:    { notes: ["Оссмодула (Железные Змеи): на 10–15% выше обычного десантника (Размер 1)."] },
+  silverskulls:  { bionicRecoveryMult: 4,
+                   tests: [{ skill: "medicae", label: "Бископея/Оолитическая Почка (Серебряные Черепа): операции бионики", mod: 20 }],
+                   notes: ["Химерическое геносемя Жиллимана и Пертурабо: Бископея/Оолитическая Почка дают +20 на операции бионики и ×4 восстановление."] },
+  mortifactors:  { off: ["susan"],
+                   notes: ["Сус-ан Мембрана не работает; Омофагея: поедание мозга Мортифактора делает один его навык или талант дружественным."] },
+  nemesis:       { notes: ["Ускоренное старение органов (Немезис): первые косметические признаки в 100 лет вместо 200–300."] },
+  blackdragons:  { fireSoak: 4, radSoak: 1,
+                   traits: [{ name: "Natural Weapons (3, Рога + Когти) / Естественное Оружие (3, Рога + Когти)", benefit: "Оссмодула Чёрных Драконов: длинные костяные шипы из предплечий и черепа (покрытие адамантием R1 → Deadly Natural Weapons).", rating: 3, hasRating: true }],
+                   tests: [{ char: "t", label: "Мукраноид (Чёрные Драконы): доп. против жара", mod: 20 }],
+                   notes: ["Мукраноид: ещё +20 против жара, +1 защиты от радиации и +4 поглощения E(Fl) урона."] },
+  stormgiants:   { noCarapaceNimble: true,
+                   unnatural: { s: 2 },
+                   meleeReachMod: 1,
+                   notes: ["Оссмодула (Штормовые Великаны): на 30–40% крупнее обычных десантников — Чёрный Панцирь не сохраняет Nimble в силовой броне, дальность рукопашного оружия +1, броня требует доводки как от мутации; Бископея: +2 к рейтингу Unnatural S."] },
+  deathspectres: { tests: [{ char: "wp", label: "Сус-ан Мембрана (Призраки Смерти): исцеление 2×СУ Ран (1/сутки)", mod: 0 }],
+                   notes: ["Сус-ан Мембрана: раз/сутки исцеляет 2×СУ Ран в конце следующего Хода (засекается как Биомантия); Прогеноиды: 80% несовместимости вне евгенической программы."] },
+  carcharodons:  { traits: [{ name: "Bite (2) / Укус (2)", benefit: "Оссмодула Кархародонов: заострённые треугольные зубы (выбитые отрастают за 1d5 дней).", rating: 2, hasRating: true }],
+                   notes: ["Оссмодула: треугольные зубы Bite (2), отрастают за 1d5 дней; Меланохром не даёт защиты от радиации."] }
 };
 
-/** Мутации Геносемени для выбранного легиона/ордена: {off,val,init,wounds,tests,traits,noCarapaceNimble}. */
+export const LEGION_GENE_MUTS = Object.freeze(LEGION);
+export const CHAPTER_GENE_MUTS = Object.freeze(CHAPTER);
+
+/** Мутации Геносемени для выбранного легиона/ордена: {off,val,init,wounds,tests,traits,noCarapaceNimble,noBlindCap,fireSoak,radSoak,meleeReachMod,bionicRecoveryMult,betcherUpgrade,unnatural,notes}. */
 export function resolveGeneMuts(legion, chapter = null, { pureSeeded = false } = {}) {
-  const L = (legion && LEGION[legion.num]) || {};
-  const own = chapter ? CHAPTER[chapter.id] : null;
-  const inherits = !chapter || /^Как у/i.test(String(chapter.geneseed || "")) || (own && !/Нет мутаций/i.test(chapter.geneseed || ""));
+  const legKey = typeof legion === "string" ? legion : (legion?.num || legion?.id || "");
+  const chapObj = typeof chapter === "string" ? { id: chapter } : chapter;
+  const L = (legKey && LEGION[legKey]) || {};
+  const own = chapObj?.id ? CHAPTER[chapObj.id] : null;
+  const inherits = !chapObj || /^Как у/i.test(String(chapObj.geneseed || "")) || (own && !/Нет мутаций/i.test(chapObj.geneseed || ""));
   const base = inherits ? L : {};
   const c = own || {};
   const rawVal = { ...(base.val || {}), ...(c.val || {}) };
@@ -123,15 +181,30 @@ export function resolveGeneMuts(legion, chapter = null, { pureSeeded = false } =
         }
       : tr))
     : rawTraits;
+  const rawTests = [...(base.tests || []), ...(c.tests || [])];
+  const tests = pureSeeded ? rawTests.filter(t => (Number(t?.mod) || 0) >= 0) : rawTests;
+  const unnatural = { ...(base.unnatural || {}) };
+  for (const [k, v] of Object.entries(c.unnatural || {})) {
+    unnatural[k] = (unnatural[k] || 0) + (Number(v) || 0);
+  }
+  const betcherUpgrade = c.betcherUpgrade || base.betcherUpgrade || null;
+  const notes = [...(base.notes || []), ...(c.notes || [])];
+  const bionicRecoveryMult = Math.max(1, Number(base.bionicRecoveryMult) || 1, Number(c.bionicRecoveryMult) || 1);
   return {
     off:    pureSeeded ? [] : [...new Set([...(base.off || []), ...(c.off || [])])],
     val,
     init:   pureSeeded ? Math.max(0, rawInit) : rawInit,
     wounds: (base.wounds || 0) + (c.wounds || 0),
-    tests:  [...(base.tests || []), ...(c.tests || [])],
+    tests,
     traits,
     noCarapaceNimble: pureSeeded ? false : !!(base.noCarapaceNimble || c.noCarapaceNimble),
     noBlindCap: pureSeeded ? false : !!(base.noBlindCap || c.noBlindCap),
-    fireSoak: (base.fireSoak || 0) + (c.fireSoak || 0)
+    fireSoak: (base.fireSoak || 0) + (c.fireSoak || 0),
+    radSoak: (base.radSoak || 0) + (c.radSoak || 0),
+    meleeReachMod: (base.meleeReachMod || 0) + (c.meleeReachMod || 0),
+    bionicRecoveryMult,
+    betcherUpgrade,
+    unnatural,
+    notes
   };
 }

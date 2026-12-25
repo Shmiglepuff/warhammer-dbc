@@ -20,6 +20,44 @@ import { VOID_NOVA_SHELLS } from "../../constants/void-warheads.mjs";
 import { magazineFor, spendCharges } from "../../helpers/void-stores.mjs";
 import { FACE_NAMES, targetDefence } from "../../combat/void-watch.mjs";
 import { computeRelativeBearing, evaluateShipWeaponArc } from "../../combat/void-combat.mjs";
+import { consumeBridgeEffect, summarizeBridgeEffectModifiers } from "../../combat/void-bridge-orders.mjs";
+import { consumeVoidPsychicEffect, getActiveVoidPsychicEffects } from "../../combat/void-psychic-runtime.mjs";
+import { isShipInWarpCombat, rollWarpCombatTable } from "../../combat/void-warp-combat.mjs";
+
+export function targetUuidMatches(effTargetUuid, expectedUuid) {
+  const a = String(effTargetUuid || "").trim();
+  return !a || a === String(expectedUuid || "").trim();
+}
+
+export function readTargetFirePenalty(attackerActor, tgt) {
+  if (!tgt) return 0;
+  const tgtBridge = tgt.system?.derived?.bridgeEffects || summarizeBridgeEffectModifiers(tgt);
+  const tgtPsy = tgt.system?.derived?.voidPsychic || {};
+  const maskEff = tgtPsy.active?.maskOfTheVoid || getActiveVoidPsychicEffects(tgt).active?.maskOfTheVoid || null;
+  const maskTargetUuid = maskEff?.data?.targetUuid || "";
+  const rawMaskPen = Number(maskEff?.data?.enemyBsPenalty ?? tgtPsy.maskPenalty) || 0;
+  const maskPenalty = targetUuidMatches(maskTargetUuid, attackerActor?.uuid) ? rawMaskPen : 0;
+  return (Number(tgtBridge?.enemyHitMod) || 0) + (Number(tgtPsy.incomingHitPenalty) || 0) + maskPenalty;
+}
+
+export function readMyBridgeForTarget(attackerActor, tgt, weaponIds = null) {
+  const live = summarizeBridgeEffectModifiers(attackerActor);
+  const derB = attackerActor?.system?.derived?.bridgeEffects || {};
+  const b = live.activeList?.length ? live : { ...live, ...derB };
+  const lockTargetUuid = b.lockOnTargetUuid || b.list?.find?.(e => e.key === "lockOn")?.data?.targetUuid || "";
+  const weaponMatch = !b.lockOnWeaponId || !weaponIds
+    || (Array.isArray(weaponIds) ? weaponIds.includes(b.lockOnWeaponId) : b.lockOnWeaponId === weaponIds);
+  const lockApplies = (Number(b.aimerBonus) || 0) > 0 && weaponMatch && targetUuidMatches(lockTargetUuid, tgt?.uuid);
+  const vulnTargetUuid = b.vulnerabilityTargetUuid || b.list?.find?.(e => e.key === "vulnerability")?.data?.targetUuid || "";
+  const vulnApplies = Boolean(b.vulnerabilityActive && targetUuidMatches(vulnTargetUuid, tgt?.uuid));
+  return {
+    bridge: b,
+    lockApplies,
+    lockAimer: lockApplies ? (Number(b.aimerBonus) || 0) : 0,
+    putBacksAimer: (Number(b.putBacksBonus) > 0 && b.putBacksScope === "weapon") ? Number(b.putBacksBonus) : 0,
+    vulnApplies
+  };
+}
 
 function faceAgainst(ship, token) {
   const pos = ship.getActiveTokens?.()[0]?.center;
@@ -38,11 +76,12 @@ function faceControl(id, target, face) {
   return `<label class="wide"><span>Сторона попадания</span><select id="${id}-face">${options.join("")}</select></label>`;
 }
 
-function bindFace(html, id, target) {
+function bindFace(html, id, target, extraTempVS = 0) {
   if (!target) return;
   html.find(`#${id}-face`).on("change", ev => {
     const d = targetDefence(target, ev.target.value);
-    html.find(`#${id}-vs`).val(d.blocks);
+    const vsVal = d.tempVS > 0 ? d.blocks : (d.blocks + Math.max(0, Number(extraTempVS) || 0));
+    html.find(`#${id}-vs`).val(vsVal);
     html.find(`#${id}-arm`).val(d.armour);
   });
 }
@@ -80,9 +119,11 @@ export const ShipWeaponsFireMixin = {
     const effRange = Math.max(0, (Number(w.range) || 0) + props.rangeBonus);
     const ownAimer = (w.shipProps || item.system.shipProps || []).filter(p => p.key === "aimer").reduce((a, p) => a + (Number(p.rating) || 0), 0);
     const single = Number(der.combat?.singleTargetAimer) || 0;
-    const aimer = (der.aimer || 0) + ownAimer + props.aimerBonus;
+    const crewT = der.crewTalents || {};
+    const myPsy = der.voidPsychic || {};
     const wtKey = w.wType || "macrobattery";
     const isNova = wtKey === "nova";
+    const takingShotBs = Number(myPsy.nextShotBsBonus) || 0;
     const mag = magazineFor(item, this.actor);
     const ops = this.actor.system.voidStores || {};
     const maxS = Math.max(1, Math.ceil((Number(w.strength) || 1) / (der.penalties?.strengthHalved ? 2 : 1)));
@@ -124,9 +165,21 @@ export const ShipWeaponsFireMixin = {
       ?? null;
     const tgt = tgtTok?.actor ?? tgtTok?.document?.actor ?? null;
     const face = faceAgainst(this.actor, tgtTok);
-    const { blocks: tgtVS, armour: tgtArm } = targetDefence(tgt, face);
+    const tgtDef = targetDefence(tgt, face);
+    const tgtArm = tgtDef.armour;
     const tgtVSdown = !!tgt?.system?.voidShieldsDown;
+    const tgtTempVS = tgtDef.tempVS;
+    const tgtVS = tgtDef.blocks;
     const tgtFlicker = Boolean(tgt?.system?.derived?.combat?.flickeringShield);
+    const bInfo = readMyBridgeForTarget(this.actor, tgt, item.id);
+    const myBridge = bInfo.bridge;
+    const lockAimer = bInfo.lockAimer;
+    const aimer = (der.aimer || 0) + ownAimer + props.aimerBonus + lockAimer + bInfo.putBacksAimer;
+    const crewWeaponBs = (Number(crewT.bsBonus) || 0)
+      + (wtKey === "macrobattery" ? (Number(crewT.macroBsBonus) || 0) : wtKey === "lance" ? (Number(crewT.lanceBsBonus) || 0) : wtKey === "torpedo" ? (Number(crewT.torpedoBsBonus) || 0) : 0)
+      + (bInfo.lockApplies ? (Number(crewT.lockOnBonus) || 0) : 0);
+    const tgtHitPen = readTargetFirePenalty(this.actor, tgt);
+    const initialFireMod = (ops.bsMod || 0) + crewWeaponBs + (Number(myBridge.ownBsMod) || 0) + takingShotBs + tgtHitPen;
 
     const geo = this._fireGeometry(item, tgtTok, effRange, props);
     const ARC_NAMES = { prow: "Нос", dorsal: "Хребет", port: "Левый борт", star: "Правый борт", keel: "Киль" };
@@ -152,6 +205,12 @@ export const ShipWeaponsFireMixin = {
     if (props.isIonDestabilizer) propBadges.push("Ионный взрыв (0 HI, 1 уз./5)");
     if (props.ignoreLongRange) propBadges.push("Турбобатареи");
     if (props.slowReload) propBadges.push("Медл. перезарядка");
+    if (crewWeaponBs) propBadges.push(`Таланты +${crewWeaponBs} BS`);
+    if (lockAimer) propBadges.push(`Захват цели +${lockAimer}`);
+    if (takingShotBs) propBadges.push(`Рассчитанный выстрел +${takingShotBs}`);
+    if (bInfo.vulnApplies) propBadges.push("Уязвимость (+1d5, +1 крит)");
+    if (tgtHitPen) propBadges.push(`Защита цели ${tgtHitPen}`);
+    if (isShipInWarpCombat(this.actor)) propBadges.push("Варп-бой");
 
     const notes = [];
     if (props.slowReload && slowLeft > 0) {
@@ -173,7 +232,7 @@ export const ShipWeaponsFireMixin = {
             ${tgt ? `<img src="${esc(tgtImg)}" alt=""/>
             <div class="sfd-ttl"><b>${esc(tgtTok?.name || tgt.name)}</b><small>${esc(tgt.system.shipClass || "")}</small></div>
             <div class="sfd-chips">
-              <span class="${tgtVSdown ? "bad" : ""}">Щиты <b>${tgtVSdown ? "схлопнуты" : `${tgtVS}${tgtFlicker ? " (мерц.)" : ""}`}</b></span><span>Броня <b>${tgtArm}</b></span>
+              <span class="${tgtVSdown && !tgtTempVS ? "bad" : ""}">Щиты <b>${tgtVSdown ? (tgtTempVS ? `+${tgtTempVS} пси` : "схлопнуты") : `${tgtVS}${tgtTempVS ? ` (+${tgtTempVS} пси)` : ""}${tgtFlicker ? " (мерц.)" : ""}`}</b></span><span>Броня <b>${tgtArm}</b></span>
               ${geo.dist != null ? `<span>Дист. <b>${geo.dist}${esc(geo.unit)}</b></span>` : ""}
               ${geo.arcOk == null ? "" : `<span class="${geo.arcOk ? "good" : "bad"}">${geo.arcOk ? "В дуге" : "Вне дуги"}</span>`}
             </div>` : `<i class="wh-gi gi-targeted"></i><div class="sfd-ttl"><b>Цель не выбрана</b><small>Нажмите «Выбрать цель» — щиты, броня и дистанция подставятся.</small></div>`}
@@ -192,9 +251,10 @@ export const ShipWeaponsFireMixin = {
               <option value="10" ${band === 10 ? "selected" : ""}>Ближе ½ дальности (+10)</option>
               <option value="0" ${band === 0 ? "selected" : ""}>В пределах дальности (0)</option>
               <option value="${longRangeMod}" ${band === -10 ? "selected" : ""}>Дальше дальности (${props.ignoreLongRange ? "0 · Турбобатареи" : "−10"})</option>
+              ${(crewT.flags?.voidBallistics || band === -30) ? `<option value="-30" ${band === -30 ? "selected" : ""}>Экстремальная · 2×–3×RNG (−30 · Пустотная баллистика)</option>` : ""}
             </select></label>
-          <label><span>Доп. модификатор</span><input id="sf-mod" type="number" value="${ops.bsMod || 0}"/></label>
-          <label><span>Щиты цели</span><input id="sf-vs" type="number" value="${tgtVSdown ? 0 : tgtVS}" min="0"/></label>
+          <label><span>Доп. модификатор</span><input id="sf-mod" type="number" value="${initialFireMod}"/></label>
+          <label><span>Щиты цели</span><input id="sf-vs" type="number" value="${tgtVS}" min="0"/></label>
           <label><span>Броня цели</span><input id="sf-arm" type="number" value="${tgtArm}" min="0"/></label>
         </div>
         <div class="sfd-total"><span>Шанс попадания</span><b id="sf-total">—</b><small id="sf-break"></small></div>
@@ -233,7 +293,7 @@ export const ShipWeaponsFireMixin = {
       },
       default: "fire",
       render: html => {
-        bindFace(html, "sf", tgt);
+        bindFace(html, "sf", tgt, tgtTempVS);
         const upd = () => {
           const v = id => parseInt(html.find(id).val()) || 0;
           let nav = 0;
@@ -299,9 +359,18 @@ export const ShipWeaponsFireMixin = {
     const units = String(canvas.scene?.grid?.units || "").trim();
     out.dist = Math.round(d * 10) / 10; out.unit = units ? ` ${units}` : "";
     const isVU = /пе|vu|void/i.test(units);
+    const hasVoidBallistics = Boolean(this.actor.system?.derived?.crewTalents?.flags?.voidBallistics);
     if (isVU && rng > 0) {
-      out.band = d < rng / 2 ? 10 : d <= rng ? 0 : (props?.ignoreLongRange ? 0 : -10);
-      if (d > rng * 2) { out.outOfRange = true; out.note = `Цель в ${out.dist} ПЕ — больше двойной дальности орудия (${rng * 2} ПЕ).`; }
+      if (d > rng * 2 && hasVoidBallistics && d <= rng * 3) {
+        out.band = -30;
+        out.note = `Экстремальная дистанция (${out.dist} ПЕ ≤ ${rng * 3} ПЕ): Пустотная баллистика позволяет огонь с −30 BS.`;
+      } else {
+        out.band = d < rng / 2 ? 10 : d <= rng ? 0 : (props?.ignoreLongRange ? 0 : -10);
+        if (d > rng * (hasVoidBallistics ? 3 : 2)) {
+          out.outOfRange = true;
+          out.note = `Цель в ${out.dist} ПЕ — больше максимальной дальности орудия (${rng * (hasVoidBallistics ? 3 : 2)} ПЕ).`;
+        }
+      }
     } else if (rng > 0) {
       out.note = `Шкала сцены — «${esc(units || "клетки")}», не ПЕ: полосу дальности выберите вручную (дальность орудия ${rng} ПЕ).`;
     }
@@ -327,6 +396,10 @@ export const ShipWeaponsFireMixin = {
     const allRolls = [];
     const ops = this.actor.system.voidStores || {};
     const s = this.actor.system;
+    const bridgeMods = summarizeBridgeEffectModifiers(this.actor);
+    if (bridgeMods.noFireThisTurn) return ui.notifications.warn("Корабль выполняет манёвр «Оторваться» и не может вести огонь в этот СХ.");
+    const inWarp = isShipInWarpCombat(this.actor);
+    if (inWarp && (wt === "torpedo" || wt === "bay")) return ui.notifications.warn("В варп-бою торпеды и МЛА не применяются (Книга Пустоты, с. 148).");
     if (ops.targetUuid && ops.targetUuid === o.tgt?.uuid && ops.sourceArc && ops.sourceArc !== w.arc)
       return ui.notifications.warn("В этом манёвре к цели обращена другая позиция орудий.");
     if (ops.torpedoLock && wt === "torpedo") return ui.notifications.warn("Аппараты заняты перезарядкой.");
@@ -378,9 +451,13 @@ export const ShipWeaponsFireMixin = {
     const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
     const novaPenalty = wt === "nova" ? -20 : 0;
     const threshold = o.bs + o.aim + o.range + o.mod + novaPenalty + navTR + penBS + (o.spread ? -20 : 0);
+    await consumeVoidPsychicEffect(this.actor, "takingTheShot");
+    const warpFire = inWarp ? await rollWarpCombatTable(this.actor, "fire", { postChat: false }) : null;
     const roll = await (new Roll("1d100")).evaluate();
     const rv   = roll.total;
-    const { success: hit, deg } = evalTest(rv, threshold);
+    const evalRes = evalTest(rv, threshold);
+    const hit = warpFire?.autoMiss ? false : evalRes.success;
+    const deg = evalRes.deg;
     allRolls.push(roll);
 
     let hitsRaw = 0, ignoreArmour = false, shieldsApply = true, sumDamage = true;
@@ -396,9 +473,10 @@ export const ShipWeaponsFireMixin = {
     }
     else                       { hitsRaw = deg; }                 // макробатарея и пр.
     if (props.penetratingArmour || props.isIonDestabilizer) ignoreArmour = true;
-    if (props.penetratingShields || nova?.ignoreShields) shieldsApply = false;
+    if (props.penetratingShields || nova?.ignoreShields || warpFire?.ignoreShields) shieldsApply = false;
     if (props.barrage && (wt === "lance" || wt === "macrobattery")) hitsRaw = Math.floor(deg * props.barrage);
     hitsRaw = Math.min(hitsRaw, wt === "nova" ? hitsRaw : effS);
+    if (hit && warpFire?.bonusHits) hitsRaw += Number(warpFire.bonusHits) || 0;
     if (hit && torp?.hits) {
       const n = hitsRaw;
       hitsRaw = 0;
@@ -410,20 +488,27 @@ export const ShipWeaponsFireMixin = {
       }
       sumDamage = true;
     }
-    const effArmour = Math.max(0, o.armour);
-    const targetFlickering = Boolean(o.tgt?.system?.derived?.combat?.flickeringShield);
+    const effectiveTarget = warpFire?.selfHit ? this.actor : o.tgt;
+    const selfDef = warpFire?.selfHit ? targetDefence(this.actor, o.face || "side") : null;
+    const effArmour = Math.max(0, selfDef ? selfDef.armour : o.armour);
+    const baseShields = selfDef ? selfDef.blocks : Math.max(0, o.shields);
+    const effShields = warpFire?.doubleShields ? (baseShields * 2) : baseShields;
+    const targetFlickering = Boolean(effectiveTarget?.system?.derived?.combat?.flickeringShield);
+    const warpNoteHtml = warpFire
+      ? `<div class="roll-threshold" style="font-size:0.84em;">🌀 <b>Варп-бой (${warpFire.bypassed ? "Варп-наведение" : `1d10=${warpFire.roll}`}):</b> ${esc(warpFire.name)} — ${esc(warpFire.text)}${warpFire.code === "echo" && warpFire.subRoll ? ` (цель −${warpFire.subRoll} CM)` : ""}</div>`
+      : "";
 
     let body;
     if (!hit) {
-      body = `<div class="roll-outcome"><span class="roll-failure">Промах</span></div>`;
+      body = `${warpNoteHtml}<div class="roll-outcome"><span class="roll-failure">${warpFire?.autoMiss ? "Отклонено варпом — промах" : "Промах"}</span></div>`;
       // Нова даже при промахе может задеть — памятка
       if (wt === "nova") body += `<div class="roll-threshold" style="font-size:0.82em;">Нова: смещение ${deg} ПЕ ${rv % 2 ? "к стрелку" : "от стрелка"}. Суда в 1 ПЕ от точки получают 1d5+2 попаданий.</div>`;
     } else {
       let shieldsUsed = 0;
       let flickerFailed = 0;
       const flickerRolls = [];
-      if (shieldsApply && o.shields > 0 && hitsRaw > 0) {
-        const shieldChecks = Math.min(o.shields, hitsRaw);
+      if (shieldsApply && effShields > 0 && hitsRaw > 0) {
+        const shieldChecks = Math.min(effShields, hitsRaw);
         if (targetFlickering) {
           for (let sIdx = 0; sIdx < shieldChecks; sIdx++) {
             const fr = await (new Roll("1d10")).evaluate();
@@ -471,24 +556,40 @@ export const ShipWeaponsFireMixin = {
         }
       }
 
+      // Уязвимость (Поиск уязвимости): +1d5 урона и +1 к криту на первое попадание (с проверкой targetUuid).
+      let vulnDmg = 0;
+      let vulnCrit = 0;
+      const vulnApplies = !warpFire?.selfHit && readMyBridgeForTarget(this.actor, o.tgt, item.id).vulnApplies;
+      if (hitsAfter > 0 && vulnApplies) {
+        const vr = await (new Roll("1d5")).evaluate();
+        allRolls.push(vr);
+        vulnDmg = Number(vr.total) || 0;
+        vulnCrit = 1;
+        if (!props.isIonDestabilizer && !noHullDmg) totalHI += vulnDmg;
+        await consumeBridgeEffect(this.actor, "vulnerability");
+      }
+
       // Критическое попадание (только если хотя бы одно попадание прошло сквозь щиты и не Ионный взрыв)
       let critSection = "";
       let critRollVal = 0;
-      const critTgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
+      const tgtAttr = effectiveTarget?.uuid ? ` data-target-uuid="${esc(effectiveTarget.uuid)}"` : "";
+      const tgtLabel = effectiveTarget?.name || "отмеченной цели";
       const penetrated = dmgParts.filter(d => d > effArmour).length;
       if (props.nonLethal || ["virus", "boarding"].includes(torp?.id)) { totalHI = 0; critByNova = 0; }
-      const critHappens = !props.nonLethal && !props.isIonDestabilizer && hitsAfter > 0 && (wt !== "nova" && wt !== "torpedo" && critN && deg >= critN);
+      const critHappens = !props.nonLethal && !props.isIonDestabilizer && hitsAfter > 0
+        && (Boolean(warpFire?.autoCrit) || (wt !== "nova" && wt !== "torpedo" && critN && deg >= critN));
+      const talentCritMod = Number(this.actor.system.derived?.crewTalents?.critMod) || 0;
       if (critHappens || critByNova > 0) {
         const cr = await (new Roll("1d5")).evaluate();
         allRolls.push(cr);
-        critRollVal = Math.min(11, cr.total + props.havoc + (o.face === "dorsal" ? 1 : 0));
+        critRollVal = Math.min(11, cr.total + props.havoc + vulnCrit + talentCritMod + (o.face === "dorsal" ? 1 : 0));
         const ce = getShipCrit(critRollVal);
         const critCount = (critRollVal === 1 || critRollVal === 2) ? props.chainReactionTargets : 1;
         const countAttr = critCount > 1 ? ` data-crit-count="${critCount}"` : "";
         const havocNote = props.havoc ? ` + ${props.havoc} (Havoc) = <b>${critRollVal}</b>` : ` = <b>${critRollVal}</b>`;
         const chainNote = critCount > 1 ? ` · <b>бьёт по ${critCount} узлам!</b>` : "";
         const extra = critByNova > 1 ? ` (×${critByNova} крит. — для нова/торпед бросьте отдельно)` : "";
-        critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 (${cr.total})${havocNote} — ${esc(ce?.name || "")}${chainNote}${extra}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div><button class="wh-ship-crit-apply-btn" type="button" data-crit-roll="${critRollVal}"${countAttr}${critTgtAttr}>⚡ Применить крит${critCount > 1 ? ` (×${critCount})` : ""} к узлу → ${esc(o.tgt?.name || "отмеченной цели")}</button></div>`;
+        critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 (${cr.total})${havocNote} — ${esc(ce?.name || "")}${chainNote}${extra}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div><button class="wh-ship-crit-apply-btn" type="button" data-crit-roll="${critRollVal}"${countAttr}${tgtAttr}>⚡ Применить крит${critCount > 1 ? ` (×${critCount})` : ""} к узлу → ${esc(tgtLabel)}</button></div>`;
       }
       // Крит без урона Прочности всё равно наносит 1 очко Прочности.
       if (!props.isIonDestabilizer && (critHappens || critByNova > 0) && totalHI === 0) totalHI = 1;
@@ -534,7 +635,6 @@ export const ShipWeaponsFireMixin = {
         }
       }
 
-      const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
       const vsNote = vsButton(tgtAttr, shieldsUsed + flickerFailed, o.face);
       const flickerNote = flickerRolls.length
         ? `<div class="roll-threshold" style="font-size:0.82em;">Мерцающие щиты цели (1d10: ${flickerRolls.join(", ")})${flickerFailed ? ` — <b>${flickerFailed}</b> лок. перегруз.!` : " — устояли."}</div>`
@@ -553,13 +653,16 @@ export const ShipWeaponsFireMixin = {
       const damageBlock = props.isIonDestabilizer
         ? `<div class="roll-damage-section">
             <div class="roll-damage-label">⚡ Ионный взрыв: сумма <b>${dmgParts.reduce((a, b) => a + b, 0)}</b>${dtParts} → обесточено узлов: <b>${ionUnpowered}</b> (0 HI)</div>
-            ${ionUnpowered > 0 ? `<button class="wh-ship-ion-btn" type="button" data-ion-count="${ionUnpowered}"${tgtAttr}>⚡ Обесточить ${ionUnpowered} узл. → ${esc(o.tgt?.name || "отмеченной цели")}</button>` : ""}
+            ${ionUnpowered > 0 ? `<button class="wh-ship-ion-btn" type="button" data-ion-count="${ionUnpowered}"${tgtAttr}>⚡ Обесточить ${ionUnpowered} узл. → ${esc(tgtLabel)}</button>` : ""}
           </div>`
         : (!noHullDmg ? `<div class="roll-damage-section">
             <div class="roll-damage-label">${ICO.dmg} Урон Прочности: <b>${totalHI}</b>${dtParts}${extraCpLoss ? ` · <b>−${extraCpLoss} CP</b>` : ""}</div>
-            ${(totalHI > 0 || extraCpLoss > 0) ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}"${cpExtraAttr}${tgtAttr}>${ICO.dmg} Применить ${totalHI} HI${extraCpLoss ? ` + −${extraCpLoss} CP` : ""} → ${esc(o.tgt?.name || "отмеченной цели")}</button>` : ""}
+            ${(totalHI > 0 || extraCpLoss > 0) ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}"${cpExtraAttr}${tgtAttr}>${ICO.dmg} Применить ${totalHI} HI${extraCpLoss ? ` + −${extraCpLoss} CP` : ""} → ${esc(tgtLabel)}</button>` : ""}
           </div>` : "");
       body = `
+        ${warpNoteHtml}
+        ${warpFire?.selfHit ? `<div class="dmg-critical-block">🪞 <b>ЗЕРКАЛО ВАРПА!</b> Выстрел отразился обратно в «${esc(this.actor.name)}»!</div>` : ""}
+        ${vulnDmg ? `<div class="roll-threshold" style="font-size:0.82em;">🎯 <b>Поиск уязвимости:</b> +${vulnDmg} HI урона и +1 к криту (потреблено).</div>` : ""}
         <div class="roll-outcome"><span class="roll-success">${ICO.hit} Попадание — ${deg} ст. успеха</span></div>
         <div class="roll-threshold">Попаданий: <b>${hitsRaw}</b>${shieldsUsed ? ` ${ICO.shield} −щиты ${shieldsUsed} = <b>${hitsBeforeVolkite}</b>` : ""}${volkiteNote} · ${armourNote}</div>
         ${flickerNote}${lifetakerNote}${damageBlock}
@@ -593,18 +696,29 @@ export const ShipWeaponsFireMixin = {
     const macros = this.actor.items.filter(i => i.type === "component" && i.system.kind === "weapon"
       && i.system.weapon?.wType === "macrobattery" && !isNodeDown(i.system));
     if (macros.length < 2) return ui.notifications.info("Для залпа нужно ≥ 2 исправных макробатарей.");
-    const crewGunFallback = (Number(this.actor.system.derived?.crewRatingOverride) || crewRatingSkill(this.actor.system.crew?.rating, 35))
-      + (Number(this.actor.system.derived?.combat?.crBonus) || 0);
+    const der = this.actor.system.derived || {};
+    const ops = this.actor.system.voidStores || {};
+    const crewT = der.crewTalents || {};
+    const myPsy = der.voidPsychic || {};
+    const crewGunFallback = (Number(der.crewRatingOverride) || crewRatingSkill(this.actor.system.crew?.rating, 35))
+      + (Number(der.combat?.crBonus) || 0);
     const { value: gunBS, name: gunName } = resolveOfficerStat(
       this.actor, /канонир/i, "bs", { fallback: crewGunFallback, preferRe: /мастер/i }
     );
-    const aimer = this.actor.system.derived?.aimer || 0;
-    const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
-    const single = Number(this.actor.system.derived?.combat?.singleTargetAimer) || 0;
-    const turbo = Boolean(this.actor.system.derived?.combat?.turboBatteries);
+    const penBS = Number(der.penalties?.bs) || 0;
+    const single = Number(der.combat?.singleTargetAimer) || 0;
+    const turbo = Boolean(der.combat?.turboBatteries);
     const tTok = this._orderTarget(); const tgtA = tTok ? (tTok.actor ?? tTok.document?.actor) : null;
     const face = faceAgainst(this.actor, tTok);
-    const { blocks: tgtVS, armour: tgtArm } = targetDefence(tgtA, face);
+    const tgtDef = targetDefence(tgtA, face);
+    const tgtVS = tgtDef.blocks, tgtArm = tgtDef.armour, tgtTempVS = tgtDef.tempVS;
+    const bInfo = readMyBridgeForTarget(this.actor, tgtA, macros.map(m => m.id));
+    const aimer = (der.aimer || 0) + bInfo.lockAimer + bInfo.putBacksAimer;
+    const crewMacroBs = (Number(crewT.bsBonus) || 0) + (Number(crewT.macroBsBonus) || 0)
+      + (bInfo.lockApplies ? (Number(crewT.lockOnBonus) || 0) : 0);
+    const takingShotBs = Number(myPsy.nextShotBsBonus) || 0;
+    const tgtHitPen = readTargetFirePenalty(this.actor, tgtA);
+    const initialSalvoMod = (ops.bsMod || 0) + crewMacroBs + (Number(bInfo.bridge.ownBsMod) || 0) + takingShotBs + tgtHitPen;
     const ARC = { prow: "Нос", dorsal: "Хребет", port: "ЛБ", star: "ПБ", keel: "Киль" };
     const list = macros.map((m, index) => {
       const w = effectiveWeapon(m.system);
@@ -612,18 +726,38 @@ export const ShipWeaponsFireMixin = {
       const mag = magazineFor(m, this.actor);
       return `<label class="sfd-pick"><input style="width:3.3em" type="number" id="order-${index}" title="Порядок залпа" value="${index+1}" min="1"/><input type="checkbox" data-index="${index}" class="salvo-w" value="${m.id}" checked/><span><b>${esc(m.name)}</b><small>${ARC[w.arc] || "—"} · S${w.strength || 0}${mag ? ` · ${mag.value}/${mag.max} зар.` : ""} · ${esc(w.damage || "—")} · крит ${w.crit || 0}${own ? ` · приц +${own}` : ""}</small></span></label>`;
     }).join("");
+    const chips = [["Прицел", `+${aimer}`]];
+    if (turbo) chips.push(["Турбобатареи", "дальн. 0"]);
+    if (crewMacroBs) chips.push(["Таланты", `+${crewMacroBs} BS`]);
+    if (takingShotBs) chips.push(["Рассч. выстрел", `+${takingShotBs}`]);
+    if (bInfo.vulnApplies) chips.push(["Уязвимость", "+1d5, +1 крит"]);
+    if (tgtHitPen) chips.push(["Защита цели", `${tgtHitPen}`]);
+    if (isShipInWarpCombat(this.actor)) chips.push(["Варп-бой", "1d10"]);
+    const rangeOpts = [
+      [10, "Ближе ½ дальности (+10)"],
+      [0, "В пределах дальности (0)", true],
+      [turbo ? 0 : -10, `Дальше дальности (${turbo ? "0 · Турбобатареи" : "−10"})`],
+      ...(crewT.flags?.voidBallistics ? [[-30, "Экстремальная · 2×–3×RNG (−30 · Пустотная баллистика)"]] : [])
+    ];
     this._orderDialog({
       title: "Залп макробатарей", gi: "bright-explosion", name: "Залп макробатарей", sub: `${macros.length} батарей готовы`,
-      chips: [["Прицел", `+${aimer}`], ...(turbo ? [["Турбобатареи", "дальн. 0"]] : [])], target: true,
-      tgtChips: t => [["Щиты", t.system.voidShieldsDown ? "схлопнуты" : (Number(t.system.derived?.chars?.voidShields) || 0), t.system.voidShieldsDown ? "bad" : ""], ["Броня", Number(t.system.derived?.chars?.armour) || 0]],
+      chips, target: true,
+      tgtChips: t => {
+        const td = targetDefence(t, face);
+        const sDown = Boolean(t.system.voidShieldsDown);
+        return [
+          ["Щиты", sDown ? (td.tempVS ? `+${td.tempVS} пси` : "схлопнуты") : `${td.blocks}${td.tempVS ? ` (+${td.tempVS} пси)` : ""}`, sDown && !td.tempVS ? "bad" : ""],
+          ["Броня", td.armour]
+        ];
+      },
       fields: `<div class="sfd-picks wide"><small>Номер слева задаёт порядок залпов в щиты.</small>${list}</div>` + faceControl("sv", tgtA, face)
         + this._odField("sv-bs", "BS канонира", gunBS, { note: gunName }) + this._odField("sv-aim", "Прицел (Aimer)", aimer)
         + (single ? this._odField("sv-single","Одна цель за СХ",0,{options:[[0,"Нет",true],[single,`Да (+${single})`]]}) : "")
         + (macros.some(m=>resolveShipWeaponProperties(m,this.actor).effective) ? this._odField("sv-distance","Расстояние, ПЕ",0,{min:0}) : "")
-        + this._odField("sv-range", "Дальность", 0, { wide: true, options: [[10, "Ближе ½ дальности (+10)"], [0, "В пределах дальности (0)", true], [turbo ? 0 : -10, `Дальше дальности (${turbo ? "0 · Турбобатареи" : "−10"})`]] })
-        + this._odField("sv-mod", "Доп. модификатор", 0) + this._odField("sv-vs", "Щиты цели", tgtVS, { min: 0 }) + this._odField("sv-arm", "Броня цели", tgtArm, { min: 0 }),
+        + this._odField("sv-range", "Дальность", 0, { wide: true, options: rangeOpts })
+        + this._odField("sv-mod", "Доп. модификатор", initialSalvoMod) + this._odField("sv-vs", "Щиты цели", tgtVS, { min: 0 }) + this._odField("sv-arm", "Броня цели", tgtArm, { min: 0 }),
       total: v => ({ total: v("#sv-bs") + v("#sv-aim") + v("#sv-single") + v("#sv-range") + v("#sv-mod") + penBS, parts: [["BS", v("#sv-bs")], ["прицел", v("#sv-aim")+v("#sv-single")], ["дальность", v("#sv-range")], ["мод.", v("#sv-mod")], ...(penBS ? [["штраф", penBS]] : [])], extra: "у каждой батареи + свой прицел" }),
-      onRender: html => bindFace(html, "sv", tgtA),
+      onRender: html => bindFace(html, "sv", tgtA, tgtTempVS),
       totalLabel: "Порог на батарею",
       rules: "Макробатареи бьют одну цель: попадания и урон складываются, щиты гасят попадания в выбранном порядке, броня вычитается из суммы, крит — один на весь залп.",
       fireLabel: "Залп!", fireIcon: "fa-burst", reopen: () => this._showSalvoDialog(),
@@ -646,6 +780,8 @@ export const ShipWeaponsFireMixin = {
     const allRolls = [];
     const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
     const halfS = !!this.actor.system.derived?.penalties?.strengthHalved;
+    const bInfo = readMyBridgeForTarget(this.actor, o.tgt, ids);
+    if (bInfo.bridge.noFireThisTurn) return ui.notifications.warn("Корабль выполняет манёвр «Оторваться» и не может вести огонь в этот СХ.");
     const cleanDmg = (raw) => { const m = String(raw || "").match(/\(?\d*\s*d\s*\d+\s*(?:[+\-]\s*\d+)?\)?\s*(?:[*x×]\s*\d+)?/i); return (m ? m[0] : raw || "1d10").replace(/\s+/g, "").replace(/[x×]/i, "*") || "1d10"; };
     const hits = [];
     const lines = [];
@@ -661,17 +797,26 @@ export const ShipWeaponsFireMixin = {
     }
     if (modes.size > 1) return ui.notifications.warn("Несмертельные орудия требуют отдельного залпа.");
     if (!await spendCharges(this.actor, requests)) return ui.notifications.warn("Не хватает зарядов для полного залпа. Измените состав батарей.");
+    await consumeVoidPsychicEffect(this.actor, "takingTheShot");
+    const inWarp = isShipInWarpCombat(this.actor);
+    const warpFire = inWarp ? await rollWarpCombatTable(this.actor, "fire", { postChat: false }) : null;
+    const warpNoteHtml = warpFire
+      ? `<div class="roll-threshold" style="font-size:0.84em;">🌀 <b>Варп-бой (${warpFire.bypassed ? "Варп-наведение" : `1d10=${warpFire.roll}`}):</b> ${esc(warpFire.name)} — ${esc(warpFire.text)}${warpFire.code === "echo" && warpFire.subRoll ? ` (цель −${warpFire.subRoll} CM)` : ""}</div>`
+      : "";
     for (const { id, count: S } of requests) {
       const it = this.actor.items.get(id);
       const w = effectiveWeapon(it.system);
       const props = resolveShipWeaponProperties(it, this.actor);
       const critN = Number(w.crit) || 0;
       const own = (w.shipProps || it.system.shipProps || []).filter(p => p.key === "aimer").reduce((a, p) => a + (Number(p.rating) || 0), 0);
-      const thr = o.bs + o.aim + (props.ignoreLongRange && o.range < 0 ? 0 : o.range) + o.mod + own + props.aimerBonus + penBS + (ops.bsMod || 0);
+      const thr = o.bs + o.aim + (props.ignoreLongRange && o.range === -10 ? 0 : o.range) + o.mod + own + props.aimerBonus + penBS;
       const roll = await new Roll("1d100").evaluate(); allRolls.push(roll);
       if (props.slowReload) await markShipWeaponSlowReload(this.actor, it.id, 2);
       const test = evalTest(roll.total, thr);
-      if (!test.success) { lines.push(`<div class="roll-threshold" style="font-size:0.82em;opacity:.8;">${esc(it.name)}: ${roll.total} vs ${thr} — промах</div>`); continue; }
+      if (warpFire?.autoMiss || !test.success) {
+        lines.push(`<div class="roll-threshold" style="font-size:0.82em;opacity:.8;">${esc(it.name)}: ${roll.total} vs ${thr} — ${warpFire?.autoMiss ? "отклонено варпом" : "промах"}</div>`);
+        continue;
+      }
       const deg = test.deg;
       const wHits = Math.min(Math.floor(deg * (props.barrage || 1)), S);
       let dmgF = cleanDmg(props.effective && o.distance > Number(props.effective.rating) ? props.effective.scope : w.damage);
@@ -681,10 +826,23 @@ export const ShipWeaponsFireMixin = {
       for (let i = 0; i < wHits; i++) { let dr; try { dr = await new Roll(dmgF).evaluate(); } catch (e) { dr = await new Roll("1d10").evaluate(); } allRolls.push(dr); wDmgs.push(dr.total); hits.push({ damage: dr.total, formula: dr.formula, props, crit: critN && deg >= critN }); }
       lines.push(`<div class="roll-threshold" style="font-size:0.82em;">${esc(it.name)}: ${deg} ст. → ${wHits} поп. [${wDmgs.join("+")}]${(!props.isIonDestabilizer && critN && deg >= critN) ? ` <b>крит!</b>` : ""}</div>`);
     }
-    const targetFlickering = Boolean(o.tgt?.system?.derived?.combat?.flickeringShield);
+    if (warpFire?.bonusHits && hits.length > 0) {
+      const sample = hits[hits.length - 1];
+      for (let bIdx = 0; bIdx < Number(warpFire.bonusHits); bIdx++) {
+        const er = await new Roll(sample.formula).evaluate();
+        allRolls.push(er);
+        hits.push({ ...sample, damage: er.total });
+      }
+    }
+    const effectiveTarget = warpFire?.selfHit ? this.actor : o.tgt;
+    const selfDef = warpFire?.selfHit ? targetDefence(this.actor, o.face || "side") : null;
+    const effArmour = Math.max(0, selfDef ? selfDef.armour : (o.armour || 0));
+    const baseShields = selfDef ? selfDef.blocks : Math.max(0, o.shields || 0);
+    const effShields = warpFire?.ignoreShields ? 0 : (warpFire?.doubleShields ? baseShields * 2 : baseShields);
+    const targetFlickering = Boolean(effectiveTarget?.system?.derived?.combat?.flickeringShield);
     const flickerRolls = [];
-    if (targetFlickering && o.shields > 0 && hits.length > 0) {
-      const checks = Math.min(o.shields, hits.length);
+    if (targetFlickering && effShields > 0 && hits.length > 0) {
+      const checks = Math.min(effShields, hits.length);
       for (let i = 0; i < checks; i++) {
         const fr = await new Roll("1d10").evaluate();
         allRolls.push(fr);
@@ -697,8 +855,8 @@ export const ShipWeaponsFireMixin = {
     const salvoRes = resolveVoidShieldsAndHull({
       rawDamages: ordered.map(h => h.damage),
       orderedVolley: true,
-      voidShields: o.shields,
-      shieldsApply: true,
+      voidShields: effShields,
+      shieldsApply: !warpFire?.ignoreShields,
       sumDamage: true,
       flickeringShield: targetFlickering,
       flickerRolls
@@ -708,9 +866,9 @@ export const ShipWeaponsFireMixin = {
     let volkiteExtra = 0;
     let index = 0;
     for (const hit of hits) {
-      if (!hit.props.penetratingShields) {
+      if (!hit.props.penetratingShields && !warpFire?.ignoreShields) {
         const pos = index++;
-        if (pos < o.shields && !salvoRes.flickerDetails[pos]?.failed) continue;
+        if (pos < effShields && !salvoRes.flickerDetails[pos]?.failed) continue;
       }
       passed.push(hit);
       if (hit.props.volkite) {
@@ -726,43 +884,57 @@ export const ShipWeaponsFireMixin = {
     const sum = group => group.reduce((n, hit) => n + hit.damage, 0);
     const normal = kinetic.filter(h => !h.props.penetratingArmour);
     const allIgnoreArmour = !normal.length;
-    let totalHI = sum(kinetic) - Math.min(sum(normal), Math.max(0, o.armour || 0));
+    let totalHI = sum(kinetic) - Math.min(sum(normal), effArmour);
+    let vulnDmg = 0, vulnCrit = 0;
+    if (!warpFire?.selfHit && kinetic.length > 0 && bInfo.vulnApplies) {
+      const vr = await new Roll("1d5").evaluate();
+      allRolls.push(vr);
+      vulnDmg = Number(vr.total) || 0;
+      vulnCrit = 1;
+      totalHI += vulnDmg;
+      await consumeBridgeEffect(this.actor, "vulnerability");
+    }
     const extraCpLoss = kinetic.reduce((n, h) => n + (h.props.lifetakerPerHit || 0), 0);
     const ionUnpoweredCount = Math.floor(sum(ion) / 5);
     const critical = kinetic.filter(h => h.crit);
     const maxHavoc = Math.max(0, ...critical.map(h => h.props.havoc || 0));
     const maxCritTargets = Math.max(1, ...critical.map(h => h.props.chainReactionTargets || 1));
     const cpExtraAttr = extraCpLoss > 0 ? ` data-cp-extra="${extraCpLoss}"` : "";
-    const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
+    const tgtAttr = effectiveTarget?.uuid ? ` data-target-uuid="${esc(effectiveTarget.uuid)}"` : "";
+    const tgtLabel = effectiveTarget?.name || "отмеченной цели";
     let critSection = "";
-    const doCrit = critical.length > 0;
+    const doCrit = critical.length > 0 || Boolean(warpFire?.autoCrit && kinetic.length > 0);
+    const talentCritMod = Number(this.actor.system.derived?.crewTalents?.critMod) || 0;
     if (doCrit) {
       const cr = await new Roll("1d5").evaluate(); allRolls.push(cr);
-      const critVal = Math.min(11, cr.total + maxHavoc + (o.face === "dorsal" ? 1 : 0));
+      const critVal = Math.min(11, cr.total + maxHavoc + vulnCrit + talentCritMod + (o.face === "dorsal" ? 1 : 0));
       const ce = getShipCrit(critVal);
       if (totalHI === 0) totalHI = 1;
       const critCount = (critVal === 1 || critVal === 2) ? maxCritTargets : 1;
       const countAttr = critCount > 1 ? ` data-crit-count="${critCount}"` : "";
-      critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 (${cr.total})${maxHavoc ? ` + ${maxHavoc} (Havoc)` : ""} = <b>${critVal}</b> — ${esc(ce?.name || "")}${critCount > 1 ? ` · <b>${critCount} узла</b>` : ""}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div><button class="wh-ship-crit-apply-btn" type="button" data-crit-roll="${critVal}"${countAttr}${tgtAttr}>⚡ Применить крит${critCount > 1 ? ` (×${critCount})` : ""} к узлу → ${esc(o.tgt?.name || "отмеченной цели")}</button></div>`;
+      critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 (${cr.total})${maxHavoc ? ` + ${maxHavoc} (Havoc)` : ""} = <b>${critVal}</b> — ${esc(ce?.name || "")}${critCount > 1 ? ` · <b>${critCount} узла</b>` : ""}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div><button class="wh-ship-crit-apply-btn" type="button" data-crit-roll="${critVal}"${countAttr}${tgtAttr}>⚡ Применить крит${critCount > 1 ? ` (×${critCount})` : ""} к узлу → ${esc(tgtLabel)}</button></div>`;
     }
     const vsNote = vsButton(tgtAttr, shieldsUsed + salvoRes.flickerFailed, o.face);
     const ionBlock = ion.length
       ? `<div class="roll-damage-section">
           <div class="roll-damage-label">⚡ Ионный взрыв: обесточено узлов — <b>${ionUnpoweredCount}</b> (0 HI)</div>
-          ${ionUnpoweredCount > 0 ? `<button class="wh-ship-ion-btn" type="button" data-ion-count="${ionUnpoweredCount}"${tgtAttr}>⚡ Обесточить ${ionUnpoweredCount} узл. → ${esc(o.tgt?.name || "отмеченной цели")}</button>` : ""}
+          ${ionUnpoweredCount > 0 ? `<button class="wh-ship-ion-btn" type="button" data-ion-count="${ionUnpoweredCount}"${tgtAttr}>⚡ Обесточить ${ionUnpoweredCount} узл. → ${esc(tgtLabel)}</button>` : ""}
         </div>`
       : "";
     const dmgBlock = ionBlock + (isIonSalvo ? "" : `<div class="roll-damage-section">
           <div class="roll-damage-label">${ICO.dmg} Урон Прочности: <b>${totalHI}</b>${extraCpLoss ? ` · <b>−${extraCpLoss} CP</b>` : ""}</div>
-          ${(totalHI > 0 || doCrit || extraCpLoss > 0) ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}"${cpExtraAttr}${tgtAttr}>${ICO.dmg} Применить ${totalHI} HI${extraCpLoss ? ` + −${extraCpLoss} CP` : ""} → ${esc(o.tgt?.name || "отмеченной цели")}</button>` : ""}
+          ${(totalHI > 0 || doCrit || extraCpLoss > 0) ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}"${cpExtraAttr}${tgtAttr}>${ICO.dmg} Применить ${totalHI} HI${extraCpLoss ? ` + −${extraCpLoss} CP` : ""} → ${esc(tgtLabel)}</button>` : ""}
         </div>`);
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result">
-        <div class="roll-header">${ICO.crit} Залп макробатарей — ${esc(this.actor.name)}${o.tgt ? ` → ${esc(o.tgt.name)}` : ""}</div>
+        <div class="roll-header">${ICO.crit} Залп макробатарей — ${esc(this.actor.name)}${effectiveTarget ? ` → ${esc(effectiveTarget.name)}` : ""}</div>
         <div class="roll-threshold">BS ${o.bs}${o.aim ? ` ${o.aim > 0 ? "+" : ""}${o.aim} приц.` : ""}${o.range ? ` ${o.range > 0 ? "+" : ""}${o.range} дальн.` : ""}${o.mod ? ` ${o.mod > 0 ? "+" : ""}${o.mod}` : ""}${penBS ? ` ${penBS > 0 ? "+" : ""}${penBS} штраф` : ""}</div>
+        ${warpNoteHtml}
+        ${warpFire?.selfHit ? `<div class="dmg-critical-block">🪞 <b>ЗЕРКАЛО ВАРПА!</b> Залп отразился обратно в «${esc(this.actor.name)}»!</div>` : ""}
+        ${vulnDmg ? `<div class="roll-threshold" style="font-size:0.82em;">🎯 <b>Поиск уязвимости:</b> +${vulnDmg} HI урона и +1 к криту (потреблено).</div>` : ""}
         ${lines.join("")}
-        <div class="roll-threshold">Всего попаданий: <b>${hits.length}</b>${shieldsUsed ? ` ${ICO.shield} −щиты ${shieldsUsed}` : ""}${salvoRes.flickerFailed ? ` (мерцание: ${salvoRes.flickerFailed} пробило)` : ""}${volkiteExtra ? ` · Волкитное +${volkiteExtra}` : ""} = <b>${passed.length}</b>${isIonSalvo ? " · Ионный взрыв" : (hits.length && allIgnoreArmour ? " · игнор брони" : ` · броня −${o.armour}`)}</div>
+        <div class="roll-threshold">Всего попаданий: <b>${hits.length}</b>${shieldsUsed ? ` ${ICO.shield} −щиты ${shieldsUsed}` : ""}${salvoRes.flickerFailed ? ` (мерцание: ${salvoRes.flickerFailed} пробило)` : ""}${volkiteExtra ? ` · Волкитное +${volkiteExtra}` : ""} = <b>${passed.length}</b>${isIonSalvo ? " · Ионный взрыв" : (hits.length && allIgnoreArmour ? " · игнор брони" : ` · броня −${effArmour}`)}</div>
         ${dmgBlock}
         ${critSection}${vsNote}
       </div>`,

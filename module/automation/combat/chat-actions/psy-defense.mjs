@@ -76,10 +76,33 @@ function isNullFieldItemActive(actor, item) {
   return Boolean(sys.equipped || sys.worn || sys.installed || sys.active);
 }
 
-/** Проверить наличие активного Нуль-поля (Null Field / Нуль-Паразит) на акторе. */
+const PARIAH_TRAIT_RE = /^(?:Pariah|Пария|Untouchable|Неприкасаем)/i;
+const HARLEQUIN_UNTOUCHABLE_RE = /Неприкосновенн/i;
+
+/** Проверить, является ли актор Парией / Неприкасаемым (субраса, черта, isBlank или имплант Нуль-Паразит). */
+export function isActorPariah(actor) {
+  if (!actor) return false;
+  const sys = actor.system || {};
+  if (sys.implantPariah || sys.isBlank || sys.subrace === "pariah") return true;
+  const rawItems = actor.items;
+  const items = Array.isArray(rawItems)
+    ? rawItems
+    : (Array.isArray(rawItems?.contents) ? rawItems.contents : [...(rawItems || [])]);
+  return items.some(i => {
+    if (i?.type !== "trait") return false;
+    const nm = String(i.name || "").trim();
+    if (!PARIAH_TRAIT_RE.test(nm)) return false;
+    // Арлекинская черта «Untouchable / Неприкосновенные» защищает душу Цегорахом, но НЕ является природой Парии.
+    if (sys.race === "harlequin" && /^Untouchable\b/i.test(nm)) return false;
+    if (HARLEQUIN_UNTOUCHABLE_RE.test(nm)) return false;
+    return true;
+  });
+}
+
+/** Проверить наличие активного Нуль-поля (Null Field / Нуль-Паразит / Пария) на акторе. */
 function actorHasNullField(actor) {
   if (!actor) return false;
-  if (actor.system?.implantPariah) return true;
+  if (isActorPariah(actor)) return true;
   if (actor.system?.conditions?.nullField) return true;
   if (getFlag(actor, NS, "nullField") || getAutoFlag(actor, "nullField")) return true;
   const matches = findItemsBySlugOrPattern(actor, {
@@ -178,8 +201,11 @@ export function buildEnhancedPsyOpposedData(actor, {
   let totalMod = Number(baseMod) || 0;
   if (baseMod) mods.push({ key: "baseMod", label: "Модификатор теста", value: Number(baseMod) });
 
+  const isPariah = isActorPariah(actor);
   if (autoNullify) {
-    notes.push("Нуль-поле: психосила автоматически аннулируется без броска!");
+    notes.push(isPariah
+      ? "Пария / Нуль-поле: психосила автоматически аннулируется без броска!"
+      : "Нуль-поле: психосила автоматически аннулируется без броска!");
   }
 
   let advantage = false;
@@ -285,6 +311,7 @@ export function buildEnhancedPsyOpposedData(actor, {
     threshold,
     advantage,
     autoNullify,
+    isPariah,
     hasPsychicHood: psychicHood,
     hasDenyTheWitch,
     hasPsychicHoodTraining,

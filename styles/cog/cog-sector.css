@@ -1016,10 +1016,40 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 /* ═══════════════════════════════════════════════════════════════════════
    ПРОТЕКТОРАТ v2 («Книга Власти») + ТАКТИЧЕСКИЕ СЛОИ КАРТЫ СЕКТОРА
    ═══════════════════════════════════════════════════════════════════════ */
-@media (max-width: 1320px) {
+@media (max-width: 1360px) {
   #wh-sector .sx-panel { width: calc(100vw - 24px); height: min(86vh, 820px); }
-  #wh-sector .px { grid-template-columns: 268px minmax(0, 1fr) 356px; }
+  #wh-sector .px { grid-template-columns: 256px minmax(0, 1fr) 316px; }
   #wh-sector .sx-body { grid-template-columns: auto minmax(0, 1fr) 330px; }
+  #wh-sector .px-left { padding: 10px 11px; }
+  #wh-sector .px-rbody { padding: 10px 10px 18px; }
+  #wh-sector .px-pf-box { flex-direction: column; gap: 7px; padding: 9px 10px; }
+  #wh-sector .px-pf-val {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    padding-right: 0;
+    padding-bottom: 6px;
+    border-right: none;
+    border-bottom: 1px solid rgba(var(--cr-a8843f), 0.32);
+    text-align: left;
+  }
+  #wh-sector .px-pf-val b { font-size: 24px; }
+  #wh-sector .px-pf-meta > span,
+  #wh-sector .px-pf-meta > em { white-space: normal; line-height: 1.2; }
+  #wh-sector .px-pf-acts { width: 100%; }
+  #wh-sector .px-right .sx-bal {
+    grid-template-columns: 16px minmax(64px, 1fr) minmax(10px, 0.35fr) auto;
+    gap: 5px;
+  }
+  #wh-sector .px-right .sx-bal .n {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #wh-sector .px-right .sx-bal .v { gap: 4px; font-size: calc(10.5px + var(--wfz, 0px)); }
+  #wh-sector .px-right .sx-bal .v b { min-width: 26px; font-size: calc(12.5px + var(--wfz2, 0px)); }
 }
 
 /* Фактор Прибыли и Цикл (левая колонка) */
@@ -1117,6 +1147,10 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 
 /* Правая колонка v2: склады, патент, указы, флот, кризисы, летопись */
 #wh-sector .px-right .sx-bal.px-bal { grid-template-columns: 16px 86px minmax(0, 1fr) 114px 54px; gap: 5px; }
+@media (max-width: 1360px) {
+  #wh-sector .px-right .sx-bal.px-bal { grid-template-columns: 16px minmax(64px, 1fr) minmax(8px, 0.22fr) auto 38px; gap: 4px; }
+  #wh-sector .px-right .sx-bal.px-bal .stk { padding: 1px 3px; font-size: calc(10.5px + var(--wfz, 0px)); }
+}
 #wh-sector .px-bal .stk { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; padding: 1px 5px;
   font: 700 calc(11px + var(--wfz, 0px)) var(--f-data); color: var(--brass-hi); border: 1px solid rgba(var(--cr-a8843f), 0.3); background: rgba(0, 0, 0, 0.4); }
 #wh-sector .px-bal .stk i { font-size: 10px; color: var(--bone-dim); }

@@ -66,6 +66,10 @@ export function aggregateAuto(props) {
     smokeRating: 0, lingerRating: 0, lingerDrift: 0, revolver: false,
     combi: false, cognis: false, arcing: false, arcRating: 0, arcDamage: 0,
     shrinkTemplate: 0, difficultTerrain: 0,
+    // Wave 4A: Corrosive (X), Crippling (X), Piercing
+    corrosive: false, corrosiveRating: 0, corrosiveFormula: "",
+    crippling: false, cripplingRating: 0,
+    piercing: false, piercingRating: 0,
     // Демонические свойства (Книга Хаоса)
     dreamingRating: 0, baneRating: 0, challengeRating: 0, changeRating: 0,
     // Эльдарские свойства (Азуриане / Друкхари)
@@ -170,6 +174,21 @@ export function aggregateAuto(props) {
     if (au.arcing)         a.arcing = true;
     if (au.shrinkTemplate) a.shrinkTemplate = Math.max(a.shrinkTemplate, au.shrinkTemplate);
     if (au.difficultTerrain) a.difficultTerrain = Math.min(a.difficultTerrain, au.difficultTerrain);
+    // ── Wave 4A: Corrosive (X), Crippling (X), Piercing ──
+    if (p.key === "corrosive" || au.corrosive || au.targetEffect?.kind === "corrosive") {
+      a.corrosive = true;
+      const rawCorr = String(p.ratingText ?? p.rating ?? "").trim();
+      if (r > 0) a.corrosiveRating = Math.max(a.corrosiveRating, r);
+      else if (/^\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?$/i.test(rawCorr)) a.corrosiveFormula = rawCorr;
+    }
+    if (p.key === "crippling" || au.crippling || au.targetEffect?.kind === "crippling") {
+      a.crippling = true;
+      if (r > 0) a.cripplingRating = Math.max(a.cripplingRating, r);
+    }
+    if (p.key === "piercing" || au.piercing || au.targetEffect?.kind === "piercing") {
+      a.piercing = true;
+      a.piercingRating = Math.max(a.piercingRating, r > 0 ? r : 1);
+    }
     // ── Демонические свойства (Книга Хаоса) ──
     if (au.dreaming)  a.dreamingRating  = Math.max(a.dreamingRating, r);
     if (au.bane)      a.baneRating      = Math.max(a.baneRating, r);

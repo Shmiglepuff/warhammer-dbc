@@ -42,6 +42,68 @@ export const CHASSIS_NOTES = {
   immobile: "Неподвижная установка / десантная капсула: не может передвигаться самостоятельно (SPD 0) и совершать манёвры."
 };
 
+// ─── Эшелоны высоты (DoomBC Machines / Книга Техники Аэльдари) ───────────────
+export const VEHICLE_ALTITUDE_ORDER = Object.freeze(["ground", "low", "high", "orbit"]);
+
+export const VEHICLE_ALTITUDE_BANDS = Object.freeze({
+  ground: Object.freeze({
+    key: "ground",
+    label: "Приземная / Земля",
+    shortLabel: "Земля",
+    order: 0,
+    rangedFromGroundMod: 0,
+    meleeAllowed: true,
+    crashBaseDice: 1,
+    crashCritBase: 1,
+    crashOperateMod: 0,
+    desc: "Наземный / Приземный эшелон (Hoverer ≤ SPD м). Обычные правила стрельбы, рукопашной и столкновений."
+  }),
+  low: Object.freeze({
+    key: "low",
+    label: "Низкая высота",
+    shortLabel: "Низкая",
+    order: 1,
+    rangedFromGroundMod: -10,
+    meleeAllowed: false,
+    crashBaseDice: 2,
+    crashCritBase: 3,
+    crashOperateMod: -30,
+    desc: "Низкая высота (до 100 м). Стрельба с земли без ПВО (Skyfire) −10; обычная рукопашная невозможна. Крушение: Operate−30."
+  }),
+  high: Object.freeze({
+    key: "high",
+    label: "Высокая высота",
+    shortLabel: "Высокая",
+    order: 2,
+    rangedFromGroundMod: -20,
+    meleeAllowed: false,
+    crashBaseDice: 4,
+    crashCritBase: 6,
+    crashOperateMod: -40,
+    desc: "Высокая высота (>100 м). Стрельба с земли без ПВО (Skyfire) −20; рукопашная невозможна. Штопор и разрушительное Крушение."
+  }),
+  orbit: Object.freeze({
+    key: "orbit",
+    label: "Орбита / Космос",
+    shortLabel: "Орбита",
+    order: 3,
+    rangedFromGroundMod: -40,
+    meleeAllowed: false,
+    crashBaseDice: 6,
+    crashCritBase: 9,
+    crashOperateMod: -50,
+    desc: "Стратосфера / Орбита (Космолёт / Орбитальная высадка). Стрельба с поверхности −40; требуется ПВО или орбитальное орудие."
+  })
+});
+
+export const VEHICLE_CRASH_TERRAIN = Object.freeze({
+  open:      Object.freeze({ key: "open",      label: "Открытая местность (+0)",            dmgBonus: 0,  critBonus: 0 }),
+  rough:     Object.freeze({ key: "rough",     label: "Трудный ландшафт / лес (+4)",        dmgBonus: 4,  critBonus: 1 }),
+  obstacles: Object.freeze({ key: "obstacles", label: "Руины / скалы / препятствия (+8)",   dmgBonus: 8,  critBonus: 2 }),
+  urban:     Object.freeze({ key: "urban",     label: "Плотная городская застройка (+10)",  dmgBonus: 10, critBonus: 2 }),
+  water:     Object.freeze({ key: "water",     label: "Водоём (+2; Амфибия +0)",            dmgBonus: 2,  critBonus: 0 })
+});
+
 // ─── Роли экипажа ────────────────────────────────────────────────────────────
 export const CREW_ROLES = {
   commander: "Командир",

@@ -13,6 +13,11 @@ import { ruSpecialty }                from "../../constants/skills.mjs";
 import { isDivinationsEnabled, isHomeworldsEnabled } from "../../helpers/houserules.mjs";
 import { gearNameRu }                 from "../../constants/gear-localization.mjs";
 import { IMPERIAL_FAITH_TRADITIONS }  from "../../constants/imperial-faith.mjs";
+import {
+  canSpendShieldOfSpirit,
+  canSpendAbhorCorruption,
+  canSpendPriceOfFlesh
+} from "../../constants/faith-mechanics.mjs";
 import { TALENT_MECH }                from "../../constants/talent-mechanics.mjs";
 import { splitName }                  from "../../constants/power-colors.mjs";
 import { miracleMetaByName }          from "../../helpers/toad-rules.mjs";
@@ -228,6 +233,48 @@ export function applyFaithContext(context, actor, system, allItems, needFaith) {
     ? { name: gearNameRu(activeItem.name), rounds: activePrayer.rounds, roundsWord: roundsWord(activePrayer.rounds), allies: activePrayer.allies || 0 }
     : null;
 
+  const sustMiracle = actor.getFlag?.("warhammer-dbc", "sustainedMiracle") ?? actor.flags?.["warhammer-dbc"]?.sustainedMiracle ?? null;
+  const sustItem = sustMiracle?.id ? actor.items?.get?.(sustMiracle.id) : null;
+  context.faithSustained = sustMiracle && (sustItem || sustMiracle.name)
+    ? { id: sustMiracle.id || "", name: gearNameRu(sustItem?.name || sustMiracle.name || ""), key: sustMiracle.key || "" }
+    : null;
+
+  if (context.hasTrueFaith) {
+    const sSpirit = canSpendShieldOfSpirit(actor);
+    const sAbhor  = canSpendAbhorCorruption(actor);
+    const sFlesh  = canSpendPriceOfFlesh(actor);
+    const corNow  = Number(system.corruption?.value) || 0;
+    context.trueFaithSpends = {
+      isGM: Boolean(globalThis.game?.user?.isGM),
+      shieldOfSpirit: {
+        ok: sSpirit.ok,
+        disabled: !sSpirit.ok,
+        tooltip: sSpirit.ok
+          ? "Щит Духа (1 Очко Веры): автоуспех против Страха, Порчи или Безумия"
+          : sSpirit.reason
+      },
+      abhorCorruption: {
+        ok: sAbhor.ok,
+        disabled: !sAbhor.ok,
+        used: sAbhor.used,
+        tooltip: sAbhor.ok
+          ? "Отвращение Скверны (Реакция · 1/сессию за 2 Веры или 1 Вера + 1 Судьба): игнорировать психосилу или демоническую способность до конца Раунда"
+          : sAbhor.reason
+      },
+      priceOfFlesh: {
+        ok: sFlesh.ok,
+        disabled: !sFlesh.ok,
+        used: sFlesh.used,
+        urgent: sFlesh.ok && corNow >= 100,
+        tooltip: sFlesh.ok
+          ? "Цена Плоти (1/жизнь при Cor 100): пожертвовать частью тела/органом ради снижения Порчи 100 → 90 (предотвращает Падение)"
+          : sFlesh.reason
+      }
+    };
+  } else {
+    context.trueFaithSpends = null;
+  }
+
   const infTotal = Number(system.characteristics?.inf?.total ?? system.characteristics?.inf?.base) || 0;
   const xpSpent  = Number(system.experience?.spent) || 0;
   const FAITH_META = /(?:I{1,3}\s*Круг\s*·\s*[^·]+·\s*)?Действие:\s*(.+?)\s*·?\s*Поддержание:\s*(.+?)\s*·?\s*Дальность:\s*(.+?)\s*·?\s*Тип:\s*([^\n]+?)\.?\s*(?:\n|$)/;
@@ -269,7 +316,8 @@ export function applyFaithContext(context, actor, system, allItems, needFaith) {
       id: i.id, name, circle, circleLabel, search: `${i.name} ${name}`.toLocaleLowerCase("ru"),
       text, short: short.length > 110 ? `${short.slice(0, 107)}…` : short,
       chips, source, notes: i.system.notes || "", locked: !!lockReason, lockReason,
-      active: !!activeItem && activeItem.id === i.id && context.faithActive
+      active: !!activeItem && activeItem.id === i.id && context.faithActive,
+      sustainedActive: Boolean(miracle && context.faithSustained && (context.faithSustained.id === i.id || context.faithSustained.name === name))
     };
   };
   const byName = (a, b) => a.name.localeCompare(b.name, "ru");

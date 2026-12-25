@@ -4,15 +4,139 @@ import { rollIcon } from "../../constants/roll-icons.mjs";
 import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { Dialog, _computeWoundHealing, _computeWoundDamage, _woundLevel } from "./shared.mjs";
+import { clearCripplingStatus } from "../../combat/weapon-fx-wave4.mjs";
 import { physiology } from "../../helpers/physiology.mjs";
 import { sceneVeilTotal } from "../../helpers/veil-state.mjs";
 import { esc } from "../../helpers/html.mjs";
+
+function _iterItems(actor) {
+  const raw = actor?.items;
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  return Array.isArray(raw.contents) ? raw.contents : [...raw];
+}
+
+/** Определяет таланты Медика и Геносемени, влияющие на лечение. */
+export function detectMedicTalents(actor) {
+  const res = {
+    radicalTreatment: false,
+    councilium: false,
+    fastStitches: false,
+    restitching: false,
+    butAScratch: false,
+    reanimate: false,
+    placebo: false,
+    letItFlow: false,
+    masterChirurgeon: false
+  };
+  for (const i of _iterItems(actor)) {
+    if (i?.type !== "talent") continue;
+    const nm = String(i.name || "");
+    if (/Radical\s+Treatment|Радикальн[а-яё]*\s+Лечен/i.test(nm)) res.radicalTreatment = true;
+    if (/Councilium|Консилиум/i.test(nm)) res.councilium = true;
+    if (/Fast\s+Stitches|Быстр[а-яё]*\s+Стежк/i.test(nm)) res.fastStitches = true;
+    if (/Restitching|Перешиван/i.test(nm)) res.restitching = true;
+    if (/But\s+a\s+Scratch|Просто\s+Царапин/i.test(nm)) res.butAScratch = true;
+    if (/Reanimate|Реанимиров/i.test(nm)) res.reanimate = true;
+    if (/Placebo|Плацебо/i.test(nm)) res.placebo = true;
+    if (/Let\s+It\s+Flow|Пусть\s+Ль[ёе]тся/i.test(nm)) res.letItFlow = true;
+    if (/Master\s+Chirurgeon|Мастер-?Хирургеон/i.test(nm)) res.masterChirurgeon = true;
+  }
+  return res;
+}
+
+function _hasNarthecium(actor) {
+  return _iterItems(actor).some(i =>
+    (i?.type === "gear" || i?.type === "tool" || i?.type === "weapon" || i?.type === "implant" || i?.type === "cybernetic")
+    && /Нартеций|Хирургеон|Narthecium|Chirurgeon/i.test(String(i.name || ""))
+  );
+}
+
+/**
+ * Чистый расчёт модификаторов и бонусов талантов Медика:
+ *  • Radical Treatment (−10/−20/−30 → +1/+2/+3 Ран при Первой Помощи)
+ *  • Councilium (до 4 ассистентов, +2 Раны за каждого ассистента при любом лечении)
+ *  • Fast Stitches (Первая Помощь за Полное действие / Полудействие с Нартецием на десантнике, I.b вдвое меньше ▲)
+ *  • Restitching (повтор проваленной Первой Помощи в пределах I.b мин)
+ *  • But a Scratch (автоуспех Первой Помощи легко раненным)
+ */
+export function computeHealingTalentPlan(medic, patient, {
+  mode = "firstAid",
+  lvlKey = null,
+  radicalTier = 0,
+  assistants = 0,
+  fastStitches = false,
+  restitching = false,
+  mod = 0,
+  bonus = 0
+} = {}) {
+  const medicTalents = detectMedicTalents(medic);
+  const patientTalents = detectMedicTalents(patient);
+  const isDaemon = patient?.type === "daemon" || patient?.type === "demonPrince" || !!patient?.system?.isDaemon;
+  const isAstartes = !isDaemon && Boolean(physiology(patient)?.healAsMarine);
+  const resolvedLvl = lvlKey || _woundLevel(patient?.system || {}).key;
+
+  const rTier = (mode === "firstAid" && medicTalents.radicalTreatment)
+    ? Math.max(0, Math.min(3, Math.floor(Number(radicalTier) || 0)))
+    : 0;
+  const radicalMod = -10 * rTier;
+  const radicalHealBonus = rTier;
+
+  const maxAssistants = medicTalents.councilium ? 4 : 2;
+  const clampedAssistants = Math.max(0, Math.min(maxAssistants, Math.floor(Number(assistants) || 0)));
+  const isTestMode = mode === "firstAid" || mode === "placebo" || mode === "sacrifice";
+  const assistantTestMod = isTestMode ? (clampedAssistants * 10) : 0;
+  const assistantHealBonus = medicTalents.councilium ? (clampedAssistants * 2) : 0;
+
+  const fastStitchesActive = Boolean(mode === "firstAid" && !isDaemon && medicTalents.fastStitches && fastStitches);
+  const hasNarthecium = fastStitchesActive && _hasNarthecium(medic);
+  const fastStitchesAction = fastStitchesActive
+    ? (hasNarthecium && isAstartes ? "Полудействие (Нартеций + десантник)" : "Полное действие (вместо 5 Ходов)")
+    : "";
+
+  const ib = Number(medic?.system?.characteristics?.int?.bonus)
+    || Math.floor((Number(medic?.system?.characteristics?.int?.total) || 0) / 10);
+  const effectiveIb = fastStitchesActive ? Math.ceil(ib / 2) : ib;
+
+  const autoSuccess = Boolean(
+    mode === "firstAid"
+    && !isDaemon
+    && medicTalents.butAScratch
+    && resolvedLvl === "light"
+    && rTier === 0
+  );
+  const allowRestitching = Boolean(mode === "firstAid" && medicTalents.restitching && restitching);
+
+  return {
+    medicTalents,
+    patientTalents,
+    isDaemon,
+    isAstartes,
+    lvlKey: resolvedLvl,
+    radicalTier: rTier,
+    radicalMod,
+    radicalHealBonus,
+    maxAssistants,
+    assistants: clampedAssistants,
+    assistantTestMod,
+    assistantHealBonus,
+    fastStitchesActive,
+    fastStitchesAction,
+    effectiveIb,
+    autoSuccess,
+    allowRestitching,
+    totalTestMod: (Number(mod) || 0) + radicalMod + assistantTestMod,
+    totalHealBonus: (Number(bonus) || 0) + radicalHealBonus + assistantHealBonus
+  };
+}
 
 export class HealingMixin {
   // ── Лечение / Первая Помощь ───────────────────────────────────────────────
   /** Диалог лечения: себя или выбранной цели (тест Медики/Стойкости). */
   _showHealingDialog() {
     const medic   = this.actor;
+    const mt      = detectMedicTalents(medic);
+    const maxAsst = mt.councilium ? 4 : 2;
     const tgt     = [...(game.user.targets ?? [])][0]?.actor || null;
     const hasTgt  = !!tgt && (tgt.uuid && medic.uuid ? tgt.uuid !== medic.uuid : tgt !== medic);
     const refHtml = `
@@ -51,9 +175,23 @@ export class HealingMixin {
             <option value="bedRest">Постельный режим (сутки)</option>
             <option value="passive">Пассивное (сутки)</option>
             <option value="sacrifice">Ритуальное Жертвоприношение (демон: For.Lore Daemons+20)</option>
+            ${mt.placebo ? `<option value="placebo">Плацебо (комб. Deceive(I)+0 и Medicae−10, полудействие)</option>` : ``}
+            ${mt.reanimate ? `<option value="reanimate">Реанимировать (1 ОБ, полн. д., 1/бой — вернуть до 0 Ран)</option>` : ``}
           </select>
         </div>
         <div class="atk-dlg-row"><label data-tooltip="Medicae: критический лечится как тяжёлый; период до 8 часов"><input type="checkbox" id="heal-care"/> Мед. уход</label></div>
+        ${mt.radicalTreatment ? `
+        <div class="atk-dlg-row" id="heal-radical-row"><label data-tooltip="Радикальное Лечение (Первая Помощь): −10/−20/−30 к тесту → +1/+2/+3 доп. Ран при успехе">Радик. лечение:</label>
+          <select id="heal-radical">
+            <option value="0">Нет (+0)</option>
+            <option value="1">−10 → +1 Рана</option>
+            <option value="2">−20 → +2 Раны</option>
+            <option value="3">−30 → +3 Раны</option>
+          </select>
+        </div>` : ``}
+        <div class="atk-dlg-row"><label data-tooltip="${mt.councilium ? "Консилиум: до 4 ассистентов (+10 к тесту и +2 Раны за каждого ассистента)" : "Ассистенты (до 2; каждый даёт +10 к тесту)"}">Ассистенты (0–${maxAsst})${mt.councilium ? " · Консилиум +2/асс." : ""}:</label><input type="number" id="heal-assistants" value="0" min="0" max="${maxAsst}" style="width:60px;"/></div>
+        ${mt.fastStitches ? `<div class="atk-dlg-row"><label data-tooltip="Быстрые Стежки: Первая Помощь за Полное действие (с Нартецием на десантнике — Полудействие), I.b вдвое ниже (▲)"><input type="checkbox" id="heal-fast-stitches"/> Быстрые Стежки</label></div>` : ``}
+        ${mt.restitching ? `<div class="atk-dlg-row"><label data-tooltip="Перешивание: повторить неудачную Первую Помощь, если прошло ≤ I.b мин"><input type="checkbox" id="heal-restitching"/> Перешивание (повтор ПП)</label></div>` : ``}
         <div class="atk-dlg-row"><label>Мод. теста:</label><input type="number" id="heal-mod" value="0" style="width:60px;"/></div>
         <div class="atk-dlg-row"><label data-tooltip="Напр. Мастер-Хирургеон +2">Доп. Раны:</label><input type="number" id="heal-bonus" value="0" style="width:60px;"/></div>
         <div id="heal-note" class="atk-range-info" style="font-size:0.84em;"></div>
@@ -81,7 +219,9 @@ export class HealingMixin {
       } else if (physiology(patient).healAsMarine) {
         parts.push(`<i>Лечится как Космодесантник: всегда считается отдыхающим.</i>`);
       }
-      if (patient.system.wounds?.firstAidUsed) parts.push(`<span style="color:#ff7a6b;">⚠ Первая Помощь уже оказана (нужен новый урон).</span>`);
+      if (patient.system.wounds?.firstAidUsed) parts.push(`<span style="color:#ff7a6b;">⚠ Первая Помощь уже оказана (нужен новый урон${mt.restitching ? "; доступно «Перешивание» при недавнем провале" : ""}).</span>`);
+      if (mt.butAScratch && !isDaemon && lvl.key === "light") parts.push(`<i>Просто Царапина: Первая Помощь легко раненному проходит автоматически (при Радикальном лечении 0).</i>`);
+      if (detectMedicTalents(patient).letItFlow) parts.push(`<i>Пусть Льётся (пациент): смерть от Кровотечения заменяется на 1 Усталость; может не затягивать Кровотечение Ларраманом.</i>`);
       html.find("#heal-note").html(parts.join("<br/>"));
     };
 
@@ -93,10 +233,14 @@ export class HealingMixin {
           const patient = html.find("#heal-patient").val() === "target" ? tgt : medic;
           if (!patient) { ui.notifications.warn("Нет выбранной цели — наведите таргет (T) на токен пациента."); return; }
           await this._applyHealing(patient, {
-            mode:  html.find("#heal-mode").val(),
-            care:  html.find("#heal-care").is(":checked"),
-            mod:   parseInt(html.find("#heal-mod").val())   || 0,
-            bonus: parseInt(html.find("#heal-bonus").val()) || 0
+            mode:         html.find("#heal-mode").val(),
+            care:         html.find("#heal-care").is(":checked"),
+            mod:          parseInt(html.find("#heal-mod").val())   || 0,
+            bonus:        parseInt(html.find("#heal-bonus").val()) || 0,
+            radicalTier:  parseInt(html.find("#heal-radical").val()) || 0,
+            assistants:   parseInt(html.find("#heal-assistants").val()) || 0,
+            fastStitches: html.find("#heal-fast-stitches").is(":checked"),
+            restitching:  html.find("#heal-restitching").is(":checked")
           });
         }},
         cancel: { label: "Отмена" }
@@ -110,14 +254,28 @@ export class HealingMixin {
   }
 
   /** Расчёт и применение лечения к пациенту + сообщение в чат. */
-  async _applyHealing(patient, { mode, care, mod, bonus }) {
+  async _applyHealing(patient, {
+    mode = "firstAid",
+    care = false,
+    mod = 0,
+    bonus = 0,
+    radicalTier = 0,
+    assistants = 0,
+    fastStitches = false,
+    restitching = false
+  } = {}) {
     const medic = this.actor;
     const lvl   = _woundLevel(patient.system);
     const tb    = lvl.tb;
+    const plan  = computeHealingTalentPlan(medic, patient, {
+      mode, lvlKey: lvl.key, radicalTier, assistants, fastStitches, restitching, mod, bonus
+    });
     // «Лечится как Космодесантник»: Второе Сердце у Астартес (стр. 485) и расы,
     // которым книга даёт это правило (Скват, Нага, Репликант, Йигори, Сслит, Арлекин).
-    const isDaemon   = patient.type === "daemon" || patient.type === "demonPrince" || !!patient.system?.isDaemon;
-    const isAstartes = !isDaemon && physiology(patient).healAsMarine;
+    const isDaemon   = plan.isDaemon;
+    const isAstartes = plan.isAstartes;
+    const effMod     = plan.totalTestMod;
+    const effBonus   = plan.totalHealBonus;
     const rolls = [];
     const lines = [];
     let heal = 0;
@@ -139,6 +297,72 @@ export class HealingMixin {
       }
     };
 
+    if (mode === "reanimate") {
+      if (!plan.medicTalents.reanimate) {
+        ui.notifications?.warn?.("Для реанимации требуется талант «Reanimate / Реанимировать».");
+        return { ok: false, reason: "missingTalent" };
+      }
+      const sceneId = globalThis.canvas?.scene?.id || "no-scene";
+      const usedScene = medic.getFlag?.("warhammer-dbc", "reanimateUsedScene") ?? medic.flags?.["warhammer-dbc"]?.reanimateUsedScene;
+      if (usedScene === sceneId) {
+        ui.notifications?.warn?.(`${medic.name}: «Реанимировать» уже использовано в этом бою/сцене (1/сцену).`);
+        return { ok: false, reason: "alreadyUsed" };
+      }
+      const ipCur = Number(medic.system?.fate?.value) || 0;
+      if (ipCur < 1) {
+        ui.notifications?.warn?.(`${medic.name}: требуется 1 Очко Бесчестия/Судьбы для «Реанимировать».`);
+        return { ok: false, reason: "noIp" };
+      }
+      const corB = Math.floor((Number(medic.system?.corruption?.value) || 0) / 10);
+      if (medic.isOwner) {
+        await medic.update({
+          "system.fate.value": ipCur - 1,
+          "flags.warhammer-dbc.reanimateUsedScene": sceneId
+        });
+      }
+      if (patient.isOwner) {
+        await patient.update({ "system.wounds.value": 0, "system.wounds.critical": 0 });
+      } else {
+        lines.push(`${rollIcon("warn","#ffb84d")}Нет прав на лист цели — ГМ должен поднять Раны пациента до 0 вручную.`);
+      }
+      lines.push(`${rollIcon("skull","#c98bff")}<b>Реанимировать</b> (1 ОБ, полное действие, 1/бой): труп возвращён к жизни с <b>0 Ран</b> и <b>Оглушён на 1 Раунд</b>.`);
+      lines.push(`<i>Условие: смерть ≤ ${corB} Раундов назад (Cor.b); не действует при уничтоженной голове или убийстве Варп-оружием / Выжиганием Души.</i>`);
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor: medic }),
+        content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("heart","#ff8a8a")}Реанимация — ${esc(patient.name)}</div><div class="roll-threshold">${lines.join("<br/>")}</div></div>`
+      }, chatMode()));
+      return { ok: true, mode: "reanimate", healed: 0 };
+    }
+
+    if (mode === "placebo") {
+      if (!plan.medicTalents.placebo) {
+        ui.notifications?.warn?.("Для применения Плацебо требуется талант «Placebo / Плацебо».");
+        return { ok: false, reason: "missingTalent" };
+      }
+      const medFat = this._getFatiguePenalty?.("int") ?? 0;
+      const intTot = Number(medic.system?.characteristics?.int?.total) || 0;
+      const decRank = medic.system?.skills?.deceive?.rank || "untrained";
+      const decAdv = ({ untrained: -20, knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 })[decRank] ?? -20;
+      const decMisc = Number(medic.system?.skills?.deceive?.miscBonus) || 0;
+      const decInt = intTot + decAdv + decMisc;
+      const medVal = medSkill() - 10;
+      const baseThr = Math.min(decInt, medVal);
+      const eff = baseThr + effMod + medFat;
+      const roll = await new Roll("1d100").evaluate(); rolls.push(roll);
+      const t = evalTest(roll.total, eff, testOpts(medic, "int"));
+      lines.push(`${rollIcon("heart","#8fd0ff")}<b>Плацебо</b> (полудействие, комб. Deceive(I) ${decInt} / Medicae−10 ${medVal}): порог <b>${eff}</b>, бросок <b>${roll.total}</b> — ${t.success ? `<span class="roll-success">Успех (${t.deg})</span>` : `<span class="roll-failure">Провал (${t.deg})</span>`}`);
+      if (t.success) {
+        lines.push(`Цель получает иммунитет к эффектам Усталости, урона в Характеристики и текущим Критическим Эффектам на <b>${t.deg}</b> Раундов (1/бой на цель).`);
+      }
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor: medic }),
+        content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("heart","#ff8a8a")}Плацебо — ${esc(patient.name)}</div><div class="roll-threshold">${lines.join("<br/>")}</div></div>`,
+        rolls,
+        sound: CONFIG.sounds.dice
+      }, chatMode()));
+      return { ok: true, mode: "placebo", success: t.success, rounds: t.success ? t.deg : 0 };
+    }
+
     if (mode === "sacrifice") {
       if (!isDaemon) {
         ui.notifications?.warn("Ритуальное Жертвоприношение доступно только для лечения демонов.");
@@ -148,49 +372,70 @@ export class HealingMixin {
       const flList = Array.isArray(medic.system.groupSkills?.forbiddenLore) ? medic.system.groupSkills.forbiddenLore : [];
       const flItem = flList.find(g => /daemon|демон/i.test(g.specialty || ""));
       const flTotal = flItem?.total ?? ((medic.system.characteristics?.int?.total ?? 20) - 20);
-      const eff = flTotal + 20 + mod;
+      const eff = flTotal + 20 + effMod;
       const roll = await new Roll("1d100").evaluate(); rolls.push(roll);
       const _t = evalTest(roll.total, eff, testOpts(medic, "int"));
-      lines.push(`${rollIcon("skull","#c98bff")}<b>Ритуальное Жертвоприношение</b>: For.Lore(Daemons) ${flTotal} + 20${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""} → порог <b>${eff}</b>, бросок <b>${roll.total}</b> — ${_t.success ? `<span class="roll-success">Успех (${_t.deg})</span>` : `<span class="roll-failure">Провал (${_t.deg})</span>`}`);
+      lines.push(`${rollIcon("skull","#c98bff")}<b>Ритуальное Жертвоприношение</b>: For.Lore(Daemons) ${flTotal} + 20${effMod ? ` ${effMod >= 0 ? "+" : ""}${effMod}` : ""} → порог <b>${eff}</b>, бросок <b>${roll.total}</b> — ${_t.success ? `<span class="roll-success">Успех (${_t.deg})</span>` : `<span class="roll-failure">Провал (${_t.deg})</span>`}`);
       if (_t.success) {
         const hRoll = await new Roll("1d5").evaluate(); rolls.push(hRoll);
-        heal = Math.max(0, hRoll.total + _t.deg + bonus);
-        lines.push(`Лечение жертвой: 1d5 (<b>${hRoll.total}</b>) + СУ (<b>${_t.deg}</b>)${bonus ? ` + ${bonus}` : ""} = <b>${heal}</b> Ран.`);
+        heal = Math.max(0, hRoll.total + _t.deg + effBonus);
+        lines.push(`Лечение жертвой: 1d5 (<b>${hRoll.total}</b>) + СУ (<b>${_t.deg}</b>)${effBonus ? ` + ${effBonus}` : ""} = <b>${heal}</b> Ран.`);
       }
     } else if (mode === "firstAid" && isDaemon) {
-      if (patient.system.wounds?.firstAidUsed) {
+      if (patient.system.wounds?.firstAidUsed && !plan.allowRestitching) {
         ui.notifications.warn(`${patient.name}: Первая Помощь уже оказывалась после этого урона.`);
         return;
+      }
+      if (patient.system.wounds?.firstAidUsed && plan.allowRestitching) {
+        lines.push(`<i>Перешивание: повтор неудачной Первой Помощи (в пределах I.b минут).</i>`);
       }
       const wpTot = medic.system.characteristics?.wp?.total ?? 0;
       const wpB   = medic.system.characteristics?.wp?.bonus ?? 0;
       const fatPen = this._getFatiguePenalty?.("wp") ?? 0;
-      const testMod = ({ light: 10, heavy: 0, critical: -10 }[lvl.key]) + mod + fatPen;
+      const testMod = ({ light: 10, heavy: 0, critical: -10 }[lvl.key]) + effMod + fatPen;
       const eff = wpTot + testMod;
       const roll = await new Roll("1d100").evaluate(); rolls.push(roll);
       const _t = evalTest(roll.total, eff, testOpts(medic, "wp"));
       lines.push(`${rollIcon("warp","#c98bff")}<b>Первая Помощь демону</b> (${lvl.label}): Сила Воли ${wpTot}${testMod >= 0 ? "+" : ""}${testMod} → порог <b>${eff}</b>, бросок <b>${roll.total}</b> — ${_t.success ? `<span class="roll-success">Успех (${_t.deg})</span>` : `<span class="roll-failure">Провал (${_t.deg})</span>`}`);
-      heal = _t.success ? Math.max(0, wpB + bonus) : 0;
+      heal = _t.success ? Math.max(0, wpB + effBonus) : 0;
       if (!_t.success) lines.push(`Восстановление: 0 — Первая Помощь израсходована.`);
       await markFirstAidUsed();
     } else if (mode === "firstAid") {
-      if (patient.system.wounds?.firstAidUsed) {
+      if (patient.system.wounds?.firstAidUsed && !plan.allowRestitching) {
         ui.notifications.warn(`${patient.name}: Первая Помощь уже оказывалась после этого урона.`);
         return;
       }
-      const medFat  = this._getFatiguePenalty?.("int") ?? 0;
-      const testMod = ({ light: 10, heavy: 0, critical: -10 }[lvl.key]) + mod + medFat;
-      const skill   = medSkill();
-      const eff     = skill + testMod;
-      const roll    = await new Roll("1d100").evaluate(); rolls.push(roll);
-      const rv      = roll.total;
-      // Общий тест (стр. 25): 1–5 / 96+ — крит., Предел ≤0 — провал.
-      const _t      = evalTest(rv, eff, testOpts(medic, "int"));
-      const success = _t.success;
-      const deg     = _t.deg;
-      const baseHeal = { light: medic.system.characteristics?.int?.bonus ?? 0, heavy: 2, critical: 1 }[lvl.key];
-      lines.push(`${rollIcon("heart","#ff8a8a")}<b>Первая Помощь</b> (${lvl.label}): Медика ${skill}${testMod >= 0 ? "+" : ""}${testMod}${medFat ? " (уст.)" : ""} → порог <b>${eff}</b>, бросок <b>${rv}</b> — ${success ? `<span class="roll-success">Успех (${deg})</span>` : `<span class="roll-failure">Провал (${deg})</span>`}`);
-      heal = success ? Math.max(0, baseHeal + bonus) : 0;
+      if (patient.system.wounds?.firstAidUsed && plan.allowRestitching) {
+        lines.push(`<i>Перешивание: повтор неудачной Первой Помощи (в пределах I.b минут).</i>`);
+      }
+      if (plan.fastStitchesActive) {
+        lines.push(`<i>Быстрые Стежки (${plan.fastStitchesAction}): I.b для лёгких ран считается ${plan.effectiveIb}.</i>`);
+      }
+      if (plan.radicalTier > 0) {
+        lines.push(`<i>Радикальное Лечение: ${plan.radicalMod} к тесту → +${plan.radicalHealBonus} Ран при успехе.</i>`);
+      }
+      if (plan.assistants > 0) {
+        lines.push(`<i>Ассистенты: ${plan.assistants} (+${plan.assistantTestMod} к тесту${plan.assistantHealBonus ? `, Консилиум +${plan.assistantHealBonus} Ран` : ""}).</i>`);
+      }
+      const baseHeal = { light: plan.effectiveIb, heavy: 2, critical: 1 }[lvl.key];
+      let success = false;
+      if (plan.autoSuccess) {
+        success = true;
+        lines.push(`${rollIcon("heart","#ff8a8a")}<b>Первая Помощь</b> (${lvl.label}) — <b>Просто Царапина</b>: <span class="roll-success">автоматический успех</span>!`);
+      } else {
+        const medFat  = this._getFatiguePenalty?.("int") ?? 0;
+        const testMod = ({ light: 10, heavy: 0, critical: -10 }[lvl.key]) + effMod + medFat;
+        const skill   = medSkill();
+        const eff     = skill + testMod;
+        const roll    = await new Roll("1d100").evaluate(); rolls.push(roll);
+        const rv      = roll.total;
+        // Общий тест (стр. 25): 1–5 / 96+ — крит., Предел ≤0 — провал.
+        const _t      = evalTest(rv, eff, testOpts(medic, "int"));
+        success = _t.success;
+        const deg = _t.deg;
+        lines.push(`${rollIcon("heart","#ff8a8a")}<b>Первая Помощь</b> (${lvl.label}): Медика ${skill}${testMod >= 0 ? "+" : ""}${testMod}${medFat ? " (уст.)" : ""} → порог <b>${eff}</b>, бросок <b>${rv}</b> — ${success ? `<span class="roll-success">Успех (${deg})</span>` : `<span class="roll-failure">Провал (${deg})</span>`}`);
+      }
+      heal = success ? Math.max(0, baseHeal + effBonus) : 0;
       if (!success) lines.push(`Восстановление: 0 — Первая Помощь израсходована.`);
       await markFirstAidUsed();
     } else {
@@ -208,19 +453,23 @@ export class HealingMixin {
         else if (mode === "rest") effMode = "bedRest";
         if (effMode !== mode) lines.push(`<i>Как Космодесантник: режим «${({passive:"Пассивное",rest:"Отдых"})[mode]}» считается как «${({rest:"Отдых",bedRest:"Постельный режим"})[effMode]}».</i>`);
       }
+      if (plan.assistants > 0 && plan.assistantHealBonus > 0) {
+        lines.push(`<i>Консилиум: ${plan.assistants} асс. → +${plan.assistantHealBonus} Ран.</i>`);
+      }
       // Мед. уход.
       let key = lvl.key;
       if (care) {
         const medFat  = this._getFatiguePenalty?.("int") ?? 0;
-        const careMod = (lvl.key === "critical" ? -10 : 0) + mod + medFat;
+        const careAsst = plan.assistants * 10;
+        const careMod = (lvl.key === "critical" ? -10 : 0) + mod + careAsst + medFat;
         const eff  = medSkill() + careMod;
         const roll = await new Roll("1d100").evaluate(); rolls.push(roll);
         const ok   = evalTest(roll.total, eff, testOpts(medic, "int")).success;
         if (lvl.key === "critical") {
-          lines.push(`${rollIcon("heart","#ff8a8a")}<b>Мед. уход</b> (крит): Медика−10${mod ? `${mod >= 0 ? "+" : ""}${mod}` : ""}${medFat ? " −10 (уст.)" : ""} → порог <b>${eff}</b>, бросок <b>${roll.total}</b> — ${ok ? `<span class="roll-success">Успех — лечится как тяжёлый</span>` : `<span class="roll-failure">Провал</span>`}`);
+          lines.push(`${rollIcon("heart","#ff8a8a")}<b>Мед. уход</b> (крит): Медика−10${(mod + careAsst) ? `${(mod + careAsst) >= 0 ? "+" : ""}${mod + careAsst}` : ""}${medFat ? " −10 (уст.)" : ""} → порог <b>${eff}</b>, бросок <b>${roll.total}</b> — ${ok ? `<span class="roll-success">Успех — лечится как тяжёлый</span>` : `<span class="roll-failure">Провал</span>`}`);
           if (ok) key = "heavy";
         } else {
-          lines.push(`${rollIcon("heart","#ff8a8a")}<b>Мед. уход</b>: Медика+0${mod ? `${mod >= 0 ? "+" : ""}${mod}` : ""}${medFat ? " −10 (уст.)" : ""} → порог <b>${eff}</b>, бросок <b>${roll.total}</b> — ${ok ? `<span class="roll-success">Успех — период до 8 часов</span>` : `<span class="roll-failure">Провал</span>`}`);
+          lines.push(`${rollIcon("heart","#ff8a8a")}<b>Мед. уход</b>: Медика+0${(mod + careAsst) ? `${(mod + careAsst) >= 0 ? "+" : ""}${mod + careAsst}` : ""}${medFat ? " −10 (уст.)" : ""} → порог <b>${eff}</b>, бросок <b>${roll.total}</b> — ${ok ? `<span class="roll-success">Успех — период до 8 часов</span>` : `<span class="roll-failure">Провал</span>`}`);
         }
       }
       const modeLabel = { rest: "Отдых", bedRest: "Постельный режим", passive: "Пассивное лечение" }[effMode];
@@ -240,11 +489,14 @@ export class HealingMixin {
         const roll = await new Roll("1d100").evaluate(); rolls.push(roll);
         const ok   = evalTest(roll.total, tv, testOpts(patient, "t")).success;
         lines.push(`${rollIcon("heart","#8fd0ff")}<b>${modeLabel}</b> (${lblOf[key]}): тест T+0${mod ? `${mod >= 0 ? "+" : ""}${mod}` : ""} → порог <b>${tv}</b>, бросок <b>${roll.total}</b> — ${ok ? `<span class="roll-success">Успех</span>` : `<span class="roll-failure">Провал</span>`}`);
-        heal = ok ? Math.max(0, 1 + bonus) : 0;
+        heal = ok ? Math.max(0, 1 + effBonus) : 0;
       } else {
-        heal = amount > 0 ? Math.max(0, amount + bonus) : 0;
-        lines.push(`${rollIcon("heart","#8fd0ff")}<b>${modeLabel}</b> (${lblOf[key]}): восстановление <b>${amount}</b>${bonus && amount > 0 ? ` + ${bonus} (доп.)` : ""} Ран${amount === 0 ? " — нет лечения" : ""}.`);
+        heal = amount > 0 ? Math.max(0, amount + effBonus) : 0;
+        lines.push(`${rollIcon("heart","#8fd0ff")}<b>${modeLabel}</b> (${lblOf[key]}): восстановление <b>${amount}</b>${effBonus && amount > 0 ? ` + ${effBonus} (доп.)` : ""} Ран${amount === 0 ? " — нет лечения" : ""}.`);
       }
+    }
+    if (plan.patientTalents.letItFlow) {
+      lines.push(`<i>Пусть Льётся (пациент): смерть от Кровотечения заменяется на 1 Усталость; может не затягивать Кровотечение Ларраманом.</i>`);
     }
 
     // Применяем (не больше, чем не хватает Ран).
@@ -258,6 +510,10 @@ export class HealingMixin {
         try {
           await patient.update(_computeWoundHealing(patient.system, applied));
           lines.push(`${rollIcon("heart","#ff8a8a")}Восстановлено Ран: <b>${applied}</b>${applied < heal ? ` (ограничено нехваткой)` : ""}.`);
+          if (patient.system?.conditions?.crippling) {
+            await clearCripplingStatus(patient);
+            lines.push(`${rollIcon("heart","#8fd0ff")}Статус <b>Увечье (Crippling)</b> снят оказанной медицинской помощью.`);
+          }
         } catch (e) {
           console.warn("warhammer-dbc | wound healing update:", e);
           lines.push(`${rollIcon("warn","#ffb84d")}Не удалось обновить Раны цели — восстановите <b>${applied}</b> Ран вручную.`);

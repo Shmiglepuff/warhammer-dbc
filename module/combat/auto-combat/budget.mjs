@@ -8,6 +8,8 @@ import {
 } from "../../automation/combat/reaction-tracker.mjs";
 import { getFlag, getSetting, setFlag } from "../../automation/core/utils.mjs";
 import { actorItemsArray } from "../../helpers/utils.mjs";
+import { tickCripplingOnAction } from "../weapon-fx-wave4.mjs";
+import { applyDamageToActor } from "../damage.mjs";
 
 const NS = "warhammer-dbc";
 const ELDAR_AGILITY_RE = /Eldar Agility|Эльдарская Ловкость/i;
@@ -285,7 +287,24 @@ export async function spendAP(actor, cost = 1) {
   if (b.ap < cost) {
     ui.notifications?.warn(`${actor.name}: недостаточно ОД (было ${b.ap}, нужно ${cost}) — учтено до 0.`);
   }
-  return setTurnBudget(c, { ap: nextAp });
+  const updated = await setTurnBudget(c, { ap: nextAp });
+  const prevSpent = Math.max(0, b.apMax - b.ap);
+  const nowSpent = Math.max(0, b.apMax - nextAp);
+  if (prevSpent < 2 && nowSpent >= 2) {
+    const crip = tickCripplingOnAction(actor, { apSpent: nowSpent, fullAction: cost >= 2, physical: true });
+    if (crip?.triggered && crip.damage > 0) {
+      ui.notifications?.warn(`${actor.name}: ${crip.note}`);
+      await applyDamageToActor(actor, {
+        rawDamage: crip.damage,
+        damageType: crip.damageType || "rending",
+        hitLocation: crip.location || "Торс",
+        unsoakable: true,
+        weaponName: "Увечье (Crippling)",
+        attackerName: "Увечье"
+      });
+    }
+  }
+  return updated;
 }
 
 /** Списание Реакции одной записью (без дублирующего setFlag typedReactions). */

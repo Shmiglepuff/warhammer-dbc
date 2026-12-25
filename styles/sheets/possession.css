@@ -6,7 +6,7 @@
 
 .warhammer-dbc .possession-tab {
   --gc: #b477ff; --glow: color-mix(in srgb, var(--gc) 88%, transparent);
-  position: relative; overflow-x: hidden; overflow-y: visible;
+  position: relative; overflow-x: clip; overflow-y: visible;
   font-family: var(--cs-f-ui, var(--wf-ui, sans-serif));
   font-size: calc(14px + var(--wfz2, 0px)); line-height: 1.4;
   padding: 26px 10px 12px; color: var(--cs-ink, #d8cde8);
@@ -25,7 +25,7 @@
 
 /* ── Бегущие руны True Tongue ─────────────────────────── */
 .warhammer-dbc .poss-runeband {
-  position: absolute; top: 0; left: 0; right: 0; height: 26px;
+  position: absolute; top: 0; left: 0; right: 0; height: 26px; overflow: clip;
   color: var(--gc); opacity: 0.5; pointer-events: none;
   -webkit-mask: linear-gradient(90deg, transparent, #000000 12%, #000000 88%, transparent);
           mask: linear-gradient(90deg, transparent, #000000 12%, #000000 88%, transparent);

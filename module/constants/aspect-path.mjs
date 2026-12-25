@@ -34,20 +34,40 @@ function _actorItemsArray(actor) {
   return [...(actor.items.values?.() ?? actor.items ?? [])];
 }
 
+function _extractNames(raw) {
+  if (!raw) return [];
+  const arr = Array.isArray(raw)
+    ? raw
+    : (typeof raw === "string"
+      ? [raw]
+      : (typeof raw === "object"
+        ? ((raw.name || raw.label || raw.key) ? [raw] : Object.values(raw))
+        : []));
+  return arr
+    .map(e => (typeof e === "string" ? e : `${e?.key || ""} ${e?.label || ""} ${e?.name || ""}`.trim()))
+    .filter(Boolean);
+}
+
 /** Соответствует ли персонаж указанному Пути Аспекта / Аэльдари (например, «Воющие Баньши» или «Провидцы/Путевидцы»). */
 export function matchesAspectPath(actor, reqPathRaw) {
   const req = String(reqPathRaw || "").trim();
   if (!req) return true;
   if (!actor) return false;
   const sys = actor.system || {};
-  const paths = Array.isArray(sys.aeldariPaths) ? sys.aeldariPaths : [];
-  const elites = Array.isArray(sys.elites)
-    ? sys.elites.map(e => (typeof e === "string" ? e : e?.name || ""))
-    : [];
+  const paths = [
+    ..._extractNames(sys.paths),
+    ..._extractNames(sys.aeldariPaths)
+  ];
+  const elites = [
+    ..._extractNames(sys.eliteArchetype),
+    ..._extractNames(sys.eliteArchetypes),
+    ..._extractNames(sys.chosenElites),
+    ..._extractNames(sys.elites)
+  ];
   const hay = [
     String(sys.archetype || ""),
     ...elites,
-    ...paths.map(p => `${p?.key || ""} ${p?.label || ""} ${p?.name || ""}`),
+    ...paths,
     ..._actorItemsArray(actor)
       .filter(i => i?.type === "trait" || i?.type === "talent")
       .map(i => String(i.name || ""))

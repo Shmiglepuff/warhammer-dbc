@@ -56,7 +56,7 @@
 
 /* ── Шапка-апофеоз ────────────────────────────────────── */
 .warhammer-dbc .dp-header {
-  position: relative; overflow: hidden; border-radius: 8px; margin-bottom: 6px;
+  position: relative; overflow: clip; border-radius: 8px; margin-bottom: 6px;
   border: 1px solid color-mix(in srgb, var(--gc) 45%, var(--c-1a1030));
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.65), 0 0 22px -6px var(--glow);
   background: linear-gradient(180deg, var(--c-120a20), var(--c-080412));
@@ -215,7 +215,7 @@
 }
 .warhammer-dbc .dp-truename {
   display: flex; align-items: center; gap: 8px; font-size: 0.68em; letter-spacing: 0.12em;
-  color: var(--c-8a7fb0); font-weight: 700; flex-shrink: 0;
+  color: var(--c-8a7fb0); font-weight: 700; flex-shrink: 0; white-space: nowrap;
 }
 .warhammer-dbc .dp-truename input[type=text] {
   background: rgba(0, 0, 0, 0.45); border: 1px solid color-mix(in srgb, var(--gc) 40%, var(--c-2a1e44));

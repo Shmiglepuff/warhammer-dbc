@@ -5,6 +5,83 @@ import { parseWeaponCapacity, SHIP_WEAPON_ARCS, WC_ORDER, isShipNodeDown } from 
 import { SHIP_PROPERTIES } from "../../constants/ship-properties.mjs";
 import { resolveHullShipType } from "../../constants/ship-tokens.mjs";
 import { crossedThresholds, DAEMON_SHIP_DP, SHIP_DEFILEMENT_THRESHOLDS } from "../../constants/ship-corruption.mjs";
+import { resolveShipCrewTalents } from "../../constants/void-crew-talents.mjs";
+import { resolveActor } from "../../helpers/actor-resolve.mjs";
+
+function _readShipFlag(actor, key) {
+  try {
+    if (typeof actor?.getFlag === "function") return actor.getFlag("warhammer-dbc", key);
+  } catch { /* ignore */ }
+  return actor?.flags?.["warhammer-dbc"]?.[key];
+}
+
+function _resolveOfficerEntries(actor, system) {
+  const roster = Array.isArray(system?.officers) ? system.officers : [];
+  const out = [];
+  for (const o of roster) {
+    if (!o) continue;
+    const off = o.actor || ((o.uuid || o.actorId) ? resolveActor({ uuid: o.uuid, id: o.actorId }) : null);
+    if (!off) continue;
+    const role = String(o.title || o.post || o.role || "Офицер");
+    out.push({ role, post: role, actor: off });
+  }
+  return out;
+}
+
+function _readBridgeRuntimeState(actor) {
+  const raw = _readShipFlag(actor, "bridgeEffects");
+  const list = (raw && typeof raw === "object" && !Array.isArray(raw)) ? Object.values(raw).filter(e => e && typeof e === "object") : [];
+  const out = {
+    list,
+    ownBsMod: 0, enemyHitMod: 0, mnBonus: 0, dtBonus: 0,
+    aimerBonus: 0, lockOnWeaponId: "", putBacksBonus: 0, putBacksScope: "",
+    vulnerabilityActive: false, repelBoardersBonus: 0,
+    cmLossReduce: 0, cpLossReduce: 0, ignoreWarpRoll: "", noFireThisTurn: false
+  };
+  for (const eff of list) {
+    const d = eff.data || {};
+    if (d.ownBsMod) out.ownBsMod += Number(d.ownBsMod) || 0;
+    if (d.enemyHitMod) out.enemyHitMod += Number(d.enemyHitMod) || 0;
+    if (eff.key === "aidSpirit" && d.bonus) {
+      if (d.stat === "dt") out.dtBonus += Number(d.bonus) || 0;
+      else out.mnBonus += Number(d.bonus) || 0;
+    }
+    if (eff.key === "lockOn" && d.aimerBonus) {
+      out.aimerBonus += Number(d.aimerBonus) || 0;
+      if (d.weaponId) out.lockOnWeaponId = String(d.weaponId);
+    }
+    if (eff.key === "putBacks" && d.bonus) {
+      out.putBacksBonus += Number(d.bonus) || 0;
+      out.putBacksScope = String(d.scope || "weapon");
+    }
+    if (eff.key === "vulnerability") out.vulnerabilityActive = true;
+    if (eff.key === "repelBoarders" && d.boardingBonus) out.repelBoardersBonus += Number(d.boardingBonus) || 0;
+    if (eff.key === "holdFast" && d.cmLossReduce) out.cmLossReduce += Number(d.cmLossReduce) || 0;
+    if (eff.key === "triage" && d.cpLossReduce) out.cpLossReduce += Number(d.cpLossReduce) || 0;
+    if (eff.key === "warpGuidance" && d.ignoreWarpRoll) out.ignoreWarpRoll = String(d.ignoreWarpRoll);
+    if (d.noFireThisTurn) out.noFireThisTurn = true;
+  }
+  return out;
+}
+
+function _readVoidPsychicRuntimeState(actor) {
+  const raw = _readShipFlag(actor, "voidPsychic");
+  const src = (raw && typeof raw === "object") ? raw : {};
+  const active = (src.active && typeof src.active === "object") ? src.active : {};
+  const list = Object.values(active).filter(e => e && typeof e === "object");
+  const tempVS = Math.max(0, Number(src.tempVS) || 0);
+  const incomingHitPenalty = Number(active.premonition?.data?.incomingHitPenalty) || 0;
+  const nextShotBsBonus = Number(active.takingTheShot?.data?.nextShotBsBonus) || 0;
+  const maneuverBonusDos = Number(active.diviningTheWay?.data?.maneuverBonusDos) || 0;
+  const longActionBonus = Number(active.theTiesThatBind?.data?.longActionBonus) || 0;
+  const maskPenalty = Number(active.maskOfTheVoid?.data?.enemyBsPenalty) || 0;
+  const tenebroMaze = Boolean(active.darkLabyrinth || active.dimensionalLabyrinth);
+  return {
+    list, active, tempVS, incomingHitPenalty, nextShotBsBonus,
+    maneuverBonusDos, longActionBonus, maskPenalty, tenebroMaze,
+    boardingDefBonus: tenebroMaze ? 20 : 0
+  };
+}
 
 const LOC_REQ_ARC_MAP = Object.freeze({
   "н": "prow",
@@ -311,27 +388,46 @@ export function prepareShipData(actor, system = actor.system) {
   moraleMaxBonus -= weakSpiritDp * 5;
   const nextThr   = SHIP_DEFILEMENT_THRESHOLDS.find(t => dp < t.dp);
 
+  const crewTalents = resolveShipCrewTalents(_resolveOfficerEntries(actor, system));
+  const bridgeEffects = _readBridgeRuntimeState(actor);
+  const voidPsychic = _readVoidPsychicRuntimeState(actor);
+  const warpCombatActive = Boolean(_readShipFlag(actor, "warpCombat"));
+
+  // Пассивные бонусы корабельных талантов офицеров экипажа и активных приказов/психотехник.
+  mods.manoeuvrability += crewTalents.mnBonus;
+  mods.detection += crewTalents.dtBonus;
+  mods.speed += crewTalents.spdBonus;
+  mods.armour += crewTalents.armourBonus;
+  mods.voidShields += crewTalents.vsBonus;
+  crBonus += crewTalents.crBonus;
+  repairTechBonus += crewTalents.repairBonus;
+  boardingDef += crewTalents.boardingBonus + bridgeEffects.repelBoardersBonus + voidPsychic.boardingDefBonus;
+  cmLossMod -= crewTalents.moraleLossReduce;
+  cpLossMod -= crewTalents.cpLossReduce;
+
   const hiMax    = (Number(hb.hullIntegrity) || 0) + mods.hullIntegrity;
   const cpNow    = Number(system.crew?.population) || 0;
   const cmNow    = Number(system.crew?.morale) || 0;
   const crippled = hiMax > 0 && (((Number(system.hullIntegrity?.value) || 0) <= 0) || cpNow <= 20);
   // По таблицам CREW_MORALE_TABLE и CREW_POP_TABLE (constants/ship.mjs):
   // С. 125. Пороги потерь CP и CM действуют совместно.
-  // Command: CM ≤ 80 → −5, CM ≤ 50 → −15, CM ≤ 10 → −30; плюс CP ≤ 40 → −5.
+  // Command: CM ≤ 80 → −5, CM ≤ 50 → −15, CM ≤ 10 → −30 (снимается талантом Disciplinary Officer); плюс CP ≤ 40 → −5.
   const bsPenalty       = cmNow <= 40 ? -10 : (cmNow <= 60 ? -5 : 0);
-  const cmdPenalty      = (cmNow <= 10 ? -30 : (cmNow <= 50 ? -15 : (cmNow <= 80 ? -5 : 0))) + (cpNow <= 40 ? -5 : 0);
+  const cmCmdPenalty    = crewTalents.flags?.ignoreCmCommandPenalty ? 0 : (cmNow <= 10 ? -30 : (cmNow <= 50 ? -15 : (cmNow <= 80 ? -5 : 0)));
+  const cmdPenalty      = cmCmdPenalty + (cpNow <= 40 ? -5 : 0);
   const cpManPen        = (hiMax > 0 && cpNow <= 50) ? -10 : 0;
   const cmManPen = hiMax > 0 ? (cmNow <= 10 ? -20 : cmNow <= 40 ? -10 : 0) : 0;
   const moraleCollapse = hiMax > 0 && cmNow <= 10;
   const mode = distributePower(stores, powerGen, powerUsed, cv("voidShields"), onFumes);
   const normalSpeed = Math.max(0, cv("speed") + mode.speed);
   const effSpeed = onFumes ? 1 : Math.floor(normalSpeed / (crippled ? 2 : 1) / (moraleCollapse ? 2 : 1));
-  const effMan = cv("manoeuvrability") + (crippled ? -10 : 0) + cpManPen + cmManPen + mode.mn;
-  const effDet = cv("detection") + (crippled ? -10 : 0) + (moraleCollapse ? -10 : 0);
+  const effMan = cv("manoeuvrability") + (crippled ? -10 : 0) + cpManPen + cmManPen + mode.mn + bridgeEffects.mnBonus;
+  const effDet = cv("detection") + (crippled ? -10 : 0) + (moraleCollapse ? -10 : 0) + bridgeEffects.dtBonus + (warpCombatActive ? -10 : 0);
   const { headway, headwayLoaded } = shipHeadway({ hull: hb, baseSpeed: baseHullSpeed,
     speed: effSpeed, thrust, hullThrust, cargo: lcUsed, capacity: lcMax, onFumes });
   const shieldCapacity = stores.halfShields ? Math.ceil(mode.vs / 2) : mode.vs;
-  const shieldLive = system.voidShieldsDown ? 0 : Math.max(0, shieldCapacity - Math.max(0, Number(stores.shieldSpent) || 0));
+  const shieldBaseLive = system.voidShieldsDown ? 0 : Math.max(0, shieldCapacity - Math.max(0, Number(stores.shieldSpent) || 0));
+  const shieldLive = shieldBaseLive + voidPsychic.tempVS;
   const effectiveShipType = resolveHullShipType(hullItem, system.shipType);
 
   if (augurRange > 0) effectiveDistance.augur += augurRange - 20;
@@ -399,6 +495,15 @@ export function prepareShipData(actor, system = actor.system) {
       cpLoss: cpLossMod, boardingDef, repairHiBonus, silentRun, augurVs
     },
     dpMods: { reduce: dpReduce, floor: dpFloor, extra: dpExtra },
+    crewTalents,
+    bridgeEffects,
+    voidPsychic,
+    warpCombat: {
+      active: warpCombatActive,
+      dtPenalty: warpCombatActive ? -10 : 0,
+      noOrdnance: warpCombatActive,
+      noBoarding: warpCombatActive
+    },
     defilement: {
       value: dp, crossed: crossed.length, levels: crossed.map(t => t.name),
       weakSpirit: weakSpiritDp, isDaemon, nextDp: nextThr?.dp || null

@@ -76,6 +76,11 @@ function hasTraitOrItem(actor, re, types = null) {
   return false;
 }
 
+/** Проверяет наличие таланта Digital Hatred / Цифровая Ненависть. */
+export function actorHasDigitalHatred(actor) {
+  return hasTraitOrItem(actor, RE_TALENT_DIGITAL_HATRED, ["talent", "ability", "trait"]);
+}
+
 /** Найти установленный имплант/кибернетику актора по regex (с лучшим качеством, учитывая +1Q Максимуса). */
 export function findInstalledImplant(actor, re, opts = null) {
   const src = opts?.installedImplants ?? actorItemsArray(actor);
@@ -609,7 +614,9 @@ export function evaluateOpposedCyberHack({
   attackerRoll = 50,
   defenderRoll = null,
   forcedWin = null,
-  forcedDos = null
+  forcedDos = null,
+  isHatedTarget = false,
+  digitalHatred = false
 }) {
   const method = HACK_METHODS[methodKey];
   if (!method) return { blocked: true, blockedReason: `Неизвестный метод взлома: ${methodKey}` };
@@ -680,7 +687,10 @@ export function evaluateOpposedCyberHack({
 
   // 3. Порог атакующего
   const xClean = method.variableX ? Math.max(1, Math.trunc(Number(xVal) || 1)) : 0;
-  const cogCost = method.variableX ? xClean : (method.cogCost || 0);
+  const baseCogCost = method.variableX ? xClean : (method.cogCost || 0);
+  const isHostileTechMethod = Boolean(method.requiresTechpriest && method.key !== "techsorcismPurge");
+  const digitalHatredDiscount = (isHostileTechMethod && atkDef.hasDigitalHatred && (isHatedTarget || digitalHatred) && baseCogCost > 0) ? 1 : 0;
+  const cogCost = Math.max(0, baseCogCost - digitalHatredDiscount);
   const ironEval = method.iron && method.iron !== "Comm Leach"
     ? evaluateTechIron(attacker, method.iron)
     : { ok: true, ironMod: 0, ironIbDelta: 0, summary: "" };
@@ -859,6 +869,7 @@ export function evaluateOpposedCyberHack({
     blocked: false,
     method,
     cogCost,
+    digitalHatredDiscount,
     ironEval,
     ironMod,
     ironWarning,

@@ -178,7 +178,13 @@ test("v0.5.6 Weapons, Armor, Fields, Weapon Properties, Mods & Ammo", () => {
 
   // New & fixed weapons + multi-profiles
   assert.ok(byName(AELDARI_WEAPONS, "Лук Курноуса (Экзодиты) / Kurnous Bow (Exodite)"));
-  assert.ok(byName(AELDARI_WEAPONS, "Эмоциональный Взрыв / Emotional Explosion"));
+  assert.ok(byName(AELDARI_WEAPONS, "Глазная Вспышка / Eyeburst"));
+  assert.ok(byName(AELDARI_WEAPONS, "Эмпатия / Empathy"));
+  assert.ok(byName(AELDARI_WEAPONS, "Кома / Coma"));
+  assert.ok(byName(AELDARI_WEAPONS, "Haywire Charge / ЭМИ Заряд"));
+  assert.ok(byName(AELDARI_WEAPONS, "Агонатор"));
+  assert.equal(propOf(byName(AELDARI_WEAPONS, "Ракета: Звёздный Рой"), "devastating")?.rating, 1);
+  assert.equal(propOf(byName(AELDARI_WEAPONS, "Ракета: Вибро"), "devastating")?.rating, 2);
   assert.ok(byName(AELDARI_WEAPONS, "Копьё Рыцаря Экзодита / Spear of the Exodite Knight"));
   assert.equal(byName(AELDARI_WEAPONS, "Ветряная Глефа").system.damage, "1d10+9");
   assert.ok(byName(AELDARI_WEAPONS, "Ветряная Глефа").system.profiles.length >= 1);

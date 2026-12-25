@@ -313,7 +313,7 @@ export function gapActions({s,key,summaryLine:line,action:act,set,heal}){
   }
   if(key==="sands" && s.momentum)act("spare","Пощадить · 1 Момент","Вместо смертельного критического эффекта, отметьте жертву",u=>{
     const a=one();u.put("momentum",s.momentum-1);
-    u.apply=()=>a.update({"system.conditions.dead":false,"system.conditions.helpless":true});
+    u.apply=async()=>{await a.toggleStatusEffect?.("dead",{active:false});await a.update({"system.conditions.helpless":true});};
   });
   if(key==="rider")act("bond","Посвятить скакуна","Отметьте скакуна после 8 часов ритуала",u=>grant(u,[one()],clock,"steed",actor.uuid,permanent));
   if(key==="sin"){
@@ -364,4 +364,140 @@ export function gapActions({s,key,summaryLine:line,action:act,set,heal}){
         u.put(key,w.id,permanent);u.powers=[{_id:w.id,"system.quality":"best"}];
       });
   }
+  if(key==="forge"){
+    const bank=clamp(read(key),50);
+    line("Оболочка Сталкера",bank+" / 50 СУ · +30 крафт, ремонт, вселение");
+    if(bank<50)act("progress","Добавить успехи","Банк оболочки Адского Сталкера (50 СУ со всем оружием)",(u,n)=>u.put(key,clamp(bank+n,50),permanent),ask("Успехи крафта",50-bank));
+    if(bank>=50)act("finish","Собрать оболочку","Сбросить счётчик после сборки",set(key,0,permanent));
+  }
+  if(key==="oath"){
+    const count=int(read(key));
+    line("Истинные Имена",count+" · +30 Призыв, Владычество и социальные");
+    act("record","Записать Имя","После победы в Кольце Крови",set(key,count+1,permanent));
+  }
+  if(key==="transcribe"){
+    act("study","День обучения · Occult −10","Обучение психосиле у псайкера (не Чернокнижника)",async u=>{
+      const occ=sys.groupSkills?.scholasticLore?.find(r=>/occult|оккульт/i.test(r.spec||r.name));
+      const tn=Number(occ?.total ?? total(s,"int")-20)-10;
+      const r=evalTest(await u.roll("1d100","Транскрипция · предел "+tn),tn);
+      u.put(key,r.success?r.deg:-r.deg,1);
+    });
+    const last=read(key);
+    if(last)line("Обучение",last>0?("Успех ("+last+" СУ)"):("Провал · день впустую"));
+  }
+  if(key==="translate")line("Интерпретатор","Редкие дисциплины + Преимущество на Транскрипцию");
+  if(key==="rogoex")line("Рогоекс","For.Lore (Mechanicum) вместо Scrutiny/Intimidate/Interrogate против Механикум");
+  if(key==="warpDash"){
+    const used=int(read("warpDashCount"));
+    const dist=stat(actor,"ag")*3;
+    line("Варп-Рывок",dist+" м · использовано в сцене: "+used+(used===0?" (1-й бесплатно)":" (тест W+0)"));
+    if(once("warpDashRound"))act("dash","Нырнуть в тень · "+dist+" м",used===0?"Первый рывок в сцене бесплатен":"Требует W+0 (провал: +1 Порча и смещение 1d5 м)",async u=>{
+      u.put("warpDashRound",clock.round);
+      u.put("warpDashCount",used+1);
+      if(used>0){
+        const tn=total(s,"wp");
+        const r=evalTest(await u.roll("1d100","Варп-Рывок · W "+tn),tn);
+        if(!r.success){
+          u.changes["system.corruption.value"]=int(sys.corruption?.value)+1;
+          await u.roll("1d5","Варп-Рывок · смещение, м");
+        }
+      }
+    });
+  }
+  if(key==="consume"){
+    act("hunger","Конец боя без убийств · W−10","Провал — Frenzy на 1d5 Раундов",async u=>{
+      const tn=total(s,"wp")-10;
+      const r=evalTest(await u.roll("1d100","Ненасытность · W−10 ("+tn+")"),tn);
+      if(!r.success){
+        u.changes["system.conditions.frenzied"]=true;
+        await u.roll("1d5","Ненасытность · Раунды Ярости");
+      }
+    });
+  }
+  if(key==="cripple")line("Калечащий","+1 к Криту по цели Врасплох, Оглушённой, Подавленной или провалившей Страх");
+}
+
+// ── Чистые вспомогательные расчёты Волны 5B (Хаос, Повелители Ночи, Шаман) ──
+
+/** Лорд-Дискордант (Machine Spirit Thief): число украденных духов = max(Размер, ⌊I.b/3⌋). */
+export function machineSpiritCount(targetSize = 0, intBonus = 0) {
+  return Math.max(1, Math.trunc(Number(targetSize) || 0), Math.floor((Number(intBonus) || 0) / 3));
+}
+
+/** Кузнец Крови (Blood Shield): прирост аблативных Ран за убийство демоническим оружием (кап 2×W.b демона). */
+export function bloodShieldGain(currentAblative = 0, daemonWpBonus = 0) {
+  const wb = Math.max(0, Math.trunc(Number(daemonWpBonus) || 0));
+  const cap = wb * 2;
+  const cur = Math.max(0, Math.trunc(Number(currentAblative) || 0));
+  const next = Math.min(cap, cur + wb);
+  return { gain: Math.max(0, next - cur), next, cap };
+}
+
+/** Малагра (Paragon Coil + Iovex): расчёт бонуса к I, I.b и Pen Люминен от P / P.b. */
+export function paragonCoilBonus(actor) {
+  const p = Number(actor?.system?.characteristics?.per?.total ?? actor?.system?.characteristics?.per?.base) || 0;
+  const pb = stat(actor, "per") || Math.floor(p / 10);
+  return { intBonus: Math.ceil(p / 2), intbBonus: Math.ceil(pb / 2), iovexPen: Math.ceil(pb / 2) };
+}
+
+/** Шаман Зверолюдей (Bone-Rune Etching): лимит рун (Cor.b), бPR и параметры по покровительству. */
+export function boneRuneCapacity(actor) {
+  const cor = Math.floor(int(actor?.system?.corruption?.value) / 10) + int(actor?.system?.corruption?.unnatural);
+  const pr = int(actor?.system?.psyker?.rating ?? actor?.system?.psyker?.baseRating);
+  const wb = stat(actor, "wp");
+  return { maxRunes: cor, basePR: pr, khorneRadius: cor * 3, khorneRounds: cor, tzeentchRange: pr + wb + cor };
+}
+
+/** Сводка для элитных талантов и черт Хаоса/Ночи/Культа Смерти/Шамана Волны 5B. */
+export function wave5ChaosGapSummary(actor, item) {
+  const name = String(item?.name || "").trim().toLowerCase().replace(/ё/g, "е");
+  if (/machine\s+spirit\s+thief|вор\s+духов\s+машины/.test(name)) {
+    return "Верхом (" + Math.floor(int(actor?.system?.characteristics?.int?.total) / 2) + " м) · max(Размер, " + Math.max(1, Math.floor(stat(actor, "int") / 3)) + ") духов за уничтожение техники/Machine.";
+  }
+  if (/corrupted\s+noosphere|порченн[а-яё]*\s+ноосфера/.test(name)) {
+    return "Аура " + stat(actor, "int") + " м · вражеские техножрецы ×2 цена Техночудес и +2 Когниции Процессов.";
+  }
+  if (/daemonic\s+uplink|демоническое\s+подключение/.test(name)) {
+    return "2 Когниции (" + stat(actor, "int") + " м) · демоническая машина использует WS/BS/I/P Лорда.";
+  }
+  if (/hellbound|адосвязанный/.test(name)) {
+    return "Руны связывания до " + Math.ceil(stat(actor, "wp") / 2) + " машин · демон использует свой WS/BS/A.";
+  }
+  if (/tortured\s+spirit|истерзанный\s+дух/.test(name)) {
+    return "1/Ход, ментальное полд. · эффект Вора Духов Машины как за 1 украденный дух.";
+  }
+  if (/ring\s+of\s+blood|кольцо\s+крови/.test(name)) {
+    return "Поединок 1 на 1 с демоном · постоянное порабощение, автоуспех Демонического Владычества.";
+  }
+  if (/blood\s+shield|кровавый\s+щит/.test(name)) {
+    return "Убийство демоническим оружием · +W.b демона аблативных Ран (кап 2×W.b), W+0 без убийств.";
+  }
+  if (/daemon\s+plate|демонические\s+латы/.test(name)) {
+    return "Вселение порабощённого демона в полный доспех · Daemonic/Unn. S/A = W.b демона, иммун. Haywire.";
+  }
+  if (/unforge|расковать/.test(name)) {
+    return "1/Ход св. д. (любая дальность) · взрыв оружия 2d10+2×W.b E Warp Weapon (8 м) и выход демона.";
+  }
+  if (/stand\s+your\s+ground|ни\s+шагу\s+назад/.test(name)) {
+    return "Стяг в " + (stat(actor, "wp") * 2) + " м · Преимущество Страх/Шок/Паника/Подавление, Command +20.";
+  }
+  if (/paragon\s+coil|совершенная\s+катушка/.test(name)) {
+    const b = paragonCoilBonus(actor);
+    return "1 заряд · +" + b.intBonus + " I (+" + b.intbBonus + " I.b) для Техночудес; Best.Q импланты (+10).";
+  }
+  if (/iovex|йовекс/.test(name)) {
+    const b = paragonCoilBonus(actor);
+    return "При Совершенной Катушке · Люминен +1d10 Dmg и +" + b.iovexPen + " Pen (автопровал Компенсатора).";
+  }
+  if (/bone-?rune\s+etching|костяная\s+рунопись/.test(name)) {
+    const c = boneRuneCapacity(actor);
+    return "Макс. рун " + c.maxRunes + " · активация св. д., автоуспех с СУ = бPR " + c.basePR + ".";
+  }
+  if (/master\s+of\s+evasion|мастер\s+уклонения/.test(name)) {
+    return "2 Реакции (Лёгкий Покров) · автоуспех Уклонения с " + stat(actor, "ag") + " СУ, Скользящий Шаг до SPD м.";
+  }
+  if (/death\s+dealer|торговец\s+смертью/.test(name)) {
+    return "1/Раунд · выбор Крита 1–5 при Экстр. уроне; 1 ОБ переносит Крит. Эффект в др. локацию (не Глаз).";
+  }
+  return "";
 }

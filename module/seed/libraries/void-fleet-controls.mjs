@@ -12,7 +12,7 @@ export function registerVoidFleetControls() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "dbc-spawn-squadron";
-    btn.textContent = "Создать эскадру · 1d10";
+    btn.innerHTML = '<i class="fa-solid fa-shuttle-space" aria-hidden="true"></i><span>Создать эскадру · 1d10</span>';
     btn.addEventListener("click", async () => {
       if (btn.disabled) return;
       btn.disabled = true;

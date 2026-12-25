@@ -112,7 +112,7 @@ const M = {
   djinnBlade:  ["Клинок Джинна", "Djin Blade"],
   punisher:    ["Каратель", "Punisher"],
   huskblade:   ["Клинок Обдиратель", "Huskblade"],
-  agoniser:    ["Агонайзер", "Agoniser"],
+  agoniser:    ["Агонатор", "Агонайзер", "Agonizer", "Agoniser"],
   ecWhip:      ["Электрокоррозивный Хлыст", "Electrocorrosive Whip"],
   venomBlade:  ["Ядовитый Клинок", "Venom Blade"],
   shaimesh:    ["Клинок Шаимеша", "Blade of Shaimesh"],
@@ -570,7 +570,7 @@ export const DRUKHARI_BESTIARY = [
       skills: SK({ command: "trained", intimidate: "trained", dodge: "trained",
                    awareness: "trained", acrobatics: "knows", deceive: "knows" }),
       notes: "<p><b>Кабал.</b> <b>Роль:</b> вожак налётного отряда, добившийся места клинком в спину. "
-           + "Агонайзер-хлыст калечит непокорных болью (урон в S/P), осколочный пистолет наготове. "
+           + "Агонатор-хлыст калечит непокорных болью (урон в S/P), осколочный пистолет наготове. "
            + "<b>Сифон Боли</b> — режет себя перед боем ради Очков Боли. Пока Сибарит жив, воины "
            + "не бегут: боятся его больше врага.</p>"
     },
@@ -1269,53 +1269,47 @@ export const DRUKHARI_BESTIARY = [
   // ═══════════════════════════ РАБЫ И ПРИСЛУЖНИКИ ═══════════════════════════
   // Пленники Комморры и экзотические твари-паразиты на службе Тёмных Аэльдари.
 
-  // ── Медуза (варп-паразит, R4; с помощью Гемункула/Архонта — R3) ───────
+  // ── Медуза (варп-паразит из Паутины; поиск — услуга R3) ────────────────
   {
     name: "Медуза",
     folderParent: "Друкхари", folder: "Рабы и Прислужники", img: IMG,
     system: {
-      race: "", size: -1,
-      characteristics: CH({ ws:32, bs:15, s:30, t:30, ag:50, int:34, per:42, wp:55, fel:28, inf:35 }),
-      wounds: { value: 8, max: 8, critical: 0, firstAidUsed: false },
+      race: "", size: 0,
+      characteristics: CH({ ws:32, bs:15, s:30, t:30, ag:45, int:34, per:42, wp:55, fel:28, inf:35 }),
+      wounds: { value: 12, max: 12, critical: 0, firstAidUsed: false },
       fate:   { value: 0, max: 0 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
       isPsyker: true,
-      psyker: { class: "bound", rating: 3, baseRating: 3, currentRating: 3, sustain: 0 },
+      psyker: { class: "unbound", rating: 4, baseRating: 4, currentRating: 4, sustain: 0 },
       skills: SK({ dodge: "trained", awareness: "trained", psyniscience: "trained",
                    deceive: "knows", stealth: "knows" }),
-      notes: "<p><b>Прислужник (варп-паразит, R4).</b> Размер −1, Раны 8; самостоятельные S 30, T 30, A 50 (остальные характеристики, навыки и таланты делит с носителем). <b>Связанный псайкер (бPR 3)</b> с фокусами Телепатии и Телекинеза (психосилы игнорируют Blunted).</p>"
-           + "<p><b>Защита и реакции.</b> Чтобы попасть по Медузе на носителе, нужна избирательная атака. Имеет <b>2 Реакции</b> на парирование атак по себе (игнорируя лимиты парирования) и всех атак, попавших в голову хоста: парирует стрельбу (вкл. лазер и плазму, кроме мельты и тёмного света) и вражеские психосилы (вкл. автопопадающие).</p>"
-           + "<p><b>Плод Медузы (R3).</b> Когда в радиусе W м от Медузы кто-то другой получает Очко Боли, она копит 1 нарост (макс W.b+1); 5 наростов = 1 Плод Медузы (наркотик R3).</p>"
-           + "<p><b>Эмпат (атаки через тест W, Y = Очки Боли; игнорируют Парий и варп-защиты):</b> 1 — Незримая атака; 2 — штраф −5×бPR цели против тестов свойств; 3 — повреждает только неживые объекты; 4 — разрушает ритуальные круги.</p>"
+      notes: "<p><b>Прислужник (варп-паразит Паутины; поиск — услуга R3).</b> Получает физиологические черты, навыки, таланты и характеристики захваченной жертвы. <b>Несвязанный псайкер (бPR 4)</b> с фокусами Тауматургии и Телепатии. Обычно носит шлем, блокирующий способности без ментального приказа Архонта.</p>"
+           + "<p><b>Плод Медузы (R3).</b> Когда в радиусе W м от Медузы кто-то другой получает Очко Боли, она копит 1 нарост (макс W.b+T.b+1); 5 наростов = 1 Плод Медузы (наркотик R3).</p>"
+           + "<p><b>Эмпат (стрелковые атаки через тест W, все Незримые):</b> Глазная Вспышка (30 м, S/–/–, 1d10+бPR×2 E, Pen бPR, Spray, Warp Weapon); Эмпатия (60 м, –/–/10, 1d5+бPR E, Pen бPR, Shocking, Warp Weapon); Кома (60 м, S/5/–, Concussive (0), Warp Weapon).</p>"
     },
     kit: [
-      NAT_W("Щупальца Медузы", { rng: 1, dmg: "1d10+2", type: "rending", pen: 2, props: ["flexible", "reinforced"], special: "Deadly Natural Weapons (2): с S.b 3 даёт 1d10+5 R, Pen 2." }),
-      NAT_W("Укус Паразита", { rng: 0, dmg: "1d10+7", type: "rending", pen: 7, props: ["tearing", "reinforced"], special: "Deadly Natural Weapons (7): с S.b 3 даёт 1d10+10 R, Pen 7; пронзает броню для захвата мозга.", equipped: false }),
-      NAT_W("Глазная Вспышка (Eyeburst)", { cls: "pistol", wtype: "exotic", rng: 30, rof: [1, 0, 0], dmg: "1d5+3", type: "energy", pen: 3, props: [{ key: "blinding", rating: 1 }, "spray", "warpWeapon"], special: "Атака Эмпата (тест W): Dmg 1d5+бPR, Blinding (Y). Правило 1 (Незримое); игнорирует Парий.", equipped: false }),
-      NAT_W("Эмпатия (Empathy)", { cls: "pistol", wtype: "exotic", rng: 60, rof: [0, 0, 10], dmg: "1d5+3", type: "energy", pen: 0, props: ["shocking", "warpWeapon"], special: "Атака Эмпата (тест W): Pen = Y (Очки Боли). Правила 1, 2 (Незримое; −5×бPR цели к тестам свойств); игнорирует Парий.", equipped: false }),
-      NAT_W("Кома (Coma)", { cls: "pistol", wtype: "exotic", rng: 60, rof: [1, 5, 0], dmg: "", type: "energy", pen: 0, props: [{ key: "concussive", rating: 0 }, "warpWeapon"], special: "Атака Эмпата (тест W): без урона, Concussive (бPR−3). Правила 1, 2; игнорирует Парий.", equipped: false }),
-      NAT_W("Вспышка (Flash)", { cls: "pistol", wtype: "exotic", rng: 60, rof: [1, 5, 0], dmg: "", type: "energy", pen: 0, props: [{ key: "blinding", rating: 0 }], special: "Атака Эмпата (тест W): без урона, Blinding (бPR−3). Правило 1 (Незримое); игнорирует Парий.", equipped: false }),
-      NAT_W("Волна Эмпатии (Wave of Empathy)", { cls: "pistol", wtype: "exotic", rng: 20, rof: [1, 0, 0], dmg: "1d10+3", type: "energy", pen: 0, props: ["spray", { key: "wrecker", rating: 1 }, "warpWeapon"], special: "Атака Эмпата (тест W): Dmg 1d10+бPR+Y, Pen = Y. Правила 1, 2, 3 (только неживые объекты), 4 (уничтожает ритуальные круги).", equipped: false }),
+      NAT_W("Щупальца Медузы", { rng: 5, dmg: "1d10+2", type: "rending", pen: 2, bl: -2, props: ["flexible", "reinforced"], special: "Deadly Natural Weapons (2): с S.b 3 даёт 1d10+5 R, Pen 2." }),
+      NAT_W("Укус Паразита", { rng: 0, dmg: "1d10+2", type: "rending", pen: 2, bl: -2, props: ["tearing", "reinforced"], special: "Deadly Natural Weapons (2): с S.b 3 даёт 1d10+5 R, Pen 2.", equipped: false }),
+      NAT_W("Глазная Вспышка (Eyeburst)", { cls: "pistol", wtype: "exotic", rng: 30, rof: [1, 0, 0], dmg: "1d10+8", type: "energy", pen: 4, props: ["spray", "warpWeapon"], special: "Атака Эмпата (тест W): Dmg 1d10+бPR×2 E, Pen = бPR. Незримая.", equipped: false }),
+      NAT_W("Эмпатия (Empathy)", { cls: "pistol", wtype: "exotic", rng: 60, rof: [0, 0, 10], dmg: "1d5+4", type: "energy", pen: 4, props: ["shocking", "warpWeapon"], special: "Атака Эмпата (тест W): Dmg 1d5+бPR E, Pen = бPR. Незримая.", equipped: false }),
+      NAT_W("Кома (Coma)", { cls: "pistol", wtype: "exotic", rng: 60, rof: [1, 5, 0], dmg: "", type: "energy", pen: 0, props: [{ key: "concussive", rating: 0 }, "warpWeapon"], special: "Атака Эмпата (тест W): без урона, Concussive (0). Незримая.", equipped: false }),
       tal(["Psy Rating", "Пси-Рейтинг"]),
       tal(["Blind Fighting", "Слепой Бой"]),
       tal(["Step Aside", "Шаг в Сторону"]),
-      TRAIT("Size (-1) / Размер (-1)", "Размер −1 (избирательная атака для попадания по Медузе на хосте).", { sizeMod: -1 }, -1, true),
       TRAIT("Unnatural Willpower (4) / Сверхъест. Воля (4)", "+4 к Бонусу Воли.",
             { charBonusStat: "wp", charBonusValue: 4 }, 4, true),
-      TRAIT("Deadly Natural Weapons (2, Щупальца; 7, Укус)",
-            "Щупальца (1d10+S.b+2 R, Pen 2) и Укус (1d10+S.b+7 R, Pen 7).", {}, 2, true),
+      TRAIT("Deadly Natural Weapons (2, Укус, Щупальца)",
+            "Укус и щупальца (рейтинг 2: 1d10+S.b+2 R, Pen 2).", {}, 2, true),
       TRAIT("From Beyond / Не От Мира Сего",
             "Сущность Варпа: иммунитет к страху, ядам, болезням, вакууму; не нуждается в воздухе/еде/сне."),
       TRAIT("Parasite / Паразит",
-            "Захватывает тело за 1 день (псайкера — тоже за 1 день; за 6 дней изучает новый фокус жертвы). "
-          + "Управляет хостом; жертва в полу-коме. Делит Сверхъест. хар-ки (кроме S/T/A), Dark Sight, Unnatural/Sonar Senses. "
-          + "При гибели хоста живёт ещё T.b дней (W.b в мат. мире); без сильной эмоции раз в месяц дематериализуется, убивая хоста."),
+            "Получает физиологические черты, навыки, таланты и характеристики жертвы; без траты опыта жертвы захватывает её личность (иначе симбиоз). Использует тело хоста как проводник психосил (бPR 4, Несвязанный, Тауматургия и Телепатия)."),
       TRAIT("Hoverer / Парящий",
-            "Без хоста парит и перемещается по воздуху со скоростью W.b (Manoeuvrable)."),
+            "Без хоста парит и перемещается по воздуху со скоростью W.b."),
       TRAIT("Warp Sight / Варп-Зрение",
             "Видит души и потоки эмоций; авто-обнаружение живых/псайкеров."),
       TRAIT("Through the Pain / Через Боль",
-            "Копит Очки Боли (макс W.b); получает дополнительно +3 Очка Боли от псайкеров. При получении Очка Боли другим существом в радиусе W м копит наросты (5 наростов = Плод Медузы, R3).")
+            "Копит Очки Боли (макс W.b). При получении Очка Боли другим существом в радиусе W м копит наросты (до W.b+T.b+1; 5 наростов = Плод Медузы, R3).")
     ]
   },
 

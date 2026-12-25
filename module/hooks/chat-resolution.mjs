@@ -143,7 +143,9 @@ export function bindChatResolutionHandlers(message, html) {
         const extraMod = parseInt(el.dataset.extraMod || "0", 10) || 0;
         const evHits = hitCountForDefender(message, defender, parseInt(el.dataset.hits || "1", 10) || 1);
         const evCost = parseInt(el.dataset.cost || "1", 10) || 1;
-        const defRes = await _performDodge(defender, psy ? 0 : extraMod, evHits, evCost, grouped);
+        const atkMeta = message?.flags?.["warhammer-dbc"]?.attack || null;
+        const feintAttacker = atkMeta?.tokenUuid || atkMeta?.actorUuid || atkMeta?.actorId || null;
+        const defRes = await _performDodge(defender, psy ? 0 : extraMod, evHits, evCost, grouped, { attacker: feintAttacker });
         if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "dodge");
       } finally {
         el.disabled = false;
@@ -174,6 +176,8 @@ export function bindChatResolutionHandlers(message, html) {
         const evHits = hitCountForDefender(message, defender, parseInt(ds.hits || "1", 10) || 1);
         const evCost = parseInt(ds.cost || "1", 10) || 1;
         const attackerSize = ds.attackerSize !== undefined && ds.attackerSize !== "" ? parseInt(ds.attackerSize, 10) : null;
+        const atkMeta = message?.flags?.["warhammer-dbc"]?.attack || null;
+        const feintAttacker = atkMeta?.tokenUuid || atkMeta?.actorUuid || atkMeta?.actorId || null;
         const defRes = await _performParry(defender, extraMod + sightParryModifier(defender, message), evHits, evCost, {
           grouped: defense(defender).grouped,
           unarmedAttack: ds.unarmedAttack === "1",
@@ -181,7 +185,8 @@ export function bindChatResolutionHandlers(message, html) {
           attackerFlexible: ds.flexible === "1",
           attackerSize: Number.isFinite(attackerSize) ? attackerSize : null,
           attackerPowerField: ds.powerField === "1",
-          attackerPowerFieldChance: parseInt(ds.powerFieldChance || "75", 10) || 75
+          attackerPowerFieldChance: parseInt(ds.powerFieldChance || "75", 10) || 75,
+          attacker: feintAttacker
         });
         if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "parry");
       } finally {

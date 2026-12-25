@@ -4,6 +4,9 @@
 // авто-применение критических попаданий к узлам и начало стратегического хода корабля.
 
 import { watchReset, startOfTurnCosts } from "./void-watch.mjs";
+import { tickBridgeEffectsAtTurnStart, summarizeBridgeEffectModifiers } from "./void-bridge-orders.mjs";
+import { tickVoidPsychicAtTurnStart } from "./void-psychic-runtime.mjs";
+import { tickShipFires } from "./void-warp-combat.mjs";
 import { isShipNodeDown } from "../constants/ship.mjs";
 import { getShipCrit } from "../constants/ship-combat.mjs";
 import { effectiveWeapon } from "../constants/ship-quality.mjs";
@@ -436,10 +439,11 @@ function _isShipDreadnought(actor) {
  */
 export async function applyShipHullDamageToActor(actor, dmg, {
   extraCpLoss = 0,
+  vulnerabilityBonus = 0,
   ignoreDreadnought = false
 } = {}) {
   if (!actor || actor.type !== "ship") return { ok: false, reason: "not-ship" };
-  const d = Math.max(0, Number(dmg) || 0);
+  const d = Math.max(0, (Number(dmg) || 0) + Math.max(0, Number(vulnerabilityBonus) || 0));
   const extraCp = Math.max(0, Number(extraCpLoss) || 0);
   if (d <= 0 && extraCp <= 0) return { ok: false, reason: "no-damage" };
 
@@ -455,8 +459,9 @@ export async function applyShipHullDamageToActor(actor, dmg, {
   const cp = Number(actor.system?.crew?.population) || 0;
   const cm = Number(actor.system?.crew?.morale) || 0;
   const cMods = actor.system?.derived?.crewMods || {};
-  const cpFromHull = effectiveCrewHit > 0 ? Math.max(1, effectiveCrewHit + (Number(cMods.cpLoss) || 0)) : 0;
-  const cmDelta = effectiveCrewHit > 0 ? Math.max(1, effectiveCrewHit + (Number(cMods.cmLoss) || 0)) : 0;
+  const bMods = summarizeBridgeEffectModifiers(actor);
+  const cpFromHull = effectiveCrewHit > 0 ? Math.max(1, effectiveCrewHit + (Number(cMods.cpLoss) || 0) - (Number(bMods.cpLossReduce) || 0)) : 0;
+  const cmDelta = effectiveCrewHit > 0 ? Math.max(1, effectiveCrewHit + (Number(cMods.cmLoss) || 0) - (Number(bMods.cmLossReduce) || 0)) : 0;
   const cpDelta = cpFromHull + extraCp;
 
   if (typeof actor.update === "function") {
@@ -613,7 +618,7 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
   if (!shipActor || shipActor.type !== "ship") return { ok: false, reason: "not-ship" };
   const rollVal = Math.max(1, Math.min(12, Math.floor(Number(critRoll) || 1)));
   const critEntry = getShipCrit(Math.min(11, rollVal));
-  const effectiveCount = (rollVal === 1 || rollVal === 2) ? Math.max(1, Math.floor(Number(count) || 1)) : 1;
+  const effectiveCount = (rollVal === 1 || rollVal === 2 || rollVal === 5) ? Math.max(1, Math.floor(Number(count) || 1)) : 1;
 
   const excludeIds = new Set();
   const appliedTargets = [];
@@ -848,6 +853,7 @@ export async function resolveShipTurnStart(shipActor, { postChat = true } = {}) 
     : vsBase > 0;
 
   const combatId = globalThis.game?.combat?.id || "";
+  const isNewCombat = Boolean(combatId && shipActor.system?.voidStores?.combatId && shipActor.system.voidStores.combatId !== combatId);
   const reset = watchReset(shipActor, vsWorking, combatId);
   const recharged = vsWorking && !!(shipActor.system?.voidShieldsDown || shipActor.system?.voidStores?.shieldSpent || shipActor.system?.voidStores?.halfShields);
   if (typeof shipActor.update === "function") {
@@ -881,17 +887,23 @@ export async function resolveShipTurnStart(shipActor, { postChat = true } = {}) 
     await _writeFlagMap(shipActor, "slowReload", nextSlow);
   }
 
+  const bridgeTick = await tickBridgeEffectsAtTurnStart(shipActor, { resetCombat: isNewCombat });
+  const psychicTick = await tickVoidPsychicAtTurnStart(shipActor, { resetCombat: isNewCombat });
+  const fireTick = await tickShipFires(shipActor, { postChat: false, onTurnStart: true });
+
   const fires = comps.filter(c => c.system?.status === "fire").map(c => c.name);
   const depressurized = comps.filter(c => c.system?.status === "depressurized").map(c => c.name);
 
-  if (postChat && (recharged || fires.length || depressurized.length || stillReloading.length || reloadedReady.length) && globalThis.ChatMessage?.create) {
+  if (postChat && (recharged || fires.length || depressurized.length || stillReloading.length || reloadedReady.length || bridgeTick.repaired.length || fireTick.burningCount > 0) && globalThis.ChatMessage?.create) {
     const lines = [];
     const capacity = Number(shipActor.system?.derived?.voidShieldsBase ?? vsBase);
     const vsRestored = reset["system.voidStores.halfShields"] ? Math.ceil(capacity / 2) : capacity;
     if (recharged) lines.push(`<div class="roll-outcome"><span class="roll-success">🛡 Пустотные щиты восстановлены (${vsRestored} VS).</span></div>`);
+    if (bridgeTick.repaired.length) lines.push(`<div class="roll-outcome"><span class="roll-success">🔧 Срочный ремонт завершён: ${esc(bridgeTick.repaired.map(r => r.name).join(", "))}</span></div>`);
     if (reloadedReady.length) lines.push(`<div class="roll-outcome"><span class="roll-success">✅ Перезарядка завершена: ${esc(reloadedReady.join(", "))}</span></div>`);
     if (stillReloading.length) lines.push(`<div class="roll-damage-meta">⏳ Медленная перезарядка (пропускает этот СХ): <b>${esc(stillReloading.join(", "))}</b></div>`);
-    if (fires.length) lines.push(`<div class="dmg-critical-block"><b>🔥 Пожар на борту (${fires.length}):</b> ${esc(fires.join(", "))} — если не потушить за СХ, узел повредится и огонь распространится (CP −1d5, CM −1d10).</div>`);
+    if (fireTick.summary) lines.push(`<div class="dmg-critical-block">${esc(fireTick.summary)}</div>`);
+    else if (fires.length) lines.push(`<div class="dmg-critical-block"><b>🔥 Пожар на борту (${fires.length}):</b> ${esc(fires.join(", "))}</div>`);
     if (depressurized.length) lines.push(`<div class="roll-damage-meta">💨 Разгерметизация: <b>${esc(depressurized.join(", "))}</b> — работает только в пустотных костюмах.</div>`);
     await globalThis.ChatMessage.create(applyChatMode({
       speaker: globalThis.ChatMessage.getSpeaker?.({ actor: shipActor }) || { alias: shipActor.name },
@@ -899,7 +911,7 @@ export async function resolveShipTurnStart(shipActor, { postChat = true } = {}) 
     }, chatMode()));
   }
 
-  return { recharged, fires, depressurized, stillReloading, reloadedReady };
+  return { recharged, fires, depressurized, stillReloading, reloadedReady, bridgeTick, psychicTick, fireTick };
 }
 
 /**

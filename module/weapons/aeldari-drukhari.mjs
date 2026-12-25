@@ -16,7 +16,7 @@ const isVenomBlade = (nm) => /^(?:Ядовитый Клинок|Venom Blade)(?=$
 const isDjinnBlade = (nm) => /Клинок Джинна|Djinn Blade/i.test(nm);
 const isPunisher = (nm) => /^(?:Каратель|Punisher)(?=$|[\s/(«"–-])/i.test(nm);
 const isHuskblade = (nm) => /Клинок Обдиратель|Huskblade/i.test(nm);
-const isAgonizer = (nm) => /^(?:Агонайзер|Agonizer)(?=$|[\s/(«"–-])/i.test(nm);
+const isAgonizer = (nm) => /^(?:Агонатор|Агонайзер|Agonizer)(?=$|[\s/(«"–-])/i.test(nm);
 const isElectroWhip = (nm) => /Электрокоррозивный Хлыст|Electrocorrosive Whip/i.test(nm);
 const isRazorflail = (nm) => /^(?:Бритвоцеп|Razorflail)(?=$|[\s/(«"–-])/i.test(nm);
 const isHydraGauntlet = (nm) => /Перчатка Гидры|Hydra Gauntlet/i.test(nm);
@@ -291,7 +291,7 @@ export function aeldariWeaponRollFx(ctx) {
     out.push({ cardNote: "🗡️ Клинок Джинна: непоглощ. урон наносится также в S и T; при Крите/Экстр. дополнительно +1d5+WS.b в S и T." });
   }
   if (isMelee && isAgonizer(nm)) {
-    out.push({ cardNote: "⚡ Агонайзер: при Экстр. уроне 1d5 (+2/Размер) в S и P (в Best.Q перманентно); можно менять урон на штраф к Shocking." });
+    out.push({ cardNote: "⚡ Агонатор: при Экстр. уроне 1d5 (+2/Размер) в S и P (в Best.Q перманентно); можно менять урон на штраф к Shocking." });
   }
   if (!isMelee && isPenetrator(nm) && isJoint) {
     out.push({ props: [{ key: "toxic", rating: 6 }], label: "Пробиватель (в сочленение): Toxic +1 (6); в шею — тест ½ Toxic или паралич" });

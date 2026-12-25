@@ -5,6 +5,9 @@
 
 import { AZURIANE_PATHS, PATH_GRADE_ORDER } from "../constants/aeldari-paths.mjs";
 import { isImperialLoyalist } from "../constants/races.mjs";
+import { isOutcastDiscountElite } from "../constants/warrior-aspects-mechanics.mjs";
+
+export { isOutcastDiscountElite };
 
 /** Регексп требований Пути Азуриана в строке req элитного архетипа. */
 export const PATH_REQ_RE = /(?:Пут(?:ь|и|ей)\s+(?!Трона(?=$|[\s.,;)])|Истинной(?=$|[\s.,;)]))|Мастер\s*(?:Пути|\/\s*Заблудившийся)|Идущий|Заблудившийся)/i;
@@ -194,7 +197,7 @@ export function actorEliteList(actor) {
 
 /** Таланты для разовой покупки по базовой цене. */
 const WYCH_BASE_TALENT_PATTERNS = [
-  /^(?:Shaving Dance|Бритвенный Танец)$/i,
+  /^(?:Razor Dance|Shaving Dance|Бритвенный Танец)$/i,
   /^(?:Agonizing Dance|Агонизирующий Танец)$/i,
   /^(?:Power Dance|Силовой Танец)$/i,
   /^(?:Yraqnae|Иракнае)$/i,
@@ -337,9 +340,16 @@ export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = f
     return 2500 * eliteMultiplier(index - 1);
   }
 
-  let base = elitePathPrice(entry, sys, centuries)?.base ?? parseEliteBaseXp(entry);
+  const pathPrice = elitePathPrice(entry, sys, centuries);
+  let base = pathPrice?.base ?? parseEliteBaseXp(entry);
   if (entryName === "Облитератор" && sys.race === "human") base = 5500;
   if (base <= 0) return 0;
+
+  // Путь Изгоя (Мастер / Заблудившийся): элитные архетипы Корсаров и Рейнджеров дешевле на 1000 XP.
+  if (isOutcastDiscountElite(actor, entry)) {
+    const floor = Number(pathPrice?.min) || 0;
+    base = Math.max(floor, base - 1000);
+  }
 
   // Условные базовые цены из req (Ламия для Истиннорождённого, Медуза для Друкхари).
   if ((/^Ламия$/i.test(entryName) || /2500\s+для\s+Истиннорожд/i.test(req)) && isTruebornDrukhari(actor)) {

@@ -167,6 +167,9 @@ export function captureActorDamageState(actor) {
   const faithSpiritUsed = typeof actor?.getFlag === "function"
     ? actor.getFlag(MODULE_ID, "faithSpiritUsed")
     : actor?.flags?.[MODULE_ID]?.faithSpiritUsed;
+  const mutAblRaw = typeof actor?.getFlag === "function"
+    ? actor.getFlag(MODULE_ID, "mutationAblativeUsed")
+    : actor?.flags?.[MODULE_ID]?.mutationAblativeUsed;
 
   return {
     wounds: Number(sys.wounds?.value) || 0,
@@ -176,6 +179,7 @@ export function captureActorDamageState(actor) {
     conditions,
     resources,
     ...(faithSpiritUsed !== undefined ? { faithSpiritUsed: Boolean(faithSpiritUsed) } : {}),
+    ...(mutAblRaw !== undefined ? { mutationAblativeUsed: Math.max(0, Math.floor(Number(mutAblRaw) || 0)) } : {}),
     itemSnapshots: [],
     ablativeLayers: getAblativeLayers(actor).map(l => ({ ...l })),
     aeAblativeUsed: Math.max(0, Math.floor(Number(getAutoFlag(actor, FLAG_AE_USED)) || 0)),
@@ -217,6 +221,9 @@ export function appendSnapshotRing(existingList, snapshot, meta = {}) {
     ...(snapshot?.removeFaithSpirit ? { removeFaithSpirit: true } : {}),
     ...(snapshot && Object.prototype.hasOwnProperty.call(snapshot, "faithSpiritUsed")
       ? { faithSpiritUsed: Boolean(snapshot.faithSpiritUsed) }
+      : {}),
+    ...(snapshot && Object.prototype.hasOwnProperty.call(snapshot, "mutationAblativeUsed")
+      ? { mutationAblativeUsed: Math.max(0, Math.floor(Number(snapshot.mutationAblativeUsed) || 0)) }
       : {}),
     ...(Array.isArray(snapshot?.itemSnapshots) && snapshot.itemSnapshots.length > 0
       ? { itemSnapshots: snapshot.itemSnapshots.map(it => ({ id: String(it.id || ""), patch: { ...(it.patch || {}) } })).filter(it => it.id) }
@@ -410,6 +417,9 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
     } else if (Object.prototype.hasOwnProperty.call(snapshot, "faithSpiritUsed")) {
       updateData[`flags.${MODULE_ID}.faithSpiritUsed`] = Boolean(snapshot.faithSpiritUsed);
     }
+    if (Object.prototype.hasOwnProperty.call(snapshot, "mutationAblativeUsed")) {
+      updateData[`flags.${MODULE_ID}.mutationAblativeUsed`] = Math.max(0, Math.floor(Number(snapshot.mutationAblativeUsed) || 0));
+    }
     if (nextUndoRing !== null) {
       updateData[`flags.${MODULE_ID}.${FLAG_UNDO}`] = nextUndoRing;
     }
@@ -448,6 +458,9 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
       await setFlag(actor, MODULE_ID, FLAG_AE_USED, restoredAeUsed);
       if (`flags.${MODULE_ID}.faithSpiritUsed` in updateData) {
         await setFlag(actor, MODULE_ID, "faithSpiritUsed", updateData[`flags.${MODULE_ID}.faithSpiritUsed`]);
+      }
+      if (`flags.${MODULE_ID}.mutationAblativeUsed` in updateData) {
+        await setFlag(actor, MODULE_ID, "mutationAblativeUsed", updateData[`flags.${MODULE_ID}.mutationAblativeUsed`]);
       }
       if (nextUndoRing !== null) {
         await setFlag(actor, MODULE_ID, FLAG_UNDO, nextUndoRing);

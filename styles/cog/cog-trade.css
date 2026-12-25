@@ -412,6 +412,7 @@
   box-shadow: inset 0 0 10px color-mix(in srgb, var(--cs-acc) 26%, transparent);
 }
 .wh-trade .tx-empty { padding: 7px 8px; text-align: center; font-size: calc(11px + var(--wfz, 0px)); color: var(--cs-muted, #92a99c); border: 1px dashed color-mix(in srgb, var(--cs-rim, #c49c4e) 28%, transparent); }
+.wh-trade .tx-src-row { content-visibility: auto; contain-intrinsic-size: auto 38px; }
 
 /* ── Шаг 3: Компактная панель Весов и кнопок ── */
 .wh-trade .tx-scales {

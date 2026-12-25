@@ -204,6 +204,7 @@ export async function executeCourse(ctx, shipId, plan, { singleLeg = false } = {
   const sense = findSkill(/psyniscience|псинисц|псионич.*чуть|психонаук/i);
   const lore = findSkill(/астромант|astromancy/i);
   const trade = findSkill(/астрограф|astrographer/i);
+  const warpNavBonus = Number(ship.system?.derived?.crewTalents?.warpNavBonus) || 0;
   const veilT = currentVeilTotal(), veilMod = veilNavMod(veilT);
   const gmLines = [], rolls = [];
   let totalDays = 0, worldDays = 0, fuel = 0, at = legsToRun[0].a, diverted = null, lost = false;
@@ -244,7 +245,7 @@ export async function executeCourse(ctx, shipId, plan, { singleLeg = false } = {
       const seen = degrees(await dice("1d100"),sense+p.first+p.sense+stormMod);
       beacon = seen>0;
       bonus += Math.trunc(seen/2)*10;
-      const eff = nav.total + bonus + routeNavigation(route);
+      const eff = nav.total + bonus + routeNavigation(route, false, warpNavBonus);
       const n = await dice("1d100");
       deg = degrees(n,eff);
       tests.push(deg);
@@ -297,7 +298,7 @@ export async function executeCourse(ctx, shipId, plan, { singleLeg = false } = {
     const x = exitCheck({estimate,beacon,blind:!nav,urgent,duration:days,extraDays,estimateScale:timing.estimateScale});
     let exact = outside || x.exact, shift = x.shift;
     if (!exact && x.roll) {
-      const eff = nav.total + bonus + routeNavigation(route,true) - 20;
+      const eff = nav.total + bonus + routeNavigation(route, true, warpNavBonus) - 20;
       const xd = degrees(await dice("1d100"),eff);
       tests.push(xd);
       if (xd>0 && shift && beacon) shift = 0;
@@ -501,8 +502,11 @@ async function flyToOrbit(ctx,ship,e,sysActor,bodyId,hdw) {
   const size = Math.max(0,...items.filter(i=>i.system.bodyType==="star").map(i=>
     voidZoneCount(i.system.starClass,"outerReaches",1,"normal",3)));
   const moon = !!((a.satellite && a.satellite===bodyId) || (b.satellite && b.satellite===e.body));
+  const tFlags = ship.system?.derived?.crewTalents?.flags || {};
   const t = transit({from:a.zone,to:b.zone,start:a.bearing,end:b.bearing,hdw,star:size===1 ? 0 : size===5 ? 2 : 1,
-    station:a.station||b.station,moon});
+    station:a.station||b.station,moon,
+    orbitalReckoner: Boolean(tFlags.orbitalReckoner),
+    slingshotMaster: Boolean(tFlags.slingshotMaster)});
   const arrival = bodyId ? await roll("1d5") : null;
   const hours = Math.ceil(24*t.days)+Number(arrival?.total||0);
   const st = storesFor(ship), fuel = plasmaCost(st,"cruise",Math.ceil(t.distance));

@@ -120,6 +120,7 @@ export function openPlanetStudio(body, onSaved) {
         const mini = new DossierPlanet3D(c);
         previews.push(mini);
         mini.setSpec(spec(item.recipe), {staticPreview:true});
+        c.dataset.ready = "1";
       }
       if(queue.length) previewFrame = requestAnimationFrame(next);
     }

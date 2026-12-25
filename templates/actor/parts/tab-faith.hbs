@@ -26,6 +26,46 @@
     <button type="button" class="fb-library faith-library-btn" data-tooltip="Библиотека Молитв и Чудес Веры: добавить на лист"><i class="fa-solid fa-plus"></i> Добавить</button>
   </header>
 
+  {{#if hasTrueFaith}}
+  <section class="fb-bar fb-true-faith-bar" aria-label="Действия Истинной Веры">
+    <span class="fb-meter ok" style="border:0;background:transparent;padding-left:0;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">
+      <i class="wh-gi gi-dove"></i>Действия Истинной Веры
+    </span>
+    <div class="fb-meters">
+      <button type="button" class="fb-act faith-spend-btn" data-spend="shieldOfSpirit"
+        {{#if trueFaithSpends.shieldOfSpirit.disabled}}disabled{{/if}}
+        data-tooltip="{{trueFaithSpends.shieldOfSpirit.tooltip}}">
+        <i class="wh-gi gi-shield"></i> Щит Духа <em>(1 Вера)</em>
+      </button>
+      <button type="button" class="fb-act faith-spend-btn" data-spend="abhorCorruption"
+        {{#if trueFaithSpends.abhorCorruption.disabled}}disabled{{/if}}
+        data-tooltip="{{trueFaithSpends.abhorCorruption.tooltip}}">
+        <i class="wh-gi gi-cancel"></i> Отвращение Скверны <em>{{#if trueFaithSpends.abhorCorruption.used}}(использовано){{else}}(2 Веры / 1+1){{/if}}</em>
+      </button>
+      {{#if trueFaithSpends.abhorCorruption.used}}{{#if trueFaithSpends.isGM}}
+      <button type="button" class="fb-tool faith-abhor-reset-btn" data-tooltip="ГМ: сбросить лимит 1/сессию для «Отвращение Скверны»">
+        <i class="fa-solid fa-rotate-left"></i>
+      </button>
+      {{/if}}{{/if}}
+      <button type="button" class="fb-act {{#if trueFaithSpends.priceOfFlesh.urgent}}miracle{{/if}} faith-spend-btn" data-spend="priceOfFlesh"
+        {{#if trueFaithSpends.priceOfFlesh.disabled}}disabled{{/if}}
+        data-tooltip="{{trueFaithSpends.priceOfFlesh.tooltip}}">
+        <i class="wh-gi gi-death-skull"></i> Цена Плоти <em>{{#if trueFaithSpends.priceOfFlesh.used}}(использовано){{else}}(Cor 100 → 90){{/if}}</em>
+      </button>
+    </div>
+  </section>
+  {{/if}}
+
+  {{#if faithSustained}}
+  <div class="fb-active fb-sustained-miracle">
+    <i class="wh-gi gi-sunbeams"></i>
+    <span>Поддерживается Чудо Веры <b>{{faithSustained.name}}</b></span>
+    <button type="button" class="fb-miracle-stop" data-tooltip="Прекратить поддержание Чуда Веры и снять его эффекты">
+      <i class="wh-gi gi-cancel"></i> Прекратить
+    </button>
+  </div>
+  {{/if}}
+
   {{#if faithActive}}
   <div class="fb-active">
     <i class="wh-gi gi-holy-symbol"></i>
@@ -69,7 +109,7 @@
       {{#if faithMiracles.length}}
       <div class="fb-list">
         {{#each faithMiracles as |m|}}
-        <details class="fb-row miracle item-row {{#if m.locked}}locked{{/if}}" data-item-id="{{m.id}}">
+        <details class="fb-row miracle item-row {{#if m.locked}}locked{{/if}} {{#if m.sustainedActive}}active{{/if}}" data-item-id="{{m.id}}">
           <summary>
             <i class="fb-caret fa-solid fa-chevron-right"></i>
             <span class="fb-name">{{m.name}}</span>

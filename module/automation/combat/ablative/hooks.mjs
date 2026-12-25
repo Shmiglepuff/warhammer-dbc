@@ -67,7 +67,8 @@ export async function consumeDamageWithAblative({ actor, netDamage, priorCoating
   if (!actor || actor.type === "vehicle" || actor.type === "ship" || actor.type === "horde") return null;
   const incoming = Math.max(0, Math.floor(Number(netDamage) || 0));
   const hasArmorAbl = Array.isArray(damageData?.armorAblativeSnapshot) && damageData.armorAblativeSnapshot.length > 0;
-  if (incoming <= 0 && !hasArmorAbl && !priorCoating) return null;
+  const hasMutAbl = (Number(damageData?.mutationAblativeAbsorbed) || 0) > 0;
+  if (incoming <= 0 && !hasArmorAbl && !hasMutAbl && !priorCoating) return null;
 
   return enqueueActorLayerOp(actor, async () => {
     const enableUndo = Boolean(getSetting("enableUndoDamage", true));

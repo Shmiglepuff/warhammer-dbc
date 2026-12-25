@@ -8,6 +8,7 @@
 
 import { effectiveNimble, physiology } from "../helpers/physiology.mjs";
 import { MELEE_STANCES } from "../constants/combat.mjs";
+import { combatTraitRangedTargetMods } from "../constants/combat-traits-mechanics.mjs";
 
 const sgn = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "±0");
 
@@ -82,7 +83,8 @@ export function computeTargetAttackModifiers(targetActor, {
   isMelee = false,
   pointBlank = false,
   wp = {},
-  vehDef = null
+  vehDef = null,
+  distanceM = null
 } = {}) {
   const empty = {
     tgtSize: 0,
@@ -96,6 +98,8 @@ export function computeTargetAttackModifiers(targetActor, {
     nimbleMod: 0,
     holoMod: 0,
     cloneMod: 0,
+    ctRangedMod: 0,
+    ctRangedEntries: [],
     stanceMod: 0,
     stanceLabel: "",
     stunnedMod: 0,
@@ -133,6 +137,11 @@ export function computeTargetAttackModifiers(targetActor, {
   const holoMod = (!isMelee && !isVehicle && sys.holoField) ? -20 : 0;
   const cloneBonus = isVehicle ? 0 : (Number(sys.cloneField?.bonus) || 0);
   const cloneMod = cloneBonus > 0 ? -cloneBonus : 0;
+  const ctRanged = (!isMelee && !isVehicle)
+    ? combatTraitRangedTargetMods(targetActor, { distanceM })
+    : { totalMod: 0, entries: [] };
+  const ctRangedMod = ctRanged.totalMod || 0;
+  const ctRangedEntries = ctRanged.entries || [];
 
   const tgtStance = !isVehicle ? MELEE_STANCES[sys.meleeStance || "standard"] : null;
   const stanceMod = (isMelee && tgtStance?.meleeAttackedMod) ? Number(tgtStance.meleeAttackedMod) : 0;
@@ -144,7 +153,7 @@ export function computeTargetAttackModifiers(targetActor, {
   const helplessRangedMod = (!isMelee && !pointBlank && helpless) ? 30 : 0;
 
   const totalMod = sizeMod + vehSizeDeltaMod + vehHitMod + nimbleMod + holoMod + cloneMod
-    + stanceMod + stunnedMod + proneMod + helplessRangedMod;
+    + ctRangedMod + stanceMod + stunnedMod + proneMod + helplessRangedMod;
 
   const parts = [];
   if (sizeMod) parts.push(`Размер цели ${effTgtSize > 0 ? "+" : ""}${effTgtSize} (${sgn(sizeMod)})`);
@@ -153,6 +162,9 @@ export function computeTargetAttackModifiers(targetActor, {
   if (nimbleMod) parts.push(`Проворна (Nimble ${nimble.value}) (${sgn(nimbleMod)})`);
   if (holoMod) parts.push(`Голо-Поле (${sgn(holoMod)})`);
   if (cloneMod) parts.push(`Клон-поле (${sgn(cloneMod)})`);
+  for (const e of ctRangedEntries) {
+    if (e.auto && e.mod) parts.push(`${e.label} (${sgn(e.mod)})`);
+  }
   if (stanceMod) parts.push(`Стойка цели: ${stanceLabel} (${sgn(stanceMod)})`);
   if (stunnedMod) parts.push(`Оглушена (${sgn(stunnedMod)})`);
   if (proneMod) parts.push(`Лежит (${sgn(proneMod)})`);
@@ -170,6 +182,8 @@ export function computeTargetAttackModifiers(targetActor, {
     nimbleMod,
     holoMod,
     cloneMod,
+    ctRangedMod,
+    ctRangedEntries,
     stanceMod,
     stanceLabel,
     stunnedMod,

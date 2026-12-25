@@ -15,6 +15,7 @@ import {
   resolveActorFrameState
 } from "../../constants/implant-mechanics.mjs";
 import { getAblativeLayers } from "../../automation/combat/ablative-undo.mjs";
+import { resolveMutationEffects, formatMutationAutoChips } from "../../constants/mutation-effects.mjs";
 import { HUD_ICON_DIR, resolveSheetItemIcon, resolveChatIcon } from "../../helpers/hud-icons.mjs";
 
 const LOC_LABELS = {
@@ -127,9 +128,11 @@ export function describeActiveEffect(ef, actor) {
     }
     if (psyFx.weaponBuff?.enabled) {
       const wb = psyFx.weaponBuff;
+      const dmgVal = Number(wb.damageMod ?? wb.dmgBonus ?? wb.dmg) || 0;
+      const penVal = Number(wb.penMod ?? wb.penBonus ?? wb.pen) || 0;
       const parts = [];
-      if (Number(wb.dmgBonus)) parts.push(`ур. ${_fmtSigned(wb.dmgBonus)}`);
-      if (Number(wb.penBonus)) parts.push(`проб. ${_fmtSigned(wb.penBonus)}`);
+      if (dmgVal) parts.push(`ур. ${_fmtSigned(dmgVal)}`);
+      if (penVal) parts.push(`проб. ${_fmtSigned(penVal)}`);
       if (wb.addProps?.length) parts.push(`+${wb.addProps.length} св.`);
       pushTag(`Оружие${parts.length ? `: ${parts.join(", ")}` : ""}`);
     }
@@ -147,6 +150,9 @@ export function describeActiveEffect(ef, actor) {
   if (psyFx?.sourceKind === "tech") {
     sourceKind = "tech";
     sourceLabel = "Техночудо";
+  } else if (psyFx?.sourceKind === "faith") {
+    sourceKind = "faith";
+    sourceLabel = "Вера";
   } else if (psyFx) {
     sourceKind = "psy";
     sourceLabel = "Псайкана";
@@ -332,6 +338,298 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
     });
   }
 
+  const sf = system?.shadowField;
+  if (sf) {
+    const sfTags = sf.quality === "poor"
+      ? ["Щит-купол", "−E(Ls)"]
+      : [`AP ${sf.ap}`, `Абл. ${sf.ablativeCur}/${sf.ablativeMax}`, "−E", "½X"];
+    if (sf.quality === "best") sfTags.push("≤40 авто-блок");
+    const needsRepair = sf.quality !== "poor" && sf.ablativeCur < sf.ablativeMax;
+    const isOn = Boolean(sf.active);
+    mechanicalStatesList.push({
+      kind: isOn ? "shadowFieldOff" : "shadowFieldOn",
+      itemId: sf.itemId,
+      name: sf.name || "Теневое Поле",
+      img: `${HUD_ICON_DIR}/act-shield.webp`,
+      inactive: !isOn,
+      sourceLabel: !isOn
+        ? "Теневое Поле (выкл.)"
+        : (needsRepair ? "Теневое Поле (повреждено)" : "Теневое Поле"),
+      tags: sfTags,
+      summary: sfTags.join(" · "),
+      offLabel: isOn ? "Выкл" : "Вкл",
+      offTooltip: isOn ? "Деактивировать Теневое Поле" : "Активировать Теневое Поле",
+      ...(needsRepair ? {
+        altKind: "shadowFieldRepair",
+        altLabel: "Починить",
+        altTooltip: "Восстановить аблативный запас Теневого Поля до 40/40 (8 ч, Tech-Use −30)"
+      } : {})
+    });
+  }
+
+  const mutAbl = system?.mutationAblative;
+  if (mutAbl?.max > 0) {
+    const damaged = mutAbl.cur < mutAbl.max;
+    const maTags = [`Абл. ${mutAbl.cur}/${mutAbl.max}`];
+    if (mutAbl.regen > 0) maTags.push(`+${mutAbl.regen}/ч`);
+    mechanicalStatesList.push({
+      kind: damaged ? "mutAblFull" : "",
+      name: "Мутационный аблатив",
+      img: `${HUD_ICON_DIR}/mod-armor.webp`,
+      sourceLabel: damaged ? "Мутация · Повреждён" : "Мутация · Полный",
+      tags: maTags,
+      summary: maTags.join(" · "),
+      offLabel: damaged ? "Полн." : "",
+      offTooltip: "Восстановить мутационный аблатив до максимума",
+      ...(damaged && mutAbl.regen > 0 ? {
+        altKind: "mutAblRegen",
+        altLabel: `+${mutAbl.regen}`,
+        altTooltip: `Восстановить +${mutAbl.regen} аблат. Ран (регенерация за час)`
+      } : {})
+    });
+  }
+
+  const sustMiracle = typeof actor?.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "sustainedMiracle")
+    : actor?.flags?.["warhammer-dbc"]?.sustainedMiracle;
+  if (sustMiracle?.name) {
+    mechanicalStatesList.push({
+      kind: "stopMiracle",
+      itemId: sustMiracle.id || "",
+      name: sustMiracle.name,
+      img: `${HUD_ICON_DIR}/act-shield.webp`,
+      sourceLabel: "Чудо Веры · Поддерж.",
+      tags: ["Поддерживается"],
+      summary: "Поддерживаемое Чудо Веры",
+      offLabel: "Прекратить",
+      offTooltip: "Прекратить поддержание Чуда Веры и снять его эффекты"
+    });
+  }
+
+  const activePrayer = typeof actor?.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "activePrayer")
+    : actor?.flags?.["warhammer-dbc"]?.activePrayer;
+  if (activePrayer?.id && Number(activePrayer.rounds) > 0) {
+    const pItem = items.find(i => i.id === activePrayer.id);
+    const pTags = [`+${Number(activePrayer.effectBonus) || 10}`];
+    if (Number(activePrayer.allies) > 0) pTags.push(`союзн.: ${activePrayer.allies}`);
+    mechanicalStatesList.push({
+      kind: "stopPrayer",
+      itemId: activePrayer.id,
+      name: pItem?.name || "Молитва Воодушевления",
+      img: `${HUD_ICON_DIR}/mod-psy.webp`,
+      sourceLabel: "Молитва Веры",
+      durationLabel: `${activePrayer.rounds} р.`,
+      tags: pTags,
+      summary: pTags.join(" · "),
+      offLabel: "Снять",
+      offTooltip: "Прекратить Молитву и снять её эффекты"
+    });
+  }
+
+  const archPassives = system?.archetypePassives;
+  if (archPassives?.archetypes?.some(a => a.id === "tacticalMarine")) {
+    const docKey = archPassives.codexDoctrine || "";
+    const docMeta = {
+      devastator: { label: "Доктрина Опустошитель", tags: ["Тяж./дальн. +10 BS", "+1 Pen"] },
+      tactical:   { label: "Доктрина Тактика",     tags: ["Болт/стрелк. +10 BS", "Переброс 1"] },
+      assault:    { label: "Доктрина Штурм",       tags: ["Ближний бой +10 WS", "Натиск +1 Pen"] }
+    }[docKey] || { label: "Не выбрана", tags: ["Выберите Доктрину"] };
+    mechanicalStatesList.push({
+      kind: "cycleCodexDoctrine",
+      name: `Кодекс: ${docMeta.label}`,
+      img: `${HUD_ICON_DIR}/act-aim.webp`,
+      inactive: !docKey,
+      sourceLabel: "Тактический Десантник",
+      tags: docMeta.tags,
+      summary: docMeta.tags.join(" · "),
+      offLabel: "Сменить",
+      offTooltip: "Переключить Кодексную Доктрину (Опустошитель → Тактическая → Штурмовая)"
+    });
+  }
+
+  const ctState = system?.combatTraits;
+  if (ctState?.hasPhase && !ctState?.hasIncorporealTrait) {
+    const phaseOn = Boolean(ctState.phasedActive);
+    mechanicalStatesList.push({
+      kind: phaseOn ? "phaseOff" : "phaseOn",
+      name: "Фаза (Бесплотность)",
+      img: `${HUD_ICON_DIR}/mod-psy.webp`,
+      inactive: !phaseOn,
+      sourceLabel: phaseOn ? "Нематериален" : "Материален",
+      tags: phaseOn ? ["Иммун. к обычному урону", "+30 Скрытность"] : ["Обычная форма"],
+      summary: phaseOn ? "Нематериальная форма активна" : "Переход в нематериальную форму",
+      offLabel: phaseOn ? "Выкл" : "Вкл",
+      offTooltip: phaseOn ? "Вернуться в материальную форму" : "Перейти в нематериальную форму (Фаза)"
+    });
+  }
+
+  const warMask = system?.warMask;
+  if (warMask?.available) {
+    const wmOn = Boolean(warMask.active);
+    mechanicalStatesList.push({
+      kind: wmOn ? "warMaskOff" : "warMaskOn",
+      name: "Маска Войны (War Mask)",
+      img: `${HUD_ICON_DIR}/act-aim.webp`,
+      inactive: !wmOn,
+      sourceLabel: wmOn ? "Аспект · Активна" : "Аспект · Снята",
+      tags: wmOn ? ["Иммун. Страх/Безумие", "+10 Мораль", "−10 мирн. соц."] : ["Обычная психика"],
+      summary: wmOn ? "Защита от Страха, Безумия и боевых травм (−10 к мирным соц. тестам)" : "Надеть Маску Войны перед боем",
+      offLabel: wmOn ? "Снять" : "Надеть",
+      offTooltip: wmOn ? "Снять Маску Войны" : "Надеть Маску Войны (защита от Страха/Безумия/Порчи)"
+    });
+  }
+
+  const ldState = system?.logisData;
+  if (ldState?.hasLogis) {
+    const curLd = Number(ldState.cur) || 0;
+    const maxLd = Math.max(1, Number(ldState.max) || 1);
+    mechanicalStatesList.push({
+      kind: curLd < maxLd ? "logisInc" : "",
+      name: `Логис-Данные (ЛД): ${curLd}/${maxLd}`,
+      img: `${HUD_ICON_DIR}/mod-tech.webp`,
+      inactive: curLd <= 0,
+      sourceLabel: "Логис-Трекер",
+      tags: curLd > 0 ? [`${curLd}/${maxLd} ЛД`] : ["0 ЛД"],
+      summary: `Накопленные Логис-Данные: ${curLd}/${maxLd}`,
+      offLabel: curLd < maxLd ? "+1 ЛД" : "",
+      offTooltip: "Добавить +1 Логис-Данные",
+      ...(curLd > 0 ? {
+        altKind: "logisDec",
+        altLabel: "−1 ЛД",
+        altTooltip: "Потратить 1 Логис-Данные"
+      } : {})
+    });
+  }
+
+  const owFlag = typeof actor?.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "overwatch")
+    : actor?.flags?.["warhammer-dbc"]?.overwatch;
+  if (owFlag?.active) {
+    mechanicalStatesList.push({
+      kind: "overwatchOff",
+      name: `Дозор${owFlag.weaponName ? `: ${owFlag.weaponName}` : ""}`,
+      img: `${HUD_ICON_DIR}/act-aim.webp`,
+      sourceLabel: "Боевой манёвр",
+      tags: ["Засада / Реакция"],
+      summary: "Сектор под наблюдением — выстрел при появлении цели",
+      offLabel: "Снять",
+      offTooltip: "Завершить режим Дозора (Overwatch)"
+    });
+  }
+
+  const prcPen = system?.piercingPenalties;
+  if (prcPen?.active && prcPen.count > 0) {
+    const pTags = [`Застряло: ${prcPen.count}`];
+    if (prcPen.allActionsPenalty) pTags.push(`${prcPen.allActionsPenalty} все действ.`);
+    if (prcPen.spdPenalty) pTags.push(`${prcPen.spdPenalty} SPD`);
+    mechanicalStatesList.push({
+      kind: "extractPiercing",
+      name: "Проникающее (застрявший снаряд)",
+      img: `${HUD_ICON_DIR}/wpn-axe.webp`,
+      sourceLabel: "Ранение · Piercing",
+      tags: pTags,
+      summary: "Извлечение — полудействие (+1 R урон в локацию)",
+      offLabel: "Извлечь",
+      offTooltip: "Извлечь застрявший снаряд (полудействие, +1 R урон)"
+    });
+  }
+
+  if (system?.absorption?.hardOverlapWarning) {
+    mechanicalStatesList.push({
+      kind: "",
+      name: "Перекрытие жёсткой брони (Hard)",
+      img: `${HUD_ICON_DIR}/mod-armor.webp`,
+      sourceLabel: "Предупреждение",
+      tags: ["Нельзя носить 2× Hard"],
+      summary: system.absorption.hardOverlapWarning,
+      offLabel: ""
+    });
+  }
+
+  const daemonManif = typeof actor?.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "daemonManifestation")
+    : actor?.flags?.["warhammer-dbc"]?.daemonManifestation;
+  if (daemonManif?.active && Number(daemonManif.roundsLeft) > 0) {
+    mechanicalStatesList.push({
+      kind: "",
+      name: `Проявление: ${daemonManif.ritualName || "Призыв"}`,
+      img: `${HUD_ICON_DIR}/mod-psy.webp`,
+      sourceLabel: "Ритуал · Демон",
+      durationLabel: `${daemonManif.roundsLeft}/${daemonManif.maxRounds || daemonManif.roundsLeft} р.`,
+      tags: [`Осталось ${daemonManif.roundsLeft} р.`],
+      summary: "Авто-отсчёт длительности Проявления призванного демона в конце хода",
+      offLabel: ""
+    });
+  }
+
+  const wysFlag = typeof actor?.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "whatYouSow")
+    : actor?.flags?.["warhammer-dbc"]?.whatYouSow;
+  if (wysFlag?.active) {
+    mechanicalStatesList.push({
+      kind: "",
+      name: `Что Посеешь… (${wysFlag.ritualName || wysFlag.curseName || "Проклятие"})`,
+      img: `${HUD_ICON_DIR}/mod-psy.webp`,
+      sourceLabel: "Ритуал · Обратка",
+      tags: ["Активное проклятие"],
+      summary: "При снятии или отражении проклятия ритуалист принимает обратный удар",
+      offLabel: ""
+    });
+  }
+
+  const w6Curse = system?.wave6Passives?.curse;
+  if (w6Curse?.name) {
+    const cOn = Boolean(w6Curse.active);
+    mechanicalStatesList.push({
+      kind: cOn ? "legionCurseOff" : "legionCurseOn",
+      name: `Проклятье: ${w6Curse.name}`,
+      img: `${HUD_ICON_DIR}/wpn-axe.webp`,
+      inactive: !cOn,
+      sourceLabel: cOn ? "Геносемя · Активно" : "Геносемя · Сдерживается",
+      tags: cOn ? (w6Curse.activeTags?.length ? w6Curse.activeTags : ["Пробуждено"]) : ["Под контролем"],
+      summary: w6Curse.summary || "Проклятье Геносемени легиона",
+      offLabel: cOn ? "Сдержать" : "Пробудить",
+      offTooltip: cOn ? "Подавить / завершить приступ Проклятья Легиона" : "Активировать Проклятье Легиона"
+    });
+  }
+
+  for (const nr of (system?.necroReactions || [])) {
+    mechanicalStatesList.push({
+      kind: "necroReact",
+      itemId: nr.itemId || nr.key,
+      specKey: nr.key,
+      quality: nr.quality || "common",
+      name: nr.name || nr.label,
+      img: `${HUD_ICON_DIR}/mod-tech.webp`,
+      sourceLabel: `Некродермис · ${nr.cogCost || 1}⚙`,
+      tags: [`Реакция · ${nr.cogCost || 1}⚙`],
+      summary: nr.summary || "Реакция некродермисного импланта за 1⚙ Когниции",
+      offLabel: `Активировать (${nr.cogCost || 1}⚙)`,
+      offTooltip: nr.summary || "Потратить 1⚙ Когниции и активировать реакцию"
+    });
+  }
+
+  const oxFlag = typeof actor?.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "oxygen")
+    : actor?.flags?.["warhammer-dbc"]?.oxygen;
+  if (oxFlag?.active) {
+    const curOx = Math.max(0, Number(oxFlag.cur) || 0);
+    const maxOx = Math.max(1, Number(oxFlag.max) || 1);
+    const unitLbl = oxFlag.unit === "minutes" ? "мин" : "р.";
+    mechanicalStatesList.push({
+      kind: "oxygenStop",
+      name: `Кислород: ${curOx}/${maxOx} ${unitLbl}`,
+      img: `${HUD_ICON_DIR}/act-shield.webp`,
+      sourceLabel: oxFlag.voidMode ? "Вакуум / Void" : "Среда · Воздух",
+      tags: curOx <= 0 ? ["УДУШЬЕ!"] : [`${curOx}/${maxOx} ${unitLbl}`],
+      summary: curOx <= 0 ? "Запас воздуха исчерпан — тесты T на удушье" : "Запас кислорода герметичного скафандра/брони",
+      offLabel: "Снять",
+      offTooltip: "Отключить трекер кислорода",
+      ...(curOx < maxOx ? { altKind: "oxygenRefill", altLabel: "Пополн.", altTooltip: "Восполнить запас кислорода" } : {})
+    });
+  }
+
   const stanceKey = system?.meleeStance;
   if (stanceKey && stanceKey !== "standard" && MELEE_STANCES[stanceKey]) {
     const st = MELEE_STANCES[stanceKey];
@@ -404,6 +702,20 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
       continue;
     }
 
+    if (it.type === "mutation") {
+      const mInfo = formatMutationAutoChips(it, actor);
+      const tags = [...mInfo.chips, ...mInfo.testChips.slice(0, 2)];
+      if (!tags.length) continue;
+      passiveModItems.push({
+        id: it.id,
+        name: mInfo.currentSub ? `${it.name} (${mInfo.currentSub})` : it.name,
+        type: it.type,
+        tags,
+        summary: tags.join(" · ")
+      });
+      continue;
+    }
+
     const fx = s.effects || {};
     const hasNumFx = Boolean(
       fx.charBonusStat && Number(fx.charBonusValue)
@@ -411,13 +723,21 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
       || fx.charValueBonuses?.some(c => c?.stat && Number(c.value))
       || gearBonuses.length > 0
       || Number(fx.armourAll) || Number(fx.naturalArmour) || Number(fx.machine)
+      || Number(fx.apAll) || Number(fx.apHead) || Number(fx.apBody) || Number(fx.apArms) || Number(fx.apLeftArm) || Number(fx.apRightArm) || Number(fx.apLegs)
       || Number(fx.initMod) || Number(fx.speedMod) || Number(fx.sizeMod)
-      || Number(fx.fearRating) || Number(fx.flyer)
+      || Number(fx.fearRating) || Number(fx.fearDelta) || Number(fx.flyer) || Number(fx.flyerAgMult)
+      || Number(fx.regen) || Number(fx.ablativeWounds) || Number(fx.daemonic)
       || Number(fx.woundsBonus) || Number(fx.tbAbsorption) || Number(fx.tbAbsorptionBody)
     );
     if (!hasNumFx) continue;
     const tags = [];
     if (fx.charBonusStat && Number(fx.charBonusValue)) tags.push(`Неест. ${CHARACTERISTICS[fx.charBonusStat]?.abbr || fx.charBonusStat} ${_fmtSigned(fx.charBonusValue)}`);
+    if (Number(fx.daemonic) > 0) tags.push(`Daemonic +${fx.daemonic}`);
+    if (Number(fx.regen) > 0) tags.push(`Реген. ${fx.regen}`);
+    if (Number(fx.ablativeWounds) > 0) tags.push(`Аблатив +${fx.ablativeWounds}`);
+    if (Number(fx.apLeftArm) > 0) tags.push(`AP Л.рука +${fx.apLeftArm}`);
+    if (Number(fx.apRightArm) > 0) tags.push(`AP П.рука +${fx.apRightArm}`);
+    if (Number(fx.fearDelta) > 0 && !Number(fx.fearRating)) tags.push(`Страх +${fx.fearDelta}`);
     for (const cb of (fx.charBonuses || [])) if (cb?.stat && Number(cb.value)) tags.push(`Неест. ${CHARACTERISTICS[cb.stat]?.abbr || cb.stat} ${_fmtSigned(cb.value)}`);
     for (const cb of (fx.charValueBonuses || [])) if (cb?.stat && Number(cb.value)) tags.push(`${CHARACTERISTICS[cb.stat]?.abbr || cb.stat} ${_fmtSigned(cb.value)}`);
     for (const b of gearBonuses) tags.push(`${b.skill || "Тест"} ${_fmtSigned(b.value)}`);

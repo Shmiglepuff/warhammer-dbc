@@ -76,6 +76,12 @@ export const EQUIPMENT_ITEM_DEFAULTS = {
     "weight": 0,
     "availability": 0,
     "quality": "common",
+    "toxicity": 0,
+    "instant": false,
+    "detoxRollThreshold": 0,
+    "ignoresArmorSealed": false,
+    "ignoresResistanceTalents": false,
+    "alchemyTiers": {},
     "duration": "",
     "effect": "",
     "afterEffect": "",
@@ -137,6 +143,8 @@ export const EQUIPMENT_ITEM_DEFAULTS = {
       "reduceDamageOnHit": 0,
       "noSleepNeeded": false,
       "noFatigueFromMarch": false,
+      "painPerTurn": 0,
+      "countertox": false,
       "customEffect": ""
     },
     "afterEffectSpecial": {
@@ -149,6 +157,7 @@ export const EQUIPMENT_ITEM_DEFAULTS = {
       "grantsFatigue": 0,
       "grantsCondition": "",
       "grantsConditionLevel": 1,
+      "painCost": 0,
       "customEffect": ""
     },
     "poisonVector": [],
@@ -162,7 +171,9 @@ export const EQUIPMENT_ITEM_DEFAULTS = {
       "expiresAt": null,
       "roundsRemaining": 0,
       "charDamageStat": "",
-      "charDamageAmount": 0
+      "charDamageAmount": 0,
+      "afterEffectMult": 1,
+      "baseAfterEffectStatMods": {}
     }
   },
   "tool": {
@@ -275,7 +286,16 @@ export const EQUIPMENT_ITEM_DEFAULTS = {
       "speedMod": 0,
       "woundsBonus": 0,
       "flyer": 0,
-      "reactionsMod": 0
+      "reactionsMod": 0,
+      "vsType": {},
+      "vsSub": {},
+      "regen": 0,
+      "testMods": [],
+      "reactiveActionKey": "",
+      "passiveSpec": null,
+      "actionSpec": null,
+      "storageSpec": null,
+      "reactiveSpec": null
     },
     "shield": {
       "enabled": false,
@@ -333,7 +353,16 @@ export const EQUIPMENT_ITEM_DEFAULTS = {
       "speedMod": 0,
       "woundsBonus": 0,
       "flyer": 0,
-      "reactionsMod": 0
+      "reactionsMod": 0,
+      "vsType": {},
+      "vsSub": {},
+      "regen": 0,
+      "testMods": [],
+      "reactiveActionKey": "",
+      "passiveSpec": null,
+      "actionSpec": null,
+      "storageSpec": null,
+      "reactiveSpec": null
     },
     "shield": {
       "enabled": false,

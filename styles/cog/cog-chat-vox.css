@@ -2856,6 +2856,42 @@ html :is(#actors, #actors-popout, .actors-sidebar) .wh-bestiary-open .wbo-arrow 
   opacity: 0.88;
 }
 
+/* Кнопка «Создать эскадру · 1d10» в компендиуме Книги Пустоты (в едином стиле Реликвария) */
+button.dbc-spawn-squadron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: calc(100% - 12px);
+  min-height: 32px;
+  height: auto;
+  margin: 6px 6px 4px;
+  padding: 6px 12px;
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, #e8ca82) 62%, #000);
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-rim, #b69049) 24%, #101614), #080d0c);
+  color: var(--cs-rim-hi, #f0d48a);
+  font-family: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif));
+  font-size: calc(12.5px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px #000;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.16), 0 2px 6px rgba(0, 0, 0, 0.55);
+  transition: filter 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+button.dbc-spawn-squadron:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: var(--cs-rim-hi, #f0d48a);
+  filter: brightness(1.18);
+}
+button.dbc-spawn-squadron:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 /* Янтарная строка полного поглощения урона аблативными ранами / щитом брони */
 .wh-vx-abl-note {
   margin: 4px 0; padding: 4px 8px; border-radius: 2px;

@@ -9,25 +9,16 @@ import { applyDamageToToken } from "../module/combat/damage/relay.mjs";
 
 const actor = (...names) => ({items:names.map(name=>({name,type:"talent"}))});
 const power = discipline => ({flags:{"warhammer-dbc":{psyCast:{discipline}}}});
-const medusa = actor("Чуждое Сознание, Чуждые Силы", "Неизбежный");
+const medusa = actor("Чуждое Сознание", "Неизбежный");
 const dancer = actor("Inevitable");
 
-test("Медуза · входящие урон и эффекты Телепатии исключаются у одной цели", async () => {
+test("Медуза · Чуждое Сознание снимает From Beyond и больше не даёт иммунитета к Телепатии", async () => {
   const message = power("telepathy");
-  assert.ok(ignoresTelepathy(medusa, message));
+  assert.equal(ignoresTelepathy(medusa, message), false);
   assert.equal(ignoresTelepathy(medusa, power("pyromancy")), false);
   assert.equal(ignoresTelepathy(medusa, {}), false);
   assert.equal(ignoresTelepathy(dancer, message), false);
-  assert.deepEqual(inevitableDefense(medusa, message, "blast"), {});
-  const game = globalThis.game;
-  try {
-    globalThis.game = { messages:new Map([["cast",message]]) };
-    for (const kind of ["charDamage","debuff","condition","fear","heal"]) {
-      const result = await applyPsyEffectToActor(medusa,{kind,silent:true},{messageId:"cast"});
-      assert.deepEqual(result,{ok:true,kind,immune:true});
-    }
-    assert.ok(await applyDamageToToken({actor:medusa},[{damage:7},{damage:4}],{attackMessageId:"cast"}));
-  } finally { globalThis.game = game; }
+  assert.deepEqual(inevitableDefense(medusa, message, "blast"), { psy: true, grouped: true });
 });
 
 test("Неизбежный · одиночный выстрел с сохранением цены Cheap Shot", () => {
@@ -60,11 +51,11 @@ test("Почтенный Мастер · сохранил результат к�
   }
 });
 
-test("Медуза · таблица Deadly Natural Weapons, стр. 108",async()=>{
-  const owner={items:[{type:"trait",name:"Deadly Natural Weapon (2, Щупальца; 7, Укус)"}]};
+test("Медуза · таблица Deadly Natural Weapons (2, Укус, Щупальца), стр. 108",async()=>{
+  const owner={items:[{type:"trait",name:"Deadly Natural Weapons (2, Укус, Щупальца)"}]};
   const profiles=await powerWeapons(owner,"fangs");
   assert.deepEqual(profiles.map(({system:s})=>[s.damage,s.penetration,s.range,s.balance,s.weaponProps.map(p=>p.key)]),[
-    ["1d10+2",2,5,-2,["reinforced","flexible"]],["1d10+7",7,0,-2,["reinforced","tearing"]]
+    ["1d10+2",2,5,-2,["reinforced","flexible"]],["1d10+2",2,0,-2,["reinforced","tearing"]]
   ]);
   assert.deepEqual(await powerWeapons(actor(),"fangs"),[]);
 });

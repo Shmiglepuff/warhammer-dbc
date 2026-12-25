@@ -55,6 +55,14 @@ function queueChargeTake(actor, kind) {
   return next;
 }
 
+/** Проверяет, есть ли на акторе уже активный ActiveEffect от Молитвы (во избежание двойного счёта). */
+function _hasActiveFaithPrayerAE(actor) {
+  const ef = actor?.effects;
+  if (!ef) return false;
+  const list = Array.isArray(ef) ? ef : (Array.isArray(ef.contents) ? ef.contents : [...ef]);
+  return list.some(e => !e?.disabled && Boolean(e.getFlag?.(SYS, "faithPrayer") || e.flags?.[SYS]?.faithPrayer));
+}
+
 /** Возвращает активную Молитву { item, rounds, allies } или null. */
 export function activePrayerOf(actor) {
   const f = actor?.getFlag?.(SYS, "activePrayer");
@@ -67,7 +75,7 @@ export function activePrayerOf(actor) {
 export function loyalFearMods(actor) {
   if (!actor || actor.type !== "character") return [];
   const out = [];
-  const ap = activePrayerOf(actor);
+  const ap = _hasActiveFaithPrayerAE(actor) ? null : activePrayerOf(actor);
   if (ap) {
     const n = ap.item.name;
     if (/Император Защищает|Только Смерть Освобождает|Гимн Крестового|Плач Покаяния|Псалом Непоколебимых|Гимн Стойкост/i.test(n)) {
@@ -94,8 +102,8 @@ export function registerLoyalistMechanics() {
     const loyal = isLoyalist(actor);
     const sys = actor.system || {};
 
-    // Активная Молитва Воодушевления
-    const ap = activePrayerOf(actor);
+    // Активная Молитва Воодушевления (legacy fallback, только если нет активного faithPrayer AE)
+    const ap = _hasActiveFaithPrayerAE(actor) ? null : activePrayerOf(actor);
     if (ap) {
       const pn = ap.item.name;
       if (skillKey === "command" && /Пастыр|Воодушев|Команд/i.test(pn))
@@ -190,8 +198,8 @@ export function registerLoyalistMechanics() {
     if ((Number(sys.sainthood) || 0) >= 3 && !saintSup)
       res.toggles.push({ key: "loy-saint-vessel", label: "Сосуд Императора: цель — демон (+1d10 урона, Sanctified)" });
 
-    // Активная боевая Молитва (Revised, стр. 190)
-    const ap = activePrayerOf(actor);
+    // Активная боевая Молитва (Revised, стр. 190 — legacy fallback, только если нет активного faithPrayer AE)
+    const ap = _hasActiveFaithPrayerAE(actor) ? null : activePrayerOf(actor);
     if (ap) {
       const pn = ap.item.name;
       if (isMelee && /Гимн Крестового/i.test(pn))

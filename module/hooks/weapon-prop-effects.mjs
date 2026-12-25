@@ -122,8 +122,15 @@ export function bindWeaponPropEffectHandlers(html) {
 
 // ── Применение эффекта свойства оружия (Оглушающее, Ослепляющее и т.п.) ──────
 async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
-  const targeted = [...(game.user?.targets ?? [])];
-  const token = targeted[0] ?? canvas.tokens?.controlled?.[0] ?? null;
+  let token = null;
+  if (ds.wpTargetUuid && typeof globalThis.fromUuid === "function") {
+    const doc = await fromUuid(ds.wpTargetUuid).catch(() => null);
+    if (doc?.actor) token = doc.object ?? doc;
+  }
+  if (!token?.actor) {
+    const targeted = [...(game.user?.targets ?? [])];
+    token = targeted[0] ?? canvas.tokens?.controlled?.[0] ?? null;
+  }
   if (!token?.actor) {
     return ui.notifications.warn("⚠️ Отметьте (T) или выберите токен цели на сцене!");
   }
@@ -234,8 +241,8 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     return;
   }
 
-  // Иммунитет брони к Ослеплению (Авто-чувства, Фотовизор и т.п.)
-  if (condition === "blinded" && actor.system?.absorption?.immuneBlinding) {
+  // Иммунитет брони к Ослеплению (Авто-чувства, Фотовизор и т.п.; пробивается Чудом «Ослепительное Сияние»)
+  if (condition === "blinded" && actor.system?.absorption?.immuneBlinding && ds.wpIgnoreBlindingImmune !== "1") {
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="wh-roll-result"><div class="roll-header">${safeLabel} → ${esc(actor.name)}</div><div class="roll-outcome"><span class="roll-success">Иммунитет к Ослеплению (системы брони / визор) — эффект не наложен.</span></div></div>`

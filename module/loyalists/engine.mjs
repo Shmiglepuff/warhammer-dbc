@@ -15,20 +15,15 @@ import {
   actorItemsArray,
   applyChatMode,
   chatMode,
-  healCriticalThenWoundsPatch,
-  replaceFlag,
-  unsoakableWoundDamagePatch
+  replaceFlag
 } from "../helpers/utils.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { actorEliteList } from "../helpers/elites.mjs";
-import { addSlowCharDamage, SLOW_CHAR_DAMAGE_FLAG } from "../helpers/char-damage-recovery.mjs";
 import { engineActionBadge, resetEngineCombatTrackers } from "./engine-badges.mjs";
 import { SYS } from "./shared.mjs";
 
 export const SIGILLITE_ENGINE_ID = "sigillite";
-
-const _unsoakableWoundDamage = (system, amount) => unsoakableWoundDamagePatch(system, amount).updates;
 
 const RESET_LABEL = { combat: "Новый бой", earn: "Новый бой", scene: "Новая сцена", session: "Новая сессия" };
 const RESET_HINT = {
@@ -300,11 +295,24 @@ export function inferSpendFx(s) {
     const fx = {};
     if (raw.resetZero) fx.resetZero = true;
     if (raw.clearFatigue) fx.clearFatigue = Number(raw.clearFatigue) || 0;
+    if (raw.addFatigue) fx.addFatigue = Number(raw.addFatigue) || 0;
+    if (raw.cognitionCost) fx.cognitionCost = Number(raw.cognitionCost) || 0;
     if (raw.healDice) fx.healDice = String(raw.healDice);
+    if (raw.heal && typeof raw.heal === "object") fx.heal = raw.heal;
+    if (raw.conditions && typeof raw.conditions === "object") fx.conditions = raw.conditions;
+    if (raw.ablative && typeof raw.ablative === "object") fx.ablative = raw.ablative;
+    if (raw.ae && typeof raw.ae === "object") fx.ae = raw.ae;
+    if (raw.roll && typeof raw.roll === "object") fx.roll = raw.roll;
+    if (raw.opposed && typeof raw.opposed === "object") fx.opposed = raw.opposed;
+    if (raw.testMod && typeof raw.testMod === "object") fx.testMod = raw.testMod;
+    if (raw.attackMod && typeof raw.attackMod === "object") fx.attackMod = raw.attackMod;
+    if (raw.weaponBuff && typeof raw.weaponBuff === "object") fx.weaponBuff = raw.weaponBuff;
+    if (raw.stateFlag && typeof raw.stateFlag === "object") fx.stateFlag = raw.stateFlag;
     if (raw.psyEpr) fx.psyEpr = Number(raw.psyEpr) || 0;
     if (raw.stackPsyEpr) fx.stackPsyEpr = true;
     if (raw.sigilliteRuneStrike) fx.sigilliteRuneStrike = true;
     if (raw.improvisedRuneCost) fx.improvisedRuneCost = true;
+    if (raw.noWarpShockBelow75) fx.noWarpShockBelow75 = true;
     if (raw.psyPhen) fx.psyPhen = Number(raw.psyPhen) || 0;
     if (raw.psyTest) fx.psyTest = Number(raw.psyTest) || 0;
     const atkHit = Number(raw.atkHit ?? raw.atk) || 0;
@@ -314,7 +322,10 @@ export function inferSpendFx(s) {
     const atkPen = Number(raw.atkPen ?? raw.pen) || 0;
     if (atkPen) fx.atkPen = atkPen;
     if (raw.atkDice) fx.atkDice = Number(raw.atkDice) || 0;
+    if (raw.atkChar) fx.atkChar = String(raw.atkChar);
     if (raw.def) fx.def = Number(raw.def) || 0;
+    if (raw.mentalDef) fx.mentalDef = Number(raw.mentalDef) || 0;
+    if (raw.mentalDefReroll) fx.mentalDefReroll = true;
     return fx;
   }
   const t = String(s?.text || "");
@@ -637,143 +648,13 @@ export async function spendEngine(actor, i, engineOrId = null, actionOpts = {}) 
     }
     if (cost > 0) await setEngineValue(actor, v - cost, e);
     const fx = inferSpendFx(s);
-    const extra = [], rolls = [];
-
-    if (fx.resetZero) {
-      await setEngineValue(actor, 0, e);
-      extra.push(`Боевой запас сброшен: <b>${v} → 0</b>.`);
-    }
-    if (fx.improvisedRuneCost) {
-      const upd = _unsoakableWoundDamage(actor.system || {}, 1);
-      const cd = actor.system?.charDamage || {};
-      upd["system.charDamage.s"] = (Number(cd.s) || 0) + 1;
-      upd["system.charDamage.ag"] = (Number(cd.ag) || 0) + 1;
-      upd["system.charDamage.wp"] = (Number(cd.wp) || 0) + 1;
-      await actor.update(upd);
-      let slowPools = actor.getFlag?.(SYS, SLOW_CHAR_DAMAGE_FLAG);
-      for (const ck of ["s", "ag", "wp"]) {
-        slowPools = addSlowCharDamage(slowPools, ck, 1, {
-          intervalHours: 8,
-          source: "Импровизированная Руна"
-        });
-      }
-      if (actor.setFlag) await actor.setFlag(SYS, SLOW_CHAR_DAMAGE_FLAG, slowPools);
-      extra.push(`Цена Импровизированной Руны: получено <b>1</b> непоглощаемого R урона в руку (Раны) и <b>1</b> урона в <b>S, A и W</b> (восст. 1/8 ч).`);
-    }
-    if (fx.clearFatigue) {
-      const f = Number(actor.system.fatigue?.value) || 0;
-      if (f > 0) {
-        const nextF = Math.max(0, f - fx.clearFatigue);
-        await actor.update({
-          "system.fatigue.value": nextF,
-          "system.conditions.fatigued": nextF > 0,
-          "system.conditions.fatiguedLevel": nextF
-        });
-        extra.push(`Усталость: <b>${f} → ${nextF}</b>.`);
-      }
-    }
-    if (fx.healDice) {
-      const r = await new Roll(fx.healDice).evaluate(); rolls.push(r);
-      const amount = Math.max(0, Number(r.total) || 0);
-      const h = healCriticalThenWoundsPatch(actor.system || {}, amount);
-      if (Object.keys(h.updates).length) await actor.update(h.updates);
-      const details = [];
-      if (h.critHealed > 0) details.push(`Крит ${h.prevCrit} → ${h.nextCrit}`);
-      if (h.nextWounds !== h.prevWounds || h.critHealed === 0) details.push(`Раны ${h.prevWounds} → ${h.nextWounds}`);
-      extra.push(`Лечение (${fx.healDice}): <b>+${amount}</b> (${details.join(", ")}).`);
-    }
-    if (_hasAnyChargeFx(fx)) {
-      const prevCharge = actor.getFlag(SYS, "lengCharge") || null;
-      const merged = prevCharge ? { ...prevCharge } : {};
-      const newPsy = _hasPsyFx(fx);
-      const newAtk = _hasAtkFx(fx);
-      const newDef = _hasDefFx(fx);
-
-      if (fx.stackPsyEpr && prevCharge?.sigilliteRuneStrike) {
-        const nextEpr = (Number(prevCharge.psyEpr) || 0) + (Number(fx.psyEpr) || 0);
-        const nextStacks = (Number(prevCharge.runeStrikeStacks) || 1) + 1;
-        const nextSpent = (Number(prevCharge.runeStrikeSpent) || cost) + cost;
-        const strikeLabel = `Рунный Удар (+${nextEpr} эPR)`;
-        Object.assign(merged, {
-          psyEpr: nextEpr,
-          stackPsyEpr: true,
-          sigilliteRuneStrike: true,
-          runeStrikeStacks: nextStacks,
-          runeStrikeSpent: nextSpent,
-          psyName: strikeLabel,
-          psyEngineId: e.id,
-          name: strikeLabel
-        });
-        await replaceFlag(actor, SYS, "lengCharge", merged);
-        extra.push(`Рунный Удар усилен (×${nextStacks}, потрачено ${nextSpent} Рун): итого <b>+${nextEpr} эPR</b> на следующую манифестацию.`);
-      } else {
-        const replaced = [];
-        if (newPsy) {
-          if (_hasPsyFx(prevCharge)) replaced.push(prevCharge.psyName || prevCharge.name);
-          delete merged.psyEpr; delete merged.psyPhen; delete merged.psyTest;
-          delete merged.sigilliteRuneStrike; delete merged.stackPsyEpr;
-          delete merged.runeStrikeStacks; delete merged.runeStrikeSpent;
-          delete merged.noWarpShockBelow75;
-          const psyLabel = fx.sigilliteRuneStrike ? `Рунный Удар (+${fx.psyEpr} эPR)` : s.name;
-          if (fx.psyEpr) merged.psyEpr = fx.psyEpr;
-          if (fx.psyPhen) merged.psyPhen = fx.psyPhen;
-          if (fx.psyTest) merged.psyTest = fx.psyTest;
-          if (fx.stackPsyEpr) merged.stackPsyEpr = true;
-          if (fx.sigilliteRuneStrike) {
-            merged.sigilliteRuneStrike = true;
-            merged.runeStrikeStacks = 1;
-            merged.runeStrikeSpent = cost;
-          }
-          merged.psyName = psyLabel;
-          merged.psyEngineId = e.id;
-          merged.name = psyLabel;
-        }
-        if (newAtk) {
-          if (_hasAtkFx(prevCharge)) replaced.push(prevCharge.atkName || prevCharge.name);
-          delete merged.atkChar; delete merged.atkHit; delete merged.atkDmg; delete merged.atkPen; delete merged.atkDice;
-          if (fx.atkHit) merged.atkHit = fx.atkHit;
-          if (fx.atkDmg) merged.atkDmg = fx.atkDmg;
-          if (fx.atkPen) merged.atkPen = fx.atkPen;
-          if (fx.atkDice) merged.atkDice = fx.atkDice;
-          merged.atkName = s.name;
-          merged.atkEngineId = e.id;
-          if (!newPsy) merged.name = s.name;
-        }
-        if (newDef) {
-          if (_hasDefFx(prevCharge)) replaced.push(prevCharge.defName || prevCharge.name);
-          merged.def = fx.def;
-          merged.defName = s.name;
-          merged.defEngineId = e.id;
-          if (!newPsy && !newAtk) merged.name = s.name;
-        }
-        for (const rName of [...new Set(replaced.filter(Boolean))]) {
-          extra.push(`Предыдущий неиспользованный заряд («${esc(rName)}») заменён.`);
-        }
-        await replaceFlag(actor, SYS, "lengCharge", merged);
-        const parts = [];
-        if (fx.psyEpr) parts.push(`+${fx.psyEpr} эPR`);
-        if (fx.psyPhen) parts.push(`${fx.psyPhen} Феномены`);
-        if (fx.psyTest) parts.push(`+${fx.psyTest} психотест`);
-        if (fx.atkHit) parts.push(`+${fx.atkHit} попадание`);
-        if (fx.atkDmg) parts.push(`+${fx.atkDmg} урон`);
-        if (fx.atkDice) parts.push(`+${fx.atkDice}d10 урон`);
-        if (fx.atkPen) parts.push(`+${fx.atkPen} Pen`);
-        if (fx.def) parts.push(`+${fx.def} защита`);
-        extra.push(`Заряд готов на следующий бросок: <b>${parts.join(", ")}</b>.`);
-      }
-    }
-
-    const footer = cost > 0
-      ? `${esc(e.trait)}: −${cost} ${esc(e.label)} (осталось ${v - cost} / ${engineMax(actor, e)}).`
-      : `${esc(e.trait)} · Особая механика архетипа.`;
-    await ChatMessage.create(applyChatMode({
-      speaker: ChatMessage.getSpeaker({ actor }), rolls,
-      sound: rolls.length ? CONFIG.sounds.dice : undefined,
-      content: `<div class="wh-roll-result wh-leng-card"><div class="roll-header">${gi(e.icon)} ${esc(s.name)}</div>
-        <div class="roll-threshold">${esc(s.text)}</div>
-        ${extra.map(l => `<div class="roll-outcome">${l}</div>`).join("")}
-        <div class="roll-threshold" style="opacity:.75">${footer}</div></div>`
-    }, chatMode()));
+    const { executeSpendFx } = await import("./engine-actions.mjs");
+    return await executeSpendFx(actor, e, s, fx, actionOpts, {
+      prevValue: v,
+      getValue: () => engineValue(actor, e),
+      getMax: () => engineMax(actor, e),
+      setValue: (nv) => setEngineValue(actor, nv, e)
+    });
   } finally {
     _spendBusy.delete(actor);
   }

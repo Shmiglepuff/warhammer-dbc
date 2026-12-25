@@ -409,6 +409,8 @@ export const DEATH_CULT_POISONS = [
       poisonVector: ["wound", "injection"],
       poisonTestChar: "t",
       poisonTestMod: -10,
+      poisonGrantsCondition: "poisoned",
+      poisonGrantsConditionLevel: 1,
       poisonEffect: "При провале теста T−10 на 1d5 Раундов цель не может кричать, отдавать Команды и читать вербальные психосилы, а её тесты Athletics и Dodge получают штраф −10."
     }
   },
@@ -430,6 +432,8 @@ export const DEATH_CULT_POISONS = [
       poisonVector: ["wound", "injection"],
       poisonTestChar: "t",
       poisonTestMod: -10,
+      poisonGrantsCondition: "bleeding",
+      poisonGrantsConditionLevel: 1,
       poisonEffect: "При провале теста T−10 цель немедленно получает Кровотечение (если уже кровоточит — сразу +2 уровня Обескровливания), а тесты Medicae на его остановку получают штраф −20 до снятия яда."
     }
   }

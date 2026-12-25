@@ -29,6 +29,7 @@ import { esc } from "../../helpers/html.mjs";
 import { evalTest, testNotes, testOpts } from "../../helpers/test.mjs";
 import { computeActorCyberDefense } from "../../helpers/noosphere-hacking.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
+import { computeLogisDataChange } from "../../constants/tech-curated-overrides.mjs";
 import { computeTechActivationPlan, toggleTechSustain } from "./tech-rules.mjs";
 
 /**
@@ -81,7 +82,12 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
     await actor.update({ "system.noosphere.connected": true });
   }
 
-  // ── 3. Проверка Когниции ─────────────────────────────────────────────────
+  // ── 3. Проверка Когниции и Логис-Данных (ДО списания Когниции/Энергии) ──
+  const ldPreCheck = computeLogisDataChange(actor, item, { dos: 1, x: plan.xVal });
+  if (ldPreCheck?.isLogis && !ldPreCheck.canExecute) {
+    ui.notifications.warn(ldPreCheck.bonusNote || `Недостаточно Логис-Данных (ЛД: ${ldPreCheck.cur}/${ldPreCheck.max}).`);
+    return null;
+  }
   if (plan.cogInsufficient) {
     ui.notifications.warn(`Недостаточно Когниции: нужно ${plan.cogCost}, есть ${plan.curCog}.`);
     return null;
@@ -334,6 +340,9 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
               data-stun-only="${stunOnly ? 1 : 0}"
               data-devastating="${wpAuto.devastatingRating || 0}" data-horde-hits="${hordeHits}"
               data-change-rating="${wpAuto.changeRating || 0}" data-bane-rating="${wpAuto.baneRating || 0}"
+              data-corrosive-rating="${esc(String(wpAuto.corrosiveRating || wpAuto.corrosiveFormula || 0))}"
+              data-crippling-rating="${wpAuto.cripplingRating || 0}"
+              data-piercing-rating="${wpAuto.piercingRating || 0}"
               data-distortion="${wpAuto.distortionRating || 0}"
               data-distortion-rating="${wpAuto.distortionRating || 0}"
               data-blast="${isBlast ? 1 : 0}"
@@ -383,6 +392,24 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
 
   // ── 12. Структурированные эффекты, чипы и 1-клик кнопки (tech-effects.mjs) ─
   const evaluated = evaluateTechEffects(item, fCtx);
+  let logisNoteHtml = "";
+  if (success && evaluated?.logisData) {
+    const ldChange = computeLogisDataChange(actor, item, { dos: Math.max(1, deg), x: plan.xVal });
+    if (ldChange && (ldChange.gained > 0 || ldChange.spent > 0)) {
+      const prevLd = actor.getFlag?.("warhammer-dbc", "logisData") ?? actor.flags?.["warhammer-dbc"]?.logisData;
+      const nextLd = { ...(prevLd && typeof prevLd === "object" ? prevLd : {}), cur: ldChange.nextCur, max: ldChange.max };
+      if (typeof actor.setFlag === "function") {
+        await actor.setFlag("warhammer-dbc", "logisData", nextLd);
+      } else {
+        actor.flags ??= {};
+        actor.flags["warhammer-dbc"] ??= {};
+        actor.flags["warhammer-dbc"].logisData = nextLd;
+      }
+      if (ldChange.bonusNote) {
+        logisNoteHtml = `<div class="roll-threshold" style="color:#8fd0ff;">${rollIcon("chart", "#8fd0ff")}${esc(ldChange.bonusNote)} (ЛД: <b>${ldChange.nextCur}/${ldChange.max}</b>)</div>`;
+      }
+    }
+  }
   const durInfo = resolveTechDurationRounds(sys.duration, fCtx);
   const summaryChips = buildTechSummaryChips(evaluated, sys) || [];
   const techChipsSection = summaryChips.length
@@ -506,6 +533,7 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
         ${sys.range ? `<div class="roll-threshold" style="font-size:0.84em;">Дальность: <b>${esc(sys.range)}</b>${sys.duration ? ` · Длит.: <b>${esc(sys.duration)}</b>` : ""}</div>` : (sys.duration ? `<div class="roll-threshold" style="font-size:0.84em;">Длит.: <b>${esc(sys.duration)}</b></div>` : "")}
         ${thresholdBlock}
         ${sustainNote}
+        ${logisNoteHtml}
         ${cryptekFailNote}
         ${techChipsSection}
         ${damageSection}

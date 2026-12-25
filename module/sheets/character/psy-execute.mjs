@@ -5,6 +5,7 @@
 import { evaluatePsyEffects } from "../../combat/psy-effects.mjs";
 import { recordPsyMemoryCast } from "../../combat/psy-matrices.mjs";
 import { evaluateActorWarpZones } from "../../regions/tactical-regions.mjs";
+import { isActorPariah } from "../../automation/combat/chat-actions/psy-defense.mjs";
 import { toadBprOn } from "../../helpers/toad-rules.mjs";
 import { PSY_NATURES, PSY_PATHS } from "../../constants/psyker.mjs";
 import { isImperialLoyalist } from "../../constants/races.mjs";
@@ -26,8 +27,11 @@ export async function executePsychotest(sheet, item, opts) {
   const NAT0 = PSY_NATURES[nature] || PSY_NATURES.bound;
   const PATH0 = PSY_PATHS[opts.path] || PSY_PATHS[""];
 
-  if (actor.system?.implantBlocksPsy || actor.system?.implantPariah) {
-    ui.notifications.error("Манифестация невозможна: установленный имплант (Ментальная Цитадель / Нуль-Паразит) полностью блокирует психосилы.");
+  if (actor.system?.implantBlocksPsy || isActorPariah(actor)) {
+    const pariahOnly = isActorPariah(actor) && !actor.system?.implantBlocksPsy && !actor.system?.implantPariah;
+    ui.notifications.error(pariahOnly
+      ? "Манифестация невозможна: Пария (Неприкасаемый) полностью лишён психического дара."
+      : "Манифестация невозможна: установленный имплант (Ментальная Цитадель / Нуль-Паразит) или природа Парии полностью блокирует психосилы.");
     return;
   }
   const runeCheck = validateRunePowerWay(opts.path, sys, Number(psy.rating) || 0);
@@ -60,7 +64,7 @@ export async function executePsychotest(sheet, item, opts) {
     ui.notifications.warn("Матрица Безопасного Пути позволяет манифестацию ТОЛЬКО в Безопасном режиме.");
     return;
   }
-  if (psyMatrices?.blockFrenzyCast && actor.system?.conditions?.frenzy) {
+  if (psyMatrices?.blockFrenzyCast && Boolean(actor.system?.conditions?.frenzied || actor.system?.conditions?.frenzy)) {
     ui.notifications.warn("Матрица Безопасного Пути запрещает манифестацию в состоянии Ярости.");
     return;
   }
@@ -230,6 +234,7 @@ export async function executePsychotest(sheet, item, opts) {
   const loyalNotes = [];
   if (orpheusRoll) loyalNotes.push(`Матрица Орфей (Преимущество): броски <b>${roll.total}</b> и ${orpheusRoll.total} (выбран лучший).`);
   for (const mn of (psyMatrices?.notes || [])) loyalNotes.push(esc(mn));
+  for (const pn of (plan.ctPsyDef?.notes || [])) loyalNotes.push(esc(pn));
   if (eldarCorPen) loyalNotes.push(`Порча Аэльдари: штраф <b>${eldarCorPen}</b> к Древнему Мастерству (−Cor.b×10)`);
   if (drukhariPain.active) loyalNotes.push(`Псайкер-Друкхари (${drukhariPain.painPoints} Боли): <b>+${drukhariPain.manifestBonus}</b> к манифестации, <b>+${drukhariPain.phenBonus}</b> к Феноменам`);
   for (const dn of aeldariDisc.notes) loyalNotes.push(esc(dn));

@@ -24,6 +24,7 @@ import {
 import { MELEE_STANCES } from "../../../constants/combat.mjs";
 import { hasChaosRule, lightningFingers, ordinatorLoader, potenceActive } from "../../../elite/chaos-rules.mjs";
 import { resolveWeaponRigState, countRigReloadMagazines } from "../../../constants/rig.mjs";
+import { resolveCombatTraits } from "../../../constants/combat-traits-mechanics.mjs";
 import { evaluateFatiguePenalty } from "../reactions/fatigue.mjs";
 
 /** Проверить наличие Two-Weapon Wielder, покрывающего выбранную пару оружия. */
@@ -80,12 +81,20 @@ export function calcTwoWeaponPenalty(actor, primaryWeapon, offhandWeapon) {
     pattern: /\bAmbidextrous\b|Амбидекстр/i,
     types: ["talent", "ability"]
   });
+  const { extraArms } = resolveCombatTraits(actor);
+  const hasMultipleArms = extraArms > 0;
+  const maxHands = hasMultipleArms ? (1 + extraArms) : 2;
+  const extraOffhandAttacks = extraArms;
 
   const matchedTalents = [];
   const notes = [];
 
   if (hasTWM) {
     matchedTalents.push("Two-Weapon Master (0)");
+    if (hasMultipleArms) {
+      matchedTalents.push(`Multiple Arms (${extraArms})`);
+      notes.push(`Множественные Конечности (${extraArms}): доступно рук ${maxHands} (${extraArms} доп.).`);
+    }
     notes.push("Two-Weapon Master полностью снимает штрафы за бой двумя оружиями.");
     return {
       mainHandPenalty: 0,
@@ -95,6 +104,10 @@ export function calcTwoWeaponPenalty(actor, primaryWeapon, offhandWeapon) {
       hasTwoWeaponWielder: hasTWW,
       hasTwoWeaponMaster: true,
       hasAmbidextrous,
+      hasMultipleArms,
+      extraArms,
+      maxHands,
+      extraOffhandAttacks,
       canCombineAction: true,
       matchedTalents,
       notes
@@ -106,8 +119,14 @@ export function calcTwoWeaponPenalty(actor, primaryWeapon, offhandWeapon) {
 
   if (hasTWW) {
     matchedTalents.push("Two-Weapon Wielder");
-  } else {
+  } else if (!hasMultipleArms) {
     notes.push("Без Two-Weapon Wielder нельзя объединять атаки в одно действие.");
+  }
+
+  if (hasMultipleArms) {
+    reduction += 10;
+    matchedTalents.push(`Multiple Arms (${extraArms}) (+10)`);
+    notes.push(`Множественные Конечности (${extraArms}): доступно рук ${maxHands} (${extraArms} доп.), объединение атак без Two-Weapon Wielder, штраф парного боя снижен на +10.`);
   }
 
   if (hasAmbidextrous) {
@@ -166,7 +185,7 @@ export function calcTwoWeaponPenalty(actor, primaryWeapon, offhandWeapon) {
   }
 
   dualPenalty = Math.min(0, dualPenalty + reduction);
-  const offhandExtraPenalty = (!hasTWW && !hasAmbidextrous) ? -20 : 0;
+  const offhandExtraPenalty = (!hasTWW && !hasAmbidextrous && !hasMultipleArms) ? -20 : 0;
   if (offhandExtraPenalty < 0) {
     notes.push("Неосновная рука без Two-Weapon Wielder и Ambidextrous получает дополнительный штраф −20.");
   }
@@ -182,7 +201,11 @@ export function calcTwoWeaponPenalty(actor, primaryWeapon, offhandWeapon) {
     hasTwoWeaponWielder: hasTWW,
     hasTwoWeaponMaster: false,
     hasAmbidextrous,
-    canCombineAction: hasTWW,
+    hasMultipleArms,
+    extraArms,
+    maxHands,
+    extraOffhandAttacks,
+    canCombineAction: hasTWW || hasMultipleArms,
     matchedTalents,
     notes
   };
@@ -401,10 +424,17 @@ export function collectTwoWeaponPairs(actor) {
     }
   }
 
+  const { extraArms } = resolveCombatTraits(actor);
+  const maxHands = extraArms > 0 ? (1 + extraArms) : 2;
+  const freeHandSwitch = extraArms > 0 && (extraArms % 2 === 1);
+
   return {
     equipped,
     oneHanded,
     pairs,
+    extraArms,
+    maxHands,
+    freeHandSwitch,
     defaultMainId: defaultMain?.id || "",
     defaultOffId: defaultOff?.id || ""
   };

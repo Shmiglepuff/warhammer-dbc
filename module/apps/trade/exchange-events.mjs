@@ -30,7 +30,7 @@ export function applyDomFilter(el, scope, query) {
     if (ok) shown++;
   }
   const emptyEl = list.querySelector(".tx-filter-empty");
-  if (emptyEl) emptyEl.hidden = shown > 0;
+  if (emptyEl) emptyEl.hidden = !q || shown > 0;
 }
 
 export function bindTradeExchangeEvents(app, el) {

@@ -47,7 +47,7 @@
     {{/each}}
 
     {{#each mechanicalStatesList as |st|}}
-    <div class="stx-buff-chip kind-state is-on" data-tooltip="{{st.sourceLabel}}: {{st.name}}&#10;{{st.summary}}">
+    <div class="stx-buff-chip kind-state {{#if st.inactive}}is-off{{else}}is-on{{/if}}" data-tooltip="{{st.sourceLabel}}: {{st.name}}&#10;{{st.summary}}">
       <span class="stx-bc-src">{{st.sourceLabel}}</span>
       <span class="stx-bc-name">{{st.name}}</span>
       {{#if st.tags.length}}
@@ -58,7 +58,12 @@
       <button type="button" class="mech-open-item-btn stx-bc-ico cg-raw" data-item-id="{{st.itemId}}" data-tooltip="Открыть источник"><i class="fa-solid fa-up-right-from-square"></i></button>
       {{/if}}
       {{#if @root.editable}}
-      <button type="button" class="mech-state-off-btn stx-bc-off cg-raw" data-kind="{{st.kind}}" data-item-id="{{st.itemId}}" data-layer-id="{{st.layerId}}" data-tooltip="Отключить / снять">{{st.offLabel}}</button>
+      {{#if st.altKind}}
+      <button type="button" class="mech-state-off-btn stx-bc-off cg-raw" data-kind="{{st.altKind}}" data-item-id="{{st.itemId}}" data-layer-id="{{st.layerId}}" data-tooltip="{{#if st.altTooltip}}{{st.altTooltip}}{{else}}{{st.altLabel}}{{/if}}">{{st.altLabel}}</button>
+      {{/if}}
+      {{#if st.kind}}
+      <button type="button" class="mech-state-off-btn stx-bc-off cg-raw" data-kind="{{st.kind}}" data-item-id="{{st.itemId}}" data-spec-key="{{st.specKey}}" data-layer-id="{{st.layerId}}" data-tooltip="{{#if st.offTooltip}}{{st.offTooltip}}{{else}}Отключить / снять{{/if}}">{{st.offLabel}}</button>
+      {{/if}}
       {{/if}}
     </div>
     {{/each}}

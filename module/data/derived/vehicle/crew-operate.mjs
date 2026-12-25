@@ -1,7 +1,8 @@
 // module/data/derived/vehicle/crew-operate.mjs
-// Разрешение экипажа техники и вычисление навыка Operate водителя/пилота.
+// Разрешение экипажа техники, вычисление навыка Operate, талантов экипажа и совместимости с чертой Legion.
 
 import { safeUuidSync } from "../../../helpers/actor-resolve.mjs";
+import { resolveVehicleCrewTalents } from "../../../constants/vehicle-crew-talents.mjs";
 
 /**
  * Подобрать документ актёра-члена экипажа по записи места (station) без зависимости
@@ -71,4 +72,91 @@ export function readDriverOperateTotal(driverActor, chassisType, eldarWalker = f
     return Math.max(0, agTot - 20);
   }
   return null;
+}
+
+/**
+ * Собрать всех посаженных членов экипажа машины в массив `{ role, actor }`.
+ * Поддерживает `system.stations` и прямые ссылки (driver/pilot/gunner/commander/dreadnought.pilot).
+ */
+export function collectVehicleCrewEntries(actor, system = actor?.system) {
+  const sys = system || {};
+  const entries = [];
+  const seen = new Set();
+
+  const pushEntry = (role, resolvedActor, nameFallback = "") => {
+    if (!resolvedActor || resolvedActor === actor) return;
+    const key = `${role}:${resolvedActor.uuid || resolvedActor.id || resolvedActor.name || ""}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    entries.push({ role, actor: resolvedActor, name: resolvedActor.name || nameFallback });
+  };
+
+  const stations = Array.isArray(sys.stations) ? sys.stations : [];
+  for (const st of stations) {
+    if (!st) continue;
+    const resolved = resolveStationActor(st);
+    if (resolved) pushEntry(String(st.role || "crew"), resolved, st.name || "");
+  }
+
+  for (const directRole of ["driver", "pilot", "gunner", "commander"]) {
+    const val = sys[directRole];
+    if (val && typeof val === "object") {
+      const resolved = resolveStationActor(val) || (val.system ? val : null);
+      if (resolved) pushEntry(directRole, resolved);
+    }
+  }
+  if (sys.dreadnought?.pilot && typeof sys.dreadnought.pilot === "object") {
+    const resolved = resolveStationActor(sys.dreadnought.pilot) || (sys.dreadnought.pilot.system ? sys.dreadnought.pilot : null);
+    if (resolved) pushEntry("dreadnought", resolved);
+  }
+
+  return entries;
+}
+
+/**
+ * Вычислить агрегированные модификаторы всех талантов посаженного экипажа и пилота Дредноута.
+ */
+export function getVehicleCrewTalents(actor, system = actor?.system, vehicleState = null) {
+  const entries = collectVehicleCrewEntries(actor, system);
+  return resolveVehicleCrewTalents(entries, vehicleState);
+}
+
+/**
+ * Проверить совместимость водителя/пилота с чертой «Легион / Legion».
+ * Канон: персонажи с Размером < 1 и S.b < 8 получают −20 к управлению; Астартес получают синергию.
+ */
+export function evaluateLegionCrewCompatibility(driverActor, tf) {
+  if (!tf?.legion) {
+    return { active: false, isAstartes: false, synergy: false, penalty: 0, note: "" };
+  }
+  if (!driverActor?.system) {
+    return { active: true, isAstartes: false, synergy: false, penalty: 0, note: "Легион: техника создана для Космодесантников (не-Астартес с Размером < 1 и S.b < 8 получают −20)." };
+  }
+  const ds = driverActor.system;
+  const race = String(ds.race || "").toLowerCase();
+  const isAstartes = race === "astartes"
+    || Boolean(ds.geneSeed?.legion)
+    || /астартес|astartes|космодесант|space\s+marine/i.test(`${race} ${ds.species || ""} ${driverActor.name || ""}`);
+  if (isAstartes) {
+    return {
+      active: true,
+      isAstartes: true,
+      synergy: true,
+      penalty: 0,
+      note: "Легион: синергия с экипажем Астартес (уверенное управление, иммунитет к Страху/Подавлению экипажа)."
+    };
+  }
+  const size = Number(ds.sizeTotal ?? ds.size ?? 0) || 0;
+  const sChar = ds.characteristics?.s || {};
+  const sb = Number(sChar.bonus) || (Math.floor((Number(sChar.total ?? sChar.base) || 0) / 10) + (Number(sChar.unnatural) || 0));
+  if (size < 1 && sb < 8) {
+    return {
+      active: true,
+      isAstartes: false,
+      synergy: false,
+      penalty: -20,
+      note: `Легион: ${driverActor.name || "водитель"} (Размер ${size}, S.b ${sb}) не Астартес — штраф −20 на управление.`
+    };
+  }
+  return { active: true, isAstartes: false, synergy: false, penalty: 0, note: "Легион: экипаж соответствует габаритам/силе управления." };
 }

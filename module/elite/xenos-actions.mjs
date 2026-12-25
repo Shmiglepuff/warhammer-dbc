@@ -15,7 +15,8 @@ export async function hydra(ctx) {
   if (!state && !gloves.length) return warn("Сначала экипируйте Перчатку Гидры.");
   const old = state?.count || 0;
   const wounds = actor.system.wounds;
-  const max = Math.min(999, Math.max(old, old + Math.min(wounds.max, wounds.value) - 1));
+  const agCap = xenoBonus(actor, "ag");
+  const max = Math.min(agCap, Math.max(old, old + Math.min(wounds.max, wounds.value) - 1));
   const html = select("glove", "Перчатка", gloves.map(i => option(i.id, i.name, i === state?.glove)).join(""))
     + number("spikes", "Всего вросших шипов", gloves.length ? old : 0, 0, gloves.length ? max : 0)
     + '<p data-price></p><p>Новые шипы наносят урон сразу. При смене перчатки все шипы считаются новыми. Чтобы снять их без лечения, выберите 0.</p>';
@@ -59,12 +60,12 @@ export async function arms(ctx, clear) {
 
 export function coldProfile(count) {
   const rank = Math.min(3, Math.max(count - 1, 0));
-  return { rank, radius: 24 + 12 * rank, mod: -10 * (rank + 1), fatigue: 2 + rank,
-    damage: rank >= 2 ? "2d5+3" : "1d5", veil: rank >= 2 ? 4 : 2 };
+  return { rank, radius: 6 + 3 * rank, mod: 10 - 10 * rank, fatigue: 2,
+    damage: rank >= 2 ? "2d5+3" : "1d5", noLastFatigue: true };
 }
 export function coldSummary(actor) {
   const c = coldProfile(xenoOwned(actor, "cold").length);
-  return "Ранг " + c.rank + " · " + c.radius + " м · T" + c.mod + " · Усталость +" + c.fatigue + " · " + c.damage + " в T · Завеса +" + c.veil;
+  return "Ранг " + c.rank + " · " + c.radius + " м · T" + signed(c.mod) + " · Усталость +" + c.fatigue + " (не последняя) · " + c.damage + " в T";
 }
 
 function targets() {
@@ -106,13 +107,20 @@ export async function hazard(ctx) {
     const damage = cold ? await new Roll(c.damage).evaluate() : null;
     if (damage) rolls.push(damage);
     let status = "без записи";
+    let gainedFatigue = fatigue;
     if (pick.apply && available(a) && targets().includes(a) && valid(ctx)) {
-      const patch = { "system.fatigue.value": (Number(a.system.fatigue.value) || 0) + fatigue };
+      const curFat = Number(a.system.fatigue.value) || 0;
+      const maxFat = Number(a.system.fatigue.max);
+      const nextFat = (cold && Number.isFinite(maxFat) && maxFat > 0)
+        ? Math.max(curFat, Math.min(maxFat - 1, curFat + fatigue))
+        : curFat + fatigue;
+      gainedFatigue = Math.max(0, nextFat - curFat);
+      const patch = { "system.fatigue.value": nextFat };
       if (damage) patch["system.charDamage.t"] = (Number(a.system.charDamage?.t) || 0) + damage.total;
       await a.update(patch);
       status = "применено";
     }
-    lines.push(name + " · провал · Усталость +" + fatigue + (damage ? " · урон в T " + damage.total : "") + " · " + status);
+    lines.push(name + " · провал · Усталость +" + gainedFatigue + (damage ? " · урон в T " + damage.total : "") + (cold ? " · иммунитет 1 раунд" : "") + " · " + status);
   }
   if (lines.length > 1) await post(ctx, lines, rolls);
 }

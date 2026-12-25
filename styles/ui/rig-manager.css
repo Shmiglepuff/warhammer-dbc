@@ -511,16 +511,23 @@ html body .application.wh-rig .window-content .wh-rig-app button.wr-x:hover,
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 .wgx-opt {
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto 16px;
   align-items: center;
   gap: 7px;
-  padding: 4px 7px;
+  min-height: 32px;
+  height: auto;
+  line-height: 1.25;
+  margin: 0;
+  padding: 5px 7px;
   border: 1px solid color-mix(in srgb, var(--wr-line) 70%, transparent);
   background: color-mix(in srgb, var(--cs-well, rgba(4, 7, 7, 0.84)) 90%, transparent);
   color: var(--cs-ink-hi, #f6edd6);
@@ -546,6 +553,7 @@ html body .application.wh-rig .window-content .wh-rig-app button.wr-x:hover,
   border-bottom: 1px solid var(--wr-line);
 }
 .wgx-cart-item {
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 5px;

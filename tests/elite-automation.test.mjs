@@ -66,7 +66,7 @@ test("Бонусы не растут при повторном расчёте и
     assert.equal(a.system.psyker.rating, 13);
     assert.equal(a.system.psyker.currentRating, 13);
     assert.equal(a.system.characteristics.wp.bonus, 5);
-    assert.equal(a.system.characteristics.inf.total, 33);
+    assert.equal(a.system.characteristics.inf.total, 30);
     assert.equal(a.system.wounds.max, 22);
     assert.equal(a.system.movement.run, 0);
     assert.equal(a._source.system.psyker.rating, 6);
@@ -271,7 +271,7 @@ test("Все карточки достижимы, элементы управл�
       }
     }
   }
-  assert.deepEqual([traits, talents, typed], [438, 869, 80]);
+  assert.deepEqual([traits, talents, typed], [443, 870, 80]);
 });
 
 test("Ранги считают повторную цену, сохраняют три покупки и блокируют четвёртую", async t => {

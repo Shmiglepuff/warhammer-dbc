@@ -10,6 +10,12 @@ import { hasGalateaForceAccess }               from "../psy-matrices.mjs";
 import { qualityEffects }                        from "../../constants/quality.mjs";
 import { splinterFullAutoTearing }               from "../../constants/drukhari-splinter.mjs";
 import { talentRollFx }                          from "../../constants/talent-mechanics.mjs";
+import { archetypeAttackMods }                   from "../../constants/archetype-passives.mjs";
+import { aeldariPathAttackMods }                 from "../../constants/warrior-aspects-mechanics.mjs";
+import { loyalistEliteWave5AttackMods }          from "../../constants/loyalist-elites-wave5.mjs";
+import { wave5EliteAttackMods }                  from "../../constants/elites-wave5-passives.mjs";
+import { wave6AttackMods }                       from "../../constants/legion-curses-subraces.mjs";
+import { resolveCombatTraits, isNaturalOrUnarmedWeapon } from "../../constants/combat-traits-mechanics.mjs";
 import { hasHomeworld }                          from "../../constants/homeworlds.mjs";
 import { actorItemsArray }                       from "../../helpers/utils.mjs";
 
@@ -58,7 +64,7 @@ export function fortressRangedHatredMods(actor, isMelee = false) {
   for (const it of items) {
     if (!it || it.type !== "talent") continue;
     const nm = String(it.name || "").trim();
-    if (!/^(?:Hatred|Ненависть)\b/i.test(nm)) continue;
+    if (!/^(?:Hatred|Ненависть)(?![а-яёa-z0-9_])/i.test(nm)) continue;
     const m = nm.match(/\(([^)]+)\)/);
     const spec = (m?.[1] || String(it.system?.specialization || it.system?.spec || "")).trim() || "враги";
     const key = spec.toLowerCase();
@@ -164,6 +170,11 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   }, 1);
   const condExtraSwiftHit = checkedConds.reduce((s, c) => s + (Number(c?.extraSwiftHit) || 0), 0);
   const condRelMod        = checkedConds.reduce((s, c) => s + (Number(c?.reliabilityMod) || 0), 0);
+  const condIgnoreShield        = checkedConds.some(c => Boolean(c?.ignoreShield));
+  const condIgnoreIncorporeal   = checkedConds.some(c => Boolean(c?.ignoreIncorporeal));
+  const condIgnoreDaemonic      = checkedConds.some(c => Boolean(c?.ignoreDaemonic));
+  const condIgnoreCover         = checkedConds.some(c => Boolean(c?.ignoreCover));
+  const condIgnoreNaturalArmour = checkedConds.some(c => Boolean(c?.ignoreNaturalArmour));
   const condRemove  = new Set([
     ...(Array.isArray(opts.ammoCondRemove) ? opts.ammoCondRemove : []),
     ...checkedConds.flatMap(c => Array.isArray(c?.rm) ? c.rm : [])
@@ -261,7 +272,126 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
         sniperAssassin: false, notes: [], cardNotes: []
       };
 
+  // Проброс Wave 3 флагов (Lasgun Volley, Double Tap, Cage Firing), если talentRollFx ещё не скопировал их.
+  if (!(Number(tfx.extraHits) > 0) && !isMelee && rofMode !== "single"
+    && togglesList.includes("Lasgun Volley")
+    && tfx.notes.some(n => /Lasgun Volley/i.test(String(n || "")))) {
+    tfx.extraHits = 1;
+  }
+  if (!tfx.doubleTap && !isMelee
+    && togglesList.includes("Double Tap")
+    && tfx.notes.some(n => /Double Tap/i.test(String(n || "")))) {
+    tfx.doubleTap = true;
+  }
+  if (!(Number(tfx.evadeCostMult) > 1) && !isMelee
+    && togglesList.includes("Cage Firing")
+    && tfx.notes.some(n => /Cage Firing/i.test(String(n || "")))) {
+    tfx.evadeCostMult = 2;
+    tfx.cageFiring = true;
+  }
+
+  let ignoreCover = condIgnoreCover;
+  let ignoreDaemonic = condIgnoreDaemonic;
+  let ignoreNaturalArmour = condIgnoreNaturalArmour;
+  let ignoreStuffOfNightmares = false;
+  let reduceDaemonic = 0;
+  let ignoreTargetTb = false;
+  let ignoreMeltaImmunity = false;
+  let halveBsPenalties = false;
+  let shieldOverloadBonus = 0;
+
   // Снятие свойств, отключаемых режимами оружия (Бритвоцеп-хлыст, Шреддер-навес, Сюрикен-пушка vs техника).
+  const archAtk = ["character", "daemon", "demonPrince"].includes(actor.type)
+    ? archetypeAttackMods(actor, {
+        isMelee,
+        weapon: item,
+        rofMode,
+        aimed: !!opts.aimed,
+        fromAmbush: !!opts.fromAmbush || !!opts.surprise,
+        targetIsDaemon: !!opts.targetIsDaemon,
+        targetIsHeretic: !!opts.targetIsHeretic,
+        longRange: !!opts.longRange
+      })
+    : null;
+  if (archAtk) {
+    tfx.dmg += Number(archAtk.dmg) || 0;
+    tfx.pen += Number(archAtk.pen) || 0;
+    tfx.bonusDice += Number(archAtk.bonusDice) || 0;
+    tfx.reliability += Number(archAtk.reliabilityMod) || 0;
+    if (archAtk.ignoreCover) ignoreCover = true;
+    if (archAtk.ignoreStuffOfNightmares) ignoreStuffOfNightmares = true;
+    reduceDaemonic += Number(archAtk.reduceDaemonic) || 0;
+    if (archAtk.tearing) mergePropEntry(mergedEntries, { key: "tearing", rating: 0, rating2: 0 });
+    if ((Number(archAtk.tearingExtra) || 0) > 0) tfx.tearingExtra = Math.max(tfx.tearingExtra, Number(archAtk.tearingExtra));
+    if (archAtk.rerollDmgBest) tfx.rerollDmgBest = true;
+    for (const n of (archAtk.notes || [])) {
+      if (n && !tfx.notes.includes(n)) tfx.notes.push(n);
+    }
+  }
+  const pathAtk = ["character", "daemon", "demonPrince"].includes(actor.type)
+    ? aeldariPathAttackMods(actor, {
+        isMelee,
+        weapon: item,
+        rofMode,
+        aimed: !!opts.aimed,
+        targetIsVehicle: !!opts.targetIsVehicle
+      })
+    : null;
+  if (pathAtk) {
+    tfx.dmg += Number(pathAtk.dmg) || 0;
+    tfx.pen += Number(pathAtk.pen) || 0;
+    tfx.deg += Number(pathAtk.deg) || 0;
+    tfx.bonusDice += Number(pathAtk.bonusDice) || 0;
+    tfx.targetEvadeMod += Number(pathAtk.targetEvadeMod) || 0;
+    for (const p of (pathAtk.addProps || [])) mergePropEntry(mergedEntries, p);
+    if (pathAtk.ignoreCover) ignoreCover = true;
+    if (pathAtk.ignoreMeltaImmunity) ignoreMeltaImmunity = true;
+    if (pathAtk.halveBsPenalties) halveBsPenalties = true;
+    for (const n of (pathAtk.notes || [])) {
+      if (n && !tfx.notes.includes(n)) tfx.notes.push(n);
+    }
+  }
+  if (["character", "daemon", "demonPrince"].includes(actor.type)) {
+    const w5Opts = {
+      isMelee,
+      weapon: item,
+      rofMode,
+      aimed: !!opts.aimed,
+      aimTarget: opts.aimTarget || null,
+      calledShot: Boolean(opts.calledShot || opts.aimTarget?.value),
+      toggles: togglesList,
+      talentToggles: togglesList,
+      fromAmbush: !!opts.fromAmbush || !!opts.surprise,
+      fromHighAltitude: !!opts.fromHighAltitude,
+      closeContact: Boolean(opts.closeContact || opts.pointBlank),
+      targetInCover: Boolean(opts.targetInCover || (Number(opts.cover) || 0) > 0),
+      targetIsCover: Boolean(opts.targetIsCover || opts.targetInCover || (Number(opts.cover) || 0) > 0),
+      targetImpaired: !!opts.targetImpaired,
+      targetIsVehicle: !!opts.targetIsVehicle,
+      targetIsDaemon: !!opts.targetIsDaemon,
+      targetIsXenos: !!opts.targetIsXenos,
+      targetIsPsyker: !!opts.targetIsPsyker,
+      targetIsPossessed: !!opts.targetIsPossessed,
+      targetIsMarked: !!opts.targetIsMarked,
+      overwatch: !!opts.overwatch
+    };
+    for (const eAtk of [loyalistEliteWave5AttackMods(actor, w5Opts), wave5EliteAttackMods(actor, w5Opts), wave6AttackMods(actor, w5Opts)]) {
+      if (!eAtk) continue;
+      tfx.dmg += Number(eAtk.dmg) || 0;
+      tfx.pen += Number(eAtk.pen) || 0;
+      tfx.bonusDice += Number(eAtk.bonusDice) || 0;
+      tfx.critBonus += Number(eAtk.critBonus) || 0;
+      tfx.targetEvadeMod += Number(eAtk.targetEvadeMod) || 0;
+      if (eAtk.ignoreCover) ignoreCover = true;
+      if (eAtk.ignoreDaemonic) ignoreDaemonic = true;
+      if (eAtk.ignoreNaturalArmour) ignoreNaturalArmour = true;
+      if (eAtk.ignoreStuffOfNightmares) ignoreStuffOfNightmares = true;
+      if (eAtk.ignoreTargetTb) ignoreTargetTb = true;
+      shieldOverloadBonus += Number(eAtk.shieldOverloadBonus) || 0;
+      for (const p of (eAtk.props || eAtk.addProps || [])) mergePropEntry(mergedEntries, p);
+      for (const n of (eAtk.notes || [])) if (n && !tfx.notes.includes(n)) tfx.notes.push(n);
+    }
+  }
   if (Array.isArray(tfx.removeProps) && tfx.removeProps.length) {
     const rmSet = new Set(tfx.removeProps);
     for (let i = mergedEntries.length - 1; i >= 0; i--) {
@@ -326,14 +456,74 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     }
   }
 
-  const noJam = applyEliteProperties(actor, item, { isMelee, unarmedAttack: opts.unarmedAttack, entries: mergedEntries, fx: tfx, opts, rofMode });
+  const noJam = Boolean(
+    applyEliteProperties(actor, item, { isMelee, unarmedAttack: opts.unarmedAttack, entries: mergedEntries, fx: tfx, opts, rofMode })
+    || modFx.noJam
+  );
   if (tfx.loyalDamageType) {
     effDmgType = tfx.loyalDamageType;
     effDmgSubtype = "";
   }
+
+  // ── Боевые и фракционные черты актора (Auto-Stabilized, Natural Weapons, Living Ammunition) ──
+  const combatTraits = resolveCombatTraits(actor);
+  const isNaturalAttack = isNaturalOrUnarmedWeapon(item, { isMelee, unarmedAttack: opts.unarmedAttack });
+  if (isNaturalAttack) {
+    const nwu = combatTraits.naturalWeaponUpgrades;
+    if (nwu.deadly) {
+      for (let i = mergedEntries.length - 1; i >= 0; i--) {
+        if (mergedEntries[i]?.key === "primitive") mergedEntries.splice(i, 1);
+      }
+      tfx.notes.push("Смертельное Естественное Оружие: снято свойство Primitive");
+    }
+    if (nwu.hasToxic) {
+      const exToxic = mergedEntries.find(x => x && x.key === "toxic");
+      if (exToxic) {
+        if (typeof exToxic.rating !== "string") {
+          exToxic.rating = Math.max(Number(exToxic.rating) || 0, nwu.toxicRating);
+        }
+      } else {
+        mergedEntries.push({ key: "toxic", rating: nwu.toxicRating, rating2: 0 });
+      }
+      tfx.notes.push(`Токсичный (${nwu.toxicRating}): естественное оружие получает Toxic (${nwu.toxicRating})`);
+    }
+    if (nwu.warpWeapon) {
+      mergePropEntry(mergedEntries, { key: "warpWeapon", rating: 0, rating2: 0 });
+      tfx.notes.push("Варп-Оружие: естественное оружие получает свойство Warp Weapon");
+    }
+  }
+  const autoStabilized = Boolean(combatTraits.autoStabilized && !isMelee && sys.weaponClass === "heavy");
+  const alwaysBraced = autoStabilized;
+  if (autoStabilized) {
+    tfx.notes.push("Авто-Стабилизированный: тяжёлое оружие всегда считается Закреплённым (без штрафа за движение и незакреплённость)");
+  }
+  const livingAmmoActive = Boolean(combatTraits.livingAmmo && !isMelee);
+  const clipInfinite = Boolean(livingAmmoActive || ammoSys?.clipInfinite);
+  const effAmmoSys = livingAmmoActive ? { ...(ammoSys || {}), clipInfinite: true } : ammoSys;
+  if (livingAmmoActive) {
+    tfx.notes.push("Живые Боеприпасы: бесконечный боезапас (магазин не расходуется), оружие не заклинивает");
+  }
+
   const wProps = resolveWeaponPropsList(mergedEntries);
   const wp     = aggregateAuto(wProps);
-  if (tfx.ignoreShield) wp.ignoreShield = true;
+  const toxicProp = wProps.find(p => p.key === "toxic");
+  if (toxicProp) {
+    wp.toxic = true;
+    wp.toxicRating = Number.isFinite(Number(toxicProp.rating)) ? Number(toxicProp.rating) : 0;
+  }
+  if (tfx.ignoreShield || condIgnoreShield || (!isMelee && ammoSys?.ignoreShield)) wp.ignoreShield = true;
+  if (condIgnoreIncorporeal || (!isMelee && ammoSys?.ignoreIncorporeal)) tfx.ignoreIncorporeal = true;
+  if (!isMelee && ammoSys?.ignoreOrganicTb) tfx.ignoreOrganicTb = true;
+  const silenced = !isMelee && Boolean(ammoSys?.silenced);
+  const onHitEffect = (!isMelee && ammoSys?.onHitEffect && typeof ammoSys.onHitEffect === "object")
+    ? ammoSys.onHitEffect
+    : null;
+  if (!isMelee && ammoSys?.ignoreDaemonic) ignoreDaemonic = true;
+  if (!isMelee && ammoSys?.ignoreCover) ignoreCover = true;
+  if (!isMelee && ammoSys?.ignoreNaturalArmour) ignoreNaturalArmour = true;
+  if (onHitEffect?.ignoresDaemonic) ignoreDaemonic = true;
+  if (onHitEffect?.ignoresStuffOfNightmares) ignoreStuffOfNightmares = true;
+  const singleShotDmgBonus = Number(modFx.singleShotDmgBonus) || 0;
   if (witchsEdgeMartial) wp.forcePR = false;
   wp.reliabilityScore += (modFx.reliabilityMod || 0) + condRelMod + (isMelee ? 0 : (Number(ammoSys?.reliabilityMod) || 0)) + tfx.reliability;
   const ammoTearingExtra = !isMelee ? (Number(ammoSys?.tearingExtra) || 0) : 0;
@@ -345,8 +535,8 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   // (Мод теста для рукопашного применяется в _showAttackDialog → threshold.)
   const qAuto = qualityEffects(item).auto;
   if (!isMelee) wp.reliabilityScore += qAuto.reliabilityMod || 0;
-  if (noJam) wp.reliabilityScore = Math.max(2, wp.reliabilityScore);
-  if (qAuto.losesPrimitive) wp.primitive = false;
+  if (noJam || livingAmmoActive) wp.reliabilityScore = Math.max(2, wp.reliabilityScore);
+  if (qAuto.losesPrimitive || (isNaturalAttack && combatTraits.naturalWeaponUpgrades.deadly)) wp.primitive = false;
   // Приём «Оглушить» игнорирует Primitive (стр. 38).
   if (opts.techniqueOpts?.ignorePrimitive) wp.primitive = false;
   // Психосиловое оружие в руках НЕ-псайкера (стр. 167): теряет Reinforced и становится Primitive (если не Best.Q).
@@ -432,7 +622,29 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     dmgSubtypeTag,
     modFx,
     loadedAmmo,
-    ammoSys,
+    ammoSys: effAmmoSys,
+    clipInfinite,
+    livingAmmo: livingAmmoActive,
+    autoStabilized,
+    alwaysBraced,
+    ignoreHeavyMovePenalty: autoStabilized,
+    isNaturalAttack,
+    combatTraits,
+    archAtk,
+    pathAtk,
+    noJam,
+    singleShotDmgBonus,
+    ignoreCover,
+    ignoreDaemonic,
+    ignoreNaturalArmour,
+    ignoreStuffOfNightmares,
+    reduceDaemonic,
+    ignoreTargetTb,
+    ignoreMeltaImmunity,
+    halveBsPenalties,
+    shieldOverloadBonus,
+    silenced,
+    onHitEffect,
     ammoDmgMod,
     ammoPenMod,
     ammoRngMult,

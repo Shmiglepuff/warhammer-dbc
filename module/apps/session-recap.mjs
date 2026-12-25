@@ -660,6 +660,13 @@ export function openSessionRecapDialog() {
           startedAt: Date.now(),
           entries: []
         });
+        if (globalThis.game?.user?.isGM) {
+          for (const a of (globalThis.game.actors || [])) {
+            if (a.type === "character" && a.getFlag?.("warhammer-dbc", "actOfFaithUsed")) {
+              await a.unsetFlag("warhammer-dbc", "actOfFaithUsed").catch(() => {});
+            }
+          }
+        }
         rerenderBody();
         globalThis.ui?.notifications?.info?.(`Хроника переключена на Сессию #${cur.sessionNumber + 1}.`);
       });
@@ -681,7 +688,7 @@ export function openSessionRecapDialog() {
     close: () => { if (_recapDlg === dlg) _recapDlg = null; }
   }, {
     id: "wh-session-recap",
-    classes: ["wh-holo", "wh-gmc-dlg", "wh-recap-dlg"],
+    classes: ["wh-holo", "wh-gmc-dlg", "wh-recap-dlg", "wh-dialog-no-buttons"],
     width: 740,
     resizable: true
   });

@@ -514,6 +514,11 @@
   font-size: 11.5px;
   color: var(--wh-dh-muted);
   border: 1px dashed color-mix(in srgb, var(--wh-dh-rim) 30%, transparent);
+  background: color-mix(in srgb, var(--wh-dh-well) 55%, transparent);
+}
+.wh-downtime .dh-cards > .dh-empty {
+  margin: auto 0;
+  padding: 22px 16px;
 }
 
 .wh-downtime .dh-empty.is-sm { padding: 6px; font-size: 11px; }

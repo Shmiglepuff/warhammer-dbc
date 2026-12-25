@@ -291,3 +291,33 @@
 @container (max-width: 820px) {
   .wh-cog .vhx-opt-grid { grid-template-columns: 1fr; }
 }
+
+/* Тактическая полоса (высота, Крушение, Щит Волнореза, Мультиприцел/Легион) и таланты экипажа */
+.wh-cog .vhx-tactical-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  margin: 0 0 8px; padding: 6px 10px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  background: var(--cs-well, rgba(4, 7, 7, 0.84));
+}
+.wh-cog .vhx-tac-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wh-cog .vhx-alt-fld { display: inline-flex; align-items: center; gap: 6px; margin: 0; font: 700 calc(10.5px + var(--wfz, 0px)) var(--cs-f-ui, var(--cog-font-label)); text-transform: uppercase; letter-spacing: .06em; color: var(--cs-rim-hi, #f0d48a); }
+.wh-cog.wh-cog.wh-holo .vhx .vhx-alt-fld select { width: auto; min-width: 145px; height: 24px; font-size: calc(11px + var(--wfz, 0px)); }
+.wh-cog .vhx .vhx-btn-danger { border-color: color-mix(in srgb, var(--wh-fail, #ff7a7a) 60%, transparent); color: #ffc8c0; }
+.wh-cog .vhx .vhx-btn-danger:hover { border-color: var(--wh-fail, #ff7a7a); color: #ffffff; }
+.wh-cog .vhx-crew-talents-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px;
+  margin: 0 0 8px; padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--cs-acc, #5bf0a8) 38%, transparent);
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 6%, var(--cs-bg-0, #060908));
+}
+.wh-cog .vhx-ct-lbl { font: 700 calc(10.5px + var(--wfz, 0px)) var(--cs-f-ui, var(--cog-font-label)); text-transform: uppercase; letter-spacing: .06em; color: var(--cs-acc-hi, #b8ffdc); }
+.wh-cog .vhx-ct-chips, .wh-cog .vhx-ct-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wh-cog .vhx-ct-summary { margin-bottom: 6px; }
+.wh-cog .vhx-ct-list { display: flex; flex-direction: column; gap: 4px; }
+.wh-cog .vhx-ct-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.25)); background: var(--cs-well, rgba(4, 7, 7, 0.72));
+  font-size: calc(11.5px + var(--wfz, 0px)); color: var(--cs-ink, #e2d7be);
+}
+.wh-cog .vhx-ct-actor { color: var(--cs-ink-hi, #f6edd6); font-weight: 700; }
+.wh-cog .vhx-ct-sum { color: var(--cs-muted, #92a99c); font-size: calc(11px + var(--wfz, 0px)); }

@@ -95,7 +95,7 @@ async function affect(ctx) {
         const caster = c?.combatants?.find(i => i.actor === actor), host = c?.combatants?.find(i => i.actor === a);
         if (host?.isOwner && Number.isFinite(caster?.initiative)) await c.setInitiative(host.id, caster.initiative);
       }
-    } else await setBattle(a,{ [key]:clear ? 0 : key === "presence" ? Math.ceil(stat(actor,"inf")/2) : key === "will" ? stat(actor,"fel") : true });
+    } else await setBattle(a,{ [key]:clear ? 0 : key === "presence" ? Math.ceil(Math.max(0, stat(actor,"inf") - (xenoOwned(actor,"spires").length ? 30 : 0))/3) : key === "will" ? stat(actor,"fel") : true });
     lines.push(a.name + " · " + (clear ? "снято" : allies[key]));
   }
   if (lines.length) await post(ctx,lines);
@@ -150,7 +150,7 @@ async function test(ctx) {
     lines.push("Ответ " + vs.roll.total + " · " + (diff > 0 ? success : diff === 0 ? "Ничья" : "Победа противника"));
   }
   if (key === "argument") lines.push("Добавить успехов " + un(actor,"fel"));
-  if (key === "speech" && !t.success && t.deg <= 2 && stat(target,"fel") > stat(actor,"fel")) lines.push("Утончённая Речь · вместо провала 1 успех");
+  if (key === "speech" && !t.success && stat(actor,"fel") > stat(target,"fel")) lines.push("Утончённая Речь · за 5 Очков Боли успех на " + un(actor,"fel") + " Успехов");
   if (key === "role") lines.push(d.contrary ? "Добавить 1 провал" : "Добавить 1 успех при успехе");
   if (key === "paint" && t.success) lines.push("Преимущество ×" + Math.ceil(t.deg / 2));
   if (key === "hekatrix" && t.success) {
@@ -201,7 +201,14 @@ async function stock(ctx) {
     const pick = await pickValues(ctx,[["inf","Inf убитого",40,40,999],["growth","Прирост разлома в метрах",200,0,999999]]);
     if (!pick) return;
     const s = xenoFlag(item,"xenosSkulls");
-    return item.setFlag(NS,"xenosSkulls",{ count:(s?.count||0)+1, meters:(s?.meters||0)+pick.growth });
+    const nextCount = (s?.count || 0) + 1;
+    const nextMeters = (s?.meters || 0) + pick.growth;
+    await item.setFlag(NS,"xenosSkulls",{ count: nextCount, meters: nextMeters });
+    const cap = stat(actor, "inf");
+    if (cap > 0 && nextCount > cap) {
+      await post(ctx, [`Трон черепов: ${nextCount}/${cap} · превышен лимит Inf — требуются особые испытания Элиндраха.`]);
+    }
+    return;
   }
   if (key === "limbs") {
     const pick = await pickValues(ctx,[["arms","Руки Good.Q",0,0,2],["legs","Ноги Good.Q",0,0,2],["head","Голова Good.Q",0,0,1]]);
@@ -287,7 +294,7 @@ export function gapTools(actor,item,key,button) {
     button("stock",stockLabels[key],stock);
     const limbs = xenoFlag(item,"xenosLimbs"), skulls = xenoFlag(item,"xenosSkulls");
     if (key === "skulls" && skulls) button("destroy","Разрушить трон",ctx=>ctx.item.unsetFlag(NS,"xenosSkulls"));
-    labels.push(({ skulls:"Черепов " + (skulls?.count || 0) + " · " + (skulls?.meters || 0) + " м",
+    labels.push(({ skulls:"Черепов " + (skulls?.count || 0) + "/" + stat(actor,"inf") + " · " + (skulls?.meters || 0) + " м",
       limbs: limbs ? "Собрано " + (limbs.arms + limbs.legs + limbs.head) + "/5 · до срока " + Math.ceil((limbs.deadline - now())/86400) + " дн." : "Цикл 21 день",
       evolution:"Успехов " + (xenoFlag(item,"xenosEngine")||0) + "/8000",
       tyrant:"Запугивание +" + Math.ceil(stat(actor,"inf")/2), archsybarite:"Слаженность " + (state.cohesion || 0),
@@ -358,6 +365,14 @@ export function gapTools(actor,item,key,button) {
       if (state.effects?.length) button("clear","Снять перенесённые",async ctx=>{await ctx.actor.update(absorbedEffects(ctx.item));await reset(ctx);});
       return "Перенесено состояний " + (state.effects?.length||0);
     case "embrace": button("shield","Проверить купол",shield); return "Щит 1–" + (3*(actor.system.daemonicTb || 0));
+    case "tribeLeader": {
+      const debt = Boolean(xenoFlag(item, "xenosDebt"));
+      button("contract", "Итог контракта", tribeContract);
+      button("debt", debt ? "Плата взыскана" : "Долг заказчика", ctx => debt ? ctx.item.unsetFlag(NS, "xenosDebt") : ctx.item.setFlag(NS, "xenosDebt", true));
+      return debt
+        ? "Долг не взыскан · потерян Daemonic, Multiple Arms −2."
+        : "Дипломатия Комморага без штрафа · успех +1 Inf, провал −1d5 Inf.";
+    }
     case "spires": return "Inf +30 учтено в характеристике.";
     case "wild": return "Профили лука, дротиков и примитивного оружия усиливаются при атаке.";
     case "solarite": return "При полёте на крыльях Бичевателя Flyer +6.";
@@ -369,6 +384,21 @@ export function gapTools(actor,item,key,button) {
 }
 
 const interval = actor => xenoOwned(actor,"sentence").length ? 1 : Math.max(1,30-(actor.system.daemonicTb || 0));
+async function tribeContract(ctx) {
+  const { actor, item } = ctx;
+  const pick = await choose(item.name, "Применить", select("outcome", "Результат контракта",
+    option("win", "Контракт выполнен · +1 Inf") + option("fail", "Контракт провален · −1d5 Inf")));
+  if (!pick || !valid(ctx)) return;
+  const baseInf = Number(actor.system.characteristics?.inf?.base) || 0;
+  if (pick.outcome === "win") {
+    await actor.update({ "system.characteristics.inf.base": baseInf + 1 });
+    return post(ctx, [`Контракт племени выполнен · Inf +1 (база ${baseInf + 1}).`]);
+  }
+  const roll = await new Roll("1d5").evaluate();
+  const nextInf = Math.max(0, baseInf - roll.total);
+  await actor.update({ "system.characteristics.inf.base": nextInf });
+  return post(ctx, [`Контракт племени провален · Inf −${roll.total} (база ${nextInf}).`], [roll]);
+}
 async function prisonAction(ctx) {
   const { actor } = ctx;
   const host = xenoOwned(actor,"pocket")[0] || ctx.item;
@@ -419,4 +449,143 @@ async function tactics(ctx, revoke = false) {
     await a.createEmbeddedDocuments("Item",[{name:t.name,type:"talent",img:t.img,system:{...t.toObject().system,cost:0,purchased:false,granted:true},
       flags:{[NS]:{xenosTactics:{source:item.uuid,combat:game.combat?.id || ""}}}}]);
   }
+}
+
+// ── Чистые вспомогательные расчёты Волны 5B (Аэльдари и Друкхари) ────────────
+
+/** Избиратель Плоти (Dark Surgery): пошаговый расчёт цепочки тестов Medicae(I) на R-урон. */
+export function darkSurgeryStep(step, successes = 0, { currentCrit = 0, isHead = false, unnaturalInt = 0 } = {}) {
+  const dos = Math.max(0, Math.trunc(Number(successes) || 0));
+  if (step === "dmg") return { testMod: -10, addDmg: dos, note: `Тёмная Хирургия: +${dos} Dmg` };
+  if (step === "dieBump") return { testMod: -20, dieAdd: dos, note: `Тёмная Хирургия: +${dos} к кубу урона (до Экстремального)` };
+  if (step === "extremeToCrit") return { testMod: -20, critFormula: "1d5+1", note: "Тёмная Хирургия: Экстр. урон → Крит R 1d5+1" };
+  if (step === "critBoost") {
+    const cap = isHead ? 7 : 8;
+    const base = Math.max(0, Math.trunc(Number(currentCrit) || 0));
+    const unI = Math.max(0, Math.trunc(Number(unnaturalInt) || 0));
+    const nextCrit = Math.min(cap, base + unI);
+    return { testMod: -30, nextCrit, added: Math.max(0, nextCrit - base), cap, note: `Тёмная Хирургия: Крит ${base} → ${nextCrit} (кап ${cap})` };
+  }
+  return { testMod: 0, note: "" };
+}
+
+/** Ночной Демон (Freeze the Blood): длительность и эффекты заморозки при провале T−20. */
+export function freezeTheBloodEffects(dof = 1) {
+  const rounds = Math.max(1, Math.trunc(Number(dof) || 1));
+  return {
+    testChar: "t",
+    testMod: -20,
+    rounds,
+    noTbVsImpactAndShimmer: true,
+    halveApFloor: true,
+    fatiguePerTurn: 1,
+    cannotCauseFinalFatigue: true,
+    thawCondition: "15 мин Tech-Use(I)+0 или попадание E(Fl)"
+  };
+}
+
+/** Избиратель Плоти (Devouring of Life): расчёт урона/лечения при W+20. */
+export function devouringOfLifeEval(critValue = 0, targetWpBonus = 0, mode = "crit") {
+  if (mode === "death") {
+    const heal = Math.max(0, Math.trunc(Number(targetWpBonus) || 0));
+    return { testMod: 20, range: 5, unsoakableDmg: 0, healWounds: heal };
+  }
+  const c = Math.max(0, Math.trunc(Number(critValue) || 0));
+  return { testMod: 20, range: 25, unsoakableDmg: c, healWounds: c + 3 };
+}
+
+/** Скорбные Пасти (Mark of Revenge + Dark Omens + Whisper of Death): лимиты и модификаторы. */
+export function markOfRevengeCap(actor) {
+  const infB = xenoBonus(actor, "inf");
+  const hasOmens = xenoOwned(actor, "omens").length > 0;
+  return {
+    maxMarks: Math.max(1, Math.ceil(infB / 3)),
+    curseBonus: hasOmens ? 50 : 20,
+    curseAdvantage: hasOmens,
+    whisperPenalty: -(infB * 3),
+    extinguishRadius: 100,
+    approachRadius: 500
+  };
+}
+
+/** Длань Архонта (Elixicant): снижение рейтинга Toxic на ⅓ I.b ▲ и пассивное лечение 3 Раны/сутки. */
+export function elixicantToxicReduction(actor, toxicRating = 0) {
+  const reduce = Math.ceil(xenoBonus(actor, "int") / 3);
+  const raw = Math.max(0, Math.trunc(Number(toxicRating) || 0));
+  return { reduce, effectiveToxic: Math.max(0, raw - reduce), passiveHealPerDay: 3, diseaseBonus: 20 };
+}
+
+/** Архонт (Ascension of Weapon, Fight Die In My Name!, Devious Mind): расчёт параметров от Inf. */
+export function archonCommandProfile(actor) {
+  const infB = xenoBonus(actor, "inf");
+  const unInf = un(actor, "inf");
+  return {
+    maxAscendedWeapons: Math.ceil(infB / 3),
+    fightDieTestMod: -30,
+    fightDieBonus: infB,
+    fightDieRounds: Math.max(1, unInf),
+    deviousSenseRange: infB,
+    deviousHardBlockRange: 3
+  };
+}
+
+/** Сводка для элитных талантов и черт Аэльдари/Друкхари Волны 5B. */
+export function wave5XenosGapSummary(actor, item) {
+  const name = String(item?.name || "").trim().toLowerCase().replace(/ё/g, "е");
+  if (/guerrilla|партизан/.test(name)) {
+    return "Нарр. SPD ×2 (×3 сложный ландшафт), автопроход ландшафта, Преимущество Stealth/Survival, следы −20 и Помеха.";
+  }
+  if (/raibh\s+ueserant|ночь\s+наступает/.test(name)) {
+    return "Stealth/сокрытие следов +" + Math.ceil(xenoBonus(actor, "per") / 2) + " СУ; из засады Винтовкой Рейнджера Крит 1d5+1 без пробития.";
+  }
+  if (/the\s+healing\s+hand|длань\s+исцеляющая/.test(name)) {
+    return "Первая помощь 2 хода, все Легко ранены, +1 Рана/СУ цели и себе; Medicae−10 снимает сверхъест. болезнь; Биомантия через Medicae.";
+  }
+  if (/nature.s\s+gift|дар\s+природы/.test(name)) {
+    return "Полн. д. — укрытие AP 8; без движения с прошл. хода +1 Реакция от растительности.";
+  }
+  if (/nurgle.s\s+favorite|любимец\s+нургла/.test(name)) {
+    return "Все психосилы игнорируют Daemonic (Демоны Нургла +20 против Биомантии).";
+  }
+  if (/thirst\s+for\s+war|жажда\s+войны/.test(name)) {
+    return "Перманентная Ярость; Полная атака → Метка Войны (W−10, до " + xenoBonus(actor, "ws") + " целей, переброс попаданий); Parry против Варпа/Мистики.";
+  }
+  if (/khorne.s\s+favorite|любимец\s+кхорна/.test(name)) {
+    return "Все атаки игнорируют Daemonic (Демоны Кхорна +20 к Парированию).";
+  }
+  if (/ascension\s+of\s+weapon|возвышение\s+оружия/.test(name)) {
+    return "До " + Math.ceil(xenoBonus(actor, "inf") / 3) + " Оружий Наследия (Inf вместо Cor для мутаций).";
+  }
+  if (/fight,\s*die\s+in\s+my\s+name|в\s+бой!\s*умрите\s+во\s+имя\s+меня/.test(name)) {
+    const p = archonCommandProfile(actor);
+    return "1/бой св. д. Command(Inf)−30 · Fearless и +" + p.fightDieBonus + " на " + p.fightDieRounds + " р. (+1 Усталость в конце боя).";
+  }
+  if (/devious\s+mind|коварный\s+ум/.test(name)) {
+    const p = archonCommandProfile(actor);
+    return "Чует ОС/ОБ в " + p.deviousSenseRange + " м (Реакция Inf+0 отменяет); в 3 м трата ОС/ОБ заблокирована.";
+  }
+  if (/shimmering\s+bodies|мерцающие\s+тела/.test(name)) {
+    return "Слабый Свет = Тьма для уворота (бонус + Преимущество); раздача до " + xenoBonus(actor, "fel") + " Мандрагорам.";
+  }
+  if (/freeze\s+the\s+blood|заморозить\s+кровь/.test(name)) {
+    return "Попадание в ближнем бою · цель T−20 или без T.b против I/Мерц. Стали, ½ AP ▼, +1 Усталость/ход.";
+  }
+  if (/dark\s+surgery|темная\s+хирургия/.test(name)) {
+    return "R урон · цепочка Medicae(I) −10 (+СУ Dmg) → −20 (куб) → −20 (Крит 1d5+1) → −30 (Крит +" + un(actor, "int") + " до 8/7).";
+  }
+  if (/devouring\s+of\s+life|поглощение\s+жизни/.test(name)) {
+    return "Крит R в 25 м (W+20) · урон = Крит и лечение Крит+3; смерть в 5 м (W+20) · лечение W.b жертвы.";
+  }
+  if (/mark\s+of\s+revenge|метка\s+мести/.test(name)) {
+    const m = markOfRevengeCap(actor);
+    return "До " + m.maxMarks + " Меток · Проклятия +" + m.curseBonus + " через Occult, игнор чистоты души.";
+  }
+  if (/the\s+time\s+has\s+come|время\s+пришло/.test(name)) {
+    return "500 м от цели Метки · гасит свет в 100 м, Fear (1), Unnatural Senses (500), карманное измерение.";
+  }
+  if (/elixicant|эликсикант/.test(name)) {
+    const e = elixicantToxicReduction(actor, 0);
+    return "Отряд: иммун. обычным болезням (+20 прочим), Toxic −" + e.reduce + ", −1 ступень ран, 3 Раны/сутки.";
+  }
+  return "";
 }

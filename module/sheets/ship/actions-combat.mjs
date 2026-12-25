@@ -7,6 +7,16 @@ import { beginTargeting } from "../../combat/aim.mjs";
 import { FACE_NAMES, targetDefence, restartLimit, spendShields } from "../../combat/void-watch.mjs";
 import { applyVoyage, plasmaCost, storesFor } from "../../helpers/void-stores.mjs";
 import { applyShipHullDamageToActor, clearShipWeaponSlowReload } from "../../combat/void-combat.mjs";
+import { persistBridgeOrderEffect } from "../../combat/void-bridge-orders.mjs";
+import { showVoidPsychicDialog, consumeVoidPsychicEffect } from "../../combat/void-psychic-runtime.mjs";
+import {
+  isShipInWarpCombat,
+  setShipWarpCombat,
+  rollWarpCombatTable,
+  tickShipFires,
+  resolveBoardingCpCm
+} from "../../combat/void-warp-combat.mjs";
+import { normalizeCompartmentStatus } from "../../helpers/ship-damage.mjs";
 import { voidTerror, isNightShip } from "../../nightlords/void-hunt.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
@@ -56,7 +66,7 @@ export async function applyBridgeOrder(actor, key, result, choice, target) {
     case "fastReload": if (choice) await clearShipWeaponSlowReload(actor, choice); break;
     case "doubleTorps": o.doubleTorpedoes = true; break;
     case "rearmOrdnance": o.torpedoLock = 0; break;
-    case "silent": return actor.update({ "system.voidShieldsDown": true });
+    case "silent": await actor.update({ "system.voidShieldsDown": true }); break;
     case "restart":
     case "holyRestart":
       Object.assign(o, { shieldSpent: 0, halfShields: false });
@@ -68,6 +78,7 @@ export async function applyBridgeOrder(actor, key, result, choice, target) {
     if (restart && result.success) patch["system.voidShieldsDown"] = false;
     await actor.update(patch);
   }
+  return persistBridgeOrderEffect(actor, key, result, { choice, target });
 }
 
 export const ShipActionsCombatMixin = {
@@ -393,6 +404,10 @@ export const ShipActionsCombatMixin = {
 
   /** Исполняемый бросок Манёвра или Длительного Действия мостика с автоподстановкой офицера. */
   _showBridgeActionDialog(act, kind) {
+    const inWarp = isShipInWarpCombat(this.actor);
+    if (inWarp && ["hitAndRun", "launchFighters", "launchPatrol", "launchBombers", "launchAssault", "launchTorpedoBombers"].includes(act.key))
+      return ui.notifications.warn("В варп-бою малые суда и абордаж недоступны (Книга Пустоты, с. 148).");
+
     // Специальные действия запуска МЛА переводим прямо в их боевые диалоги.
     if (act.key === "launchFighters") return this._showFighterDialog();
     if (act.key === "launchBombers")  return this._showCraftAttack("bomber");
@@ -405,9 +420,11 @@ export const ShipActionsCombatMixin = {
 
     // Действия без теста (например «По умолчанию» / «Запуск патруля») — сразу в чат.
     if (!act.test || act.test.trim() === "—") {
-      return this._chat(`<div class="roll-header">${esc(act.name)} — ${esc(this.actor.name)}</div>
+      return persistBridgeOrderEffect(this.actor, act.key, { success: true, deg: 1 }).then(() =>
+        this._chat(`<div class="roll-header">${esc(act.name)} — ${esc(this.actor.name)}</div>
         <div class="roll-threshold">${kind === "maneuver" ? "Манёвр" : "Длительное действие"} без броска</div>
-        <div class="roll-distort-desc">${esc(act.desc)}</div>`);
+        <div class="roll-distort-desc">${esc(act.desc)}</div>`)
+      );
     }
 
     const ops = this.actor.system.voidStores || {};
@@ -420,16 +437,25 @@ export const ShipActionsCombatMixin = {
     const difficulty = (act.mod || 0) + supportPenalty
       - (act.key === "swing" && ["grandCruiser","battleship"].includes(st) ? 10 : 0)
       - (act.key === "rearmOrdnance" && ops.torpedoLock ? 10 : 0);
-    const gun = ["arcAugury", "fastReload"].includes(act.key);
+    const gun = ["arcAugury", "fastReload", "lockOn"].includes(act.key);
     const dive = ["acrossDeck","underKeel"].includes(act.key);
-    const needsTarget = dive || act.key === "pulse";
-    if (needsTarget && !this._orderTarget()) return ui.notifications.warn("Отметьте целью корабль.");
+    const needsTarget = dive || act.key === "pulse" || act.key === "vulnerability" || act.key === "jamComms";
+    if ((dive || act.key === "pulse") && !this._orderTarget()) return ui.notifications.warn("Отметьте целью корабль.");
     if (["restart","holyRestart"].includes(act.key) &&
         (!this.actor.system.voidShieldsDown || (ops.restartCount || 0) >= restartLimit(this.actor)))
       return ui.notifications.warn("Для перезапуска нужны схлопнувшиеся щиты и оставшиеся попытки.");
-    const choices = gun ? this.actor.items.filter(i => i.type === "component" && i.system.kind === "weapon").map(i => [i.id, i.name])
+    const comps = [...this.actor.items].filter(i => i.type === "component");
+    const crewTalents = der.crewTalents || {};
+    const choices = gun ? comps.filter(i => i.system.kind === "weapon").map(i => [i.id, i.name])
       : dive ? Object.entries(SHIP_WEAPON_ARCS)
-      : act.key === "shiftShields" ? [["prow","Нос"],["side","Борта"],["stern","Корма"]] : [];
+      : act.key === "shiftShields" ? [["prow","Нос"],["side","Борта"],["stern","Корма"]]
+      : act.key === "aidSpirit" ? [["mn", "Манёвренность (MN)"], ["dt", "Обнаружение (DT)"]]
+      : act.key === "warpGuidance" ? [["fire", "Игнор влияния варпа: Стрельба"], ["maneuver", "Игнор влияния варпа: Манёвр"], ...(crewTalents.flags?.vectorizationMaster ? [["both", "Оба (Мастер наведения, −10)"]] : [])]
+      : act.key === "putBacks" ? [["weapon", "Стрельба узла"], ["repair", "Срочный ремонт"], ["firefighting", "Тушение пожара"]]
+      : act.key === "emergencyRep" ? comps.filter(i => i.system.kind !== "hull" && ["damaged", "unpowered", "depressurized"].includes(normalizeCompartmentStatus(i.system))).map(i => [i.id, i.name])
+      : act.key === "firefighting" ? comps.filter(i => normalizeCompartmentStatus(i.system) === "fire").map(i => [i.id, i.name])
+      : [];
+    const choiceLabel = gun ? "Орудие" : act.key === "aidSpirit" ? "Характеристика" : act.key === "warpGuidance" ? "Варп-защита" : act.key === "emergencyRep" ? "Повреждённый узел" : act.key === "firefighting" ? "Горящий отсек" : "Позиция / цель";
     const chars = der.chars || {};
     const cr = this._effectiveCR();
     const penCmd = Number(der.penalties?.command) || 0;
@@ -447,14 +473,25 @@ export const ShipActionsCombatMixin = {
     const repairBridgeBonus = (kind === "action" && act.key === "emergencyRep") ? (Number(der.combat?.repairTechBonus) || 0) : 0;
     const augurRangeBonus = (kind === "action" && (act.key === "activeAugury" || act.key === "focusedAugury"))
       ? (Number(der.combat?.effectiveDistance?.augur) || 0) : 0;
+    const talentOrderBonus = Number(crewTalents.orderMods?.[act.key]) || 0;
+    const tiesBonus = kind === "action" ? (Number(der.voidPsychic?.longActionBonus) || 0) : 0;
+    const putBacksScope = String(der.bridgeEffects?.putBacksScope || "");
+    const putBacksBonus = (kind === "action" && (
+      (act.key === "emergencyRep" && putBacksScope === "repair")
+      || (act.key === "firefighting" && putBacksScope === "firefighting")
+    )) ? (Number(der.bridgeEffects?.putBacksBonus) || 0) : 0;
     const shipMod = (act.shipStat === "mn" ? (Number(chars.manoeuvrability) || 0)
       : act.shipStat === "dt" ? (Number(chars.detection) || 0)
       : act.shipStat === "cmd" ? penCmd
       : act.shipStat === "cr" ? Math.floor(cr / 10) * 5
-      : 0) + penSpeedTest + repairBridgeBonus;
+      : 0) + penSpeedTest + repairBridgeBonus + talentOrderBonus + tiesBonus + putBacksBonus;
     const extraChips = [];
     if (augurRangeBonus) extraChips.push(["Дальн. авгуров", `+${augurRangeBonus} ПЕ`]);
     if (repairBridgeBonus) extraChips.push(["Боевой мостик", `+${repairBridgeBonus}`]);
+    if (talentOrderBonus) extraChips.push(["Таланты экипажа", `+${talentOrderBonus}`]);
+    if (putBacksBonus) extraChips.push(["Навались!", `+${putBacksBonus}`]);
+    if (tiesBonus) extraChips.push(["Связующие узы", `+${tiesBonus}`]);
+    if (kind === "maneuver" && der.voidPsychic?.maneuverBonusDos) extraChips.push(["Прорицание пути", `+${der.voidPsychic.maneuverBonusDos} СУ`]);
     this._orderDialog({
       title: `${kind === "maneuver" ? "Манёвр" : "Действие"}: ${act.name}`,
       gi: kind === "maneuver" ? "compass" : "sliders",
@@ -462,9 +499,9 @@ export const ShipActionsCombatMixin = {
       target: needsTarget,
       chips: [[act.shipStat ? act.shipStat.toUpperCase() : "Мод", shipMod + difficulty], ...extraChips],
       fields: this._odField("ba-base", `База (${who})`, base)
-        + this._odField("ba-ship", "Бонус корабля (MN/DT/CR/мораль)", shipMod)
+        + this._odField("ba-ship", "Бонус корабля (MN/DT/CR/таланты)", shipMod)
         + this._odField("ba-mod", "Сложность / прочее", difficulty)
-        + (choices.length ? this._odField("ba-choice", gun ? "Орудие" : "Позиция", "", { options: choices }) : ""),
+        + (choices.length ? this._odField("ba-choice", choiceLabel, "", { options: choices }) : ""),
       totalLabel: "Порог теста",
       total: v => ({ total: v("#ba-base") + v("#ba-ship") + v("#ba-mod"),
         parts: [["база", v("#ba-base")], ["корабль", v("#ba-ship")], ["мод", v("#ba-mod")]] }),
@@ -473,18 +510,92 @@ export const ShipActionsCombatMixin = {
       reopen: () => this._showBridgeActionDialog(act, kind),
       onFire: async html => {
         const v = id => parseInt(html.find(id).val()) || 0;
-        const thr = v("#ba-base") + v("#ba-ship") + v("#ba-mod");
+        const option = html.find("#ba-choice").val();
+        const extraChoicePen = (act.key === "warpGuidance" && option === "both") ? -10 : 0;
+        const thr = v("#ba-base") + v("#ba-ship") + v("#ba-mod") + extraChoicePen;
         const r = await new Roll("1d100").evaluate();
         const res = evalTest(r.total, thr);
-        const option = html.find("#ba-choice").val();
+        if (kind === "action" && tiesBonus > 0) {
+          await consumeVoidPsychicEffect(this.actor, "theTiesThatBind");
+        }
+        let diviningNote = "";
+        if (kind === "maneuver" && res.success) {
+          const div = await consumeVoidPsychicEffect(this.actor, "diviningTheWay");
+          if (div?.data?.maneuverBonusDos) {
+            res.deg += Number(div.data.maneuverBonusDos) || 0;
+            diviningNote = ` (+${div.data.maneuverBonusDos} СУ от Прорицания пути)`;
+          }
+        }
         if (kind === "maneuver") await this.actor.update({"system.voidStores.difficultManeuver": v("#ba-ship")+v("#ba-mod")<0});
-        await applyBridgeOrder(this.actor, act.key, res, option, this._orderTarget()?.actor);
+        const persisted = await applyBridgeOrder(this.actor, act.key, res, option, this._orderTarget()?.actor);
+        const persistLabel = persisted?.effect?.data?.label ? `<div class="roll-damage-meta">⚓ ${esc(persisted.effect.data.label)}</div>` : "";
         await this._chat(`<div class="roll-header">${esc(act.name)} — ${esc(this.actor.name)}</div>
           <div class="roll-threshold">${esc(who)} · ${esc(act.test)} → порог <b>${thr}</b> · 1d100: <b>${r.total}</b></div>
           <div class="roll-outcome">${res.success
-            ? `<span class="roll-success">Успех (${res.deg} СУ)</span>`
+            ? `<span class="roll-success">Успех (${res.deg} СУ)${esc(diviningNote)}</span>`
             : `<span class="roll-failure">Провал (${res.deg} СП)</span>`}</div>
+          ${persistLabel}
           <div class="roll-distort-desc">${esc(act.desc)}</div>`, [r]);
+      }
+    });
+  },
+
+  /** Корабельная психотехника (18/18 техник Книги Пустоты). */
+  _openVoidPsychicDialog() {
+    const tgtTok = this._orderTarget();
+    const tgt = tgtTok ? (tgtTok.actor ?? tgtTok.document?.actor) : null;
+    showVoidPsychicDialog(this.actor, { targetShip: tgt });
+  },
+
+  /** Переключить режим Варп-боя (−10 DT, таблицы Поворота/Хода/Огня, без МЛА и абордажа). */
+  async _toggleWarpCombat() {
+    const next = !isShipInWarpCombat(this.actor);
+    await setShipWarpCombat(this.actor, next);
+    ui.notifications.info(next ? `«${this.actor.name}»: режим Варп-боя ВКЛЮЧЁН (−10 DT, таблицы варпа).` : `«${this.actor.name}»: выход из Варп-боя.`);
+  },
+
+  /** Бросок по таблице Варп-боя (turn / move / fire). */
+  async _rollWarpCombat(kind) {
+    await rollWarpCombatTable(this.actor, kind, { postChat: true });
+  },
+
+  /** Немедленный тик и распространение пожаров на борту. */
+  async _tickShipFiresNow() {
+    const res = await tickShipFires(this.actor, { postChat: true });
+    if (!res.burningCount) ui.notifications.info("На корабле нет активных пожаров.");
+  },
+
+  /** Диалог альтернативного Абордажа через потери CP и CM. */
+  _openBoardingCpCmDialog() {
+    if (isShipInWarpCombat(this.actor)) return ui.notifications.warn("В варп-бою абордаж невозможен.");
+    if (!canBoard(this.actor)) return ui.notifications.warn("При CP ≤ 10 или CM ≤ 20 абордаж недоступен.");
+    const tTok = this._orderTarget();
+    const tgt = tTok ? (tTok.actor ?? tTok.document?.actor) : null;
+    if (!tgt) return ui.notifications.warn("Отметьте целью корабль для абордажа (CP/CM).");
+    const cr = this._effectiveCR();
+    const cap = resolveOfficerStat(this.actor, /капитан|старпом|оружи|абордаж|комиссар/i, "fel", { fallback: cr, preferRe: /капитан/i });
+    const tgCr = this._effectiveCR(tgt);
+    this._orderDialog({
+      title: "Абордаж (CP / CM)", gi: "two-shadows", name: "Абордаж через CP/CM", sub: `${this.actor.name} → ${tgt.name}`,
+      chips: [["CP", this.actor.system.crew?.population ?? 0], ["CM", this.actor.system.crew?.morale ?? 0]],
+      target: true,
+      tgtChips: t => [["CP", t.system.crew?.population ?? 0], ["CM", t.system.crew?.morale ?? 0]],
+      fields: this._odField("bcp-atk", "Наш Command", cap.value, { note: cap.name })
+        + this._odField("bcp-def", "Command цели", tgCr)
+        + this._odField("bcp-amod", "Наш доп. мод.", 0)
+        + this._odField("bcp-dmod", "Доп. мод. цели", 0),
+      totalLabel: "База атакующего",
+      total: v => ({ total: v("#bcp-atk") + v("#bcp-amod"), parts: [["Command", v("#bcp-atk")], ["мод.", v("#bcp-amod")]] }),
+      rules: "Автоматически учитывает разницу CP/HI, TR×10, таланты экипажа (Boarder, По воле капитана), «Отражение абордажа», Тенебро-лабиринты и списание потерь CP/CM.",
+      fireLabel: "Решить абордаж (CP/CM)", fireIcon: "fa-skull-crossbones",
+      reopen: () => this._openBoardingCpCmDialog(),
+      onFire: async (html, targetActor) => {
+        const v = id => parseInt(html.find(id).val()) || 0;
+        await resolveBoardingCpCm(this.actor, targetActor || tgt, {
+          attackerSkill: v("#bcp-atk"), defenderSkill: v("#bcp-def"),
+          attackerMod: v("#bcp-amod"), defenderMod: v("#bcp-dmod"),
+          applyDamage: true, postChat: true
+        });
       }
     });
   },
@@ -620,5 +731,13 @@ export function bindCombatActionsListeners(sheet, html) {
   html.find(".ship-crit-roll").click(() => sheet._rollShipCrit());
   html.find(".ship-ram-roll").click(() => sheet._showRamDialog());
   html.find(".ship-board-roll").click(() => sheet._showBoardingDialog());
+  html.find(".ship-board-cpcm-roll").click(() => sheet._openBoardingCpCmDialog());
   html.find(".ship-turret-roll").click(() => sheet._showTurretDialog());
+  html.find(".ship-void-psychic").click(() => sheet._openVoidPsychicDialog());
+  html.find(".ship-warp-combat-toggle").click(() => sheet._toggleWarpCombat());
+  html.find(".ship-warp-roll").on("click", ev => {
+    const kind = ev.currentTarget.dataset.warpKind;
+    if (kind) sheet._rollWarpCombat(kind);
+  });
+  html.find(".ship-fire-tick").click(() => sheet._tickShipFiresNow());
 }

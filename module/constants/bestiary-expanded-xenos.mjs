@@ -434,7 +434,7 @@ function aeldariExpandedEntries() {
        arm("Броня Тёмного Жнеца", 8, { armorType: "aspect", maxAgility: 45, properties: ["aspect", "hard", "protective", "sealed", "stealthed", "void", "wraithboneRegen"], special: "Стабилизирующие захваты для стрельбы без штрафов (8/8/8/8)." }),
        ab("Дальномер Жнеца", "Игнорирует штрафы укрытия и движения цели при стрельбе из пусковой установки; +40 на тесты Arcing.", 3),
        wp("Ракетница Жнеца (Звёздный Выстрел)", { cls: "launcher", wtype: "launcher", rng: 350, rof: [1, 2, 3], dmg: "3d10+12", type: "energy", pen: 9, clip: 15, reload: "4", props: ["aspect", "antiAir", "arcing", "imprecise", "reliable", { key: "concussive", rating: 3 }, { key: "proven", rating: 4 }] }),
-       wp("Ракетница Жнеца (Звёздный Рой)", { cls: "launcher", wtype: "launcher", rng: 350, rof: [1, 2, 3], dmg: "2d10+4", type: "energy", pen: 2, clip: 15, reload: "4", props: ["aspect", "antiAir", "arcing", "imprecise", "reliable", { key: "blast", rating: 3 }, { key: "devastating", rating: 3 }, { key: "storm", rating: 4 }], equipped: false }),
+       wp("Ракетница Жнеца (Звёздный Рой)", { cls: "launcher", wtype: "launcher", rng: 350, rof: [1, 2, 3], dmg: "2d10+4", type: "energy", pen: 2, clip: 15, reload: "4", props: ["aspect", "antiAir", "arcing", "imprecise", "reliable", { key: "blast", rating: 3 }, { key: "devastating", rating: 1 }, { key: "storm", rating: 4 }], equipped: false }),
        tal("Marksman"), tal("Deadeye Shot"), tal("Crack Shot"), tal("Bulging Biceps")],
       "Удерживает господствующую высоту и методично стирает тяжёлую пехоту и бронетехнику с 350 метров."),
 

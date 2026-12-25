@@ -155,7 +155,7 @@ export function resolveWeaponIconSlot(weapon) {
   }
   if (
     lowRaw.includes("weapon-whip")
-    || /хлыст|плеть|плетк|кнут|бич|агонайзер|бритвоцеп|цепь\s+с\s+крюк|кистен|осколочн[а-яё]*\s+сет|whip|\blash\b|scourge|agoni[sz]er|razorflail|flail/i.test(name)
+    || /хлыст|плеть|плетк|кнут|бич|агонатор|агонайзер|бритвоцеп|цепь\s+с\s+крюк|кистен|осколочн[а-яё]*\s+сет|whip|\blash\b|scourge|agoni[sz]er|razorflail|flail/i.test(name)
   ) {
     return "whip";
   }

@@ -14,20 +14,22 @@ add("cold", "The Cold of Darkness / Холод Тьмы");
 add("dark", "Darkness is Our Home / Тьма Дом Родной");
 add("hands", "Any Hands... Any Kind! / Любые Руки… Любые!");
 add("fire", "Fiery Wounds / Огненные Раны");
-add("poisoner", "Shaimesh Disciple / Ученица Шаимеш", "trait");
-add("blessing", "Blessing of Shaimesh / Благословение Шаимеша", "trait");
+add("poisoner", "Sister of Lhilitu / Сестра Лхилиту / Shaimesh Disciple / Ученица Шаимеш", "trait");
+add("blessing", "Blessing of Shaimesh / Благословение Шаимеш / Благословение Шаимеша", "trait");
 add("antidote", "Daughter of Shaimesh / Дочь Шаимеш");
 add("handsPoison", "Hands In A Poison / Руки В Яде");
 add("shade", "Lord of Darkness / Владыка Тьмы", "trait");
 add("eternal", "Eternal Darkness / Вечная Тьма");
 add("empath", "Empath / Эмпат", "trait");
-add("fangs", "Deadly Natural Weapon (2, Щупальца; 7, Укус)", "trait");
-add("alien", "Alien Consciousness, Alien Powers / Чуждое Сознание, Чуждые Силы");
+add("fangs", "Deadly Natural Weapons (2, Укус, Щупальца) / Deadly Natural Weapon (2, Щупальца; 7, Укус)", "trait");
+add("alien", "Alien Consciousness / Чуждое Сознание / Alien Consciousness, Alien Powers / Чуждое Сознание, Чуждые Силы");
+add("past", "Experiencing the Past / Переживание Прошлого");
+add("threads", "Invisible Threads / Невидимые Нити", "trait");
 add("honoured", "Are–Oras Elourge / Почтенный Мастер");
 add("inevitable", "Inevitable / Неизбежный");
 add("material", "Material Wreck / Материальное Крушение");
 add("emotional", "Emotional Explosion / Эмоциональный Взрыв");
-add("conductor", "The Conductor of Dark Energy / Проводник Тёмной Энергии", "trait");
+add("conductor", "Conductor of Dark Energy / The Conductor of Dark Energy / Проводник Тёмной Энергии", "trait");
 add("darkHand", "Dark Hand / Тёмная Длань");
 add("darkFlesh", "Dark Flesh / Тёмная Плоть");
 add("hungry", "Hungry Darkness / Голодная Тьма");
@@ -47,6 +49,7 @@ add("overlord", "Overlord / Повелитель");
 add("science", "Ideal of Science / Идеал Науки", "trait");
 add("argument", "Convincing Argument / Убедительный Аргумент");
 add("speech", "Sophisticated Speech / Утончённая Речь");
+add("speech", "Sophisticated Speech / Утончённая Речь", "trait");
 add("eye", "A Trained Eye / Наметанный Глаз");
 add("please", "Please At Any Cost! / Угодить Любой Ценой!");
 add("tyrant", "Tyrant's Reputation / Репутация Тирана", "trait");
@@ -54,6 +57,7 @@ add("hekatrix", "Hekatrix / Гекатрица");
 add("solarite", "Solarite / Соларит");
 add("shard", "Shard of Poison / Осколок Яда");
 add("chosenDark", "Chosen One of Darkness / Избранник Тьмы", "trait");
+add("tribeLeader", "Tribe Leader / Лидер Племени", "trait");
 add("exalted", "The Exalted Mandrake / Возвышенный Мандрагор", "trait");
 add("glimmer", "The Glimmer of Blades / Мерцание Клинков");
 add("skulls", "Skulls to the Throne of Mandrakes / Черепа Трону Мандрагор");
@@ -214,15 +218,9 @@ export const xenosItems = actor => Array.from(actor?.items?.values?.() ?? actor?
 export const xenoFlag = (doc, key) => doc?.flags?.[NS]?.[key];
 export const xenoBonus = (actor, stat) => Math.max(0, Math.trunc(Number(actor?.system?.characteristics?.[stat]?.bonus) || 0));
 export const xenoOwned = (actor, key) => xenosItems(actor).filter(item => xenosKey(item) === key && !wychBlocked(actor, item));
-// Сохранённая дисциплина остаётся действительной после удаления силы с листа.
-export function ignoresTelepathy(actor, message) {
-  const cast = xenoFlag(message, "psyCast");
-  if (!cast || !xenoOwned(actor, "alien").length) return false;
-  if (cast.discipline) return cast.discipline === "telepathy";
-  try {
-    const doc = globalThis.fromUuidSync?.(cast.actorUuid);
-    return (doc?.actor ?? doc)?.items?.get(cast.itemId)?.system?.discipline === "telepathy";
-  } catch { return false; }
+// В актуальной редакции «Чуждое Сознание» снимает From Beyond, но не даёт иммунитета к Телепатии.
+export function ignoresTelepathy() {
+  return false;
 }
 export function inevitableDefense(actor, message, props) {
   const psy = Boolean(xenoFlag(message, "psyCast"));
@@ -232,15 +230,13 @@ export function inevitableDefense(actor, message, props) {
 }
 const medusaProfiles = new Map([
   ["глазная вспышка", "eye"], ["eyeburst", "eye"], ["эмпатия", "empathy"], ["empathy", "empathy"],
-  ["кома", "coma"], ["coma", "coma"], ["вспышка", "flash"], ["flash", "flash"],
-  ["волна эмпатии", "wave"], ["wave of empathy", "wave"], ["эмоциональный взрыв", "emotional"],
-  ["emotional explosion", "emotional"], ["материальное крушение", "material"], ["material wreck", "material"]
+  ["кома", "coma"], ["coma", "coma"]
 ]);
 export function medusaProfile(actor, item) {
   if (item?.type !== "weapon" || item.system?.weaponType !== "exotic") return null;
   const key = medusaProfiles.get(head(item));
   if (!key || !xenoOwned(actor, "empath").length) return null;
-  return (key === "material" || key === "emotional") && !xenoOwned(actor, key).length ? null : key;
+  return key;
 }
 export function xenosRangedStat(actor, item) {
   return medusaProfile(actor, item) ? "wp" : "bs";
@@ -278,7 +274,8 @@ export function hydraState(actor) {
   const items = xenosItems(actor);
   const glove = items.find(i => i.id === data.weaponId && hydraGlove(i));
   if (!glove || !items.some(i => i.id === data.itemId && xenosKey(i) === "hydra")) return null;
-  return { glove, count: amount(data.count, 999) };
+  const agBonus = xenoBonus(actor, "ag") || Math.floor((Number(actor?.system?.characteristics?.ag?.total ?? actor?.system?.characteristics?.ag?.base) || 0) / 10);
+  return { glove, count: amount(data.count, agBonus) };
 }
 
 export function xenosReactions(actor) {
@@ -436,9 +433,15 @@ export function applyXenosTraits(ctx) {
     grant(diff > 0 ? "wp" : "int", Math.abs(diff));
   }
   if (xenoFlag(powers.get("dark"), "xenosDark")) { grant("s", 4); grant("t", 4); }
+  const tribeDebt = Boolean(xenoFlag(powers.get("tribeLeader"), "xenosDebt"));
+  system.xenosTribeDebt = tribeDebt;
   const arms = battleCount(powers.get("hands"));
   const extra = battleCount(powers.get("deathHands"));
-  if (arms || extra) {
+  if (tribeDebt) {
+    if (system.daemonicTb) grant("t", -system.daemonicTb);
+    system.daemonicTb = 0;
+    if (arms) grant("s", arms);
+  } else if (arms || extra) {
     grant("s", arms); grant("t", arms + extra);
     system.daemonicTb = (system.daemonicTb || 0) + arms + extra;
   }
@@ -504,7 +507,7 @@ export function xenosAttack(actor, item, { isMelee, entries, fx, opts = {}, rofM
   if (isMelee && command?.glimmer && /мерцающ.*стал|shimmering steel|glimmering steel/i.test(item.name + " " + (item.system?.special || ""))) {
     grant("warpWeapon");
     fx.xenosGlimmer = true;
-    fx.notes.push("Мерцание Клинков · Warp Weapon, половина урона");
+    fx.notes.push("Мерцание Клинков · Warp Weapon (1 раунд), половина Dmg");
   }
   if (!isMelee && flags.has("sky") && Number(item.system?.range) > 0) {
     const add = item.system.weaponType === "splinter" ? 20 : item.system.weaponType === "darklight" ? 10 : 0;
@@ -578,22 +581,15 @@ export function xenosAttack(actor, item, { isMelee, entries, fx, opts = {}, rofM
   const medusa = !isMelee && flags.has("empath") && medusaProfile(actor, item);
   if (medusa) {
     const pr = Math.max(0, Number(actor.system?.psyker?.rating) || 0);
-    const pain = Math.max(0, Number(actor.system?.fate?.value) || 0);
-    const rate = (key, rating) => {
-      grant(key);
-      entries.find(p => p.key === key).rating = rating;
-    };
-    if (medusa === "eye") { fx.dmg += pr; rate("blinding", pain); }
-    if (medusa === "empathy") fx.pen += pain;
-    if (medusa === "coma") rate("concussive", Math.max(0, pr - 3));
-    if (medusa === "flash") rate("blinding", Math.max(0, pr - 3));
-    if (medusa === "wave" || medusa === "material") {
-      fx.dmg += pain + pr;
-      fx.pen += pain * (medusa === "material" ? 3 : 1);
+    if (medusa === "eye") { fx.dmg += pr * 2; fx.pen += pr; }
+    if (medusa === "empathy") { fx.dmg += pr; fx.pen += pr; }
+    const mat = xenoOwned(actor, "material")[0];
+    if (mat && xenoFlag(mat, "xenosStripWarp")) {
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (entries[i].key === "warpWeapon") entries.splice(i, 1);
+      }
     }
-    fx.notes.push("Эмпат · тест W · Незримая · бPR " + pr + " · Боль " + pain);
-    if (["empathy", "coma", "wave", "material"].includes(medusa)) fx.notes.push("Сопротивление свойствам −5 × бPR цели");
-    if (medusa === "emotional") fx.notes.push("Эмоциональный Взрыв · Страх W−" + (10 + 5 * pr) + " · иммунитет даёт +30");
+    fx.notes.push("Эмпат · тест W · Незримая · бPR " + pr);
   }
   const doom = !isMelee && /Губительн(ый Шок|ый Шторм|ая Волна)|Doom(shock|wave|storm)/i.test(item.name);
   if (flags.has("hungry") && (isMelee || doom || opts.pointBlank || opts.rangeZone === "cb")) {
@@ -705,6 +701,9 @@ export function xenosAttackContext(actor, weapon, opts = {}, res) {
       && (weapon?.system?.drukhari || /splinter|darklight/.test(weapon?.system?.weaponType))) res.range.add("noUnbraced");
   if (powers.has("uniform") && items.some(i => i.type === "armor" && i.system?.equipped && /Death Jester Uniform|униформа шута смерти/i.test(i.name))) res.range.add("noUnbraced");
   const order = xenosBattle(actor);
+  if (items.some(i => i?.type === "trait" && /^Quiet Elimination\b/i.test(String(i.name || "")))) {
+    hit("quiet-elim", "Тихое Устранение · ножи, игольчатые или осколочные пистолеты", 10, false);
+  }
   if (powers.has("trick") && !opts.isMelee) hit("trick", "Стрелок-Трюкач · необычная цель", 30, false);
   if (powers.has("sky") && !opts.isMelee && xenosBattle(powers.get("sky"))?.alone) {
     res.range.add("noLongPenalty");
@@ -775,6 +774,14 @@ export function arenaPenalty(actor) {
   return arena.penalty;
 }
 
+export function hasCrowSpirits(actor) {
+  const b = String(actor?.system?.band || "");
+  if (b === "crowSpirits" || b === "ravenSpirits") return true;
+  return xenosItems(actor).some(i =>
+    i?.type === "trait" && /Не Оставляя Свидетелей|Leaving No Witnesses|Враньи Духи/i.test(String(i.name || ""))
+  );
+}
+
 export function xenosTestMods(actor, { skillKey, charKey, spec } = {}) {
   const out = [];
   const order = xenosBattle(actor);
@@ -785,9 +792,28 @@ export function xenosTestMods(actor, { skillKey, charKey, spec } = {}) {
     if (penalty) add("arena", "Гладиаторы Комморага", penalty, true);
   }
   if (target && skillKey === "medicae" && xenoOwned(target,"body").length) add("body","Новое Тело", -20, true);
-  if (target && charKey === "fel" && xenoOwned(actor, "speech").length) {
-    const delta = actor.system.characteristics.fel.total - target.system?.characteristics?.fel?.total;
-    if (delta > 0) add("speech", "Утончённая Речь", delta);
+  const speechItems = xenoOwned(actor, "speech");
+  if (speechItems.length) {
+    if (target && charKey === "fel") {
+      const delta = actor.system.characteristics.fel.total - target.system?.characteristics?.fel?.total;
+      if (delta > 0) add("speech", "Утончённая Речь", delta);
+    }
+    const isSocial = charKey === "fel" || ["charm", "command", "commerce", "deceive", "inquiry", "interrogate", "intimidate", "scrutiny"].includes(skillKey);
+    if (isSocial && speechItems.some(i => i.type === "trait")) {
+      add("speech-lore", "Утончённая Речь (знания +10 о фракции собеседника)", 15, false);
+    }
+  }
+  if ((charKey === "fel" || ["charm", "command", "commerce", "deceive", "inquiry", "intimidate"].includes(skillKey)) && xenoOwned(actor, "threads").length) {
+    const bonus = 3 * xenoBonus(actor, "fel");
+    if (bonus) add("threads", "Невидимые Нити · Культы / Инкубы / Ковены", bonus, false);
+  }
+  if (!skillKey && charKey === "wp" && hasCrowSpirits(actor)) {
+    out.push(
+      { key: "xenos-crow-frenzy", talent: "Враньи Духи", label: "Враньи Духи · сопротивление Ярости / уход от боя (не азуриане)", mod: -20, adv: false, deg: 0, auto: false },
+      { key: "xenos-crow-mind",   talent: "Враньи Духи", label: "Враньи Духи · против гипно-индоктринации / чтения мыслей", mod: 60, adv: false, deg: 0, auto: false },
+      { key: "xenos-crow-note",   talent: "Враньи Духи", label: "Не Оставляя Свидетелей", mod: 0, adv: false, deg: 0, auto: false,
+        note: "Игнорирует Daemonic Presence; иммунитет к пыткам и чтению прошлого/будущего; Fear (2) против демонов рангом ниже Герольда." }
+    );
   }
   if (!skillKey && charKey === "wp" && order?.presence) add("presence", "Ужасающее Присутствие · воздействие на разум", order.presence);
   if (!skillKey && charKey === "wp" && order?.will) add("will", "Высшая Воля · Страх, Шок, Подавление", order.will - actor.system.characteristics.wp.total);

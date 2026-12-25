@@ -13,6 +13,15 @@
 //  компендиума: «Общие мутации» и «Дары — <Бог>».
 // ════════════════════════════════════════════════════════════════════════
 
+import {
+  buildCatalogMutationEffects,
+  toMutationSlug,
+  resolveMutationEffects,
+  mutationTestMods
+} from "./mutation-effects.mjs";
+
+export { resolveMutationEffects, mutationTestMods };
+
 const IMG_MUT  = "icons/svg/acid.svg";
 const IMG_GIFT = "icons/svg/aura.svg";
 
@@ -709,9 +718,6 @@ export function giftByRoll(godKey, roll) {
 }
 
 // ── Библиотека для компендиума ─────────────────────────────────────────────
-const FX0 = { charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [],
-              armourAll: 0, fearRating: 0, sizeMod: 0, initMod: 0, speedMod: 0 };
-
 const subText = (sub) => sub.length
   ? "\n\nСУБМУТАЦИИ (d10):\n" + sub.map(s =>
       `${s.roll} — ${s.name}: ${s.text}${s.god ? ` [только для последователей: ${s.god}]` : ""}`).join("\n")
@@ -721,11 +727,12 @@ export const MUTATION_LIBRARY = MUTATIONS.map(m => ({
   name: m.name, type: "mutation", img: IMG_MUT,
   folder: "Общие мутации",
   system: {
+    slug: toMutationSlug(m.name),
     description: "", notes: "",
     benefit: m.text + subText(m.sub),
     source: `Общие мутации, d100 ${m.range}`,
     roll: m.range,
-    effects: { ...FX0 }
+    effects: buildCatalogMutationEffects(m.name)
   }
 }));
 
@@ -734,10 +741,11 @@ export const GOD_GIFT_LIBRARY = Object.entries(GOD_GIFTS).flatMap(([key, g]) =>
     name: x.name, type: "mutation", img: IMG_GIFT,
     folderParent: "Дары Богов", folder: g.label,
     system: {
+      slug: toMutationSlug(x.name, key),
       description: "", notes: "", benefit: x.text || "",
       source: `Дары ${g.label}, d100 ${x.range}`,
       roll: x.range, god: key,
-      effects: { ...FX0 }
+      effects: buildCatalogMutationEffects(x.name, key)
     }
   })));
 
@@ -753,8 +761,9 @@ export function mutationItemData(name, godKey = "") {
   }
   return MUTATION_LIBRARY.find(i => i.name === name)
       || { name, type: "mutation", img: IMG_MUT, folder: "Общие мутации",
-           system: { description: "", notes: "", benefit: "", source: "Общие мутации (стр. 440)",
-                     roll: "", god: "", effects: { ...FX0 } } };
+           system: { slug: toMutationSlug(name, godKey), description: "", notes: "", benefit: "",
+                     source: "Общие мутации (стр. 440)", roll: "", god: godKey || "",
+                     effects: buildCatalogMutationEffects(name, godKey) } };
 }
 
 /** Полный каталог для пикера: общие мутации + Дары по Богам. */

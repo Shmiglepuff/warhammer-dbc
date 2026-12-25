@@ -43,7 +43,9 @@ import {
   openDynastyLineageDialog,
   openDynastyHeirloomDialog
 } from "./dialogs-dynasty.mjs";
-import { handleCampaignAction, handleCampaignFieldChange } from "../campaign/controller.mjs";
+import { handleCampaignAction, handleCampaignFieldChange, wireCampaignRetinueDrag } from "../campaign/controller.mjs";
+
+export { wireCampaignRetinueDrag };
 
 export async function handleProtectorateAction(act, btn, D, hooks) {
   const { render, openMapSystem, atlasData } = hooks;

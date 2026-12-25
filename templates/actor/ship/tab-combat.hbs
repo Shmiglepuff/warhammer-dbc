@@ -6,6 +6,10 @@
         <button type="button" class="ship-salvo-roll shx-act"><i class="fa-solid fa-burst"></i><b>Залп</b><small>макробатареи</small></button>
         <button type="button" class="ship-ram-roll shx-act"><i class="fa-solid fa-angles-up"></i><b>Таран</b><small>Pilot + MN</small></button>
         <button type="button" class="ship-board-roll shx-act"><i class="fa-solid fa-people-arrows"></i><b>Абордаж</b><small>CP · HI · TR</small></button>
+        <button type="button" class="ship-board-cpcm-roll shx-act"><i class="fa-solid fa-skull-crossbones"></i><b>Абордаж CP/CM</b><small>быстрый расчёт</small></button>
+        <button type="button" class="ship-void-psychic shx-act craft"><i class="fa-solid fa-eye"></i><b>Психотехника</b><small>18 техник</small></button>
+        <button type="button" class="ship-warp-combat-toggle shx-act {{#if warpCombat.active}}crit{{/if}}" data-tooltip="Режим боя в Варпе (−10 DT, нет МЛА и абордажа, таблицы варпа)"><i class="fa-solid fa-hurricane"></i><b>Варп-бой</b><small>{{#if warpCombat.active}}АКТИВЕН (−10 DT){{else}}выкл.{{/if}}</small></button>
+        <button type="button" class="ship-fire-tick shx-act {{#if burningCount}}crit{{/if}}" data-tooltip="Выполнить тик и распространение пожаров (CP −1d5 / CM −1d10)"><i class="fa-solid fa-fire-flame-curved"></i><b>Тик пожаров</b><small>{{#if burningCount}}очагов: {{burningCount}}{{else}}пожаров нет{{/if}}</small></button>
         <button type="button" class="ship-turret-roll shx-act"><i class="fa-solid fa-shield-halved"></i><b>Турели</b><small>BS + 5×TR</small></button>
         <button type="button" class="ship-crit-roll shx-act crit"><i class="fa-solid fa-explosion"></i><b>Крит</b><small>таблица</small></button>
         <button type="button" class="ship-bomber-roll shx-act craft"><i class="fa-solid fa-bomb"></i><b>Бомбардировщики</b><small>Command + CR</small></button>
@@ -19,6 +23,42 @@
       </div>
 
       {{#if halfWrecked}}<div class="shx-warn"><i class="fa-solid fa-skull"></i> ПОЛУРАЗРУШЕН (Прочность 0): −10 к MN и DT, SPD вдвое, S всех орудий вдвое (округление вверх). Любое пробивающее броню попадание = Критическое (эффект = пробившему урону, 1–11).</div>{{/if}}
+
+      {{#if warpCombat.active}}
+      <div class="shx-warn sm">
+        <i class="fa-solid fa-hurricane"></i> <b>ВАРП-БОЙ АКТИВЕН</b> (−10 DT, МЛА и абордаж недоступны):
+        <button type="button" class="ship-warp-roll shx-hbtn" data-warp-kind="turn"><i class="fa-solid fa-rotate"></i>Поворот</button>
+        <button type="button" class="ship-warp-roll shx-hbtn" data-warp-kind="move"><i class="fa-solid fa-forward"></i>Ход</button>
+        <button type="button" class="ship-warp-roll shx-hbtn" data-warp-kind="fire"><i class="fa-solid fa-crosshairs"></i>Огонь</button>
+      </div>
+      {{/if}}
+
+      {{#if activeBridgeEffects.length}}
+      <div class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-sliders"></i><span>Активные приказы мостика</span><em>{{activeBridgeEffects.length}}</em></header>
+        <div class="shx-gun-sub" style="padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px;">
+          {{#each activeBridgeEffects as |be|}}<span class="shx-tag" data-tooltip="{{be.name}} ({{be.deg}} СУ)">{{be.label}}</span>{{/each}}
+        </div>
+      </div>
+      {{/if}}
+
+      {{#if activeVoidPsychic.length}}
+      <div class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-eye"></i><span>Активные корабельные психотехники</span><em>{{#if voidPsychicTempVS}}+{{voidPsychicTempVS}} врем. VS{{else}}{{activeVoidPsychic.length}}{{/if}}</em></header>
+        <div class="shx-gun-sub" style="padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px;">
+          {{#each activeVoidPsychic as |vp|}}<span class="shx-tag" data-tooltip="{{vp.name}} ({{vp.deg}} СУ)">{{vp.label}}</span>{{/each}}
+        </div>
+      </div>
+      {{/if}}
+
+      {{#if crewTalents.matched.length}}
+      <div class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-award"></i><span>Корабельные таланты офицеров</span><em>{{crewTalents.matched.length}}</em></header>
+        <div class="shx-gun-sub" style="padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px;">
+          {{#each crewTalents.matched as |ct|}}<span class="shx-tag" data-tooltip="{{ct.actorName}} ({{ct.role}}): {{ct.summary}}">{{ct.ru}}</span>{{/each}}
+        </div>
+      </div>
+      {{/if}}
 
       <section class="shx-panel">
         <header class="shx-ph"><i class="fa-solid fa-crosshairs"></i><span>Орудия</span>

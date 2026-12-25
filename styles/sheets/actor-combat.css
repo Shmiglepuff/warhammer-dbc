@@ -324,15 +324,15 @@
 .shield-combat-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 7px 12px;
+  gap: 6px 10px;
+  padding: 6px 11px;
   border-radius: 5px;
   border: 1px solid var(--wh-border, var(--c-7a5c2e));
   margin-bottom: 6px;
   flex-wrap: wrap;
   background: var(--wh-panel-bg, var(--c-d6c9a8));
   position: relative;
-  overflow: hidden;
+  overflow: clip;
 }
 /* Активный — зелёная подсветка */
 .shield-bar-active {
@@ -353,7 +353,8 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  flex-shrink: 0;
+  flex: 1 1 210px;
+  min-width: 0;
 }
 .shield-bar-icon {
   font-size: 1.2em;
@@ -373,7 +374,8 @@
   font-weight: bold;
   font-size: 0.9em;
   color: var(--wh-text, var(--c-2a1a0a));
-  max-width: 140px;
+  min-width: 0;
+  max-width: 240px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -395,9 +397,9 @@
 /* Статистики */
 .shield-bar-stats {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
-  flex: 1;
+  flex: 0 1 auto;
 }
 .shield-bar-stat {
   display: flex;
@@ -445,6 +447,7 @@
   display: flex;
   gap: 5px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 .shield-bar-btn {
   padding: 4px 10px;

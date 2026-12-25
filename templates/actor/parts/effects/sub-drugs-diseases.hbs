@@ -1,12 +1,34 @@
 {{!-- ── Препараты ── --}}
 <div class="bcx-pane" data-bsub="drug">
+  {{#if intoxicationBar.show}}
+  <div class="effect-card effect-card-intox {{#if intoxicationBar.tierCrit}}effect-card-after{{/if}}" style="margin-bottom:6px;">
+    <div class="effect-card-header" style="flex-wrap:wrap;gap:6px;">
+      <span class="effect-icon">☣</span>
+      <span class="effect-name">Интоксикация</span>
+      <span class="effect-state-badge {{#if intoxicationBar.tierCrit}}effect-state-after{{/if}}">{{intoxicationBar.tier}}</span>
+      <span class="effect-category">Токсичность: <b>{{intoxicationBar.toxicity}}</b> · Метаболизм (½T.b): <b>{{intoxicationBar.metabolism}}</b> · Лишняя: <b>{{intoxicationBar.excess}}</b></span>
+      <div class="drug-apply-actions" style="margin-left:auto;display:flex;gap:4px;">
+        {{#if intoxicationBar.isDrukhari}}
+        <button type="button" class="intox-burn-pain-btn" {{#unless intoxicationBar.canBurnPain}}disabled{{/unless}} data-tooltip="Сжечь {{intoxicationBar.painCost}} Очков Боли за −1 Токсичности (требуется активный пост-эффект; Shift+клик — принудительно ГМ)">🔥 −1 Токс. ({{intoxicationBar.painCost}} Боли)</button>
+        {{/if}}
+        <button type="button" class="intox-decay-btn" {{#unless intoxicationBar.canDecay}}disabled{{/unless}} data-tooltip="Естественный вывод: −1 Токсичности за каждые сутки">−1 (сутки)</button>
+      </div>
+    </div>
+    {{#if intoxicationBar.penalties.length}}
+    <div class="effect-char-damage" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
+      {{#each intoxicationBar.penalties as |pen|}}<span class="effect-state-badge effect-state-after">{{pen}}</span>{{/each}}
+    </div>
+    {{/if}}
+  </div>
+  {{/if}}
+
   {{#if activeDrugs.length}}
   <div class="bcx-sec"><span class="bcx-sec-t">Действуют сейчас</span></div>
   {{#each activeDrugs as |drug|}}
   <div class="effect-card effect-card-drug {{#if drug.isAfterEffect}}effect-card-after{{/if}}" data-item-id="{{drug.id}}">
     <div class="effect-card-header">
       <span class="effect-name">{{drug.name}}</span>
-      {{#if drug.isAfterEffect}}<span class="effect-state-badge effect-state-after">пост-эффект</span>{{else}}<span class="effect-state-badge">активен</span>{{/if}}
+      {{#if drug.isAfterEffect}}<span class="effect-state-badge effect-state-after">пост-эффект{{#if (gt drug.afterEffectMult 1)}} ×{{drug.afterEffectMult}}{{/if}}</span>{{else}}<span class="effect-state-badge">активен</span>{{/if}}
       <span class="effect-category">{{drug.categoryLabel}}</span>
       {{#if drug.deliveryLabel}}<span class="effect-delivery">· {{drug.deliveryLabel}}</span>{{/if}}
       {{#if drug.roundsRemaining}}<span class="effect-rounds">{{drug.roundsRemaining}} ход.</span>{{else if drug.duration}}{{#unless drug.isAfterEffect}}<span class="effect-duration">{{drug.duration}}</span>{{/unless}}{{/if}}

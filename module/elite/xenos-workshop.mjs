@@ -80,7 +80,7 @@ async function grant(ctx) {
   if (Object.keys(patch).length) await actor.update(patch);
 }
 const isSplinter = i => i.type === "weapon" && (i.system?.weaponType === "splinter" || /осколочн|splinter/i.test(i.name));
-export const canDip = i => i.type === "drug" && i.system?.drugCategory === "poison" && i.system.quantity >= 150
+export const canDip = i => i.type === "drug" && i.system?.drugCategory === "poison" && i.system.quantity >= 10
   && [...(i.system.poisonVector || []), i.system.deliveryMethod].some(k => ["wound","contact","injection"].includes(k));
 async function modify(ctx) {
   const { actor, key } = ctx;
@@ -89,7 +89,7 @@ async function modify(ctx) {
   if (!list.length) return warn("Нет подходящего снаряжения.");
   const poisons = xenosItems(actor).filter(canDip);
   const pick = await choose(ctx.item.name, "Применить", select("gear", "Снаряжение", list.map(i => option(i.id, i.name)).join(""))
-    + (shard ? select("poison", "Яд · 150 доз", option("", "Снять обработанную обойму") + poisons.map(i => option(i.id, i.name)).join("")) : "")
+    + (shard ? select("poison", "Яд · 10 доз", option("", "Снять обработанную обойму") + poisons.map(i => option(i.id, i.name)).join("")) : "")
     + (runes ? check("release", "Извлечь из тени · очистка 5 минут") : check("confirm", shard ? "Заменить обойму" : "Убрать предел A у доспеха Астартес")));
   if (!pick || !valid(ctx)) return;
   const i = actor.items.get(pick.gear);
@@ -100,7 +100,7 @@ async function modify(ctx) {
     const poison = actor.items.get(pick.poison);
     if (!poisons.includes(poison) || !canDip(poison)) return;
     await actor.updateEmbeddedDocuments("Item", [
-      { _id: poison.id, "system.quantity": poison.system.quantity - 150 },
+      { _id: poison.id, "system.quantity": poison.system.quantity - 10 },
       { _id: i.id, ["flags." + NS + ".xenosShard"]: { poison: poison.name } }
     ]);
   } else if (runes) {
@@ -164,7 +164,7 @@ export function workshopTools(actor, item, key, button) {
   }
   if (["shard","runes","alpha"].includes(key)) {
     button("gear","Обработать снаряжение",modify);
-    return key === "shard" ? "Кристалл на одну обойму · списание 150 доз яда." : "Выбор предмета из инвентаря.";
+    return key === "shard" ? "Кристалл на одну обойму · списание 10 доз яда." : "Выбор предмета из инвентаря.";
   }
   if (["cryo","shadow"].includes(key)) {
     button("focus","Открыть фокусы",focus);

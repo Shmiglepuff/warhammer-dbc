@@ -6,5 +6,6 @@ export { openAcquisitionDialog } from "./protectorate/dialogs.mjs";
 export {
   handleProtectorateAction,
   handleProtectorateFieldChange,
-  handleProtectorateSubmit
+  handleProtectorateSubmit,
+  wireCampaignRetinueDrag
 } from "./protectorate/controller.mjs";

@@ -21,8 +21,8 @@ define("talent", "Performance of Blades / Представление Клинк�
 define("trait", "Beast Master / Мастер Зверей", { passive: "beasts", summary: "В панели миньонов лимит зверей увеличен на P.b. Обучение до 3 × P.b зверей сразу. Требование по Влиянию снято." });
 define("trait", "Old Feelings / Старые Ощущения", { tests: [test("intimidate interrogate", 20, "без маски"), test("charm commerce deceive inquiry", -20, "без маски")] });
 define("trait", "Haemonculi Coven / Ковен Гемункулов", { tests: [test("medicae scholasticLore:Chymistry trade:Chymist", 80, "работа в лаборатории Гемункула")] });
-define("trait", "Invisible Threads / Невидимые Нити", { tests: [test(social, 10, "Культ Ведьм, Святилище Инкубов или Ковен Гемункулов")] });
-define("talent", "The Contract Network / Сеть Контрактов", { tests: [test("@inf", 10, "торговцы и наёмники Комморага")], passive: "contracts", summary: "+3 к Влиянию." });
+define("trait", "Invisible Threads / Невидимые Нити", { summary: "+F.b×3 на социальные взаимодействия с Культами Ведьм, Святилищами Инкубов и Ковенами Гемункулов." });
+define("talent", "The Contract Network / Сеть Контрактов", { summary: "До Inf.b Архонта раз в месяц реквизиция R2 снаряжения по одной единице через сеть контрактов." });
 define("trait", "Power of Strength / Власть Силы", { tests: [test("command", 15, "свой отряд, без детальных команд"), test("intimidate", 15, "вместо Командования своим отрядом")] });
 define("talent", "The Cold of Darkness / Холод Тьмы", { limit: 4, tierByRank: [1, 2, 2, 2], summary: "Первое взятие даёт ранг 0. Повторные покупки идут по цене второго уровня." });
 define("talent", "Fear Incarnate / Воплощение Страха", { limit: 3, summary: "До трёх рангов. Каждый усиливает Страх против цели с Меткой Мести." });

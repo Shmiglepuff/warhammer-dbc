@@ -11,6 +11,11 @@ import {
 import { WarhammerItemSheet } from "../../item-sheet.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { chatMode, applyChatMode } from "../../../helpers/utils.mjs";
+import {
+  buildDeactivateDrugPatch,
+  burnPainForToxicity,
+  decayActorToxicityDay
+} from "../../../helpers/drug-runtime.mjs";
 import { clampMenuPosition, buildItemChatHtml } from "../qol-helpers.mjs";
 import { openContextMenu } from "../../v2/dom-compat.mjs";
 
@@ -216,14 +221,30 @@ export function bindItems(html) {
     const itemId = ev.currentTarget.dataset.itemId;
     const item   = this.actor.items.get(itemId);
     if (!item) return;
-    await item.update({
-      "system.activeEffect.isActive":         false,
-      "system.activeEffect.isAfterEffect":    false,
-      "system.activeEffect.roundsRemaining":  0,
-      "system.activeEffect.charDamageStat":   "",
-      "system.activeEffect.charDamageAmount": 0
-    });
+    await item.update(buildDeactivateDrugPatch(item));
     ui.notifications.info(`Эффект «${item.name}» завершён.`);
+  });
+
+  // ── Интоксикация Друкхари: очищение Болью и суточный распад ────────────────
+  html.find(".intox-burn-pain-btn").click(async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const opts = { force: !!ev.shiftKey };
+    if (typeof this._burnPainForToxicity === "function") {
+      await this._burnPainForToxicity(1, opts);
+    } else {
+      await burnPainForToxicity(this.actor, 1, opts);
+    }
+  });
+
+  html.find(".intox-decay-btn").click(async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (typeof this._decayIntoxicationDay === "function") {
+      await this._decayIntoxicationDay(1);
+    } else {
+      await decayActorToxicityDay(this.actor, 1);
+    }
   });
 
   // ── Пост-эффект препарата ──────────────────────────────────────────────────

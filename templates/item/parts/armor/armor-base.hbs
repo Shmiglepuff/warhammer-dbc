@@ -15,8 +15,10 @@
       <option value="drukhari"{{#if (eq system.armorType "drukhari")}}selected{{/if}}>Друкхарская</option>
     </select>
 
-    <label class="wr-label" style="margin-left:10px;">Складывается с другой бронёй</label>
-    <input type="checkbox" name="system.stacks" {{#if system.stacks}}checked{{/if}} style="margin:0 6px;"/>
+    <label class="wr-label wr-check-inline" style="display:inline-flex;align-items:center;gap:6px;margin-left:10px;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" name="system.stacks" {{#if system.stacks}}checked{{/if}} style="margin:0;"/>
+      <span>Складывается с другой бронёй</span>
+    </label>
 
     <label class="wr-label" style="margin-left:10px;">Макс. Ловкость</label>
     <input type="number" name="system.maxAgility" value="{{system.maxAgility}}" min="0" class="wr-input-xs"/>

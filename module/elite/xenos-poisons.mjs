@@ -19,7 +19,7 @@ async function batch(ctx) {
     return batch ? "R" + batch.rarity + " · " + batch.quality + " · доз " + batch.doses
       + (batch.bypass ? ". Игнорирует иммунитет всех, кроме демонов." : ".") : "";
   };
-  const pick = await choose("Ученица Шаимеш · приготовление яда", "В чат", html, (root, data) => {
+  const pick = await choose("Сестра Лхилиту · приготовление яда", "В чат", html, (root, data) => {
     root.querySelector("[data-batch]").textContent = result(data);
   });
   if (pick && valid(ctx) && result(pick)) await post(ctx, [result(pick)]);

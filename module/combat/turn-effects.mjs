@@ -26,10 +26,18 @@ import { tickVehicleFire } from "./vehicle.mjs";
 import { getCommandModifiers, onCommandTurnStart } from "./command.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { physiology } from "../helpers/physiology.mjs";
+import { resolveWave3TalentDerived } from "../constants/talent-mech-wave3.mjs";
 import { computeTechUpkeepSummary } from "../helpers/tech-preview.mjs";
 import { addFatigue } from "./fatigue.mjs";
 export { addFatigue };
+import { tickActorDrugsEndOfTurn } from "../helpers/drug-runtime.mjs";
+import { tickWraithboneRegeneration } from "./weapon-fx-wave4.mjs";
+import { clearOverwatch, getOverwatchState } from "./maneuver-opposed.mjs";
+import { tickDaemonManifestationEndOfTurn } from "./ritual-manifestation.mjs";
+import { tickActorOxygenEndOfTurn } from "./environment-hazards.mjs";
+import { tickBelisarianFurnace } from "../constants/legion-curses-subraces.mjs";
 import { esc } from "../helpers/html.mjs";
+import { safeUuidSync } from "../helpers/actor-resolve.mjs";
 import { isExpandedDiseasesEnabled } from "../helpers/houserules.mjs";
 import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { _hasChaosPatron } from "../data/derived/character/predicates.mjs";
@@ -74,6 +82,79 @@ async function post(actor, title, lines, rolls) {
   }, chatMode()));
 }
 
+async function _cleanupExpiredFaithPrayerEffects(caster, ap) {
+  const casterUuid = String(caster?.uuid || "").trim();
+  const casterId = String(caster?.id || "").trim();
+  const explicitAllies = new Set();
+  const candidates = new Set();
+
+  for (const rawUuid of (Array.isArray(ap?.allyUuids) ? ap.allyUuids : [])) {
+    const u = String(rawUuid || "").trim();
+    if (!u) continue;
+    let doc = null;
+    if (typeof globalThis.fromUuid === "function") {
+      try { doc = await globalThis.fromUuid(u); } catch { doc = null; }
+    }
+    if (!doc) doc = safeUuidSync(u);
+    const ally = doc?.actor ?? doc?.document?.actor ?? (doc?.system ? doc : null);
+    if (ally && ally !== caster) {
+      explicitAllies.add(ally);
+      candidates.add(ally);
+    }
+  }
+
+  const pushCollection = (col) => {
+    if (!col) return;
+    const list = Array.isArray(col) ? col : (Array.isArray(col.contents) ? col.contents : [...col]);
+    for (const entry of list) {
+      const a = entry?.actor ?? entry?.document?.actor ?? (entry?.system ? entry : null);
+      if (a && a !== caster) candidates.add(a);
+    }
+  };
+  pushCollection(globalThis.game?.actors);
+  pushCollection(globalThis.canvas?.tokens?.placeables);
+  pushCollection(globalThis.game?.combat?.combatants);
+
+  const deleteMatchedOn = async (target, pred) => {
+    const matched = [...(target?.effects || [])].filter(pred);
+    if (!matched.length) return;
+    const ids = matched.map(ef => ef.id).filter(Boolean);
+    if (ids.length && typeof target.deleteEmbeddedDocuments === "function") {
+      await target.deleteEmbeddedDocuments("ActiveEffect", ids);
+    } else {
+      for (const ef of matched) {
+        if (typeof ef.delete === "function") await ef.delete();
+      }
+    }
+  };
+
+  await deleteMatchedOn(caster, ef => {
+    const wh = ef?.flags?.["warhammer-dbc"];
+    const fp = wh?.faithPrayer || ef?.getFlag?.("warhammer-dbc", "faithPrayer");
+    if (!fp) return false;
+    const cUuid = String(wh?.prayerCasterUuid || fp.casterUuid || "").trim();
+    const cId = String(wh?.prayerCasterId || fp.casterId || "").trim();
+    if (cUuid && casterUuid && cUuid !== casterUuid) return false;
+    if (cId && casterId && cId !== casterId) return false;
+    return true;
+  });
+
+  for (const ally of candidates) {
+    const isTracked = explicitAllies.has(ally);
+    await deleteMatchedOn(ally, ef => {
+      const wh = ef?.flags?.["warhammer-dbc"];
+      const fp = wh?.faithPrayer || ef?.getFlag?.("warhammer-dbc", "faithPrayer");
+      if (!fp) return false;
+      const efCasterUuid = String(wh?.prayerCasterUuid || fp.casterUuid || wh?.psyEffect?.casterActorUuid || "").trim();
+      const efCasterId = String(wh?.prayerCasterId || fp.casterId || "").trim();
+      if (casterUuid && efCasterUuid && efCasterUuid === casterUuid) return true;
+      if (casterId && efCasterId && efCasterId === casterId) return true;
+      if (isTracked && !efCasterUuid && !efCasterId) return true;
+      return false;
+    });
+  }
+}
+
 /** Эффекты конца Хода. */
 export async function endOfTurn(actor) {
   const c = actor.system.conditions;
@@ -106,7 +187,12 @@ export async function endOfTurn(actor) {
       const roll = await new Roll(die).evaluate(); rolls.push(roll);
       const v    = roll.total - lvl;
       if (v <= 0) {
-        lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = <b>${v}</b> — <span class="roll-failure">персонаж умирает от потери крови</span> (Чудесное Спасение / Божественная Защита — стр. 50).`);
+        if (resolveWave3TalentDerived(actor).letItFlow) {
+          const f = await addFatigue(actor, 1);
+          lines.push(`🩸 Кровотечение (Пусть Льётся): ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = <b>${v}</b> — <span class="roll-success">смерть заменена на +1 Усталости</span> (${f.val}${f.ko ? " — без сознания!" : ""}).`);
+        } else {
+          lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = <b>${v}</b> — <span class="roll-failure">персонаж умирает от потери крови</span> (Чудесное Спасение / Божественная Защита — стр. 50).`);
+        }
       } else if (v <= 5) {
         upd["system.conditions.haemorrhaging"] = true;
         upd["system.conditions.haemorrhagingLevel"] = lvl + 1;
@@ -201,19 +287,66 @@ export async function endOfTurn(actor) {
     lines.push(`Потушить себя — полудействие, тест A−20; союзник в контакте — полудействие, A+0.`);
   }
 
-  // Книга Трона, гл. VI: авто-отсчёт активной Молитвы Воодушевления в конце хода.
+  // Книга Трона, гл. VI: авто-отсчёт активной Молитвы Воодушевления и «Духа Мученика» в конце хода.
   const ap = actor.getFlag?.("warhammer-dbc", "activePrayer");
   if (ap?.id && Number(ap.rounds) > 0) {
     const left = Number(ap.rounds) - 1;
     const pName = esc(actor.items?.get(ap.id)?.name || "Молитва");
     if (left <= 0) {
       await actor.unsetFlag("warhammer-dbc", "activePrayer");
+      await _cleanupExpiredFaithPrayerEffects(actor, ap);
       lines.push(`Молитва «${pName}» завершилась.`);
     } else {
       await actor.setFlag("warhammer-dbc", "activePrayer", { ...ap, rounds: left });
       lines.push(`Молитва «${pName}»: осталось раундов — <b>${left}</b>.`);
     }
   }
+  const martyrAEs = [...(actor.effects || [])].filter(ef => {
+    const fm = ef?.getFlag?.("warhammer-dbc", "faithMiracle") ?? ef?.flags?.["warhammer-dbc"]?.faithMiracle;
+    return !ef?.disabled && Boolean(fm?.spiritOfMartyr);
+  });
+  for (const mEf of martyrAEs) {
+    const fm = mEf.getFlag?.("warhammer-dbc", "faithMiracle") ?? mEf.flags?.["warhammer-dbc"]?.faithMiracle ?? {};
+    const curR = Number(fm.roundsLeft ?? mEf.duration?.rounds ?? 0);
+    if (curR <= 0) continue;
+    const nextR = curR - 1;
+    if (nextR <= 0) {
+      if (typeof mEf.delete === "function") await mEf.delete();
+      else if (mEf.id && typeof actor.deleteEmbeddedDocuments === "function") await actor.deleteEmbeddedDocuments("ActiveEffect", [mEf.id]);
+      const fatGain = Math.max(1, Number(fm.fatigueOnEnd) || 3);
+      const f = await addFatigue(actor, fatGain);
+      if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "martyrFatigueLock", true);
+      else { actor.flags ??= {}; actor.flags["warhammer-dbc"] ??= {}; actor.flags["warhammer-dbc"].martyrFatigueLock = true; }
+      lines.push(`✨ <b>Дух Мученика</b> истёк: +${fatGain} Усталости (${f.val}${f.ko ? " — без сознания!" : ""}; не игнорируется Чудесами до конца сцены).`);
+    } else {
+      const nextFm = { ...fm, roundsLeft: nextR };
+      if (typeof mEf.setFlag === "function") await mEf.setFlag("warhammer-dbc", "faithMiracle", nextFm);
+      else if (typeof mEf.update === "function") await mEf.update({ "flags.warhammer-dbc.faithMiracle": nextFm });
+      else { mEf.flags ??= {}; mEf.flags["warhammer-dbc"] ??= {}; mEf.flags["warhammer-dbc"].faithMiracle = nextFm; }
+      lines.push(`✨ <b>Дух Мученика</b>: осталось раундов — <b>${nextR}</b>.`);
+    }
+  }
+
+  // Активные препараты: регенерация ран/раунд, Гемогенезис (−1 Обескровливание),
+  // обратный отсчёт длительности и автоматический запуск пост-эффекта на 0.
+  const drugTick = await tickActorDrugsEndOfTurn(actor);
+  if (drugTick.lines.length) lines.push(...drugTick.lines);
+  if (drugTick.rolls.length) rolls.push(...drugTick.rolls);
+
+  // Регенерация Психокости (Wraithbone Regeneration): восстановление аблативных ран / повреждённых AP брони.
+  const wbTick = await tickWraithboneRegeneration(actor, { round: globalThis.game?.combat?.round ?? 0 });
+  if (wbTick?.lines?.length) lines.push(...wbTick.lines);
+
+  // Таймер Проявления призванного Демона (Ритуалы): авто-отсчёт раундов в конце хода.
+  const dmTick = await tickDaemonManifestationEndOfTurn(actor);
+  if (dmTick?.lines?.length) lines.push(...dmTick.lines);
+
+  // Кислород / Удушье (Sealed/Void) и затухание Горнила Велизария (Примарис).
+  const oxTick = await tickActorOxygenEndOfTurn(actor);
+  if (oxTick?.lines?.length) lines.push(...oxTick.lines);
+  if (oxTick?.rolls?.length) rolls.push(...oxTick.rolls);
+  const belTick = await tickBelisarianFurnace(actor);
+  if (belTick?.note) lines.push(belTick.note);
 
   // Подавление (стр. 36)
   if (c.pinned) {
@@ -257,6 +390,12 @@ export async function startOfTurn(actor) {
   if (!c) return;
   const lines = [], rolls = [];
   await regenerateChaosShield(actor, lines);
+  const owState = getOverwatchState(actor);
+  const curRoundNow = Number(globalThis.game?.combat?.round ?? 0);
+  if (owState?.active && (!owState.round || curRoundNow > Number(owState.round))) {
+    await clearOverwatch(actor);
+    lines.push("👁️ Дозор (Overwatch) завершился в начале нового Хода.");
+  }
   if (c.unconscious) lines.push(`😵 Без сознания — Ход пропускается (Беспомощен).`);
   else if (c.stunned) lines.push(`💫 Оглушён — не может совершать Действия и Реакции в этот Ход.`);
   else if (c.stupor) lines.push(`😶 Ступор — не может совершать Действия и Реакции до выхода из ступора.`);
@@ -280,11 +419,12 @@ export async function startOfTurn(actor) {
       await actor.update({ "system.conditions.bleeding": false });
       lines.push(`🩸 Кровотечение: <span class="roll-success">имплантная коагуляция — кровь мгновенно свернулась, Кровотечение снято</span>.`);
     } else if (physiology(actor).bleedStop) {
+      const letItFlowNote = resolveWave3TalentDerived(actor).letItFlow ? " <i>(Пусть Льётся: может осознанно не затягивать Кровотечение)</i>" : "";
       const t = await quickTest(actor, "t"); rolls.push(t.roll);
       if (t.success) await actor.update({ "system.conditions.bleeding": false });
       lines.push(t.success
-        ? `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, <span class="roll-success">кровь свернулась</span>, Кровотечение снято.`
-        : `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, не удалось затянуть.`);
+        ? `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, <span class="roll-success">кровь свернулась</span>, Кровотечение снято.${letItFlowNote}`
+        : `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, не удалось затянуть.${letItFlowNote}`);
     }
   }
   if (c.burning && !actor.system.chaosFireproof && !c.unconscious) {

@@ -1,8 +1,10 @@
 // module/combat/vehicle-defense.mjs
 // Чистый Node-тестируемый расчёт защитных модификаторов техники как цели атаки
 // (Голополе Эльдар, Титаническое Голополе, Мерцающее Поле Друкхари, Домино Поле
-// Арлекинов, Спектральное Поле, Ночной Щит, Скиммер в ближнем бою).
-// Без статических импортов тяжёлых библиотек и без зависимости от Foundry globals.
+// Арлекинов, Спектральное Поле, Ночной Щит, Скиммер в ближнем бою, эшелон высоты,
+// Щит Волнореза, Легион и таланты экипажа/Дредноута).
+
+import { VEHICLE_ALTITUDE_BANDS } from "../constants/vehicle.mjs";
 
 const HOLO_RE    = /Голопол|Holofield|Holo-Field/i;
 const TITANIC_RE = /Титаническ.*Голопол|Titanic.*Holofield/i;
@@ -109,6 +111,17 @@ function readVehicleDefenseFlags(targetActor) {
     fieldLabel = "Мерцающее Поле (Flickerfield)";
   }
 
+  const altitudeKey = String(der?.altitude || sys.altitude || "ground");
+  const altitudeBand = VEHICLE_ALTITUDE_BANDS[altitudeKey] || VEHICLE_ALTITUDE_BANDS.ground;
+  const crewTalents = der?.crewTalents || {};
+  const waveSerpentShield = Boolean(der?.waveSerpentShield || tf.waveSerpentShield);
+  const waveSerpentDischarged = Boolean(
+    der?.waveSerpentDischarged || tf.waveSerpentDischarged
+    || targetActor?.getFlag?.("warhammer-dbc", "waveSerpentDischarged")
+    || targetActor?.flags?.["warhammer-dbc"]?.waveSerpentDischarged
+  );
+  const waveSerpentDeflector = waveSerpentDischarged ? 0 : (Number(der?.waveSerpentDeflector || tf.waveSerpentDeflector) || 30);
+
   return {
     hasHolo: holoField || flickerfield,
     fieldLabel,
@@ -117,7 +130,16 @@ function readVehicleDefenseFlags(targetActor) {
     nightShield,
     polychromatic: sourceNames.some(n => POLY_RE.test(n)),
     apVsLaserCover,
-    isSkimmer: Boolean(der?.skimmer) || chassisType === "skimmer"
+    isSkimmer: Boolean(der?.skimmer) || chassisType === "skimmer",
+    altitudeKey,
+    altitudeBand,
+    orbitalDeployment: Boolean(der?.orbitalDeployment || tf.orbitalDeployment),
+    waveSerpentShield,
+    waveSerpentDischarged,
+    waveSerpentDeflector,
+    legion: Boolean(der?.legion || tf.legion),
+    indestructibleChassis: Boolean(der?.indestructibleChassis || tf.indestructibleChassis),
+    crewTalents
   };
 }
 
@@ -129,20 +151,17 @@ function readVehicleDefenseFlags(targetActor) {
  * @param {boolean} [opts.isMelee=false] — рукопашная атака
  * @param {boolean} [opts.isPointBlank=false] — дистанция «в упор» (≤ 3 м)
  * @param {boolean} [opts.isLaser=false] — лазерный урон E(Ls)
- * @returns {{
- *   hitMods: Array<{ key: string, label: string, mod: number, auto: boolean }>,
- *   sizeDelta: number,
- *   blockAim: boolean,
- *   blockCalledShot: boolean,
- *   notes: string[]
- * }}
+ * @param {boolean} [opts.skyfire=false] — ПВО / Skyfire (снимает штраф высоты)
+ * @param {boolean} [opts.targetMovingFast=false] — машина на Полном Ходу / Натиске (Hard Target)
  */
 export function vehicleTargetAttackMods(targetActor, {
   isMelee = false,
   isPointBlank = false,
-  isLaser = false
+  isLaser = false,
+  skyfire = false,
+  targetMovingFast = false
 } = {}) {
-  const empty = { hitMods: [], sizeDelta: 0, blockAim: false, blockCalledShot: false, notes: [] };
+  const empty = { hitMods: [], sizeDelta: 0, blockAim: false, blockCalledShot: false, ignoreParrySizePenalty: false, notes: [] };
   if (!targetActor || targetActor.type !== "vehicle") return empty;
 
   const st = readVehicleDefenseFlags(targetActor);
@@ -151,6 +170,8 @@ export function vehicleTargetAttackMods(targetActor, {
   let sizeDelta = 0;
   let blockAim = false;
   let blockCalledShot = false;
+  const ct = st.crewTalents || {};
+  const ignoreParrySizePenalty = Boolean(ct.ignoreParrySizePenalty);
 
   // Голополе Эльдар / Титаническое Голополе / Мерцающее Поле Друкхари / Домино Поле Арлекинов:
   // работает против всех стрелковых атак дальше дистанции «в упор».
@@ -176,6 +197,23 @@ export function vehicleTargetAttackMods(targetActor, {
     if (st.sizeModHit < 0) sizeDelta = st.sizeModHit;
   }
 
+  // Эшелон высоты цели (Низкая −10, Высокая −20 / −30 при Орбитальной высадке, Орбита −40 без Skyfire).
+  if (st.altitudeKey !== "ground") {
+    if (!isMelee && !skyfire && st.altitudeBand.rangedFromGroundMod < 0) {
+      const altMod = (st.altitudeKey === "high" && st.orbitalDeployment)
+        ? -30
+        : st.altitudeBand.rangedFromGroundMod;
+      hitMods.push({
+        key: "veh_altitude",
+        label: `Высота: ${st.altitudeBand.label}`,
+        mod: altMod,
+        auto: true
+      });
+    } else if (isMelee && !st.altitudeBand.meleeAllowed) {
+      notes.push(`Цель в воздухе (${st.altitudeBand.label}): обычная рукопашная без Полёта невозможна.`);
+    }
+  }
+
   // Скиммер в ближнем бою: −10 к рукопашным атакам по нему (DoomBC Machines, стр. 3).
   if (isMelee && st.isSkimmer) {
     hitMods.push({
@@ -184,6 +222,36 @@ export function vehicleTargetAttackMods(targetActor, {
       mod: -10,
       auto: true
     });
+  }
+
+  // Талант пилота Hard Target / Трудная Цель: −10 стрельбе на полном ходу/натиске.
+  const hasHardTarget = Array.isArray(ct.matched) && ct.matched.some(m => m.key === "hardTarget");
+  if (!isMelee && hasHardTarget) {
+    if (targetMovingFast) {
+      hitMods.push({
+        key: "veh_hard_target",
+        label: "Трудная Цель (пилот)",
+        mod: -10,
+        auto: true
+      });
+    } else {
+      notes.push("Трудная Цель (пилот): стрельба по машине −10 при Полном Ходу / Натиске.");
+    }
+  }
+
+  // Щит Волнореза: пассивный дефлектор Лба/Бортов (только пока заряжен).
+  if (st.waveSerpentShield) {
+    notes.push(st.waveSerpentDischarged
+      ? "Щит Волнореза разряжен: пассивная защита Лба/Бортов временно отключена."
+      : `Щит Волнореза активен: дефлектор 1–${st.waveSerpentDeflector} (защищает Лоб и Борта).`);
+  }
+
+  // Таланты Дредноута (Адамантиевое Парирование / Ярость Древних).
+  if (isMelee && ignoreParrySizePenalty) {
+    notes.push("Адамантиевое Парирование: Дредноут парирует без штрафа Размера (+1 Реакция на Парирование).");
+  }
+  if (ct.furyActive) {
+    notes.push("Ярость Древних активна: +10 WS, +2 S.b и иммунитет к Оглушению.");
   }
 
   // Спектральное Поле: укрытие AP 20 против лазерного урона E(Ls).
@@ -201,5 +269,5 @@ export function vehicleTargetAttackMods(targetActor, {
     notes.push("Полихроматический Камуфляж: максимальный бонус стрельбы по технике не превышает +0");
   }
 
-  return { hitMods, sizeDelta, blockAim, blockCalledShot, notes };
+  return { hitMods, sizeDelta, blockAim, blockCalledShot, ignoreParrySizePenalty, notes };
 }

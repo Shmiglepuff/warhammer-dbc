@@ -125,8 +125,8 @@ test("2. Sector Map chrome & overlays expose GM-only Player View toggle, active 
       const ovGm = renderOverlays();
       assert.match(headGm, /data-act="toggle-player-view"/);
       assert.match(headGm, /data-act="edit-mode"/);
-      assert.match(ovGm, /data-act="toggle-player-view"/);
-      assert.match(ovGm, /data-act="edit-mode"/);
+      assert.doesNotMatch(ovGm, /data-act="toggle-player-view"/, "Player View toggle must not be duplicated inside overlay strip");
+      assert.doesNotMatch(ovGm, /data-act="edit-mode"/, "Edit button must not be duplicated inside overlay strip");
       assert.equal(renderPlayerViewBanner(ctx), "");
 
       setPlayerViewMode(true);
@@ -140,10 +140,12 @@ test("2. Sector Map chrome & overlays expose GM-only Player View toggle, active 
       assert.match(banner, /Вид игрока/);
       assert.match(banner, /Сектор скрыт от игроков/);
 
-      // Слой звёздной системы тоже получает кнопку переключения и прячет Конструктор/Редактор
+      // Слой звёздной системы тоже получает кнопку переключения в шапке и прячет Конструктор/Редактор
       D.layer = "system";
+      const sysHeadPv = renderHead(ctx);
       const sysOvPv = renderOverlays();
-      assert.match(sysOvPv, /data-act="toggle-player-view"/);
+      assert.match(sysHeadPv, /data-act="toggle-player-view"/);
+      assert.doesNotMatch(sysHeadPv, /data-act="edit-mode"/);
       assert.doesNotMatch(sysOvPv, /data-act="sys-open-generator"/);
       assert.doesNotMatch(sysOvPv, /data-act="edit-mode"/);
     });

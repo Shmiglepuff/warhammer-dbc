@@ -7,6 +7,8 @@ import { psychicPowerCostXP } from "../../constants/advancement.mjs";
 import { ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_MODES, PSY_NATURES, PSY_PATHS } from "../../constants/psyker.mjs";
 import { AELDARI_RACES, ANCIENT_MASTERY_RACES, isImperialLoyalist } from "../../constants/races.mjs";
 import { talentPsyFx } from "../../constants/talent-mechanics.mjs";
+import { combatTraitPsyDefenseMods } from "../../constants/combat-traits-mechanics.mjs";
+import { resolveArchetypeAndAffiliationPassives } from "../../constants/archetype-passives.mjs";
 import { collectActorPsyMatrices } from "../../combat/psy-matrices.mjs";
 import { hasElite } from "../../helpers/elites.mjs";
 import { toadSplitOn } from "../../helpers/toad-rules.mjs";
@@ -323,35 +325,192 @@ export function eldarNormalPhenomena(rv, success) {
   return (Boolean(success) && roll === 66) || critFail;
 }
 
-/** Проверка допустимости манифестации при тPR ≤ 0 (Книга Аэльдари #2853). */
-export function checkPsySustainAllowance(actor) {
+const _readPsyFlag = (a, k) => (typeof a?.getFlag === "function" ? a.getFlag("warhammer-dbc", k) : a?.flags?.["warhammer-dbc"]?.[k]);
+
+function _talentSpecs(item) {
+  const out = [];
+  const s = String(item?.system?.specialization || "").trim();
+  if (s) out.push(s);
+  const m = String(item?.name || "").match(/\(([^)]+)\)/);
+  if (m?.[1]?.trim()) out.push(m[1].trim());
+  return out;
+}
+
+function _powerMatchesSpecList(power, specs = []) {
+  const pn = String(power?.name || "").toLowerCase().trim();
+  if (!pn || !specs.length) return false;
+  const en = pn.split(" / ")[0].trim(), ru = pn.split(" / ").pop().trim();
+  return specs.some(raw => {
+    const s = String(raw || "").toLowerCase().trim();
+    return Boolean(s) && (pn.includes(s) || (en && (s.includes(en) || en.includes(s))) || (ru && (s.includes(ru) || ru.includes(s))));
+  });
+}
+
+/** Определяет наличие ключевых талантов Псайканы Wave 3 у актора. */
+export function detectPsyWave3Talents(actor) {
+  const res = {
+    unburdened: false, unburdenedSpecs: [], psychicResurgence: false,
+    woundInReality: false, psychicPrecision: false, warpWhisper: false,
+    signaturePowers: false, signatureSpecs: []
+  };
+  for (const it of psyActorItems(actor)) {
+    if (it?.type !== "talent") continue;
+    const nm = String(it.name || "");
+    if (/Unburdened|Необремен[ёе]нн/i.test(nm)) { res.unburdened = true; res.unburdenedSpecs.push(..._talentSpecs(it)); }
+    if (/Psychic\s+Resurgence|Психическ[а-яё]*\s+Возрожден/i.test(nm)) res.psychicResurgence = true;
+    if (/Wound\s+In\s+Reality|Рана\s+в\s+Реальност/i.test(nm)) res.woundInReality = true;
+    if (/Psychic\s+Precision|Психическ[а-яё]*\s+Точност/i.test(nm)) res.psychicPrecision = true;
+    if (/Warp\s+Whisper|Варпов[а-яё]*\s+Ш[ёе]пот/i.test(nm)) res.warpWhisper = true;
+    if (/Signature\s+Powers?|Ключев[а-яё]*\s+Сил/i.test(nm)) { res.signaturePowers = true; res.signatureSpecs.push(..._talentSpecs(it)); }
+  }
+  const flagSigs = _readPsyFlag(actor, "signaturePowers");
+  if (Array.isArray(flagSigs)) for (const s of flagSigs) if (s) res.signatureSpecs.push(String(s));
+  return res;
+}
+
+/** Расчёт эффективного штрафа поддержания (тPR) с учётом Unburdened, Psychic Resurgence и Wound In Reality. */
+export function computeEffectiveSustainPenalty(actor, power = null, opts = {}) {
   const psy = actor?.system?.psyker || {};
   const isEldar = isAncientMasteryCaster(actor);
   const baseRating = Math.max(0, Number(psy.rating) || 0);
-  const sustain = Math.max(0, Number(psy.sustain) || 0);
-  const currentRating = psy.currentRating !== undefined && psy.currentRating !== null
-    ? Number(psy.currentRating)
-    : (isEldar ? (baseRating - sustain) : Math.max(0, baseRating - sustain));
+  const rawSustain = Math.max(0, Number(psy.sustain) || 0);
+  const talents = detectPsyWave3Talents(actor);
+  const notes = [];
+  let effectiveSustain = rawSustain, waivedPR = 0;
+
+  // 1) Wound In Reality: при ≥3 PR на поддержание — до Cor.b бесплатных поддерживаемых сил сверх порога 3 PR.
+  const corB = Math.floor((Number(actor?.system?.corruption?.value) || 0) / 10);
+  const sustainedItems = psyActorItems(actor).filter(i => i?.type === "psychicPower" && i.system?.isSustained);
+  let woundActive = false, freePowersCount = 0;
+  if (talents.woundInReality && corB > 0 && rawSustain >= 3) {
+    let woundWaived = 0;
+    if (sustainedItems.length > 0) {
+      let paid = 0;
+      for (const sp of sustainedItems) {
+        const cost = Math.max(1, Number(sp.system?.sustainCost ?? sp.system?.sustainPR ?? 1) || 1);
+        if (paid < 3) paid += cost;
+        else if (freePowersCount < corB) { freePowersCount += 1; woundWaived += cost; }
+      }
+      if (freePowersCount === 0 && rawSustain > 3) { freePowersCount = Math.min(corB, rawSustain - 3); woundWaived = freePowersCount; }
+    } else if (rawSustain > 3) {
+      freePowersCount = Math.min(corB, rawSustain - 3);
+      woundWaived = freePowersCount;
+    }
+    if (freePowersCount > 0 && woundWaived > 0) {
+      woundActive = true;
+      waivedPR = Math.min(rawSustain - 3, woundWaived);
+      effectiveSustain = Math.max(3, rawSustain - waivedPR);
+      const veilBonus = Math.floor(freePowersCount / 3);
+      notes.push(`Рана в Реальности (${freePowersCount}/${corB} беспл. сил, аура ${corB * 2} м): −${waivedPR} штрафа поддержания; Пси-чутьё ${-5 * freePowersCount}, Феномены +${10 * freePowersCount}, Варп-Нестабильность +${10 * freePowersCount}${veilBonus ? `, Завеса +${veilBonus}` : ""}.`);
+    }
+  }
+
+  // 2) Unburdened: выбранная сила игнорирует штраф поддержания (если сама ещё не поддерживается).
+  let unburdenedApplied = false;
+  if (talents.unburdened && !power?.system?.isSustained && rawSustain > 0) {
+    const matched = opts.unburdenedActive === true
+      || (power && (talents.unburdenedSpecs.length > 0 ? _powerMatchesSpecList(power, talents.unburdenedSpecs) : opts.unburdenedActive !== false));
+    if (matched) {
+      unburdenedApplied = true;
+      waivedPR = rawSustain;
+      effectiveSustain = 0;
+      notes.push(`Необременённый: игнорирует штраф поддержания (−${rawSustain} PR) при манифестации «${power?.name || "выбранной силы"}».`);
+    }
+  }
+
+  // 3) Psychic Resurgence: 1 ОБ — игнорирует штрафы поддержания до начала след. Хода.
+  let resurgenceApplied = false;
+  if (talents.psychicResurgence && rawSustain > 0 && (opts.psychicResurgence === true || Boolean(_readPsyFlag(actor, "psychicResurgenceActive")))) {
+    resurgenceApplied = true;
+    waivedPR = rawSustain;
+    effectiveSustain = 0;
+    notes.push(`Психическое Возрождение: игнорирует штраф поддержания (−${rawSustain} PR) до начала след. Хода.`);
+  }
+
+  const adjusted = unburdenedApplied || resurgenceApplied || woundActive;
+  const currentRating = adjusted
+    ? (isEldar ? (baseRating - effectiveSustain) : Math.max(0, baseRating - effectiveSustain))
+    : (psy.currentRating !== undefined && psy.currentRating !== null ? Number(psy.currentRating) : (isEldar ? (baseRating - rawSustain) : Math.max(0, baseRating - rawSustain)));
+
+  return {
+    baseRating, rawSustain, effectiveSustain, waivedPR, currentRating, isEldar,
+    unburdenedApplied, resurgenceApplied,
+    woundInReality: {
+      active: woundActive, freePowersCount, maxFreePowers: corB, auraRadius: corB * 2,
+      psyniscienceMod: woundActive ? -5 * freePowersCount : 0,
+      phenomenaMod: woundActive ? 10 * freePowersCount : 0,
+      warpInstabilityMod: woundActive ? 10 * freePowersCount : 0,
+      veilBonus: woundActive ? Math.floor(freePowersCount / 3) : 0
+    },
+    notes
+  };
+}
+
+/** Психическая Точность (Psychic Precision): −2 эPR за выбор части тела, −4 эPR за сочленения/глаза (мин. 1 эPR). */
+export function computePsychicPrecision(actor, ePR, target = "") {
+  const { psychicPrecision } = detectPsyWave3Talents(actor);
+  const rawEPR = Math.max(0, Number(ePR) || 0);
+  const tNorm = String(target || "").trim().toLowerCase();
+  const isJointOrEye = target === 4 || /^(joint|joints|eye|eyes|сочленен|глаз)/.test(tNorm);
+  const isLoc = !isJointOrEye && (target === 2 || /^(head|body|arm|leftarm|rightarm|leg|leftleg|rightleg|location|голов|торс|рук|ног|часть)/.test(tNorm));
+  const cost = isJointOrEye ? 4 : (isLoc ? 2 : 0);
+  const targetLabel = isJointOrEye ? "сочленения/глаза" : (isLoc ? "часть тела" : "");
+  if (!psychicPrecision || cost === 0) {
+    return { hasTalent: psychicPrecision, active: false, allowed: false, cost: 0, target: targetLabel, adjustedEPR: rawEPR, note: "" };
+  }
+  const allowed = rawEPR - cost >= 1;
+  const adjustedEPR = allowed ? (rawEPR - cost) : rawEPR;
+  return {
+    hasTalent: true, active: allowed, allowed, cost, target: targetLabel, adjustedEPR,
+    note: allowed
+      ? `Психическая Точность (${targetLabel}): −${cost} эPR (${rawEPR} → ${adjustedEPR}).`
+      : `Психическая Точность (${targetLabel}): недостаточно эPR (нужно минимум ${cost + 1}, сейчас ${rawEPR}).`
+  };
+}
+
+/** Варповый Шёпот (Warp Whisper): −X эPR → −10×X к Пси-чутью на засекание; в Безопасном режиме — переброс успешного засекания. */
+export function computeWarpWhisper(actor, ePR, x = 0, mode = "normal") {
+  const { warpWhisper } = detectPsyWave3Talents(actor);
+  const rawEPR = Math.max(0, Number(ePR) || 0);
+  if (!warpWhisper) {
+    return { hasTalent: false, active: false, spentPR: 0, adjustedEPR: rawEPR, detectMod: 0, forceRerollDetect: false, note: "" };
+  }
+  const spentPR = Math.min(Math.max(0, Math.floor(Number(x) || 0)), Math.max(0, rawEPR - 1));
+  const adjustedEPR = rawEPR - spentPR;
+  const detectMod = -10 * spentPR;
+  const forceRerollDetect = mode === "safe";
+  const parts = [];
+  if (spentPR > 0) parts.push(`−${spentPR} эPR → ${detectMod} к Пси-чутью на засекание`);
+  if (forceRerollDetect) parts.push("Безопасный режим: успешные тесты засекания перебрасываются");
+  return {
+    hasTalent: true, active: spentPR > 0 || forceRerollDetect, spentPR, adjustedEPR, detectMod, forceRerollDetect,
+    note: parts.length ? `Варповый Шёпот: ${parts.join("; ")}.` : ""
+  };
+}
+
+/** Ключевые Силы (Signature Powers): проверка вхождения силы в лимит I.b (1/Раунд бесплатная трата 1 ОБ). */
+export function checkSignaturePower(actor, power) {
+  const { signaturePowers, signatureSpecs } = detectPsyWave3Talents(actor);
+  const ib = Math.max(1, Number(actor?.system?.characteristics?.int?.bonus) || Math.floor((Number(actor?.system?.characteristics?.int?.total) || 0) / 10) || 1);
+  if (!signaturePowers) return { hasTalent: false, isSignature: false, maxSlots: 0, note: "" };
+  const isSignature = signatureSpecs.length > 0 && _powerMatchesSpecList(power, signatureSpecs.slice(0, ib));
+  return {
+    hasTalent: true, isSignature, maxSlots: ib,
+    note: isSignature ? `Ключевая Сила (до ${ib} сил, 1/Раунд): трата 1 ОБ на тест этой силы/её Феномена/Прорыва без фактической потери ОБ.` : ""
+  };
+}
+
+/** Проверка допустимости манифестации при тPR ≤ 0 (Книга Аэльдари #2853 + Unburdened / Wound In Reality / Psychic Resurgence). */
+export function checkPsySustainAllowance(actor, power = null, opts = {}) {
+  const sustainInfo = computeEffectiveSustainPenalty(actor, power, opts);
+  const { isEldar, baseRating, currentRating, effectiveSustain, rawSustain } = sustainInfo;
   const negativeSustain = isEldar && currentRating < 0;
   if (!isEldar && currentRating <= 0) {
-    return {
-      allowed: false,
-      isEldar: false,
-      baseRating,
-      currentRating,
-      negativeSustain: false,
-      warning: `тPR равен 0 (все ${sustain} PR уходят на поддержание).`
-    };
+    return { allowed: false, isEldar: false, baseRating, currentRating, effectiveSustain, rawSustain, sustainInfo, negativeSustain: false, warning: `тPR равен 0 (все ${effectiveSustain} PR уходят на поддержание).` };
   }
   return {
-    allowed: true,
-    isEldar,
-    baseRating,
-    currentRating,
-    negativeSustain,
-    warning: (isEldar && currentRating <= 0)
-      ? `тPR ${currentRating} ≤ 0 (Древнее Мастерство): тPR < 0 — 1 непоглощаемый E/ход до 0 Ран (затем принудительное развеивание).`
-      : ""
+    allowed: true, isEldar, baseRating, currentRating, effectiveSustain, rawSustain, sustainInfo, negativeSustain,
+    warning: (isEldar && currentRating <= 0) ? `тPR ${currentRating} ≤ 0 (Древнее Мастерство): тPR < 0 — 1 непоглощаемый E/ход до 0 Ран (затем принудительное развеивание).` : ""
   };
 }
 
@@ -679,6 +838,11 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
   ePR += (effPath.ePR || 0) + (tpfx.ePR || 0) + (psyMatrices.eprBonus || 0);
   phenMod += (effPath.phenMod || 0) + (tpfx.phenMod || 0) + (psyMatrices.phenMod || 0);
 
+  const sustainInfo = computeEffectiveSustainPenalty(actor, item, opts);
+  if (sustainInfo.woundInReality.active) {
+    phenMod += sustainInfo.woundInReality.phenomenaMod;
+  }
+
   if (tpfx.chaosOverwhelm) ePR *= 2;
   const fullEPR = ePR;
   const pushPart = effMode === "push" ? pushBonus + (tpfx.pushPR || 0) : 0;
@@ -686,7 +850,14 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
   const splitCap = Math.max(0, Math.min(ePR - pushPart, ePR - 1));
   const split = splitOn ? Math.max(0, Math.min(Number(opts.split) || 0, splitCap)) : 0;
   const eprTest = splitOn ? (10 * split + 5 * pushPart) : (5 * ePR);
-  const effEPR = ePR - split;
+  let effEPR = ePR - split;
+
+  // Таланты Псайканы Wave 3: Psychic Precision (−2/−4 эPR), Warp Whisper (−X эPR), Signature Powers.
+  const precision = computePsychicPrecision(actor, effEPR, opts.precisionTarget || opts.precisionCost || "");
+  if (precision.active) effEPR = precision.adjustedEPR;
+  const warpWhisper = computeWarpWhisper(actor, effEPR, opts.warpWhisperX || 0, effMode);
+  if (warpWhisper.spentPR > 0) effEPR = warpWhisper.adjustedEPR;
+  const signaturePower = checkSignaturePower(actor, item);
 
   const variantIdx = Number.isFinite(opts.variantIdx) ? opts.variantIdx : -1;
   const variant = variantIdx >= 0 ? (sys.variants || [])[variantIdx] : null;
@@ -714,16 +885,34 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
     noLang: Boolean(opts.noEldarLang)
   });
 
+  // Боевые/фракционные помехи цели (Blunted, Shadow in the Warp, Daemonic Presence) и Эгида Серых Рыцарей.
+  const targetActor = opts.targetActor
+    || [...(globalThis.game?.user?.targets ?? [])][0]?.actor
+    || null;
+  const enemyActors = Array.isArray(opts.enemyActors) ? opts.enemyActors : [];
+  const ctPsyDef = combatTraitPsyDefenseMods({ targetActor, enemyActors, psykerActor: actor });
+  let aegisPenalty = 0;
+  if (targetActor && targetActor !== actor) {
+    const tArch = resolveArchetypeAndAffiliationPassives(targetActor);
+    const rawAegis = Number(tArch?.aegisPsyPenalty) || 0;
+    if (rawAegis !== 0) {
+      aegisPenalty = -Math.abs(rawAegis);
+      ctPsyDef.notes.push(`Эгида Серых Рыцарей: ${aegisPenalty} к психотесту по цели`);
+    }
+  }
+  phenMod += ctPsyDef.phenomenaMod || 0;
+
   const threshold = cast.val + eprTest + (Number(opts.modifier) || 0) + pathBaseTestMod
     + nativeSoilBonus + astroTestMod + powerMod + variantMod + fatigueMod
     + eldarCorPen + aeldariDisc.totalMod + drukhariPain.manifestBonus
-    + (psyMatrices.testMod || 0) + (Number(extraTestMod) || 0);
+    + (psyMatrices.testMod || 0) + (ctPsyDef.psyTestMod || 0) + aegisPenalty + (Number(extraTestMod) || 0);
 
   return {
     nature, NAT, PATH: effPath, MODE, effMode, runeDowngraded, sigSub,
-    cast, fatKey, prMod, mPR, tpfx, psyMatrices,
+    cast, fatKey, prMod, mPR, tpfx, psyMatrices, ctPsyDef, aegisPenalty,
     fullEPR, ePR: effEPR, pushBonus, pushPart, eprSuffix,
     splitOn, split, splitCap, eprTest, phenMod,
+    sustainInfo, precision, warpWhisper, signaturePower,
     variant, variantMod, pathDynMod, pathBaseTestMod,
     nativeSoilBonus, nativeSoilNote,
     astroDistObj, astroIntObj, astroTestMod, astroDistMod,

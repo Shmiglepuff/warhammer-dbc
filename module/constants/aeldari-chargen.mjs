@@ -78,8 +78,7 @@ export function getSolarFlareBrother(id) {
 
 // ── Каноничные числовые бонусы происхождений из текста особенностей ──────────
 const ORIGIN_FATE_MODS = {
-  altansar: 1,
-  crowSpirits: -2
+  altansar: 1
 };
 
 const ORIGIN_GP_BONUSES = {

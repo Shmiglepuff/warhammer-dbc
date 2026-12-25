@@ -9,9 +9,11 @@ import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { Dialog, centerPicker, pickerPos } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { hasHomeworld } from "../../constants/homeworlds.mjs";
+import { hasHomeworld, CIVILIZED_COR_NOTE, applyCivilizedCorReduction } from "../../constants/homeworlds.mjs";
+import { hasCrowSpirits } from "../../elite/xenos-passives.mjs";
 import { applyScholaWillpowerHalving, SCHOLA_WP_NOTE } from "./rolls.mjs";
 
+export { CIVILIZED_COR_NOTE, applyCivilizedCorReduction };
 export const GARDEN_SHOCK_TRAUMA_NOTE = "Безмятежность Зелени (Мир-сад): действие/длительность результата Шока или Ментальной травмы уменьшается вдвое.";
 export const HELLFORGE_FEAR_NOTE = "🔥 Дым сожжённых душ (Адская кузня): можно перебросить проваленную проверку Страха от демонического существа.";
 export const CEMETERY_FEAR_NOTE = "🕯️ Абсолютная вера в прошлое (Мир-кладбище): 1/столкновение можно потратить Очко Бесчестия/Судьбы → тест Страха пройден с 1 Успехом (+1 Порча).";
@@ -40,6 +42,11 @@ export function homeworldFearFailureNotes(actor) {
   if (hasHomeworld(actor, "hellforge")) notes.push(HELLFORGE_FEAR_NOTE);
   if (hasHomeworld(actor, "cemetery")) notes.push(CEMETERY_FEAR_NOTE);
   return notes;
+}
+
+/** Цивилизованный мир («Благословенное Невежество»): памятка снижения моральной/интеллектуальной Порчи на 1 (мин. 1). */
+export function homeworldMentalCorNote(actor) {
+  return hasHomeworld(actor, "civilized") ? CIVILIZED_COR_NOTE : "";
 }
 
 export class SanityMixin {
@@ -84,6 +91,9 @@ export class SanityMixin {
     const cmdHintHtml = (cmdMorale.moraleAutoPass || cmdMorale.moraleReroll)
       ? `<div class="atk-dlg-row" style="font-size:0.84em;color:var(--wh-ok, #5ee39a);">${cmdMorale.moraleAutoPass ? "⚔ В Самое Пекло: авто-успех теста Морали рядом с командиром." : ""}${cmdMorale.moraleReroll ? " ↻ Доступен переброс проваленного теста Морали (Железная Дисциплина / Храбрость / Песнь)." : ""}</div>`
       : "";
+    const crowHintHtml = hasCrowSpirits(this.actor)
+      ? `<div class="atk-dlg-row" style="font-size:0.84em;color:var(--wh-accent, #7fd8ff);">Враньи Духи («Не Оставляя Свидетелей»): игнорирует Daemonic Presence; Fear (2) против демонов рангом ниже Герольда.</div>`
+      : "";
     const modGroupTitle = nightMods.every(m => /Книга Трона/.test(m.label))
       ? "Книга Трона"
       : nightMods.every(m => /^Силовая броня:/.test(m.label))
@@ -104,6 +114,7 @@ export class SanityMixin {
           ${myFear ? `<div class="atk-dlg-row" style="font-size:0.85em;">Собственный рейтинг Страха: <b>${myFear}</b> — источник с равным или меньшим рейтингом не пугает.</div>` : ""}
           <div class="atk-dlg-row"><label>Доп. модификатор:</label><input id="fear-mod" type="number" value="0"/></div>
           ${cmdHintHtml}
+          ${crowHintHtml}
           ${nightHtml}
         </div>`,
       buttons: {
@@ -203,6 +214,8 @@ export class SanityMixin {
         <div class="roll-threshold">${row?.text ?? "—"}</div></div>`;
       const gardenNote = homeworldShockTraumaNote(this.actor);
       if (gardenNote) traumaHtml += `<div class="roll-wprop-note">${esc(gardenNote)}</div>`;
+      const civNote = homeworldMentalCorNote(this.actor);
+      if (civNote) traumaHtml += `<div class="roll-wprop-note">${esc(civNote)}</div>`;
     }
     await this._postFearMsg("🧠 Ментальная Травма", "тест W+0", wp, modSum, rv, eff, success, dof, traumaHtml, allRolls);
   }
@@ -215,6 +228,7 @@ export class SanityMixin {
     if (row) await this._createDisorderItem(row);
     const rollMode = chatMode();
     const dice = await roll.render();
+    const civNote = homeworldMentalCorNote(this.actor);
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `
@@ -223,6 +237,7 @@ export class SanityMixin {
           <div class="roll-dice">Бросок d100: <b>${roll.total}</b></div>
           <div class="roll-outcome"><span class="roll-failure">${rollIcon("warn","#ffb84d")}${esc(row?.name ?? "—")}${weightSev ? " (+1 Тяжести — Груз Веков)" : ""}</span></div>
           ${row?.desc ? `<div class="roll-threshold">${esc(row.desc)}</div>` : ""}
+          ${civNote ? `<div class="roll-wprop-note">${esc(civNote)}</div>` : ""}
           <details class="roll-dice-details"><summary>${rollIcon("chart","#8fd0ff")}Показать кубы</summary>${dice}</details>
         </div>`,
       rolls: [roll], sound: CONFIG.sounds.dice

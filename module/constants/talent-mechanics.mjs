@@ -1,5 +1,6 @@
 import { wychBlocked } from "../elite/wych.mjs";
 import { xenosAttackContext, xenosTestMods } from "../elite/xenos-passives.mjs";
+import { mutationTestMods } from "./mutation-effects.mjs";
 import { chaosTestMods, chaosAttackContext } from "../elite/chaos-passives.mjs";
 import { loyalTestMods, loyalAttackContext } from "../elite/loyal-passives.mjs";
 import { eliteTestMods, eliteHitMods, elitePassives } from "./elite-mechanics.mjs";
@@ -32,6 +33,18 @@ const isBlast = (props) => props.some(p => p.key === "blast" || p.key === "spray
 import { physioTestMods, physioRerolls } from "../helpers/physiology.mjs";
 import { TALENT_MECH_AELDARI } from "./talent-mech-aeldari.mjs";
 import { TALENT_MECH_CORE_EXT } from "./talent-mech-core-ext.mjs";
+import { TALENT_MECH_WAVE3 } from "./talent-mech-wave3.mjs";
+import {
+  archetypeTestMods,
+  archetypeAttackMods,
+  matchArchetypeSpecs,
+  matchAffiliationSpec
+} from "./archetype-passives.mjs";
+import { combatTraitTestMods } from "./combat-traits-mechanics.mjs";
+import { aeldariPathTestMods, aeldariPathAttackMods } from "./warrior-aspects-mechanics.mjs";
+import { loyalistEliteWave5TestMods, loyalistEliteWave5AttackMods } from "./loyalist-elites-wave5.mjs";
+import { ELITE_TALENTS_WAVE5, wave5EliteTestMods, wave5EliteAttackMods } from "./elites-wave5-passives.mjs";
+import { wave6TestMods, wave6AttackMods } from "./legion-curses-subraces.mjs";
 
 /** Внешние поставщики модификаторов (регистрируются модулями, напр. module/nightlords, module/loyalists). */
 export const TEST_MOD_PROVIDERS = [];
@@ -293,7 +306,9 @@ export const TALENT_MECH = {
     }]
   },
   ...TALENT_MECH_AELDARI,
-  ...TALENT_MECH_CORE_EXT
+  ...TALENT_MECH_CORE_EXT,
+  ...TALENT_MECH_WAVE3,
+  ...ELITE_TALENTS_WAVE5
 };
 
 // ── Таланты актора: имя (EN до « / »), специализация, число взятий ─────────────
@@ -301,6 +316,13 @@ let _slugIndex = null;
 let _foldIndex = null;
 let _slugIndexCount = -1;
 const _foldKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+// Стартовые трейты архетипов, сопоставляемые с записями TALENT_MECH без добавления лишних ключей в схему.
+const TRAIT_MATCHED_TALENTS = new Set(["Silent Elimination"]);
+const TALENT_NAME_ALIASES = {
+  "quiet elimination": "Silent Elimination",
+  "тихое устранение": "Silent Elimination"
+};
+
 function _ensureTalentIndexes() {
   const keys = Object.keys(TALENT_MECH);
   if (!_slugIndex || !_foldIndex || _slugIndexCount !== keys.length) {
@@ -309,6 +331,9 @@ function _ensureTalentIndexes() {
     for (const k of keys) {
       _slugIndex.set(toTalentSlug(k), k);
       _foldIndex.set(_foldKey(k), k);
+    }
+    for (const [alias, target] of Object.entries(TALENT_NAME_ALIASES)) {
+      if (TALENT_MECH[target]) _foldIndex.set(_foldKey(alias), target);
     }
     _slugIndexCount = keys.length;
   }
@@ -329,7 +354,7 @@ function _resolveTalentKeyByName(en) {
 export function ownedTalents(actor) {
   const out = new Map();
   for (const i of actor?.items ?? []) {
-    if (i.type !== "talent" || wychBlocked(actor, i)) continue;
+    if ((i.type !== "talent" && i.type !== "trait") || wychBlocked(actor, i)) continue;
     const full = String(i.name);
     let en = full.split(" / ")[0].trim().replace(/[’‘`]/g, "'");
     const pm = en.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
@@ -338,6 +363,7 @@ export function ownedTalents(actor) {
     const slugKey = _resolveTalentKeyBySlug(i.system?.slug);
     const key = slugKey || _resolveTalentKeyByName(en);
     const mech = TALENT_MECH[key];
+    if (i.type === "trait" && !TRAIT_MATCHED_TALENTS.has(key)) continue;
     let rec = out.get(key);
     if (!rec) {
       rec = {
@@ -378,8 +404,33 @@ export function talentTestMods(actor, { skillKey = "", charKey = "", spec = "" }
   }
   // Внешние источники (Liber Noctis: трофеи, видения, свет…) — module/nightlords.
   for (const p of TEST_MOD_PROVIDERS) { try { res.push(...(p(actor, { skillKey, charKey }) || [])); } catch (e) { console.error(e); } }
-  // Органы Геносемени, мутации легиона и расовые тела (helpers/physiology.mjs).
-  return res.concat(physioTestMods(actor, { skillKey, charKey }));
+  // Проникающее (снаряд застрял в голове): −10 на все действия до извлечения.
+  const piercingAllPen = Number(actor?.system?.piercingPenalties?.allActionsPenalty) || 0;
+  if (piercingAllPen !== 0) {
+    res.push({
+      key: "cond#piercing-head",
+      talent: "Проникающее (Голова)",
+      label: "Проникающее (снаряд в голове): штраф на все действия",
+      mod: piercingAllPen,
+      adv: false,
+      dis: false,
+      deg: 0,
+      degX2: false,
+      auto: true,
+      note: "Снаряд застрял в голове (−10 на все действия до извлечения)."
+    });
+  }
+  // Органы Геносемени, мутации легиона, мутации/Дары Богов, архетипы/полки/ордена, боевые черты и расовые тела.
+  return res.concat(
+    physioTestMods(actor, { skillKey, charKey }),
+    mutationTestMods(actor, { skillKey, charKey, spec }),
+    archetypeTestMods(actor, { skillKey, charKey, spec }),
+    combatTraitTestMods(actor, { skillKey, charKey, spec }),
+    aeldariPathTestMods(actor, { skillKey, charKey, spec }),
+    loyalistEliteWave5TestMods(actor, { skillKey, charKey, spec }),
+    wave5EliteTestMods(actor, { skillKey, charKey, spec }),
+    wave6TestMods(actor, { skillKey, charKey, spec })
+  );
 }
 
 /** Памятки о перебросах у талантов актора. */
@@ -429,6 +480,147 @@ export function talentAttackContext(actor, weapon, opts = {}) {
   chaosAttackContext(actor, weapon, opts, res);
   loyalAttackContext(actor, weapon, opts, res);
   xenosAttackContext(actor, weapon, opts, res);
+  const archAtk = archetypeAttackMods(actor, { isMelee, weapon });
+  if (archAtk.hitMod) {
+    res.hit.push({
+      key: "arch#hitMod",
+      label: archAtk.notes?.[0] || "Архетип / Принадлежность",
+      mod: archAtk.hitMod,
+      auto: true,
+      rof: null
+    });
+  }
+  for (const n of (archAtk.notes || [])) {
+    if (n && !res.notes.includes(n)) res.notes.push(n);
+  }
+  // Ситуативные hitMod архетипов и принадлежностей (Натиск, засада, прицеливание, Вызов, Литании и т.д.) — галочки opt-in (auto: false).
+  const matchedArchSpecs = [...matchArchetypeSpecs(actor)];
+  const matchedAffilSpec = matchAffiliationSpec(actor);
+  if (matchedAffilSpec) matchedArchSpecs.push(matchedAffilSpec);
+  const archBaseCtx = { isMelee, weapon };
+  for (const spec of matchedArchSpecs) {
+    if (!spec || typeof spec.attackMods !== "function") continue;
+    const specTag = spec.id || spec.name || "spec";
+    const baseHit = Number((spec.attackMods(actor, archBaseCtx) || {}).hitMod) || 0;
+    const pushCond = (suffix, modVal, label, rof = null) => {
+      const m = Number(modVal) || 0;
+      if (!m) return;
+      const key = `arch#${specTag}#${suffix}`;
+      if (res.hit.some(h => h.key === key)) return;
+      res.hit.push({ key, label: label || spec.name || "Архетип", mod: m, auto: false, rof });
+    };
+    let chargeDelta = 0;
+    if (isMelee) {
+      const chFx = spec.attackMods(actor, { ...archBaseCtx, rofMode: "charge" }) || {};
+      chargeDelta = (Number(chFx.hitMod) || 0) - baseHit;
+      if (chargeDelta) pushCond("charge", chargeDelta, chFx.notes?.[0], ["charge"]);
+    }
+    const ambFx = spec.attackMods(actor, { ...archBaseCtx, fromAmbush: true }) || {};
+    const ambushDelta = (Number(ambFx.hitMod) || 0) - baseHit;
+    if (ambushDelta) pushCond("ambush", ambushDelta, ambFx.notes?.[0], null);
+    if (isMelee) {
+      const caFx = spec.attackMods(actor, { ...archBaseCtx, rofMode: "charge", fromAmbush: true }) || {};
+      const caDelta = (Number(caFx.hitMod) || 0) - baseHit - chargeDelta - ambushDelta;
+      if (caDelta) pushCond("chargeAmbush", caDelta, caFx.notes?.[0], ["charge"]);
+    }
+    if (!ambushDelta) {
+      const aimFx = spec.attackMods(actor, { ...archBaseCtx, aimed: true }) || {};
+      const aimDelta = (Number(aimFx.hitMod) || 0) - baseHit;
+      if (aimDelta) pushCond("aimed", aimDelta, aimFx.notes?.[0], null);
+    }
+    if (!isMelee) {
+      const cfFx = spec.attackMods(actor, { ...archBaseCtx, crossfire: true }) || {};
+      const cfDelta = (Number(cfFx.hitMod) || 0) - baseHit;
+      if (cfDelta) pushCond("crossfire", cfDelta, cfFx.notes?.[0], null);
+      const lrFx = spec.attackMods(actor, { ...archBaseCtx, longRange: true }) || {};
+      const lrDelta = (Number(lrFx.hitMod) || 0) - baseHit;
+      if (lrDelta) pushCond("longRange", lrDelta, lrFx.notes?.[0], null);
+    } else {
+      const litFx = spec.attackMods(actor, { ...archBaseCtx, litaniesActive: true }) || {};
+      const litDelta = (Number(litFx.hitMod) || 0) - baseHit;
+      if (litDelta) pushCond("litanies", litDelta, litFx.notes?.[0], null);
+      const duelFx = spec.attackMods(actor, { ...archBaseCtx, duel: true }) || {};
+      const duelDelta = (Number(duelFx.hitMod) || 0) - baseHit;
+      if (duelDelta) pushCond("duel", duelDelta, duelFx.notes?.[0], null);
+    }
+    const oathFx = spec.attackMods(actor, { ...archBaseCtx, oathTarget: true }) || {};
+    const oathDelta = (Number(oathFx.hitMod) || 0) - baseHit;
+    if (oathDelta) pushCond("oath", oathDelta, oathFx.notes?.[0], null);
+  }
+  const pathAtk = aeldariPathAttackMods(actor, { isMelee, weapon });
+  if (pathAtk.hitMod) {
+    res.hit.push({
+      key: "aelPath#hitMod",
+      label: pathAtk.notes?.[0] || "Путь Азуриана / Воинский Аспект",
+      mod: pathAtk.hitMod,
+      auto: true,
+      rof: null
+    });
+  }
+  for (const n of (pathAtk.notes || [])) {
+    if (n && !res.notes.includes(n)) res.notes.push(n);
+  }
+  const wave6BaseAtk = wave6AttackMods(actor, { isMelee, weapon });
+  for (const [kTag, eAtk] of [
+    ["loyalW5", loyalistEliteWave5AttackMods(actor, { isMelee, weapon })],
+    ["eliteW5", wave5EliteAttackMods(actor, { isMelee, weapon })],
+    ["wave6", wave6BaseAtk]
+  ]) {
+    if (eAtk?.hitMod) {
+      res.hit.push({ key: `${kTag}#hitMod`, label: eAtk.notes?.[0] || "Элитный архетип", mod: eAtk.hitMod, auto: true, rof: null });
+    }
+    for (const n of (eAtk?.notes || [])) {
+      if (n && !res.notes.includes(n)) res.notes.push(n);
+    }
+  }
+  // Ситуативные hitMod проклятий легионов / происхождений Wave 6 (напр. Raven Guard Натиск, Alpha Legion засада, Хаос).
+  const w6BaseHit = Number(wave6BaseAtk?.hitMod) || 0;
+  if (isMelee) {
+    const w6Charge = wave6AttackMods(actor, { isMelee: true, weapon, rofMode: "charge" });
+    const w6ChargeDelta = (Number(w6Charge?.hitMod) || 0) - w6BaseHit;
+    if (w6ChargeDelta) {
+      res.hit.push({
+        key: "wave6#charge",
+        label: w6Charge.notes?.[0] || "Наследие Легиона (Натиск)",
+        mod: w6ChargeDelta,
+        auto: false,
+        rof: ["charge"]
+      });
+    }
+    const w6Chaos = wave6AttackMods(actor, { isMelee: true, weapon, targetIsChaos: true, targetIsDaemon: true });
+    const w6ChaosDelta = (Number(w6Chaos?.hitMod) || 0) - w6BaseHit;
+    if (w6ChaosDelta) {
+      res.hit.push({
+        key: "wave6#vsChaos",
+        label: w6Chaos.notes?.[0] || "Ненависть к Хаосу / Демонам",
+        mod: w6ChaosDelta,
+        auto: false,
+        rof: null
+      });
+    }
+  }
+  const w6Ambush = wave6AttackMods(actor, { isMelee, weapon, fromAmbush: true });
+  const w6AmbushDelta = (Number(w6Ambush?.hitMod) || 0) - w6BaseHit;
+  if (w6AmbushDelta) {
+    res.hit.push({
+      key: "wave6#ambush",
+      label: w6Ambush.notes?.[0] || "Засада (Наследие / Происхождение)",
+      mod: w6AmbushDelta,
+      auto: false,
+      rof: null
+    });
+  }
+  // Проникающее (снаряд застрял в голове): −10 на все атаки до извлечения.
+  const piercingAllPen = Number(actor?.system?.piercingPenalties?.allActionsPenalty) || 0;
+  if (piercingAllPen !== 0) {
+    res.hit.push({
+      key: "cond#piercing-head",
+      label: "Проникающее (снаряд в голове)",
+      mod: piercingAllPen,
+      auto: true,
+      rof: null
+    });
+  }
   return res;
 }
 
@@ -446,6 +638,7 @@ export function talentRollFx(ctx) {
     ignoreArmor: false, ignoreShield: false, bypassMeltaPen: 0,
     rerollDmgBest: false, dieAdd: 0, dmgMult: 1, unarmedD10: false, unarmedWarrior: false,
     sniperAssassin: false, penMult: 1,
+    doubleTap: false, cageFiring: false, evadeCostMult: 1, extraHits: 0, purgeTheWitch: false,
     notes: [], cardNotes: []
   };
   const add = (e, label, additiveCrit = false) => {
@@ -455,6 +648,11 @@ export function talentRollFx(ctx) {
     if (e.firstHitDice) fx.firstHitDice = (fx.firstHitDice || 0) + e.firstHitDice;
     if (e.executionerShot) fx.executionerShot = true;
     if (e.noDamage) fx.noDamage = true;
+    if (e.doubleTap) fx.doubleTap = true;
+    if (e.cageFiring) fx.cageFiring = true;
+    if (Number(e.evadeCostMult) > 1) fx.evadeCostMult = Math.max(fx.evadeCostMult, Number(e.evadeCostMult));
+    if (Number(e.extraHits) > 0) fx.extraHits += Number(e.extraHits);
+    if (e.purgeTheWitch) fx.purgeTheWitch = true;
     fx.extraExtremeLevel += e.extraExtremeLevel || 0;
     fx.targetEvadeMod += e.targetEvadeMod || 0;
     fx.shieldRatingPenalty += e.shieldRatingPenalty || 0;

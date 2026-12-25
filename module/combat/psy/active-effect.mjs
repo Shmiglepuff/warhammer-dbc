@@ -49,6 +49,8 @@ export function buildPsyActiveEffectData(item, evaluated, {
   const effSourceKind = String(sourceKind || evaluated?.sourceKind || (item?.type === "techPower" ? "tech" : "psy"));
   const ev = evaluated || evaluatePsyEffects(item, { sourceKind: effSourceKind, allowRawChars: effSourceKind === "tech" });
   const forceFieldNature = String(ev.shieldNature || (effSourceKind === "tech" ? "technological" : "warp"));
+  const forceFieldType = String(ev.shieldType || "dome");
+  const forceFieldOverload = Math.max(0, Number(ev.overloadThreshold) || 0);
   const powerName = String(sourceLabel || item?.name || (effSourceKind === "tech" ? "Эффект техночуда" : "Эффект психосилы"));
   const powerId = String(item?.id || item?._id || "");
   const img = String(item?.img || "icons/svg/daze.svg");
@@ -146,6 +148,21 @@ export function buildPsyActiveEffectData(item, evaluated, {
           phenomenaMod: Number(ev.phenomenaMod) || 0,
           forceFieldRating: Number(ev.forceFieldRating) || 0,
           forceFieldNature,
+          shieldType: forceFieldType,
+          overloadThreshold: forceFieldOverload,
+          sourceId: powerId,
+          ...(Number(ev.forceFieldRating) > 0
+            ? {
+                psyForceField: {
+                  rating: Number(ev.forceFieldRating) || 0,
+                  label: powerName,
+                  nature: forceFieldNature,
+                  shieldType: forceFieldType,
+                  overloadThreshold: forceFieldOverload,
+                  sourceId: powerId
+                }
+              }
+            : {}),
           fearRating: Number(ev.fearRating) || 0,
           fearAura: Boolean(ev.fearAura),
           extraReactions: Number(ev.extraReactions) || 0,

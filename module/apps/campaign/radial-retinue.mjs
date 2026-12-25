@@ -8,7 +8,13 @@ import { WhDialog } from "../../helpers/dialog.mjs";
 import { evalTest } from "../../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc, ixNote } from "../sector-ix.mjs";
-import { computeRadialLayout, resolveRetinueMemberDisplay } from "./state.mjs";
+import {
+  RADIAL_VIEWBOX,
+  clampRadialPos,
+  snapRadialPosToOrbit,
+  computeRadialLayout,
+  resolveRetinueMemberDisplay
+} from "./state.mjs";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -356,6 +362,7 @@ function renderInspector(retinue, modeDef, selectedId, isGM) {
         ${disp.canOpenActor ? `<a class="px-mini" data-pact="cm-open-actor" data-id="${esc(member.actorId)}" data-tooltip="Открыть лист актёра Foundry"><i class="fa-solid fa-up-right-from-square"></i></a>` : ""}
         <a class="px-mini" data-pact="cm-ret-chat" data-id="${esc(member.id)}" data-tooltip="Показать досье участника в чат"><i class="fa-solid fa-bullhorn"></i></a>
         ${isGM ? `
+          ${member.posX != null && member.posY != null ? `<a class="px-mini" data-pact="cm-ret-reset-one" data-id="${esc(member.id)}" data-tooltip="Вернуть профиль на стандартную орбиту"><i class="fa-solid fa-crosshairs"></i></a>` : ""}
           <a class="px-mini" data-pact="cm-ret-edit" data-id="${esc(member.id)}" data-tooltip="Править роль, портрет и зону ответственности"><i class="fa-solid fa-pen"></i></a>
           <a class="px-mini bad" data-pact="cm-ret-del" data-id="${esc(member.id)}" data-tooltip="Убрать из Свиты"><i class="fa-solid fa-xmark"></i></a>` : ""}
       </div>
@@ -373,16 +380,16 @@ function renderInspector(retinue, modeDef, selectedId, isGM) {
   </div>`;
 }
 
-function renderRadialWheel(retinue, modeDef, selectedId) {
-  const layout = computeRadialLayout(retinue);
-  const selId = selectedId || layout.center?.id || "";
+function renderRadialWheel(retinue, modeDef, selectedId, isGM = false, layout = null) {
+  const lay = layout || computeRadialLayout(retinue);
+  const selId = selectedId || lay.center?.id || "";
 
-  const spokes = layout.edges.map(e => {
+  const spokes = lay.edges.map(e => {
     const hi = e.fromId === selId || e.toId === selId;
-    return `<line x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" class="cm-rad-spoke ${e.kind === "branch" ? "is-branch" : ""} ${hi ? "is-hi" : ""}"/>`;
+    return `<line x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" data-from="${esc(e.fromId)}" data-to="${esc(e.toId)}" class="cm-rad-spoke ${e.kind === "branch" ? "is-branch" : ""} ${hi ? "is-hi" : ""}"/>`;
   }).join("");
 
-  const nodesHtml = layout.nodes.map(node => {
+  const nodesHtml = lay.nodes.map(node => {
     const m = node.member;
     const disp = resolveRetinueMemberDisplay(m);
     const st = MEMBER_STATUSES[m.status] || MEMBER_STATUSES.active;
@@ -392,18 +399,25 @@ function renderRadialWheel(retinue, modeDef, selectedId) {
       `${disp.name}${m.role ? ` (${m.role})` : ""}`,
       m.zone ? `Зона: ${m.zone}` : "",
       m.coverIdentity ? `Легенда: ${m.coverIdentity}` : "",
+      isGM ? "Перетащите для сдвига (Shift — к орбите, стрелки — точный сдвиг)" : "",
       disp.canOpenActor ? "Повторный клик — меню действий Свиты" : "Клик — инспектор · повторный клик — действия"
     ].filter(Boolean).join(" · ");
 
     const portraitHtml = disp.img
-      ? `<img src="${esc(disp.img)}" alt=""/>`
+      ? `<img src="${esc(disp.img)}" alt="" draggable="false"/>`
       : (node.ring === "center" && modeDef.crestImg
-          ? `<img class="is-crest" src="${esc(modeDef.crestImg)}" alt=""/>`
+          ? `<img class="is-crest" src="${esc(modeDef.crestImg)}" alt="" draggable="false"/>`
           : `<i class="fa-solid ${node.ring === "center" ? modeDef.icon : "fa-user-shield"}"></i>`);
 
-    return `<button type="button" class="cm-rad-node is-${node.ring} ${isSel ? "is-sel" : ""} st-${m.status}"
+    const ariaLabel = isGM
+      ? `${disp.name}. Перетащите мышью или используйте стрелки для перемещения профиля.`
+      : disp.name;
+
+    return `<button type="button" class="cm-rad-node is-${node.ring} ${isSel ? "is-sel" : ""} ${isGM ? "is-draggable" : ""} ${node.hasCustomPos ? "is-custom-pos" : ""} st-${m.status}"
       style="left:${node.xPct}%;top:${node.yPct}%;--sc:${st.color}"
-      data-pact="cm-ret-sel" data-id="${esc(m.id)}" data-tooltip="${esc(tip)}">
+      data-pact="cm-ret-sel" data-id="${esc(m.id)}" data-name="${esc(disp.name)}"
+      data-rx="${node.x}" data-ry="${node.y}"
+      aria-label="${esc(ariaLabel)}" data-tooltip="${esc(tip)}">
       <span class="cm-rad-ring">
         <span class="cm-rad-port">${portraitHtml}</span>
         <i class="cm-rad-dot" style="background:${st.color};color:${st.color}"></i>
@@ -416,15 +430,226 @@ function renderRadialWheel(retinue, modeDef, selectedId) {
     </button>`;
   }).join("");
 
-  return `<div class="cm-rad-stage">
+  return `<div class="cm-rad-stage" data-r-inner="${lay.rInner}" data-r-outer="${lay.rOuter}" data-can-drag="${isGM ? "1" : "0"}">
     <svg class="cm-rad-svg" viewBox="0 0 600 600" aria-hidden="true">
-      ${layout.hasOuter ? `<circle cx="300" cy="300" r="${layout.rOuter}" class="cm-rad-orbit is-outer"/>` : ""}
-      ${layout.hasInner ? `<circle cx="300" cy="300" r="${layout.rInner}" class="cm-rad-orbit is-inner"/>` : ""}
+      ${lay.hasOuter ? `<circle cx="300" cy="300" r="${lay.rOuter}" class="cm-rad-orbit is-outer"/>` : ""}
+      ${lay.hasInner ? `<circle cx="300" cy="300" r="${lay.rInner}" class="cm-rad-orbit is-inner"/>` : ""}
       <circle cx="300" cy="300" r="56" class="cm-rad-orbit is-core"/>
       ${spokes}
     </svg>
     <div class="cm-rad-nodes">${nodesHtml}</div>
+    <div class="cm-rad-live sr-only" aria-live="polite"></div>
   </div>`;
+}
+
+/**
+ * Подключает плавное перетаскивание (Pointer Events + клавиши-стрелки) профилей на радиальной Астролябии.
+ * Лучи SVG обновляются синхронно в реальном времени без перерисовки DOM; после отпускания
+ * позиция сохраняется через onMoveCommit(memberId, x, y). Клик (<5px сдвига) работает как обычно.
+ */
+export function wireRetinueRadialDrag(container, { isGM = false, onMoveCommit = null } = {}) {
+  if (!container || !isGM) return;
+  const stages = container.querySelectorAll?.('.cm-rad-stage[data-can-drag="1"]');
+  if (!stages?.length) return;
+
+  for (const stage of stages) {
+    if (stage.dataset.cmDragWired === "1") continue;
+    stage.dataset.cmDragWired = "1";
+
+    let activeDrag = null;
+    let suppressClickUntil = 0;
+    let kbTimer = null;
+    let kbPending = null;
+    let liveTimer = null;
+
+    const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+    const liveEl = stage.querySelector(".cm-rad-live");
+    const announce = (msg) => {
+      if (!liveEl) return;
+      liveEl.textContent = msg;
+      if (liveTimer) clearTimeout(liveTimer);
+      liveTimer = setTimeout(() => { liveEl.textContent = ""; }, 1200);
+    };
+
+    const applyNodePos = (nodeEl, memberId, x, y) => {
+      const xPct = Math.round((x / RADIAL_VIEWBOX) * 1000) / 10;
+      const yPct = Math.round((y / RADIAL_VIEWBOX) * 1000) / 10;
+      nodeEl.dataset.rx = String(x);
+      nodeEl.dataset.ry = String(y);
+      nodeEl.style.left = `${xPct}%`;
+      nodeEl.style.top = `${yPct}%`;
+      stage.querySelectorAll(".cm-rad-spoke").forEach(line => {
+        if (line.dataset.from === memberId) {
+          line.setAttribute("x1", String(x));
+          line.setAttribute("y1", String(y));
+        }
+        if (line.dataset.to === memberId) {
+          line.setAttribute("x2", String(x));
+          line.setAttribute("y2", String(y));
+        }
+      });
+    };
+
+    // Подавляем синтетический click сразу после перетаскивания, чтобы не открывалось меню действий
+    stage.addEventListener("click", (ev) => {
+      if (suppressClickUntil && nowMs() < suppressClickUntil) {
+        suppressClickUntil = 0;
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation?.();
+      }
+    }, true);
+
+    const endDrag = (cancel = false) => {
+      const drag = activeDrag;
+      if (!drag) return;
+      activeDrag = null;
+      const doc = stage.ownerDocument || globalThis.document;
+      const win = doc?.defaultView || globalThis.window;
+      doc?.removeEventListener("pointermove", onPointerMove);
+      doc?.removeEventListener("pointerup", onPointerUp);
+      doc?.removeEventListener("pointercancel", onPointerCancel);
+      win?.removeEventListener("keydown", onEscCancel);
+      try {
+        if (drag.node.hasPointerCapture?.(drag.pointerId)) {
+          drag.node.releasePointerCapture(drag.pointerId);
+        }
+      } catch { /* ignore */ }
+      drag.node.classList.remove("is-dragging");
+      stage.classList.remove("is-dragging");
+      delete container.dataset.cmDragging;
+
+      if (!drag.moved) return;
+      suppressClickUntil = nowMs() + 260;
+
+      if (cancel) {
+        applyNodePos(drag.node, drag.id, drag.startX, drag.startY);
+        announce(`${drag.name}: перемещение отменено`);
+        return;
+      }
+
+      drag.node.classList.add("is-custom-pos");
+      announce(`${drag.name} перемещён на орбите`);
+      Promise.resolve(onMoveCommit?.(drag.id, drag.curX, drag.curY)).catch(err => {
+        console.warn("warhammer-dbc | retinue drag save failed:", err);
+      });
+    };
+
+    const onPointerMove = (ev) => {
+      if (!activeDrag || ev.pointerId !== activeDrag.pointerId) return;
+      const dxPx = ev.clientX - activeDrag.startClientX;
+      const dyPx = ev.clientY - activeDrag.startClientY;
+      if (!activeDrag.moved) {
+        if (Math.hypot(dxPx, dyPx) < 5) return;
+        activeDrag.moved = true;
+        activeDrag.node.classList.add("is-dragging");
+        stage.classList.add("is-dragging");
+        container.dataset.cmDragging = "1";
+      }
+      const rect = stage.getBoundingClientRect();
+      if (!(rect.width > 0 && rect.height > 0)) return;
+      const rawX = activeDrag.startX + (dxPx / rect.width) * RADIAL_VIEWBOX;
+      const rawY = activeDrag.startY + (dyPx / rect.height) * RADIAL_VIEWBOX;
+      const pos = ev.shiftKey
+        ? snapRadialPosToOrbit(rawX, rawY, { rInner: activeDrag.rInner, rOuter: activeDrag.rOuter })
+        : clampRadialPos(rawX, rawY);
+      activeDrag.curX = pos.x;
+      activeDrag.curY = pos.y;
+      applyNodePos(activeDrag.node, activeDrag.id, pos.x, pos.y);
+    };
+
+    const onPointerUp = (ev) => {
+      if (!activeDrag || ev.pointerId !== activeDrag.pointerId) return;
+      endDrag(false);
+    };
+
+    const onPointerCancel = (ev) => {
+      if (!activeDrag || (ev.pointerId != null && ev.pointerId !== activeDrag.pointerId)) return;
+      endDrag(true);
+    };
+
+    const onEscCancel = (ev) => {
+      if (ev.key === "Escape" && activeDrag) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        endDrag(true);
+      }
+    };
+
+    stage.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      const node = ev.target?.closest?.(".cm-rad-node[data-id]");
+      if (!node || !stage.contains(node)) return;
+      const rect = stage.getBoundingClientRect();
+      if (!(rect.width > 0 && rect.height > 0)) return;
+      const startX = Number(node.dataset.rx);
+      const startY = Number(node.dataset.ry);
+      if (!Number.isFinite(startX) || !Number.isFinite(startY)) return;
+
+      activeDrag = {
+        node,
+        id: node.dataset.id,
+        name: node.dataset.name || "Профиль",
+        pointerId: ev.pointerId,
+        startClientX: ev.clientX,
+        startClientY: ev.clientY,
+        startX,
+        startY,
+        curX: startX,
+        curY: startY,
+        moved: false,
+        rInner: Number(stage.dataset.rInner) || 142,
+        rOuter: Number(stage.dataset.rOuter) || 218
+      };
+      try { node.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
+      const doc = stage.ownerDocument || globalThis.document;
+      const win = doc?.defaultView || globalThis.window;
+      doc?.addEventListener("pointermove", onPointerMove);
+      doc?.addEventListener("pointerup", onPointerUp);
+      doc?.addEventListener("pointercancel", onPointerCancel);
+      win?.addEventListener("keydown", onEscCancel);
+    });
+
+    stage.addEventListener("lostpointercapture", (ev) => {
+      if (activeDrag && ev.pointerId === activeDrag.pointerId) endDrag(false);
+    });
+
+    const flushKbCommit = () => {
+      if (!kbPending) return;
+      const p = kbPending;
+      kbPending = null;
+      if (kbTimer) { clearTimeout(kbTimer); kbTimer = null; }
+      Promise.resolve(onMoveCommit?.(p.id, p.x, p.y)).catch(err => {
+        console.warn("warhammer-dbc | retinue keyboard move save failed:", err);
+      });
+    };
+
+    // Доступное перемещение с клавиатуры (стрелки; Shift — крупный шаг, Alt — точный)
+    stage.addEventListener("keydown", (ev) => {
+      const dir = {
+        ArrowUp: [0, -1, "вверх"],
+        ArrowDown: [0, 1, "вниз"],
+        ArrowLeft: [-1, 0, "влево"],
+        ArrowRight: [1, 0, "вправо"]
+      }[ev.key];
+      if (!dir) return;
+      const node = ev.target?.closest?.(".cm-rad-node[data-id]");
+      if (!node || !stage.contains(node)) return;
+      ev.preventDefault();
+      const step = ev.shiftKey ? 24 : (ev.altKey ? 4 : 12);
+      const curX = Number(node.dataset.rx) || 300;
+      const curY = Number(node.dataset.ry) || 300;
+      const next = clampRadialPos(curX + dir[0] * step, curY + dir[1] * step);
+      const id = node.dataset.id;
+      applyNodePos(node, id, next.x, next.y);
+      node.classList.add("is-custom-pos");
+      announce(`${node.dataset.name || "Профиль"} сдвинут ${dir[2]}`);
+      if (kbPending && kbPending.id !== id) flushKbCommit();
+      kbPending = { id, x: next.x, y: next.y };
+      if (kbTimer) clearTimeout(kbTimer);
+      kbTimer = setTimeout(flushKbCommit, 240);
+    });
+  }
 }
 
 function renderHierarchyScheme(retinue, modeDef, selectedId, isGM) {
@@ -482,6 +707,7 @@ export function renderRetinuePanel({ retinue, modeKey, D, isGM, compact = false 
   const members = retinue?.members || [];
   const viewMode = D.cmRetView || retinue?.viewMode || "radial";
   const selectedId = D.cmRetSel || "";
+  const radialLayout = (viewMode !== "hierarchy" && members.length) ? computeRadialLayout(retinue) : null;
 
   const toolbar = `<div class="cm-ret-bar">
     <div class="cm-ret-title">
@@ -497,6 +723,7 @@ export function renderRetinuePanel({ retinue, modeKey, D, isGM, compact = false 
       ${isGM ? `<div class="cm-ret-acts">
         <button type="button" class="go" data-pact="cm-ret-add" data-tooltip="Добавить участника Свиты (игрока или НПС)"><i class="fa-solid fa-user-plus"></i><span>Добавить</span></button>
         <button type="button" data-pact="cm-ret-import-pcs" data-tooltip="Автоматически подтянуть персонажей игроков в Свиту"><i class="fa-solid fa-users"></i><span>Игроки</span></button>
+        ${radialLayout?.hasCustomPositions ? `<button type="button" class="is-ico" data-pact="cm-ret-reset-pos" data-tooltip="Сбросить расстановку профилей на стандартные орбиты"><i class="fa-solid fa-rotate-left"></i></button>` : ""}
         <button type="button" class="is-ico ${retinue?.showSuperior ? "on" : ""}" data-pact="cm-sup-toggle" data-tooltip="Показать/скрыть верхний уровень командования (${esc(modeDef.terms?.superiorTitle || "Покровитель")})"><i class="fa-solid fa-crown"></i></button>
       </div>` : ""}
     </div>
@@ -508,7 +735,7 @@ export function renderRetinuePanel({ retinue, modeKey, D, isGM, compact = false 
          <div class="cm-ret-canvas">
            ${viewMode === "hierarchy"
              ? renderHierarchyScheme(retinue, modeDef, selectedId, isGM)
-             : renderRadialWheel(retinue, modeDef, selectedId)}
+             : renderRadialWheel(retinue, modeDef, selectedId, isGM, radialLayout)}
          </div>
          ${renderInspector(retinue, modeDef, selectedId, isGM)}
        </div>`

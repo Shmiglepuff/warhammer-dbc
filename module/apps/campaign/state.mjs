@@ -9,7 +9,62 @@ import {
 } from "../../constants/campaign-modes.mjs";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const round1 = (v) => Math.round(v * 10) / 10;
 const rid = () => globalThis.foundry?.utils?.randomID?.() || ("c" + Math.random().toString(36).slice(2, 10));
+
+export const RADIAL_VIEWBOX = 600;
+export const RADIAL_CX = 300;
+export const RADIAL_CY = 300;
+export const RADIAL_MAX_RADIUS = 246;
+
+/**
+ * Ограничивает пользовательскую позицию профиля на радиальной Астролябии
+ * кругом радиуса RADIAL_MAX_RADIUS вокруг центра (300, 300), чтобы медальон и шильдик
+ * не уходили за кованую раму при любом масштабе окна.
+ */
+export function clampRadialPos(x, y, maxRadius = RADIAL_MAX_RADIUS) {
+  const rx = Number(x);
+  const ry = Number(y);
+  if (!Number.isFinite(rx) || !Number.isFinite(ry)) return { x: RADIAL_CX, y: RADIAL_CY };
+  const dx = rx - RADIAL_CX;
+  const dy = ry - RADIAL_CY;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxRadius && dist > 0) {
+    const scale = maxRadius / dist;
+    return {
+      x: round1(RADIAL_CX + dx * scale),
+      y: round1(RADIAL_CY + dy * scale)
+    };
+  }
+  return { x: round1(rx), y: round1(ry) };
+}
+
+/** Привязка к ближайшей орбите (центр / внутреннее / внешнее кольцо) при перетаскивании с Shift. */
+export function snapRadialPosToOrbit(x, y, { rInner = 142, rOuter = 218 } = {}) {
+  const clamped = clampRadialPos(x, y);
+  const dx = clamped.x - RADIAL_CX;
+  const dy = clamped.y - RADIAL_CY;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 42) return { x: RADIAL_CX, y: RADIAL_CY };
+  const candidates = [Number(rInner) || 142, Number(rOuter) || 218];
+  let bestR = candidates[0];
+  let bestDiff = Math.abs(dist - bestR);
+  for (const r of candidates) {
+    const d = Math.abs(dist - r);
+    if (d < bestDiff) { bestDiff = d; bestR = r; }
+  }
+  const angle = Math.atan2(dy, dx);
+  return clampRadialPos(RADIAL_CX + Math.cos(angle) * bestR, RADIAL_CY + Math.sin(angle) * bestR);
+}
+
+function parseCustomRadialPos(m) {
+  if (!m || m.posX === null || m.posX === undefined || m.posX === ""
+    || m.posY === null || m.posY === undefined || m.posY === "") return null;
+  const x = Number(m.posX);
+  const y = Number(m.posY);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return clampRadialPos(x, y);
+}
 const str = (v, max = 200) => String(v ?? "").trim().slice(0, max);
 const text = (v, max = 3000) => String(v ?? "").slice(0, max);
 const strList = (arr, maxItems = 12, maxLen = 240) => Array.isArray(arr)
@@ -60,6 +115,7 @@ export function normalizeCampaignState(raw = null) {
     ? rr.members.filter(m => m && typeof m === "object").slice(0, 40).map(m => {
         const ring = (m.ring === "center" || m.ring === "inner" || m.ring === "outer") ? m.ring : "inner";
         const maxStr = Math.max(1, Math.round(Number(m.maxStrength ?? 10) || 10));
+        const customPos = parseCustomRadialPos(m);
         return {
           id: str(m.id, 48) || rid(),
           name: str(m.name, 120) || "Участник Свиты",
@@ -77,6 +133,8 @@ export function normalizeCampaignState(raw = null) {
           planetStealth: clamp(Math.round(Number(m.planetStealth ?? 80) || 0), 0, 100),
           sectorStealth: clamp(Math.round(Number(m.sectorStealth ?? 90) || 0), 0, 100),
           coverIdentity: str(m.coverIdentity, 160),
+          posX: customPos ? customPos.x : null,
+          posY: customPos ? customPos.y : null,
           note: text(m.note, 1800),
           gmNote: text(m.gmNote, 1400)
         };
@@ -331,12 +389,28 @@ export function computeRadialLayout(retinue) {
   const edges = [];
   const posById = new Map();
 
+  const makeNode = (m, ringName, autoX, autoY) => {
+    const custom = parseCustomRadialPos(m);
+    const x = custom ? custom.x : autoX;
+    const y = custom ? custom.y : autoY;
+    return {
+      member: m,
+      ring: ringName,
+      x, y,
+      autoX, autoY,
+      hasCustomPos: Boolean(custom),
+      xPct: Math.round((x / RADIAL_VIEWBOX) * 1000) / 10,
+      yPct: Math.round((y / RADIAL_VIEWBOX) * 1000) / 10
+    };
+  };
+
   if (center) {
-    const cNode = { member: center, ring: "center", x: cx, y: cy, xPct: 50, yPct: 50 };
+    const cNode = makeNode(center, "center", cx, cy);
     nodes.push(cNode);
     posById.set(center.id, cNode);
   }
 
+  const innerAnglesRad = [];
   const placeRing = (list, radius, ringName, startDeg) => {
     const n = list.length;
     if (!n) return;
@@ -344,23 +418,45 @@ export function computeRadialLayout(retinue) {
     const baseRad = (startDeg * Math.PI) / 180;
     list.forEach((m, idx) => {
       const a = baseRad + idx * step;
-      const x = Math.round((cx + Math.cos(a) * radius) * 10) / 10;
-      const y = Math.round((cy + Math.sin(a) * radius) * 10) / 10;
-      const node = {
-        member: m,
-        ring: ringName,
-        x, y,
-        xPct: Math.round((x / 600) * 1000) / 10,
-        yPct: Math.round((y / 600) * 1000) / 10
-      };
+      if (ringName === "inner") innerAnglesRad.push(a);
+      const autoX = round1(cx + Math.cos(a) * radius);
+      const autoY = round1(cy + Math.sin(a) * radius);
+      const node = makeNode(m, ringName, autoX, autoY);
       nodes.push(node);
       posById.set(m.id, node);
     });
   };
 
   placeRing(inner, rInner, "inner", -90);
-  // Стаггеринг внешнего кольца строго посередине между лучами внутреннего кольца (исключает наложение при 4+2, 3+3 и т.д.)
-  const outerStartDeg = inner.length ? (-90 + 180 / inner.length) : -90;
+  // Подбираем стартовый угол внешнего кольца с максимальным угловым зазором до лучей внутреннего
+  // (для чётного числа внутренних узлов совпадает с классическим −90 + 180/N, а для нечётного,
+  // например 5+2, исключает прямое совпадение луча на противоположной стороне орбиты).
+  let outerStartDeg = inner.length ? (-90 + 180 / inner.length) : -90;
+  if (inner.length > 0 && outer.length > 0) {
+    const outerStep = (Math.PI * 2) / outer.length;
+    const minGapFor = (deg) => {
+      const base = (deg * Math.PI) / 180;
+      let minGap = Infinity;
+      for (let i = 0; i < outer.length; i++) {
+        const oa = base + i * outerStep;
+        for (const ia of innerAnglesRad) {
+          let d = Math.abs((oa - ia) % (Math.PI * 2));
+          if (d > Math.PI) d = Math.PI * 2 - d;
+          if (d < minGap) minGap = d;
+        }
+      }
+      return minGap;
+    };
+    let bestDeg = outerStartDeg;
+    let bestGap = minGapFor(outerStartDeg);
+    const span = 360 / outer.length;
+    for (let s = 0; s < 72; s++) {
+      const cand = -90 + (s / 72) * span;
+      const gap = minGapFor(cand);
+      if (gap > bestGap + 1e-4) { bestGap = gap; bestDeg = cand; }
+    }
+    outerStartDeg = bestDeg;
+  }
   placeRing(outer, rOuter, "outer", outerStartDeg);
 
   for (const node of nodes) {
@@ -382,6 +478,7 @@ export function computeRadialLayout(retinue) {
     cx, cy, rInner, rOuter,
     hasInner: inner.length > 0,
     hasOuter: outer.length > 0,
+    hasCustomPositions: nodes.some(n => n.hasCustomPos),
     center,
     nodes,
     edges

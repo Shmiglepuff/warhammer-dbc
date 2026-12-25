@@ -887,7 +887,60 @@ if (!LEGIONS.some(l => l.id === "GK")) LEGIONS.push(L("GK", "Серые Рыца
   geneseed: "Происхождение неизвестно, мутаций нет. Каждый Серый Рыцарь — псайкер: архетип Брат-Рыцарь (Книга Трона, гл. II), элитка «Паладин Серых Рыцарей».",
   culture: "«Книга Титана» — Forbidden Lore (Daemons), Psyniscience, Scholastic Lore (Occult) и Strong Minded, Mental Fortitude, Hatred дружественны; Charm и Deceive враждебны. Даёт Forbidden Lore (Daemons)+10 (+20 для Брата-Рыцаря) и Resistance (Psychic Powers). +10 против Одержимости и Страха демонов.",
   curse: "«Бремя Знания» — когда сильный демон (Герольд+) чувствует Серого Рыцаря, тот проходит тест W+0; при провале демон получает +10 к атакам и психосилам против него и игнорирует 1 ступень укрытия и бонусов скрытности. Раскрытие 666-го Ордена без санкции Ордо Маллеус — Прегрешение.",
-  cult: cultOf({ fS: ["Forbidden Lore (Daemons)", "Psyniscience", "Scholastic Lore (Occult)"], fT: ["Strong Minded", "Mental Fortitude", "Hatred"], hS: ["Charm", "Deceive"], gS: ["Forbidden Lore (Daemons)+10"], gT: ["Resistance (Psychic Powers)"] })
+  cult: cultOf({ fS: ["Forbidden Lore (Daemons)", "Psyniscience", "Scholastic Lore (Occult)"], fT: ["Strong Minded", "Mental Fortitude", "Hatred"], hS: ["Charm", "Deceive"], gS: ["Forbidden Lore (Daemons)+10"], gT: ["Resistance (Psychic Powers)"] }),
+  chapters: [
+    C("gk-toad", "Серые Рыцари — опциональное геносемя (Жабья Книга)", {
+      geneseed: "Прогеноиды — 80% несовместимость (анализ с помехой −30, ложноположительный при провале); несовместимо без пси-потенциала или при 1+ Cor. Каталептический Узел — Фокус Дисциплины Либрариума сверх родного и Unnatural W (+2) по завершении становления; на 1 из 1d10 пробуждается древнее проклятье. Оссмодула и Бископея (пси-ретровирус и печати истинного серебра на скелете) — −3 T, −2 Раны; взамен +30 на сопротивление психосилам и силам демонов, 2×W.b в поглощении урона Warp Weapon и +W.b к T.b против прочих психосил/демонических сил; вселившийся демон (Possession) получает 1d10 непогл. урона в W и T в начале хода и должен победить во встречном W чтобы выйти (при провале одержимости — 1d10 непогл. E Sanctified). Плоть отвергает Хаос: артефакты Губительных Сил наносят 1 непогл. E/мин и −10 на все тесты кроме T (можно подавить демонические свойства и держать как обычный предмет); вместо Порчи — урон в T равный получаемой Cor. (Жабья Книга Псайкеров)",
+      culture: "«Демоноубийцы» — Forbidden Lore (Inquisition, Warp, Daemons and Psykers), Scholastic Lore (Imperial Creed, Numerology, Occult) и псайкерские/анти-варп таланты дружественны; Acrobatics, социальные (кроме Command), Stealth и группы «Разбойник», «Пугилист», «Социальное» и таланты Хаоса враждебны. Таланты Лидерства действуют только на Серых Рыцарей. +10 W, −10 F, Hatred (Демоны Хаоса), Forbidden Lore (Inquisition, Warp, Daemons and Psykers)+10, Scholastic Lore (Imperial Creed, Numerology, Occult)+10. Отбор (два броска 1d10, 1–7 — отбраковка): прошедший получает Fearless (с правом отступления без теста) и 1 Gaze Into Abyss вне лимита.",
+      curse: "«Клин Клином» — тест W−20 для манифестации вне Безопасного режима; при Прорыве у себя или видимого союзника тест W+10 или на Провалы раундов −20 на всё кроме T и −1 Реакция. Опционально «Забытые Корни» — при 20+ Cor из одного источника тест W+20 или мутация в Отродье Хаоса и гибель.",
+      effects: { charBonuses: [{ stat: "wp", value: 2 }] },
+      cult: cultOf({
+        fS: ["Forbidden Lore (Inquisition)", "Forbidden Lore (Warp)", "Forbidden Lore (Daemons)", "Forbidden Lore (Psykers)", "Scholastic Lore (Imperial Creed)", "Scholastic Lore (Numerology)", "Scholastic Lore (Occult)"],
+        fT: ["Calm Winds", "Meditation", "Technique Focus", "Warp Sense", "Dreaming of Mind", "Fast Weaving", "Psychic Precision", "Psychic Spite", "Unburdened", "Warp Whisper", "Aegis of Will", "Alpha", "Favoured by the Warp", "Fluid Weave", "Innumerations", "Psy Rating", "Psychic Resurgence", "Restraint", "Signature Powers", "Warp Lock", "Divine Protection", "Don't Trust Your Eyes", "Gaze Into Abyss", "Infernal Familiarity", "Aether Cocoon", "Defiance", "Strong Minded", "Witchfinder", "Bastion of Iron Will", "Psychic Collapse"],
+        hS: ["Acrobatics", "Charm", "Commerce", "Deceive", "Inquiry", "Intimidate", "Scrutiny", "Stealth"],
+        hT: ["группа:Разбойник", "группа:Пугилист", "группа:Социальное"],
+        gS: ["Forbidden Lore (Inquisition)+10", "Forbidden Lore (Warp)+10", "Forbidden Lore (Daemons)+10", "Forbidden Lore (Psykers)+10", "Scholastic Lore (Imperial Creed)+10", "Scholastic Lore (Numerology)+10", "Scholastic Lore (Occult)+10"],
+        gT: ["Hatred (Демоны Хаоса)", "Fearless", "Gaze Into Abyss"]
+      })
+    })
+  ]
+}));
+
+// Кровавые Вороны (опциональное геносемя, «Жабья Книга Псайкеров»): неизвестное основание
+// (по решению ГМа могут считаться наследниками Кровавых Ангелов, Гвардии Ворона, Тысячи Сынов или Тёмных Ангелов).
+if (!LEGIONS.some(l => l.id === "BR")) LEGIONS.push(L("BR", "Кровавые Вороны", {
+  geneseed: "Неизвестное основание (опциональное правило, «Жабья Книга Псайкеров»). Второе Сердце, Оссмодула, Бископея — 1 год в гробу с ежемесячным переливанием крови брата Ордена. Каталептический Узел — 20% (1–2 на 1d10) мутация Вирд (Связанный) и Талант Psy Rating. Гемастамен — старение в 5 раз медленнее обычных Астартес. Омофагея — память из выпитой крови. Оккулоб — 20% чёрные радужки. Меланохром — бледная кожа (чернеет лишь от мощной радиации); 70% золотисто-жёлтые волосы, 10% чёрные. Прогеноиды — совместимость с «почти-людьми» экстремальных миров смерти. Мукраноид и Железа Бетчера не работают.",
+  culture: "«Сыны Азарии» — Acrobatics, Deceive, Operate (Aeronautica), Stealth, Scrutiny и Lightning Reflexes, Leap Up, Reposition, Catfall, Step Aside, Assassin Strike, Savage дружественны; Charm, Inquiry и Iron Jaw, Armour-Monger, Hunker Down, Tireless, True Grit, Fearless враждебны. Даёт Common Lore (Chaos, Imperium, War)+10, Scholastic Lore (Legend, Numerology, Occult, Tactica Imperialis)+10, Linguistics (High Gothic), Trade (Mason / Musician / Painter), Stealth (+10 если уже есть), Rapid Reaction, Double Team, Frenzy и Battle Rage. Раз за сцену/бой: 1 переброс любого из этих навыков, Command или Logic + 1 переброс атакующего/защитного броска против другого Астартес.",
+  curse: "«Как Мы Дошли До Такого?» — бросок 1d6 определяет стартовое проклятье (ещё по одному пробуждается при 30, 60 и 90 Cor): 1 — Проклятие Улькаира; 2 — Невозвышенный Чемпион; 3 — Изменение Плоти; 4 — Красная Жажда и Чёрный Гнев; 5 — Пепельная Слепота (открывает талант Теневой Родич); 6 — Воспоминания Аркадии (Peer: Арлекины Аркадии и Ультве).",
+  curseChoices: [
+    { name: "1. Проклятие Улькаира", text: "Вы получаете мутации как Человек, а не как Астартес. При получении Cor от гибели братьев, уничтожения геносемени или добровольных сделок — +1d5 Cor; при отчаянии — 1 Cor. Шёпот запечатанного Улькаира преследует вас, пока вы не примете покровительство другого Бога." },
+    { name: "2. Невозвышенный Чемпион", text: "Штраф −20 на выход из Ярости, но вы можете спокойно манифестировать психосилы в Ярости без нужных талантов. Покровительство Кхорна не обязывает отказываться от псайканы, если вы полагаетесь лишь на собственные силы." },
+    { name: "3. Изменение Плоти", text: "В травмирующей ситуации или после сильного проявления псайканы — тест W+20: провал для лоялиста ведёт к деградации в Отродье Хаоса, для хаосита — случайная мутация (покровительство любого Бога кроме Нургла даёт обычный бросок; Рубрика Аримана подавляет проклятье)." },
+    { name: "4. Красная Жажда и Чёрный Гнев", text: "Красная Жажда: в начале боя тест W+30 или Ярость до конца боя/потери сознания; убив врага — тест W+0 или полудействие на питьё крови (критпровал: 2d10 часов; «100» — необратимо). Чёрный Гнев: при психологической травме тест W+10 или перманентная Ярость, +2 к Unnatural S и T, +10 Ран." },
+    { name: "5. Пепельная Слепота", text: "При гибели близкого боевого товарища — тест W+10: провал обязывает атаковать убийцу Провалы Ходов и на Провалы дней лишает Командования и даёт −30 на социальные тесты (критпровал — перманентно). Открывает доступ к таланту «Теневой Родич»." },
+    { name: "6. Воспоминания Аркадии", text: "Вами интересуются Азек Ариман и Тысяча Сынов (попытки склонения или захвата тела, атаки демонов). Даёт Peer (Арлекины Аркадии и Ультве) за давний союз на Аркадии." }
+  ],
+  cult: cultOf({
+    fS: ["Acrobatics", "Deceive", "Operate (Aeronautica)", "Stealth", "Scrutiny"],
+    fT: ["Lightning Reflexes", "Leap Up", "Reposition", "Catfall", "Step Aside", "Assassin Strike", "Savage"],
+    hS: ["Charm", "Inquiry"],
+    hT: ["Iron Jaw", "Armour-Monger", "Hunker Down", "Tireless", "True Grit", "Fearless"],
+    gS: ["Common Lore (Chaos)+10", "Common Lore (Imperium)+10", "Common Lore (War)+10", "Scholastic Lore (Legend)+10", "Scholastic Lore (Numerology)+10", "Scholastic Lore (Occult)+10", "Scholastic Lore (Tactica Imperialis)+10", "Linguistics (High Gothic)", "Stealth"],
+    gT: ["Rapid Reaction", "Double Team", "Frenzy", "Battle Rage"]
+  })
+}));
+
+// Красные Скорпионы (опциональное геносемя, «Жабья Книга Псайкеров»): неизвестное основание
+// (могут считаться наследниками Детей Императора или Ультрамаринов).
+if (!LEGIONS.some(l => l.id === "RS")) LEGIONS.push(L("RS", "Красные Скорпионы", {
+  geneseed: "Неизвестное основание (опциональное правило, «Жабья Книга Псайкеров»). Отбор с младенчества на Заэбус Минор и боевой станции Бдение. Гиперактивная Железа Бетчера: урон плевка увеличен до 1d10, свойство Corrosive (4), дополнительный переброс с выбором лучшего поверх прочих бонусов.",
+  culture: "«Всезнание Кодекса» — даёт Common Lore (War)+10, Scholastic Lore (Tactica Imperialis)+10, Forbidden Lore (Codex Astartes)+10, Enemy (Инквизиция или Адептус Биологис), Peer (Экклезиархия). Персонаж выбирает до 3 дружественных навыков независимо от Покровительства. Stealth всегда враждебен (любое скрытное действие требует теста W+0, иначе отказ в пользу открытого действия). Терминаторская броня на старте +1 R; Ветеран Ордена (50+ миссий) снижает стартовую редкость Mk IV Maximus и Relic Blade («Слеза Скорпиона») на −1 R.",
+  curse: "«Чистота Геносемени» — не получает мутаций при 10 и 30 Cor и имеет Преимущество на все тесты сопротивления мутациям. Еретики могут целенаправленно охотиться на носителя ради жертвоприношения его исключительно чистого геносемени.",
+  cult: cultOf({
+    hS: ["Stealth"],
+    gS: ["Common Lore (War)+10", "Scholastic Lore (Tactica Imperialis)+10", "Forbidden Lore (Codex Astartes)+10"],
+    gT: ["Enemy (Инквизиция или Адептус Биологис)", "Peer (Экклезиархия)"]
+  })
 }));
 
 /**

@@ -218,16 +218,24 @@ export function physioRerolls(actor) {
   return out;
 }
 
-/** Предмет-оружие «Кислотный Плевок» (Железа Бетчера, стр. 487). */
-export function betcherSpitData() {
+/** Предмет-оружие «Кислотный Плевок» (Железа Бетчера, стр. 487; гиперактивная у Красных Скорпионов). */
+export function betcherSpitData(actor = null) {
+  const p = actor ? physiology(actor) : null;
+  const up = p?.muts?.betcherUpgrade || null;
+  const isRS = Boolean(up) || (p?.astartes && p?.legion?.id === "RS");
+  const damage = up?.damage || (isRS ? "1d10" : "1d5");
+  const corrosiveRating = Number(up?.corrosive) || (isRS ? 4 : 3);
+  const rerollNote = (up?.rerollBest || isRS)
+    ? " Гиперактивная Железа Бетчера (Красные Скорпионы): урон 1d10, Corrosive (4), дополнительный переброс с выбором лучшего поверх прочих бонусов."
+    : "";
   return {
     name: "Acid Spit / Кислотный Плевок", type: "weapon", img: "icons/svg/poison.svg",
     flags: { "warhammer-dbc": { geneOrgan: "betcher" } },
     system: {
-      weaponClass: "ranged", weaponType: "Естественное", range: 3, damage: "1d5", damageType: "chemical",
+      weaponClass: "ranged", weaponType: "Естественное", range: 3, damage, damageType: "chemical",
       penetration: 4, rof_single: 1, rof_semi: 0, rof_full: 0, magazineCur: 0, magazineMax: 0,
-      weaponProps: [{ key: "corrosive", rating: 3 }, { key: "independent" }, { key: "precise" }],
-      special: "Железа Бетчера: только если рот не закрыт шлемом/респиратором/ребризером. При попадании в глаза — Blinding (3). Медленно перегрызает решётки и кандалы (10 мин – 1 ч), кроме пластека и адамантия.",
+      weaponProps: [{ key: "corrosive", rating: corrosiveRating }, { key: "independent" }, { key: "precise" }],
+      special: `Железа Бетчера: только если рот не закрыт шлемом/респиратором/ребризером. При попадании в глаза — Blinding (3). Медленно перегрызает решётки и кандалы (10 мин – 1 ч), кроме пластека и адамантия.${rerollNote}`,
       equipped: true, quality: "common"
     }
   };

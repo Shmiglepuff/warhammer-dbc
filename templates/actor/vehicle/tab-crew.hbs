@@ -28,6 +28,27 @@
         <div class="shx-hintline">Орудие привязывается к месту на вкладке «Бой» (раздел «Установка»). Персонаж на месте оператора даёт своё BS при стрельбе.</div>
       </section>
 
+      {{#if crewTalents.count}}
+      <section class="shx-panel vhx-crew-talents-panel">
+        <header class="shx-ph"><i class="fa-solid fa-medal"></i><span>Активные таланты экипажа</span><em>{{crewTalents.count}}</em></header>
+        {{#if crewTalents.summaryChips.length}}
+        <div class="vhx-ct-summary">
+          {{#each crewTalents.summaryChips as |c|}}<span class="vhx-fx-chip tone-{{c.tone}}">{{c.text}}</span>{{/each}}
+        </div>
+        {{/if}}
+        <div class="vhx-ct-list">
+          {{#each crewTalents.matched as |m|}}
+          <div class="vhx-ct-row">
+            <span class="vhx-role"><i class="fa-solid {{m.icon}}"></i>{{m.roleLabel}}</span>
+            <b class="vhx-ct-actor">{{m.actorName}}</b>
+            <span class="shx-tag ok">{{m.name}}</span>
+            <span class="vhx-ct-sum">{{m.summary}}</span>
+          </div>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
       <section class="shx-panel shx-refs">
         <header class="shx-ph"><i class="fa-solid fa-book-open"></i><span>Действия экипажа</span></header>
         {{#each crewActions as |a|}}<div class="shx-ref-row"><b>{{a.name}}</b><em>{{a.action}} · {{a.type}}</em><span>{{a.desc}}</span></div>{{/each}}

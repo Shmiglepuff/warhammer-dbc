@@ -622,6 +622,12 @@ const DPOISON = (name, rarity, vector, effect, description, poisonOpts = {}) => 
     poisonVector: poisonOpts.poisonVector || [vector],
     poisonTestChar: poisonOpts.poisonTestChar || "t",
     poisonTestMod: poisonOpts.poisonTestMod ?? 0,
+    ...(poisonOpts.duration ? { duration: poisonOpts.duration } : {}),
+    ...(poisonOpts.poisonDamageFormula ? { poisonDamageFormula: poisonOpts.poisonDamageFormula } : {}),
+    ...(poisonOpts.poisonGrantsCondition ? { poisonGrantsCondition: poisonOpts.poisonGrantsCondition, poisonGrantsConditionLevel: poisonOpts.poisonGrantsConditionLevel ?? 1 } : {}),
+    ...(poisonOpts.ignoresArmorSealed ? { ignoresArmorSealed: true } : {}),
+    ignoresResistanceTalents: true,
+    ...(poisonOpts.detoxRollThreshold ? { detoxRollThreshold: poisonOpts.detoxRollThreshold } : {}),
     poisonEffect: `${poisonOpts.poisonEffect || effect} ${DPOISON_NOTE}`
   }
 });
@@ -636,14 +642,19 @@ const DALCH = (name, rarity, base, sl, occult, xeno, opts = {}) => ({
     book: "aeldari-branches",
     description: opts.description || `Алхимия Друкхари (R ${rarity}). Действует 10 минут, только на друкхари (для мон-кай — Яд Best.Q; адаптация для мон-кай требует Forbidden Lore (Xenobiology)+20 и имеет Токсичность R+2). Ручной крафт: Рецепт (R+1), Trade (Chymist)+20 и Scholastic Lore (Chymistry)+10 (1 доза/смену, +1d3 с пленного чемпиона до ½ T.b окр.▲).`,
     drugCategory: "narcotic", deliveryMethod: "injection", availability: rarity, quantity: 1,
-    duration: "10 минут",
+    duration: opts.duration || "10 минут",
+    toxicity: opts.toxicity ?? 2,
     effect: `${opts.prefix ? opts.prefix + " " : ""}Базовый: ${base}. | Trade (Chymist)+20: ${sl}. | Scholastic Lore (Occult)+20: ${occult}. | Forbidden Lore (Xenobiology)+20: ${xeno}`,
-    ...(opts.statMods ? { statMods: opts.statMods } : {}),
+    statMods: { ...(opts.statMods || {}) },
     specialEffects: { customEffect: base, ...(opts.specialEffects || {}) },
+    ...(opts.alchemyTiers ? { alchemyTiers: opts.alchemyTiers } : {}),
     hasAfterEffect: true,
     afterEffect: ALCH_POST,
+    afterEffectStatMods: { ...(opts.afterEffectStatMods || {}) },
+    afterEffectCharDamage: { stat: "", formula: "", ...(opts.afterEffectCharDamage || {}) },
     afterEffectSpecial: {
       grantsFatigue: rarity,
+      painCost: rarity * 5,
       customEffect: `Оплатить ${rarity * 5} Боли (не единоразово), иначе нет доступа к механике Боли; Токсичность 2.`,
       ...(opts.afterEffectSpecial || {})
     }
@@ -657,6 +668,7 @@ export const DRUKHARI_CHEMISTRY = [
     "Ферроопасный токсин-газ Гемункулов Комморы из неорганических нанофагов, расплавляющий броню и технику.",
     {
       poisonVector: ["gas"], poisonTestChar: "t", poisonTestMod: 0,
+      ignoresArmorSealed: true,
       poisonEffect: "Эффект 5. Газ Corrosive (2): пробивает респираторы/противогазы, повреждает только броню (не органику). По технике — Corrosive (4), снижает броню до 1 и урон в структуру. Существа с Machine получают урон по правилам Corrosive."
     }),
   DPOISON("Токсин Нихтовермида / Nichtovermid Toxin", 5, "wound",
@@ -664,57 +676,87 @@ export const DRUKHARI_CHEMISTRY = [
     "Редчайший токсин Ковена Эбенового Жала, превращающий жертву в личинку нихтовермида.",
     {
       poisonVector: ["wound", "injection", "contact"], poisonTestChar: "t", poisonTestMod: -60,
+      duration: "3 раунда", poisonGrantsCondition: "blinded", poisonGrantsConditionLevel: 2,
+      detoxRollThreshold: 9,
       poisonEffect: "Эффект 5. Тест T−60: за 2 раунда потеря Natural Armour, T.b в поглощении и зрения; на 3-й раунд кокон (2 AP, ран = T.b×5). Не разрушен за 2 раунда — на 3-й раунд после куколки превращение в червя нихтовермида (WS/BS=5, S/T/A=20, ≤0.5 SPD, 12 ран, потеря имплантов/трейтов/талантов/навыков, снаряжение отделяется). Детокс: 1d10, на 1–9 не выводит."
     }),
 
   // ── Плод Медузы (R3) ──
   // Медуза копит нарост за каждое очко Боли, полученное кем-то в радиусе W м
-  // (кроме неё самой), максимум W.b+1 наростов. Пять наростов → один плод.
+  // (кроме неё самой), максимум W.b+T.b+1 наростов. Пять наростов → один плод.
   {
     name: "Плод Медузы / Medusae Fruit", type: "drug", img: IMG,
     system: {
       drukhari: true,
       book: "aeldari-branches",
-      description: "R 3. Драгоценнейший наркотик Комморы: плод, выросший на щупальцах Медузы из эмоций её жертв. Для друкхари очищает разум и позволяет заново ощущать эмоции добычи.",
+      description: "R 3. Драгоценнейший наркотик Комморага: плод, выросший на щупальцах Медузы из эмоций её жертв. Для друкхари очищает разум и позволяет заново ощущать эмоции добычи.",
       drugCategory: "narcotic", deliveryMethod: "pill", availability: 3, quantity: 1,
-      quality: "common", duration: "см. эффект",
+      quality: "common", duration: "1d5 раундов", toxicity: 2,
+      statMods: {},
       effect:
-        "Приём: таблетка (откусить кусок). Эффект зависит от типа существа.\n\n"
+        "Приём: таблетка. Эффект зависит от типа существа.\n\n"
         + "• НЕ-ПСАЙКЕР НЕ-ДРУКХАРИ: тест W−30. Эмоции жертв накрывают каждую клетку тела. "
         + "Успех — 1d5 раундов ощущает поток эмоций, затем он уходит. Провал — тест T−20: "
-        + "при успехе кома на 1d10 недель (после выхода ещё 1d5 месяцев не ощущает сильных эмоций), "
-        + "при провале существо погибает от силы эмоций.\n\n"
+        + "при успехе кома на 1d10 недель, при провале существо погибает от силы эмоций.\n\n"
         + "• ПСАЙКЕР НЕ-ДРУКХАРИ: тест W−60. Успех — 1d5 раундов в начале каждого своего хода вызывает "
-        + "феномен с бонусом +40 (если он становится варп-прорывом — с бонусом +20). Провал — псайкера "
-        + "разрывает потоком эмоций: два варп-прорыва с бонусом +10, сам псайкер впадает в кому.\n\n"
-        + "• ДРУКХАРИ: автоматический успех во всех тестах. На 10 минут: в начале каждого своего хода "
-        + "+1 очко Боли, все внешние источники приносят на +1 очко Боли больше; цена трат Боли снижена "
-        + "на 4 (обычно до 4); дополнительное Полное действие; до WS.b атак в раунд; трейт From Beyond.\n\n"
-        + "• ПСАЙКЕР-ДРУКХАРИ: как друкхари. Если плод съела сама Медуза — она восстанавливает урон "
-        + "во всех характеристиках и снимает всю усталость.",
+        + "Феномен с бонусом +40. Провал — псайкера разрывает потоком эмоций: два варп-прорыва с бонусом +10, "
+        + "сам псайкер впадает в кому.\n\n"
+        + "• ДРУКХАРИ: автоматический успех во всех тестах. В течение 1d5 Раундов: в начале каждого своего хода "
+        + "+1 Очко Боли, все внешние источники приносят на +1 Очко Боли больше; цена трат способностей за Очки Боли "
+        + "снижена на 4 (мин. 1); дополнительное Полное действие; до WS.b атак в раунд; Черта From Beyond.",
       specialEffects: {
-        customEffect: "Друкхари (10 мин): +1 Боль/ход, +1 Боль от внешних источников, цена трат Боли −4, доп. Полное действие, до WS.b атак/раунд, From Beyond."
+        painPerTurn: 1,
+        externalPainBonus: 1,
+        painCostDiscount: 4,
+        extraFullAction: 1,
+        grantsTrait: "From Beyond",
+        customEffect: "Друкхари (1d5 раундов): +1 Боль/ход, +1 Боль от внешних источников, цена трат Боли −4 (мин. 1), доп. Полное действие, до WS.b атак/раунд, From Beyond."
       },
       hasAfterEffect: true,
       afterEffect: "Не-друкхари: 1d5 часов смешанные и хаотичные эмоции. Друкхари: без эффекта.",
+      afterEffectStatMods: {},
+      afterEffectSpecial: {
+        customEffect: "Не-друкхари: 1d5 часов смешанные и хаотичные эмоции. Друкхари: без пост-эффекта."
+      },
       addiction: {
         hasAddiction: true, isAddicted: false, minDose: 1, testChar: "wp", testMod: 30, frequency: "1 день",
-        penalty: "Зависимость 1 | тест W+30 | срок 1 день. Персонаж становится параноидальным, безумным, любвеобильным, похотливым, счастливым, агрессивным, грустным, пессимистичным, оптимистичным, маниакальным, злобным, гневливым и паникующим одновременно. Снять эффект можно только съев ещё один Плод Медузы."
+        penalty: "Зависимость 1 | тест W+30 | срок 1 день. Персонаж становится параноидальным, безумным, любвеобильным, похотливым, счастливым, агрессивным, грустным, пессимистичным, оптимистичным, маниакальным, злобным, гневливым и паникующим одновременно. Переизбыток эмоций даёт штраф −40 на все действия, поскольку невозможно сосредоточиться на чём-либо."
       }
     }
   },
 
   // ── Алхимические стимуляторы (R1) ──
   DALCH("Серпентин / Serpentin", 1, "+10 WS и A", "Бонус +20 (WS и A)", "Unnatural WS и A +2", "Срок увеличен до 30 минут",
-    { statMods: { ws: 10, ag: 10 } }),
+    {
+      statMods: { ws: 10, ag: 10 },
+      alchemyTiers: { base: { ws: 10, ag: 10 }, chymist: { ws: 20, ag: 20 }, occult: { unnaturalWs: 2, unnaturalAg: 2 }, xeno: { durationMin: 30 } }
+    }),
   DALCH("Выжигающий Змей", 1, "+10 BS и P", "Бонус +20 (BS и P)", "Unnatural BS и P +2", "Срок увеличен до 30 минут",
-    { statMods: { bs: 10, per: 10 } }),
+    {
+      statMods: { bs: 10, per: 10 },
+      alchemyTiers: { base: { bs: 10, per: 10 }, chymist: { bs: 20, per: 20 }, occult: { unnaturalBs: 2, unnaturalPer: 2 }, xeno: { durationMin: 30 } }
+    }),
   DALCH("Кошмарная Сила", 1, "+10 S", "Brutal Charge (2)", "Unnatural S +2; Bulging Biceps, Overpower", "Срок увеличен до 30 минут",
-    { statMods: { s: 10 } }),
+    {
+      statMods: { s: 10 },
+      alchemyTiers: { base: { s: 10 }, chymist: { brutalCharge: 2 }, occult: { unnaturalS: 2, grantsTalents: ["Bulging Biceps", "Overpower"] }, xeno: { durationMin: 30 } }
+    }),
   DALCH("Боленос", 1, "+10 T, уменьшает критический урон на 2", "Уменьшает любой не мистический урон на 2", "Unnatural T +2; −2 по таблице Критов", "Срок увеличен до 30 минут",
-    { statMods: { t: 10 } }),
-  DALCH("Расщеплённый Разум", 1, "+10 W против варпа", "Бонус +20 (W против варпа)", "Удваивает Поглощение Варп-Урона", "Срок увеличен до 30 минут"),
-  DALCH("Истинное Безумие", 1, "+20 на тесты Морали", "Бонус +40 (Мораль)", "½ бонуса на Запугивание", "Срок увеличен до 30 минут"),
+    {
+      statMods: { t: 10 },
+      specialEffects: { reduceCritDamage: 2, customEffect: "+10 T, уменьшает критический урон на 2" },
+      alchemyTiers: { base: { t: 10, reduceCritDamage: 2 }, chymist: { reduceDamageOnHit: 2 }, occult: { unnaturalT: 2, critTableMod: -2 }, xeno: { durationMin: 30 } }
+    }),
+  DALCH("Расщеплённый Разум", 1, "+10 W против варпа", "Бонус +20 (W против варпа)", "Удваивает Поглощение Варп-Урона", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { bonusVsWarp: 10, customEffect: "+10 W против варпа" },
+      alchemyTiers: { base: { bonusVsWarp: 10 }, chymist: { bonusVsWarp: 20 }, occult: { doubleWarpSoak: true }, xeno: { durationMin: 30 } }
+    }),
+  DALCH("Истинное Безумие", 1, "+20 на тесты Морали", "Бонус +40 (Мораль)", "½ бонуса на Запугивание", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { bonusMorale: 20, customEffect: "+20 на тесты Морали" },
+      alchemyTiers: { base: { bonusMorale: 20 }, chymist: { bonusMorale: 40 }, occult: { intimidateHalfBonus: true }, xeno: { durationMin: 30 } }
+    }),
   DALCH("Глоток Возрождения", 1,
     "Уменьшает время восстановления после Операций/Возрождения на 1d3 дня (мин. 1)",
     "Уменьшает время восстановления на 2d3 дня (мин. 1)",
@@ -722,23 +764,72 @@ export const DRUKHARI_CHEMISTRY = [
     "Позволяет применять Операции и Возрождения на необычных существах, включая машины, но не демонов.",
     {
       prefix: "Входит в состав Аптечек Best.Q. Нужно давать сразу при Воскрешении/Операции.",
-      description: "Алхимия Друкхари (R 1). Входит в состав Аптечек Best.Q; нужно давать сразу при Воскрешении/Операции. Только для друкхари (для мон-кай — Яд Best.Q; адаптация требует Forbidden Lore (Xenobiology)+20, Токсичность R+2). Рецепт R+1."
+      description: "Алхимия Друкхари (R 1). Входит в состав Аптечек Best.Q; нужно давать сразу при Воскрешении/Операции. Только для друкхари (для мон-кай — Яд Best.Q; адаптация требует Forbidden Lore (Xenobiology)+20, Токсичность R+2). Рецепт R+1.",
+      specialEffects: {
+        recoveryDaysFormula: "1d3",
+        healCharDamageOccult: "1d10",
+        resurrectionModOccult: 10,
+        customEffect: "Уменьшает время восстановления после Операций/Возрождения на 1d3 дня (мин. 1)"
+      },
+      alchemyTiers: { base: { recoveryDaysFormula: "1d3" }, chymist: { recoveryDaysFormula: "2d3" }, occult: { healCharDamage: "1d10", resurrectionMod: 10 }, xeno: { appliesToNonLiving: true } }
     }),
 
   // ── R2 ──
-  DALCH("Гипекс", 2, "+S.b от ½ SPD (окр. ▲)", "+S.b от SPD", "+1 Реакция", "Срок увеличен до 30 минут"),
-  DALCH("Ускоритель", 2, "+1 попадание множественной Атакой", "Каждое попадание множественной атаки можно нацелить в отдельную конечность", "Можно провести вторую Быструю Атаку со штрафом −20", "Срок увеличен до 30 минут"),
+  DALCH("Гипекс", 2, "+S.b от ½ SPD (окр. ▲)", "+S.b от SPD", "+1 Реакция", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { strengthBonusFromHalfSpd: true, customEffect: "+S.b от ½ SPD (окр. ▲)" },
+      alchemyTiers: { base: { strengthBonusFromHalfSpd: true }, chymist: { strengthBonusFromSpd: true }, occult: { extraReactions: 1 }, xeno: { durationMin: 30 } }
+    }),
+  DALCH("Ускоритель", 2, "+1 попадание множественной Атакой", "Каждое попадание множественной атаки можно нацелить в отдельную конечность", "Можно провести вторую Быструю Атаку со штрафом −20", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { extraMultiAttackHits: 1, customEffect: "+1 попадание множественной Атакой" },
+      alchemyTiers: { base: { extraMultiAttackHits: 1 }, chymist: { calledShotPerHit: true }, occult: { extraSwiftAttackPenalty: -20 }, xeno: { durationMin: 30 } }
+    }),
   DALCH("Капля Бессмертия", 2, "Regeneration (1)", "Regeneration (3), автоуспех на тест активации регенерации", "Undying", "Stuff Of Nightmares",
-    { specialEffects: { healsWoundsPerRound: "1", customEffect: "Regeneration (1)" } }),
-  DALCH("Быстрее Мысли", 2, "½ I.b (окр. ▲) к Инициативе", "+I.b к Инициативе", "+2 Полудействия и +1 Атака в первый раунд", "Срок увеличен до 30 минут"),
-  DALCH("Жажда Крови", 2, "+10 на тесты до конца след. хода после нанесения крит. урона или урона в ближнем бою", "+10 на тесты после получения атаки до конца след. хода", "Эффект суммируется до +30", "Срок увеличен до 30 минут"),
+    {
+      specialEffects: { healsWoundsPerRound: "1", regenerationRating: 1, customEffect: "Regeneration (1)" },
+      alchemyTiers: { base: { regeneration: 1 }, chymist: { regeneration: 3, regenAutoPass: true }, occult: { grantsTrait: "Undying" }, xeno: { grantsTrait: "Stuff of Nightmares" } }
+    }),
+  DALCH("Быстрее Мысли", 2, "½ I.b (окр. ▲) к Инициативе", "+I.b к Инициативе", "+2 Полудействия и +1 Атака в первый раунд", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { initBonusFormula: "ceil(I.b/2)", customEffect: "½ I.b (окр. ▲) к Инициативе" },
+      alchemyTiers: { base: { initFromHalfIb: true }, chymist: { initFromIb: true }, occult: { firstRoundExtraHalfActions: 2, firstRoundExtraAttacks: 1 }, xeno: { durationMin: 30 } }
+    }),
+  DALCH("Жажда Крови", 2, "+10 на тесты до конца след. хода после нанесения крит. урона или урона в ближнем бою", "+10 на тесты после получения атаки до конца след. хода", "Эффект суммируется до +30", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { onMeleeOrCritTestBonus: 10, maxStackBonus: 10, customEffect: "+10 на тесты до конца след. хода после нанесения крит. урона или урона в ближнем бою" },
+      alchemyTiers: { base: { onMeleeOrCritTestBonus: 10 }, chymist: { onHitTakenTestBonus: 10 }, occult: { maxStackBonus: 30 }, xeno: { durationMin: 30 } }
+    }),
   DALCH("Кожеметалл", 2, "Иммунитет к Усталости", "Иммунитет к Ядам (Рана) и Кровотечению", "Иммунитет к Экстремальному урону", "Срок увеличен до 30 минут",
-    { specialEffects: { noFatigueFromMarch: true, customEffect: "Иммунитет к Усталости" } }),
+    {
+      specialEffects: { immuneToFatigue: true, noFatigueFromMarch: true, customEffect: "Иммунитет к Усталости" },
+      alchemyTiers: { base: { immuneToFatigue: true }, chymist: { immuneWoundPoisons: true, immuneBleeding: true }, occult: { immuneExtremeDamage: true }, xeno: { durationMin: 30 } }
+    }),
 
   // ── R3 ──
-  DALCH("Адреносвет", 3, "+1 Одиночная Атака со штрафом −20", "Атака без штрафа", "+2 Одиночные Атаки", "Срок увеличен до 30 минут"),
-  DALCH("Могильный Лотос", 3, "Tearing рукопашному оружию", "Felling (+½ S.b, окр. ▲)", "+1 кубик для Tearing", "Срок увеличен до 30 минут"),
-  DALCH("Презрение Мясника", 3, "+1 Реакция для Боли", "+2 Реакции для Боли", "+1 Боли автоматически при Экстремальном Уроне", "Срок увеличен до 30 минут"),
-  DALCH("Вечная Ненависть", 3, "Рукопашные атаки получают Proven (2/+1)", "Рукопашные атаки получают Proven (3/+1)", "Рукопашные атаки получают Extreme (9/−1)", "Срок увеличен до 30 минут"),
-  DALCH("Мучитель", 3, "+Очки Боли ко всем тестам", "+2×Очки Боли ко всем тестам", "Трата Боли даёт и Усиление, и Переброс при выборе одной из опций", "Срок увеличен до 30 минут")
+  DALCH("Адреносвет", 3, "+1 Одиночная Атака со штрафом −20", "Атака без штрафа", "+2 Одиночные Атаки", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { extraStandardAttacks: 1, extraAttackPenalty: -20, customEffect: "+1 Одиночная Атака со штрафом −20" },
+      alchemyTiers: { base: { extraStandardAttacks: 1, extraAttackPenalty: -20 }, chymist: { extraStandardAttacks: 1, extraAttackPenalty: 0 }, occult: { extraStandardAttacks: 2, extraAttackPenalty: 0 }, xeno: { durationMin: 30 } }
+    }),
+  DALCH("Могильный Лотос", 3, "Tearing рукопашному оружию", "Felling (+½ S.b, окр. ▲)", "+1 кубик для Tearing", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { meleeAddProps: ["tearing"], customEffect: "Tearing рукопашному оружию" },
+      alchemyTiers: { base: { meleeAddProps: ["tearing"] }, chymist: { meleeFellingHalfSb: true }, occult: { extraTearingDice: 1 }, xeno: { durationMin: 30 } }
+    }),
+  DALCH("Презрение Мясника", 3, "+1 Реакция для Боли", "+2 Реакции для Боли", "+1 Боли автоматически при Экстремальном Уроне", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { painExtraReactions: 1, customEffect: "+1 Реакция для Боли" },
+      alchemyTiers: { base: { painExtraReactions: 1 }, chymist: { painExtraReactions: 2 }, occult: { painOnExtremeDamage: 1 }, xeno: { durationMin: 30 } }
+    }),
+  DALCH("Вечная Ненависть", 3, "Рукопашные атаки получают Proven (2/+1)", "Рукопашные атаки получают Proven (3/+1)", "Рукопашные атаки получают Extreme (9/−1)", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { meleeAddProps: [{ key: "proven", rating: 2, rating2: 1 }], customEffect: "Рукопашные атаки получают Proven (2/+1)" },
+      alchemyTiers: { base: { meleeProven: [2, 1] }, chymist: { meleeProven: [3, 1] }, occult: { meleeExtreme: [9, -1] }, xeno: { durationMin: 30 } }
+    }),
+  DALCH("Мучитель", 3, "+Очки Боли ко всем тестам", "+2×Очки Боли ко всем тестам", "Трата Боли даёт и Усиление, и Переброс при выборе одной из опций", "Срок увеличен до 30 минут",
+    {
+      specialEffects: { testBonusPerPain: 1, customEffect: "+Очки Боли ко всем тестам" },
+      alchemyTiers: { base: { testBonusPerPain: 1 }, chymist: { testBonusPerPain: 2 }, occult: { painSpendBothBoostAndReroll: true }, xeno: { durationMin: 30 } }
+    })
 ];

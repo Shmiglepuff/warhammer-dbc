@@ -12,6 +12,12 @@ import { hasHomeworld, parseFriendlyLoreSpecs } from "./homeworlds.mjs";
 import { specialtyMatches } from "./skills.mjs";
 import { resolveActorFrameState } from "./implant-mechanics.mjs";
 import { isAeldariBranch } from "./aeldari-branches.mjs";
+import {
+  isArchetypeFriendlyChar,
+  isAffiliationFriendlySkill,
+  isAffiliationFriendlyTalent
+} from "./archetype-passives.mjs";
+import { isWave6FriendlyChar, isWave6FriendlySkill } from "./legion-curses-subraces.mjs";
 import { shadowSkillCategory } from "../elite/chaos-rules.mjs";
 
 // Склонности характеристик (стр. 24): Хар → [склонность хар-ки, склонность спец.].
@@ -293,6 +299,10 @@ export function racialAffinityShift(actor, kind, keyOrBranches) {
     if (sub === "eldanar" && Array.isArray(sys.eldanarFriendlyChars) && sys.eldanarFriendlyChars.includes(ck)) {
       out.forceCat = "ally";
     }
+    // Базовые архетипы (Благородная Евгеника / Noble Eugenics — 2 выбранные хар-ки, Драконий Принц) и субрасы Wave 6.
+    if (isArchetypeFriendlyChar(actor, ck) || isWave6FriendlyChar(actor, ck)) {
+      out.forceCat = "ally";
+    }
     return out;
   }
 
@@ -300,6 +310,10 @@ export function racialAffinityShift(actor, kind, keyOrBranches) {
     // Исследовательская станция («Погоня за знаниями»): выбранные Scholastic/Forbidden Lore всегда Дружественны.
     const lore = _extractLoreGroupAndSpec(keyOrBranches);
     if (lore.group && lore.spec && isResearchFriendlyLore(actor, lore.group, lore.spec)) {
+      out.forceCat = "ally";
+    }
+    // Полки Астра Милитарум, Ордена Сороритас, Малые Ордосы и субрасы/происхождения Wave 6.
+    if (isAffiliationFriendlySkill(actor, keyOrBranches) || isWave6FriendlySkill(actor, keyOrBranches)) {
       out.forceCat = "ally";
     }
     const sk = _normalizeSkillKey(keyOrBranches);
@@ -377,6 +391,10 @@ export function racialAffinityShift(actor, kind, keyOrBranches) {
     if (sys.world === "ilSaraidh" && /паранойя|paranoia/i.test(joined)) { out.forceCat = "ally"; out.shift = 0; }
     if (sys.drukhariFaction === "kab_oniksovogo_shrama" && /resistance.*(?:psychic|психо)|сопротивлен.*(?:psychic|психо)|gaze\s+into\s+abyss|взгляд\s+в\s+бездн/i.test(joined)) {
       out.shift += 1;
+    }
+    // Полки Астра Милитарум, Ордена Сороритас и Малые Ордосы: дружественные таланты.
+    if (isAffiliationFriendlyTalent(actor, branches)) {
+      out.forceCat = "ally";
     }
     return out;
   }
@@ -633,8 +651,8 @@ export function skillAffinityCat(itemApts, charApts, cultCat = null, actor = nul
   if (override) return override;
   const baseCat = cultCat || virtueCatForSkill(actor, itemApts, opts) || aptitudeCat(charApts, itemApts);
   if (!actor || cultCat) return baseCat;
-  const gKey = opts?.group ?? opts?.groupKey ?? "";
   const gSpec = opts?.spec ?? opts?.specialty ?? "";
+  const gKey = opts?.group ?? opts?.groupKey ?? (gSpec ? (opts?.skillKey ?? opts?.skill ?? "") : "");
   const skillId = (gKey && gSpec)
     ? { group: gKey, spec: gSpec, specialty: gSpec }
     : (opts?.skillKey ?? opts?.skill ?? gKey ?? opts?.name ?? "");

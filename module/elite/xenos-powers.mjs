@@ -10,22 +10,20 @@ export async function powerWeapons(actor, family) {
   if (family === "fangs") {
     // DoomBC, стр. 108. Оба профиля получают S.b обычным расчётом рукопашной атаки.
     if (!has(actor, family)) return [];
-    return [2, 7].map(x => ({
-      type: "weapon", name: x === 2 ? "Щупальца" : "Укус", flags: { [NS]: { xenosPower: family + "/" + x } },
+    return [["tentacles", "Щупальца"], ["bite", "Укус"]].map(([id, name]) => ({
+      type: "weapon", name, flags: { [NS]: { xenosPower: family + "/" + id } },
       system: {
-        weaponClass: "melee", weaponType: "primitive", damage: "1d10+" + x, damageType: "rending",
-        penetration: x, range: x === 2 ? 5 : 0, balance: -2, weight: 0,
-        special: x === 2 ? "Кнут; Досягаемость 2–5" : "Досягаемость 0",
-        weaponProps: [{ key: "reinforced" }, { key: x === 2 ? "flexible" : "tearing" }]
+        weaponClass: "melee", weaponType: "primitive", damage: "1d10+2", damageType: "rending",
+        penetration: 2, range: id === "tentacles" ? 5 : 0, balance: -2, weight: 0,
+        special: id === "tentacles" ? "Кнут; Досягаемость 2–5" : "Досягаемость 0",
+        weaponProps: [{ key: "reinforced" }, { key: id === "tentacles" ? "flexible" : "tearing" }]
       }
     }));
   }
   const { AELDARI_WEAPONS } = await import("../constants/aeldari-weapons.mjs");
   const list = [];
   if (family === "medusa" && has(actor, "empath")) {
-    list.push(["eye", "Eyeburst"], ["empathy", "Empathy"], ["coma", "Coma"], ["flash", "Flash"], ["wave", "Wave of Empathy"]);
-    if (has(actor, "material")) list.push(["material", "Wave of Empathy"]);
-    if (has(actor, "emotional")) list.push(["emotional", "Emotional Explosion"]);
+    list.push(["eye", "Eyeburst"], ["empathy", "Empathy"], ["coma", "Coma"]);
   }
   if (family === "doom" && has(actor, "conductor")) {
     const herald = has(actor, "herald");
@@ -37,14 +35,7 @@ export async function powerWeapons(actor, family) {
     const source = AELDARI_WEAPONS.find(i => i.name.endsWith(" / " + name));
     if (!source) return null;
     const { system } = structuredClone(source);
-    let label = source.name;
-    if (key === "material") {
-      label = "Материальное Крушение / Material Wreck";
-      system.damage = "2d10";
-      system.weaponProps = system.weaponProps.filter(p => p.key !== "warpWeapon");
-      system.description = system.notes = "Вариант Волны Эмпатии против техники. Тест W, 2d10 + бPR + Боль, Pen ×3 от Боли. Полное действие, 1 Усталость.";
-    }
-    return { type: "weapon", name: label, system, flags: { [NS]: { xenosPower: family + "/" + key } } };
+    return { type: "weapon", name: source.name, system, flags: { [NS]: { xenosPower: family + "/" + key } } };
   }).filter(Boolean);
 }
 async function prepareWeapons(ctx, family) {
@@ -61,7 +52,7 @@ async function prepareWeapons(ctx, family) {
   const html = "<p>Атаки появятся в инвентаре как отдельные профили оружия. Для усиления обновляются только ранее созданные этой кнопкой профили.</p>"
     + todo.map((doc, i) => "<p>" + check("power" + i, (managed(doc) ? "Обновить · " : "") + doc.name, true) + "</p>").join("")
     + (family === "fangs" ? "" : family === "doom" ? "<p>Расход заряда Губительного Пламени учитывает игрок.</p>"
-      : "<p>Профили используют W. Базовый PR и Очки Боли учитываются при каждой атаке.</p>");
+      : "<p>Профили используют W. Базовый PR учитывается при каждой атаке.</p>");
   const pick = await choose("Профили атак", "Добавить", html);
   if (!pick || !valid(ctx)) return;
   const create = [];
@@ -137,22 +128,30 @@ async function toggleRange(ctx) {
   if (xenoFlag(ctx.item, "xenosClose")) return ctx.item.unsetFlag(NS, "xenosClose");
   return ctx.item.setFlag(NS, "xenosClose", true);
 }
+async function toggleWarp(ctx) {
+  if (xenoFlag(ctx.item, "xenosStripWarp")) return ctx.item.unsetFlag(NS, "xenosStripWarp");
+  return ctx.item.setFlag(NS, "xenosStripWarp", true);
+}
 
 export function powerTools(actor, item, key, button) {
   if (key === "fangs") {
     button("fangs", "Естественное оружие", ctx => prepareWeapons(ctx, "fangs"));
-    return "Щупальца и укус · профили рукопашных атак по стр. 108.";
+    return "Щупальца и укус (2) · профили рукопашных атак по стр. 108.";
   }
-  if (key === "alien") return "Телепатия · игнорируются входящие эффекты, встречный тест и урон.";
+  if (key === "alien") return "Игнорируется Черта From Beyond противников.";
   if (key === "inevitable") return "Blast, Flush, Storm · избегание как от одиночного выстрела. Уклонение от психосил доступно в карточке урона.";
   if (key === "honoured") return "При победе во встречном тесте WS или S сохраняется разница успехов против Unnatural.";
+  if (key === "past") return "Нарост (W.b м, Своб.): W+10 vs W+0 (Страх, Ступор W.b р.). Плод при непогл. уроне: +1d5+бPR непогл. E в голову.";
   if (["empath", "material", "emotional"].includes(key)) {
-    if (has(actor, "empath")) button("medusa", "Профили атак", ctx => prepareWeapons(ctx, "medusa"));
+    if (key === "empath") button("medusa", "Профили атак", ctx => prepareWeapons(ctx, "medusa"));
+    if (key === "material") {
+      const stripped = !!xenoFlag(item, "xenosStripWarp");
+      button("warp", stripped ? "Вернуть Warp Weapon" : "Убрать Warp Weapon", toggleWarp);
+      return "Атаки Эмпата: " + (stripped ? "без Warp Weapon (можно вернуть)." : "с Warp Weapon (можно убрать перед атакой).");
+    }
+    if (key === "emotional") return "Экстремальные Ощущения действуют на все цели в поле зрения; повторное срабатывание за Реакцию.";
     const pr = Number(actor.system?.psyker?.rating || 0);
-    const pain = Number(actor.system?.fate?.value || 0);
-    if (key === "emotional") return "После попадания Страх W−" + (10 + 5 * pr) + " · иммунитет даёт +30.";
-    if (key === "material") return "Против техники · 2d10+" + (pr + pain) + " E · Pen " + (3 * pain) + ".";
-    return "Пять профилей через W. Базовый PR " + pr + " · Очки Боли " + pain + ".";
+    return "Три профиля через W (Незримые). Базовый PR " + pr + ".";
   }
   if (key === "conductor" || key === "herald") {
     if (has(actor, "conductor")) button("doom", "Профили атак", ctx => prepareWeapons(ctx, "doom"));

@@ -21,7 +21,7 @@ export function prepareArmorStats(ctx) {
   const { actor, system, items, buckets } = ctx;
 
   // ── Пассивные авто-бонусы от Путей Аэльдари ─────────────────────────────
-  const pathPassives = computePathPassives(system.paths);
+  const pathPassives = computePathPassives(system.paths, { alignment: system.alignment });
   system.pathCharBonus = pathPassives.charBonus;
 
   // ── Бонусы от надетой брони к характеристикам, ранам и особенностям силовой брони ─

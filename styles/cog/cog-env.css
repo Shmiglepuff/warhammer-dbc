@@ -25,7 +25,7 @@
   --fe: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", serif));
   --fd: var(--cs-f-num, var(--wf-data, "WH Tektur", sans-serif));
   position: absolute; inset: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: 5px; padding: 6px 8px 8px;
+  display: flex; flex-direction: column; gap: 5px; padding: 6px 8px 14px;
   color: var(--bone); font-family: var(--fl); font-variant-numeric: tabular-nums;
   color-scheme: dark;
   scrollbar-width: thin;
@@ -134,7 +134,7 @@
 @keyframes exBeat { 50% { opacity: .55; } }
 
 /* ── Живые погодные эффекты карточки обстановки ─────────────────────── */
-.wh-environment .ex-fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.wh-environment .ex-fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: clip; }
 .wh-environment .ex-fx i { position: absolute; inset: -50% -50% -50% -50%; opacity: 0; }
 .wh-environment .fx-rain .ex-fx i:nth-child(1), .wh-environment .fx-storm .ex-fx i:nth-child(1), .wh-environment .fx-acid .ex-fx i:nth-child(1) {
   opacity: .5; background: repeating-linear-gradient(105deg, transparent 0 9px, color-mix(in srgb, var(--c) 70%, transparent) 9px 10px, transparent 10px 23px); animation: exFall .5s linear infinite; }

@@ -7,8 +7,9 @@ import { SKILLS_DEF } from "../constants/skills.mjs";
 // Слева — инициатор, справа — оппонент. Допустимые замены перечислены отдельно.
 const tests = [
   ["Почтенный Мастер", "ws s", "ws s", "melee"],
-  ["Бритвенный Танец", "s+20", "s", "pull"],
+  ["Бритвенный Танец", "athletics.s+20", "athletics.s", "pull"],
   ["Мастер Зверей", "interrogate.per+10", "wp-10", "beast"],
+  ["Ламийский Поцелуй", "chymist+10", "t"],
   ["Ламеянский Поцелуй", "chymist+10", "t"],
   ["Ученик Яэлиндры", "int", "t", "toxic"],
   ["Спой Мне!", "interrogate", "wp"],

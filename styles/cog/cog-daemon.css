@@ -37,7 +37,7 @@
 }
 
 /* Варп-пламя: три языка поднимаются снизу и гаснут */
-.warhammer-dbc .daemon-sheet .dx-flames { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.warhammer-dbc .daemon-sheet .dx-flames { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: clip; }
 .warhammer-dbc .daemon-sheet .dx-flames i {
   position: absolute; bottom: -40%; width: 46%; height: 120%;
   border-radius: 50% 50% 40% 40%; filter: blur(14px); opacity: 0;

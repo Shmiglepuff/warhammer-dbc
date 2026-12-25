@@ -172,10 +172,10 @@ test("Ранги холода, одинаковые русские назван�
   const a = actor(ab("Cold of Darkness / Холод Тьмы"), ab("The Cold of Darkness / Холод Тьмы"),
     ab("Тьма Дом Родной", "talent", { xenosDark: true }), ab("Любые Руки… Любые!", "talent", { xenosHands: { combat: "", count: 3 } }));
   assert.equal(xenoOwned(a, "cold").length, 1);
-  assert.deepEqual(coldProfile(1), { rank: 0, radius: 24, mod: -10, fatigue: 2, damage: "1d5", veil: 2 });
+  assert.deepEqual(coldProfile(1), { rank: 0, radius: 6, mod: 10, fatigue: 2, damage: "1d5", noLastFatigue: true });
   assert.equal(coldProfile(2).damage, "1d5");
   assert.equal(coldProfile(3).damage, "2d5+3");
-  assert.deepEqual(coldProfile(4), { rank: 3, radius: 60, mod: -40, fatigue: 5, damage: "2d5+3", veil: 4 });
+  assert.deepEqual(coldProfile(4), { rank: 3, radius: 15, mod: -20, fatigue: 2, damage: "2d5+3", noLastFatigue: true });
   assert.equal(battleCount(a.items.at(-1), { id: "another" }), 0);
   prepareCharacterData(a);
   assert.equal(a.system.characteristics.t.bonus, 12);
@@ -245,26 +245,26 @@ test("Ламия ограничивает число получателей и �
   assert.equal(canBless(used, a, { uuid: "Actor.3" }, 1), false);
 });
 
-test("Медуза создаёт только доступные профили, подставляет W, бPR и текущие Очки Боли", async () => {
+test("Медуза создаёт три актуальных профиля Эмпата, подставляет W, бPR и переключение Warp Weapon", async () => {
   const a = actor(trait("Эмпат"));
-  a.system.fate.value = 6;
   a.system.psyker.rating = 7;
-  assert.equal((await powerWeapons(a, "medusa")).length, 5);
-  a.items.push(ab("Материальное Крушение"), ab("Эмоциональный Взрыв"));
   const docs = await powerWeapons(a, "medusa");
-  assert.equal(docs.length, 7);
+  assert.equal(docs.length, 3);
   for (const w of docs) assert.equal(xenosRangedStat(a, w), "wp");
   assert.equal(xenosRangedStat(actor(), docs[0]), "bs");
-  const [eye, empathy, coma, flash, wave, material] = docs;
-  assert.equal(attack(a, eye, false, eye.system.weaponProps).fx.dmg, 7);
-  assert.equal(attack(a, empathy, false).fx.pen, 6);
-  assert.equal(attack(a, coma, false).entries[0].rating, 4);
-  assert.equal(attack(a, flash, false).entries[0].rating, 4);
-  assert.equal(attack(a, wave, false).fx.dmg, 13);
-  assert.equal(attack(a, material, false).fx.pen, 18);
-  assert.equal(material.system.damage, "2d10");
-  assert.equal(material.system.weaponProps.some(e => e.key === "warpWeapon"), false);
-  assert.equal(wave.system.weaponProps.some(e => e.key === "warpWeapon"), true);
+  const [eye, empathy, coma] = docs;
+  const eyeRes = attack(a, eye, false, structuredClone(eye.system.weaponProps));
+  assert.equal(eyeRes.fx.dmg, 14);
+  assert.equal(eyeRes.fx.pen, 7);
+  assert.equal(eyeRes.entries.some(e => e.key === "warpWeapon"), true);
+  const empRes = attack(a, empathy, false, structuredClone(empathy.system.weaponProps));
+  assert.equal(empRes.fx.dmg, 7);
+  assert.equal(empRes.fx.pen, 7);
+  assert.equal(coma.system.weaponProps.find(e => e.key === "concussive")?.rating, 0);
+  const mat = ab("Материальное Крушение", "talent", { xenosStripWarp: true });
+  a.items.push(mat);
+  const stripped = attack(a, eye, false, structuredClone(eye.system.weaponProps));
+  assert.equal(stripped.entries.some(e => e.key === "warpWeapon"), false);
 });
 
 test("Житель Бездны усиливает атаки, щит и лечение независимо от первой выдачи", async () => {
@@ -480,7 +480,7 @@ test("Мерцание и яд · изменяется только подход
   assert.ok(applied.fx.xenosGlimmer);
   assert.ok(applied.entries.some(e=>e.key==="warpWeapon"));
   assert.ok(!attack(a,weapon("Меч"),true).fx.xenosGlimmer);
-  const poison={type:"drug",system:{drugCategory:"poison",poisonVector:["contact"],quantity:149}};
+  const poison={type:"drug",system:{drugCategory:"poison",poisonVector:["contact"],quantity:9}};
   assert.ok(!canDip(poison));
   poison.system.quantity++;
   assert.ok(canDip(poison));

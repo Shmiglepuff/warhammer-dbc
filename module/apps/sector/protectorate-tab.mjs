@@ -51,6 +51,7 @@ export function renderProtectorateTab(el, ctx) {
   const restore = captureScroll(prot);
   if (ensureProtLoaded()) {
     prot.innerHTML = _protUI.renderProtectorateView(D, mergedProtectorateAtlas());
+    _protUI.wireCampaignRetinueDrag?.(prot, { render: () => CB.refresh() });
   } else {
     prot.innerHTML = `<div class="px-empty"><i class="fa-solid fa-crown"></i><b>Загрузка консоли Протектората…</b></div>`;
   }

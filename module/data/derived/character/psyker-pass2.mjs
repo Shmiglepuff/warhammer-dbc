@@ -50,6 +50,10 @@ export function evaluatePsykerPass2(ctx) {
   let psyExtraReactions = 0;
   let psyForceFieldRating = 0;
   let psyForceFieldLabel = "";
+  let psyForceFieldNature = "warp";
+  let psyForceFieldType = "dome";
+  let psyForceFieldOverload = 0;
+  let psyForceFieldSourceId = "";
   const psySpecialTags = new Set();
 
   for (const pItem of sustainedSelfPowers) {
@@ -68,9 +72,14 @@ export function evaluatePsykerPass2(ctx) {
     if (pevFinal.fearRating > psyFearRating) psyFearRating = pevFinal.fearRating;
     if (pevFinal.sizeMod) psySizeMod += pevFinal.sizeMod;
     if (pevFinal.extraReactions > 0) psyExtraReactions += pevFinal.extraReactions;
-    if (pevFinal.forceFieldRating > psyForceFieldRating) {
+    const isPsyShieldOverloaded = Boolean(pItem.flags?.["warhammer-dbc"]?.shieldOverloaded);
+    if (!isPsyShieldOverloaded && pevFinal.forceFieldRating > psyForceFieldRating) {
       psyForceFieldRating = pevFinal.forceFieldRating;
       psyForceFieldLabel = pItem.name || "Пси-щит";
+      psyForceFieldNature = pevFinal.shieldNature || "warp";
+      psyForceFieldType = pevFinal.shieldType || "dome";
+      psyForceFieldOverload = Math.max(0, Number(pevFinal.overloadThreshold) || 0);
+      psyForceFieldSourceId = pItem.id || pItem._id || "";
     }
     for (const tag of pevFinal.specialTags) psySpecialTags.add(tag);
   }
@@ -145,7 +154,14 @@ export function evaluatePsykerPass2(ctx) {
   system.psyFlyerRating = psyFlyerRating;
   system.psyExtraReactions = psyExtraReactions;
   const psyFF = psyForceFieldRating > 0
-    ? { rating: psyForceFieldRating, label: psyForceFieldLabel || "Пси-щит" }
+    ? {
+        rating: psyForceFieldRating,
+        label: psyForceFieldLabel || "Пси-щит",
+        nature: psyForceFieldNature || "warp",
+        shieldType: psyForceFieldType || "dome",
+        overloadThreshold: psyForceFieldOverload || 0,
+        sourceId: psyForceFieldSourceId || ""
+      }
     : null;
   system.psyForceField = psyFF;
   system.derived ??= {};

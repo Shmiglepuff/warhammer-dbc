@@ -10,7 +10,7 @@ import { WhDialog } from "../../helpers/dialog.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { withProtectorateLock } from "../protectorate/actions.mjs";
 import { getProtectorateState, saveProtectorateState } from "../protectorate/store.mjs";
-import { resolveRetinueMemberDisplay, switchCampaignMode } from "./state.mjs";
+import { resolveRetinueMemberDisplay, switchCampaignMode, clampRadialPos } from "./state.mjs";
 import {
   openCampaignProfileDialog, openSuperiorDialog, openRetinueMemberDialog,
   openCampaignDialog, openUnitDialog, openOperationDialog, openEnemyDialog,
@@ -24,7 +24,7 @@ import {
   syncCampaignUnitsToBattleHQ, pullBattleCasualtiesToCampaign
 } from "./battle-bridge.mjs";
 import {
-  rollRetinueAssistCheck, openRetinueDowntime, openRetinueActionsDialog
+  rollRetinueAssistCheck, openRetinueDowntime, openRetinueActionsDialog, wireRetinueRadialDrag
 } from "./radial-retinue.mjs";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -51,6 +51,40 @@ async function mutateCampaign(mutator, render) {
     if (!await saveProtectorateState(st)) return false;
     render?.();
     return true;
+  });
+}
+
+/** Сохранить пользовательскую позицию участника Свиты на радиальной Астролябии (600×600 viewBox). */
+export async function saveRetinueMemberPosition(memberId, x, y, render = null) {
+  if (!memberId) return false;
+  const pos = clampRadialPos(x, y);
+  return mutateCampaign(cm => {
+    const tgt = cm.retinue?.members?.find(m => m.id === memberId);
+    if (!tgt) return false;
+    if (tgt.posX === pos.x && tgt.posY === pos.y) return false;
+    tgt.posX = pos.x;
+    tgt.posY = pos.y;
+  }, render);
+}
+
+/** Подключить перетаскивание профилей Свиты в контейнере вкладки Протектората с автосохранением. */
+export function wireCampaignRetinueDrag(container, { render } = {}) {
+  const isGM = Boolean(globalThis.game?.user?.isGM);
+  if (!container || !isGM) return;
+  wireRetinueRadialDrag(container, {
+    isGM,
+    onMoveCommit: (memberId, x, y) => saveRetinueMemberPosition(memberId, x, y, () => {
+      if (container.dataset.cmDragging === "1") return;
+      const doc = container.ownerDocument || globalThis.document;
+      const activeNode = doc?.activeElement?.closest?.(".cm-rad-node[data-id]");
+      const focusedId = (activeNode && container.contains(activeNode)) ? activeNode.dataset.id : "";
+      render?.();
+      if (focusedId) {
+        for (const el of container.querySelectorAll(".cm-rad-node[data-id]")) {
+          if (el.dataset.id === focusedId) { el.focus?.({ preventScroll: true }); break; }
+        }
+      }
+    })
   });
 }
 
@@ -125,7 +159,10 @@ export async function handleCampaignAction(act, btn, D, { render }) {
     openRetinueMemberDialog(member, curCm.retinue.members, curDef, vals =>
       mutateCampaign(cm => {
         const tgt = cm.retinue.members.find(x => x.id === member.id);
-        if (tgt) Object.assign(tgt, vals);
+        if (!tgt) return;
+        const ringChanged = Boolean(vals.ring && tgt.ring !== vals.ring);
+        Object.assign(tgt, vals);
+        if (ringChanged) { tgt.posX = null; tgt.posY = null; }
       }, render)
     );
   };
@@ -310,9 +347,31 @@ export async function handleCampaignAction(act, btn, D, { render }) {
     openRetinueMemberDialog(m, curCm.retinue.members, curDef, vals =>
       mutateCampaign(cm => {
         const tgt = cm.retinue.members.find(x => x.id === id);
-        if (tgt) Object.assign(tgt, vals);
+        if (!tgt) return;
+        const ringChanged = Boolean(vals.ring && tgt.ring !== vals.ring);
+        Object.assign(tgt, vals);
+        if (ringChanged) { tgt.posX = null; tgt.posY = null; }
       }, render)
     );
+    return true;
+  }
+  if (act === "cm-ret-reset-one") {
+    await mutateCampaign(cm => {
+      const tgt = cm.retinue.members.find(x => x.id === id);
+      if (!tgt) return false;
+      tgt.posX = null;
+      tgt.posY = null;
+    }, render);
+    return true;
+  }
+  if (act === "cm-ret-reset-pos") {
+    await mutateCampaign(cm => {
+      for (const m of cm.retinue.members) {
+        m.posX = null;
+        m.posY = null;
+      }
+    }, render);
+    ui.notifications?.info("Расстановка профилей Свиты возвращена на стандартные орбиты.");
     return true;
   }
   if (act === "cm-ret-del") {

@@ -7,6 +7,54 @@
         <button type="button" class="veh-swerve shx-act" data-tooltip="Бросить реакцию Вираж (Operate + мод. Виража)"><i class="fa-solid fa-rotate"></i><b>Вираж</b><small>{{signedNum derived.swerveMod}}</small></button>
       </div>
 
+      {{#if hasTacticalStrip}}
+      <div class="vhx-tactical-strip">
+        {{#if altitudeControl.canFly}}
+        <div class="vhx-tac-group">
+          <label class="vhx-alt-fld" data-tooltip="Текущий эшелон высоты (влияет на стрельбу с земли и Крушение)">
+            <span><i class="fa-solid fa-plane-up"></i> Высота</span>
+            <select class="veh-altitude-select">
+              {{#each altitudeControl.options as |o|}}
+              <option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <button type="button" class="veh-crash shx-hbtn vhx-btn-danger" data-tooltip="Рассчитать и применить Крушение (урон, крит, снос, удар по экипажу)"><i class="fa-solid fa-explosion"></i>Крушение</button>
+        </div>
+        {{/if}}
+
+        {{#if waveSerpent}}
+        <div class="vhx-tac-group">
+          {{#if waveSerpent.discharged}}
+          <span class="shx-tag warn" data-tooltip="Щит Волнореза разряжен — пассивная защита отключена"><i class="fa-solid fa-wave-square"></i> Волнорез разряжен{{#if waveSerpent.rechargeRounds}} ({{waveSerpent.rechargeRounds}} р.){{/if}}</span>
+          <button type="button" class="veh-ws-recharge shx-hbtn" data-tooltip="Восстановить пассивную защиту Щита Волнореза"><i class="fa-solid fa-bolt"></i>Зарядить Щит</button>
+          {{else}}
+          <span class="shx-tag cy" data-tooltip="Активная защита Лба и Бортов 1–{{waveSerpent.deflector}}"><i class="fa-solid fa-wave-square"></i> Щит Волнореза 1–{{waveSerpent.deflector}}</span>
+          <button type="button" class="veh-ws-discharge shx-hbtn" data-tooltip="Активный разряд Щита Волнореза (Spray 10×X м, Xd10+X E, отключает щит на 1d10+1 раундов)"><i class="fa-solid fa-burst"></i>Разряд Щита Волнореза</button>
+          {{/if}}
+        </div>
+        {{/if}}
+
+        {{#if combatFeatureBadges.length}}
+        <div class="vhx-tac-group">
+          {{#each combatFeatureBadges as |b|}}
+          <span class="shx-tag {{b.cls}}" {{#if b.tip}}data-tooltip="{{b.tip}}"{{/if}}><i class="fa-solid {{b.icon}}"></i> {{b.text}}</span>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+      {{/if}}
+
+      {{#if crewTalents.count}}
+      <div class="vhx-crew-talents-strip">
+        <span class="vhx-ct-lbl"><i class="fa-solid fa-medal"></i> Таланты экипажа ({{crewTalents.count}}):</span>
+        <div class="vhx-ct-chips">
+          {{#each crewTalents.summaryChips as |c|}}<span class="vhx-fx-chip tone-{{c.tone}}">{{c.text}}</span>{{/each}}
+          {{#each crewTalents.matched as |m|}}<span class="shx-tag" data-tooltip="{{m.actorName}} ({{m.roleLabel}}): {{m.summary}}">{{m.name}}</span>{{/each}}
+        </div>
+      </div>
+      {{/if}}
+
       <section class="shx-panel">
         <header class="shx-ph"><i class="fa-solid fa-crosshairs"></i><span>Орудия</span><em>отметьте цель (T) и жмите «Огонь»</em>
           <a class="veh-library-weapon shx-hbtn" data-tooltip="Выбрать орудие из библиотеки"><i class="fa-solid fa-book-open"></i>библиотека</a>

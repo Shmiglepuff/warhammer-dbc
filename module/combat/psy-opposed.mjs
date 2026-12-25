@@ -9,7 +9,12 @@ import { rollIcon } from "../constants/roll-icons.mjs";
 import { testOpts, rollTest } from "../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode, formatSigned } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
+import { safeUuidSync } from "../helpers/actor-resolve.mjs";
 import { buildEnhancedPsyOpposedData } from "../automation/combat/chat-actions.mjs";
+import { archetypeDamageIn } from "../constants/archetype-passives.mjs";
+import { loyalistEliteWave5DamageIn } from "../constants/loyalist-elites-wave5.mjs";
+import { wave5EliteDamageIn } from "../constants/elites-wave5-passives.mjs";
+import { wave6DamageIn } from "../constants/legion-curses-subraces.mjs";
 import { ignoresTelepathy } from "../elite/xenos-passives.mjs";
 import { beastMindControl } from "../elite/beast-context.mjs";
 
@@ -46,10 +51,65 @@ function _resolveDefenderSkillBase(actor, skillKey) {
 }
 
 export async function rollPsyOpposed(ds, { isPsyPower = undefined, message } = {}) {
-  const targets = [...(game.user.targets ?? [])];
-  const tokens = targets.length ? targets : (canvas.tokens?.controlled ?? []);
+  const targets = [...(game.user?.targets ?? [])];
+  let tokens = targets.length ? targets : [...(canvas?.tokens?.controlled ?? [])];
+  if (!tokens.length && ds?.targetUuid) {
+    let doc = null;
+    if (typeof globalThis.fromUuid === "function") {
+      try { doc = await fromUuid(ds.targetUuid); } catch { doc = null; }
+    }
+    if (!doc) doc = safeUuidSync(ds.targetUuid);
+    if (doc) {
+      const targetActor = doc.actor ?? doc.document?.actor ?? (doc.system ? doc : null);
+      if (targetActor) tokens = [{ actor: targetActor, document: doc.actor ? doc : undefined }];
+    }
+  }
   if (!tokens.length) return ui.notifications.warn("⚠️ Отметьте цель или выделите её токен.");
-  const casterDeg = Number(ds.deg) || 0, casterThr = Number(ds.threshold) || 0;
+
+  let casterDeg = 0;
+  let casterThr = Number(ds.threshold) || 0;
+  const rawDeg = ds.deg;
+  const needsDispelPrompt = ds.faithDispel === "1"
+    && (rawDeg === undefined || rawDeg === null || String(rawDeg).trim() === "" || String(rawDeg).trim().toLowerCase() === "prompt");
+  if (needsDispelPrompt) {
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+    if (typeof DialogV2?.prompt === "function") {
+      const promptRes = await DialogV2.prompt({
+        window: { title: `Развеивание: ${ds.power || "Чудо Веры"}`, icon: "fa-solid fa-shield-halved" },
+        classes: ["warhammer-dbc"],
+        rejectClose: false,
+        content: `
+          <div class="form-group">
+            <label>Успехи (СУ) вражеского псайкера</label>
+            <input type="number" name="deg" value="1" min="0" step="1" autofocus/>
+          </div>
+          <div class="form-group">
+            <label>Порог психотеста врага (при равенстве СУ)</label>
+            <input type="number" name="thr" value="${casterThr}" min="0" step="1"/>
+          </div>`,
+        ok: {
+          label: "Бросить сопротивление",
+          callback: (_ev, btn) => {
+            const form = btn?.form || btn?.closest?.("form");
+            return {
+              deg: Math.max(0, parseInt(form?.elements?.deg?.value ?? "1", 10) || 0),
+              thr: Math.max(0, parseInt(form?.elements?.thr?.value ?? String(casterThr), 10) || 0)
+            };
+          }
+        }
+      });
+      if (!promptRes) return;
+      casterDeg = Math.max(0, Number(promptRes.deg) || 0);
+      if (promptRes.thr !== undefined && Number.isFinite(Number(promptRes.thr))) {
+        casterThr = Math.max(0, Number(promptRes.thr));
+      }
+    } else {
+      casterDeg = 1;
+    }
+  } else {
+    casterDeg = Number(rawDeg) || 0;
+  }
+
   const skillKey = String(ds.skill || "").trim();
   const key = ds.char || "wp", mod = Number(ds.mod) || 0, safe = ds.safe === "1";
   const isInterrogate = ds.interrogate === "1";
@@ -105,6 +165,33 @@ export async function rollPsyOpposed(ds, { isPsyPower = undefined, message } = {
       continue;
     }
 
+    if (effectiveIsPsy || ds.faithDispel === "1") {
+      const resistCtx = {
+        fromPsy: true,
+        isPsy: true,
+        isDaemon: Boolean(caster && (caster.type === "daemon" || caster.type === "demonPrince")),
+        isMindControl
+      };
+      const resistSources = [
+        { src: archetypeDamageIn(actor, resistCtx), key: "archPsyResist", fallback: "Архетип (сопр. пси)" },
+        { src: loyalistEliteWave5DamageIn(actor, resistCtx), key: "loyalW5PsyResist", fallback: "Элитный архетип (сопр. пси)" },
+        { src: wave5EliteDamageIn(actor, resistCtx), key: "w5PsyResist", fallback: "Элитный архетип W5 (сопр. пси)" },
+        { src: wave6DamageIn(actor, resistCtx), key: "w6PsyResist", fallback: "Происхождение / Проклятье (сопр. пси)" }
+      ];
+      let extraPsyResist = 0;
+      for (const { src, key: rKey, fallback } of resistSources) {
+        const bon = Number(src?.psyResistBonus) || 0;
+        if (bon !== 0) {
+          extraPsyResist += bon;
+          data.mods.push({ key: rKey, label: src.notes?.[0] || fallback, value: bon });
+        }
+      }
+      if (extraPsyResist !== 0) {
+        data.totalMod += extraPsyResist;
+        data.threshold += extraPsyResist;
+      }
+    }
+
     const effBase = skillInfo ? skillInfo.base : data.base;
     const effThreshold = skillInfo ? (skillInfo.base + data.totalMod) : data.threshold;
 
@@ -128,7 +215,12 @@ export async function rollPsyOpposed(ds, { isPsyPower = undefined, message } = {
       data.notes.push("Мастер Зверей · зверь бездействует до окончания контроля разума.");
     }
     const modDesc = data.mods.map(m => `${esc(m.label)} ${esc(formatSigned(m.value))}`).join(", ");
-    const casterFallback = effectiveIsPsy ? "Псайкер" : "Техножрец";
+    const casterFallback = effectiveIsPsy
+      ? "Псайкер"
+      : (ds.isNav === "1" ? "Навигатор" : (ds.isFaith === "1" ? "Святой / Чудо Веры" : "Техножрец"));
+    const sourceRoleLabel = effectiveIsPsy
+      ? "Псайкер"
+      : (ds.isNav === "1" ? "Навигатор" : (ds.isFaith === "1" ? "Чудо Веры" : "Активация"));
     const verdict = casterWins
       ? `<span class="roll-failure">${esc(caster?.name ?? casterFallback)} побеждает — ${margin} ${_degWord(margin)} на встречном</span>`
       : `<span class="roll-success">${esc(actor.name)} сопротивляется — ${margin} ${_degWord(margin)}</span>`;
@@ -141,7 +233,7 @@ export async function rollPsyOpposed(ds, { isPsyPower = undefined, message } = {
           <div class="roll-header">${rollIcon("spark", effectiveIsPsy ? "#c98bff" : "#68c8d8")}Сопротивление: ${esc(ds.power)}</div>
           <div class="roll-threshold">${esc(abbr)}: <b>${effBase}</b>${modDesc ? ` (${modDesc})` : ""} → Порог: <b>${effThreshold}</b>${safe ? " · безопасный (vss)" : ""}</div>
           <div class="roll-dice">Бросок: <b>${t.roll.total}</b></div>
-          <div class="roll-threshold" style="font-size:0.85em;">${t.other != null ? `Преимущество (второй: ${t.other}) · ` : ""}Тест цели: ${t.success ? `успех, ${t.deg} ${_degWord(t.deg)}` : `провал, ${t.deg} ${_degWord(t.deg)}`} · ${effectiveIsPsy ? "Псайкер" : "Активация"}: ${casterDeg} ${_degWord(casterDeg)} (Порог ${casterThr})</div>
+          <div class="roll-threshold" style="font-size:0.85em;">${t.other != null ? `Преимущество (второй: ${t.other}) · ` : ""}Тест цели: ${t.success ? `успех, ${t.deg} ${_degWord(t.deg)}` : `провал, ${t.deg} ${_degWord(t.deg)}`} · ${esc(sourceRoleLabel)}: ${casterDeg} ${_degWord(casterDeg)} (Порог ${casterThr})</div>
           <div class="roll-outcome">${verdict}</div>
           ${notesHtml}
         </div>`,

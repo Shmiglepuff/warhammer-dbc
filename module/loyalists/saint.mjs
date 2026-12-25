@@ -14,6 +14,7 @@
 //   • Порча 1+ у Святого гасит Святую Природу (черта не действует, см. actor.mjs).
 // ════════════════════════════════════════════════════════════════════════
 import { loyalVirtueByKey } from "../constants/imperial-faith.mjs";
+import { getFaithMiracleSpec } from "../constants/faith-mechanics.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { ipCard, SYS } from "./shared.mjs";
 import { gi } from "../helpers/gi.mjs";
@@ -301,43 +302,111 @@ export async function onTransgression(actor, grave) {
 
 const _saintFlagQueues = new WeakMap();
 const _claimedMiracleScenes = new Set();
+const _claimedActOfFaith = new Set();
 
-/** Чудо Веры (Revised, стр. 187, 198): счёт чудес (1/сцену), Чудотворец (3/сессию, 1 бесплатное/сцену, Cor 0), Беатифицированный (1/сцену). */
-export function miracleHook(actor, item) {
+function _readFlag(actor, key) {
+  if (!actor) return undefined;
+  if (typeof actor.getFlag === "function") return actor.getFlag(SYS, key);
+  return actor.flags?.[SYS]?.[key];
+}
+
+/** Есть ли у персонажа талант «Act of Faith / Акт Веры» (Книга Трона, гл. IV). */
+export function hasActOfFaithTalent(actor) {
+  const raw = actor?.items;
+  if (!raw) return false;
+  const arr = Array.isArray(raw) ? raw : (Array.isArray(raw.contents) ? raw.contents : [...raw]);
+  return arr.some(i => i?.type === "talent" && /Act\s+of\s+Faith|Акт\s+Веры/i.test(String(i.name || "")));
+}
+
+/** Сбрасывает использование таланта «Act of Faith / Акт Веры» на новую сессию. */
+export async function resetActOfFaith(actor) {
+  if (!actor || typeof actor.update !== "function") return false;
+  await actor.update({ [`flags.${SYS}.actOfFaithUsed`]: false });
+  return true;
+}
+
+function _miracleCircle(item) {
+  const spec = getFaithMiracleSpec(item?.name);
+  const raw = Number(spec?.circle ?? item?.system?.circle ?? item?.system?.tier);
+  return Number.isFinite(raw) && raw > 0 ? raw : 1;
+}
+
+/** Чудо Веры (Revised, стр. 187, 198): счёт чудес (1/сцену), Чудотворец (3/сессию, 1 бесплатное/сцену, Cor 0), Акт Веры (1/сессию I–II Круг, макс. 1 бесплатное/сцену), Беатифицированный (1/сцену). */
+export function miracleHook(actor, item, { commit = false } = {}) {
   const s = saintStep(actor), notes = [];
-  const sceneId = canvas?.scene?.id || "no-scene";
-  const claimKey = `${actor?.uuid || actor?.id || ""}|${sceneId}`;
-  const alreadyFreeScene = actor.getFlag?.(SYS, "freeMiracleScene") === sceneId || _claimedMiracleScenes.has(claimKey);
-  const alreadyCountScene = actor.getFlag?.(SYS, "saintMiracleScene") === sceneId;
-  const suppressed = cor(actor) > 0 || !!actor.getFlag?.(SYS, "saintSuppressed");
+  const sceneId = globalThis.canvas?.scene?.id || "no-scene";
+  const actorKey = String(actor?.uuid || actor?.id || "");
+  const claimKey = `${actorKey}|${sceneId}`;
+  const alreadyFreeScene = _readFlag(actor, "freeMiracleScene") === sceneId || _claimedMiracleScenes.has(claimKey);
+  const alreadyCountScene = _readFlag(actor, "saintMiracleScene") === sceneId;
+  const suppressed = cor(actor) > 0 || !!_readFlag(actor, "saintSuppressed");
+  const flagUpdates = {};
   let free = false;
+  let freeSource = "";
   if (s === 3 && !suppressed && !alreadyFreeScene) {
-    const used = Array.isArray(actor.getFlag?.(SYS, "saintFreeMiracles")) ? actor.getFlag(SYS, "saintFreeMiracles") : [];
-    const maxFree = 3 + (Number(actor.getFlag?.(SYS, "saintExtraFreeMiracles")) || 0);
-    if (used.length < maxFree && !used.includes(item.id)) {
+    const used = Array.isArray(_readFlag(actor, "saintFreeMiracles")) ? _readFlag(actor, "saintFreeMiracles") : [];
+    const maxFree = 3 + (Number(_readFlag(actor, "saintExtraFreeMiracles")) || 0);
+    if (used.length < maxFree && !used.includes(item?.id)) {
       free = true;
-      // Синхронный резерв сцены защищает от двойного клика до завершения async actor.update
-      _claimedMiracleScenes.add(claimKey);
-      const prev = _saintFlagQueues.get(actor) || Promise.resolve();
-      const next = prev
-        .then(async () => {
-          const latest = Array.isArray(actor.getFlag?.(SYS, "saintFreeMiracles")) ? actor.getFlag(SYS, "saintFreeMiracles") : [];
-          if (latest.includes(item.id) || latest.length >= maxFree) return;
-          await actor.update({
-            [`flags.${SYS}.saintFreeMiracles`]: [...latest, item.id],
-            [`flags.${SYS}.freeMiracleScene`]: sceneId
+      freeSource = "miracleWorker";
+      flagUpdates[`flags.${SYS}.saintFreeMiracles`] = [...used, item?.id];
+      flagUpdates[`flags.${SYS}.freeMiracleScene`] = sceneId;
+      if (commit) {
+        _claimedMiracleScenes.add(claimKey);
+        const prev = _saintFlagQueues.get(actor) || Promise.resolve();
+        const next = prev
+          .then(async () => {
+            const latest = Array.isArray(_readFlag(actor, "saintFreeMiracles")) ? _readFlag(actor, "saintFreeMiracles") : [];
+            if (latest.includes(item?.id) || latest.length >= maxFree) return;
+            await actor.update({
+              [`flags.${SYS}.saintFreeMiracles`]: [...latest, item?.id],
+              [`flags.${SYS}.freeMiracleScene`]: sceneId
+            });
+          })
+          .catch(err => {
+            console.error("Warhammer DBC | saintFreeMiracles:", err);
+          })
+          .finally(() => {
+            _claimedMiracleScenes.delete(claimKey);
           });
-        })
-        .catch(err => {
-          console.error("Warhammer DBC | saintFreeMiracles:", err);
-        })
-        .finally(() => {
-          _claimedMiracleScenes.delete(claimKey);
-        });
-      _saintFlagQueues.set(actor, next);
+        _saintFlagQueues.set(actor, next);
+      }
       notes.push(`Чудотворец (${used.length + 1}/${maxFree} за сессию, макс. 1 бесплатное за сцену): без траты Очка Веры/Судьбы.`);
     }
   }
+  // Талант «Act of Faith / Акт Веры»: 1 бесплатное Чудо Веры I–II Круга за сессию, соблюдая предел 1 бесплатное/сцену.
+  if (!free && !alreadyFreeScene && hasActOfFaithTalent(actor) && cor(actor) <= 20) {
+    const circle = _miracleCircle(item);
+    const actUsed = Boolean(_readFlag(actor, "actOfFaithUsed")) || _claimedActOfFaith.has(actorKey);
+    if (!actUsed && circle <= 2) {
+      free = true;
+      freeSource = "actOfFaith";
+      flagUpdates[`flags.${SYS}.actOfFaithUsed`] = true;
+      flagUpdates[`flags.${SYS}.freeMiracleScene`] = sceneId;
+      if (commit) {
+        _claimedMiracleScenes.add(claimKey);
+        _claimedActOfFaith.add(actorKey);
+        const prev = _saintFlagQueues.get(actor) || Promise.resolve();
+        const next = prev
+          .then(async () => {
+            if (_readFlag(actor, "actOfFaithUsed") || _readFlag(actor, "freeMiracleScene") === sceneId) return;
+            await actor.update({
+              [`flags.${SYS}.actOfFaithUsed`]: true,
+              [`flags.${SYS}.freeMiracleScene`]: sceneId
+            });
+          })
+          .catch(err => {
+            console.error("Warhammer DBC | actOfFaithUsed:", err);
+          })
+          .finally(() => {
+            _claimedMiracleScenes.delete(claimKey);
+            _claimedActOfFaith.delete(actorKey);
+          });
+        _saintFlagQueues.set(actor, next);
+      }
+      notes.push("Акт Веры (1/сессию, Чудо I–II Круга, макс. 1 бесплатное за сцену): без траты Очка Веры/Судьбы.");
+    }
+  }
   if (s >= 2) notes.push("Беатифицированный (1/сцену в бою/опасности): союзники в КП восстанавливают 1 Очко Судьбы (не Очки Веры; не срабатывает на переданное очко).");
-  return { free, notes, count: !alreadyCountScene, sceneId };
+  return { free, freeSource, notes, count: !alreadyCountScene, sceneId, flagUpdates };
 }

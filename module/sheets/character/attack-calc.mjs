@@ -5,6 +5,7 @@ import { xenosRangedStat } from "../../elite/xenos-passives.mjs";
 // Чистые расчёты атаки: бонус Прицеливания, зоны дистанции и модель данных диалога атаки.
 
 import { talentAttackContext } from "../../constants/talent-mechanics.mjs";
+import { resolveCombatTraits } from "../../constants/combat-traits-mechanics.mjs";
 import { applyFeralOldWays, deathWorldNoSurprise, fortressRangedHatredMods } from "../../combat/attack/profile.mjs";
 import { effectiveClip, effectiveRange, effectiveRoF, getModEffects, mergeWeaponPropEntries, mergePropEntry } from "../../combat/weapon-mods.mjs";
 import { aggregateAuto, resolveWeaponPropsList } from "../../combat/weapon-properties.mjs";
@@ -269,6 +270,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}, attackTa
     ...(vehSizeDeltaMod !== 0 ? [{ vehKey: "veh_holo_size", label: `Поле цели: Размер ${vehDef.sizeDelta}`, value: vehSizeDeltaMod, autoCheck: true }] : []),
     ...(tgtHolo ? [{ label: "Голо-Поле Эльдар цели (Holo-Field)", value: -20, autoCheck: true }] : []),
     ...(tgtClone > 0 ? [{ label: `Клонирующее Поле цели (−${tgtClone})`, value: -tgtClone, autoCheck: true }] : []),
+    ...(tgtMods.ctRangedEntries || []).map(e => ({ label: e.label, value: e.mod, autoCheck: e.auto, note: e.note })),
     ...(!isMelee && wp.impulse ? [{ label: "Импульсное (очередь; ×2 без движения)", value: 10 }] : []),
     ...(tgtNimbleFx.value > 0 ? [{ label: `Цель Проворна (Nimble ${tgtNimbleFx.value})`, value: -tgtNimbleFx.value, autoCheck: true }] : []),
     ...(tgtNimble > 0 && tgtNimbleFx.suppressed ? [{ label: `Nimble ${tgtNimble} цели снят (Оглушена/Беспомощна)`, value: 0 }] : []),
@@ -359,11 +361,13 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}, attackTa
     ] : [])
   ];
 
+  const actorCt = resolveCombatTraits(actor);
   for (const m of specificMods) {
     const zero = (tCtx.range.has("noLongPenalty") && /Дальняя|Экстремальная/.test(m.label))
       || (tCtx.range.has("noTerrain") && /ландшафт/.test(m.label))
-      || (tCtx.range.has("noUnbraced") && m.label === "Не закреплено");
-    if (zero) { m.value = 0; m.note = "Талант"; m.autoCheck = false; continue; }
+      || (tCtx.range.has("noUnbraced") && m.label === "Не закреплено")
+      || (actorCt.autoStabilized && !isMelee && sys.weaponClass === "heavy" && (m.label === "Не закреплено" || m.label === "Двигался в этот Ход"));
+    if (zero) { m.value = 0; m.note = actorCt.autoStabilized && !isMelee && sys.weaponClass === "heavy" ? "Авто-Стабилизированный" : "Талант"; m.autoCheck = false; continue; }
     if (!isMelee && sightsActive && modFx.ignoreLongRangeAim && /Дальняя|Экстремальная/.test(m.label)) {
       m.value = 0;
       m.note = modFx.sightsWithoutAim ? "Прицел (Порты Авточувств)" : "Прицел";

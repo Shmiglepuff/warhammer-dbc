@@ -10,7 +10,7 @@ export function createEmptyVehicleTraitFlags() {
     fullMoveSpdMult: 0, smallMoveOnly: false, ignoreDifficultTerrain: false,
     critHalved: false, trackHitsToHull: false, siege: false, reloadRapid: false,
     commandBonus: 0, repairBonus: 0,
-    deflector: 0, deflectorDaemonic: false, ignoreCrewCrits: false,
+    deflector: 0, otherDeflector: 0, deflectorDaemonic: false, ignoreCrewCrits: false,
     autonomous: false, autonomousBS: 0, autonomousOperate: 0, autonomousAwareness: 0,
     holoField: false, flickerfield: false, rangedHitPenalty: 0, sizeModHit: 0,
     nightShield: false, ceramite: false, conductive: false, warded: false,
@@ -22,8 +22,38 @@ export function createEmptyVehicleTraitFlags() {
     sizeMod: 0, structureMod: 0, mineAblative: 0, wsMod: 0, bsMod: 0, unnaturalSMod: 0,
     multipleArms: 0, orbitalDeployment: false, vectorThrusters: false, openToppedCover: "",
     ramDamageType: "", ramPen: 0, ramBonusDice: 0, ramBonusFlat: 0, ramNoDodgeBonus: false,
-    dozerBlade: false, spikes: false, trackGuards: false, extraArmour: false, fireSuppressors: false
+    dozerBlade: false, spikes: false, trackGuards: false, extraArmour: false, fireSuppressors: false,
+    // Автоматизированные флаги остальных каноничных черт (P3.13)
+    advancedControls: false, advancedTargeting: false, amphibious: false, assaultRamp: false,
+    enclosed: false, fallBreaks: false, indestructibleChassis: false, landResupply: false,
+    legion: false, multiLegged: false, multiTargeter: false, onslaught: false,
+    sealed: false, sideHatches: false, superHeavy: false, voidcraft: false, vtol: false,
+    craftOfHeavens: false, warOfHeavens: false,
+    waveSerpentShield: false, waveSerpentDischarged: false,
+    waveSerpentStrength: 1, waveSerpentDeflector: 0, waveSerpentFrontSideOnly: false
   };
+}
+
+function _isWaveSerpentDischarged(actor) {
+  if (!actor) return false;
+  if (typeof actor.getFlag === "function") {
+    const f = actor.getFlag("warhammer-dbc", "waveSerpentDischarged");
+    if (f !== undefined) return Boolean(f);
+  }
+  return Boolean(actor.flags?.["warhammer-dbc"]?.waveSerpentDischarged);
+}
+
+function _readWaveSerpentStrength(actor, fallback = 1) {
+  let raw = fallback;
+  if (actor) {
+    const fromFlag = typeof actor.getFlag === "function"
+      ? actor.getFlag("warhammer-dbc", "waveSerpentChain")
+      : actor.flags?.["warhammer-dbc"]?.waveSerpentChain;
+    if (fromFlag !== undefined && fromFlag !== null && fromFlag !== "") raw = Number(fromFlag);
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(3, Math.floor(n));
 }
 
 /** Применить грантованные трейты из `effects.grantTraits[]` к аккумулятору `tf`. */
@@ -72,17 +102,41 @@ export function applyGrantedTraits(tf, grantTraits) {
       }
     }
     if (/Multi-?Legged|Многоног/i.test(gt)) {
+      tf.multiLegged = true;
       const m = gt.match(/\((\d+)\)/);
       const n = m ? (Number(m[1]) || 0) : 1;
       if (n > 0) tf.spdDamageReduce = Math.max(tf.spdDamageReduce, n);
     }
-    if (/Multiple\s+Arms|Множественн[а-яё]*\s+Рук/i.test(gt)) {
+    if (/Multiple\s+Arms|Множеств[а-яё]*\s+Рук/i.test(gt)) {
       const m = gt.match(/\((\d+)\)/);
       const n = m ? (Number(m[1]) || 0) : 2;
       if (n > 0) tf.multipleArms = Math.max(tf.multipleArms, n);
     }
     if (/Orbital\s+Deployment|Орбитальн[а-яё]*\s+Высадк/i.test(gt)) tf.orbitalDeployment = true;
     if (/Vector\s+Thrusters|Векторн[а-яё]*\s+Двигател/i.test(gt)) tf.vectorThrusters = true;
+    if (/Advanced\s+Controls|Продвинут[а-яё]*\s+Систем[а-яё]*\s+Управлен/i.test(gt)) tf.advancedControls = true;
+    if (/Advanced\s+Targeting|Продвинут[а-яё]*\s+Прицельн/i.test(gt)) tf.advancedTargeting = true;
+    if (/Amphibious|Амфибия/i.test(gt)) tf.amphibious = true;
+    if (/Assault\s+Ramp|Штурмовая\s+Рампа/i.test(gt)) tf.assaultRamp = true;
+    if (/Enclosed|Закрытая/i.test(gt)) tf.enclosed = true;
+    if (/Fall\s+Breaks|Тормоза\s+Падения/i.test(gt)) tf.fallBreaks = true;
+    if (/Indestructible\s+Chassis|Неразрушим[а-яё]*\s+Шасси|Неуничтожим[а-яё]*\s+Шасси/i.test(gt)) tf.indestructibleChassis = true;
+    if (/Land\s+Resupply|Перезарядка\s+на\s+Земле/i.test(gt)) tf.landResupply = true;
+    if (/^(?:Легион|Legion)(?:\s*\/|\s*$)/i.test(gt.trim())) tf.legion = true;
+    if (/Multi-?Targeter|Мультиприцел|Мультицелеуказател/i.test(gt)) tf.multiTargeter = true;
+    if (/Onslaught|Штурм(?:\s*\/|\s*$)/i.test(gt)) tf.onslaught = true;
+    if (/Sealed|Герметичн/i.test(gt)) tf.sealed = true;
+    if (/Side\s+Hatches|Боковые\s+Двери/i.test(gt)) tf.sideHatches = true;
+    if (/Super-?Heavy|Сверхтяж[её]л/i.test(gt)) { tf.superHeavy = true; tf.ignoreDifficultTerrain = true; }
+    if (/Voidcraft|Космол[её]т/i.test(gt)) tf.voidcraft = true;
+    if (/VTOL|Вертикальн[а-яё]*\s+Взл[её]т/i.test(gt)) tf.vtol = true;
+    if (/Craft\s+of\s+Heavens|Техника\s+Небес/i.test(gt)) {
+      tf.craftOfHeavens = true; tf.swerveReroll = true; tf.extraSwerveReaction = true;
+    }
+    if (/War\s+of\s+Heavens|Война\s+Небес/i.test(gt)) {
+      tf.warOfHeavens = true; tf.swerveReroll = true; tf.extraSwerveReaction = true;
+    }
+    if (/Wave\s*Serpent\s*Shield|Щит\s+Волнореза|Волнорез/i.test(gt)) tf.waveSerpentShield = true;
     if (/Fear|Страх/i.test(gt)) {
       const m = gt.match(/\((\d+)\)/);
       tf.fearRating = Math.max(tf.fearRating, m ? (Number(m[1]) || 1) : 1);
@@ -97,7 +151,11 @@ export function applyGrantedTraits(tf, grantTraits) {
     }
     if (/Deflector|Дефлектор/i.test(gt)) {
       const m = gt.match(/\((\d+)\)/);
-      if (m) tf.deflector = Math.max(tf.deflector, Number(m[1]) || 0);
+      if (m) {
+        const dv = Number(m[1]) || 0;
+        tf.deflector = Math.max(tf.deflector, dv);
+        tf.otherDeflector = Math.max(tf.otherDeflector, dv);
+      }
     }
     if (/Eldar\s+Walker|Эльдарский\s+Шагоход/i.test(gt)) {
       tf.eldarWalker = true;
@@ -137,6 +195,29 @@ export function applyEffectsBlock(tf, e, item = null) {
   if (e.eldarWalker)            { tf.eldarWalker = true; tf.ignoreDifficultTerrain = true; }
   if (e.ignoreWheelSpdDmg)      tf.ignoreWheelSpdDmg = true;
   if (e.dozerDeflect)           tf.dozerBlade = true;
+  if (e.advancedControls)       tf.advancedControls = true;
+  if (e.advancedTargeting)      tf.advancedTargeting = true;
+  if (e.amphibious)             tf.amphibious = true;
+  if (e.assaultRamp)            tf.assaultRamp = true;
+  if (e.enclosed)               tf.enclosed = true;
+  if (e.fallBreaks)             tf.fallBreaks = true;
+  if (e.indestructibleChassis)  tf.indestructibleChassis = true;
+  if (e.landResupply)           tf.landResupply = true;
+  if (e.legion)                 tf.legion = true;
+  if (e.multiLegged)            tf.multiLegged = true;
+  if (e.multipleArms)           tf.multipleArms = Math.max(tf.multipleArms, r1 || (typeof e.multipleArms === "number" ? e.multipleArms : 2));
+  if (e.multiTargeter)          tf.multiTargeter = true;
+  if (e.onslaught)              tf.onslaught = true;
+  if (e.orbitalDeployment)      tf.orbitalDeployment = true;
+  if (e.sealed)                 tf.sealed = true;
+  if (e.sideHatches)            tf.sideHatches = true;
+  if (e.superHeavy)             { tf.superHeavy = true; tf.ignoreDifficultTerrain = true; }
+  if (e.vectorThrusters)        tf.vectorThrusters = true;
+  if (e.voidcraft)              tf.voidcraft = true;
+  if (e.vtol)                   tf.vtol = true;
+  if (e.craftOfHeavens)         tf.craftOfHeavens = true;
+  if (e.warOfHeavens)           tf.warOfHeavens = true;
+  if (e.waveSerpentShield)      tf.waveSerpentShield = true;
 
   if (e.holoField) {
     tf.holoField = true;
@@ -159,6 +240,7 @@ export function applyEffectsBlock(tf, e, item = null) {
       tf.deflector = x;
       tf.deflectorDaemonic = !!e.deflectorDaemonic;
     }
+    if (x > tf.otherDeflector) tf.otherDeflector = x;
   }
 
   if (e.autonomous || Number(e.autonomousStat) > 0) {
@@ -256,6 +338,7 @@ export function collectVehicleTraitFlags(actor, system) {
       if (/Спектральн.*Пол|Spectral\s+Field/i.test(n) && !Number(e.apVsLaserCover)) {
         tf.apVsLaserCover = Math.max(tf.apVsLaserCover, 20);
       }
+      if (/Щит\s+Волнореза|Wave\s*Serpent\s*Shield/i.test(n)) tf.waveSerpentShield = true;
       continue;
     }
 
@@ -286,7 +369,13 @@ export function collectVehicleTraitFlags(actor, system) {
     }
     if (/Night\s+Shield|Ночн.*Щит/i.test(nm)) tf.nightShield = true;
     if (/Wraithbone|Психокость/i.test(nm)) { tf.wraithbone = true; tf.haywireImmune = true; }
-    if (/Craft of Heavens|Техника Небес|War of Heavens|Война Небес/i.test(nm)) {
+    if (/Craft of Heavens|Техника Небес/i.test(nm)) {
+      tf.craftOfHeavens = true;
+      tf.swerveReroll = true;
+      tf.extraSwerveReaction = true;
+    }
+    if (/War of Heavens|Война Небес/i.test(nm)) {
+      tf.warOfHeavens = true;
       tf.swerveReroll = true;
       tf.extraSwerveReaction = true;
     }
@@ -300,10 +389,40 @@ export function collectVehicleTraitFlags(actor, system) {
     if (/Flyer|Пол[её]т/i.test(nm)) {
       tf.flyerRating = Math.max(tf.flyerRating, Number(it.system?.rating) || Number(e.flyerRating) || 0);
     }
-    if (/Multi-?Legged|Многоног/i.test(nm) && !(Number(e.spdDamageReduce) > 0)) {
-      const red = Number(it.system?.rating) || 0;
-      if (red > 0) tf.spdDamageReduce = Math.max(tf.spdDamageReduce, red);
+    if (/Multi-?Legged|Многоног/i.test(nm)) {
+      tf.multiLegged = true;
+      if (!(Number(e.spdDamageReduce) > 0)) {
+        const red = Number(it.system?.rating) || 0;
+        if (red > 0) tf.spdDamageReduce = Math.max(tf.spdDamageReduce, red);
+      }
     }
+    if (/Multiple\s+Arms|Множеств[а-яё]*\s+Рук/i.test(nm)) {
+      const arms = Number(it.system?.rating) || 2;
+      tf.multipleArms = Math.max(tf.multipleArms, arms);
+    }
+    if (/Advanced\s+Controls|Продвинут[а-яё]*\s+Систем[а-яё]*\s+Управлен/i.test(nm)) tf.advancedControls = true;
+    if (/Advanced\s+Targeting|Продвинут[а-яё]*\s+Прицельн/i.test(nm)) tf.advancedTargeting = true;
+    if (/Amphibious|Амфибия/i.test(nm)) tf.amphibious = true;
+    if (/Assault\s+Ramp|Штурмовая\s+Рампа/i.test(nm)) tf.assaultRamp = true;
+    if (/Enclosed|Закрытая/i.test(nm)) tf.enclosed = true;
+    if (/Fall\s+Breaks|Тормоза\s+Падения/i.test(nm)) tf.fallBreaks = true;
+    if (/Indestructible\s+Chassis|Неразрушим[а-яё]*\s+Шасси|Неуничтожим[а-яё]*\s+Шасси/i.test(nm)) tf.indestructibleChassis = true;
+    if (/Land\s+Resupply|Перезарядка\s+на\s+Земле/i.test(nm)) tf.landResupply = true;
+    if (/Легион|Legion/i.test(nm)) tf.legion = true;
+    if (/Multi-?Targeter|Мультиприцел|Мультицелеуказател/i.test(nm)) tf.multiTargeter = true;
+    if (/Onslaught|Штурм/i.test(nm) && !/Рампа/i.test(nm)) tf.onslaught = true;
+    if (/Orbital\s+Deployment|Орбитальн[а-яё]*\s+Высадк/i.test(nm)) tf.orbitalDeployment = true;
+    if (/Sealed|Герметичн/i.test(nm)) tf.sealed = true;
+    if (/Side\s+Hatches|Боковые\s+Двери/i.test(nm)) tf.sideHatches = true;
+    if (/Super-?Heavy|Сверхтяж[её]л/i.test(nm)) { tf.superHeavy = true; tf.ignoreDifficultTerrain = true; }
+    if (/Vector\s+Thrusters|Векторн[а-яё]*\s+Двигател/i.test(nm)) tf.vectorThrusters = true;
+    if (/Voidcraft|Космол[её]т/i.test(nm)) tf.voidcraft = true;
+    if (/VTOL|Вертикальн[а-яё]*\s+Взл[её]т/i.test(nm)) tf.vtol = true;
+    if (/Wave\s*Serpent\s*Shield|Щит\s+Волнореза|Волнорез/i.test(nm)) tf.waveSerpentShield = true;
+  }
+
+  if (typeof system.traits === "string" && system.traits.trim()) {
+    applyGrantedTraits(tf, system.traits.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean));
   }
 
   for (const opt of (Array.isArray(system.options) ? system.options : [])) {
@@ -324,17 +443,50 @@ export function collectVehicleTraitFlags(actor, system) {
       tf.sizeModHit = Math.min(tf.sizeModHit, /Титаническ.*Голопол/i.test(rn) ? -3 : -2);
     }
     if (/Психокость/i.test(rn)) { tf.wraithbone = true; tf.haywireImmune = true; }
-    if (/Техника Небес|Война Небес|Техника Войны Небес/i.test(rn)) {
+    if (/Техника Небес|Техника Войны Небес/i.test(rn)) {
+      tf.craftOfHeavens = true;
+      tf.swerveReroll = true;
+      tf.extraSwerveReaction = true;
+    } else if (/Война Небес/i.test(rn)) {
+      tf.warOfHeavens = true;
       tf.swerveReroll = true;
       tf.extraSwerveReaction = true;
     } else if (/Сверхъестественная ловкость техники Аэльдари/i.test(rn)) {
       tf.swerveReroll = true;
     }
     if (/Эльдарский Шагоход/i.test(rn)) { tf.eldarWalker = true; tf.ignoreDifficultTerrain = true; }
-    if (/Энергополе Шагохода/i.test(rn) && 35 > tf.deflector) { tf.deflector = 35; tf.deflectorDaemonic = false; }
-    if (/Волнорез/i.test(rn) && 30 > tf.deflector)           { tf.deflector = 30; tf.deflectorDaemonic = false; }
-    if (/Энергополе Вампира/i.test(rn) && 60 > tf.deflector) { tf.deflector = 60; tf.deflectorDaemonic = false; }
+    if (/Энергополе Шагохода/i.test(rn)) {
+      if (35 > tf.deflector) { tf.deflector = 35; tf.deflectorDaemonic = false; }
+      if (35 > tf.otherDeflector) tf.otherDeflector = 35;
+    }
+    if (/Волнорез|Wave\s*Serpent\s*Shield|Щит\s+Волнореза/i.test(rn)) {
+      tf.waveSerpentShield = true;
+    }
+    if (/Энергополе Вампира/i.test(rn)) {
+      if (60 > tf.deflector) { tf.deflector = 60; tf.deflectorDaemonic = false; }
+      if (60 > tf.otherDeflector) tf.otherDeflector = 60;
+    }
     if (/Медные Руны Кхорна/i.test(rn)) tf.warded = true;
+    if (/Неразрушим[а-яё]*\s+Шасси|Неуничтожим[а-яё]*\s+Шасси|Indestructible\s+Chassis/i.test(rn)) tf.indestructibleChassis = true;
+    if (/Мультиприцел|Мультицелеуказател|Multi-?Targeter/i.test(rn)) tf.multiTargeter = true;
+    if (/^(?:Легион|Legion)(?:\s*\/|\s*$)/i.test(rn.trim())) tf.legion = true;
+  }
+
+  // Щит Волнореза: пассивный дефлектор (1–30 / 1–55 / 1–70 по Лбу и Бортам) работает ТОЛЬКО пока щит не разряжен.
+  if (tf.waveSerpentShield) {
+    const discharged = _isWaveSerpentDischarged(actor);
+    const strength = _readWaveSerpentStrength(actor, 1);
+    const wsDefl = strength >= 3 ? 70 : (strength === 2 ? 55 : 30);
+    tf.waveSerpentDischarged = discharged;
+    tf.waveSerpentStrength = strength;
+    tf.waveSerpentDeflector = discharged ? 0 : wsDefl;
+    if (!discharged && wsDefl > tf.deflector) {
+      tf.deflector = wsDefl;
+      tf.deflectorDaemonic = false;
+      tf.waveSerpentFrontSideOnly = tf.otherDeflector === 0;
+    } else if (discharged) {
+      tf.waveSerpentFrontSideOnly = false;
+    }
   }
 
   return tf;

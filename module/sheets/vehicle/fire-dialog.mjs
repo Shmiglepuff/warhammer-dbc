@@ -1,71 +1,69 @@
 // module/sheets/vehicle/fire-dialog.mjs
-// Диалог стрельбы/рукопашной из орудия техники с учётом защит цели-техники (без зависимости от vehicle-defense.mjs).
+// Диалог стрельбы/рукопашной из орудия техники с учётом защит цели-техники (через vehicleTargetAttackMods).
 
 import { MOUNT_TYPES, VEHICLE_AIM_TARGETS } from "../../constants/vehicle.mjs";
 import { _executeAttackRoll } from "../../combat/attack.mjs";
 import { computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
+import { vehicleTargetAttackMods } from "../../combat/vehicle-defense.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
 
 const sgn = n => (n >= 0 ? `+${n}` : `${n}`);
 
-/** Вычислить модификаторы попадания по цели-технике напрямую из targetActor.system.derived (с fallback на черты/снаряжение). */
-function computeTargetVehicleDefense(targetActor, isMelee) {
+/** Вычислить модификаторы попадания по цели-технике через единый движок vehicleTargetAttackMods. */
+export function computeTargetVehicleDefense(targetActor, optsOrMelee = false) {
   if (!targetActor || targetActor.type !== "vehicle") return null;
+  const opts = (typeof optsOrMelee === "object" && optsOrMelee !== null)
+    ? optsOrMelee
+    : { isMelee: Boolean(optsOrMelee) };
+  const isMelee = Boolean(opts.isMelee);
+  const isPointBlank = Boolean(opts.isPointBlank);
+  const isLaser = Boolean(opts.isLaser);
+  const skyfire = Boolean(opts.skyfire);
+  const targetMovingFast = Boolean(opts.targetMovingFast);
+
   const sys = targetActor.system || {};
   const td = sys.derived || {};
   const tf = td.traitFlags || {};
-  const items = targetActor.items || [];
+  const ct = td.crewTalents || {};
+  const vDef = vehicleTargetAttackMods(targetActor, { isMelee, isPointBlank, isLaser, skyfire, targetMovingFast });
+  const vDefFar = isPointBlank
+    ? vehicleTargetAttackMods(targetActor, { isMelee, isPointBlank: false, isLaser, skyfire, targetMovingFast })
+    : vDef;
 
-  const holoField = Boolean(
-    td.holoField || tf.holoField
-    || items.some(i => i.type === "vehicleTrait" && i.system?.effects?.holoField)
-    || items.some(i => i.type === "vehicleGear" && i.system?.active !== false && i.system?.effects?.holoField)
-  );
-  const flickerfield = Boolean(
-    td.flickerfield || tf.flickerfield
-    || items.some(i => i.type === "vehicleTrait" && i.system?.effects?.flickerfield)
-  );
-  const hasHoloLike = holoField || flickerfield;
-  const nightShield = Boolean(
-    td.nightShield || tf.nightShield
-    || items.some(i => i.type === "vehicleTrait" && i.system?.effects?.nightShield)
-    || items.some(i => i.type === "vehicleGear" && i.system?.active !== false && i.system?.effects?.nightShield)
-  );
-  const apVsLaserCover = Number(td.apVsLaserCover)
-    || items.filter(i => i.type === "vehicleGear" && i.system?.active !== false)
-      .reduce((s, g) => s + (Number(g.system?.effects?.apVsLaserCover) || 0), 0);
-
+  const hasHoloLike = Boolean(!isMelee && (vDefFar.blockAim || vDefFar.hitMods.some(m => m.key === "veh_holo")));
+  const hasHardTarget = Boolean(!isMelee && Array.isArray(ct.matched) && ct.matched.some(m => m.key === "hardTarget"));
   const rawSize = Number(td.sizeTotal ?? sys.sizeTotal ?? sys.size) || 0;
-  const derivedSizeMod = Number(td.sizeModHit) || 0;
-  const effSizeMod = !isMelee ? (derivedSizeMod || (hasHoloLike ? -2 : 0)) : 0;
+  const effSizeMod = Number(vDef.sizeDelta) || 0;
   const effSize = rawSize + effSizeMod;
   const sizeHitMod = effSize * 10;
 
-  const derivedRangedPen = Number(td.rangedHitPenalty) || 0;
-  const rangedPenBeyondPB = !isMelee ? (derivedRangedPen || (hasHoloLike ? -20 : 0)) : 0;
-  const isSkimmer = sys.chassis?.type === "skimmer";
-  const meleeSkimmerPen = isMelee && isSkimmer ? -10 : 0;
+  const autoHitMods = vDef.hitMods.filter(m => m?.auto);
+  const hitModTotal = autoHitMods.reduce((s, m) => s + (Number(m.mod) || 0), 0);
+  const rangedPenBeyondPB = vDefFar.hitMods
+    .filter(m => m?.auto && (m.key === "veh_holo" || m.key === "veh_ranged_pen"))
+    .reduce((s, m) => s + (Number(m.mod) || 0), 0);
+  const meleeSkimmerPen = autoHitMods.find(m => m.key === "veh_skimmer_melee")?.mod || 0;
+  const altitudeMod = autoHitMods.find(m => m.key === "veh_altitude")?.mod || 0;
+  const hardTargetMod = autoHitMods.find(m => m.key === "veh_hard_target")?.mod || 0;
+  const totalAutoMod = sizeHitMod + hitModTotal;
 
-  const notes = [];
+  const notes = [
+    `Размер цели (${rawSize}${effSizeMod ? ` ${sgn(effSizeMod)}` : ""}): ${sgn(sizeHitMod)}.`
+  ];
   const chatReminders = [];
-  if (hasHoloLike && !isMelee) {
-    notes.push(`Голополе / Мерцающее поле: ${sgn(rangedPenBeyondPB)} дальше «в упор», Size ${effSizeMod} (итого Size ${effSize} → ${sgn(sizeHitMod)}), без Прицеливания и Избирательных атак.`);
-    chatReminders.push("Голополе/Мерцание цели: −20 (дальше «в упор»), Size −2, без Прицеливания/Избирательных.");
-  } else {
-    notes.push(`Размер цели (${rawSize}${effSizeMod ? ` ${sgn(effSizeMod)}` : ""}): ${sgn(sizeHitMod)}.`);
+  for (const m of autoHitMods) {
+    const line = `${m.label}: ${sgn(m.mod)}.`;
+    notes.push(line);
+    chatReminders.push(`${m.label}: ${sgn(m.mod)}`);
   }
-  if (meleeSkimmerPen) {
-    notes.push("Цель — Скиммер: −10 в рукопашной.");
-    chatReminders.push("Цель-скиммер: −10 в рукопашной.");
+  if (vDef.blockAim) {
+    notes.push("Поле цели блокирует Прицеливание и Избирательные атаки.");
+    chatReminders.push("Без Прицеливания/Избирательных (поле цели)");
   }
-  if (nightShield) {
-    notes.push("Ночной Щит цели: сдвигаемые шаблоны смещаются на 1d10 м.");
-    chatReminders.push("Ночной Щит цели: сдвигаемые шаблоны смещаются на 1d10 м.");
-  }
-  if (apVsLaserCover > 0) {
-    notes.push(`Спектральное Поле цели: +${apVsLaserCover} AP против лазерного оружия / укрытия.`);
-    chatReminders.push(`Спектральное Поле цели: +${apVsLaserCover} AP против лазеров / укрытий.`);
+  for (const n of (vDef.notes || [])) {
+    notes.push(n);
+    chatReminders.push(n);
   }
 
   return {
@@ -74,13 +72,19 @@ function computeTargetVehicleDefense(targetActor, isMelee) {
     effSize,
     sizeHitMod,
     hasHoloLike,
-    blocksAim: !isMelee && hasHoloLike,
+    hasHardTarget,
+    blocksAim: Boolean(vDef.blockAim),
     rangedPenBeyondPB,
     meleeSkimmerPen,
-    nightShield,
-    apVsLaserCover,
+    altitudeMod,
+    hardTargetMod,
+    hitModTotal,
+    totalAutoMod,
+    nightShield: Boolean(td.nightShield || tf.nightShield),
+    apVsLaserCover: Number(td.apVsLaserCover) || 0,
     notes,
-    chatReminders
+    chatReminders,
+    vDef
   };
 }
 
@@ -112,6 +116,9 @@ export function showVehicleFireDialog(actor, item) {
     opName = "Автопилот";
   }
   const statePenalty = isMelee ? (Number(der.damagePenalty) || 0) : (Number(der.firePenalty) || 0);
+  const ct = der.crewTalents || {};
+  const crewAtkBonus = isMelee ? (Number(ct.wsBonus) || 0) : (Number(ct.bsBonus) || 0);
+  const initExtraMod = statePenalty + crewAtkBonus;
 
   const rofModes = [];
   if (isMelee) {
@@ -138,7 +145,19 @@ export function showVehicleFireDialog(actor, item) {
   const firstTargetActor = targets.map(t => t.actor ?? t.document?.actor).find(Boolean) || null;
   const targetVehicleActor = targets.map(t => t.actor ?? t.document?.actor).find(a => a?.type === "vehicle") || null;
   const targetIsVehicle = Boolean(targetVehicleActor);
-  const targetDef = computeTargetVehicleDefense(targetVehicleActor, isMelee);
+  const isLaser = /Ls/i.test(String(sys.subtype || sys.damageSubtype || ""))
+    || /las|лаз/i.test(String(sys.weaponType || item.name || ""));
+  const hasSkyfire = Boolean(
+    der.traitFlags?.skyfire
+    || /skyfire|пво|зенит/i.test(`${item.name || ""} ${sys.special || ""}`)
+  );
+  const targetDef = computeTargetVehicleDefense(targetVehicleActor, {
+    isMelee,
+    isPointBlank: false,
+    isLaser,
+    skyfire: hasSkyfire,
+    targetMovingFast: false
+  });
   const nonVehTargetMods = (!targetIsVehicle && firstTargetActor)
     ? computeTargetAttackModifiers(firstTargetActor, { isMelee })
     : null;
@@ -169,7 +188,7 @@ export function showVehicleFireDialog(actor, item) {
       </div>` : "";
 
   const targetDefAutoMod = targetDef
-    ? (targetDef.sizeHitMod + targetDef.rangedPenBeyondPB + targetDef.meleeSkimmerPen)
+    ? targetDef.totalAutoMod
     : (nonVehTargetMods?.totalMod || 0);
 
   const targetDefHtml = targetDef ? `
@@ -178,7 +197,8 @@ export function showVehicleFireDialog(actor, item) {
           <span class="veh-target-def-sum" id="vf-tdef-sum">Авто-мод цели: ${sgn(targetDefAutoMod)}</span>
         </div>
         <ul class="veh-target-def-notes">${targetDef.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>
-        ${targetDef.hasHoloLike && !isMelee ? `<label class="veh-check" style="margin-top:4px;"><input type="checkbox" id="vf-pointblank"/> Дистанция «в упор» (снимает −20 от Голополя / Мерцания)</label>` : ""}
+        ${targetDef.hasHoloLike && !isMelee ? `<label class="veh-check" style="margin-top:4px;"><input type="checkbox" id="vf-pointblank"/> Дистанция «в упор» (снимает Голополе / Мерцание и разблокирует Прицел)</label>` : ""}
+        ${targetDef.hasHardTarget && !isMelee ? `<label class="veh-check" style="margin-top:4px;"><input type="checkbox" id="vf-fast"/> Цель на Полном Ходу / Натиске (Трудная Цель −10)</label>` : ""}
       </div>` : (nonVehTargetMods?.parts.length ? `
       <div class="veh-target-def-box">
         <div class="veh-target-def-head"><i class="fa-solid fa-crosshairs"></i> Цель: <b>${esc(firstTargetActor.name)}</b>
@@ -191,6 +211,17 @@ export function showVehicleFireDialog(actor, item) {
     ? `<div class="atk-range-info" style="font-size:0.82em;">Закреплённое: выстрел комбинирован с Operate +10 мехвода — поворачивайте корпусом.</div>` : "";
   const dmgPenNote = statePenalty
     ? `<div class="atk-range-info" style="font-size:0.82em;color:#ff9d4d;">Активные поломки машины: ${statePenalty} (учтено в модификаторе).</div>` : "";
+  const crewBits = [];
+  if (crewAtkBonus) crewBits.push(`таланты экипажа ${sgn(crewAtkBonus)} ${isMelee ? "WS" : "BS"}`);
+  if (!isMelee && ct.twinLinkedBonus) crewBits.push(`Мастер Спаренных Орудий (+${ct.twinLinkedBonus + 1} попад. при двойном успехе)`);
+  if ((isMelee || targetIsVehicle) && (ct.siegeBonusPen || ct.siegeBonusDmg)) {
+    crewBits.push(`Сокрушитель Осады / Охотник на Танки (+${ct.siegeBonusDmg || 0} Dmg, +${ct.siegeBonusPen || 0} Pen)`);
+  }
+  if (der.multiTargeter || der.traitFlags?.multiTargeter) {
+    crewBits.push("Мультиприцел: независимая стрельба по разным целям без штрафа за разделение огня");
+  }
+  const crewNoteHtml = crewBits.length
+    ? `<div class="atk-range-info" style="font-size:0.82em;color:#74e8ff;">Боевые системы и экипаж: ${esc(crewBits.join(" · "))}.</div>` : "";
 
   const mountLbl = MOUNT_TYPES[vm.mount] || "—";
   const content = `
@@ -210,21 +241,34 @@ export function showVehicleFireDialog(actor, item) {
           <option value="-10">Дальняя (−10)</option>
         </select>
       </div>` : ""}
-      <div class="atk-dlg-row"><label>Доп. модификатор:</label><input id="vf-mod" type="number" value="${statePenalty}"/></div>
+      <div class="atk-dlg-row"><label>Доп. модификатор:</label><input id="vf-mod" type="number" value="${initExtraMod}"/></div>
       ${!isMelee ? `<label class="veh-check"><input type="checkbox" id="vf-short"/> Короткая дистанция (Мельта/Рассеивание)</label>` : ""}
-      ${fixedNote}${dmgPenNote}
+      ${fixedNote}${dmgPenNote}${crewNoteHtml}
     </div>`;
 
   new Dialog({
     title: `${isMelee ? "Рукопашная" : "Стрельба"}: ${item.name}`,
     content,
     render: html => {
-      if (targetDef?.hasHoloLike && !isMelee) {
-        html.find("#vf-pointblank").on("change", ev => {
-          const pb = Boolean(ev.currentTarget.checked);
-          const nextAuto = targetDef.sizeHitMod + (pb ? 0 : targetDef.rangedPenBeyondPB);
-          html.find("#vf-tdef-sum").text(`Авто-мод цели: ${sgn(nextAuto)}`);
-        });
+      if (targetDef && !isMelee && (targetDef.hasHoloLike || targetDef.hasHardTarget)) {
+        const refreshTargetDef = () => {
+          const pb = Boolean(html.find("#vf-pointblank").is(":checked"));
+          const fast = Boolean(html.find("#vf-fast").is(":checked"));
+          const curDef = computeTargetVehicleDefense(targetVehicleActor, {
+            isMelee,
+            isPointBlank: pb,
+            isLaser,
+            skyfire: hasSkyfire,
+            targetMovingFast: fast
+          });
+          if (!curDef) return;
+          html.find("#vf-tdef-sum").text(`Авто-мод цели: ${sgn(curDef.totalAutoMod)}`);
+          html.find(".veh-target-def-notes").html(curDef.notes.map(n => `<li>${esc(n)}</li>`).join(""));
+          const $aim = html.find("#vf-aim");
+          $aim.prop("disabled", curDef.blocksAim);
+          if (curDef.blocksAim) $aim.val("");
+        };
+        html.find("#vf-pointblank, #vf-fast").on("change", refreshTargetDef);
       }
     },
     buttons: {
@@ -236,16 +280,26 @@ export function showVehicleFireDialog(actor, item) {
           const atkBon = parseInt(html.find("#vf-atkbonus").val()) || 0;
           const rofMode = html.find("input[name='vf-rof']:checked").val() || rofModes[0].value;
           const rofBon = parseInt(html.find("input[name='vf-rof']:checked").data("bonus")) || 0;
-          const aimBlocked = Boolean(targetDef?.blocksAim);
+          const pointBlank = html.find("#vf-pointblank").is(":checked");
+          const targetMovingFast = html.find("#vf-fast").is(":checked");
+          const activeTargetDef = targetIsVehicle
+            ? computeTargetVehicleDefense(targetVehicleActor, {
+                isMelee,
+                isPointBlank: pointBlank,
+                isLaser,
+                skyfire: hasSkyfire,
+                targetMovingFast
+              })
+            : null;
+          const aimBlocked = Boolean(activeTargetDef?.blocksAim);
           const aimVal = aimBlocked ? "" : (html.find("#vf-aim").val() || "");
           const aimPen = aimBlocked ? 0 : (parseInt(html.find("#vf-aim option:selected").data("penalty")) || 0);
           const range = isMelee ? 0 : (parseInt(html.find("#vf-range").val()) || 0);
           const mod = parseInt(html.find("#vf-mod").val()) || 0;
           const shortRange = html.find("#vf-short").is(":checked");
-          const pointBlank = html.find("#vf-pointblank").is(":checked");
 
-          const autoTargetMod = targetDef
-            ? (targetDef.sizeHitMod + (pointBlank ? 0 : targetDef.rangedPenBeyondPB) + targetDef.meleeSkimmerPen)
+          const autoTargetMod = activeTargetDef
+            ? activeTargetDef.totalAutoMod
             : (nonVehTargetMods?.totalMod || 0);
 
           const chosen = aimTargets.find(t => t.value === aimVal);
@@ -257,8 +311,8 @@ export function showVehicleFireDialog(actor, item) {
             : null;
           const vehicleSide = targetIsVehicle ? (html.find("#vf-side").val() || "side") : "";
           const threshold = statVal + atkBon + rofBon + aimPen + range + mod + autoTargetMod;
-          const attackNote = targetDef?.chatReminders?.length
-            ? esc(targetDef.chatReminders.join(" · "))
+          const attackNote = activeTargetDef?.chatReminders?.length
+            ? esc(activeTargetDef.chatReminders.join(" · "))
             : "";
 
           await _executeAttackRoll(actor, item, statKey, threshold, rofMode, aimTarget, {

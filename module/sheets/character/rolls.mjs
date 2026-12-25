@@ -14,6 +14,17 @@ import { hasHomeworld } from "../../constants/homeworlds.mjs";
 
 export const SCHOLA_WP_NOTE = "Закалка (Схола): штрафы W ополовинены";
 
+/** Максимальное число ассистентов в тесте: стандартно 2 (стр. 25), Промышленный мир («Ну-ка вместе») — до 3. */
+export function maxAssistantsForActor(actor) {
+  return hasHomeworld(actor, "industrial") ? 3 : 2;
+}
+
+/** Варианты числа ассистентов для диалога теста: [0, 1, 2] или [0, 1, 2, 3] для Промышленного мира. */
+export function assistantOptionsForActor(actor) {
+  const max = maxAssistantsForActor(actor);
+  return Array.from({ length: max + 1 }, (_, i) => i);
+}
+
 /**
  * Схола Прогениум («Закалка»): ополовинивает любые действующие отрицательные штрафы
  * к тестам Воли (W), например −30 → −15, −20 → −10, −10 → −5.
@@ -151,6 +162,10 @@ export class RollMixin {
     const DIFF = [[60, "Тривиальная"], [50, "Элементарная"], [40, "Простая"], [30, "Лёгкая"], [20, "Рутинная"], [10, "Обычная"], [0, "Непростая"],
                   [-10, "Трудная"], [-20, "Тяжёлая"], [-30, "Очень тяжёлая"], [-40, "Изнурительная"], [-50, "Карающая"], [-60, "Адская"]];
     const sgn = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+    const assistOpts = assistantOptionsForActor(this.actor);
+    const assistTip = assistOpts.length > 3
+      ? "Каждый ассистент: +10 и +1 Успех при успехе (Промышленный мир «Ну-ка вместе»: допускается до 3 ассистентов)."
+      : "Каждый ассистент: +10 и +1 Успех при успехе; обычно не больше двух (стр. 25).";
     const charTiles = Object.entries(CHARACTERISTICS).filter(([k]) => chars[k]).map(([k, m]) =>
       `<label class="wt-char ${k === defaultChar ? "on" : ""}" data-tooltip="${esc(m.label)}"><input type="radio" name="wt-char" value="${k}" ${k === defaultChar ? "checked" : ""}/><small>${esc(m.abbr)}</small><b>${chars[k]?.total ?? 0}</b></label>`).join("");
     const diffPills = DIFF.map(([v, l]) => `<label class="wt-diff ${v > 0 ? "easy" : v < 0 ? "hard" : "zero"}" data-tooltip="${esc(l)} (${sgn(v)})"><input type="radio" name="wt-diff" value="${v}" ${v === 0 ? "checked" : ""}/><b>${sgn(v)}</b><small>${esc(l)}</small></label>`).join("");
@@ -176,8 +191,8 @@ export class RollMixin {
               <button type="button" class="wt-nudge pos" data-nudge="10" data-tooltip="+10 к модификатору">+10</button>
             </div>
           </div>
-          <div class="wt-assist-field"><span class="wt-lbl" data-tooltip="Каждый ассистент: +10 и +1 Успех при успехе; обычно не больше двух (стр. 25).">Ассистенты</span>
-            <div class="wt-seg">${[0, 1, 2].map(n => `<label><input type="radio" name="wt-assist" value="${n}" ${n === 0 ? "checked" : ""}/><span>${n ? `+${n * 10}` : "нет"}</span></label>`).join("")}</div></div>
+          <div class="wt-assist-field"><span class="wt-lbl" data-tooltip="${esc(assistTip)}">Ассистенты</span>
+            <div class="wt-seg${assistOpts.length >= 4 ? " wt-seg-4" : ""}">${assistOpts.map(n => `<label><input type="radio" name="wt-assist" value="${n}" ${n === 0 ? "checked" : ""}/><span>${n ? `+${n * 10}` : "нет"}</span></label>`).join("")}</div></div>
         </div>
         <div><span class="wt-lbl" data-tooltip="Два броска: лучший (Преимущество) или худший (Помеха); вместе гасятся (стр. 26).">Бросок</span>
           <div class="wt-seg wt-mode">

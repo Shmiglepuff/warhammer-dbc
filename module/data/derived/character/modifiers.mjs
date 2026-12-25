@@ -10,6 +10,18 @@ import { IMPROVEMENT_BONUS } from "../../../constants/characteristics.mjs";
 import { HAEM_STAGE_GRANTS, isHaemonculus } from "../../../constants/haemonculus-stages.mjs";
 import { isActiveGearOrTool, armorAcceptsPowerSystems } from "../../../combat/armor-mods.mjs";
 import { cloneFieldTier } from "../../../constants/drukhari-clone-field.mjs";
+import { SHADOW_FIELD } from "../../../constants/drukhari-gear.mjs";
+import { resolveMutationEffects } from "../../../constants/mutation-effects.mjs";
+import { resolveArchetypeAndAffiliationPassives } from "../../../constants/archetype-passives.mjs";
+import { resolveWave3TalentDerived } from "../../../constants/talent-mech-wave3.mjs";
+import { resolveCombatTraits } from "../../../constants/combat-traits-mechanics.mjs";
+import { resolveAeldariPathPassives } from "../../../constants/warrior-aspects-mechanics.mjs";
+import { resolveLogisDataState } from "../../../constants/tech-curated-overrides.mjs";
+import { resolveLoyalistEliteWave5Derived } from "../../../constants/loyalist-elites-wave5.mjs";
+import { resolveWave5EliteDerived } from "../../../constants/elites-wave5-passives.mjs";
+import { resolveWave6CursesSubracesOrigins } from "../../../constants/legion-curses-subraces.mjs";
+import { listActorNecroReactions } from "../../../constants/necro-implants.mjs";
+import { getPiercingPenalties } from "../../../combat/weapon-fx-wave4.mjs";
 import { classifyImplant } from "../../../constants/body-map.mjs";
 import {
   effectiveImplantQuality,
@@ -51,14 +63,18 @@ export function collectCharacterModifiers(ctx) {
   let fleshArmAutoSide = "right";
   let fleshLegAutoSide = "right";
   let traitFearRating = 0;
+  let mutationFearDelta = 0;
+  let mutationAblativeMax = 0;
+  let mutationAblativeRegen = 0;
   let traitSizeMod = 0;
   let traitSizeCategory = null;
   let traitSizeMin = null;
   let traitInitMod = 0;
   let daemonicTb = 0;
+  let daemonicItemBase = 0;
+  let daemonicItemDelta = 0;
   let traitSpeedMod = 0;
   let traitWoundsBonus = 0;
-  if (ctx.elite?.has("contracts")) traitCharValueBonus.inf = 3;
   if (ctx.elite?.has("chains")) traitCharBonus.wp = 2;
   for (const body of ["fleshmetal", "giant"]) {
     if (ctx.elite?.has(body)) traitWoundsBonus += 10;
@@ -138,7 +154,7 @@ export function collectCharacterModifiers(ctx) {
     );
     const isImplantType = t === "implant" || t === "cybernetic";
     const isActiveGearTool = (t === "gear" || t === "tool") && isActiveGearOrTool(item);
-    if (t !== "trait" && !isImplantType && t !== "talent" && !isActivePower && !isActiveArmorMod && !isActiveGearTool) continue;
+    if (t !== "trait" && t !== "mutation" && !isImplantType && t !== "talent" && !isActivePower && !isActiveArmorMod && !isActiveGearTool) continue;
     if (_getFlag(item, "warhammer-dbc", "saintNature") && saintSuppressed) continue;
     const omenKey = _getFlag(item, "warhammer-dbc", "loyalOmen");
     if (omenKey && omenSuppressed) continue;
@@ -327,7 +343,7 @@ export function collectCharacterModifiers(ctx) {
       continue;
     }
 
-    const e = item.system?.effects || {};
+    const e = t === "mutation" ? resolveMutationEffects(item, actor) : (item.system?.effects || {});
 
     // Поддерживаемые психосилы (проход 1): модификаторы характеристик; не-хар-к эффекты считаются в проходе 2 на финальных бонусах.
     if (t === "psychicPower") {
@@ -409,16 +425,28 @@ export function collectCharacterModifiers(ctx) {
       continue;
     }
 
+    const isDaemonicItem = itemHasMech(item, "daemonic");
+    const isDeltaDaemonic = isDaemonicItem && /\(\s*\+\d+\s*\)/.test(String(item.name || ""));
     const cStat = e.charBonusStat || (itemHasMech(item, "beyond-human") ? item.system?.aptSource : "");
     const cVal = Number(e.charBonusValue) || 0;
     if (cStat && cVal !== 0) {
-      traitCharBonus[cStat] = (traitCharBonus[cStat] || 0) + cVal;
+      if (isDaemonicItem && cStat === "t") {
+        if (isDeltaDaemonic) daemonicItemDelta += cVal;
+        else daemonicItemBase = Math.max(daemonicItemBase, cVal);
+      } else {
+        traitCharBonus[cStat] = (traitCharBonus[cStat] || 0) + cVal;
+      }
     }
     if (Array.isArray(e.charBonuses)) {
       for (const cb of e.charBonuses) {
         const cv = Number(cb?.value) || 0;
         if (cb?.stat && cv !== 0) {
-          traitCharBonus[cb.stat] = (traitCharBonus[cb.stat] || 0) + cv;
+          if (isDaemonicItem && cb.stat === "t") {
+            if (isDeltaDaemonic) daemonicItemDelta += cv;
+            else daemonicItemBase = Math.max(daemonicItemBase, cv);
+          } else {
+            traitCharBonus[cb.stat] = (traitCharBonus[cb.stat] || 0) + cv;
+          }
         }
       }
     }
@@ -446,7 +474,7 @@ export function collectCharacterModifiers(ctx) {
           appliedTormentStacks = true;
         }
       }
-      if ((e.chaosMod === "fury" || /Сбруя\s+Ярости/i.test(modNm)) && _hasChaosPatron(actor, "khorne") && system.conditions?.frenzy) {
+      if ((e.chaosMod === "fury" || /Сбруя\s+Ярости/i.test(modNm)) && _hasChaosPatron(actor, "khorne") && (system.conditions?.frenzied || system.conditions?.frenzy)) {
         implantRegen = Math.max(implantRegen, 4);
       }
     } else {
@@ -465,21 +493,30 @@ export function collectCharacterModifiers(ctx) {
       const apBody = Number(e.apBody) || 0;
       const apArms = Number(e.apArms) || 0;
       const apLegs = Number(e.apLegs) || 0;
+      const apLeftArm = Number(e.apLeftArm) || 0;
+      const apRightArm = Number(e.apRightArm) || 0;
       if (apAll)  { for (const k of Object.keys(traitArmorLoc)) traitArmorLoc[k] += apAll; }
       if (apHead) traitArmorLoc.head += apHead;
       if (apBody) traitArmorLoc.body += apBody;
       if (apArms) { traitArmorLoc.leftArm += apArms; traitArmorLoc.rightArm += apArms; }
+      if (apLeftArm)  traitArmorLoc.leftArm += apLeftArm;
+      if (apRightArm) traitArmorLoc.rightArm += apRightArm;
       if (apLegs) { traitArmorLoc.leftLeg += apLegs; traitArmorLoc.rightLeg += apLegs; }
     }
-    if (itemHasMech(item, "daemonic")) {
-      if (e.charBonusStat === "t") daemonicTb += Number(e.charBonusValue) || 0;
-      if (Array.isArray(e.charBonuses)) {
-        for (const cb of e.charBonuses) {
-          if (cb?.stat === "t") daemonicTb += Number(cb.value) || 0;
-        }
+    if (t === "mutation") {
+      if (!isDaemonicItem && Number(e.daemonic) > 0) daemonicTb += Number(e.daemonic);
+      if (Number(e.fearDelta) > 0) mutationFearDelta += Number(e.fearDelta);
+      if (Number(e.regen) > 0) implantRegen = Math.max(implantRegen, Number(e.regen));
+      if (Number(e.ablativeWounds) > 0) mutationAblativeMax += Number(e.ablativeWounds);
+      if (Number(e.ablativeRegen) > 0) mutationAblativeRegen = Math.max(mutationAblativeRegen, Number(e.ablativeRegen));
+      if (e.sizeMin !== null && e.sizeMin !== undefined && e.sizeMin !== "") {
+        const sm = Number(e.sizeMin);
+        if (Number.isFinite(sm)) traitSizeMin = traitSizeMin === null ? sm : Math.max(traitSizeMin, sm);
       }
     }
-    let fearVal = Number(e.fearRating) || 0;
+    // Daemonic (N) абсолютный берёт максимум (напр. Мандрагора 3 + Ночной Демон 6 = 6), а Daemonic (+N) складывается поверх.
+    // Для мутаций с fearDelta (напр. «Тёмная Душа»: +1 к Страху, мин. 1) прирост применяется один раз после цикла.
+    let fearVal = (t === "mutation" && Number(e.fearDelta) > 0) ? 0 : (Number(e.fearRating) || 0);
     if (!fearVal && t === "trait" && /^(?:Fear|Страх)\b/i.test(String(item.name || "").trim())) {
       fearVal = Number(item.system?.rating) || Number(String(item.name || "").match(/\(\+?(\d+)\)/)?.[1]) || 0;
     }
@@ -519,7 +556,8 @@ export function collectCharacterModifiers(ctx) {
     }
     if (flyerVal > 0) itemFlyerRating = Math.max(itemFlyerRating, flyerVal);
     if (flyerAgMult > 0) itemFlyerAgMult = Math.max(itemFlyerAgMult, flyerAgMult);
-    if (e.reactionsMod) itemReactionsMod += Number(e.reactionsMod) || 0;
+    const rxMod = Number(e.reactionsMod) || Number(e.extraReactions) || 0;
+    if (rxMod) itemReactionsMod += rxMod;
   }
 
   // ── Хоумрул «Расширенные Болезни» (только при включённом тумблере мира) ───
@@ -577,6 +615,11 @@ export function collectCharacterModifiers(ctx) {
         }
       }
     }
+  }
+  const itemDaemonicTotal = daemonicItemBase + daemonicItemDelta;
+  if (itemDaemonicTotal) {
+    traitCharBonus.t = (traitCharBonus.t || 0) + itemDaemonicTotal;
+    daemonicTb += itemDaemonicTotal;
   }
   system.expandedDiseaseMods = {
     active: diseaseNotes.length > 0,
@@ -669,6 +712,29 @@ export function collectCharacterModifiers(ctx) {
     } else {
       system.holoField = null;
     }
+    const sf = items.find(i => (i.type === "gear" || i.type === "forcefield")
+      && isItemWorn(i) && i.system?.equipped !== false
+      && /Shadow\s*Field|Тенев[а-яё]*\s+Пол/i.test(String(i.name || "")));
+    if (sf) {
+      const qRaw = String(sf.system?.quality || "common").toLowerCase();
+      const rawAbl = _getFlag(sf, "warhammer-dbc", "shadowFieldAblative");
+      const ablCur = rawAbl !== undefined && rawAbl !== null
+        ? Math.max(0, Math.min(SHADOW_FIELD.ablativeWounds, Number(rawAbl) || 0))
+        : SHADOW_FIELD.ablativeWounds;
+      const sfActive = _getFlag(sf, "warhammer-dbc", "shadowFieldActive") !== false;
+      system.shadowField = {
+        itemId: sf.id ?? sf._id ?? "",
+        name: sf.name,
+        quality: qRaw,
+        ap: SHADOW_FIELD.ap,
+        ablativeMax: SHADOW_FIELD.ablativeWounds,
+        ablativeCur: qRaw === "poor" ? 0 : ablCur,
+        blast: SHADOW_FIELD.blast,
+        active: sfActive
+      };
+    } else {
+      system.shadowField = null;
+    }
   }
 
   // ── Физиология (Астартес) и Проворность ──────────────────────────────────
@@ -680,6 +746,7 @@ export function collectCharacterModifiers(ctx) {
     traitSizeMod    += phys.delta.size;
     if (phys.delta.wounds) traitWoundsBonus += phys.delta.wounds;
     for (const [k, v] of Object.entries(phys.muts?.val || {})) traitCharValueBonus[k] = (traitCharValueBonus[k] || 0) + v;
+    for (const [k, v] of Object.entries(phys.muts?.unnatural || {})) traitCharBonus[k] = (traitCharBonus[k] || 0) + v;
     traitInitMod    += phys.muts?.init || 0;
   }
   if (hrAstartes.unAg) {
@@ -703,6 +770,66 @@ export function collectCharacterModifiers(ctx) {
     delta: phys.delta, val: phys.muts?.val || {}, init: phys.muts?.init || 0, off: [...phys.off], lost: [...phys.lost]
   } : null;
   system.nimble = effectiveNimble(actor, phys || physiology(actor, physOpts), physOpts);
+
+  // ── Базовые архетипы, Полки Гвардии, Ордена Сороритас, Малые Ордосы, таланты Wave 3 и Боевые черты ─
+  const archPassives = actorType === "character" ? resolveArchetypeAndAffiliationPassives(actor) : null;
+  if (archPassives) {
+    if (archPassives.initMod) traitInitMod += archPassives.initMod;
+    if (archPassives.speedMod) traitSpeedMod += archPassives.speedMod;
+    for (const [ck, cv] of Object.entries(archPassives.unnaturalBonus || {})) {
+      if (cv) traitCharBonus[ck] = (traitCharBonus[ck] || 0) + cv;
+    }
+    for (const [ck, cv] of Object.entries(archPassives.charValueBonus || {})) {
+      if (cv) traitCharValueBonus[ck] = (traitCharValueBonus[ck] || 0) + cv;
+    }
+  }
+  system.archetypePassives = archPassives;
+
+  const wave3Talents = resolveWave3TalentDerived(actor);
+  if (wave3Talents.machine > 0) machineAP = Math.max(machineAP, wave3Talents.machine);
+  system.wave3Talents = wave3Talents;
+  system.mechadendriteLimitBonus = wave3Talents.mechadendriteLimitBonus || 0;
+
+  const combatTraits = resolveCombatTraits(actor, { chars });
+  if (combatTraits.cultAmbushInitBonus && !((globalThis.game?.combat?.round ?? 0) >= 2)) {
+    traitInitMod += combatTraits.cultAmbushInitBonus;
+  }
+  system.combatTraits = combatTraits;
+
+  // ── Пути Азуриана / Воинские Аспекты / Маска Войны, Логис-Данные (ЛД) и Проникающее (Piercing) ─
+  // Примечание: unnaturalBonus Путей уже учтён в computePathPassives (armor-stats.mjs), поэтому не дублируем.
+  const aeldariPathsFx = actorType === "character" ? resolveAeldariPathPassives(actor) : null;
+  if (aeldariPathsFx) {
+    if (aeldariPathsFx.initMod) traitInitMod += aeldariPathsFx.initMod;
+    if (aeldariPathsFx.speedMod) traitSpeedMod += aeldariPathsFx.speedMod;
+  }
+  system.aeldariPathsFx = aeldariPathsFx;
+  system.warMask = aeldariPathsFx?.warMask || null;
+  system.logisData = resolveLogisDataState(actor);
+
+  const piercingPen = getPiercingPenalties(actor);
+  if (piercingPen.spdPenalty) traitSpeedMod += piercingPen.spdPenalty;
+  system.piercingPenalties = piercingPen;
+
+  // ── Элитные архетипы Wave 5 (Лоялисты/Механикус + Ксеносы/Хаос/Повелители Ночи) ─
+  const w5Loyal = actorType === "character" ? resolveLoyalistEliteWave5Derived(actor) : null;
+  const w5Other = actorType === "character" ? resolveWave5EliteDerived(actor) : null;
+  const w6Pass = actorType === "character" ? resolveWave6CursesSubracesOrigins(actor) : null;
+  for (const w of [w5Loyal, w5Other, w6Pass]) {
+    if (!w) continue;
+    if (w.initMod) traitInitMod += w.initMod;
+    if (w.speedMod) traitSpeedMod += w.speedMod;
+    if (w.armourAll) traitArmourAll += w.armourAll;
+    if (w.woundsBonus) traitWoundsBonus += w.woundsBonus;
+    if (w.fearDelta) mutationFearDelta += w.fearDelta;
+    if (w.regen > 0) implantRegen = Math.max(implantRegen, w.regen);
+    if (w.extraReactions || w.reactionsMod) itemReactionsMod += (w.extraReactions || 0) + (w.reactionsMod || 0);
+    for (const [ck, cv] of Object.entries(w.charBonus || {})) if (cv) traitCharBonus[ck] = (traitCharBonus[ck] || 0) + cv;
+    for (const [ck, cv] of Object.entries(w.charValueBonus || {})) if (cv) traitCharValueBonus[ck] = (traitCharValueBonus[ck] || 0) + cv;
+  }
+  system.wave5Elites = { loyalist: w5Loyal, other: w5Other };
+  system.wave6Passives = w6Pass;
+  system.necroReactions = listActorNecroReactions(actor);
 
   // ── Разрешение Natural Armour vs Machine ─────────────────────────────────
   const hasTermOrExo = buckets.equippedArmor.some(i => {
@@ -751,7 +878,23 @@ export function collectCharacterModifiers(ctx) {
   system.implantImmuneBurnPanic   = implantImmuneBurnPanic;
   system.implantAutoClearStun     = implantAutoClearStun;
   system.implantPainLimitTb       = implantPainLimitTb;
-  if (implantPariah) system.isBlank = true;
+  const isNaturalPariah = system.subrace === "pariah"
+    || buckets.trait.some(i => /^(?:Pariah|Пария|Untouchable|Неприкасаем)/i.test(String(i.name || "").trim())
+      && !/Неприкосновенн/i.test(String(i.name || "")));
+  if (implantPariah || isNaturalPariah) system.isBlank = true;
+  if (mutationFearDelta > 0) traitFearRating = Math.min(4, Math.max(1, traitFearRating + mutationFearDelta));
+  system.mutationAblativeMax = mutationAblativeMax;
+  if (mutationAblativeMax > 0) {
+    const mutAblUsed = Math.max(0, Math.min(mutationAblativeMax, Number(_getFlag(actor, "warhammer-dbc", "mutationAblativeUsed")) || 0));
+    system.mutationAblative = {
+      max: mutationAblativeMax,
+      used: mutAblUsed,
+      cur: Math.max(0, mutationAblativeMax - mutAblUsed),
+      regen: mutationAblativeRegen
+    };
+  } else {
+    system.mutationAblative = null;
+  }
 
   // ── Фреймы Механикум (Доминус −20 A пешком, Максимус +5⚡, Лексмеханик −2⚡, Эксплоратор −20 Комп.) ─
   if (frameState.dominusAgPenalty) {

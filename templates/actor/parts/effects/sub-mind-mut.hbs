@@ -61,12 +61,16 @@
       {{#each abilityMutations as |m|}}
       <tr class="item-row" data-item-id="{{m.id}}">
         <td class="ability-toggle-cell"><button type="button" class="ability-detail-toggle" data-item-id="{{m.id}}" data-tooltip="Показать/скрыть описание">▸</button></td>
-        <td class="item-name-cell">{{m.name}}</td>
+        <td class="item-name-cell" style="text-align:left;">
+          <span>{{m.name}}</span>{{#if m.sub}} <span class="ae-tag" style="margin-left:4px;">{{m.sub}}</span>{{/if}}
+          {{#if m.autoSummary}}<div style="font-size:.82em;opacity:.82;margin-top:2px;" data-tooltip="{{m.autoFull}}">{{m.autoSummary}}</div>{{/if}}
+        </td>
+        <td style="width:28px;text-align:right;"><button type="button" class="mech-open-item-btn stx-bc-ico cg-raw" data-item-id="{{m.id}}" data-tooltip="Открыть лист мутации{{#if m.hasSubOpts}} (выбор субмутации){{/if}}"><i class="fa-solid fa-pen"></i></button></td>
       </tr>
-      <tr class="ability-detail-row" data-item-id="{{m.id}}" style="display:none;"><td colspan="2"><div class="ability-detail-text">{{#if m.benefit}}{{m.benefit}}{{else}}—{{/if}}</div></td></tr>
+      <tr class="ability-detail-row" data-item-id="{{m.id}}" style="display:none;"><td colspan="3"><div class="ability-detail-text">{{#if m.benefit}}{{m.benefit}}{{else}}—{{/if}}</div></td></tr>
       {{/each}}
     {{else}}
-      <tr class="items-empty"><td colspan="2"><em>Плоть чиста. Мутаций нет.</em></td></tr>
+      <tr class="items-empty"><td colspan="3"><em>Плоть чиста. Мутаций нет.</em></td></tr>
     {{/if}}
     </tbody>
   </table>
@@ -83,13 +87,17 @@
       {{#each godGifts as |g|}}
       <tr class="item-row" data-item-id="{{g.id}}">
         <td class="ability-toggle-cell"><button type="button" class="ability-detail-toggle" data-item-id="{{g.id}}" data-tooltip="Показать/скрыть описание">▸</button></td>
-        <td class="item-name-cell">{{g.name}}</td>
+        <td class="item-name-cell" style="text-align:left;">
+          <span>{{g.name}}</span>{{#if g.sub}} <span class="ae-tag" style="margin-left:4px;">{{g.sub}}</span>{{/if}}
+          {{#if g.autoSummary}}<div style="font-size:.82em;opacity:.82;margin-top:2px;" data-tooltip="{{g.autoFull}}">{{g.autoSummary}}</div>{{/if}}
+        </td>
         <td class="godgift-god">{{g.godLabel}}</td>
+        <td style="width:28px;text-align:right;"><button type="button" class="mech-open-item-btn stx-bc-ico cg-raw" data-item-id="{{g.id}}" data-tooltip="Открыть лист Дара{{#if g.hasSubOpts}} (выбор варианта){{/if}}"><i class="fa-solid fa-pen"></i></button></td>
       </tr>
-      <tr class="ability-detail-row" data-item-id="{{g.id}}" style="display:none;"><td colspan="3"><div class="ability-detail-text">{{#if g.benefit}}{{g.benefit}}{{else}}—{{/if}}</div></td></tr>
+      <tr class="ability-detail-row" data-item-id="{{g.id}}" style="display:none;"><td colspan="4"><div class="ability-detail-text">{{#if g.benefit}}{{g.benefit}}{{else}}—{{/if}}</div></td></tr>
       {{/each}}
     {{else}}
-      <tr class="items-empty"><td colspan="3"><em>Даров нет.</em></td></tr>
+      <tr class="items-empty"><td colspan="4"><em>Даров нет.</em></td></tr>
     {{/if}}
     </tbody>
   </table>

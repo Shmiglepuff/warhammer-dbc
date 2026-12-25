@@ -95,12 +95,34 @@ export function bindPowers(html) {
     ev.preventDefault();
     const cur = this.actor.getFlag("warhammer-dbc", "activePrayer");
     if (!cur) return;
-    if (cur.rounds <= 1) await this.actor.unsetFlag("warhammer-dbc", "activePrayer");
-    else await this.actor.setFlag("warhammer-dbc", "activePrayer", { ...cur, rounds: cur.rounds - 1 });
+    if (cur.rounds <= 1) {
+      const { stopActivePrayer } = await import("../powers.mjs");
+      await stopActivePrayer(this.actor);
+    } else {
+      await this.actor.setFlag("warhammer-dbc", "activePrayer", { ...cur, rounds: cur.rounds - 1 });
+    }
   });
-  html.find(".fb-active-stop").click(ev => {
+  html.find(".fb-active-stop").click(async ev => {
     ev.preventDefault();
-    this.actor.unsetFlag("warhammer-dbc", "activePrayer");
+    const { stopActivePrayer } = await import("../powers.mjs");
+    await stopActivePrayer(this.actor);
+  });
+  html.find(".fb-miracle-stop").click(async ev => {
+    ev.preventDefault();
+    const { stopSustainedMiracle } = await import("../powers.mjs");
+    await stopSustainedMiracle(this.actor);
+  });
+  html.find(".faith-spend-btn").click(async ev => {
+    ev.preventDefault();
+    const kind = ev.currentTarget.dataset.spend;
+    if (!kind) return;
+    const { spendTrueFaithAction } = await import("../powers.mjs");
+    await spendTrueFaithAction(this.actor, kind);
+  });
+  html.find(".faith-abhor-reset-btn").click(async ev => {
+    ev.preventDefault();
+    const { resetAbhorCorruption } = await import("../powers.mjs");
+    await resetAbhorCorruption(this.actor);
   });
   html.find(".fb-remove").click(async ev => {
     ev.preventDefault();

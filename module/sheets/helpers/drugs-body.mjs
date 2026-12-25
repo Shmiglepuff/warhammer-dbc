@@ -7,8 +7,11 @@ import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS } from "../../constants/
 import { gearNameRu }                                     from "../../constants/gear-localization.mjs";
 import { buildBodyState, buildEcg, implantCatColor }      from "../../constants/body-map.mjs";
 import { VITALS, VITAL_MAX_STAGE }                        from "../../constants/vitals.mjs";
+import { formatMutationAutoChips }                        from "../../constants/mutation-effects.mjs";
 import { IMPL_CAT }                                       from "./combat-gear.mjs";
 import { resolveSheetItemIcon }                           from "../../helpers/hud-icons.mjs";
+import { PAIN_PER_TOXICITY, intoxEffects }                from "../../constants/intoxication.mjs";
+import { getActorToxicity, getActorToughnessBonus }       from "../../helpers/drug-runtime.mjs";
 
 const DIS_GODS  = { "": "", nurgle: "Нургл", tzeentch: "Тзинч", slaanesh: "Слаанеш", khorne: "Кхорн", other: "Иное" };
 const DIS_TYPES = { common: "Обычная", artificial: "Искусственная", warp: "Варп" };
@@ -138,7 +141,7 @@ function _buildDrugData(item) {
 
   return {
     id:              item.id,
-    img:             resolveSheetItemIcon(item, item.parent || null),
+    img:             resolveSheetItemIcon(item),
     name:            gearNameRu(item.name),
     drugCategory:    s.drugCategory     || "medicine",
     categoryLabel:   DRUG_CATEGORIES[s.drugCategory] ?? s.drugCategory,
@@ -168,7 +171,9 @@ function _buildDrugData(item) {
     isActive:        s.activeEffect?.isActive          || false,
     isAfterEffect:   isAfterEffect,
     isAfterActive:   isAfterEffect,
+    afterEffectMult: Number(s.activeEffect?.afterEffectMult) || 1,
     roundsRemaining: s.activeEffect?.roundsRemaining   || 0,
+    toxicity:        Number(s.toxicity)                || 0,
     // Активный урон в характеристику (во время пост-эффекта)
     charDamageDisplay: (isAfterEffect && s.activeEffect?.charDamageStat && (s.activeEffect?.charDamageAmount || 0) > 0)
       ? `${CHARACTERISTICS[s.activeEffect.charDamageStat]?.abbr ?? s.activeEffect.charDamageStat.toUpperCase()} −${s.activeEffect.charDamageAmount}`
@@ -229,6 +234,40 @@ export function applyDrugsContext(context, allItems) {
 /** Заполнить контекст вкладки «Тело» (зависимости, расстройства, болезни, мед-когитатор, мутации и дары). */
 export function applyBodyEffectsContext(context, actor, system, allItems) {
   context.addictions = _buildAddictions(allItems);
+
+  // ── Панель Интоксикации (Друкхари или накопленная Токсичность > 0) ────────
+  const curTox = getActorToxicity(actor);
+  const isDrukhari = system.race === "drukhari" || Boolean(system.painActive);
+  const tb = getActorToughnessBonus(actor);
+  const intoxState = intoxEffects(curTox, tb);
+  const painVal = Number(system.fate?.value) || 0;
+  const hasAfterEffectDrug = allItems.some(
+    i => i.type === "drug" && i.system?.activeEffect?.isActive && i.system?.activeEffect?.isAfterEffect
+  );
+  const intoxPenalties = [];
+  if (intoxState.fx.fatigue > 0) intoxPenalties.push(`+${intoxState.fx.fatigue} несним. Усталость`);
+  if (intoxState.fx.poisoned) intoxPenalties.push("Отравлен");
+  if (intoxState.fx.detoxBlocked) intoxPenalties.push("Детокс забл.");
+  if (intoxState.fx.afterEffectMult > 1) intoxPenalties.push(`Пост-эффект ×${intoxState.fx.afterEffectMult}`);
+  if (intoxState.fx.charMod) intoxPenalties.push(`${intoxState.fx.charMod} ко всем`);
+  if (intoxState.fx.coma) intoxPenalties.push("Кома");
+
+  context.intoxicationBar = {
+    show: isDrukhari || curTox > 0,
+    isDrukhari,
+    toxicity: intoxState.intox,
+    metabolism: intoxState.metabolism,
+    excess: intoxState.excess,
+    tier: intoxState.tier,
+    tierAlert: intoxState.excess > 0,
+    tierCrit: intoxState.excess >= 5,
+    penalties: intoxPenalties,
+    painVal,
+    painCost: PAIN_PER_TOXICITY,
+    hasAfterEffectDrug,
+    canBurnPain: isDrukhari && intoxState.intox > 0 && painVal >= PAIN_PER_TOXICITY,
+    canDecay: intoxState.intox > 0
+  };
 
   context.mentalDisorders = allItems.filter(i => i.type === "mentalDisorder").map(i => {
     const abbr = CHARACTERISTICS[i.system.testChar]?.abbr ?? "W";
@@ -308,15 +347,22 @@ export function applyBodyEffectsContext(context, actor, system, allItems) {
 
   // Мутации и Дары Богов — вкладка «Тело».
   const allMut = allItems.filter(i => i.type === "mutation");
-  context.abilityMutations = allMut.filter(i => !i.system.god).map(i => ({
-    id:      i.id,
-    name:    i.name,
-    benefit: i.system.benefit || i.system.description || ""
-  }));
-  context.godGifts = allMut.filter(i => !!i.system.god).map(i => ({
-    id:       i.id,
-    name:     i.name,
-    godLabel: GOD_LABEL[i.system.god] || i.system.god,
-    benefit:  i.system.benefit || i.system.description || ""
+  const formatMutRow = (i, extra = {}) => {
+    const mInfo = formatMutationAutoChips(i, actor);
+    const autoList = [...mInfo.chips, ...mInfo.testChips];
+    return {
+      id:          i.id,
+      name:        i.name,
+      sub:         mInfo.currentSub || "",
+      hasSubOpts:  mInfo.subOptions.length > 0,
+      autoSummary: autoList.slice(0, 3).join(" · "),
+      autoFull:    autoList.join(" · "),
+      benefit:     i.system.benefit || i.system.description || "",
+      ...extra
+    };
+  };
+  context.abilityMutations = allMut.filter(i => !i.system.god).map(i => formatMutRow(i));
+  context.godGifts = allMut.filter(i => !!i.system.god).map(i => formatMutRow(i, {
+    godLabel: GOD_LABEL[i.system.god] || i.system.god
   }));
 }
