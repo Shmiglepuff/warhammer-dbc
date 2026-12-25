@@ -83,7 +83,17 @@ export const LAZY_CSS_BUNDLES = {
   "actor-haemonculus": ["sheets/haemonculus.css"],
   downtime: ["ui/downtime-hub.css"],
   homebrew: ["ui/homebrew-studio.css"],
-  "quick-ref": ["ui/quick-reference.css"]
+  "quick-ref": ["ui/quick-reference.css"],
+  "squad-cohesion": ["ui/squad-cohesion.css"],
+  "gm-swarm": ["ui/gm-swarm.css"],
+  "combat-telemetry": ["ui/combat-telemetry.css"],
+  "xp-advisor": ["ui/xp-advisor.css"],
+  "body-paperdoll": ["ui/body-paperdoll.css"],
+  "onboarding-tour": ["ui/onboarding-tour.css"],
+  "warp-voyage": ["ui/warp-voyage.css"],
+  "loot-acquisition": ["ui/loot-acquisition.css"],
+  "party-auspex": ["ui/party-auspex.css"],
+  "npc-forge": ["ui/npc-forge.css"]
 };
 
 /** Недефолтные темы, выносимые из eager warhammer-dbc.css в lazy-theme-<id>.css. */

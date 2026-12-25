@@ -139,4 +139,15 @@
 @import url("ui/downtime-hub.css");
 @import url("ui/homebrew-studio.css");
 @import url("ui/quick-reference.css");
+@import url("ui/group-saves.css");
+@import url("ui/squad-cohesion.css");
+@import url("ui/gm-swarm.css");
+@import url("ui/combat-telemetry.css");
+@import url("ui/xp-advisor.css");
+@import url("ui/body-paperdoll.css");
+@import url("ui/onboarding-tour.css");
+@import url("ui/warp-voyage.css");
+@import url("ui/loot-acquisition.css");
+@import url("ui/party-auspex.css");
+@import url("ui/npc-forge.css");
 @import url("cog/servitor.css");

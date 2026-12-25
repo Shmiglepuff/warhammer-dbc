@@ -46,6 +46,7 @@ function _sweepDeferredRevokes() {
 let _installed = false;
 let _flushScheduled = false;
 let _flushKind = 0; // 1 = idle, 2 = timeout
+let _flushHandle = 0;
 let _observer = null;
 let _visObserver = null;
 let _webpSupported = null;
@@ -369,18 +370,31 @@ function _drainPendingRoots(budgetMs = 3) {
   }
 }
 
+function _cancelFlush() {
+  if (!_flushScheduled) return;
+  if (_flushKind === 1 && typeof globalThis.cancelIdleCallback === "function") {
+    globalThis.cancelIdleCallback(_flushHandle);
+  } else if (_flushKind === 2) {
+    clearTimeout(_flushHandle);
+  }
+  _flushScheduled = false;
+  _flushKind = 0;
+  _flushHandle = 0;
+}
+
 function _scheduleFlush() {
   if (_flushScheduled) return;
   _flushScheduled = true;
   const run = (deadline) => {
     _flushScheduled = false;
     _flushKind = 0;
+    _flushHandle = 0;
     // Во время перетаскивания окон не конкурируем с GPU-композитором.
     if (globalThis.document?.body?.classList?.contains("wh-dragging")) {
       if (_pending.size > 0 || _pendingRoots.size > 0) {
         _flushScheduled = true;
         _flushKind = 2;
-        setTimeout(() => run(null), 120);
+        _flushHandle = setTimeout(() => run(null), 120);
       }
       return;
     }
@@ -435,10 +449,10 @@ function _scheduleFlush() {
   };
   if (typeof globalThis.requestIdleCallback === "function") {
     _flushKind = 1;
-    globalThis.requestIdleCallback(run, { timeout: 180 });
+    _flushHandle = globalThis.requestIdleCallback(run, { timeout: 180 });
   } else {
     _flushKind = 2;
-    setTimeout(() => run(null), 24);
+    _flushHandle = setTimeout(() => run(null), 24);
   }
 }
 
@@ -467,18 +481,20 @@ export function smoothImagesIn(root) {
   }
 }
 
+function _onDocumentImageLoad(ev) {
+  const t = ev.target;
+  if (!(t instanceof HTMLImageElement)) return;
+  if (t.dataset.whSmoothKey && t.dataset.whSmoothSrc === t.src && t.hasAttribute("srcset")) return;
+  _queueImg(t);
+}
+
 /** Глобальная активация гладкого масштабирования артов в UI Foundry. */
 export function initSmoothThumbs() {
   if (_installed || typeof document === "undefined") return;
   _installed = true;
 
   // 1. Ловим завершение загрузки любого нового/перезагруженного <img>.
-  document.addEventListener("load", (ev) => {
-    const t = ev.target;
-    if (!(t instanceof HTMLImageElement)) return;
-    if (t.dataset.whSmoothKey && t.dataset.whSmoothSrc === t.src && t.hasAttribute("srcset")) return;
-    _queueImg(t);
-  }, true);
+  document.addEventListener("load", _onDocumentImageLoad, true);
 
   // 2. Следим за появлением скрытых <img> (переключение вкладок, поповеры, сайдбар).
   if (typeof IntersectionObserver === "function") {
@@ -526,4 +542,28 @@ export function initSmoothThumbs() {
 
   // 3. Обрабатываем уже отрендеренные <img> на экране (худ, док, сайдбар, открытые листы).
   smoothImagesIn(document.body);
+}
+
+/** Остановка наблюдателей и освобождение ресурсов гладких миниатюр. */
+export function destroySmoothThumbs() {
+  if (!_installed) return;
+  _installed = false;
+  _cancelFlush();
+  if (typeof document !== "undefined") {
+    document.removeEventListener("load", _onDocumentImageLoad, true);
+  }
+  _observer?.disconnect?.();
+  _observer = null;
+  _visObserver?.disconnect?.();
+  _visObserver = null;
+  _pending.clear();
+  _pendingRoots.clear();
+  for (const url of _deferredRevoke) {
+    try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+  }
+  _deferredRevoke.clear();
+  for (const url of _blobCache.values()) {
+    try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+  }
+  _blobCache.clear();
 }

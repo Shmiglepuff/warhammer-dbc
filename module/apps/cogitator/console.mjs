@@ -93,6 +93,8 @@ export class CogitatorConsole extends WhAppBase {
     this._booted = false;
     this._typedPage = null;
     this._cancelBoot = null;
+    this._uiTimers = new Set();
+    this._renderAbort = null;
     this._hacking = false;
     this._saving = false;
     const sess = _getSessionEntry(journalId);
@@ -235,10 +237,32 @@ export class CogitatorConsole extends WhAppBase {
 
   _stopScrap() { if (this._scrapTimer) { clearInterval(this._scrapTimer); this._scrapTimer = null; } }
   _stopLockTimer() { if (this._lockTimer) { clearInterval(this._lockTimer); this._lockTimer = null; } }
+  _stopUiTimers() {
+    if (!this._uiTimers) return;
+    for (const id of this._uiTimers) clearTimeout(id);
+    this._uiTimers.clear();
+  }
+  _scheduleUiTimer(fn, ms) {
+    this._uiTimers ||= new Set();
+    const id = setTimeout(() => {
+      this._uiTimers?.delete(id);
+      if (this.rendered) fn();
+    }, ms);
+    this._uiTimers.add(id);
+    return id;
+  }
+  _abortRenderListeners() {
+    if (this._renderAbort) {
+      this._renderAbort.abort();
+      this._renderAbort = null;
+    }
+  }
 
   async close(options) {
     this._closeBodyMenu?.();
     this._stopBoot();
+    this._stopUiTimers();
+    this._abortRenderListeners();
     this._stopScrap();
     this._stopLockTimer();
     if (CogCast.isCasting(this.journalId)) {
@@ -463,9 +487,15 @@ export class CogitatorConsole extends WhAppBase {
     const el = html instanceof HTMLElement ? html : (html?.[0] ?? html);
     const titleEl = this.element?.querySelector?.(".window-title");
     if (titleEl) titleEl.textContent = this.title;
+    this._closeBodyMenu?.();
     this._stopBoot();
+    this._stopUiTimers();
+    this._abortRenderListeners();
     this._stopScrap();
     this._stopLockTimer();
+    const abortCtrl = typeof AbortController === "function" ? new AbortController() : null;
+    this._renderAbort = abortCtrl;
+    const listenerOpts = abortCtrl ? { signal: abortCtrl.signal } : undefined;
 
     el.querySelectorAll(".cog-link[data-target]").forEach(a => a.addEventListener("click", () => {
       if (this._lockLeft() > 0 && !game.user.isGM) {
@@ -543,7 +573,7 @@ export class CogitatorConsole extends WhAppBase {
         if ((ev.ctrlKey || ev.metaKey) && globalThis.getSelection?.()?.toString()) {
           ev.stopPropagation();
         }
-      });
+      }, listenerOpts);
 
       const cmdInput = el.querySelector(".cog-cmd-input") || el.querySelector(".cog-hidden-input");
       const echo = el.querySelector(".cog-echo");
@@ -552,8 +582,8 @@ export class CogitatorConsole extends WhAppBase {
       });
       if (cmdInput) {
         guardClipboardKeys(cmdInput);
-        const focus = () => { try { cmdInput.focus(); } catch { /* ignore */ } };
-        if (!el.querySelector(".cog-input, .cog-log-input")) setTimeout(focus, 30);
+        const focus = () => { try { if (cmdInput.isConnected) cmdInput.focus(); } catch { /* ignore */ } };
+        if (!el.querySelector(".cog-input, .cog-log-input")) this._scheduleUiTimer(focus, 30);
         cmdInput.addEventListener("input", () => { if (echo) echo.textContent = cmdInput.value; });
         cmdInput.addEventListener("keydown", (ev) => {
           if (ev.key === "Enter") { ev.preventDefault(); this._submitCommand(cmdInput.value); }
@@ -563,7 +593,7 @@ export class CogitatorConsole extends WhAppBase {
           if (globalThis.getSelection?.()?.toString()) return;
           if (e.target.closest("a,button,input,textarea,select,.cog-body,.cog-log-feed,.cog-diary-all")) return;
           focus();
-        });
+        }, listenerOpts);
       }
 
       const logInput = el.querySelector(".cog-log-input");
@@ -584,7 +614,7 @@ export class CogitatorConsole extends WhAppBase {
             if (logInput.value.trim() === txt) logInput.value = "";
             growLog();
           } finally { this._postingLog = false; }
-          setTimeout(() => {
+          this._scheduleUiTimer(() => {
             this.element?.querySelector?.(".cog-log-input")?.focus();
           }, 20);
         };
@@ -596,7 +626,11 @@ export class CogitatorConsole extends WhAppBase {
           }
         });
         el.querySelector("[data-act=log-add]")?.addEventListener("click", submitLog);
-        setTimeout(() => { growLog(); try { logInput.focus(); } catch { /* ignore */ } }, 25);
+        this._scheduleUiTimer(() => {
+          if (!logInput.isConnected) return;
+          growLog();
+          try { logInput.focus(); } catch { /* ignore */ }
+        }, 25);
       }
       el.querySelectorAll("[data-log-del]").forEach(btn => btn.addEventListener("click", async () => {
         const entryId = btn.dataset.logDel || "";
@@ -613,8 +647,13 @@ export class CogitatorConsole extends WhAppBase {
         diaryTa.addEventListener("keydown", ev => {
           if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); diaryTa.blur(); }
         });
-        const grow = () => { diaryTa.style.height = "auto"; diaryTa.style.height = Math.max(90, diaryTa.scrollHeight) + "px"; };
-        diaryTa.addEventListener("input", grow); setTimeout(grow, 0);
+        const grow = () => {
+          if (!diaryTa.isConnected) return;
+          diaryTa.style.height = "auto";
+          diaryTa.style.height = Math.max(90, diaryTa.scrollHeight) + "px";
+        };
+        diaryTa.addEventListener("input", grow);
+        this._scheduleUiTimer(grow, 0);
       }
       this._stopScrap();
       const scraps = el.querySelectorAll(".cog-scrapcode[data-len]");
@@ -635,7 +674,7 @@ export class CogitatorConsole extends WhAppBase {
           ev.stopPropagation();
           this._save();
         }
-      });
+      }, listenerOpts);
       el.querySelectorAll("input, textarea").forEach(inp => inp.addEventListener("keydown", ev => {
         if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") return;
         if (ev.ctrlKey || ev.metaKey || ev.key !== "Escape") ev.stopPropagation();
@@ -732,8 +771,11 @@ export function openCogitator(journalId, edit = false) {
   return app;
 }
 
-if (typeof Hooks !== "undefined") {
-  Hooks.on("updateJournalEntry", (doc, changes) => {
+const _cogJournalHookIds = [];
+
+if (typeof Hooks !== "undefined" && !globalThis.__whCogConsoleHooksWired) {
+  globalThis.__whCogConsoleHooksWired = true;
+  _cogJournalHookIds.push(["updateJournalEntry", Hooks.on("updateJournalEntry", (doc, changes) => {
     if (isCog(doc)) {
       const cogFlags = changes?.flags?.[NS]?.[FLAG];
       const flatKey = `flags.${NS}.${FLAG}.hackedPages`;
@@ -757,8 +799,12 @@ if (typeof Hooks !== "undefined") {
       }
     }
     if (isCog(doc)) refreshCogManager();
-  });
-  Hooks.on("deleteJournalEntry", (doc) => {
+  })]);
+  _cogJournalHookIds.push(["deleteJournalEntry", Hooks.on("deleteJournalEntry", (doc) => {
+    const prefix = `${doc.id}:`;
+    for (const key of [..._sessionState.keys()]) {
+      if (key.startsWith(prefix)) _sessionState.delete(key);
+    }
     const app = _consoles.get(doc.id);
     if (app) {
       _consoles.delete(doc.id);
@@ -770,5 +816,5 @@ if (typeof Hooks !== "undefined") {
     }
     import("./scene-pins.mjs").then(m => m.cleanupPinsForJournal(doc.id)).catch(() => {});
     refreshCogManager();
-  });
+  })]);
 }

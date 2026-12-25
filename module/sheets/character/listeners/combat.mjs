@@ -102,7 +102,7 @@ export function openZoneDamageDialog(actor, zoneKey) {
 }
 
 export function bindCombat(html) {
-  // ── Интерактивные зоны схемы попаданий (клик/Enter — быстрый урон в зону) ──
+  // ── Интерактивные зоны схемы попаданий (клик/Enter — быстрый урон; ПКМ / центр — Paperdoll) ──
   const onZoneActivate = ev => {
     const zone = ev.currentTarget?.dataset?.zone;
     if (!zone || !HIT_ZONE_META[zone]) return;
@@ -111,6 +111,18 @@ export function bindCombat(html) {
   };
   html.find(".cbx-loc[data-zone]").on("click", onZoneActivate).on("keydown", ev => {
     if (ev.key === "Enter" || ev.key === " ") onZoneActivate(ev);
+  }).on("contextmenu", ev => {
+    const zone = ev.currentTarget?.dataset?.zone;
+    if (!zone || !HIT_ZONE_META[zone]) return;
+    ev.preventDefault();
+    globalThis.game?.warhammerDBC?.openBodyPaperdoll?.(this.actor, { zone });
+  });
+  const onPaperdollOpen = ev => {
+    ev.preventDefault();
+    globalThis.game?.warhammerDBC?.openBodyPaperdoll?.(this.actor, { zone: "body" });
+  };
+  html.find(".cbx-paperdoll-btn, .cbx-matrix-scan").on("click", onPaperdollOpen).on("keydown", ev => {
+    if (ev.key === "Enter" || ev.key === " ") onPaperdollOpen(ev);
   });
 
   // ── Быстрый переход из карточки Реакций к выбору стойки (подвкладка «Рукопашная») ──

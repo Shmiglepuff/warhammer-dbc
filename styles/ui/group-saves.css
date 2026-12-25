@@ -1,0 +1,438 @@
+/* styles/ui/group-saves.css
+   Групповые спасброски ГМа и карточки умных шаблонов (7-темный Реликварий .wh-cog). */
+
+/* ── Окно диалога (строгая геометрия прокрутки: inset:0 + flex-column + min-height:0) ── */
+.wh-group-saves .window-content {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--cs-bg-0, #0a0c10);
+  color: var(--cs-ink, #e2d7be);
+}
+
+.wh-group-saves .gs-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-family: var(--cs-f-ui, "WH Philosopher", sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.wh-group-saves .gs-head {
+  flex: 0 0 auto;
+  padding: 10px 14px 9px;
+  border-bottom: 1px solid var(--cs-line, rgba(196, 156, 78, 0.36));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cs-bg-1, #12161c) 92%, transparent),
+    color-mix(in srgb, var(--cs-bg-0, #0a0c10) 84%, transparent)
+  );
+}
+
+.wh-group-saves .gs-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.wh-group-saves .gs-title {
+  margin: 0;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(15px + var(--wfz2, 0px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--cs-ink-hi, #f6edd6);
+  border: 0;
+}
+.wh-group-saves .gs-title i {
+  color: var(--cs-rim-hi, #f0d48a);
+  margin-right: 6px;
+}
+
+.wh-group-saves .gs-count-pill {
+  padding: 2px 9px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.4));
+  border-radius: 2px;
+  background: var(--cs-well, rgba(4, 7, 10, 0.72));
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--cs-muted, #a79f8e);
+}
+.wh-group-saves .gs-count-pill b {
+  color: var(--cs-rim-hi, #f0d48a);
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+}
+
+.wh-group-saves .gs-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wh-group-saves .gs-preset-btn {
+  width: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  background: var(--cs-well, rgba(6, 9, 12, 0.78));
+  color: var(--cs-ink, #d8d0bc);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  cursor: pointer;
+  transition: border-color 0.14s, background-color 0.14s, color 0.14s;
+}
+.wh-group-saves .gs-preset-btn:hover {
+  border-color: var(--cs-rim-hi, #f0d48a);
+  color: var(--cs-ink-hi, #f6edd6);
+}
+.wh-group-saves .gs-preset-btn.is-active {
+  border-color: var(--cs-rim-hi, #f0d48a);
+  background: color-mix(in srgb, var(--cs-acc, #b83228) 28%, var(--cs-bg-1, #141820));
+  color: var(--cs-ink-hi, #f6edd6);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--cs-rim-hi, #f0d48a);
+}
+.wh-group-saves .gs-preset-btn i {
+  color: var(--cs-rim-hi, #e2c57e);
+  font-size: 0.92em;
+}
+
+.wh-group-saves .gs-hint {
+  margin-top: 7px;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  font-style: italic;
+  color: var(--cs-muted, #9a9484);
+  line-height: 1.35;
+}
+
+.wh-group-saves .gs-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent) rgba(0, 0, 0, 0.35);
+}
+
+.wh-group-saves .gs-card {
+  padding: 9px 11px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-bg-1, #12161e) 82%, transparent);
+}
+
+.wh-group-saves .gs-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.wh-group-saves .gs-sec-title {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+.wh-group-saves .gs-sec-title i {
+  margin-right: 5px;
+}
+
+.wh-group-saves .gs-src-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.wh-group-saves .gs-mini-btn {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  font-size: calc(11px + var(--wfz, 0px));
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.36));
+  background: var(--cs-well, rgba(6, 9, 12, 0.8));
+  color: var(--cs-ink, #e2d7be);
+  cursor: pointer;
+}
+.wh-group-saves .gs-mini-btn:hover {
+  border-color: var(--cs-rim-hi, #f0d48a);
+  color: var(--cs-ink-hi, #f6edd6);
+}
+
+.wh-group-saves .gs-participants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.wh-group-saves .gs-part-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 5px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  border-radius: 2px;
+  background: var(--cs-well, rgba(4, 7, 10, 0.72));
+  cursor: pointer;
+  font-size: calc(12px + var(--wfz, 0px));
+}
+.wh-group-saves .gs-part-chip:hover {
+  border-color: var(--cs-rim-hi, #f0d48a);
+}
+.wh-group-saves .gs-part-img {
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  object-fit: cover;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.4));
+}
+.wh-group-saves .gs-part-name {
+  color: var(--cs-ink-hi, #f6edd6);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-group-saves .gs-empty {
+  font-style: italic;
+  color: var(--cs-muted, #9a9484);
+  font-size: calc(12px + var(--wfz, 0px));
+  padding: 6px 2px;
+}
+
+.wh-group-saves .gs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wh-group-saves .gs-span-2 {
+  grid-column: 1 / -1;
+}
+
+.wh-group-saves .gs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--cs-muted, #b4aa96);
+}
+.wh-group-saves .gs-field input,
+.wh-group-saves .gs-field select,
+.wh-group-saves .gs-mod-input {
+  background: var(--cs-well, #070a0f);
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.38));
+  border-radius: 2px;
+  color: var(--cs-ink-hi, #f6edd6);
+  padding: 4px 7px;
+  font-family: inherit;
+  font-size: calc(12.5px + var(--wfz, 0px));
+}
+.wh-group-saves .gs-field select option {
+  background: var(--cs-bg-1, #12161e);
+  color: var(--cs-ink-hi, #f6edd6);
+}
+
+.wh-group-saves .gs-mod-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.wh-group-saves .gs-mod-lbl {
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--cs-muted, #b4aa96);
+}
+.wh-group-saves .gs-mod-steps {
+  display: inline-flex;
+  gap: 3px;
+}
+.wh-group-saves .gs-step-btn {
+  width: auto;
+  min-width: 36px;
+  padding: 3px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  background: var(--cs-well, rgba(6, 9, 12, 0.8));
+  color: var(--cs-ink, #e2d7be);
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  cursor: pointer;
+}
+.wh-group-saves .gs-step-btn.is-active {
+  border-color: var(--cs-rim-hi, #f0d48a);
+  background: color-mix(in srgb, var(--cs-acc, #b83228) 28%, var(--cs-bg-1, #141820));
+  color: var(--cs-ink-hi, #f6edd6);
+  font-weight: 700;
+}
+.wh-group-saves .gs-mod-input {
+  width: 68px;
+  text-align: center;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-weight: 700;
+}
+
+.wh-group-saves .gs-last-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 1px solid var(--cs-rim, #8a7347);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-bg-0, #0a0c10) 86%, var(--cs-rim, #8a7347) 14%);
+}
+.wh-group-saves .gs-last-stats {
+  display: flex;
+  gap: 12px;
+  font-size: calc(12.5px + var(--wfz, 0px));
+}
+.wh-group-saves .gs-ok { color: var(--wh-ok, #5ee39a); }
+.wh-group-saves .gs-bad { color: var(--wh-fail, #ff7b7b); }
+
+.wh-group-saves .gs-foot {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  border-top: 1px solid var(--cs-line, rgba(196, 156, 78, 0.36));
+  background: color-mix(in srgb, var(--cs-bg-0, #080a0e) 94%, transparent);
+}
+
+.wh-group-saves .gs-run-btn,
+.wh-group-saves .gs-apply-btn {
+  width: 100%;
+  padding: 7px 14px;
+  border-radius: 2px;
+  border: 1px solid var(--cs-rim-hi, #e2c57e);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cs-acc, #b83228) 38%, var(--cs-bg-1, #181c24)),
+    color-mix(in srgb, var(--cs-acc, #b83228) 22%, var(--cs-bg-0, #0d1016))
+  );
+  color: var(--cs-ink-hi, #f6edd6);
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(13px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+.wh-group-saves .gs-apply-btn {
+  width: auto;
+  padding: 4px 10px;
+  font-size: calc(11.5px + var(--wfz, 0px));
+}
+.wh-group-saves .gs-run-btn:hover,
+.wh-group-saves .gs-apply-btn:hover {
+  filter: brightness(1.12);
+}
+
+/* ── Чат-карточки групповых спасбросков и умных шаблонов ── */
+.wh-gs-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+  font-size: 0.9em;
+}
+.wh-gs-table th,
+.wh-gs-table td {
+  padding: 3px 5px;
+  border-bottom: 1px solid rgba(138, 115, 71, 0.25);
+  text-align: left;
+}
+.wh-gs-table th {
+  font-size: 0.82em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.wh-gs-table .wh-gs-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wh-gs-table .wh-gs-pass .wh-gs-res { color: var(--wh-ok, #166316); font-weight: 700; }
+.wh-gs-table .wh-gs-fail .wh-gs-res { color: var(--wh-fail, #9a0000); font-weight: 700; }
+.wh-gs-table .wh-gs-fat { font-size: 0.84em; opacity: 0.78; }
+
+.wh-gs-actions,
+.wh-tpl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.wh-group-apply-btn,
+.wh-place-template-btn,
+.wh-template-group-save-btn,
+.wh-clear-template-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 2px;
+  border: 1px solid var(--cs-rim, #8a7347);
+  background: color-mix(in srgb, var(--cs-bg-1, #1a1814) 88%, transparent);
+  color: var(--cs-ink-hi, #f4ead6);
+  font-size: 0.86em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wh-group-apply-btn:hover,
+.wh-place-template-btn:hover,
+.wh-template-group-save-btn:hover,
+.wh-clear-template-btn:hover {
+  border-color: var(--cs-rim-hi, #f0d48a);
+  filter: brightness(1.1);
+}
+.wh-group-apply-btn:disabled,
+.wh-clear-template-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.wh-tpl-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border: 1px solid rgba(196, 156, 78, 0.45);
+  border-radius: 2px;
+  font-size: 0.78em;
+  font-weight: 600;
+}
+.wh-tpl-targets { margin-top: 5px; }
+.wh-tpl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.wh-tpl-chip {
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(196, 156, 78, 0.38);
+  background: rgba(0, 0, 0, 0.14);
+  font-size: 0.86em;
+}
+.wh-tpl-none { font-style: italic; opacity: 0.78; font-size: 0.88em; }
+.wh-tpl-blocked {
+  margin-top: 5px;
+  font-size: 0.85em;
+  opacity: 0.88;
+}

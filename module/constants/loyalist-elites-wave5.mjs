@@ -20,14 +20,26 @@ const NS = "warhammer-dbc";
 
 // ── Чистые вспомогательные функции ───────────────────────────────────────────
 
+const _NORM_CACHE = new Map();
+const _NORM_CACHE_MAX = 2048;
+
 function _norm(raw) {
-  return String(raw ?? "")
-    .replace(/[\u2018\u2019\u201A\u201B\u0060\u00B4]/g, "'")
-    .replace(/ё/gi, "е")
-    .replace(/[–—−]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+  if (typeof raw === "string") {
+    const hit = _NORM_CACHE.get(raw);
+    if (hit !== undefined) return hit;
+    const res = raw
+      .replace(/[\u2018\u2019\u201A\u201B\u0060\u00B4]/g, "'")
+      .replace(/ё/gi, "е")
+      .replace(/[–—−]/g, "-")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+    if (_NORM_CACHE.size >= _NORM_CACHE_MAX) _NORM_CACHE.clear();
+    _NORM_CACHE.set(raw, res);
+    return res;
+  }
+  if (raw == null) return "";
+  return _norm(String(raw));
 }
 
 function _getFlag(actor, key) {
@@ -64,19 +76,30 @@ function _corValue(actor) {
 }
 
 function _actorElites(actor) {
-  const sys = actor?.system || {};
+  const sys = actor?.system;
+  if (!sys) return [];
+  const a1 = sys.eliteArchetype;
+  const a2 = sys.elite;
+  const a3 = sys.eliteArchetypes;
+  const a4 = sys.elites;
+  const has3 = Array.isArray(a3) && a3.length > 0;
+  const has4 = Array.isArray(a4) && a4.length > 0;
+  if (!a1 && !a2 && !has3 && !has4) return [];
   const out = [];
   const push = (v) => {
-    const s = _norm(typeof v === "string" ? v : v?.name || v?.id || "");
+    if (!v) return;
+    const raw = typeof v === "string" ? v : v?.name || v?.id || "";
+    if (!raw) return;
+    const s = _norm(raw);
     if (s && !out.includes(s)) out.push(s);
   };
-  push(sys.eliteArchetype);
-  push(sys.elite);
-  if (Array.isArray(sys.eliteArchetypes)) {
-    for (const e of sys.eliteArchetypes) push(e);
+  if (a1) push(a1);
+  if (a2) push(a2);
+  if (has3) {
+    for (let i = 0; i < a3.length; i++) push(a3[i]);
   }
-  if (Array.isArray(sys.elites)) {
-    for (const e of sys.elites) push(e);
+  if (has4) {
+    for (let i = 0; i < a4.length; i++) push(a4[i]);
   }
   return out;
 }
@@ -1311,15 +1334,32 @@ export function enrichLoyalEnginesWave5(rawEngines) {
 
 const _matchElite = (actor, eliteNames, traitRx, talentRx) => {
   const elites = _actorElites(actor);
-  if (eliteNames.some(n => elites.includes(_norm(n)))) return true;
+  if (elites.length && eliteNames.some(n => elites.includes(_norm(n)))) return true;
   if (traitRx && _hasTrait(actor, traitRx)) return true;
   if (talentRx && _hasTalent(actor, talentRx)) return true;
   return false;
 };
 
+const _makeEliteMatcher = (eliteNames, traitRx, talentRx) => {
+  const eliteSet = new Set(eliteNames.map(_norm));
+  const fn = (actor) => {
+    const elites = _actorElites(actor);
+    if (elites.length) {
+      for (let i = 0; i < elites.length; i++) {
+        if (eliteSet.has(elites[i])) return true;
+      }
+    }
+    if (traitRx && _hasTrait(actor, traitRx)) return true;
+    if (talentRx && _hasTalent(actor, talentRx)) return true;
+    return false;
+  };
+  fn._w5aMeta = { eliteSet, traitRx, talentRx };
+  return fn;
+};
+
 const _hasCoreElite = (actor, eliteNames, traitRx) => {
   const elites = _actorElites(actor);
-  if (eliteNames.some(n => elites.includes(_norm(n)))) return true;
+  if (elites.length && eliteNames.some(n => elites.includes(_norm(n)))) return true;
   return Boolean(traitRx && _hasTrait(actor, traitRx));
 };
 
@@ -1343,8 +1383,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Synapse Severance / Разрыв Синапса",
       "Watch-Fortress Extraction / Маяк Крепости Вахты"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Ветеран Караула Смерти", "Караул Смерти", "Deathwatch Veteran"],
       /протокол[аы]?\s+вахты|protocols\s+of\s+the\s+watch|конструктор\s+боекомплекта\s+вахты|живое\s+ксено-досье|xenos\s+dossier/i,
       /field\s+autopsy|контр-синтез|black\s+shield|обет\s+черного\s+щита|oath\s+of\s+the\s+kill-team|клятва\s+отряда\s+смерти|xenophase\s+salvage|трофейная\s+ксенофаза|synapse\s+severance|разрыв\s+синапса|watch-fortress\s+extraction|маяк\s+крепости\s+вахты/i
@@ -1445,8 +1484,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Rapid Protocol Shift / Мгновенная Смена Протокола",
       "Sanctified Cortex / Освящённый Кортекс"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Магос Кибернетика", "Magos Cybernetica"],
       /доктринальные\s+пластины\s+кортекса|doctrina\s+wafers|кортикальная\s+связь|cortex\s+tether|полевой\s+ремонт\s+датасмита|datasmith/i,
       /interposing\s+chassis|стальной\s+щит\s+датасмита|long-range\s+cortex|дальний\s+кортекс|overdrive\s+wafers|форсажные\s+пластины|rapid\s+protocol\s+shift|мгновенная\s+смена\s+протокола|sanctified\s+cortex|освященный\s+кортекс/i
@@ -1569,8 +1607,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Skitarii Cohort / Когорта Скитариев",
       "Lord of the Maniple / Владыка Манипулы"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Магос Доминус", "Magos Dominus"],
       /боевой\s+ноосферный\s+контур|split-mind\s+battle\s+lattice|дирижер\s+кантиклов|canticle\s+conductor|автосимулякра\s+и\s+контркод|master\s+of\s+the\s+macro-machine/i,
       /canticles\s+in\s+unison|сводный\s+кантикл|noospheric\s+crossfire|перекрестный\s+ноосферный|tactical\s+reroute|тактическая\s+перенастройка|skitarii\s+cohort|когорта\s+скитариев|lord\s+of\s+the\s+maniple|владыка\s+манипулы/i
@@ -1651,8 +1688,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Resonant Shatter / Резонансный Пробой",
       "Earthshaker / Сотрясатель Земли"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Магос Редуктор", "Magos Reductor"],
       /расчет\s+точки\s+слома|structural\s+weakpoint|алгебра\s+подрыва|master\s+of\s+demolition|когитация\s+осадного\s+огня|siege\s+ballistics/i,
       /breach\s+specialist|мастер\s+пролома|sapper'?s\s+precision|саперная\s+выучка|ordnance\s+litany|литания\s+орднанса|resonant\s+shatter|резонансный\s+пробой|earthshaker|сотрясатель\s+земли/i
@@ -1720,8 +1756,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Badge Reveal / Сорвать Маску",
       "Break the Syndicate / Расколоть Синдикат"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Детектив", "Detective"],
       /глубокая\s+легенда|deep\s+cover|сеть\s+осведомителей|street\s+informant|предъявление\s+значка|flash\s+the\s+badge/i,
       /shadow\s+tail|незримый\s+хвост|nose\s+for\s+lies|нюх\s+на\s+ложь|double\s+game|двойная\s+игра|badge\s+reveal|сорвать\s+маску|break\s+the\s+syndicate|расколоть\s+синдикат/i
@@ -1786,8 +1821,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Witness of the Throne / Свидетель Трона",
       "The Last Message / Последнее Послание"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Астропат-Трансцендент", "Astropath Transcendent"],
       /полый\s+сосуд\s+астрономикона|hollow\s+vessel|отблеск\s+золотого\s+трона|radiance\s+of\s+the\s+golden\s+throne|взор\s+сквозь\s+пелену|sight\s+of\s+pure\s+souls/i,
       /choir\s+of\s+one|хор\s+одного|empyreal\s+anchor|эмпирейный\s+якорь|soul\s+beacon|маяк\s+души|witness\s+of\s+the\s+throne|свидетель\s+трона|the\s+last\s+message|последнее\s+послание/i
@@ -1880,8 +1914,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Litany of Two Tales / Двойная Хвала",
       "Unfallen Banner / Несокрушимая Святыня"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Имагифер", "Imagifier"],
       /сказания\s+о\s+святой|tales\s+of\s+the\s+saint|священный\s+якорь|sacred\s+anchor|сосуд\s+чудес|vessel\s+of\s+miracles/i,
       /not\s+one\s+step\s+back|ни\s+шагу\s+назад|rally\s+to\s+the\s+standard|сбор\s+у\s+святыни|icon\s+of\s+the\s+saint|образ\s+святой|litany\s+of\s+two\s+tales|двойная\s+хвала|unfallen\s+banner|несокрушимая\s+святыня/i
@@ -1969,8 +2002,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "In the Name of the Order / Во Имя Ордена",
       "Lead the Righteous / Веди Праведных"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Канонисса", "Canoness"],
       /хор\s+истинной\s+веры|choir\s+of\s+faith|доктрина\s+святой\s+троицы|doctrine\s+of\s+the\s+holy\s+trinity|устав\s+приората|mandate\s+of\s+the\s+order/i,
       /vow\s+of\s+the\s+commander|обет\s+командира|formation\s+of\s+the\s+sororitas|строй\s+сороритас|anointed\s+blade|освященный\s+клинок|in\s+the\s+name\s+of\s+the\s+order|во\s+имя\s+ордена|lead\s+the\s+righteous|веди\s+праведных/i
@@ -2054,8 +2086,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Intercessor's Step / Шаг Заступника",
       "Blade of Purgation / Клинок Очищения"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Крестоносец", "Crusader"],
       /щит\s+дома\s+клинка|aegis\s+of\s+the\s+house|школа\s+клинка\s+и\s+щита|stance\s+of\s+blade\s+and\s+shield|безмолвное\s+бдение|silent\s+vigil/i,
       /wall\s+of\s+iron\s+faith|стена\s+стойкости|shield\s+slam|таранный\s+удар\s+щитом|oathsworn|присягнувший|intercessor'?s\s+step|шаг\s+заступника|blade\s+of\s+purgation|клинок\s+очищения/i
@@ -2144,8 +2175,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Overwatch of the Spire / Караул Шпиля",
       "Headshot Verdict / Приговор Экзитуса"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Виндикар", "Vindicare", "Vindicare Assassin"],
       /баллистическое\s+досье|ballistic\s+dossier|мертвый\s+насест|silent\s+perch|владыка\s+экзитуса|master\s+of\s+the\s+exitus/i,
       /deadshot\s+recalibration|поправка\s+ветра\s+и\s+сердца|neural\s+mask\s+link|прямой\s+канал\s+маски|banked\s+shot|расчетный\s+рикошет|overwatch\s+of\s+the\s+spire|караул\s+шпиля|headshot\s+verdict|приговор\s+экзитуса/i
@@ -2236,8 +2266,7 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
       "Coordinated Apex / Апекс-Удар Воинства",
       "Peerless Exemplar / Избранник Десяти Тысяч"
     ]),
-    matchActor: (actor) => _matchElite(
-      actor,
+    matchActor: _makeEliteMatcher(
       ["Щит-Капитан", "Shield-Captain", "Shield Captain"],
       /школы\s+ка['’]?та|martial\s+ka['’]?tah|воинство\s+львов|shield-host\s+coordination|мастер\s+кровавых\s+игр|master\s+of\s+the\s+blood\s+games/i,
       /stance\s+mastery|непрерывность\s+ка['’]?та|auramite\s+temper|закалка\s+аурамита|sworn\s+guardian|клятвенный\s+страж|coordinated\s+apex|апекс-удар\s+воинства|peerless\s+exemplar|избранник\s+десяти\s+тысяч/i
@@ -2340,11 +2369,85 @@ export const LOYALIST_ELITE_WAVE5_SPECS = Object.freeze({
 // 3. ПУБЛИЧНОЕ ЧИСТОЕ L1 API
 // ═════════════════════════════════════════════════════════════════════════════
 
+// Предкомпилированный битовый индекс для O(1) сопоставления по имени предмета Wave 5A.
+const _W5A_SPEC_ENTRIES = Object.freeze(
+  Object.values(LOYALIST_ELITE_WAVE5_SPECS).map((spec, bit) => Object.freeze({
+    spec,
+    bitMask: 1 << bit,
+    meta: spec.matchActor?._w5aMeta || null
+  }))
+);
+const _W5A_ELITE_BIT_MAP = new Map();
+const _w5aTraitSources = [];
+const _w5aTalentSources = [];
+for (const { bitMask, meta } of _W5A_SPEC_ENTRIES) {
+  if (!meta) continue;
+  for (const nm of meta.eliteSet) _W5A_ELITE_BIT_MAP.set(nm, (_W5A_ELITE_BIT_MAP.get(nm) || 0) | bitMask);
+  if (meta.traitRx) _w5aTraitSources.push(`(?:${meta.traitRx.source})`);
+  if (meta.talentRx) _w5aTalentSources.push(`(?:${meta.talentRx.source})`);
+}
+const _W5A_ALL_TRAIT_RE = _w5aTraitSources.length ? new RegExp(_w5aTraitSources.join("|")) : null;
+const _W5A_ALL_TALENT_RE = _w5aTalentSources.length ? new RegExp(_w5aTalentSources.join("|")) : null;
+
+const _W5A_TRAIT_MASK_CACHE = new Map();
+const _W5A_TALENT_MASK_CACHE = new Map();
+const _W5A_MASK_CACHE_MAX = 2048;
+
+function _w5aTraitMask(rawName) {
+  if (typeof rawName !== "string") rawName = rawName == null ? "" : String(rawName);
+  if (!rawName) return 0;
+  const hit = _W5A_TRAIT_MASK_CACHE.get(rawName);
+  if (hit !== undefined) return hit;
+  const n = _norm(rawName);
+  let mask = 0;
+  if (n && _W5A_ALL_TRAIT_RE && _W5A_ALL_TRAIT_RE.test(n)) {
+    for (let i = 0; i < _W5A_SPEC_ENTRIES.length; i++) {
+      const e = _W5A_SPEC_ENTRIES[i];
+      if (e.meta?.traitRx && e.meta.traitRx.test(n)) mask |= e.bitMask;
+    }
+  }
+  if (_W5A_TRAIT_MASK_CACHE.size >= _W5A_MASK_CACHE_MAX) _W5A_TRAIT_MASK_CACHE.clear();
+  _W5A_TRAIT_MASK_CACHE.set(rawName, mask);
+  return mask;
+}
+
+function _w5aTalentMask(rawName) {
+  if (typeof rawName !== "string") rawName = rawName == null ? "" : String(rawName);
+  if (!rawName) return 0;
+  const hit = _W5A_TALENT_MASK_CACHE.get(rawName);
+  if (hit !== undefined) return hit;
+  const n = _norm(rawName);
+  let mask = 0;
+  if (n && _W5A_ALL_TALENT_RE && _W5A_ALL_TALENT_RE.test(n)) {
+    for (let i = 0; i < _W5A_SPEC_ENTRIES.length; i++) {
+      const e = _W5A_SPEC_ENTRIES[i];
+      if (e.meta?.talentRx && e.meta.talentRx.test(n)) mask |= e.bitMask;
+    }
+  }
+  if (_W5A_TALENT_MASK_CACHE.size >= _W5A_MASK_CACHE_MAX) _W5A_TALENT_MASK_CACHE.clear();
+  _W5A_TALENT_MASK_CACHE.set(rawName, mask);
+  return mask;
+}
+
 function _activeWave5Specs(actor) {
   if (!actor) return [];
+  let mask = 0;
+  const elites = _actorElites(actor);
+  for (let i = 0; i < elites.length; i++) mask |= (_W5A_ELITE_BIT_MAP.get(elites[i]) || 0);
+  const list = _actorItems(actor);
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    if (!it || it.system?.disabled) continue;
+    const t = it.type;
+    if (t === "trait") mask |= _w5aTraitMask(it.name);
+    else if (t === "talent") mask |= _w5aTalentMask(it.name);
+    else if (t === "ability") mask |= (_w5aTraitMask(it.name) | _w5aTalentMask(it.name));
+  }
+  if (mask === 0) return [];
   const out = [];
-  for (const spec of Object.values(LOYALIST_ELITE_WAVE5_SPECS)) {
-    if (spec.matchActor(actor)) out.push(spec);
+  for (let i = 0; i < _W5A_SPEC_ENTRIES.length; i++) {
+    const e = _W5A_SPEC_ENTRIES[i];
+    if (mask & e.bitMask) out.push(e.spec);
   }
   return out;
 }

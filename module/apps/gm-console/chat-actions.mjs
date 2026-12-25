@@ -82,7 +82,7 @@ export function registerGmConsoleChatListeners() {
   }
 
   if (typeof globalThis.Hooks?.on === "function") {
-    globalThis.Hooks.on("renderChatMessageHTML", (message, html) => {
+    STATE.renderHookId = globalThis.Hooks.on("renderChatMessageHTML", (message, html) => {
       const root = html instanceof globalThis.HTMLElement ? html : html?.[0];
       if (!root) return;
       if (!root.dataset.messageId && message?.id) root.dataset.messageId = message.id;
@@ -91,4 +91,18 @@ export function registerGmConsoleChatListeners() {
       }
     });
   }
+}
+
+export function unregisterGmConsoleChatListeners() {
+  if (!STATE.wired) return;
+  STATE.wired = false;
+  if (typeof globalThis.document?.removeEventListener === "function") {
+    globalThis.document.removeEventListener("click", handleChatActionClick);
+  }
+  if (STATE.renderHookId != null && typeof globalThis.Hooks?.off === "function") {
+    globalThis.Hooks.off("renderChatMessageHTML", STATE.renderHookId);
+  }
+  STATE.renderHookId = null;
+  STATE.activeClicks.clear();
+  STATE.lastClickAt.clear();
 }

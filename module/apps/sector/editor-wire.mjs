@@ -3,7 +3,7 @@
 
 import { D, RT, CB, editing, setProtZoom } from "./state-storage.mjs";
 import { applyProtectorateZoom } from "./protectorate-tab.mjs";
-import { cancelViewAnim, exitSystem, drawDraft, isHololithMode, holoExportPng } from "./map-render.mjs";
+import { cancelViewAnim, exitSystem, isHololithMode, holoExportPng } from "./map-render.mjs";
 import { exportSystemById } from "./system3d/export-handout.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
 import { select, handleEditorKeydown } from "./editor-map-actions.mjs";
@@ -12,11 +12,15 @@ import { wireCanvasPointers } from "./editor-canvas-pointer.mjs";
 import { wireSectorFlight } from "./map-camera.mjs";
 
 export { select };
-
 const installSilenceReachPreset = async () => (await import("./preset-silence-reach.mjs")).installSilenceReachSector();
 const installImperiumGalaxyPreset = async () => (await import("./preset-imperium.mjs")).installImperiumGalaxyPreset();
+let _wiredEl = null, _keyAbort = null;
+export function unwireSectorDrawer() { _keyAbort?.abort(); _keyAbort = null; _wiredEl = null; }
 
 export function wireSectorDrawer(el) {
+  if (!el || _wiredEl === el) return;
+  _keyAbort?.abort(); _wiredEl = el;
+  _keyAbort = typeof AbortController === "function" ? new AbortController() : null;
   const svgOf = () => el.querySelector(".sx-map");
   wirePanelEvents(el, { installSilenceReachPreset, installImperiumGalaxyPreset });
   wireCanvasPointers(el);
@@ -51,5 +55,5 @@ export function wireSectorDrawer(el) {
     }
     if (D.tab !== "map" || !editing()) return;
     await handleEditorKeydown(ev, svgOf);
-  }), true);
+  }), _keyAbort ? { capture: true, signal: _keyAbort.signal } : true);
 }

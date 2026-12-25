@@ -1,0 +1,161 @@
+<div class="ct-root">
+  <header class="ct-head">
+    <div class="ct-head-row">
+      <div class="ct-title">
+        <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
+        <span>РАЗБОР СРАЖЕНИЯ · ТЕЛЕМЕТРИЯ БОЯ</span>
+      </div>
+      <div class="ct-controls">
+        {{#if options.length}}
+        <select class="ct-select" data-ct-select aria-label="Выбор боя">
+          {{#each options as |opt|}}
+          <option value="{{opt.id}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+          {{/each}}
+        </select>
+        {{/if}}
+        <button type="button" class="ct-btn icon" data-ct-act="refresh" data-tooltip="Обновить данные">
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+
+    {{#if hasReport}}
+    <div class="ct-toolbar">
+      <div class="ct-meta">
+        {{#if summary.isLive}}<span class="ct-live-pill">LIVE</span>{{/if}}
+        <b>{{summary.sceneName}}</b>
+        <span>· Длительность: {{summary.durationLabel}} · Событий: {{summary.eventsCount}}</span>
+      </div>
+      <div class="ct-toolbar-btns">
+        <button type="button" class="ct-btn" data-ct-act="post-chat">
+          <i class="fa-solid fa-comment-dots" aria-hidden="true"></i> В чат
+        </button>
+        {{#if isGM}}
+        <button type="button" class="ct-btn primary" data-ct-act="export-recap">
+          <i class="fa-solid fa-book-bookmark" aria-hidden="true"></i> В летопись сессии
+        </button>
+        {{#if summary.isLive}}
+        <button type="button" class="ct-btn" data-ct-act="snapshot" data-tooltip="Сохранить промежуточный снимок в историю">
+          <i class="fa-solid fa-camera" aria-hidden="true"></i> Снимок
+        </button>
+        {{/if}}
+        {{/if}}
+      </div>
+    </div>
+    {{/if}}
+  </header>
+
+  <section class="ct-body">
+    {{#unless hasReport}}
+    <div class="ct-empty">
+      <i class="fa-solid fa-scroll" aria-hidden="true"></i>
+      <div>Отчётов о сражениях пока нет. Начните бой — телеметрия соберётся автоматически по броскам атак, урона и защиты.</div>
+    </div>
+    {{/unless}}
+
+    {{#if hasReport}}
+    <div class="ct-kpi-grid">
+      <div class="ct-kpi"><span>Раундов</span><b>{{summary.totalRounds}}</b></div>
+      <div class="ct-kpi is-dmg"><span>Всего урона</span><b>{{summary.totalDamage}}</b></div>
+      <div class="ct-kpi"><span>Точность</span><b>{{summary.hitRatePct}}% <small>({{summary.totalHits}}/{{summary.totalAttacks}})</small></b></div>
+      <div class="ct-kpi"><span>Избеганий</span><b>{{summary.totalEvades}}</b></div>
+      <div class="ct-kpi is-crit"><span>Криты / Фраги</span><b>{{summary.totalCrits}} / {{summary.totalKills}}</b></div>
+      <div class="ct-kpi"><span>Патроны / Судьба</span><b>{{summary.totalAmmoSpent}} / {{summary.totalFateSpent}}</b></div>
+    </div>
+
+    <div class="ct-awards-grid">
+      <div class="ct-award is-mvp">
+        <div class="ct-award-lbl"><i class="fa-solid fa-crown" aria-hidden="true"></i> MVP (Урон)</div>
+        {{#if summary.mvpDamage}}
+        <div class="ct-award-name">{{summary.mvpDamage.name}}</div>
+        <div class="ct-award-sub">{{summary.mvpDamage.damageDealt}} ур.{{#if summary.mvpDamage.topWeapon}} · {{summary.mvpDamage.topWeapon}}{{/if}}</div>
+        {{else}}<div class="ct-award-sub">—</div>{{/if}}
+      </div>
+      <div class="ct-award is-tank">
+        <div class="ct-award-lbl"><i class="fa-solid fa-shield" aria-hidden="true"></i> Танк (Принято)</div>
+        {{#if summary.tank}}
+        <div class="ct-award-name">{{summary.tank.name}}</div>
+        <div class="ct-award-sub">{{summary.tank.damageTaken}} ур. · {{summary.tank.critsSuffered}} крит.</div>
+        {{else}}<div class="ct-award-sub">—</div>{{/if}}
+      </div>
+      <div class="ct-award is-evade">
+        <div class="ct-award-lbl"><i class="fa-solid fa-wind" aria-hidden="true"></i> Неуловимый</div>
+        {{#if summary.untouchable}}
+        <div class="ct-award-name">{{summary.untouchable.name}}</div>
+        <div class="ct-award-sub">{{summary.untouchable.dodgesSucceeded}} укл. / {{summary.untouchable.parriesSucceeded}} пар.</div>
+        {{else}}<div class="ct-award-sub">—</div>{{/if}}
+      </div>
+      <div class="ct-award is-crit">
+        <div class="ct-award-lbl"><i class="fa-solid fa-skull" aria-hidden="true"></i> Смертоносный удар</div>
+        {{#if summary.deadliestCrit}}
+        <div class="ct-award-name">{{summary.deadliestCrit.name}}</div>
+        <div class="ct-award-sub">Макс: {{summary.deadliestCrit.maxSingleHit}} ур. · {{summary.deadliestCrit.critsInflicted}} крит.</div>
+        {{else}}<div class="ct-award-sub">—</div>{{/if}}
+      </div>
+    </div>
+
+    <div class="ct-panel">
+      <div class="ct-sec-title">Лидерборд урона</div>
+      <div class="ct-bars">
+        {{#each summary.byDamageDealt as |row|}}
+        <div class="ct-bar-row">
+          <div class="ct-bar-name">
+            <b>{{row.name}}</b>
+            {{#if row.topWeapon}}<small>{{row.topWeapon}}</small>{{/if}}
+          </div>
+          <div class="ct-bar-track">
+            <div class="ct-bar-fill" style="width: {{row.dmgBarPct}}%;"></div>
+          </div>
+          <div class="ct-bar-val">{{row.damageDealt}}</div>
+        </div>
+        {{else}}
+        <div class="ct-muted">Пока нет данных об уроне.</div>
+        {{/each}}
+      </div>
+    </div>
+
+    <div class="ct-panel">
+      <div class="ct-sec-title">Подробная сводка участников</div>
+      <table class="ct-table">
+        <thead>
+          <tr>
+            <th>Боец</th>
+            <th>Нанес. (макс)</th>
+            <th>Принято</th>
+            <th>Попад./Атак</th>
+            <th>Укл./Пар.</th>
+            <th>Криты (±)</th>
+            <th>Фраги</th>
+            <th>Патр./Судьб.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each summary.rows as |row|}}
+          <tr class="{{#if row.isPC}}is-pc{{/if}}">
+            <td><b>{{row.name}}</b></td>
+            <td class="num"><b>{{row.damageDealt}}</b> <small>({{row.maxSingleHit}})</small></td>
+            <td class="num">{{row.damageTaken}}</td>
+            <td class="num">{{row.hitsLanded}}/{{row.attacksMade}} <small>({{row.hitRatePct}}%)</small></td>
+            <td class="num">{{row.dodgesSucceeded}} / {{row.parriesSucceeded}}</td>
+            <td class="num">{{row.critsInflicted}} / {{row.critsSuffered}}</td>
+            <td class="num">{{row.kills}}</td>
+            <td class="num">{{row.ammoSpent}} / {{row.fateSpent}}</td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+
+    {{#if summary.highlights.length}}
+    <div class="ct-panel">
+      <div class="ct-sec-title">Ключевые моменты боя</div>
+      <ul class="ct-highlights">
+        {{#each summary.highlights as |hl|}}
+        <li class="is-{{hl.kind}}"><span class="ct-hl-r">Р{{hl.round}}</span><span>{{hl.text}}</span></li>
+        {{/each}}
+      </ul>
+    </div>
+    {{/if}}
+    {{/if}}
+  </section>
+</div>

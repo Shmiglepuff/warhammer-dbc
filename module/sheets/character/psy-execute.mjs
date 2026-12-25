@@ -400,12 +400,44 @@ export async function executePsychotest(sheet, item, opts) {
     await actor.update({ "system.corruption.value": baseCorNow + corAcc.failure }, { whFailureCor: true });
   }
 
+  const casterTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
+  const psyPropsRaw = String(sys.attack?.propsText || sys.profiles?.[0]?.propsText || sys.special || "");
+  const blastMatch = psyPropsRaw.match(/blast\s*\(\s*([^)]+)\s*\)/i);
+  const sprayMatch = /spray|конус|огнем[её]т|flame/iu.test(psyPropsRaw);
+  let psyTemplateSpec = null;
+  if (success && (blastMatch || sprayMatch || sys.effects?.targetScope === "aoe")) {
+    let blastMeters = 0;
+    if (blastMatch) {
+      const expr = blastMatch[1].trim();
+      const num = Number(expr);
+      if (Number.isFinite(num) && num > 0) blastMeters = num;
+      else if (/pr/i.test(expr)) {
+        const mult = Number(expr.match(/(\d+(?:\.\d+)?)\s*\*\s*pr|pr\s*\*\s*(\d+(?:\.\d+)?)/i)?.[1] || expr.match(/pr\s*\*\s*(\d+(?:\.\d+)?)/i)?.[1] || 1);
+        blastMeters = Math.max(1, Math.round(ePR * (Number.isFinite(mult) ? mult : 1)));
+      }
+    }
+    if (sprayMatch && !blastMeters) {
+      const len = Math.max(10, Math.min(60, Number(sys.range) || (ePR * 5) || 20));
+      psyTemplateSpec = {
+        kind: "psychic_cone", shapeType: "cone", lengthMeters: len, radiusMeters: len, angleDeg: 30,
+        label: `${item.name} (Конус ${len} м)`, color: "#b57aff", allowDodge: true, dodgeMod: 0, flame: /flame/i.test(psyPropsRaw), blastRating: 0
+      };
+    } else if (blastMeters > 0 || sys.effects?.targetScope === "aoe") {
+      const r = blastMeters > 0 ? blastMeters : Math.max(2, ePR);
+      psyTemplateSpec = {
+        kind: "psychic_blast", shapeType: "circle", radiusMeters: r, lengthMeters: 0, angleDeg: 0,
+        label: `${item.name} (Пси-Взрыв ${r} м)`, color: "#a270ff", allowDodge: true, dodgeMod: 0, flame: /flame/i.test(psyPropsRaw), blastRating: r
+      };
+    }
+  }
+
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     flags: {
       "warhammer-dbc": {
         targets: targetDocs.map(t => t.uuid),
-        psyCast: { itemId: item.id, discipline: sys.discipline || "", actorUuid: actor.uuid || "", pr: ePR, damagePR, basePR, deg: success ? deg : 0 }
+        psyCast: { itemId: item.id, discipline: sys.discipline || "", actorUuid: actor.uuid || "", tokenUuid: casterTokenUuid, pr: ePR, damagePR, basePR, deg: success ? deg : 0 },
+        ...(psyTemplateSpec ? { templateSpec: psyTemplateSpec } : {})
       }
     },
     content: renderPsyCastCardHtml({
@@ -423,6 +455,18 @@ export async function executePsychotest(sheet, item, opts) {
     rolls: allRolls,
     sound: CONFIG.sounds.dice
   }, chatMode()));
+
+  try {
+    globalThis.Hooks?.callAll?.("warhammer-dbc.combatVfx", {
+      kind: "warp",
+      casterTokenUuid,
+      casterId: actor.id,
+      casterUuid: actor.uuid || "",
+      targetTokenUuid: targetDocs[0]?.uuid || "",
+      phenomena: Boolean(phenRes.phenomena || phenRes.perilTriggered),
+      withTracer: Boolean(success && sections.isDamaging && targetDocs.length)
+    });
+  } catch { /* non-blocking VFX hook */ }
 }
 
 export function rollPsyniscience(sheet) {

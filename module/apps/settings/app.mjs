@@ -201,6 +201,7 @@ export class WarhammerSettingsApp extends ApplicationV2 {
     }
     this._keyHandler = null;
     this._keyEl = null;
+    this._muteMemory?.clear?.();
     if (super._onClose) super._onClose(options);
   }
 }
@@ -250,12 +251,22 @@ function mountSettingsSidebarButton(element) {
   }
 }
 
+const SETTINGS_CONFIG_PANE_SELECTOR = [
+  'section.tab[data-tab="system"]',
+  'section.category[data-category="system"]',
+  'section.tab[data-category="warhammer-dbc"]',
+  'section.category[data-category-id="warhammer-dbc"]',
+  '.categories .tab[data-tab="system"]',
+  '.categories .category[data-category-id="warhammer-dbc"]'
+].join(", ");
+
 /** Баннер быстрого перехода внутри стандартного SettingsConfig на вкладке системы. */
 function mountSettingsConfigBanner(element) {
   const root = element instanceof HTMLElement ? element : element?.[0];
   if (!root) return;
-  const sysTab = root.querySelector('[data-tab="system"], section.tab[data-category="warhammer-dbc"], .category[data-category-id="warhammer-dbc"]');
-  if (!sysTab || sysTab.querySelector(".whs-config-banner")) return;
+  root.querySelectorAll("nav .whs-config-banner, a .whs-config-banner, button .whs-config-banner").forEach(el => el.remove());
+  const sysTab = root.querySelector(SETTINGS_CONFIG_PANE_SELECTOR);
+  if (!sysTab || sysTab.matches("a, button, nav") || sysTab.closest("nav") || sysTab.querySelector(".whs-config-banner")) return;
 
   const banner = document.createElement("div");
   banner.className = "whs-config-banner";
@@ -277,14 +288,16 @@ function mountSettingsConfigBanner(element) {
 class SystemSettingsMenuLauncher extends WarhammerSettingsApp {}
 
 let _registered = false;
+const _settingsHookIds = [];
 
 /** Зарегистрировать меню настроек и хуки сайдбара Foundry. */
 export function registerSystemSettingsUI() {
-  if (_registered) return;
+  if (_registered || globalThis.__whSettingsUiRegistered) return;
   _registered = true;
+  globalThis.__whSettingsUiRegistered = true;
   registerThemeMenuOpener(openSystemSettings);
 
-  Hooks.once("init", () => {
+  globalThis.Hooks?.once?.("init", () => {
     try {
       game.settings.registerMenu(SETTINGS_NS, "systemSettingsHub", {
         name: "Пульт настроек Warhammer DBC",
@@ -299,10 +312,12 @@ export function registerSystemSettingsUI() {
     }
   });
 
-  Hooks.on("renderSettings", (_app, element) => mountSettingsSidebarButton(element));
-  Hooks.on("renderSettingsConfig", (_app, element) => mountSettingsConfigBanner(element));
+  if (globalThis.Hooks?.on) {
+    _settingsHookIds.push(["renderSettings", Hooks.on("renderSettings", (_app, element) => mountSettingsSidebarButton(element))]);
+    _settingsHookIds.push(["renderSettingsConfig", Hooks.on("renderSettingsConfig", (_app, element) => mountSettingsConfigBanner(element))]);
+  }
 
-  Hooks.once("ready", () => {
+  globalThis.Hooks?.once?.("ready", () => {
     game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, {
       openSettings: openSystemSettings,
       openSystemSettings

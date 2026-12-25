@@ -1,0 +1,284 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ИНТЕРАКТИВНЫЙ ОНБОРДИНГ-ТУР (Warhammer DBC · Reliquary Spotlight)
+   Тёмный обсидиан, кованая латунь (#b6914c), не блокирует клики по интерфейсу
+   и не запирает фокус. Нулевое использование белых фонов и backdrop-filter.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#wh-onboarding-overlay.wh-ob-overlay {
+  --ob-bg:      var(--cs-bg-0, #070a09);
+  --ob-bg-1:    var(--cs-bg-1, #0d1411);
+  --ob-well:    var(--cs-well, #050807);
+  --ob-rim:     var(--cs-rim, #b6914c);
+  --ob-rim-hi:  var(--cs-rim-hi, #f0d48a);
+  --ob-line:    var(--cs-line, rgba(182, 145, 76, 0.36));
+  --ob-ink:     var(--cs-ink, #e2d7be);
+  --ob-ink-hi:  var(--cs-ink-hi, #f6edd6);
+  --ob-muted:   var(--cs-muted, #92a99c);
+  --ob-ok:      var(--wh-ok, #5fd48e);
+
+  position: fixed;
+  inset: 0;
+  z-index: 99980;
+  pointer-events: none;
+  font-family: var(--cs-f-ui, "WH Philosopher", sans-serif);
+}
+
+/* ── Латунная рамка подсветки целевого элемента (не перехватывает клики) ── */
+#wh-onboarding-overlay .wh-ob-spotlight {
+  position: fixed;
+  display: none;
+  pointer-events: none;
+  border: 2px solid var(--ob-rim-hi);
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px rgba(182, 145, 76, 0.7),
+    0 0 18px rgba(240, 212, 138, 0.45),
+    inset 0 0 12px rgba(240, 212, 138, 0.22),
+    0 0 0 9999px rgba(4, 7, 6, 0.46);
+  transition: left 180ms ease, top 180ms ease, width 180ms ease, height 180ms ease;
+}
+
+#wh-onboarding-overlay .wh-ob-spotlight.is-visible {
+  display: block;
+}
+
+/* ── Карточка шага в стиле Реликвария ───────────────────────────────────── */
+#wh-onboarding-overlay .wh-ob-card {
+  position: fixed;
+  width: min(396px, calc(100vw - 32px));
+  pointer-events: auto;
+  border: 1px solid var(--ob-rim);
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(182, 145, 76, 0.14), transparent 62%),
+    linear-gradient(180deg, #101714 0%, #070b09 100%);
+  color: var(--ob-ink);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(240, 212, 138, 0.2),
+    inset 0 0 18px rgba(0, 0, 0, 0.6);
+  transition: left 160ms ease, top 160ms ease;
+}
+
+#wh-onboarding-overlay .wh-ob-card::before,
+#wh-onboarding-overlay .wh-ob-card::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  border-color: var(--ob-rim-hi);
+  border-style: solid;
+}
+
+#wh-onboarding-overlay .wh-ob-card::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+#wh-onboarding-overlay .wh-ob-card::after {
+  right: -1px;
+  bottom: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+#wh-onboarding-overlay .wh-ob-card-inner {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Шапка карточки ─────────────────────────────────────────────────────── */
+#wh-onboarding-overlay .wh-ob-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px 9px;
+  border-bottom: 1px solid var(--ob-line);
+  background: linear-gradient(180deg, #141d19, #0b110e);
+}
+
+#wh-onboarding-overlay .wh-ob-icon {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ob-rim);
+  border-radius: 3px;
+  background: var(--ob-well);
+  color: var(--ob-rim-hi);
+  font-size: 14px;
+}
+
+#wh-onboarding-overlay .wh-ob-titles {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#wh-onboarding-overlay .wh-ob-kicker {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ob-rim);
+}
+
+#wh-onboarding-overlay .wh-ob-title {
+  margin: 1px 0 0;
+  font-size: 14.5px;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  color: var(--ob-ink-hi);
+  line-height: 1.2;
+}
+
+#wh-onboarding-overlay .wh-ob-counter {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border: 1px solid var(--ob-line);
+  border-radius: 3px;
+  background: var(--ob-well);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ob-rim-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+#wh-onboarding-overlay .wh-ob-close {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  line-height: 1;
+  border: 1px solid var(--ob-line);
+  border-radius: 3px;
+  background: var(--ob-well);
+  color: var(--ob-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+#wh-onboarding-overlay .wh-ob-close:hover {
+  border-color: var(--ob-rim-hi);
+  color: var(--ob-ink-hi);
+}
+
+/* ── Тело и подсказка ───────────────────────────────────────────────────── */
+#wh-onboarding-overlay .wh-ob-body {
+  padding: 12px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#wh-onboarding-overlay .wh-ob-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--ob-ink);
+}
+
+#wh-onboarding-overlay .wh-ob-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 7px 9px;
+  border: 1px solid rgba(182, 145, 76, 0.28);
+  border-left: 2px solid var(--ob-rim);
+  border-radius: 3px;
+  background: var(--ob-well);
+  font-size: 11px;
+  line-height: 1.38;
+  color: var(--ob-muted);
+}
+
+#wh-onboarding-overlay .wh-ob-hint i {
+  margin-top: 2px;
+  color: var(--ob-rim);
+}
+
+/* ── Индикатор прогресса ────────────────────────────────────────────────── */
+#wh-onboarding-overlay .wh-ob-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 14px 8px;
+}
+
+#wh-onboarding-overlay .wh-ob-dot {
+  width: 8px;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(182, 145, 76, 0.24);
+  transition: width 150ms ease, background 150ms ease;
+}
+
+#wh-onboarding-overlay .wh-ob-dot.is-done {
+  background: rgba(95, 212, 142, 0.58);
+}
+
+#wh-onboarding-overlay .wh-ob-dot.is-active {
+  width: 22px;
+  background: var(--ob-rim-hi);
+}
+
+/* ── Подвал с навигацией ────────────────────────────────────────────────── */
+#wh-onboarding-overlay .wh-ob-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--ob-line);
+  background: #080d0b;
+}
+
+#wh-onboarding-overlay .wh-ob-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#wh-onboarding-overlay .wh-ob-btn {
+  min-height: 0;
+  height: auto;
+  padding: 6px 12px;
+  line-height: 1.2;
+  border-radius: 3px;
+  border: 1px solid var(--ob-line);
+  background: #101714;
+  color: var(--ob-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#wh-onboarding-overlay .wh-ob-btn:hover:not(:disabled) {
+  border-color: var(--ob-rim-hi);
+  color: var(--ob-ink-hi);
+}
+
+#wh-onboarding-overlay .wh-ob-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#wh-onboarding-overlay .wh-ob-btn.is-ghost {
+  background: transparent;
+  color: var(--ob-muted);
+}
+
+#wh-onboarding-overlay .wh-ob-btn.is-primary {
+  border-color: var(--ob-rim);
+  background: #19221d;
+  color: var(--ob-rim-hi);
+}
+
+#wh-onboarding-overlay .wh-ob-btn.is-finish {
+  border-color: var(--ob-ok);
+  background: #10261b;
+  color: var(--ob-ok);
+}

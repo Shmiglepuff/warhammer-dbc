@@ -1,0 +1,188 @@
+{{!-- Сундук Трофеев и Кузница Приобретения (Warhammer DBC · Reliquary AppV2) --}}
+<div class="laq-root">
+  <header class="laq-head">
+    <div class="laq-head-top">
+      <div class="laq-brand">
+        <span class="laq-emblem"><i class="fa-solid fa-treasure-chest" aria-hidden="true"></i></span>
+        <div>
+          <h2 class="laq-title">СУНДУК ТРОФЕЕВ И ПРИОБРЕТЕНИЕ</h2>
+          <div class="laq-sub">Общая добыча отряда · Делёж Тронов · Тест Приобретения (PF / Infamy)</div>
+        </div>
+      </div>
+      <nav class="laq-tabs" role="tablist">
+        <button type="button" class="laq-tab {{#if isStash}}is-active{{/if}}" data-laq-tab="stash"><i class="fa-solid fa-box-open" aria-hidden="true"></i> Сундук Трофеев <small>({{items.length}})</small></button>
+        <button type="button" class="laq-tab {{#if isAcq}}is-active{{/if}}" data-laq-tab="acquisition"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Приобретение (Acquisition)</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="laq-body">
+    {{#if isStash}}
+      <section class="laq-stash-top">
+        <div class="laq-panel laq-treasury">
+          <div class="laq-treasury-row">
+            <div class="laq-chest-id">
+              {{#if isGM}}
+                <input type="text" class="laq-chest-name" data-laq-stash-field="name" value="{{stash.name}}" maxlength="100" aria-label="Название сундука" />
+                <input type="text" class="laq-profit-note" data-laq-stash-field="profitNote" value="{{stash.profitNote}}" placeholder="Заметка о добыче или контракте…" maxlength="180" />
+              {{else}}
+                <strong class="laq-chest-title">{{stash.name}}</strong>
+                {{#if stash.profitNote}}<div class="laq-note-ro">{{stash.profitNote}}</div>{{/if}}
+              {{/if}}
+            </div>
+            <div class="laq-thrones-box">
+              <span class="laq-thrones-lbl">ТРОНЫ В СУНДУКЕ</span>
+              <div class="laq-thrones-val">
+                {{#if isGM}}<input type="number" class="laq-thrones-inp" data-laq-stash-field="thrones" value="{{stash.thrones}}" min="0" />{{else}}<b>{{stash.thrones}}</b>{{/if}}
+                <span class="laq-thrones-sym">Θ</span>
+              </div>
+              {{#if isGM}}
+                <div class="laq-quick-coins">
+                  <button type="button" class="laq-mini" data-laq-act="add-thrones" data-delta="50">+50</button>
+                  <button type="button" class="laq-mini" data-laq-act="add-thrones" data-delta="250">+250</button>
+                  <button type="button" class="laq-mini" data-laq-act="add-thrones" data-delta="1000">+1000</button>
+                </div>
+              {{/if}}
+            </div>
+          </div>
+
+          <div class="laq-toolbar">
+            <label class="laq-claim-pick">
+              <span>Забрать на лист:</span>
+              <select data-laq-claim-actor>
+                {{#each ownedChars}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{else}}<option value="">— нет доступных персонажей —</option>{{/each}}
+              </select>
+            </label>
+            <div class="laq-tool-btns">
+              {{#if isGM}}
+                <button type="button" class="laq-btn ok" data-laq-act="split-thrones" {{#unless stash.thrones}}disabled{{/unless}}><i class="fa-solid fa-coins" aria-hidden="true"></i> Поделить троны</button>
+                <button type="button" class="laq-btn danger" data-laq-act="clear-stash"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Очистить</button>
+              {{/if}}
+              <button type="button" class="laq-btn primary" data-laq-act="open-trade"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> На Биржу</button>
+            </div>
+          </div>
+        </div>
+
+        {{#if isGM}}
+          <div class="laq-panel laq-add-panel">
+            <div class="laq-panel-head">
+              <h3><i class="fa-solid fa-plus" aria-hidden="true"></i> Положить трофей в сундук</h3>
+              <span class="laq-drop-hint">Можно перетащить любой предмет (Drag &amp; Drop)</span>
+            </div>
+            <div class="laq-add-grid">
+              <input type="text" data-laq-draft="name" value="{{draft.name}}" placeholder="Название трофея…" maxlength="120" />
+              <select data-laq-draft="type">{{#each itemTypesDraft}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+              <select data-laq-draft="rarity">{{#each availDraft}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{short}}</option>{{/each}}</select>
+              <input type="number" data-laq-draft="quantity" value="{{draft.quantity}}" min="1" max="999" title="Количество" />
+              <input type="text" class="laq-span-3" data-laq-draft="description" value="{{draft.description}}" placeholder="Краткое описание / состояние…" maxlength="320" />
+              <button type="button" class="laq-btn primary" data-laq-act="add-draft"><i class="fa-solid fa-plus" aria-hidden="true"></i> Добавить</button>
+            </div>
+            <div class="laq-presets">
+              <span class="laq-presets-lbl">Пресеты:</span>
+              {{#each presets}}<button type="button" class="laq-chip-btn" data-laq-act="add-preset" data-preset-key="{{key}}">+ {{name}}</button>{{/each}}
+            </div>
+          </div>
+        {{/if}}
+      </section>
+
+      <section class="laq-panel laq-loot-section">
+        <div class="laq-panel-head"><h3><i class="fa-solid fa-cubes-stacked" aria-hidden="true"></i> Содержимое сундука ({{items.length}} поз. · {{totalItemsQty}} шт.)</h3></div>
+        {{#if items.length}}
+          <div class="laq-loot-list">
+            {{#each items}}
+              <article class="laq-item-row">
+                <img class="laq-item-img" src="{{img}}" alt="{{name}}" />
+                <div class="laq-item-main">
+                  <div class="laq-item-top">
+                    <strong class="laq-item-name">{{name}}</strong>
+                    <span class="laq-pill">{{typeLabel}}</span>
+                    <span class="laq-pill rarity">{{rarityLabel}}</span>
+                    <span class="laq-qty">×{{quantity}}</span>
+                  </div>
+                  {{#if description}}<div class="laq-item-desc">{{description}}</div>{{/if}}
+                </div>
+                <div class="laq-item-acts">
+                  <button type="button" class="laq-btn ok" data-laq-act="claim" data-item-id="{{id}}" data-qty="1" {{#unless canClaim}}disabled{{/unless}}><i class="fa-solid fa-hand-holding" aria-hidden="true"></i> Забрать</button>
+                  {{#if hasMultiple}}<button type="button" class="laq-mini" data-laq-act="claim" data-item-id="{{id}}" data-qty="{{quantity}}" {{#unless canClaim}}disabled{{/unless}} title="Забрать весь стек">Всё</button>{{/if}}
+                  {{#if ../isGM}}<button type="button" class="laq-mini danger" data-laq-act="remove-item" data-item-id="{{id}}" title="Удалить из сундука">✕</button>{{/if}}
+                </div>
+              </article>
+            {{/each}}
+          </div>
+        {{else}}
+          <div class="laq-empty">
+            <i class="fa-solid fa-box-open" aria-hidden="true"></i>
+            <p>Сундук трофеев пуст. Мастер может добавить предметы вручную, выбрать пресет или перетащить предмет из библиотеки.</p>
+          </div>
+        {{/if}}
+      </section>
+    {{/if}}
+
+    {{#if isAcq}}
+      <section class="laq-acq-layout">
+        <div class="laq-panel">
+          <div class="laq-panel-head">
+            <h3><i class="fa-solid fa-file-signature" aria-hidden="true"></i> Параметры Приобретения</h3>
+            <span class="laq-auto-base">{{autoBase.label}}</span>
+          </div>
+          <div class="laq-acq-grid">
+            <label class="laq-field"><span>Персонаж</span>
+              <select data-laq-acq="actorId">{{#each allChars}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}} · {{baseLabel}}</option>{{else}}<option value="">— нет персонажей —</option>{{/each}}</select>
+            </label>
+            <label class="laq-field"><span>Ручная база (пусто = авто PF/Inf)</span>
+              <input type="number" data-laq-acq="baseOverride" value="{{acq.baseOverride}}" placeholder="{{autoBase.score}}" min="0" max="150" />
+            </label>
+            <label class="laq-field"><span>Название предмета</span>
+              <input type="text" data-laq-acq="itemName" value="{{acq.itemName}}" placeholder="напр. Силовой меч / Вокс-кастер…" maxlength="120" />
+            </label>
+            <label class="laq-field"><span>Тип предмета</span>
+              <select data-laq-acq="itemType">{{#each itemTypesAcq}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+            </label>
+            <label class="laq-field"><span>Редкость (Availability)</span>
+              <select data-laq-acq="availabilityKey">{{#each availAcq}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+            </label>
+            <label class="laq-field"><span>Качество (Craftsmanship)</span>
+              <select data-laq-acq="craftsmanship">{{#each crafts}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+            </label>
+            <label class="laq-field"><span>Масштаб партии (Scale)</span>
+              <select data-laq-acq="scale">{{#each scales}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+            </label>
+            <label class="laq-field"><span>Скидка редкости / Связи</span>
+              <input type="number" data-laq-acq="rarityDiscount" value="{{acq.rarityDiscount}}" min="-50" max="60" />
+            </label>
+            <label class="laq-field laq-span-2"><span>Дополнительный модификатор (торг / обстоятельства)</span>
+              <input type="number" data-laq-acq="extraMod" value="{{acq.extraMod}}" min="-100" max="100" />
+            </label>
+          </div>
+        </div>
+
+        <div class="laq-panel laq-acq-result">
+          <div class="laq-threshold-hero">
+            <span class="laq-thr-lbl">ПОРОГ ПРИОБРЕТЕНИЯ</span>
+            <strong class="laq-thr-val">{{acqCalc.threshold}}</strong>
+            <span class="laq-thr-mod">База {{acqCalc.baseScore}} · Итого мод. {{acqCalc.totalModSigned}}</span>
+          </div>
+          <div class="laq-breakdown">{{#each acqCalc.breakdown}}<span class="laq-chip">{{label}}: <b>{{signed}}</b></span>{{/each}}</div>
+          <button type="button" class="laq-btn laq-btn-roll" data-laq-act="roll-acq"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i> Бросок Приобретения (1d100)</button>
+
+          {{#if lastRoll}}
+            <div class="laq-roll-box {{#if lastRoll.evalResult.success}}is-ok{{else}}is-fail{{/if}}">
+              <div class="laq-roll-top"><strong>{{lastRoll.itemName}}</strong><span>d100: <b>{{lastRoll.roll}}</b> / {{lastRoll.calc.threshold}}</span></div>
+              <div class="laq-roll-verdict">
+                {{#if lastRoll.evalResult.success}}Успех Приобретения (+{{lastRoll.evalResult.deg}} СУ) — сделка согласована!{{else}}Отказ в Приобретении (−{{lastRoll.evalResult.deg}} СП) — товар недоступен.{{/if}}
+              </div>
+              <button type="button" class="laq-btn ok" data-laq-act="grant-acq" {{#unless canGrantLast}}disabled{{/unless}}>
+                <i class="fa-solid fa-gift" aria-hidden="true"></i> {{#if lastRoll.granted}}Предмет уже выдан{{else}}Выдать предмет на лист ({{lastRoll.actorName}}){{/if}}
+              </button>
+            </div>
+          {{/if}}
+        </div>
+      </section>
+    {{/if}}
+  </main>
+
+  <footer class="laq-foot">
+    <span>Казна: <b>{{stash.thrones}} Θ</b> · Позиций в сундуке: <b>{{items.length}}</b></span>
+    <span>Игроки могут забирать предметы напрямую на свой лист через GM-релей</span>
+  </footer>
+</div>

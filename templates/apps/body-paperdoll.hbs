@@ -1,0 +1,233 @@
+{{!-- Интерактивная схема тела (Body Paperdoll · Warhammer DBC · Reliquary AppV2) --}}
+<div class="bp-root">
+  <header class="bp-head">
+    <div class="bp-head-id">
+      <span class="bp-crest" aria-hidden="true"><i class="fa-solid fa-person-rays"></i></span>
+      <div class="bp-head-titles">
+        <span class="bp-kicker">КОГИТАТОР БИО-СКАНА · АУСПЕКС ПОВРЕЖДЕНИЙ</span>
+        <h2 class="bp-actor-name">{{actorName}}</h2>
+      </div>
+    </div>
+    <div class="bp-vitals">
+      <div class="bp-vital bp-v-{{wounds.levelKey}}" title="Раны ({{wounds.levelLabel}})">
+        <span class="bp-v-lbl">РАНЫ</span>
+        <b>{{wounds.value}}<small>/{{wounds.max}}</small></b>
+      </div>
+      {{#if critical}}
+        <div class="bp-vital bp-v-critical" title="Критический урон">
+          <span class="bp-v-lbl">КРИТ</span>
+          <b>+{{critical}}</b>
+        </div>
+      {{/if}}
+      <div class="bp-vital" title="Бонус Стойкости">
+        <span class="bp-v-lbl">T.b</span>
+        <b>{{toughnessBonus}}</b>
+      </div>
+      <div class="bp-vital" title="Усталость">
+        <span class="bp-v-lbl">УСТАЛ.</span>
+        <b>{{fatigue.value}}<small>/{{fatigue.max}}</small></b>
+      </div>
+      <div class="bp-vital" title="Порча">
+        <span class="bp-v-lbl">ПОРЧА</span>
+        <b>{{corruption.value}}<small>/{{corruption.limit}}</small></b>
+      </div>
+    </div>
+  </header>
+
+  <main class="bp-grid">
+    {{!-- Левая колонка: интерактивный 40k SVG-силуэт --}}
+    <section class="bp-stage" aria-label="Интерактивная анатомическая схема">
+      <div class="bp-stage-meta">
+        <span><i class="fa-solid fa-crosshairs"></i> Кликните по зоне для диагностики</span>
+        {{#if ablativeWounds}}<span class="bp-pill-ok">🛡 Аблатив: {{ablativeWounds}}</span>{{/if}}
+      </div>
+
+      <div class="bp-svg-wrap">
+        <svg class="bp-svg" viewBox="0 0 320 440" role="img" aria-label="Схема тела {{actorName}}">
+          <defs>
+            <pattern id="bp-grid-pat" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M20 0H0V20" fill="none" stroke="rgba(182,145,76,0.11)" stroke-width="0.7" />
+            </pattern>
+          </defs>
+          <rect x="0" y="0" width="320" height="440" fill="url(#bp-grid-pat)" />
+          <circle cx="160" cy="182" r="118" class="bp-reticle" />
+          <circle cx="160" cy="182" r="78" class="bp-reticle bp-reticle-dim" />
+          <line x1="160" y1="16" x2="160" y2="424" class="bp-axis" />
+          <line x1="22" y1="182" x2="298" y2="182" class="bp-axis" />
+
+          {{!-- ГОЛОВА (01–10) --}}
+          <g class="bp-zone bp-tone-{{zoneMap.head.tone}} {{#if zoneMap.head.selected}}is-selected{{/if}}" data-bp-zone="head" role="button" tabindex="0" aria-label="Голова, {{zoneMap.head.armorAP}} AP">
+            <path class="bp-part" d="M135 56 C135 32 185 32 185 56 L183 84 C181 98 171 105 160 105 C149 105 139 98 137 84 Z" />
+            <rect class="bp-part bp-neck" x="148" y="102" width="24" height="14" rx="4" />
+            <path class="bp-visor" d="M143 65 L177 65 L173 74 L147 74 Z" />
+            {{#if zoneMap.head.helmetOff}}<circle cx="160" cy="68" r="34" class="bp-danger-ring" />{{/if}}
+            <rect x="214" y="42" width="84" height="32" rx="4" class="bp-tag-bg" />
+            <line x1="186" y1="58" x2="214" y2="58" class="bp-callout" />
+            <text x="256" y="55" class="bp-tag-roll">01–10 ГОЛОВА</text>
+            <text x="256" y="69" class="bp-tag-ap">AP {{zoneMap.head.armorAP}} · Σ{{zoneMap.head.totalAbsorption}}</text>
+          </g>
+
+          {{!-- КОРПУС / ТОРС (31–70) --}}
+          <g class="bp-zone bp-tone-{{zoneMap.body.tone}} {{#if zoneMap.body.selected}}is-selected{{/if}}" data-bp-zone="body" role="button" tabindex="0" aria-label="Корпус и Торс, {{zoneMap.body.armorAP}} AP">
+            <path class="bp-part" d="M116 118 L204 118 L212 152 L200 226 L186 254 L134 254 L120 226 L108 152 Z" />
+            <path class="bp-detail" d="M128 148 L160 162 L192 148 M160 124 L160 246 M132 192 L188 192" />
+            <rect x="122" y="168" width="76" height="34" rx="4" class="bp-tag-bg" />
+            <text x="160" y="182" class="bp-tag-roll">31–70 ТОРС</text>
+            <text x="160" y="196" class="bp-tag-ap">AP {{zoneMap.body.armorAP}} · Σ{{zoneMap.body.totalAbsorption}}</text>
+          </g>
+
+          {{!-- ПРАВАЯ РУКА (11–20, слева на виде спереди) --}}
+          <g class="bp-zone bp-tone-{{zoneMap.rightArm.tone}} {{#if zoneMap.rightArm.selected}}is-selected{{/if}}" data-bp-zone="rightArm" role="button" tabindex="0" aria-label="Правая рука, {{zoneMap.rightArm.armorAP}} AP">
+            <path class="bp-part" d="M112 120 L84 128 L66 190 L52 246 L68 258 L84 252 L96 198 L112 156 Z" />
+            <rect x="8" y="138" width="74" height="32" rx="4" class="bp-tag-bg" />
+            <text x="45" y="151" class="bp-tag-roll">11–20 П.РУКА</text>
+            <text x="45" y="165" class="bp-tag-ap">AP {{zoneMap.rightArm.armorAP}} · Σ{{zoneMap.rightArm.totalAbsorption}}</text>
+          </g>
+
+          {{!-- ЛЕВАЯ РУКА (21–30, справа на виде спереди) --}}
+          <g class="bp-zone bp-tone-{{zoneMap.leftArm.tone}} {{#if zoneMap.leftArm.selected}}is-selected{{/if}}" data-bp-zone="leftArm" role="button" tabindex="0" aria-label="Левая рука, {{zoneMap.leftArm.armorAP}} AP">
+            <path class="bp-part" d="M208 120 L236 128 L254 190 L268 246 L252 258 L236 252 L224 198 L208 156 Z" />
+            <rect x="238" y="138" width="74" height="32" rx="4" class="bp-tag-bg" />
+            <text x="275" y="151" class="bp-tag-roll">21–30 Л.РУКА</text>
+            <text x="275" y="165" class="bp-tag-ap">AP {{zoneMap.leftArm.armorAP}} · Σ{{zoneMap.leftArm.totalAbsorption}}</text>
+          </g>
+
+          {{!-- ПРАВАЯ НОГА (71–85, слева на виде спереди) --}}
+          <g class="bp-zone bp-tone-{{zoneMap.rightLeg.tone}} {{#if zoneMap.rightLeg.selected}}is-selected{{/if}}" data-bp-zone="rightLeg" role="button" tabindex="0" aria-label="Правая нога, {{zoneMap.rightLeg.armorAP}} AP">
+            <path class="bp-part" d="M126 258 L156 258 L154 342 L146 408 L112 414 L110 398 L120 338 Z" />
+            <rect x="12" y="318" width="76" height="32" rx="4" class="bp-tag-bg" />
+            <line x1="88" y1="334" x2="120" y2="334" class="bp-callout" />
+            <text x="50" y="331" class="bp-tag-roll">71–85 П.НОГА</text>
+            <text x="50" y="345" class="bp-tag-ap">AP {{zoneMap.rightLeg.armorAP}} · Σ{{zoneMap.rightLeg.totalAbsorption}}</text>
+          </g>
+
+          {{!-- ЛЕВАЯ НОГА (86–00, справа на виде спереди) --}}
+          <g class="bp-zone bp-tone-{{zoneMap.leftLeg.tone}} {{#if zoneMap.leftLeg.selected}}is-selected{{/if}}" data-bp-zone="leftLeg" role="button" tabindex="0" aria-label="Левая нога, {{zoneMap.leftLeg.armorAP}} AP">
+            <path class="bp-part" d="M164 258 L194 258 L200 338 L210 398 L208 414 L174 408 L166 342 Z" />
+            <rect x="232" y="318" width="76" height="32" rx="4" class="bp-tag-bg" />
+            <line x1="200" y1="334" x2="232" y2="334" class="bp-callout" />
+            <text x="270" y="331" class="bp-tag-roll">86–00 Л.НОГА</text>
+            <text x="270" y="345" class="bp-tag-ap">AP {{zoneMap.leftLeg.armorAP}} · Σ{{zoneMap.leftLeg.totalAbsorption}}</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="bp-legend" aria-label="Цветовая легенда брони">
+        <span class="bp-leg bp-tone-heavy"><i></i>8+ Тяж.</span>
+        <span class="bp-leg bp-tone-medium"><i></i>4–7 Сред.</span>
+        <span class="bp-leg bp-tone-light"><i></i>1–3 Лёгк.</span>
+        <span class="bp-leg bp-tone-bare"><i></i>0 Нет</span>
+        <span class="bp-leg bp-tone-danger"><i></i>Угроза</span>
+      </div>
+    </section>
+
+    {{!-- Правая колонка: панель диагностики выбранной зоны --}}
+    <section class="bp-diag" aria-label="Диагностика зоны">
+      <div class="bp-zone-tabs" role="tablist">
+        {{#each zones}}
+          <button type="button" class="bp-ztab bp-tone-{{tone}} {{#if selected}}is-selected{{/if}}" data-bp-zone="{{key}}" role="tab" aria-selected="{{#if selected}}true{{else}}false{{/if}}">
+            <span>{{shortLabel}}</span>
+            <b>{{armorAP}}</b>
+          </button>
+        {{/each}}
+      </div>
+
+      <div class="bp-diag-scroll">
+        <div class="bp-zone-head bp-tone-{{activeZone.tone}}">
+          <div>
+            <h3 class="bp-zone-title">{{activeZone.label}}</h3>
+            <span class="bp-zone-roll">Бросок попадания d100: <b>{{activeZone.rollRange}}</b></span>
+          </div>
+          <span class="bp-tone-badge bp-tone-{{activeZone.tone}}">{{activeZone.toneLabel}}</span>
+        </div>
+
+        <div class="bp-kpi-row">
+          <div class="bp-kpi"><span>БРОНЯ (AP)</span><b>{{activeZone.armorAP}}</b></div>
+          <div class="bp-kpi"><span>СТОЙКОСТЬ (T.b)</span><b>{{activeZone.toughnessBonus}}</b></div>
+          <div class="bp-kpi is-total"><span>ПОГЛОЩЕНИЕ</span><b>{{activeZone.totalAbsorption}}</b></div>
+        </div>
+
+        {{#if activeZone.helmetOff}}
+          <div class="bp-alert is-danger"><i class="fa-solid fa-helmet-safety"></i> Шлем снят: 0 AP брони головы, герметизация и авточувства отключены.</div>
+        {{/if}}
+        {{#if hardOverlapWarning}}
+          <div class="bp-alert is-warn"><i class="fa-solid fa-triangle-exclamation"></i> {{hardOverlapWarning}}</div>
+        {{/if}}
+
+        <div class="bp-card">
+          <h4><i class="fa-solid fa-shield-halved"></i> Броня и аблатив</h4>
+          {{#if activeZone.hasArmor}}
+            <ul class="bp-list">
+              {{#each activeZone.armorItems}}
+                <li class="bp-item {{#if suppressedByHelmetOff}}is-muted{{/if}}">
+                  <div class="bp-item-main">
+                    <span class="bp-item-name">{{name}}</span>
+                    {{#if stacks}}<span class="bp-chip">Слой</span>{{/if}}
+                    {{#if suppressedByHelmetOff}}<span class="bp-chip is-danger">Шлем снят</span>{{/if}}
+                    {{#if corroded}}<span class="bp-chip is-warn">Коррозия −{{corroded}}</span>{{/if}}
+                    {{#if ablative}}<span class="bp-chip is-ok">Аблатив {{ablative.value}}/{{ablative.max}}</span>{{/if}}
+                  </div>
+                  <b class="bp-item-val">{{effectiveAP}} AP</b>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <div class="bp-empty">На этой зоне нет надетой брони.</div>
+          {{/if}}
+        </div>
+
+        <div class="bp-card">
+          <h4><i class="fa-solid fa-microchip"></i> Кибернетика и импланты</h4>
+          {{#if activeZone.hasCybernetics}}
+            <ul class="bp-list">
+              {{#each activeZone.cybernetics}}
+                <li class="bp-item">
+                  <div class="bp-item-main">
+                    <span class="bp-item-name">{{name}}</span>
+                    <span class="bp-chip">{{categoryLabel}}</span>
+                    {{#if fullBody}}<span class="bp-chip">Всё тело</span>{{/if}}
+                  </div>
+                  <span class="bp-item-sub">{{qualityLabel}}</span>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <div class="bp-empty">Установленная кибернетика на зоне не обнаружена.</div>
+          {{/if}}
+        </div>
+
+        <div class="bp-card">
+          <h4><i class="fa-solid fa-skull-crossbones"></i> Травмы и критические эффекты</h4>
+          {{#if activeZone.hasInjuries}}
+            <ul class="bp-list">
+              {{#each activeZone.injuries}}
+                <li class="bp-item is-injury is-{{severity}}">
+                  <div class="bp-item-main">
+                    <span class="bp-item-name">{{label}}</span>
+                    <small class="bp-item-desc">{{detail}}</small>
+                  </div>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <div class="bp-empty">Критических травм и калечения на зоне нет.</div>
+          {{/if}}
+        </div>
+      </div>
+
+      <footer class="bp-actions">
+        <button type="button" class="bp-btn is-danger" data-bp-action="damage">💥 Урон в эту зону</button>
+        <button type="button" class="bp-btn is-ok" data-bp-action="heal">🩹 Лечение / Медика</button>
+        <button type="button" class="bp-btn is-brass" data-bp-action="surgeon">⚙️ Хирургеон / Кибернетика</button>
+        {{#if activeZone.canToggleHelmet}}
+          <button type="button" class="bp-btn is-warn" data-bp-action="toggle-helmet" {{#unless canEdit}}disabled{{/unless}}>
+            {{#if helmetOff}}⛑ Надеть шлем{{else}}⛑ Снять шлем{{/if}}
+          </button>
+        {{/if}}
+        {{#if crippled}}
+          <button type="button" class="bp-btn is-clear" data-bp-action="clear-crippling" {{#unless canEdit}}disabled{{/unless}}>✓ Снять Калечение</button>
+        {{/if}}
+      </footer>
+    </section>
+  </main>
+</div>

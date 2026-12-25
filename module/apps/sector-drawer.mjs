@@ -23,15 +23,16 @@ import { wireSectorDrawer } from "./sector/editor-wire.mjs";
 import { worldProfile } from "./sector/journal-import.mjs";
 
 export { ZONE_KINDS, ROUTE_KINDS, registerSectorSettings, openProtectorate, openWebwayTab, handleSectorFleetSocket, worldProfile };
+let _drawerAbort = null;
+const _drawerHooks = [];
+function _teardownDrawerListeners() {
+  _drawerAbort?.abort(); _drawerAbort = null;
+  while (_drawerHooks.length) { const [h, id] = _drawerHooks.pop(); globalThis.Hooks?.off?.(h, id); }
+}
 export function initSectorDrawer() {
   let el = document.getElementById(EL_ID);
   if (el?.dataset?.sxHydrated === "1") return;
-  if (!el) {
-    el = document.createElement("div");
-    el.id = EL_ID;
-    el.className = "wh-sector";
-    document.body.appendChild(el);
-  }
+  if (!el) { el = document.createElement("div"); el.id = EL_ID; el.className = "wh-sector"; document.body.appendChild(el); }
   el.dataset.sxHydrated = "1";
   const compassImg = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp")
     ?? "/systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp";
@@ -71,26 +72,30 @@ export function initSectorDrawer() {
   D.view = fitViewRect(atlas());
   wireSectorDrawer(el);
   refreshSectorDrawer();
-  let _drawerRefreshRaf = 0;
+  _teardownDrawerListeners();
+  _drawerAbort = typeof AbortController === "function" ? new AbortController() : null;
+  const sig = _drawerAbort?.signal;
+  let _drawerRefreshRaf = 0, resizeRaf = 0;
+  sig?.addEventListener("abort", () => {
+    if (_drawerRefreshRaf) cancelAnimationFrame(_drawerRefreshRaf);
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    _drawerRefreshRaf = 0; resizeRaf = 0;
+  }, { once: true });
   const scheduleDrawerRefresh = () => {
     if (!D.open || _drawerRefreshRaf) return;
-    _drawerRefreshRaf = requestAnimationFrame(() => {
-      _drawerRefreshRaf = 0;
-      if (D.open) refreshSectorDrawer();
-    });
+    _drawerRefreshRaf = requestAnimationFrame(() => { _drawerRefreshRaf = 0; if (D.open) refreshSectorDrawer(); });
   };
   for (const h of ["createActor", "updateActor", "deleteActor"]) {
-    Hooks.on(h, async a => {
+    _drawerHooks.push([h, Hooks.on(h, async a => {
       if (h === "deleteActor" && (a?.type === "starSystem" || a?.type === "ship")) await purgeDeletedActor(a);
       if (D.open && (a?.type === "starSystem" || (a?.type === "ship" && atlasRaw()?.ships?.[a.id]))) scheduleDrawerRefresh();
-    });
+    })]);
   }
   for (const h of ["createItem", "updateItem", "deleteItem"]) {
-    Hooks.on(h, i => {
+    _drawerHooks.push([h, Hooks.on(h, i => {
       if (D.open && (i?.parent?.type === "starSystem" || (i?.parent?.type === "ship" && atlasRaw()?.ships?.[i.parent.id]))) scheduleDrawerRefresh();
-    });
+    })]);
   }
-  let resizeRaf = 0;
   window.addEventListener("resize", () => {
     if (!D.open || (D.tab !== "map" && D.tab !== "webway") || resizeRaf) return;
     resizeRaf = requestAnimationFrame(() => {
@@ -101,7 +106,7 @@ export function initSectorDrawer() {
       if (D.layer === "system") { const host = document.querySelector(`#${EL_ID} .sx-sysview`); if (host) applyCam(host); }
       else scheduleMap();
     });
-  }, { passive: true });
+  }, sig ? { passive: true, signal: sig } : { passive: true });
 }
 
 export function toggleSectorDrawer(force) {
@@ -116,21 +121,16 @@ export function focusSystemOnMap(actorId) {
     const foundId = findAtlasIdForSystem(rawEnvelope(), actorId, { isGM: !!game.user?.isGM });
     if (foundId) { setActiveAtlas(foundId); p = atlasRaw()?.pos?.[actorId]; }
   }
-  setOpenFlag(true);
-  D.tab = "map";
-  D.edit = false;
-  D.sel = { kind: "system", id: actorId };
+  setOpenFlag(true); D.tab = "map"; D.edit = false; D.sel = { kind: "system", id: actorId };
   if (!p) {
     ui.notifications.info(game.user.isGM
       ? "Система ещё не на карте — включите «Редактор карты» и поставьте её."
       : "Этой системы пока нет на карте сектора.");
-  }
-  if (p) {
-    if (D.layer !== "system") D.view = fitViewRect(atlas());
-    enterSystem(actorId, { animate: false });
-  } else {
     refreshSectorDrawer();
+    return;
   }
+  if (D.layer !== "system") D.view = fitViewRect(atlas());
+  enterSystem(actorId, { animate: false });
 }
 
 export function refreshSectorDrawer() {

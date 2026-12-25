@@ -9,6 +9,7 @@ import { decorateCogFrame } from "../v2/legacy-sheet.mjs";
 import { computeAimBonus } from "./attack-calc.mjs";
 import {
   computeTokenDistanceMeters,
+  computeTokenDistance,
   resolveDoomBCRangeBand,
   evaluateTacticalFlankAndOutnumber,
   evaluateTokenCover,
@@ -351,7 +352,15 @@ export function wireAttackDialog(dialog, sheet, m, state) {
   }));
   qAll(".atk-mod-cb, #atk-pointblank").forEach(el => el.addEventListener("change", () => syncRz(true)));
 
-  // Автоподбор зоны дистанции, окружения/фланга, укрытия и шаблонных целей DoomBC.
+  // Взаимоисключение чекбокса «Высота +10» и рукопашного ситуативного «Положение выше» (без двойного +20)
+  const hgCbMain = q("#atk-highground");
+  const legacyAboveCb = q('.av-adv .atk-mod-cb[data-label="Положение выше"]');
+  if (hgCbMain && legacyAboveCb) {
+    hgCbMain.addEventListener("change", () => { if (hgCbMain.checked) legacyAboveCb.checked = false; });
+    legacyAboveCb.addEventListener("change", () => { if (legacyAboveCb.checked) hgCbMain.checked = false; });
+  }
+
+  // Автоподбор 3D-дистанции, Преимущества высоты (+10), окружения/фланга, укрытия и шаблонных целей DoomBC.
   const attackerTok = actor.getActiveTokens?.()?.[0] || null;
   const primaryTgt = game.user?.targets?.size >= 1 ? [...game.user.targets][0] : null;
   const gridCtx = canvas?.ready ? {
@@ -361,10 +370,13 @@ export function wireAttackDialog(dialog, sheet, m, state) {
   } : null;
 
   if (canvas?.ready && attackerTok && primaryTgt && gridCtx) {
-    const distMeters = computeTokenDistanceMeters(attackerTok.center, primaryTgt.center, gridCtx);
+    const dist3d = computeTokenDistance(attackerTok, primaryTgt, { ...gridCtx, scene: canvas.scene });
+    const distMeters = dist3d?.distanceMeters ?? computeTokenDistanceMeters(attackerTok.center, primaryTgt.center, gridCtx);
+    const effDistMeters = dist3d?.distance3DMeters ?? distMeters;
+    const highGround = dist3d?.highGround ?? null;
     const pbOverride = Number(m.modFx?.pointBlankRange) > 0 ? Number(m.modFx.pointBlankRange) : 2;
-    const rangeBand = (distMeters !== null)
-      ? resolveDoomBCRangeBand(distMeters, atkRange, {
+    const rangeBand = (effDistMeters !== null)
+      ? resolveDoomBCRangeBand(effDistMeters, atkRange, {
           isMelee,
           isThrown,
           isSpray: !!wp?.spray,
@@ -386,20 +398,34 @@ export function wireAttackDialog(dialog, sheet, m, state) {
         })
       : { hasCover: false, coverAP: 0, label: "" };
 
-    // Авто-предустановка полосы дальности
+    // Авто-предустановка полосы дальности (с учётом 3D-дистанции при разнице высот)
     if (!isMelee && atkRange > 0 && rangeBand) {
       const dEl = root.querySelector("#a3-tgt-dist");
+      const dispDist = Math.round(effDistMeters * 10) / 10;
+      const is3D = distMeters !== null && Math.abs(effDistMeters - distMeters) >= 0.05;
       if (dEl) {
-        dEl.textContent = `${Math.round(distMeters * 10) / 10} м · ${rangeBand.label.toLowerCase()}`;
+        dEl.textContent = `${dispDist} м${is3D ? " 3D" : ""} · ${rangeBand.label.toLowerCase()}`;
         dEl.classList.remove("hidden");
         dEl.classList.toggle("bad", rangeBand.band === "outOfRange" || rangeBand.band === "extreme");
       }
       const bar = root.querySelector(".a3-range");
       if (rangeBand.band === "outOfRange") {
-        bar?.insertAdjacentHTML("afterend", `<div class="a3-note a3-out">${rollIcon("warn","#ffb84d")}Цель в ${Math.round(distMeters * 10) / 10} м — дальше Rng×3 (${atkRange * 3} м): выстрел невозможен (стр. 35).</div>`);
+        bar?.insertAdjacentHTML("afterend", `<div class="a3-note a3-out">${rollIcon("warn","#ffb84d")}Цель в ${dispDist} м — дальше Rng×3 (${atkRange * 3} м): выстрел невозможен (стр. 35).</div>`);
       } else if (rangeBand.rzKey && !Object.keys(RZ).some(k => rzCb(k)?.checked)) {
         root.querySelector(`.a3-rz[data-rz="${rangeBand.rzKey}"]`)?.click();
-        bar?.setAttribute("data-tooltip", `${bar.dataset.tooltip || ""} До цели ${Math.round(distMeters * 10) / 10} м — зона выбрана автоматически.`);
+        bar?.setAttribute("data-tooltip", `${bar.dataset.tooltip || ""} До цели ${dispDist} м — зона выбрана автоматически.`);
+      }
+    }
+
+    // Авто-отметка Преимущества высоты (+10) при перепаде ≥ 2 м
+    if (highGround?.active && hgCbMain) {
+      hgCbMain.checked = true;
+      if (legacyAboveCb) legacyAboveCb.checked = false;
+      q("#atk-highground-row")?.classList.add("atk-mod-auto");
+      const deltaEl = q("#atk-highground-delta");
+      if (deltaEl) {
+        deltaEl.textContent = `(+${Math.round(highGround.deltaMeters * 10) / 10} м)`;
+        deltaEl.classList.remove("hidden");
       }
     }
 
@@ -423,7 +449,16 @@ export function wireAttackDialog(dialog, sheet, m, state) {
 
     // Компактный тактический телеметрический бейдж
     const teleEl = q("#a3-tactical-telemetry");
-    const teleTxt = formatTacticalTelemetryText({ rangeBand, distMeters, flank, cover, isMelee });
+    const teleTxt = formatTacticalTelemetryText({
+      rangeBand,
+      distMeters,
+      dist3DMeters: dist3d?.distance3DMeters ?? null,
+      elevationDeltaMeters: dist3d?.elevationDeltaMeters ?? 0,
+      highGround,
+      flank,
+      cover,
+      isMelee
+    });
     if (teleEl && teleTxt) {
       teleEl.innerHTML = `${rollIcon("target", "#8fd0ff")}<span>${esc(teleTxt)}</span>`;
       teleEl.style.display = "";
@@ -464,7 +499,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
       } else if (res.count > 0) {
         ui.notifications?.info?.(`Отмечено целей в шаблоне: ${res.count} (${res.matches.map(x => x.name).join(", ")})`);
       } else {
-        ui.notifications?.warn?.("В зоне шаблона не найдено ни одной цели (разместите MeasuredTemplate или выберите основную цель).");
+        ui.notifications?.warn?.("В зоне шаблона не найдено ни одной цели (разместите шаблон Region (v14) / MeasuredTemplate или выберите основную цель).");
       }
     });
   }

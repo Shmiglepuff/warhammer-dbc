@@ -5,7 +5,7 @@
 
 import { getArmorModEffects, armorModApForLocation } from "../../../combat/armor-mods.mjs";
 import { shieldArmorByLocation } from "../../../combat/hand-shield.mjs";
-import { getCorrosiveDegradation, checkHardArmorOverlap } from "../../../combat/weapon-fx-wave4.mjs";
+import { getCorrosiveDegradationMap, checkHardArmorOverlap } from "../../../combat/weapon-fx-wave4.mjs";
 import { qualityEffects } from "../../../constants/quality.mjs";
 import { fieldModeEffects, builtInArmorShieldFor } from "../../../constants/drukhari-armor-fields.mjs";
 import { isHelmetOffEffective } from "../../../constants/power-armour-history.mjs";
@@ -13,8 +13,30 @@ import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { resolveHardenedSkinAP } from "../../../constants/haemonculus-stages.mjs";
 import { HIT_LOCATIONS, SECOND_KEY } from "./predicates.mjs";
 
+const RE_LAUGHING_MANTLE = /Мантия\s+Смеющегося\s+Бога|Mantle\s+of\s+the\s+Laughing\s+God/i;
+const RE_PARAGON = /Боевой\s+Доспех\s+Парагон|Paragon\s+Warsuit/i;
+const RE_KATAPHRON = /Полулаты\s+Катафрон|Kataphron\s+Demiplate/i;
+const RE_DATHEDI = /Голокостюм|Dathedi|Зв[ёе]здное\s+Одеяние|Starmist\s+Raiment/i;
+const RE_AGAITH = /Ложное\s+Лицо|Agaith|Маска\s+Секретов|Mask\s+of\s+Secrets/i;
+const RE_WARP_ARMOR = /Броня\s+Эгида|Терминатор\s+Эгида|Aegis\s+(?:Armou?r|Terminator)|Рунная\s+Броня|Rune\s+Armou?r|Броня\s+Эльданеша|Броня\s+Фортуны|Броня\s+Азуриана|Броня\s+Идранель/i;
+const RE_GORGET = /Gorget\s*\(\s*(\d+)\s*\)/i;
+const RE_FIRE_DRAGON = /Броня\s+Огненного\s+Дракона|Fire\s+Dragon\s+Armou?r/i;
+const RE_PROT_AG = /^a\.?b$/i;
+const RE_PROT_TB = /^t\.?b$/i;
+const RE_PROT_NUM = /^(\d+)/;
+const RE_SAFE_GUARD = /Безопасная\s+Гарда/i;
+
+function readCorrosiveMap(doc) {
+  if (!doc) return null;
+  const raw = typeof doc.getFlag === "function"
+    ? doc.getFlag("warhammer-dbc", "corrosiveDegraded")
+    : doc.flags?.["warhammer-dbc"]?.corrosiveDegraded;
+  if (!raw || typeof raw !== "object") return null;
+  return getCorrosiveDegradationMap(doc);
+}
+
 function emptyLocMap() {
-  return Object.fromEntries(HIT_LOCATIONS.map(k => [k, 0]));
+  return { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
 }
 
 function makeStackBucket() {
@@ -23,14 +45,31 @@ function makeStackBucket() {
 
 function putStackBucket(bucket, apMap, stacks) {
   if (stacks) {
-    for (const k of HIT_LOCATIONS) bucket.stack[k] += apMap[k] || 0;
+    bucket.stack.head     += apMap.head     || 0;
+    bucket.stack.body     += apMap.body     || 0;
+    bucket.stack.leftArm  += apMap.leftArm  || 0;
+    bucket.stack.rightArm += apMap.rightArm || 0;
+    bucket.stack.leftLeg  += apMap.leftLeg  || 0;
+    bucket.stack.rightLeg += apMap.rightLeg || 0;
   } else {
-    for (const k of HIT_LOCATIONS) bucket.max[k] = Math.max(bucket.max[k], apMap[k] || 0);
+    if ((apMap.head     || 0) > bucket.max.head)     bucket.max.head     = apMap.head     || 0;
+    if ((apMap.body     || 0) > bucket.max.body)     bucket.max.body     = apMap.body     || 0;
+    if ((apMap.leftArm  || 0) > bucket.max.leftArm)  bucket.max.leftArm  = apMap.leftArm  || 0;
+    if ((apMap.rightArm || 0) > bucket.max.rightArm) bucket.max.rightArm = apMap.rightArm || 0;
+    if ((apMap.leftLeg  || 0) > bucket.max.leftLeg)  bucket.max.leftLeg  = apMap.leftLeg  || 0;
+    if ((apMap.rightLeg || 0) > bucket.max.rightLeg) bucket.max.rightLeg = apMap.rightLeg || 0;
   }
 }
 
 function combineStackBucket(bucket) {
-  return Object.fromEntries(HIT_LOCATIONS.map(k => [k, bucket.max[k] + bucket.stack[k]]));
+  return {
+    head:     bucket.max.head     + bucket.stack.head,
+    body:     bucket.max.body     + bucket.stack.body,
+    leftArm:  bucket.max.leftArm  + bucket.stack.leftArm,
+    rightArm: bucket.max.rightArm + bucket.stack.rightArm,
+    leftLeg:  bucket.max.leftLeg  + bucket.stack.leftLeg,
+    rightLeg: bucket.max.rightLeg + bucket.stack.rightLeg
+  };
 }
 
 function calcLocationAP(rawBase, loc, opts) {
@@ -76,7 +115,7 @@ export function prepareArmorAbsorption(ctx) {
   const noCondBucket    = makeStackBucket();
   const noRodsBucket    = makeStackBucket();
   const primStackSum    = emptyLocMap();
-  const nonStackWinnerPrim = Object.fromEntries(HIT_LOCATIONS.map(k => [k, false]));
+  const nonStackWinnerPrim = { head: false, body: false, leftArm: false, rightArm: false, leftLeg: false, rightLeg: false };
   const rearBucket      = makeStackBucket();
   let hasRearArmor      = false;
 
@@ -115,7 +154,32 @@ export function prepareArmorAbsorption(ctx) {
   const armorQualityMods = { agiMod: 0, jointApBonus: 0, jointAimMod: 0, headAimMod: 0, visorAP: 0, runesOfProtection: 0, addsJoints: false };
   let qualJointAimMod = 0;
   let modJointAimMod = 0;
-  const hasArmourMonger = items.some(i => itemHasMech(i, "armour-monger"));
+  const hasEquippedArmor = buckets.equippedArmor.length > 0;
+  let hasArmourMonger = false;
+  let safeGuardArmAp = 0;
+  let hasEquippedHandShield = false;
+  for (let idx = 0; idx < items.length; idx++) {
+    const it = items[idx];
+    if (!it) continue;
+    const t = it.type;
+    if (!hasArmourMonger && hasEquippedArmor && (t === "talent" || it.system?.slug) && itemHasMech(it, "armour-monger")) {
+      hasArmourMonger = true;
+    }
+    if (t === "weaponMod") {
+      const hostId = it.system?.installedOn;
+      if (hostId) {
+        const w = ctx.itemsById ? ctx.itemsById.get(hostId) : items.find(x => (x?.id ?? x?._id) === hostId);
+        if (w && w.type === "weapon" && w.system?.equipped !== false && w.system?.weaponClass === "melee") {
+          const sg = Number(it.system?.effects?.safeGuardArmAp) || (RE_SAFE_GUARD.test(String(it.name || "")) ? 2 : 0);
+          if (sg > safeGuardArmAp) safeGuardArmAp = sg;
+        }
+      }
+    } else if (!hasEquippedHandShield && t === "weapon" && it.system?.equipped) {
+      if ((Number(it.system?.shieldAP) || 0) > 0 || (it.system?.shieldZones && String(it.system.shieldZones).trim())) {
+        hasEquippedHandShield = true;
+      }
+    }
+  }
 
   for (const item of buckets.equippedArmor) {
     const s = item.system;
@@ -132,17 +196,18 @@ export function prepareArmorAbsorption(ctx) {
     const hardenedSkinAP = hsInfo ? hsInfo.baseAP : 0;
     const itemName = String(item.name || "");
     const fld = fieldModeEffects(item);
-    const isLaughingGodMantle = /Мантия\s+Смеющегося\s+Бога|Mantle\s+of\s+the\s+Laughing\s+God/i.test(itemName);
+    const isLaughingGodMantle = RE_LAUGHING_MANTLE.test(itemName);
     const laughingGodBaseAP = isLaughingGodMantle ? Math.max(0, (chars.ag?.bonus ?? 0) - 4) : 0;
     const fldApAll = Number(fld.apAll) || 0;
     const effAFx = fldApAll ? { ...aFx, apAll: (Number(aFx.apAll) || 0) + fldApAll } : aFx;
     const calcOpts = { itemHelmetOff, isHardenedSkin, hardenedSkinAP, aFx: effAFx, qArmor, hasArmourMonger, hist };
+    const itemCorrosive = readCorrosiveMap(item);
 
     const ap = {};
     for (const k of HIT_LOCATIONS) {
       const rawVal = Number(s[k]) || 0;
       const effBase = (isLaughingGodMantle && rawVal === 0) ? laughingGodBaseAP : rawVal;
-      const corroded = getCorrosiveDegradation(item, k);
+      const corroded = itemCorrosive ? (itemCorrosive[k] || 0) : 0;
       ap[k] = Math.max(0, calcLocationAP(effBase, k, calcOpts) - corroded);
     }
     if (hsInfo) {
@@ -181,16 +246,16 @@ export function prepareArmorAbsorption(ctx) {
       headRedirectToBody = true;
       headRedirectSource = `${itemName} (закрытый горжет)`;
     }
-    if (/Боевой\s+Доспех\s+Парагон|Paragon\s+Warsuit/i.test(itemName)) {
+    if (RE_PARAGON.test(itemName)) {
       headRedirectToBody = true;
       headRedirectSource = "Боевой Доспех Парагон (поле смещения)";
     }
-    if (/Полулаты\s+Катафрон|Kataphron\s+Demiplate/i.test(itemName)) {
+    if (RE_KATAPHRON.test(itemName)) {
       kataphronOverheatSink = true;
     }
-    if (/Голокостюм|Dathedi|Зв[ёе]здное\s+Одеяние|Starmist\s+Raiment/i.test(itemName)) hasDathedi = true;
-    if (/Ложное\s+Лицо|Agaith|Маска\s+Секретов|Mask\s+of\s+Secrets/i.test(itemName)) hasAgaith = true;
-    if (/Броня\s+Эгида|Терминатор\s+Эгида|Aegis\s+(?:Armou?r|Terminator)|Рунная\s+Броня|Rune\s+Armou?r|Броня\s+Эльданеша|Броня\s+Фортуны|Броня\s+Азуриана|Броня\s+Идранель/i.test(itemName)) {
+    if (RE_DATHEDI.test(itemName)) hasDathedi = true;
+    if (RE_AGAITH.test(itemName)) hasAgaith = true;
+    if (RE_WARP_ARMOR.test(itemName)) {
       armorApVsWarpWeapon = true;
     }
 
@@ -267,7 +332,7 @@ export function prepareArmorAbsorption(ctx) {
       }
     }
     if (props.includes("gorget")) {
-      const gVal = Number(mergedRatings.gorget) || Number(String(s.special || s.description || "").match(/Gorget\s*\(\s*(\d+)\s*\)/i)?.[1]) || 0;
+      const gVal = Number(mergedRatings.gorget) || Number(String(s.special || s.description || "").match(RE_GORGET)?.[1]) || 0;
       if (gVal > 0) gorgetRating = gorgetRating > 0 ? Math.min(gorgetRating, gVal) : gVal;
     }
     if (ap.head > 0) {
@@ -299,7 +364,7 @@ export function prepareArmorAbsorption(ctx) {
     if (props.includes("flak")) {
       for (const k of HIT_LOCATIONS) armorFlak[k] = Math.max(armorFlak[k], ap[k]);
     }
-    if (/Броня\s+Огненного\s+Дракона|Fire\s+Dragon\s+Armou?r/i.test(itemName)) {
+    if (RE_FIRE_DRAGON.test(itemName)) {
       for (const k of HIT_LOCATIONS) armorFireDragon[k] = Math.max(armorFireDragon[k], ap[k]);
     }
 
@@ -338,10 +403,10 @@ export function prepareArmorAbsorption(ctx) {
   let envProtective = 0;
   if (effectiveArmorProps.includes("protective")) {
     const rawProt = String(effectivePropRatings.protective ?? "").trim();
-    if (/^a\.?b$/i.test(rawProt)) envProtective = Math.max(0, Number(chars.ag?.bonus) || 0);
-    else if (/^t\.?b$/i.test(rawProt)) envProtective = Math.max(0, tb);
+    if (RE_PROT_AG.test(rawProt)) envProtective = Math.max(0, Number(chars.ag?.bonus) || 0);
+    else if (RE_PROT_TB.test(rawProt)) envProtective = Math.max(0, tb);
     else {
-      const mP = rawProt.match(/^(\d+)/);
+      const mP = rawProt.match(RE_PROT_NUM);
       if (mP) envProtective = Number(mP[1]) || 0;
     }
   }
@@ -354,31 +419,34 @@ export function prepareArmorAbsorption(ctx) {
   const armorNoSoft    = combineStackBucket(noSoftBucket);
   const armorNoCond    = combineStackBucket(noCondBucket);
   const armorNoRods    = combineStackBucket(noRodsBucket);
-  const armorPrim      = Object.fromEntries(HIT_LOCATIONS.map(k => [
-    k, (nonStackWinnerPrim[k] ? fromItemsBucket.max[k] : 0) + primStackSum[k]
-  ]));
+  const armorPrim      = {
+    head:     (nonStackWinnerPrim.head     ? fromItemsBucket.max.head     : 0) + primStackSum.head,
+    body:     (nonStackWinnerPrim.body     ? fromItemsBucket.max.body     : 0) + primStackSum.body,
+    leftArm:  (nonStackWinnerPrim.leftArm  ? fromItemsBucket.max.leftArm  : 0) + primStackSum.leftArm,
+    rightArm: (nonStackWinnerPrim.rightArm ? fromItemsBucket.max.rightArm : 0) + primStackSum.rightArm,
+    leftLeg:  (nonStackWinnerPrim.leftLeg  ? fromItemsBucket.max.leftLeg  : 0) + primStackSum.leftLeg,
+    rightLeg: (nonStackWinnerPrim.rightLeg ? fromItemsBucket.max.rightLeg : 0) + primStackSum.rightLeg
+  };
   const armorRear      = hasRearArmor ? combineStackBucket(rearBucket) : null;
 
   armorQualityMods.jointAimMod = qualJointAimMod + modJointAimMod;
-  let safeGuardArmAp = 0;
-  const equippedMeleeIds = new Set(
-    items.filter(i => i?.type === "weapon" && i.system?.equipped !== false && i.system?.weaponClass === "melee")
-      .map(i => i.id ?? i._id).filter(Boolean)
-  );
-  for (const m of items) {
-    if (m?.type !== "weaponMod" || !equippedMeleeIds.has(m.system?.installedOn)) continue;
-    const sg = Number(m.system?.effects?.safeGuardArmAp) || (/Безопасная\s+Гарда/i.test(String(m.name || "")) ? 2 : 0);
-    if (sg > safeGuardArmAp) safeGuardArmAp = sg;
-  }
   const chaosFuryActive = Boolean(chaosFury && (system.conditions?.frenzied || system.conditions?.frenzy));
 
   const armorManual = system.armor || {};
-  const shieldAP = shieldArmorByLocation(actor);
+  const shieldAP = hasEquippedHandShield ? shieldArmorByLocation(actor) : emptyLocMap();
   system.shieldArmor = shieldAP;
   system.armorQualityMods = armorQualityMods;
-  const carapaceAP = { body: system.physio?.carapace ? 4 : 0 };
-  const manualAP = (k) => Math.max(0, (Number(armorManual[k]) || 0) - getCorrosiveDegradation(actor, k));
-  const wornAP = (k) => Math.max(armorFromItems[k], manualAP(k), carapaceAP[k] || 0);
+  const carapaceBodyAP = system.physio?.carapace ? 4 : 0;
+  const actorCorrosive = readCorrosiveMap(actor);
+  const manualAPMap = {
+    head:     Math.max(0, (Number(armorManual.head)     || 0) - (actorCorrosive ? (actorCorrosive.head     || 0) : 0)),
+    body:     Math.max(0, (Number(armorManual.body)     || 0) - (actorCorrosive ? (actorCorrosive.body     || 0) : 0)),
+    leftArm:  Math.max(0, (Number(armorManual.leftArm)  || 0) - (actorCorrosive ? (actorCorrosive.leftArm  || 0) : 0)),
+    rightArm: Math.max(0, (Number(armorManual.rightArm) || 0) - (actorCorrosive ? (actorCorrosive.rightArm || 0) : 0)),
+    leftLeg:  Math.max(0, (Number(armorManual.leftLeg)  || 0) - (actorCorrosive ? (actorCorrosive.leftLeg  || 0) : 0)),
+    rightLeg: Math.max(0, (Number(armorManual.rightLeg) || 0) - (actorCorrosive ? (actorCorrosive.rightLeg || 0) : 0))
+  };
+  const wornAP = (k) => Math.max(armorFromItems[k], manualAPMap[k], k === "body" ? carapaceBodyAP : 0);
   const apPen = diseaseApAllPenalty;
 
   // Имплантные добавки брони/поглощения, зависящие от финального T.b и качества (Гемункулы, Друкхари, Ядро)
@@ -397,32 +465,55 @@ export function prepareArmorAbsorption(ctx) {
     }
   }
   if (ctx.implantVsType) {
-    for (const tk of Object.keys(armorVsType)) {
-      armorVsType[tk] += Number(ctx.implantVsType[tk]) || 0;
-    }
+    armorVsType.energy  += Number(ctx.implantVsType.energy)  || 0;
+    armorVsType.impact  += Number(ctx.implantVsType.impact)  || 0;
+    armorVsType.rending += Number(ctx.implantVsType.rending) || 0;
+    armorVsType.blast   += Number(ctx.implantVsType.blast)   || 0;
   }
   if (ctx.implantVsSub) {
-    for (const sk of ["El", "Ls", "Fl", "Cr", "Fr"]) {
-      armorVsSub[sk] += Number(ctx.implantVsSub[sk]) || 0;
-    }
+    armorVsSub.El += Number(ctx.implantVsSub.El) || 0;
+    armorVsSub.Ls += Number(ctx.implantVsSub.Ls) || 0;
+    armorVsSub.Fl += Number(ctx.implantVsSub.Fl) || 0;
+    armorVsSub.Cr += Number(ctx.implantVsSub.Cr) || 0;
+    armorVsSub.Fr += Number(ctx.implantVsSub.Fr) || 0;
   }
 
+  const natural = {
+    head:     effTraitArmourAll + traitArmorLoc.head,
+    body:     effTraitArmourAll + traitArmorLoc.body,
+    leftArm:  effTraitArmourAll + traitArmorLoc.leftArm,
+    rightArm: effTraitArmourAll + traitArmorLoc.rightArm,
+    leftLeg:  effTraitArmourAll + traitArmorLoc.leftLeg,
+    rightLeg: effTraitArmourAll + traitArmorLoc.rightLeg
+  };
   const armorAP = {
-    head:     Math.max(0, wornAP("head")     + (shieldAP.head     || 0) + effTraitArmourAll + traitArmorLoc.head     - apPen),
-    body:     Math.max(0, wornAP("body")     + (shieldAP.body     || 0) + effTraitArmourAll + traitArmorLoc.body     - apPen),
-    leftArm:  Math.max(0, wornAP("leftArm")  + (shieldAP.leftArm  || 0) + effTraitArmourAll + traitArmorLoc.leftArm  - apPen),
-    rightArm: Math.max(0, wornAP("rightArm") + (shieldAP.rightArm || 0) + effTraitArmourAll + traitArmorLoc.rightArm - apPen),
-    leftLeg:  Math.max(0, wornAP("leftLeg")  + (shieldAP.leftLeg  || 0) + effTraitArmourAll + traitArmorLoc.leftLeg  - apPen),
-    rightLeg: Math.max(0, wornAP("rightLeg") + (shieldAP.rightLeg || 0) + effTraitArmourAll + traitArmorLoc.rightLeg - apPen)
+    head:     Math.max(0, wornAP("head")     + (shieldAP.head     || 0) + natural.head     - apPen),
+    body:     Math.max(0, wornAP("body")     + (shieldAP.body     || 0) + natural.body     - apPen),
+    leftArm:  Math.max(0, wornAP("leftArm")  + (shieldAP.leftArm  || 0) + natural.leftArm  - apPen),
+    rightArm: Math.max(0, wornAP("rightArm") + (shieldAP.rightArm || 0) + natural.rightArm - apPen),
+    leftLeg:  Math.max(0, wornAP("leftLeg")  + (shieldAP.leftLeg  || 0) + natural.leftLeg  - apPen),
+    rightLeg: Math.max(0, wornAP("rightLeg") + (shieldAP.rightLeg || 0) + natural.rightLeg - apPen)
   };
 
-  const natural = Object.fromEntries(HIT_LOCATIONS.map(k => [k, effTraitArmourAll + traitArmorLoc[k]]));
-  const withNat = (acc, useShield = true) => Object.fromEntries(HIT_LOCATIONS.map(k =>
-    [k, Math.max(0, Math.max(acc[k] || 0, manualAP(k), carapaceAP[k] || 0) + (useShield ? (shieldAP[k] || 0) : 0) + natural[k] - apPen)]));
+  const withNat = (acc, useShield = true) => ({
+    head:     Math.max(0, Math.max(acc.head     || 0, manualAPMap.head)                     + (useShield ? (shieldAP.head     || 0) : 0) + natural.head     - apPen),
+    body:     Math.max(0, Math.max(acc.body     || 0, manualAPMap.body,     carapaceBodyAP) + (useShield ? (shieldAP.body     || 0) : 0) + natural.body     - apPen),
+    leftArm:  Math.max(0, Math.max(acc.leftArm  || 0, manualAPMap.leftArm)                  + (useShield ? (shieldAP.leftArm  || 0) : 0) + natural.leftArm  - apPen),
+    rightArm: Math.max(0, Math.max(acc.rightArm || 0, manualAPMap.rightArm)                 + (useShield ? (shieldAP.rightArm || 0) : 0) + natural.rightArm - apPen),
+    leftLeg:  Math.max(0, Math.max(acc.leftLeg  || 0, manualAPMap.leftLeg)                  + (useShield ? (shieldAP.leftLeg  || 0) : 0) + natural.leftLeg  - apPen),
+    rightLeg: Math.max(0, Math.max(acc.rightLeg || 0, manualAPMap.rightLeg)                 + (useShield ? (shieldAP.rightLeg || 0) : 0) + natural.rightLeg - apPen)
+  });
 
   const tbMult = Math.max(1, Number(ctx.implantTbMult) || 1);
   const effSoakTb = tb * tbMult;
-  const tbByZone = Object.fromEntries(HIT_LOCATIONS.map(k => [k, Math.max(0, effSoakTb + (traitTbLoc[k] || 0))]));
+  const tbByZone = {
+    head:     Math.max(0, effSoakTb + (traitTbLoc.head     || 0)),
+    body:     Math.max(0, effSoakTb + (traitTbLoc.body     || 0)),
+    leftArm:  Math.max(0, effSoakTb + (traitTbLoc.leftArm  || 0)),
+    rightArm: Math.max(0, effSoakTb + (traitTbLoc.rightArm || 0)),
+    leftLeg:  Math.max(0, effSoakTb + (traitTbLoc.leftLeg  || 0)),
+    rightLeg: Math.max(0, effSoakTb + (traitTbLoc.rightLeg || 0))
+  };
 
   const totalHaywireReduce = (Number(armorHaywireReduce) || 0) + (Number(ctx.implantHaywireReduce) || 0);
   const hollowBonesNetCrit = Math.max(0, (Number(ctx.implantHollowBonesCritMod) || 0) - (Number(ctx.implantHollowBonesCritReduce) || 0));
@@ -474,7 +565,7 @@ export function prepareArmorAbsorption(ctx) {
     openHelmet:     hasOpenHeadArmor && !hasClosedHeadArmor,
     wraithboneRegen: effectiveArmorProps.includes("wraithboneRegen"),
     hardOverlapZones,
-    hardOverlapWarning: checkHardArmorOverlap(actor, { helmetlessEnabled }).warning || "",
+    hardOverlapWarning: buckets.equippedArmor.length >= 2 ? (checkHardArmorOverlap(actor, { helmetlessEnabled }).warning || "") : "",
     headRedirectToBody,
     headRedirectSource,
     kataphronOverheatSink,

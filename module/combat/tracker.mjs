@@ -21,6 +21,7 @@ import { isAutoInitiativeOn, isAutoSkipDefeatedOn, addSelectedTokensToCombat } f
 import { registerTurnDock, scheduleTurnDock } from "./turn-dock.mjs";
 import { computeShipArcAndRange, buildShipTacticalBarHtml, resolveShipTurnStart } from "./void-combat.mjs";
 import { buildVehicleTacticalBarHtml } from "./vehicle-combat-auto.mjs";
+import { collectCombatantRowState, buildCombatantRowExtrasHtml, bindCombatantRowHandlers } from "./tracker-v2-rows.mjs";
 
 const SYS = "warhammer-dbc";
 
@@ -543,10 +544,19 @@ export function registerTracker() {
       if (cb) mountManualInitiative(li, combat, cb);
       if (!actor) continue;
       li.querySelector(".whc-vitals")?.remove();
+      li.querySelector(".whc-v2-row")?.remove();
       const isActive = combat.started && combat.combatant?.id === cb.id;
-      li.querySelector(".token-name .name")?.insertAdjacentHTML("afterend", vitalsHtml(actor, cb, isActive));
+      const showDetails = canSee(actor);
+      const nameEl = li.querySelector(".token-name .name");
+      nameEl?.insertAdjacentHTML("afterend", vitalsHtml(actor, cb, isActive));
+      const rowState = collectCombatantRowState(actor, cb, { isActive, showDetails });
+      const rowExtrasHtml = buildCombatantRowExtrasHtml(rowState, { canAct: showDetails, isActive });
+      if (rowExtrasHtml) {
+        (li.querySelector(".whc-vitals") || nameEl)?.insertAdjacentHTML("afterend", rowExtrasHtml);
+      }
       li.classList.add(`whc-type-${actor.type}`);
     }
+    bindCombatantRowHandlers(root, combat);
     root.querySelector(".whc-gm-bar")?.remove();
     if (game.user.isGM) {
       const autoInitOn = isAutoInitiativeOn();
@@ -555,6 +565,8 @@ export function registerTracker() {
         <button type="button" class="cg-raw whc-gm-btn is-add" data-whc-gm="add-no-init" data-tooltip="Добавить выделенные на сцене токены в бой БЕЗ броска Инициативы (также работает Shift+клик в Token HUD)"><i class="fa-solid fa-user-plus" aria-hidden="true"></i><span>Без броска</span></button>
         <button type="button" class="cg-raw whc-gm-btn ${autoInitOn ? "on" : ""}" data-whc-gm="toggle-auto-init" data-tooltip="Автоброс Инициативы при добавлении токенов в бой: ${autoInitOn ? "ВКЛ" : "ВЫКЛ"} (клик — переключить)"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i><span>Авто-иниц: ${autoInitOn ? "ВКЛ" : "ВЫКЛ"}</span></button>
         <button type="button" class="cg-raw whc-gm-btn ${skipDeadOn ? "on" : ""}" data-whc-gm="toggle-skip-dead" data-tooltip="Автоматически пропускать ход мёртвых/побеждённых: ${skipDeadOn ? "ВКЛ" : "ВЫКЛ"}"><i class="fa-solid fa-skull" aria-hidden="true"></i><span>Пропуск: ${skipDeadOn ? "ВКЛ" : "ВЫКЛ"}</span></button>
+        <button type="button" class="cg-raw whc-gm-btn is-swarm" data-whc-gm="swarm" data-tooltip="Залп отряда, массовый урон/статусы и нумерация токенов"><i class="fa-solid fa-users-rays" aria-hidden="true"></i><span>Залп группы</span></button>
+        <button type="button" class="cg-raw whc-gm-btn is-telemetry" data-whc-gm="telemetry" data-tooltip="Разбор сражения — боевая телеметрия и статистика"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Разбор боя</span></button>
       </div>`;
       const header = root.querySelector(".combat-tracker-header");
       const listEl = root.querySelector("ol.combat-tracker");
@@ -579,6 +591,14 @@ export function registerTracker() {
         if (act === "toggle-skip-dead") {
           await game.settings.set(SYS, "autoSkipDefeated", !isAutoSkipDefeatedOn());
           rerender();
+          return;
+        }
+        if (act === "swarm") {
+          game.warhammerDBC?.openGmSwarmDialog?.();
+          return;
+        }
+        if (act === "telemetry") {
+          game.warhammerDBC?.openCombatTelemetry?.();
         }
       });
     }

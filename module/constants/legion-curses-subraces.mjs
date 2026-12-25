@@ -21,6 +21,7 @@
 import { LEGION_MIN } from "./legion-geneseed-index.mjs";
 import { LOYALIST_ORIGINS } from "./loyalist-throne-data.mjs";
 import { specialtyMatches } from "./skills.mjs";
+import { ORIGIN_WAVE8_EXTRA_SPECS, CHAPTER_CURSE_WAVE8_OVERRIDES } from "./origins-wave8-extra.mjs";
 
 const NS = "warhammer-dbc";
 
@@ -202,7 +203,8 @@ export const CHAPTER_CURSE_OVERRIDES = Object.freeze({
   howlinggriffons: Object.freeze({ legion: "XIII", name: "Проклятье Слова", note: "Воющие Грифоны: неизлечимая Ненависть (Тяжесть 3+) к Несущим Слово." }),
   ashenclaws:      Object.freeze({ legion: "XIX",  name: "Пепельная Слепота (Пепельные Когти)", sableModDelta: -20, note: "Пепельные Когти: тест Пепельной Слепоты W−10 вместо W+10." }),
   carcharodons:    Object.freeze({ legion: "XIX",  name: "Пепельная Слепота (Кархародоны)", sableModDelta: -20, note: "Кархародоны: тест Пепельной Слепоты W−10 вместо W+10; при перманентной теряет речь вслух." }),
-  revilers:        Object.freeze({ legion: "XIX",  name: "Пепельная Слепота (Бранители)", sableModDelta: -10, note: "Бранители: тест Пепельной Слепоты W+0 вместо W+10." })
+  revilers:        Object.freeze({ legion: "XIX",  name: "Пепельная Слепота (Бранители)", sableModDelta: -10, note: "Бранители: тест Пепельной Слепоты W+0 вместо W+10." }),
+  ...CHAPTER_CURSE_WAVE8_OVERRIDES
 });
 
 export const LEGION_CURSE_SPECS = Object.freeze({
@@ -2655,7 +2657,8 @@ export const ORIGIN_WAVE6_SPECS = Object.freeze({
       }
       return [];
     }
-  })
+  }),
+  ...ORIGIN_WAVE8_EXTRA_SPECS
 });
 
 export const ORIGIN_WAVE6_ALIASES = Object.freeze({
@@ -2808,6 +2811,7 @@ function _resolveActorOrigin(actor) {
   const sys = actor?.system || {};
   const candidates = [
     sys.world,
+    sys.band,
     sys.drukhariFaction,
     sys.harlequinMasque,
     sys.loyalOrigin
@@ -2889,6 +2893,7 @@ export function resolveWave6CursesSubracesOrigins(actor) {
       cured: Boolean(chapterOverride?.cured)
     };
     if (typeof spec.derived === "function") spec.derived(actor, state, chapterOverride, out);
+    if (typeof chapterOverride?.derived === "function") chapterOverride.derived(actor, state, out);
   }
 
   const { subSpec, raceSpec, extra } = _resolveActorSubraceAndRace(actor);
@@ -2942,6 +2947,9 @@ export function wave6TestMods(actor, { skillKey = "", charKey = "", spec = "" } 
   const curseCtx = _resolveActorCurse(actor);
   if (curseCtx?.spec?.testMods) {
     push(curseCtx.spec.testMods(actor, curseCtx.state, curseCtx.chapterOverride, ctx));
+  }
+  if (typeof curseCtx?.chapterOverride?.testMods === "function") {
+    push(curseCtx.chapterOverride.testMods(actor, curseCtx.state, ctx));
   }
 
   const { subSpec, raceSpec, extra } = _resolveActorSubraceAndRace(actor);
@@ -3026,6 +3034,9 @@ export function wave6AttackMods(actor, opts = {}) {
   if (curseCtx?.spec?.attackMods) {
     merge(curseCtx.spec.attackMods(actor, curseCtx.state, curseCtx.chapterOverride, ctx));
   }
+  if (typeof curseCtx?.chapterOverride?.attackMods === "function") {
+    merge(curseCtx.chapterOverride.attackMods(actor, curseCtx.state, ctx));
+  }
 
   const { subSpec, raceSpec, extra } = _resolveActorSubraceAndRace(actor);
   for (const s of [subSpec, raceSpec, ...extra]) {
@@ -3080,6 +3091,9 @@ export function wave6DamageIn(actor, opts = {}) {
   const curseCtx = _resolveActorCurse(actor);
   if (curseCtx?.spec?.damageIn) {
     merge(curseCtx.spec.damageIn(actor, curseCtx.state, curseCtx.chapterOverride, ctx));
+  }
+  if (typeof curseCtx?.chapterOverride?.damageIn === "function") {
+    merge(curseCtx.chapterOverride.damageIn(actor, curseCtx.state, ctx));
   }
 
   const { subSpec, raceSpec, extra } = _resolveActorSubraceAndRace(actor);

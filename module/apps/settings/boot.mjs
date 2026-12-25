@@ -155,12 +155,15 @@ class LazyChangelogLauncher extends ApplicationV2 {
   }
 }
 
+const _bootHookIds = [];
+
 export function registerSystemSettingsUI() {
-  if (_registered) return;
+  if (_registered || globalThis.__whSettingsUiRegistered) return;
   _registered = true;
+  globalThis.__whSettingsUiRegistered = true;
   registerThemeMenuOpener(openSystemSettings);
 
-  Hooks.once("init", () => {
+  globalThis.Hooks?.once?.("init", () => {
     try {
       game.settings.registerMenu(SETTINGS_NS, "systemSettingsHub", {
         name: "Пульт настроек Warhammer DBC",
@@ -183,10 +186,12 @@ export function registerSystemSettingsUI() {
     }
   });
 
-  Hooks.on("renderSettings", (_app, element) => mountSettingsSidebarButton(element));
-  Hooks.on("renderSettingsConfig", (_app, element) => mountSettingsConfigBanner(element));
+  if (globalThis.Hooks?.on) {
+    _bootHookIds.push(["renderSettings", Hooks.on("renderSettings", (_app, element) => mountSettingsSidebarButton(element))]);
+    _bootHookIds.push(["renderSettingsConfig", Hooks.on("renderSettingsConfig", (_app, element) => mountSettingsConfigBanner(element))]);
+  }
 
-  Hooks.once("ready", () => {
+  globalThis.Hooks?.once?.("ready", () => {
     game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, {
       openSettings: openSystemSettings,
       openSystemSettings,

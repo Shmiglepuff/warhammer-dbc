@@ -47,9 +47,9 @@ export function flyCamera(cam, axis, dt, diorama = false) {
 
 // scope меняется при переходе в другую карту. Захватываем только клавиши текущего вида
 // до обработчиков Foundry, чтобы во время полёта не перемещались выбранные токены.
-export function wireMapFlight(scope, move, accepts) {
+export function wireMapFlight(scope, move, accepts, signal = null) {
   const held = new Set();
-  let active, frame = 0, last = 0, fast = false;
+  let active, frame = 0, last = 0, fast = false, disposed = false;
   function reset() {
     held.clear();
     active = null;
@@ -58,7 +58,7 @@ export function wireMapFlight(scope, move, accepts) {
   }
   function tick(now) {
     frame = 0;
-    if (active !== scope() || blocked()) return reset();
+    if (disposed || active !== scope() || blocked()) return reset();
     for (const code of held) if (!accepts(code)) return reset();
     const dt = Math.min(.075, Math.max(0, now - last) / 1000);
     last = Math.max(last, now);
@@ -67,6 +67,7 @@ export function wireMapFlight(scope, move, accepts) {
     if (held.size) frame = requestAnimationFrame(tick);
   }
   function keydown(ev) {
+    if (disposed) return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return reset();
     fast = ev.shiftKey;
     const code = codeOf(ev);
@@ -87,15 +88,35 @@ export function wireMapFlight(scope, move, accepts) {
     }
   }
   function keyup(ev) {
+    if (disposed) return;
     fast = ev.shiftKey;
     if (!held.delete(codeOf(ev))) return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
     if (!held.size) reset();
   }
+  function focusin(ev) {
+    if (typing(ev.target)) reset();
+  }
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    reset();
+    window.removeEventListener?.("keydown", keydown, true);
+    window.removeEventListener?.("keyup", keyup, true);
+    window.removeEventListener?.("blur", reset);
+    window.removeEventListener?.("focusin", focusin, true);
+    document.removeEventListener?.("visibilitychange", reset);
+  }
+  if (signal?.aborted) {
+    disposed = true;
+    return dispose;
+  }
   window.addEventListener("keydown", keydown, true);
   window.addEventListener("keyup", keyup, true);
   window.addEventListener("blur", reset);
-  window.addEventListener("focusin", ev => { if (typing(ev.target)) reset(); }, true);
+  window.addEventListener("focusin", focusin, true);
   document.addEventListener("visibilitychange", reset);
+  signal?.addEventListener?.("abort", dispose, { once: true });
+  return dispose;
 }

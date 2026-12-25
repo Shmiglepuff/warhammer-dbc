@@ -26,14 +26,36 @@ const STAT_ABBR = Object.freeze({
 
 // ── Вспомогательные функции (чистые, без зависимостей) ──────────────────────
 
+const _NORM_CACHE = new Map();
+const _NORM_CACHE_MAX = 2048;
+
 function _norm(raw) {
-  return String(raw ?? "")
-    .replace(/[\u2018\u2019\u201A\u201B\u0060\u00B4]/g, "'")
-    .replace(/ё/gi, "е")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+  if (typeof raw === "string") {
+    const hit = _NORM_CACHE.get(raw);
+    if (hit !== undefined) return hit;
+    const res = raw
+      .replace(/[\u2018\u2019\u201A\u201B\u0060\u00B4]/g, "'")
+      .replace(/ё/gi, "е")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+    if (_NORM_CACHE.size >= _NORM_CACHE_MAX) _NORM_CACHE.clear();
+    _NORM_CACHE.set(raw, res);
+    return res;
+  }
+  if (raw == null) return "";
+  return _norm(String(raw));
 }
+
+const RE_WARDEN_TRAIT = /клятва\s+моментус|oath\s+of\s+the\s+momentus/;
+const RE_WARDEN_EXCL = /страж\s+аэльдари|aeldari\s+guardian/;
+const RE_WARDEN_NAME = /(?<![а-яёa-z])(warden|custodes|custodian\s+guard|кустод[а-яё]*)(?![а-яёa-z])/;
+const RE_STRAZH_EXACT = /^страж$/;
+const RE_NOBLE_TRAIT = /noble\s+eugenics|благородн[а-яё]*\s+евгеник/;
+const RE_NOBLE_NAME = /(?<![а-яёa-z])(благородн[а-яё]*|дворянин|noble)(?![а-яёa-z])/;
+const RE_ARISTOCRAT_NAME = /(?<![а-яёa-z])аристократ(?![а-яёa-z])/;
+const RE_AEL_GUARD_TRAIT = /просто\s+гражданский|just\s+civilian|взор\s+судьбы|gaze\s+of\s+fate/;
+const RE_AEL_GUARD_NAME = /(?<![а-яёa-z])(страж\s+аэльдари|аэльдари[ий]|aeldari\s+guardian|guardian)(?![а-яёa-z])/;
 
 function _getFlag(actor, key) {
   if (!actor || !key) return undefined;
@@ -719,13 +741,13 @@ export const BASE_ARCHETYPE_SPECS = Object.freeze({
     en: "Custodes Warden / Custodian Guard",
     trait: "Клятва Моментус / Oath of the Momentus",
     keys: ["loyal01", "warden", "custodes", "custodianguard"],
-    customMatch({ archStr, archKey, traitList, actor }) {
+    customMatch({ archStr, archKey, traitList, traitJoined, actor }) {
       if (archKey === "loyal01" || archKey === "warden" || archKey === "custodes") return true;
-      if (traitList.some(t => /клятва\s+моментус|oath\s+of\s+the\s+momentus/.test(t))) return true;
+      if (traitJoined !== undefined ? (traitJoined.length > 0 && RE_WARDEN_TRAIT.test(traitJoined)) : traitList.some(t => RE_WARDEN_TRAIT.test(t))) return true;
       if (!archStr) return false;
-      if (/страж\s+аэльдари|aeldari\s+guardian/.test(archStr)) return false;
-      if (/(?<![а-яёa-z])(warden|custodes|custodian\s+guard|кустод[а-яё]*)(?![а-яёa-z])/.test(archStr)) return true;
-      if (/^страж$/.test(archStr) && !AELDARI_RACES.has(_norm(actor?.system?.race))) return true;
+      if (RE_WARDEN_EXCL.test(archStr)) return false;
+      if (RE_WARDEN_NAME.test(archStr)) return true;
+      if (RE_STRAZH_EXACT.test(archStr) && !AELDARI_RACES.has(_norm(actor?.system?.race))) return true;
       return false;
     },
     derived(_actor, out) {
@@ -1082,12 +1104,12 @@ export const BASE_ARCHETYPE_SPECS = Object.freeze({
     en: "Noble",
     trait: "Noble Eugenics / Благородная Евгеника",
     keys: ["noble"],
-    customMatch({ archStr, archKey, traitList, actor }) {
+    customMatch({ archStr, archKey, traitList, traitJoined, actor }) {
       if (archKey === "noble") return true;
-      if (traitList.some(t => /noble\s+eugenics|благородн[а-яё]*\s+евгеник/.test(t))) return true;
-      if (archStr && /(?<![а-яёa-z])(благородн[а-яё]*|дворянин|noble)(?![а-яёa-z])/.test(archStr)) return true;
+      if (traitJoined !== undefined ? (traitJoined.length > 0 && RE_NOBLE_TRAIT.test(traitJoined)) : traitList.some(t => RE_NOBLE_TRAIT.test(t))) return true;
+      if (archStr && RE_NOBLE_NAME.test(archStr)) return true;
       // Аристократ с явно выбранными характеристиками Noble Eugenics или не-лоялист
-      if (archStr && /(?<![а-яёa-z])аристократ(?![а-яёa-z])/.test(archStr)) {
+      if (archStr && RE_ARISTOCRAT_NAME.test(archStr)) {
         if (_readNobleEugenicsChars(actor).length > 0 || _norm(actor?.system?.alignment) !== "loyalist") return true;
       }
       return false;
@@ -1593,12 +1615,12 @@ export const BASE_ARCHETYPE_SPECS = Object.freeze({
     en: "Aeldari Guardian / Guardian",
     trait: "Just Civilian / Просто Гражданский + Взор Судьбы",
     keys: ["aelaeldarii", "aeldariguardian", "guardian"],
-    customMatch({ archStr, archKey, traitList, actor }) {
+    customMatch({ archStr, archKey, traitList, traitJoined, actor }) {
       if (archKey === "aelaeldarii" || archKey === "aeldariguardian" || archKey === "guardian") return true;
-      if (traitList.some(t => /просто\s+гражданский|just\s+civilian|взор\s+судьбы|gaze\s+of\s+fate/.test(t))) return true;
+      if (traitJoined !== undefined ? (traitJoined.length > 0 && RE_AEL_GUARD_TRAIT.test(traitJoined)) : traitList.some(t => RE_AEL_GUARD_TRAIT.test(t))) return true;
       if (!archStr) return false;
-      if (/(?<![а-яёa-z])(страж\s+аэльдари|аэльдари[ий]|aeldari\s+guardian|guardian)(?![а-яёa-z])/.test(archStr)) return true;
-      if (/^страж$/.test(archStr) && AELDARI_RACES.has(_norm(actor?.system?.race))) return true;
+      if (RE_AEL_GUARD_NAME.test(archStr)) return true;
+      if (RE_STRAZH_EXACT.test(archStr) && AELDARI_RACES.has(_norm(actor?.system?.race))) return true;
       return false;
     },
     derived(_actor, out) {
@@ -2383,40 +2405,227 @@ export const AFFILIATION_BOOK_COUNTS = Object.freeze({
   ordos: MINOR_ORDOS.length
 });
 
+const GUARD_REGIMENT_LIST = Object.freeze(Object.values(GUARD_REGIMENT_SPECS));
+const SORORITAS_ORDER_LIST = Object.freeze(Object.values(SORORITAS_ORDER_SPECS));
+const MINOR_ORDO_LIST = Object.freeze(Object.values(MINOR_ORDO_SPECS));
+
 const ALL_AFFILIATION_SPECS = Object.freeze([
-  ...Object.values(GUARD_REGIMENT_SPECS),
-  ...Object.values(SORORITAS_ORDER_SPECS),
-  ...Object.values(MINOR_ORDO_SPECS)
+  ...GUARD_REGIMENT_LIST,
+  ...SORORITAS_ORDER_LIST,
+  ...MINOR_ORDO_LIST
 ]);
+
+const BASE_ARCHETYPE_LIST = Object.freeze(Object.values(BASE_ARCHETYPE_SPECS));
+
+function _stripAnchorsForPrefilter(re) {
+  return re.source.replace(/^\^/, "").replace(/\$$/, "");
+}
+
+const _ARCH_KEY_MAP = new Map();
+const _CUSTOM_ARCH_INDICES = [];
+const _archNameSources = [];
+const _archTraitSources = [];
+for (let i = 0; i < BASE_ARCHETYPE_LIST.length; i++) {
+  const spec = BASE_ARCHETYPE_LIST[i];
+  if (typeof spec.customMatch === "function") {
+    _CUSTOM_ARCH_INDICES.push(i);
+    continue;
+  }
+  if (Array.isArray(spec.keys)) {
+    for (const k of spec.keys) {
+      let arr = _ARCH_KEY_MAP.get(k);
+      if (!arr) { arr = []; _ARCH_KEY_MAP.set(k, arr); }
+      arr.push(i);
+    }
+  }
+  if (Array.isArray(spec.namePatterns)) {
+    for (const p of spec.namePatterns) {
+      if (p instanceof RegExp) _archNameSources.push(`(?:${p.source})`);
+    }
+  }
+  if (Array.isArray(spec.traitPatterns)) {
+    for (const p of spec.traitPatterns) {
+      if (p instanceof RegExp) _archTraitSources.push(`(?:${_stripAnchorsForPrefilter(p)})`);
+    }
+  }
+}
+const _ALL_ARCH_NAME_RE = _archNameSources.length ? new RegExp(_archNameSources.join("|")) : null;
+const _ALL_ARCH_TRAIT_RE = _archTraitSources.length
+  ? new RegExp([
+    ..._archTraitSources,
+    `(?:${RE_WARDEN_TRAIT.source})`,
+    `(?:${RE_NOBLE_TRAIT.source})`,
+    `(?:${RE_AEL_GUARD_TRAIT.source})`
+  ].join("|"))
+  : null;
+
+const _WARDEN_IDX = BASE_ARCHETYPE_LIST.findIndex(s => s.id === "warden");
+const _NOBLE_IDX = BASE_ARCHETYPE_LIST.findIndex(s => s.id === "noble");
+const _AEL_GUARD_IDX = BASE_ARCHETYPE_LIST.findIndex(s => s.id === "aeldariGuardian");
+
+const _AFFIL_NORM_META = new Map();
+const _affilTraitSources = [];
+for (const spec of ALL_AFFILIATION_SPECS) {
+  _AFFIL_NORM_META.set(spec, {
+    name: _norm(spec.name),
+    en: _norm(spec.en),
+    feature: _norm(spec.feature),
+    aliases: spec.aliases || []
+  });
+  if (Array.isArray(spec.traitPatterns)) {
+    for (const p of spec.traitPatterns) {
+      if (p instanceof RegExp) _affilTraitSources.push(`(?:${_stripAnchorsForPrefilter(p)})`);
+    }
+  }
+}
+const _ALL_AFFIL_TRAIT_RE = _affilTraitSources.length ? new RegExp(_affilTraitSources.join("|")) : null;
+
+const _ARCH_TRAIT_HITS_CACHE = new Map();
+const _ARCH_NAME_HITS_CACHE = new Map();
+const _AFFIL_TRAIT_MASK_CACHE = new Map();
+const _MATCH_CACHE_MAX = 2048;
+
+function _archTraitHitsForName(rawName) {
+  if (typeof rawName !== "string") rawName = rawName == null ? "" : String(rawName);
+  if (!rawName) return null;
+  const hit = _ARCH_TRAIT_HITS_CACHE.get(rawName);
+  if (hit !== undefined) return hit;
+  const n = _norm(rawName);
+  let res = null;
+  if (n && _ALL_ARCH_TRAIT_RE && _ALL_ARCH_TRAIT_RE.test(n)) {
+    for (let i = 0; i < BASE_ARCHETYPE_LIST.length; i++) {
+      const spec = BASE_ARCHETYPE_LIST[i];
+      let matched = false;
+      if (i === _WARDEN_IDX) matched = RE_WARDEN_TRAIT.test(n);
+      else if (i === _NOBLE_IDX) matched = RE_NOBLE_TRAIT.test(n);
+      else if (i === _AEL_GUARD_IDX) matched = RE_AEL_GUARD_TRAIT.test(n);
+      else if (Array.isArray(spec.traitPatterns)) matched = _matchByList(n, spec.traitPatterns);
+      if (matched) {
+        if (!res) res = [i];
+        else res.push(i);
+      }
+    }
+  }
+  if (_ARCH_TRAIT_HITS_CACHE.size >= _MATCH_CACHE_MAX) _ARCH_TRAIT_HITS_CACHE.clear();
+  _ARCH_TRAIT_HITS_CACHE.set(rawName, res);
+  return res;
+}
+
+function _archNameHitsForStr(archStr) {
+  if (!archStr) return null;
+  const hit = _ARCH_NAME_HITS_CACHE.get(archStr);
+  if (hit !== undefined) return hit;
+  let res = null;
+  if (_ALL_ARCH_NAME_RE && _ALL_ARCH_NAME_RE.test(archStr)) {
+    for (let i = 0; i < BASE_ARCHETYPE_LIST.length; i++) {
+      const spec = BASE_ARCHETYPE_LIST[i];
+      if (typeof spec.customMatch === "function") continue;
+      if (Array.isArray(spec.namePatterns) && _matchByList(archStr, spec.namePatterns)
+        && !(Array.isArray(spec.excludeNamePatterns) && _matchByList(archStr, spec.excludeNamePatterns))) {
+        if (!res) res = [i];
+        else res.push(i);
+      }
+    }
+  }
+  if (_ARCH_NAME_HITS_CACHE.size >= _MATCH_CACHE_MAX) _ARCH_NAME_HITS_CACHE.clear();
+  _ARCH_NAME_HITS_CACHE.set(archStr, res);
+  return res;
+}
+
+function _affilTraitMaskForName(rawName) {
+  if (typeof rawName !== "string") rawName = rawName == null ? "" : String(rawName);
+  if (!rawName) return 0;
+  const hit = _AFFIL_TRAIT_MASK_CACHE.get(rawName);
+  if (hit !== undefined) return hit;
+  const n = _norm(rawName);
+  let mask = 0;
+  if (n && _ALL_AFFIL_TRAIT_RE && _ALL_AFFIL_TRAIT_RE.test(n)) {
+    for (let i = 0; i < ALL_AFFILIATION_SPECS.length; i++) {
+      if (_matchByList(n, ALL_AFFILIATION_SPECS[i].traitPatterns || [])) mask |= (1 << i);
+    }
+  }
+  if (_AFFIL_TRAIT_MASK_CACHE.size >= _MATCH_CACHE_MAX) _AFFIL_TRAIT_MASK_CACHE.clear();
+  _AFFIL_TRAIT_MASK_CACHE.set(rawName, mask);
+  return mask;
+}
+
+function _scanTraitSignals(actor) {
+  const list = _actorItems(actor);
+  let archTraitSet = null;
+  let affilMask = 0;
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    if (!it || it.type !== "trait" || it.system?.disabled) continue;
+    const nm = it.name;
+    const ah = _archTraitHitsForName(nm);
+    if (ah) {
+      if (!archTraitSet) archTraitSet = new Set();
+      for (let j = 0; j < ah.length; j++) archTraitSet.add(ah[j]);
+    }
+    affilMask |= _affilTraitMaskForName(nm);
+  }
+  return { archTraitSet, affilMask };
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 // 5. МАТЧИНГ АРХЕТИПОВ И ПРИНАДЛЕЖНОСТЕЙ (без дублирования)
 // ═════════════════════════════════════════════════════════════════════════════
 
-/** Возвращает дедуплицированный массив совпавших BASE_ARCHETYPE_SPECS для актора. */
-export function matchArchetypeSpecs(actor) {
-  if (!actor) return [];
+function _matchArchetypeSpecsInternal(actor, archTraitSet) {
   const sys = actor.system || {};
-  const archStr = _norm(sys.archetype || sys.bio?.archetype || "");
-  const archKey = _norm(sys.archetypeKey || sys.bio?.archetypeKey || "");
-  const traits = _traitNames(actor);
-  if (!archStr && !archKey && !traits.length) return [];
+  const rawArch = sys.archetype || sys.bio?.archetype || "";
+  const rawArchKey = sys.archetypeKey || sys.bio?.archetypeKey || "";
+  const archStr = rawArch ? _norm(rawArch) : "";
+  const archKey = rawArchKey ? _norm(rawArchKey) : "";
+  if (!archStr && !archKey && !archTraitSet) return [];
 
-  const matched = [];
-  const seen = new Set();
-  for (const spec of Object.values(BASE_ARCHETYPE_SPECS)) {
-    if (seen.has(spec.id)) continue;
-    if (_matchesSpec(spec, archStr, archKey, traits, actor)) {
-      seen.add(spec.id);
-      matched.push(spec);
+  let hitIdxSet = archTraitSet ? new Set(archTraitSet) : null;
+  const addIdx = (idx) => {
+    if (!hitIdxSet) hitIdxSet = new Set();
+    hitIdxSet.add(idx);
+  };
+
+  if (archKey) {
+    const byKey = _ARCH_KEY_MAP.get(archKey);
+    if (byKey) {
+      for (let i = 0; i < byKey.length; i++) addIdx(byKey[i]);
     }
+  }
+  if (archStr) {
+    const byName = _archNameHitsForStr(archStr);
+    if (byName) {
+      for (let i = 0; i < byName.length; i++) addIdx(byName[i]);
+    }
+  }
+  // 3 customMatch спецификации (их trait-ветви уже учтены в archTraitSet, проверяем только key/archStr/race/alignment)
+  if (archKey || archStr) {
+    for (let i = 0; i < _CUSTOM_ARCH_INDICES.length; i++) {
+      const idx = _CUSTOM_ARCH_INDICES[i];
+      if (hitIdxSet && hitIdxSet.has(idx)) continue;
+      if (BASE_ARCHETYPE_LIST[idx].customMatch({ archStr, archKey, traitList: [], traitJoined: "", actor })) {
+        addIdx(idx);
+      }
+    }
+  }
+  if (!hitIdxSet || hitIdxSet.size === 0) return [];
+  if (hitIdxSet.size === 1) {
+    for (const idx of hitIdxSet) return [BASE_ARCHETYPE_LIST[idx]];
+  }
+  const matched = [];
+  for (let i = 0; i < BASE_ARCHETYPE_LIST.length; i++) {
+    if (hitIdxSet.has(i)) matched.push(BASE_ARCHETYPE_LIST[i]);
   }
   return matched;
 }
 
-/** Возвращает совпавшую принадлежность (Полк / Орден Сороритас / Малый Ордос) или null. */
-export function matchAffiliationSpec(actor) {
-  if (!actor) return null;
+/** Возвращает дедуплицированный массив совпавших BASE_ARCHETYPE_SPECS для актора. */
+export function matchArchetypeSpecs(actor) {
+  if (!actor) return [];
+  const { archTraitSet } = _scanTraitSignals(actor);
+  return _matchArchetypeSpecsInternal(actor, archTraitSet);
+}
+
+function _matchAffiliationSpecInternal(actor, affilMask) {
   const rawAffil = String(
     actor.system?.loyalAffil
     || actor.system?.bio?.regiment
@@ -2424,46 +2633,55 @@ export function matchAffiliationSpec(actor) {
     || actor.system?.bio?.ordo
     || ""
   ).trim();
-  const colonIdx = rawAffil.indexOf(":");
-  const affilKind = colonIdx > 0 ? _norm(rawAffil.slice(0, colonIdx)) : "";
-  const affilName = _norm(colonIdx > 0 ? rawAffil.slice(colonIdx + 1) : rawAffil);
-  const traits = _traitNames(actor);
-
-  if (!affilName && !traits.length) return null;
+  if (!rawAffil && affilMask === 0) return null;
 
   // 1) Приоритет — поле actor.system.loyalAffil (строгое совпадение по имени/алиасу и виду)
-  if (affilName) {
-    const pool = affilKind === "regiment"
-      ? Object.values(GUARD_REGIMENT_SPECS)
-      : affilKind === "order"
-        ? Object.values(SORORITAS_ORDER_SPECS)
-        : affilKind === "ordo"
-          ? Object.values(MINOR_ORDO_SPECS)
-          : ALL_AFFILIATION_SPECS;
+  if (rawAffil) {
+    const colonIdx = rawAffil.indexOf(":");
+    const affilKind = colonIdx > 0 ? _norm(rawAffil.slice(0, colonIdx)) : "";
+    const affilName = _norm(colonIdx > 0 ? rawAffil.slice(colonIdx + 1) : rawAffil);
+    if (affilName) {
+      const pool = affilKind === "regiment"
+        ? GUARD_REGIMENT_LIST
+        : affilKind === "order"
+          ? SORORITAS_ORDER_LIST
+          : affilKind === "ordo"
+            ? MINOR_ORDO_LIST
+            : ALL_AFFILIATION_SPECS;
 
-    for (const spec of pool) {
-      if (_norm(spec.name) === affilName || _norm(spec.en) === affilName
-        || _norm(spec.feature) === affilName
-        || (spec.aliases || []).some(a => a === affilName)) {
-        return spec;
+      for (let i = 0; i < pool.length; i++) {
+        const spec = pool[i];
+        const meta = _AFFIL_NORM_META.get(spec);
+        if (meta.name === affilName || meta.en === affilName
+          || meta.feature === affilName
+          || meta.aliases.includes(affilName)) {
+          return spec;
+        }
       }
-    }
-    for (const spec of pool) {
-      if ((spec.aliases || []).some(a => a.length >= 4 && affilName.includes(a))) {
-        return spec;
+      for (let i = 0; i < pool.length; i++) {
+        const spec = pool[i];
+        const meta = _AFFIL_NORM_META.get(spec);
+        if (meta.aliases.some(a => a.length >= 4 && affilName.includes(a))) {
+          return spec;
+        }
       }
     }
   }
 
   // 2) Запасной поиск — по чертам на листе («Полк: ...», «Обет Ордена: ...», «Малый Ордос: ...», название особенности)
-  if (traits.length) {
-    for (const spec of ALL_AFFILIATION_SPECS) {
-      if (traits.some(t => _matchByList(t, spec.traitPatterns || []))) {
-        return spec;
-      }
+  if (affilMask !== 0) {
+    for (let i = 0; i < ALL_AFFILIATION_SPECS.length; i++) {
+      if (affilMask & (1 << i)) return ALL_AFFILIATION_SPECS[i];
     }
   }
   return null;
+}
+
+/** Возвращает совпавшую принадлежность (Полк / Орден Сороритас / Малый Ордос) или null. */
+export function matchAffiliationSpec(actor) {
+  if (!actor) return null;
+  const { affilMask } = _scanTraitSignals(actor);
+  return _matchAffiliationSpecInternal(actor, affilMask);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -2494,13 +2712,14 @@ export function resolveArchetypeAndAffiliationPassives(actor) {
   };
   if (!actor) return out;
 
-  const archs = matchArchetypeSpecs(actor);
+  const { archTraitSet, affilMask } = _scanTraitSignals(actor);
+  const archs = _matchArchetypeSpecsInternal(actor, archTraitSet);
   out.archetypes = archs;
   for (const spec of archs) {
     if (typeof spec.derived === "function") spec.derived(actor, out);
   }
 
-  const affil = matchAffiliationSpec(actor);
+  const affil = _matchAffiliationSpecInternal(actor, affilMask);
   out.affiliation = affil;
   if (affil) {
     if (typeof affil.derived === "function") affil.derived(actor, out);
@@ -2535,13 +2754,14 @@ export function archetypeTestMods(actor, { skillKey = "", charKey = "", spec = "
     }
   };
 
-  for (const arch of matchArchetypeSpecs(actor)) {
+  const { archTraitSet, affilMask } = _scanTraitSignals(actor);
+  for (const arch of _matchArchetypeSpecsInternal(actor, archTraitSet)) {
     if (typeof arch.testMods === "function") {
       push(arch.testMods(actor, { skillKey, charKey, spec }));
     }
   }
 
-  const affil = matchAffiliationSpec(actor);
+  const affil = _matchAffiliationSpecInternal(actor, affilMask);
   if (affil && typeof affil.testMods === "function") {
     push(affil.testMods(actor, { skillKey, charKey, spec }));
   }
@@ -2606,10 +2826,11 @@ export function archetypeAttackMods(actor, opts = {}) {
     }
   };
 
-  for (const arch of matchArchetypeSpecs(actor)) {
+  const { archTraitSet, affilMask } = _scanTraitSignals(actor);
+  for (const arch of _matchArchetypeSpecsInternal(actor, archTraitSet)) {
     if (typeof arch.attackMods === "function") merge(arch.attackMods(actor, ctx));
   }
-  const affil = matchAffiliationSpec(actor);
+  const affil = _matchAffiliationSpecInternal(actor, affilMask);
   if (affil && typeof affil.attackMods === "function") merge(affil.attackMods(actor, ctx));
 
   return res;
@@ -2647,10 +2868,11 @@ export function archetypeDamageIn(actor, opts = {}) {
     }
   };
 
-  for (const arch of matchArchetypeSpecs(actor)) {
+  const { archTraitSet, affilMask } = _scanTraitSignals(actor);
+  for (const arch of _matchArchetypeSpecsInternal(actor, archTraitSet)) {
     if (typeof arch.damageIn === "function") merge(arch.damageIn(actor, ctx));
   }
-  const affil = matchAffiliationSpec(actor);
+  const affil = _matchAffiliationSpecInternal(actor, affilMask);
   if (affil && typeof affil.damageIn === "function") merge(affil.damageIn(actor, ctx));
 
   return res;

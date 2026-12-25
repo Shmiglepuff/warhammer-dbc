@@ -12,6 +12,8 @@ import { bindSoulBurnHandlers }         from "./hooks/soul-burn.mjs";
 import { attachFateContextMenu }        from "./hooks/fate-menu.mjs";
 import { registerDocumentLifecycleHooks } from "./hooks/document-lifecycle.mjs";
 
+const SMART_TEMPLATE_SEL = ".wh-place-template-btn, .wh-clear-template-btn, .wh-template-group-save-btn";
+
 export { dmgFromDataset }   from "./hooks/dataset.mjs";
 export { _resolveSoulBurn } from "./combat/soul-burn.mjs";
 
@@ -34,6 +36,18 @@ export function registerHooks() {
     bindWeaponPropEffectHandlers(html);
     bindVehicleShipHandlers(html);
     bindSoulBurnHandlers(html);
+    const root = typeof html?.querySelector === "function" ? html : html?.[0];
+    const hasTemplateFlag = Boolean(message?.flags?.["warhammer-dbc"]?.templateSpec?.shapeType);
+    if (hasTemplateFlag || root?.querySelector?.(SMART_TEMPLATE_SEL)) {
+      import("./apps/smart-templates.mjs")
+        .then(m => m.bindSmartTemplateChatHandlers(html, message))
+        .catch(err => console.warn("warhammer-dbc | smart-templates:", err));
+    }
+    if (root?.querySelector?.(".wh-group-apply-btn")) {
+      import("./apps/group-saves.mjs")
+        .then(m => m.bindGroupSaveChatHandlers(html, message))
+        .catch(err => console.warn("warhammer-dbc | group-saves:", err));
+    }
 
     // ПКМ по сообщению с броском — переброс / +10 за Очки Судьбы
     attachFateContextMenu(message, html);

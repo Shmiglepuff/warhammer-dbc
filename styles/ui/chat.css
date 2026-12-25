@@ -1260,3 +1260,39 @@
 .wh-roll-result.wh-tech-chat-card .roll-header {
   border-left-color: var(--c-ff9a3c);
 }
+
+/* Кнопка открытия Разбора сражения в чате */
+.wh-open-telemetry-btn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border: 1px solid #b6914c;
+  background: linear-gradient(180deg, rgba(182, 145, 76, 0.28), #0c1012);
+  color: #f5ebd4;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wh-open-telemetry-btn:hover { border-color: #e8ca82; filter: brightness(1.15); }
+
+/* ── Кликабельные теги правил @Check / @Damage / @Template / @GroupSave ── */
+.wh-rule-enricher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 2px;
+  border: 1px solid var(--cs-rim, #8a7347);
+  background: var(--cs-bg-1, #13171e);
+  color: var(--cs-ink-hi, #f6edd6);
+  font-size: 0.92em;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wh-rule-enricher:hover {
+  border-color: var(--cs-rim-hi, #f0d48a);
+  filter: brightness(1.14);
+}
+.wh-rule-enricher.wh-re-damage { border-color: rgba(212, 74, 62, 0.72); }
+.wh-rule-enricher.wh-re-template { border-color: rgba(255, 148, 56, 0.72); }
+.wh-rule-enricher.wh-re-groupsave { border-color: rgba(162, 112, 255, 0.72); }

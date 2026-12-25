@@ -1,0 +1,235 @@
+/* styles/ui/gm-swarm.css — Залп отряда, Массовые действия ГМа и строки Tracker 2.0
+   Эстетика: тёмный обсидиан (#0c1012 / #13191d) + кованая латунь (#b6914c / #e8ca82). */
+
+.wh-gm-swarm .window-content {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--cs-bg-0, #0c1012);
+}
+.wh-gm-swarm .gms-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: linear-gradient(180deg, #13191d 0%, #0c1012 100%);
+  color: var(--cs-ink, #e5dac2);
+  font-family: var(--cs-f-ui, "WH Philosopher", sans-serif);
+}
+.wh-gm-swarm .gms-head {
+  flex: 0 0 auto;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid #b6914c;
+  background: linear-gradient(180deg, #161d22 0%, #0c1012 100%);
+}
+.wh-gm-swarm .gms-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.wh-gm-swarm .gms-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(15px + var(--wfz2, 0px));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cs-rim-hi, #e8ca82);
+}
+.wh-gm-swarm .gms-title i { color: #b6914c; }
+.wh-gm-swarm .gms-sel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid rgba(182, 145, 76, 0.55);
+  background: #0c1012;
+  font-size: 12px;
+  color: var(--cs-muted, #9fb4a8);
+}
+.wh-gm-swarm .gms-sel-pill b { color: #e8ca82; }
+.wh-gm-swarm .gms-mini-btn {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(182, 145, 76, 0.55);
+  background: #13191d;
+  color: #e8ca82;
+  cursor: pointer;
+}
+.wh-gm-swarm .gms-mini-btn:hover { border-color: #e8ca82; background: #1c2429; }
+
+.wh-gm-swarm .gms-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.wh-gm-swarm .gms-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid rgba(182, 145, 76, 0.42);
+  border-radius: 2px;
+  background: #13191d;
+  color: var(--cs-muted, #9fb4a8);
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  cursor: pointer;
+  transition: border-color 0.14s, color 0.14s, background-color 0.14s;
+}
+.wh-gm-swarm .gms-tab:hover { border-color: #e8ca82; color: #f5ebd4; }
+.wh-gm-swarm .gms-tab.active {
+  border-color: #e8ca82;
+  background: linear-gradient(180deg, rgba(182, 145, 76, 0.28), #13191d);
+  color: #f5ebd4;
+  font-weight: 700;
+}
+
+.wh-gm-swarm .gms-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wh-gm-swarm .gms-empty-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed rgba(182, 145, 76, 0.55);
+  background: #13191d;
+  color: #e8ca82;
+  font-size: 12.5px;
+}
+.wh-gm-swarm .gms-panel {
+  border: 1px solid rgba(182, 145, 76, 0.48);
+  background: #13191d;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wh-gm-swarm .gms-sec-title {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #e8ca82;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(182, 145, 76, 0.35);
+}
+.wh-gm-swarm .gms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 9px;
+}
+.wh-gm-swarm .gms-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: #c7bba0;
+}
+.wh-gm-swarm .gms-grid input[type="text"],
+.wh-gm-swarm .gms-grid input[type="number"],
+.wh-gm-swarm .gms-grid select {
+  background: #0c1012;
+  border: 1px solid rgba(182, 145, 76, 0.5);
+  color: #f2e8d0;
+  padding: 4px 7px;
+  height: 28px;
+  border-radius: 2px;
+}
+.wh-gm-swarm .gms-grid select option {
+  background: #0c1012;
+  color: #f2e8d0;
+}
+.wh-gm-swarm .gms-grid label.gms-cb {
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  padding-top: 16px;
+  cursor: pointer;
+}
+.wh-gm-swarm .gms-summary-box {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(182, 145, 76, 0.38);
+  background: #0c1012;
+}
+.wh-gm-swarm .gms-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 7px;
+  border-left: 2px solid rgba(182, 145, 76, 0.45);
+  background: #13191d;
+}
+.wh-gm-swarm .gms-kpi span { font-size: 10.5px; color: #9fb4a8; text-transform: uppercase; letter-spacing: 0.04em; }
+.wh-gm-swarm .gms-kpi b { font-size: 13px; color: #f2e8d0; }
+.wh-gm-swarm .gms-kpi.is-hi { border-left-color: #5bf0a8; }
+.wh-gm-swarm .gms-kpi.is-hi b { color: #5bf0a8; font-size: 15px; }
+
+.wh-gm-swarm .gms-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: #0c1012;
+  border: 1px solid rgba(182, 145, 76, 0.35);
+}
+.wh-gm-swarm .gms-table th,
+.wh-gm-swarm .gms-table td {
+  padding: 5px 8px;
+  text-align: left;
+  border-bottom: 1px solid rgba(182, 145, 76, 0.2);
+}
+.wh-gm-swarm .gms-table th {
+  color: #e8ca82;
+  background: #161d22;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+}
+.wh-gm-swarm .gms-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.wh-gm-swarm .gms-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid #b6914c;
+  background: #13191d;
+  color: #f2e8d0;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.wh-gm-swarm .gms-btn.primary {
+  background: linear-gradient(180deg, rgba(182, 145, 76, 0.35), rgba(182, 145, 76, 0.14));
+  border-color: #e8ca82;
+  color: #fff4d6;
+}
+.wh-gm-swarm .gms-btn:hover:not([disabled]) { filter: brightness(1.16); }
+.wh-gm-swarm .gms-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.wh-gm-swarm .gms-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  border-top: 1px solid rgba(182, 145, 76, 0.45);
+  background: #0c1012;
+  font-size: 11px;
+  color: #8fa399;
+}

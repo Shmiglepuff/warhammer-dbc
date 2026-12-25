@@ -1,4 +1,72 @@
-import { loyalRules, ownedLoyalRules, verdictFor } from "./loyal-rules.mjs";
+import { loyalRule, loyalRules, verdictFor } from "./loyal-rules.mjs";
+
+const _LOYAL_TRAIT_CACHE = new Map();
+const _LOYAL_TALENT_CACHE = new Map();
+const _LOYAL_ABILITY_CACHE = new Map();
+const _LOYAL_CACHE_MAX = 2048;
+
+function _loyalRuleFast(item) {
+  if (!item) return null;
+  const t = item.type;
+  let cache;
+  if (t === "trait") cache = _LOYAL_TRAIT_CACHE;
+  else if (t === "talent") cache = _LOYAL_TALENT_CACHE;
+  else if (t === "ability") cache = _LOYAL_ABILITY_CACHE;
+  else return null;
+  const rawName = item.name;
+  if (typeof rawName === "string") {
+    const hit = cache.get(rawName);
+    if (hit !== undefined) return hit;
+    const def = loyalRule(item) || null;
+    if (cache.size >= _LOYAL_CACHE_MAX) cache.clear();
+    cache.set(rawName, def);
+    return def;
+  }
+  return loyalRule(item) || null;
+}
+
+function _actorItemsList(actor) {
+  const raw = actor?.items;
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (Array.isArray(raw.contents)) return raw.contents;
+  return raw;
+}
+
+function _ownedLoyalRulesFast(actor) {
+  const rules = new Map();
+  const list = _actorItemsList(actor);
+  if (Array.isArray(list)) {
+    for (let i = 0; i < list.length; i++) {
+      const def = _loyalRuleFast(list[i]);
+      if (def) rules.set(def.id, def);
+    }
+  } else {
+    for (const item of list) {
+      const def = _loyalRuleFast(item);
+      if (def) rules.set(def.id, def);
+    }
+  }
+  return rules;
+}
+
+function _hasLoyalRuleFast(actor, id) {
+  const list = _actorItemsList(actor);
+  if (Array.isArray(list)) {
+    for (let i = 0; i < list.length; i++) {
+      const def = _loyalRuleFast(list[i]);
+      if (def && def.id === id) return true;
+    }
+  } else {
+    for (const item of list) {
+      const def = _loyalRuleFast(item);
+      if (def && def.id === id) return true;
+    }
+  }
+  return false;
+}
+
+const RE_ALLARUS_ARMOR = /аллари|allarus/i;
 
 export const tactics = actor => actor?.flags?.["warhammer-dbc"]?.loyalTactics ?? {};
 export const painLevel = actor => Math.max(0, Math.min(5, Math.floor(Number(actor?.flags?.["warhammer-dbc"]?.loyalPain) || 0)));
@@ -27,8 +95,12 @@ export function expiredTactic(record, combat) {
 }
 
 function activeRules(actor) {
+  const tac = tactics(actor);
+  let hasAny = false;
+  for (const _ in tac) { hasAny = true; break; }
+  if (!hasAny) return [];
   const effects = [];
-  for (const [id, record] of Object.entries(tactics(actor))) {
+  for (const [id, record] of Object.entries(tac)) {
     const combat = record?.combat && (globalThis.game?.combats?.get?.(record.combat) ?? globalThis.game?.combat);
     if (record?.combat && globalThis.game?.combats?.has && !globalThis.game.combats.has(record.combat)) continue;
     if (expiredTactic(record, combat)) continue;
@@ -67,11 +139,16 @@ function activeRules(actor) {
   return effects;
 }
 
-function checks(actor) {
-  const owned = ownedLoyalRules(actor);
-  if (actor.flags?.["warhammer-dbc"]?.loyalLedger?.sleep) {
+function _ownedWithSleep(actor) {
+  const owned = _ownedLoyalRulesFast(actor);
+  if (owned.size && actor?.flags?.["warhammer-dbc"]?.loyalLedger?.sleep) {
     for (const id of ["hatred","stronghold","price","champion","verdict","quarry"]) owned.delete(id);
   }
+  return owned;
+}
+
+function checks(actor) {
+  const owned = _ownedWithSleep(actor);
   const active = activeRules(actor);
   const all = [...owned.values(), ...active].filter(r => !(r.id === "sentence" && active.some(a => a.judged) && r.record?.choice === "hunt"));
   return { owned, active, all };
@@ -79,7 +156,13 @@ function checks(actor) {
 
 export function applyLoyalCharacteristics(ctx) {
   const { actor, system, traitCharBonus, traitCharValueBonus } = ctx;
-  const { owned, active } = checks(actor);
+  const owned = _ownedWithSleep(actor);
+  const active = activeRules(actor);
+  if (!owned.size && !active.length) {
+    system.talentInitMod = ctx.traitInitMod;
+    system.traitSpeedMod = ctx.traitSpeedMod;
+    return;
+  }
   if (owned.has("secrecy")) add(traitCharBonus,"wp",2);
   if (active.some(e=>e.id==="sanctum")) add(ctx,"armorHaywireReduce",2);
   if (owned.has("redemption") && !ctx.buckets.equippedArmor.some(i => zones.some(k => num(i.system?.[k]) > 0))) {
@@ -106,8 +189,8 @@ export function applyLoyalCharacteristics(ctx) {
 export function applyLoyalDerived({ actor, system }) {
   const mv = system.movement;
   let initiativeBonus = 0;
-  if (mv && ownedLoyalRules(actor).has("stride")) {
-    const armor = actor.items.find(i=>i.type==="armor"&&i.system?.equipped&&/аллари|allarus/i.test(i.name));
+  if (mv && _hasLoyalRuleFast(actor, "stride")) {
+    const armor = actor.items.find(i=>i.type==="armor"&&i.system?.equipped&&RE_ALLARUS_ARMOR.test(i.name));
     const penalty = Math.min(num(armor?.system?.agPenalty), Math.max(0,-num(system.armorCharBonus?.ag)));
     if (penalty>0 && mv.halfMove>0) {
       const ag=num(system.characteristics?.ag?.total);

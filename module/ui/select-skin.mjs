@@ -193,6 +193,8 @@ function onAppLifecycle() {
   }
 }
 
+const _selectSkinHooks = [];
+
 export function initSelectSkin() {
   if (_installed || typeof document === "undefined") return;
   _installed = true;
@@ -207,7 +209,27 @@ export function initSelectSkin() {
   window.addEventListener("blur", onViewportChange, { passive: true });
   document.addEventListener("scroll", onViewportChange, { capture: true, passive: true });
   if (globalThis.Hooks?.on) {
-    Hooks.on("renderApplicationV2", onAppLifecycle);
-    Hooks.on("closeApplicationV2", onAppLifecycle);
+    _selectSkinHooks.push(["renderApplicationV2", Hooks.on("renderApplicationV2", onAppLifecycle)]);
+    _selectSkinHooks.push(["closeApplicationV2", Hooks.on("closeApplicationV2", onAppLifecycle)]);
+  }
+}
+
+export function destroySelectSkin() {
+  if (!_installed || typeof document === "undefined") return;
+  _installed = false;
+  closeSelectPopup();
+  document.body?.classList?.remove("wh-select-skin");
+  document.removeEventListener("mousedown", onDocumentMouseDown, true);
+  document.removeEventListener("contextmenu", onDocumentContextMenu, true);
+  document.removeEventListener("touchstart", onDocumentTouchStart, true);
+  document.removeEventListener("click", onDocumentClick, true);
+  document.removeEventListener("keydown", onDocumentKeyDown, true);
+  document.removeEventListener("close", onDialogClose, true);
+  window.removeEventListener("resize", onViewportChange);
+  window.removeEventListener("blur", onViewportChange);
+  document.removeEventListener("scroll", onViewportChange, true);
+  while (_selectSkinHooks.length) {
+    const [name, id] = _selectSkinHooks.pop();
+    globalThis.Hooks?.off?.(name, id);
   }
 }

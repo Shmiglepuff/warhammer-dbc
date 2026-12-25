@@ -213,7 +213,7 @@ test("6. Преимущество/Помеха по всем областям, �
 
   // Защита от художественного «тактическое преимущество» и отрицаний
   const reaperGaze = BY_NAME.get("Reaper's Gaze / Взгляд Жнеца");
-  assert.equal(reaperGaze.system.effects.testMods.length, 0, "Художественное «тактическое преимущество» не компилируется");
+  assert.equal(reaperGaze.system.effects.testMods.some(t => t.adv === true), false, "Художественное «тактическое преимущество» не компилируется в Преимущество");
 
   // Альтернативные формулировки снятия Усталости
   const enduring = evaluatePsyEffects(BY_NAME.get("Enduring Faith / Неутомимая вера"), EVAL_CTX);

@@ -97,14 +97,53 @@ export async function refreshHUD() {
   }
 }
 
+let _hudWired = false;
+let _hudAbort = null;
+const _hudHooks = [];
+
+export function destroyHUD() {
+  if (_raf) { cancelAnimationFrame(_raf); _raf = 0; }
+  if (_debounceT) { clearTimeout(_debounceT); _debounceT = 0; }
+  _boardDown = false;
+  _pendingAfterBoard = false;
+  if (_hudAbort) {
+    _hudAbort.abort();
+    _hudAbort = null;
+  }
+  while (_hudHooks.length) {
+    const [h, id] = _hudHooks.pop();
+    globalThis.Hooks?.off?.(h, id);
+  }
+  _hudWired = false;
+  const el = typeof document !== "undefined" ? document.getElementById(EL_ID) : null;
+  if (el) {
+    clearPinnedSocketPopup(el);
+    el.remove();
+  }
+  if (typeof document !== "undefined") document.body?.classList?.remove("wh-hud-on");
+  _lastHtml = "";
+  _lastActorKey = null;
+  _lastRenderedKey = null;
+}
+
 export function initHUD() {
-  if (document.getElementById(EL_ID)) return;
-  const el = document.createElement("div");
-  el.id = EL_ID;
-  (document.getElementById("ui-bottom") ?? document.getElementById("interface") ?? document.body)
-    .appendChild(el);
-  document.body.classList.add("wh-hud-on");
-  refreshHUD();
+  if (typeof document === "undefined") return;
+  let el = document.getElementById(EL_ID);
+  if (!el) {
+    el = document.createElement("div");
+    el.id = EL_ID;
+    (document.getElementById("ui-bottom") ?? document.getElementById("interface") ?? document.body)
+      .appendChild(el);
+    document.body.classList.add("wh-hud-on");
+    refreshHUD();
+  }
+  if (_hudWired) return;
+  _hudWired = true;
+  _hudAbort = typeof AbortController === "function" ? new AbortController() : null;
+  const sig = _hudAbort?.signal;
+  const onHook = (name, fn) => {
+    if (globalThis.Hooks?.on) _hudHooks.push([name, Hooks.on(name, fn)]);
+  };
 
   const mine = (a) => {
     const cur = hudActor();
@@ -113,12 +152,12 @@ export function initHUD() {
     const cKey = cur.uuid || cur.id;
     return Boolean(aKey && aKey === cKey);
   };
-  Hooks.on("updateActor", (a) => { if (mine(a)) scheduleHUD(); });
+  onHook("updateActor", (a) => { if (mine(a)) scheduleHUD(); });
   for (const h of ["createItem", "updateItem", "deleteItem"]) {
-    Hooks.on(h, (it) => { if (mine(it?.parent)) scheduleHUD(); });
+    onHook(h, (it) => { if (mine(it?.parent)) scheduleHUD(); });
   }
   for (const h of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) {
-    Hooks.on(h, (ef) => { if (mine(ef?.parent)) scheduleHUD(); });
+    onHook(h, (ef) => { if (mine(ef?.parent)) scheduleHUD(); });
   }
 
   // P1 FIX: обновления, пришедшие пока мышь зажата на #board (урон/эффекты/предметы),
@@ -131,12 +170,15 @@ export function initHUD() {
       scheduleHUD();
     }
   };
+  const capPassive = sig ? { capture: true, passive: true, signal: sig } : { capture: true, passive: true };
+  const passiveOpt = sig ? { passive: true, signal: sig } : { passive: true };
+  const sigOpt = sig ? { signal: sig } : undefined;
   document.addEventListener("pointerdown", (ev) => {
     if (ev.target?.id === "board") _boardDown = true;
-  }, { capture: true, passive: true });
-  window.addEventListener("pointerup", endBoard, { capture: true, passive: true });
-  window.addEventListener("pointercancel", endBoard, { capture: true, passive: true });
-  window.addEventListener("blur", endBoard, { passive: true });
+  }, capPassive);
+  window.addEventListener("pointerup", endBoard, capPassive);
+  window.addEventListener("pointercancel", endBoard, capPassive);
+  window.addEventListener("blur", endBoard, passiveOpt);
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape" || ev.defaultPrevented) return;
@@ -157,12 +199,12 @@ export function initHUD() {
     try { localStorage.setItem(storageKey, ""); } catch { /* приватный режим */ }
     ev.preventDefault();
     ev.stopPropagation();
-  });
+  }, sigOpt);
 
-  Hooks.on("controlToken", () => scheduleHUD({ onlyIfActorChanged: true, defer: 55 }));
-  document.addEventListener("wh-env-changed", () => scheduleHUD());
-  Hooks.on("updateScene", (scene, diff) => {
+  onHook("controlToken", () => scheduleHUD({ onlyIfActorChanged: true, defer: 55 }));
+  document.addEventListener("wh-env-changed", () => scheduleHUD(), sigOpt);
+  onHook("updateScene", (scene, diff) => {
     if (scene.id === canvas?.scene?.id && foundry.utils.hasProperty(diff, "flags.warhammer-dbc.night")) scheduleHUD();
   });
-  Hooks.on("canvasReady", () => { _lastHtml = ""; scheduleHUD(); });
+  onHook("canvasReady", () => { _lastHtml = ""; scheduleHUD(); });
 }

@@ -199,6 +199,54 @@ export const CLIENT_SETTING_ITEMS = Object.freeze([
     keywords: "погода частицы дождь туман дым снег ветер карта канвас эффекты фпс fps"
   },
   {
+    key: "enableCombatVfx",
+    section: "interface",
+    subgroup: "perf",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: true,
+    label: "Боевые визуальные эффекты (PIXI VFX)",
+    desc: "Лёгкие встроенные трассеры болтеров/лазганов/плазмы/огнемётов, вспышки щитов и варп-импульсы на карте без сторонних модулей.",
+    keywords: "vfx эффекты трассеры выстрел щит варп импульс болтер плазма pixi канвас"
+  },
+  {
+    key: "enableOverwatchOverlay",
+    section: "interface",
+    subgroup: "controls",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: true,
+    label: "Оверлей сектора Перехвата (Overwatch) на карте",
+    desc: "Подсвечивает полупрозрачный 45° сектор обстрела токенов, находящихся в режиме Перехвата.",
+    keywords: "перехват overwatch конус сектор карта канвас тактика"
+  },
+  {
+    key: "enableVoidTacticalGrid",
+    section: "interface",
+    subgroup: "controls",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: true,
+    label: "Тактическая сетка пустотного корабля на карте",
+    desc: "При выделении токена корабля рисует дуги обстрела (Н/ЛБ/ПБ/К/НП), кольца дистанции в ПЕ, траекторию поворота и маркеры торпед.",
+    keywords: "корабль пустота сетка дуги обстрела поворот торпеды пе vu космос канвас"
+  },
+  {
+    key: "enableDynamicTokenRings",
+    section: "interface",
+    subgroup: "controls",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: true,
+    label: "Динамические кольца токенов (Foundry v14)",
+    desc: "Автоматическая подсветка и вспышки нативных колец токенов v14: активный ход, крит/кровотечение, Перехват, блок щита и Варп-феномены.",
+    keywords: "кольца токены v14 ring подсветка ход крит перехват варп щит"
+  },
+  {
     key: "actionWheel",
     section: "interface",
     subgroup: "controls",
@@ -297,5 +345,17 @@ export const CLIENT_SETTING_ITEMS = Object.freeze([
     label: "Показать скрытые вкладки сайдбара",
     desc: "Временно раскрывает Сцены, Предметы, Журнал, Таблицы, Карты, Макросы и Плейлисты на вашем экране (также переключается кнопкой-глазом на панели вкладок).",
     keywords: "сайдбар вкладки показать скрыть сцены предметы журнал таблицы карты макросы плейлисты"
+  },
+  {
+    key: "onboardingCompleted",
+    section: "interface",
+    subgroup: "controls",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Онбординг-тур по интерфейсу пройден",
+    desc: "Отключите, чтобы снова показать краткий интерактивный гид по интерфейсу при следующем входе (также запускается из «Ауспекса мира» → «Гид по системе»).",
+    keywords: "онбординг гид обучение подсказки тур новичкам интерфейс"
   }
 ]);

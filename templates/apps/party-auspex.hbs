@@ -1,0 +1,165 @@
+{{!-- Ауспекс партии ГМа и тайные броски (Warhammer DBC · Реликварий) --}}
+<div class="pa-root">
+  <header class="pa-head">
+    <div class="pa-title-row">
+      <div class="pa-title-group">
+        <h2 class="pa-title"><i class="fa-solid fa-radar"></i> Ауспекс партии ГМа</h2>
+        <span class="pa-count-pill">Отслеживается: <b>{{partyCount}}</b></span>
+      </div>
+      <div class="pa-head-controls">
+        <label class="pa-toggle-chip" title="Показать всех персонажей на активной сцене вместо только ПК игроков">
+          <input type="checkbox" data-pa-scene-toggle {{#if includeSceneAll}}checked{{/if}} />
+          <span>Все персонажи сцены</span>
+        </label>
+        <button type="button" class="pa-icon-btn" data-pa-refresh title="Обновить данные">
+          <i class="fa-solid fa-rotate"></i>
+        </button>
+      </div>
+    </div>
+
+    <section class="pa-secret-bar" aria-label="Тайный бросок ГМа">
+      <div class="pa-secret-head">
+        <span class="pa-sec-title"><i class="fa-solid fa-lock"></i> Тайный бросок ГМа (шёпот)</span>
+        <span class="pa-secret-hint">{{presetHint}}</span>
+      </div>
+
+      <div class="pa-secret-controls">
+        <label class="pa-field pa-field-preset">
+          <span>Проверка</span>
+          <select name="presetKey">
+            {{#each presets as |p|}}
+            <option value="{{p.key}}" {{#if p.selected}}selected{{/if}}>{{p.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        <div class="pa-field pa-field-mod">
+          <span>Модификатор</span>
+          <div class="pa-mod-wrap">
+            <div class="pa-mod-pills">
+              {{#each modSteps as |m|}}
+              <button type="button" class="pa-pill-btn {{#if m.active}}is-active{{/if}}" data-pa-mod="{{m.val}}">{{m.label}}</button>
+              {{/each}}
+            </div>
+            <input class="pa-mod-input" type="number" name="mod" value="{{mod}}" step="5" min="-90" max="90" />
+          </div>
+        </div>
+
+        <label class="pa-field pa-field-note">
+          <span>Заметка ГМа (опц.)</span>
+          <input type="text" name="note" value="{{note}}" placeholder="Напр. Засада в коридоре…" maxlength="220" />
+        </label>
+
+        <div class="pa-roll-cta">
+          <button type="button" class="pa-roll-btn" data-pa-roll>
+            <i class="fa-solid fa-lock"></i> Тайно бросить за партию
+          </button>
+        </div>
+      </div>
+
+      {{#if lastRoll}}
+      <div class="pa-last-banner">
+        <span class="pa-last-label"><i class="fa-solid fa-user-secret"></i> Последний шёпот: <b>{{lastRoll.label}}</b> ({{lastRoll.modStr}})</span>
+        <span class="pa-last-stat is-ok">✅ {{lastRoll.passedCount}}</span>
+        <span class="pa-last-stat is-fail">❌ {{lastRoll.failedCount}}</span>
+        <span class="pa-last-top">Лучший: <b>{{lastRoll.topWinner}}</b></span>
+      </div>
+      {{/if}}
+    </section>
+  </header>
+
+  <div class="pa-scroll">
+    {{#if hasRows}}
+    <table class="pa-table">
+      <thead>
+        <tr>
+          <th class="col-actor">Персонаж</th>
+          <th class="col-hp">Раны / Крит</th>
+          <th class="col-num" title="Усталость (текущая / порог)">Уст.</th>
+          <th class="col-num" title="Броня: Макс. AP / Торс AP">AP</th>
+          <th class="col-num" title="Уклонение / Парирование">Укл / Пар</th>
+          <th class="col-num" title="Внимательность / Проницательность / Пси-чутьё">Вн / Пр / Пси</th>
+          <th class="col-num" title="Очки Судьбы">Судьба</th>
+          <th class="col-num" title="Порча / Безумие">Пор / Без</th>
+          <th class="col-cond">Состояния</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each rows as |r|}}
+        <tr class="pa-row {{#if r.overloaded}}is-overloaded{{/if}}">
+          <td class="col-actor">
+            <div class="pa-actor-cell">
+              <img class="pa-avatar" src="{{r.img}}" alt="" />
+              <div class="pa-actor-meta">
+                <button type="button" class="pa-actor-link" data-pa-open-sheet="{{r.actorId}}" title="Открыть лист персонажа">
+                  {{r.name}}
+                </button>
+                {{#if r.hasLastRoll}}
+                <span class="pa-inline-roll {{#if r.lastRollPass}}is-pass{{else}}is-fail{{/if}}" title="Результат последнего тайного броска">
+                  {{r.lastRollOutcome}} ({{r.lastRollDetail}})
+                </span>
+                {{/if}}
+              </div>
+            </div>
+          </td>
+
+          <td class="col-hp">
+            <div class="pa-hp-wrap tone-{{r.hpTone}}">
+              <div class="pa-hp-nums">
+                <b>{{r.woundsCur}}/{{r.woundsMax}}</b>
+                {{#if r.crit}}<span class="pa-crit-tag" title="Критический урон">Крит {{r.crit}}</span>{{/if}}
+              </div>
+              <div class="pa-hp-bar">
+                <div class="pa-hp-fill" style="width: {{r.woundsPct}}%;"></div>
+              </div>
+            </div>
+          </td>
+
+          <td class="col-num">
+            <span class="pa-badge tone-{{r.fatigueTone}}">{{r.fatigueCur}}/{{r.fatigueMax}}</span>
+          </td>
+
+          <td class="col-num">
+            <span class="pa-ap-val" title="Лучшая броня / Броня торса"><b>{{r.bestAP}}</b><small>/{{r.bodyAP}}</small></span>
+          </td>
+
+          <td class="col-num pa-pair">
+            <span>{{r.dodge}}</span><span class="pa-sep">/</span><span>{{r.parry}}</span>
+          </td>
+
+          <td class="col-num pa-trio">
+            <span title="Внимательность">{{r.awareness}}</span><span class="pa-sep">/</span><span title="Проницательность">{{r.scrutiny}}</span><span class="pa-sep">/</span><span title="Пси-чутьё">{{r.psyniscience}}</span>
+          </td>
+
+          <td class="col-num">
+            <span class="pa-fate">{{r.fateCur}}/{{r.fateMax}}</span>
+          </td>
+
+          <td class="col-num pa-pair">
+            <span class="pa-num-tone tone-{{r.corruptionTone}}" title="Порча">{{r.corruption}}</span><span class="pa-sep">/</span><span class="pa-num-tone tone-{{r.insanityTone}}" title="Безумие">{{r.insanity}}</span>
+          </td>
+
+          <td class="col-cond">
+            <div class="pa-cond-list" title="{{r.conditionsTitle}}">
+              {{#if r.overloaded}}<span class="pa-cond-tag is-overload">Перегруз</span>{{/if}}
+              {{#if r.hasConditions}}
+                {{#each r.conditions as |c|}}
+                <span class="pa-cond-tag">{{c}}</span>
+                {{/each}}
+              {{else}}
+                {{#unless r.overloaded}}<span class="pa-cond-none">—</span>{{/unless}}
+              {{/if}}
+            </div>
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{else}}
+    <div class="pa-empty">
+      <i class="fa-solid fa-radar"></i>
+      <div>Персонажи игроков не найдены. Назначьте владельцев-игроков персонажам или включите <b>«Все персонажи сцены»</b>.</div>
+    </div>
+    {{/if}}
+  </div>
+</div>

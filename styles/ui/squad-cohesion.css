@@ -1,0 +1,1059 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ОТРЯДНЫЙ РЕЖИМ И КОГЕЗИЯ (Warhammer DBC · Reliquary .wh-cog / .wh-holo)
+   Тёмный обсидиан, кованая латунь (#b6914c), нулевое использование белого фона
+   и backdrop-filter, строго изолировано под .wh-squad-cohesion.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.application.wh-squad-cohesion > .window-content {
+  --sqc-bg:       var(--cs-bg-0, var(--rt-shell-0, #070a09));
+  --sqc-bg-1:     var(--cs-bg-1, var(--rt-plate, #0d1311));
+  --sqc-well:     var(--cs-well, var(--rt-well, #050807));
+  --sqc-rim:      var(--cs-rim, #b6914c);
+  --sqc-rim-hi:   var(--cs-rim-hi, #f0d48a);
+  --sqc-line:     var(--cs-line, rgba(182, 145, 76, 0.34));
+  --sqc-ink:      var(--cs-ink, #e2d7be);
+  --sqc-ink-hi:   var(--cs-ink-hi, #f6edd6);
+  --sqc-muted:    var(--cs-muted, #92a99c);
+  --sqc-acc:      var(--cs-acc, #5bf0a8);
+  --sqc-ok:       var(--wh-ok, #5fd48e);
+  --sqc-warn:     var(--wh-warn, #e8be6b);
+  --sqc-fail:     var(--wh-fail, #e05d5d);
+  --sqc-faction:  #c8a24a;
+
+  position: relative;
+  min-height: 0;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--sqc-faction) 12%, transparent), transparent 64%),
+    linear-gradient(180deg, color-mix(in srgb, var(--sqc-bg) 82%, transparent), color-mix(in srgb, var(--sqc-bg) 96%, transparent)),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center / cover no-repeat !important;
+}
+
+.wh-squad-cohesion .sqc-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--sqc-ink);
+  font-family: var(--cs-f-ui, "WH Philosopher", sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Шапка и полоса Когезии ─────────────────────────────────────────────── */
+.wh-squad-cohesion .sqc-head {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--sqc-line);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sqc-bg-1) 92%, transparent),
+    color-mix(in srgb, var(--sqc-bg) 88%, transparent)
+  );
+}
+
+.wh-squad-cohesion .sqc-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wh-squad-cohesion .sqc-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.wh-squad-cohesion .sqc-emblem {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--sqc-faction) 72%, var(--sqc-rim));
+  background: color-mix(in srgb, var(--sqc-faction) 16%, var(--sqc-well));
+  color: var(--sqc-faction);
+  font-size: 17px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--sqc-faction) 22%, transparent);
+}
+
+.wh-squad-cohesion .sqc-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.wh-squad-cohesion .sqc-title {
+  margin: 0;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(16px + var(--wfz2, 0px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--sqc-ink-hi);
+}
+
+.wh-squad-cohesion .sqc-name-input {
+  width: 100%;
+  max-width: 320px;
+  height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-well);
+  color: var(--sqc-ink-hi);
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(15px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  border-radius: 2px;
+}
+
+.wh-squad-cohesion .sqc-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--sqc-muted);
+}
+
+.wh-squad-cohesion .sqc-subtitle b {
+  color: var(--sqc-rim-hi);
+}
+
+.wh-squad-cohesion .sqc-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ── Интерактивная шкала Когезии ────────────────────────────────────────── */
+.wh-squad-cohesion .sqc-cohesion-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-well);
+  border-radius: 3px;
+}
+
+.wh-squad-cohesion .sqc-cohesion-strip.sqc-tone-low {
+  border-color: color-mix(in srgb, var(--sqc-warn) 65%, transparent);
+}
+
+.wh-squad-cohesion .sqc-cohesion-strip.sqc-tone-broken {
+  border-color: color-mix(in srgb, var(--sqc-fail) 75%, transparent);
+  background: color-mix(in srgb, var(--sqc-fail) 10%, var(--sqc-well));
+}
+
+.wh-squad-cohesion .sqc-coh-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wh-squad-cohesion .sqc-coh-label {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--sqc-rim-hi);
+}
+
+.wh-squad-cohesion .sqc-coh-nums {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--sqc-ok);
+}
+
+.wh-squad-cohesion .sqc-tone-low .sqc-coh-nums { color: var(--sqc-warn); }
+.wh-squad-cohesion .sqc-tone-broken .sqc-coh-nums { color: var(--sqc-fail); }
+
+.wh-squad-cohesion .sqc-coh-nums small {
+  font-size: 13px;
+  color: var(--sqc-muted);
+  margin-left: 2px;
+}
+
+.wh-squad-cohesion .sqc-coh-formula {
+  font-size: 11px;
+  color: var(--sqc-muted);
+}
+
+.wh-squad-cohesion .sqc-pip-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  flex: 1 1 200px;
+}
+
+.wh-squad-cohesion .sqc-pip {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--sqc-rim) 45%, #000);
+  background: color-mix(in srgb, var(--sqc-bg-1) 80%, #000);
+  color: var(--sqc-muted);
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 2px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.wh-squad-cohesion .sqc-pip:hover:not(:disabled) {
+  border-color: var(--sqc-rim-hi);
+  color: var(--sqc-ink-hi);
+}
+
+.wh-squad-cohesion .sqc-pip.is-filled {
+  border-color: color-mix(in srgb, var(--sqc-faction) 80%, var(--sqc-rim-hi));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sqc-faction) 45%, var(--sqc-bg-1)),
+    color-mix(in srgb, var(--sqc-faction) 22%, var(--sqc-well))
+  );
+  color: var(--sqc-ink-hi);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--sqc-faction) 28%, transparent);
+}
+
+.wh-squad-cohesion .sqc-pip.is-current {
+  border-color: var(--sqc-rim-hi);
+}
+
+.wh-squad-cohesion .sqc-pip:disabled {
+  cursor: default;
+  opacity: 0.9;
+}
+
+.wh-squad-cohesion .sqc-coh-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wh-squad-cohesion .sqc-mod-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--sqc-muted);
+}
+
+.wh-squad-cohesion .sqc-mod-input {
+  width: 48px;
+  height: 24px;
+  padding: 1px 4px;
+  text-align: center;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-bg-1);
+  color: var(--sqc-ink-hi);
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 12px;
+  border-radius: 2px;
+}
+
+/* ── Баннер активного приказа ───────────────────────────────────────────── */
+.wh-squad-cohesion .sqc-active-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--sqc-faction) 72%, var(--sqc-rim-hi));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--sqc-faction) 22%, var(--sqc-bg-1)),
+    color-mix(in srgb, var(--sqc-bg-1) 92%, transparent)
+  );
+  border-radius: 3px;
+}
+
+.wh-squad-cohesion .sqc-active-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.wh-squad-cohesion .sqc-active-tag {
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--sqc-faction) 70%, transparent);
+  background: color-mix(in srgb, var(--sqc-faction) 24%, var(--sqc-well));
+  color: var(--sqc-rim-hi);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border-radius: 2px;
+}
+
+.wh-squad-cohesion .sqc-active-name {
+  color: var(--sqc-ink-hi);
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: 14px;
+}
+
+.wh-squad-cohesion .sqc-active-sum {
+  color: var(--sqc-ink);
+}
+
+.wh-squad-cohesion .sqc-sustain-pill {
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--sqc-warn) 55%, transparent);
+  background: color-mix(in srgb, var(--sqc-warn) 14%, var(--sqc-well));
+  color: var(--sqc-warn);
+  font-size: 10.5px;
+  border-radius: 2px;
+}
+
+/* ── Общие элементы управления ──────────────────────────────────────────── */
+.wh-squad-cohesion .sqc-select {
+  height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-well);
+  color: var(--sqc-ink-hi);
+  font-family: inherit;
+  font-size: 12px;
+  border-radius: 2px;
+  max-width: 240px;
+}
+
+.wh-squad-cohesion .sqc-btn,
+.wh-squad-cohesion .sqc-mini,
+.wh-squad-cohesion .sqc-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-bg-1);
+  color: var(--sqc-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.wh-squad-cohesion .sqc-mini {
+  height: 24px;
+  min-width: 30px;
+  padding: 0 7px;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+}
+
+.wh-squad-cohesion .sqc-icon-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.wh-squad-cohesion .sqc-btn:hover:not(:disabled),
+.wh-squad-cohesion .sqc-mini:hover:not(:disabled),
+.wh-squad-cohesion .sqc-icon-btn:hover:not(:disabled) {
+  border-color: var(--sqc-rim-hi);
+  color: var(--sqc-ink-hi);
+}
+
+.wh-squad-cohesion .sqc-btn.primary {
+  border-color: color-mix(in srgb, var(--sqc-rim) 80%, transparent);
+  background: color-mix(in srgb, var(--sqc-rim) 22%, var(--sqc-bg-1));
+  color: var(--sqc-ink-hi);
+}
+
+.wh-squad-cohesion .sqc-btn.ok,
+.wh-squad-cohesion .sqc-mini.ok {
+  border-color: color-mix(in srgb, var(--sqc-ok) 60%, transparent);
+  background: color-mix(in srgb, var(--sqc-ok) 15%, var(--sqc-bg-1));
+  color: var(--sqc-ok);
+}
+
+.wh-squad-cohesion .sqc-btn.danger,
+.wh-squad-cohesion .sqc-mini.danger,
+.wh-squad-cohesion .sqc-icon-btn.danger {
+  border-color: color-mix(in srgb, var(--sqc-fail) 60%, transparent);
+  background: color-mix(in srgb, var(--sqc-fail) 14%, var(--sqc-bg-1));
+  color: var(--sqc-fail);
+}
+
+.wh-squad-cohesion button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── Двухколоночная рабочая область ─────────────────────────────────────── */
+.wh-squad-cohesion .sqc-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 18px;
+  display: grid;
+  grid-template-columns: minmax(300px, 355px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sqc-rim) 55%, transparent) rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 760px) {
+  .wh-squad-cohesion .sqc-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.wh-squad-cohesion .sqc-col-roster,
+.wh-squad-cohesion .sqc-col-abilities {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* ── Панели и карточки бойцов ───────────────────────────────────────────── */
+.wh-squad-cohesion .sqc-panel {
+  border: 1px solid var(--sqc-line);
+  background: color-mix(in srgb, var(--sqc-bg-1) 88%, var(--sqc-well));
+  border-radius: 3px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wh-squad-cohesion .sqc-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--sqc-line) 70%, transparent);
+  padding-bottom: 6px;
+}
+
+.wh-squad-cohesion .sqc-panel-head h3 {
+  margin: 0;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: 13.5px;
+  letter-spacing: 0.06em;
+  color: var(--sqc-rim-hi);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wh-squad-cohesion .sqc-counts {
+  font-size: 11px;
+  color: var(--sqc-muted);
+}
+
+.wh-squad-cohesion .sqc-counts .is-squad { color: var(--sqc-ok); }
+.wh-squad-cohesion .sqc-counts .is-solo { color: var(--sqc-warn); }
+
+.wh-squad-cohesion .sqc-roster-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wh-squad-cohesion .sqc-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wh-squad-cohesion .sqc-tool-row .sqc-select {
+  flex: 1 1 auto;
+  max-width: none;
+}
+
+.wh-squad-cohesion .sqc-tool-lbl {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--sqc-muted);
+  flex: 0 0 auto;
+}
+
+.wh-squad-cohesion .sqc-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wh-squad-cohesion .sqc-member-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-well);
+  border-radius: 3px;
+  border-left: 3px solid var(--sqc-ok);
+}
+
+.wh-squad-cohesion .sqc-member-card.is-solo {
+  border-left-color: var(--sqc-warn);
+}
+
+.wh-squad-cohesion .sqc-member-card.is-leader {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sqc-rim) 45%, transparent);
+}
+
+.wh-squad-cohesion .sqc-avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  object-fit: cover;
+  border: 1px solid var(--sqc-line);
+  border-radius: 2px;
+  background: var(--sqc-bg);
+}
+
+.wh-squad-cohesion .sqc-member-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wh-squad-cohesion .sqc-member-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wh-squad-cohesion .sqc-member-name {
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--sqc-ink-hi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-squad-cohesion .sqc-crown {
+  color: var(--sqc-rim-hi);
+  margin-right: 4px;
+  font-size: 11px;
+}
+
+.wh-squad-cohesion .sqc-hp-chip {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 11px;
+  color: var(--sqc-muted);
+  white-space: nowrap;
+}
+
+.wh-squad-cohesion .sqc-member-effect {
+  font-size: 11px;
+  color: var(--sqc-muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-squad-cohesion .sqc-member-card.is-squad .sqc-member-effect i { color: var(--sqc-ok); }
+.wh-squad-cohesion .sqc-member-card.is-solo .sqc-member-effect i { color: var(--sqc-warn); }
+
+.wh-squad-cohesion .sqc-member-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.wh-squad-cohesion .sqc-mode-seg {
+  display: inline-flex;
+  border: 1px solid var(--sqc-line);
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--sqc-bg);
+}
+
+.wh-squad-cohesion .sqc-mode-btn {
+  height: 24px;
+  padding: 0 7px;
+  border: none;
+  background: transparent;
+  color: var(--sqc-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wh-squad-cohesion .sqc-mode-btn.is-on {
+  background: color-mix(in srgb, var(--sqc-ok) 22%, var(--sqc-bg-1));
+  color: var(--sqc-ink-hi);
+}
+
+.wh-squad-cohesion .sqc-mode-btn.solo.is-on {
+  background: color-mix(in srgb, var(--sqc-warn) 24%, var(--sqc-bg-1));
+  color: var(--sqc-rim-hi);
+}
+
+.wh-squad-cohesion .sqc-empty-box {
+  padding: 16px 10px;
+  text-align: center;
+  color: var(--sqc-muted);
+  border: 1px dashed var(--sqc-line);
+  background: var(--sqc-well);
+  border-radius: 3px;
+}
+
+.wh-squad-cohesion .sqc-empty-box i {
+  font-size: 20px;
+  color: var(--sqc-rim);
+  margin-bottom: 6px;
+}
+
+.wh-squad-cohesion .sqc-empty-box p {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* ── Триггеры Когезии и Вокс-журнал ─────────────────────────────────────── */
+.wh-squad-cohesion .sqc-triggers-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.wh-squad-cohesion .sqc-trig-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wh-squad-cohesion .sqc-trig-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 2px;
+}
+
+.wh-squad-cohesion .sqc-trig-title.neg { color: var(--sqc-fail); }
+.wh-squad-cohesion .sqc-trig-title.pos { color: var(--sqc-ok); }
+
+.wh-squad-cohesion .sqc-trig-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 7px;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-well);
+  color: var(--sqc-ink);
+  font-family: inherit;
+  font-size: 11px;
+  text-align: left;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.wh-squad-cohesion .sqc-trig-btn span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-squad-cohesion .sqc-trig-btn b {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  flex: 0 0 auto;
+}
+
+.wh-squad-cohesion .sqc-trig-btn.neg b,
+.wh-squad-cohesion .sqc-trig-btn.neg i { color: var(--sqc-fail); }
+.wh-squad-cohesion .sqc-trig-btn.pos b,
+.wh-squad-cohesion .sqc-trig-btn.pos i { color: var(--sqc-ok); }
+
+.wh-squad-cohesion .sqc-trig-btn.neg:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--sqc-fail) 70%, transparent);
+  background: color-mix(in srgb, var(--sqc-fail) 14%, var(--sqc-well));
+}
+
+.wh-squad-cohesion .sqc-trig-btn.pos:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--sqc-ok) 70%, transparent);
+  background: color-mix(in srgb, var(--sqc-ok) 14%, var(--sqc-well));
+}
+
+.wh-squad-cohesion .sqc-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.wh-squad-cohesion .sqc-log-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  background: var(--sqc-well);
+  border: 1px solid color-mix(in srgb, var(--sqc-line) 55%, transparent);
+  border-radius: 2px;
+  font-size: 11px;
+}
+
+.wh-squad-cohesion .sqc-log-delta {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-weight: 700;
+  min-width: 24px;
+  text-align: center;
+}
+
+.wh-squad-cohesion .sqc-log-delta.pos { color: var(--sqc-ok); }
+.wh-squad-cohesion .sqc-log-delta.neg { color: var(--sqc-fail); }
+
+.wh-squad-cohesion .sqc-log-reason {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-squad-cohesion .sqc-log-reason em {
+  color: var(--sqc-muted);
+  font-style: normal;
+}
+
+.wh-squad-cohesion .sqc-log-after {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  color: var(--sqc-rim-hi);
+  flex: 0 0 auto;
+}
+
+.wh-squad-cohesion .sqc-log-empty {
+  font-size: 11.5px;
+  color: var(--sqc-muted);
+  font-style: italic;
+}
+
+/* ── Правая панель: Соло-пассив и способности ───────────────────────────── */
+.wh-squad-cohesion .sqc-solo-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--sqc-warn) 48%, var(--sqc-line));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--sqc-warn) 12%, var(--sqc-bg-1)),
+    color-mix(in srgb, var(--sqc-well) 92%, transparent)
+  );
+  border-radius: 3px;
+}
+
+.wh-squad-cohesion .sqc-solo-badge {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--sqc-warn);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wh-squad-cohesion .sqc-solo-text {
+  font-size: 12px;
+  color: var(--sqc-ink);
+}
+
+.wh-squad-cohesion .sqc-solo-text strong {
+  color: var(--sqc-ink-hi);
+}
+
+.wh-squad-cohesion .sqc-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wh-squad-cohesion .sqc-tabs {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.wh-squad-cohesion .sqc-tab {
+  height: 27px;
+  padding: 0 9px;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-bg-1);
+  color: var(--sqc-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 2px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wh-squad-cohesion .sqc-tab:hover {
+  border-color: var(--sqc-rim-hi);
+  color: var(--sqc-ink-hi);
+}
+
+.wh-squad-cohesion .sqc-tab.is-active {
+  border-color: var(--sqc-faction);
+  background: color-mix(in srgb, var(--sqc-faction) 22%, var(--sqc-bg-1));
+  color: var(--sqc-ink-hi);
+}
+
+.wh-squad-cohesion .sqc-avail-hint {
+  font-size: 11.5px;
+  color: var(--sqc-muted);
+}
+
+.wh-squad-cohesion .sqc-abilities-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 9px;
+}
+
+.wh-squad-cohesion .sqc-ability-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--sqc-line);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sqc-bg-1) 94%, transparent),
+    color-mix(in srgb, var(--sqc-well) 96%, transparent)
+  );
+  border-radius: 3px;
+}
+
+.wh-squad-cohesion .sqc-ability-card.is-faction {
+  border-top: 2px solid var(--sqc-faction);
+}
+
+.wh-squad-cohesion .sqc-ability-card.is-active {
+  border-color: color-mix(in srgb, var(--sqc-ok) 75%, var(--sqc-rim-hi));
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--sqc-ok) 14%, transparent);
+}
+
+.wh-squad-cohesion .sqc-ability-card.is-unaffordable:not(.is-active) {
+  opacity: 0.72;
+}
+
+.wh-squad-cohesion .sqc-ab-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wh-squad-cohesion .sqc-ab-title-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wh-squad-cohesion .sqc-ab-icon {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-well);
+  color: var(--sqc-rim-hi);
+  border-radius: 2px;
+  font-size: 12px;
+}
+
+.wh-squad-cohesion .sqc-ability-card.is-faction .sqc-ab-icon {
+  color: var(--sqc-faction);
+  border-color: color-mix(in srgb, var(--sqc-faction) 60%, transparent);
+}
+
+.wh-squad-cohesion .sqc-ab-name {
+  margin: 0;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--sqc-ink-hi);
+  line-height: 1.2;
+}
+
+.wh-squad-cohesion .sqc-ab-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+}
+
+.wh-squad-cohesion .sqc-pill {
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 2px;
+  border: 1px solid var(--sqc-line);
+  background: var(--sqc-well);
+  color: var(--sqc-muted);
+}
+
+.wh-squad-cohesion .sqc-pill.kind-attack { color: var(--sqc-fail); border-color: color-mix(in srgb, var(--sqc-fail) 45%, transparent); }
+.wh-squad-cohesion .sqc-pill.kind-defense { color: var(--sqc-ok); border-color: color-mix(in srgb, var(--sqc-ok) 45%, transparent); }
+.wh-squad-cohesion .sqc-pill.kind-maneuver { color: #6ec6e6; border-color: rgba(110, 198, 230, 0.42); }
+.wh-squad-cohesion .sqc-pill.faction { color: var(--sqc-faction); border-color: color-mix(in srgb, var(--sqc-faction) 55%, transparent); }
+
+.wh-squad-cohesion .sqc-ab-action {
+  font-size: 10px;
+  color: var(--sqc-muted);
+}
+
+.wh-squad-cohesion .sqc-cost-badge {
+  flex: 0 0 auto;
+  min-width: 36px;
+  padding: 3px 6px;
+  border: 1px solid var(--sqc-rim);
+  background: color-mix(in srgb, var(--sqc-rim) 16%, var(--sqc-well));
+  border-radius: 2px;
+  text-align: center;
+  line-height: 1.05;
+}
+
+.wh-squad-cohesion .sqc-cost-badge b {
+  display: block;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 14px;
+  color: var(--sqc-rim-hi);
+}
+
+.wh-squad-cohesion .sqc-cost-badge small {
+  font-size: 9px;
+  color: var(--sqc-muted);
+  text-transform: uppercase;
+}
+
+.wh-squad-cohesion .sqc-ab-summary {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sqc-ink-hi);
+  line-height: 1.3;
+}
+
+.wh-squad-cohesion .sqc-ab-rule {
+  margin: 0;
+  font-size: 11px;
+  color: var(--sqc-muted);
+  line-height: 1.35;
+  flex: 1 1 auto;
+}
+
+.wh-squad-cohesion .sqc-ab-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--sqc-line) 55%, transparent);
+}
+
+.wh-squad-cohesion .sqc-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.wh-squad-cohesion .sqc-mech-chip {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--sqc-acc) 42%, transparent);
+  background: color-mix(in srgb, var(--sqc-acc) 12%, var(--sqc-well));
+  color: var(--sqc-ink-hi);
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 10.5px;
+  border-radius: 2px;
+}
+
+.wh-squad-cohesion .sqc-mech-chip.solo {
+  border-color: color-mix(in srgb, var(--sqc-warn) 48%, transparent);
+  background: color-mix(in srgb, var(--sqc-warn) 14%, var(--sqc-well));
+  color: var(--sqc-rim-hi);
+}
+
+.wh-squad-cohesion .sqc-mech-chip.sustain {
+  border-color: color-mix(in srgb, var(--sqc-rim) 60%, transparent);
+  background: color-mix(in srgb, var(--sqc-rim) 16%, var(--sqc-well));
+  color: var(--sqc-rim-hi);
+}
+
+.wh-squad-cohesion .sqc-ab-act {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+/* ── Подвал ─────────────────────────────────────────────────────────────── */
+.wh-squad-cohesion .sqc-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  border-top: 1px solid var(--sqc-line);
+  background: color-mix(in srgb, var(--sqc-bg) 92%, transparent);
+  font-size: 11px;
+  color: var(--sqc-muted);
+}
+
+.wh-squad-cohesion .sqc-foot b {
+  color: var(--sqc-rim-hi);
+}

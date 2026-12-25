@@ -296,7 +296,11 @@ export function renderAttackDialogContent(m) {
   const closeHtml = closeShot ? `<label class="attack-mod-check">
     <input type="checkbox" id="atk-myrmidon" />
     <span>Мирмидон · в ближнем бою (попадание +0, Избегание +${closeShot.dodge})</span></label>` : "";
-  const togglesInner = `${vehSideHtml}${stepByStepHtml}${fortressHatredHtml}${shortRangeHtml}${bandHtml}${offHtml}${maximalHtml}${coverHtml}${closeHtml}${helplessHtml}`;
+  const highGroundHtml = `<label class="attack-mod-check" id="atk-highground-row" data-tooltip="Преимущество высоты (+10): атакующий выше цели минимум на 2 м (3D-высота / уровни сцены Foundry v14)">
+    <input type="checkbox" id="atk-highground" class="atk-mod-cb" data-value="10" data-label="Высота +10"/>
+    <span>${rollIcon("target", "#e6c15c")}Высота +10 <small id="atk-highground-delta" class="hidden"></small></span>
+  </label>`;
+  const togglesInner = `${vehSideHtml}${highGroundHtml}${stepByStepHtml}${fortressHatredHtml}${shortRangeHtml}${bandHtml}${offHtml}${maximalHtml}${coverHtml}${closeHtml}${helplessHtml}`;
 
   const slash = item.name.indexOf("/");
   const nameRu = slash > 0 && /[а-яё]/i.test(item.name.slice(slash + 1)) ? item.name.slice(slash + 1).trim() : item.name;
@@ -354,7 +358,7 @@ export function renderAttackDialogContent(m) {
         <div class="a3-switch-pills">
           ${tplSpec.hasTemplate ? `<button type="button" class="a3-sw-btn a3-tpl-targets-btn"
             data-blast="${tplSpec.blastMeters}" data-spray="${tplSpec.isSpray ? 1 : 0}" data-range="${tplSpec.rangeMeters || atkRange || sys.range || 30}"
-            data-tooltip="Отметить все цели в шаблоне (активный MeasuredTemplate или виртуальный Взрыв/Конус)">
+            data-tooltip="Отметить все цели в шаблоне (активный шаблон Region (v14) / MeasuredTemplate или виртуальный Взрыв/Конус)">
             <i class="fa-solid fa-bullseye"></i><span id="a3-tpl-btn-lbl">Цели в шаблоне (0)</span>
           </button>` : ""}
           ${hasSuppressive ? `<button type="button" class="a3-sw-btn a3-suppressive-btn"

@@ -1,0 +1,393 @@
+/* styles/ui/xp-advisor.css
+   Умный планировщик развития (XP & Build Advisor) и кликабельные теги @Tag[...]
+   (7-темный Реликварий .wh-cog: тёмный обсидиан + кованая латунь, ноль белых фонов). */
+
+.wh-xp-advisor .window-content {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--cs-bg-0, #0a0c10);
+  color: var(--cs-ink, #e2d7be);
+}
+
+.wh-xp-advisor .xpa-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-family: var(--cs-f-ui, "WH Philosopher", sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.wh-xp-advisor .xpa-head {
+  flex: 0 0 auto;
+  padding: 10px 14px 0;
+  border-bottom: 1px solid var(--cs-line, rgba(196, 156, 78, 0.36));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cs-bg-1, #12161e) 94%, transparent),
+    color-mix(in srgb, var(--cs-bg-0, #0a0c10) 88%, transparent)
+  );
+}
+
+.wh-xp-advisor .xpa-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.wh-xp-advisor .xpa-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.wh-xp-advisor .xpa-title {
+  margin: 0;
+  border: 0;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(15px + var(--wfz2, 0px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--cs-ink-hi, #f6edd6);
+}
+.wh-xp-advisor .xpa-title i { color: var(--cs-rim-hi, #f0d48a); margin-right: 5px; }
+.wh-xp-advisor .xpa-actor-sub { font-size: calc(12px + var(--wfz, 0px)); color: var(--cs-muted, #a79f8e); }
+
+.wh-xp-advisor .xpa-xp-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wh-xp-advisor .xpa-pill {
+  padding: 2px 8px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.38));
+  border-radius: 2px;
+  background: var(--cs-well, rgba(5, 8, 12, 0.78));
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--cs-muted, #b4aa96);
+}
+.wh-xp-advisor .xpa-pill b {
+  color: var(--cs-ink-hi, #f6edd6);
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+}
+.wh-xp-advisor .xpa-pill-free {
+  border-color: var(--cs-rim-hi, #e2c57e);
+  color: var(--cs-rim-hi, #f0d48a);
+}
+.wh-xp-advisor .xpa-pill-free b { color: var(--cs-rim-hi, #f0d48a); }
+
+.wh-xp-advisor .xpa-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wh-xp-advisor .xpa-tab {
+  width: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  color: var(--cs-muted, #a79f8e);
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 600;
+  cursor: pointer;
+}
+.wh-xp-advisor .xpa-tab:hover { color: var(--cs-ink-hi, #f6edd6); }
+.wh-xp-advisor .xpa-tab.is-active {
+  border-color: var(--cs-line, rgba(196, 156, 78, 0.42));
+  background: var(--cs-bg-0, #0a0c10);
+  color: var(--cs-rim-hi, #f0d48a);
+  box-shadow: inset 0 2px 0 var(--cs-rim-hi, #f0d48a);
+}
+
+.wh-xp-advisor .xpa-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent) rgba(0, 0, 0, 0.35);
+}
+
+.wh-xp-advisor .xpa-card,
+.wh-xp-advisor .xpa-talent-card,
+.wh-xp-advisor .xpa-elite-card {
+  padding: 9px 11px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-bg-1, #12161e) 84%, transparent);
+}
+.wh-xp-advisor .xpa-talent-card.is-met,
+.wh-xp-advisor .xpa-elite-card.is-met {
+  border-color: color-mix(in srgb, var(--wh-ok, #5ee39a) 55%, var(--cs-line, #8a7347));
+}
+.wh-xp-advisor .xpa-talent-card.is-almost {
+  border-color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 60%, transparent);
+}
+
+.wh-xp-advisor .xpa-sec-head {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi, #f0d48a);
+  margin-bottom: 8px;
+}
+.wh-xp-advisor .xpa-sec-head i { margin-right: 5px; }
+
+.wh-xp-advisor .xpa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wh-xp-advisor .xpa-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wh-xp-advisor .xpa-item,
+.wh-xp-advisor .xpa-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--cs-line, rgba(196, 156, 78, 0.3)) 70%, transparent);
+  border-radius: 2px;
+  background: var(--cs-well, rgba(5, 8, 12, 0.72));
+}
+.wh-xp-advisor .xpa-talent-card .xpa-row,
+.wh-xp-advisor .xpa-elite-card .xpa-row {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.wh-xp-advisor .xpa-item-main,
+.wh-xp-advisor .xpa-row-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.wh-xp-advisor .xpa-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+}
+
+.wh-xp-advisor .xpa-cat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid currentColor;
+}
+.wh-xp-advisor .xpa-cat-ally { color: #5ee39a; background: rgba(34, 118, 72, 0.22); }
+.wh-xp-advisor .xpa-cat-neutral { color: #f0d48a; background: rgba(164, 130, 52, 0.22); }
+.wh-xp-advisor .xpa-cat-enemy { color: #ff8585; background: rgba(154, 42, 42, 0.24); }
+
+.wh-xp-advisor .xpa-badge {
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.36));
+  background: var(--cs-well, rgba(4, 7, 10, 0.8));
+  font-size: 11px;
+  color: var(--cs-rim-hi, #e2c57e);
+}
+.wh-xp-advisor .xpa-muted { font-size: 11.5px; color: var(--cs-muted, #9a9484); }
+.wh-xp-advisor .xpa-cost {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+.wh-xp-advisor .xpa-cost.is-low,
+.wh-xp-advisor .xpa-miss { color: var(--wh-fail, #ff7b7b); }
+.wh-xp-advisor .xpa-cost.is-ok,
+.wh-xp-advisor .xpa-ok { color: var(--wh-ok, #5ee39a); }
+
+.wh-xp-advisor .xpa-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wh-xp-advisor .xpa-search {
+  flex: 1 1 220px;
+  background: var(--cs-well, #070a0f);
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.4));
+  border-radius: 2px;
+  color: var(--cs-ink-hi, #f6edd6);
+  padding: 5px 8px;
+}
+.wh-xp-advisor .xpa-filter-group { display: flex; flex-wrap: wrap; gap: 4px; }
+.wh-xp-advisor .xpa-filter,
+.wh-xp-advisor .xpa-btn-mini,
+.wh-xp-advisor .xpa-btn-del {
+  width: auto;
+  padding: 3px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.38));
+  background: var(--cs-well, rgba(6, 9, 12, 0.84));
+  color: var(--cs-ink, #e2d7be);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.wh-xp-advisor .xpa-filter.is-active,
+.wh-xp-advisor .xpa-btn-mini:hover {
+  border-color: var(--cs-rim-hi, #f0d48a);
+  color: var(--cs-ink-hi, #f6edd6);
+  background: color-mix(in srgb, var(--cs-acc, #b83228) 28%, var(--cs-bg-1, #141820));
+}
+.wh-xp-advisor .xpa-btn-mini:disabled { opacity: 0.55; cursor: default; }
+.wh-xp-advisor .xpa-btn-del:hover { border-color: #ff7b7b; color: #ff7b7b; }
+
+.wh-xp-advisor .xpa-prereq-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.wh-xp-advisor .xpa-tag {
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-size: 11px;
+  border: 1px solid transparent;
+}
+.wh-xp-advisor .xpa-tag-ok {
+  color: #5ee39a;
+  border-color: rgba(94, 227, 154, 0.35);
+  background: rgba(24, 86, 52, 0.22);
+}
+.wh-xp-advisor .xpa-tag-miss {
+  color: #ff9a9a;
+  border-color: rgba(255, 123, 123, 0.36);
+  background: rgba(118, 28, 28, 0.25);
+}
+
+.wh-xp-advisor .xpa-prog-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.wh-xp-advisor .xpa-prog-bar {
+  flex: 1 1 auto;
+  height: 7px;
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.35));
+  background: var(--cs-well, #05070a);
+  overflow: hidden;
+}
+.wh-xp-advisor .xpa-prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cs-rim, #9c7936), var(--cs-rim-hi, #f0d48a));
+}
+.wh-xp-advisor .xpa-prog-pct {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 11.5px;
+  color: var(--cs-rim-hi, #f0d48a);
+  white-space: nowrap;
+}
+
+.wh-xp-advisor .xpa-budget-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 1px solid var(--cs-rim, #8a7347);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-bg-1, #12161e) 90%, var(--cs-rim, #8a7347) 10%);
+  font-size: 12.5px;
+}
+.wh-xp-advisor .xpa-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wh-xp-advisor .xpa-prev-chip {
+  padding: 3px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.4));
+  background: var(--cs-well, rgba(5, 8, 12, 0.78));
+  font-size: 12px;
+}
+.wh-xp-advisor .xpa-prev-chip em { font-style: normal; color: #5ee39a; font-weight: 700; }
+
+.wh-xp-advisor .xpa-owned-pill {
+  padding: 3px 8px;
+  border: 1px solid var(--cs-rim, #8a7347);
+  border-radius: 2px;
+  font-size: 11.5px;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+.wh-xp-advisor .xpa-empty {
+  padding: 16px 10px;
+  text-align: center;
+  font-style: italic;
+  color: var(--cs-muted, #9a9484);
+}
+
+.wh-xp-advisor .xpa-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--cs-line, rgba(196, 156, 78, 0.36));
+  background: color-mix(in srgb, var(--cs-bg-0, #080a0e) 94%, transparent);
+}
+.wh-xp-advisor .xpa-btn-sec,
+.wh-xp-advisor .xpa-btn-pri {
+  padding: 6px 13px;
+  border-radius: 2px;
+  cursor: pointer;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+}
+.wh-xp-advisor .xpa-btn-sec {
+  width: auto;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.4));
+  background: var(--cs-well, rgba(6, 9, 12, 0.85));
+  color: var(--cs-ink, #e2d7be);
+}
+.wh-xp-advisor .xpa-btn-pri {
+  width: auto;
+  border: 1px solid var(--cs-rim-hi, #e2c57e);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cs-acc, #b83228) 38%, var(--cs-bg-1, #181c24)),
+    color-mix(in srgb, var(--cs-acc, #b83228) 22%, var(--cs-bg-0, #0d1016))
+  );
+  color: var(--cs-ink-hi, #f6edd6);
+}
+.wh-xp-advisor .xpa-btn-pri:disabled,
+.wh-xp-advisor .xpa-btn-sec:disabled { opacity: 0.5; cursor: default; }

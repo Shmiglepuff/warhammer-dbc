@@ -30,14 +30,26 @@ const BASE_CHARS = Object.freeze(["ws", "bs", "s", "t", "ag", "int", "per", "wp"
 
 // ── Чистые вспомогательные функции ───────────────────────────────────────────
 
+const _NORM_CACHE = new Map();
+const _NORM_CACHE_MAX = 2048;
+
 function _norm(raw) {
-  return String(raw ?? "")
-    .replace(/[\u2018\u2019\u201A\u201B\u0060\u00B4]/g, "'")
-    .replace(/ё/gi, "е")
-    .replace(/[–—−]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+  if (typeof raw === "string") {
+    const hit = _NORM_CACHE.get(raw);
+    if (hit !== undefined) return hit;
+    const res = raw
+      .replace(/[\u2018\u2019\u201A\u201B\u0060\u00B4]/g, "'")
+      .replace(/ё/gi, "е")
+      .replace(/[–—−]/g, "-")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+    if (_NORM_CACHE.size >= _NORM_CACHE_MAX) _NORM_CACHE.clear();
+    _NORM_CACHE.set(raw, res);
+    return res;
+  }
+  if (raw == null) return "";
+  return _norm(String(raw));
 }
 
 function _halfUp(n) {
@@ -158,11 +170,18 @@ function _countItem(actor, pattern, types = ["talent", "trait"]) {
 }
 
 function _eliteNamesOf(actor) {
+  const sys = actor?.system;
+  if (!sys) return [];
+  const raw = sys.eliteArchetypes ?? sys.elites;
+  const rawSingle = sys.eliteArchetype || sys.elite;
+  if (!rawSingle && (!raw || (Array.isArray(raw) && raw.length === 0))) return [];
   const out = [];
-  const raw = actor?.system?.eliteArchetypes ?? actor?.system?.elites ?? [];
   if (Array.isArray(raw)) {
-    for (const e of raw) {
-      const nm = _norm(typeof e === "string" ? e : (e?.name || e?.key || ""));
+    for (let i = 0; i < raw.length; i++) {
+      const e = raw[i];
+      const v = typeof e === "string" ? e : (e?.name || e?.key || "");
+      if (!v) continue;
+      const nm = _norm(v);
       if (nm) out.push(nm);
     }
   } else if (typeof raw === "string" && raw.trim()) {
@@ -171,8 +190,10 @@ function _eliteNamesOf(actor) {
       if (nm) out.push(nm);
     }
   }
-  const single = _norm(actor?.system?.eliteArchetype || actor?.system?.elite || "");
-  if (single) out.push(single);
+  if (rawSingle) {
+    const single = _norm(rawSingle);
+    if (single) out.push(single);
+  }
   return out;
 }
 
@@ -2008,14 +2029,105 @@ export const ELITES_WAVE5_SPECS = Object.freeze({
 // 3. Единый рантайм-API L1 для modifiers / talent-mechanics / profile / absorption
 // ═════════════════════════════════════════════════════════════════════════════
 
+// Предкомпилированный битовый индекс паттернов для O(1) сопоставления по имени предмета.
+const _W5B_SPEC_INDEX = Object.freeze(
+  Object.entries(ELITES_WAVE5_SPECS).map(([key, spec], bit) => {
+    const pat = ELITE_PATTERNS[key];
+    return Object.freeze({
+      key,
+      spec,
+      bitMask: 1 << bit,
+      elite: pat?.elite || [],
+      traitRe: pat?.traits?.length ? new RegExp(pat.traits.map(r => `(?:${r.source})`).join("|")) : null,
+      talentRe: pat?.talents?.length ? new RegExp(pat.talents.map(r => `(?:${r.source})`).join("|")) : null
+    });
+  })
+);
+const _W5B_ALL_TRAITS_RE = new RegExp(
+  Object.values(ELITE_PATTERNS).flatMap(p => p.traits).map(r => `(?:${r.source})`).join("|")
+);
+const _W5B_ALL_TALENTS_RE = new RegExp(
+  Object.values(ELITE_PATTERNS).flatMap(p => p.talents).map(r => `(?:${r.source})`).join("|")
+);
+
+const _W5B_TRAIT_MASK_CACHE = new Map();
+const _W5B_TALENT_MASK_CACHE = new Map();
+const _W5B_ELITE_MASK_CACHE = new Map();
+const _W5B_MASK_CACHE_MAX = 2048;
+
+function _w5bTraitMask(rawName) {
+  if (typeof rawName !== "string") rawName = rawName == null ? "" : String(rawName);
+  if (!rawName) return 0;
+  const hit = _W5B_TRAIT_MASK_CACHE.get(rawName);
+  if (hit !== undefined) return hit;
+  const n = _norm(rawName);
+  let mask = 0;
+  if (n && _W5B_ALL_TRAITS_RE.test(n)) {
+    for (let i = 0; i < _W5B_SPEC_INDEX.length; i++) {
+      const e = _W5B_SPEC_INDEX[i];
+      if (e.traitRe && e.traitRe.test(n)) mask |= e.bitMask;
+    }
+  }
+  if (_W5B_TRAIT_MASK_CACHE.size >= _W5B_MASK_CACHE_MAX) _W5B_TRAIT_MASK_CACHE.clear();
+  _W5B_TRAIT_MASK_CACHE.set(rawName, mask);
+  return mask;
+}
+
+function _w5bTalentMask(rawName) {
+  if (typeof rawName !== "string") rawName = rawName == null ? "" : String(rawName);
+  if (!rawName) return 0;
+  const hit = _W5B_TALENT_MASK_CACHE.get(rawName);
+  if (hit !== undefined) return hit;
+  const n = _norm(rawName);
+  let mask = 0;
+  if (n && _W5B_ALL_TALENTS_RE.test(n)) {
+    for (let i = 0; i < _W5B_SPEC_INDEX.length; i++) {
+      const e = _W5B_SPEC_INDEX[i];
+      if (e.talentRe && e.talentRe.test(n)) mask |= e.bitMask;
+    }
+  }
+  if (_W5B_TALENT_MASK_CACHE.size >= _W5B_MASK_CACHE_MAX) _W5B_TALENT_MASK_CACHE.clear();
+  _W5B_TALENT_MASK_CACHE.set(rawName, mask);
+  return mask;
+}
+
+function _w5bEliteMask(normElite) {
+  if (!normElite) return 0;
+  const hit = _W5B_ELITE_MASK_CACHE.get(normElite);
+  if (hit !== undefined) return hit;
+  let mask = 0;
+  for (let i = 0; i < _W5B_SPEC_INDEX.length; i++) {
+    const e = _W5B_SPEC_INDEX[i];
+    for (let j = 0; j < e.elite.length; j++) {
+      if (e.elite[j].test(normElite)) { mask |= e.bitMask; break; }
+    }
+  }
+  if (_W5B_ELITE_MASK_CACHE.size >= _W5B_MASK_CACHE_MAX) _W5B_ELITE_MASK_CACHE.clear();
+  _W5B_ELITE_MASK_CACHE.set(normElite, mask);
+  return mask;
+}
+
 /**
  * Список совпавших спецификаций элит Волны 5B для актора.
  */
 export function matchWave5Elites(actor) {
   if (!actor) return [];
+  let mask = 0;
+  const elites = _eliteNamesOf(actor);
+  for (let i = 0; i < elites.length; i++) mask |= _w5bEliteMask(elites[i]);
+  const list = _actorItems(actor);
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    if (!it || it.system?.disabled) continue;
+    const t = it.type;
+    if (t === "trait") mask |= _w5bTraitMask(it.name);
+    else if (t === "talent" || t === "ability") mask |= _w5bTalentMask(it.name);
+  }
+  if (mask === 0) return [];
   const matched = [];
-  for (const [key, spec] of Object.entries(ELITES_WAVE5_SPECS)) {
-    if (_matchesElite(actor, key)) matched.push(spec);
+  for (let i = 0; i < _W5B_SPEC_INDEX.length; i++) {
+    const e = _W5B_SPEC_INDEX[i];
+    if (mask & e.bitMask) matched.push(e.spec);
   }
   return matched;
 }

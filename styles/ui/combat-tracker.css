@@ -729,3 +729,74 @@ html.wh-theme-night :is(#combat, #combat-popout, .combat-sidebar) .token-initiat
   color: var(--rt-muted, var(--u-dim));
   font-family: var(--wf-data, "WH Tektur", sans-serif);
 }
+
+/* ── Tracker 2.0: компактная тактическая полоса строки бойца и 5-кнопочная панель ГМа ── */
+:is(#combat, #combat-popout, .combat-sidebar) .whc-gm-bar {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+}
+.whc-v2-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+  padding: 2px 4px;
+  border: 1px solid rgba(182, 145, 76, 0.28);
+  border-radius: 2px;
+  background: rgba(12, 16, 18, 0.82);
+  font-size: 10px;
+  line-height: 1.15;
+}
+.whc-v2-row.is-active {
+  border-color: rgba(232, 202, 130, 0.55);
+  background: rgba(19, 25, 29, 0.92);
+}
+.whc-v2-budget { display: inline-flex; align-items: center; gap: 4px; }
+.whc-v2-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px;
+  border: 1px solid rgba(182, 145, 76, 0.35);
+  background: #0c1012;
+  color: #b5c6bc;
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.whc-v2-stat b { color: #e8ca82; }
+.whc-v2-stat.is-empty { opacity: 0.5; }
+.whc-v2-stat.is-empty b { color: #ff7a7a; }
+.whc-v2-pills { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+.whc-v2-pill {
+  padding: 1px 4px;
+  border-radius: 2px;
+  border: 1px solid rgba(182, 145, 76, 0.4);
+  background: #13191d;
+  color: #e5dac2;
+  font-weight: 700;
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+.whc-v2-pill.is-crit { border-color: #d94c4c; background: rgba(130, 24, 24, 0.55); color: #ffd4d4; }
+.whc-v2-pill.is-fire { border-color: #e87a24; background: rgba(130, 52, 12, 0.55); color: #ffe0bd; }
+.whc-v2-pill.is-warn { border-color: #c99738; background: rgba(96, 68, 16, 0.5); color: #f8dfa2; }
+.whc-v2-pill.is-ow { border-color: #5bf0a8; background: rgba(18, 72, 54, 0.65); color: #9effcf; }
+.whc-v2-pill.is-muted { border-color: #5b6a6e; background: rgba(24, 30, 34, 0.7); color: #a7b6ba; }
+.whc-v2-acts { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+.whc-v2-btn {
+  width: 20px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(182, 145, 76, 0.45);
+  border-radius: 2px;
+  background: #13191d;
+  color: #d8c7a0;
+  font-size: 9.5px;
+  cursor: pointer;
+}
+.whc-v2-btn:hover { border-color: #e8ca82; color: #ffffff; background: #1d262c; }
+.whc-v2-btn.is-next { border-color: #5bf0a8; color: #5bf0a8; }

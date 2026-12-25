@@ -13,6 +13,9 @@ import {
   getPartyActors, resolveSkillKey, resolveStatusId,
   rollSkillCheck, applyDamage, toggleCondition, grantAward, transferPartyToScene
 } from "./adapter.mjs";
+import {
+  executeGroupSaveTag, executeTemplateTag, registerRuleEnrichers
+} from "../rule-enrichers.mjs";
 
 const CMD_MAP = Object.freeze({
   check: "check", проверка: "check", чек: "check",
@@ -28,24 +31,32 @@ const CMD_MAP = Object.freeze({
   terror: "terror", ужас: "terror",
   hack: "hack", взлом: "hack",
   wave: "wave", волна: "wave",
-  trade: "trade", торговля: "trade", биржа: "trade", рынок: "trade"
+  trade: "trade", торговля: "trade", биржа: "trade", рынок: "trade",
+  template: "template", шаблон: "template",
+  groupsave: "groupsave", спасбросок: "groupsave", спас: "groupsave",
+  swarm: "swarm", залп: "swarm", рой: "swarm",
+  squad: "squad", отряд: "squad", когезия: "squad"
 });
 
 const CMD_META = Object.freeze({
-  check:  { icon: "fa-solid fa-dice-d20",      gmOnly: false, label: "Проверка" },
-  damage: { icon: "fa-solid fa-burst",         gmOnly: true,  label: "Урон" },
-  status: { icon: "fa-solid fa-bolt",          gmOnly: true,  label: "Статус" },
-  award:  { icon: "fa-solid fa-award",         gmOnly: true,  label: "Награда" },
-  scene:  { icon: "fa-solid fa-map",           gmOnly: true,  label: "Сцена" },
-  sound:  { icon: "fa-solid fa-volume-high",   gmOnly: true,  label: "Звук" },
-  music:  { icon: "fa-solid fa-music",         gmOnly: true,  label: "Музыка" },
-  show:   { icon: "fa-solid fa-image",         gmOnly: true,  label: "Показать" },
-  clock:  { icon: "fa-solid fa-clock",         gmOnly: true,  label: "Часы" },
-  veil:   { icon: "fa-solid fa-hand-sparkles", gmOnly: true,  label: "Завеса" },
-  terror: { icon: "fa-solid fa-skull",         gmOnly: true,  label: "Ужас" },
-  hack:   { icon: "fa-solid fa-key",           gmOnly: true,  label: "Взлом" },
-  wave:   { icon: "fa-solid fa-skull-crossbones", gmOnly: true, label: "Волна" },
-  trade:  { icon: "fa-solid fa-scale-balanced", gmOnly: false, label: "Торговля" }
+  check:     { icon: "fa-solid fa-dice-d20",      gmOnly: false, label: "Проверка" },
+  damage:    { icon: "fa-solid fa-burst",         gmOnly: true,  label: "Урон" },
+  status:    { icon: "fa-solid fa-bolt",          gmOnly: true,  label: "Статус" },
+  award:     { icon: "fa-solid fa-award",         gmOnly: true,  label: "Награда" },
+  scene:     { icon: "fa-solid fa-map",           gmOnly: true,  label: "Сцена" },
+  sound:     { icon: "fa-solid fa-volume-high",   gmOnly: true,  label: "Звук" },
+  music:     { icon: "fa-solid fa-music",         gmOnly: true,  label: "Музыка" },
+  show:      { icon: "fa-solid fa-image",         gmOnly: true,  label: "Показать" },
+  clock:     { icon: "fa-solid fa-clock",         gmOnly: true,  label: "Часы" },
+  veil:      { icon: "fa-solid fa-hand-sparkles", gmOnly: true,  label: "Завеса" },
+  terror:    { icon: "fa-solid fa-skull",         gmOnly: true,  label: "Ужас" },
+  hack:      { icon: "fa-solid fa-key",           gmOnly: true,  label: "Взлом" },
+  wave:      { icon: "fa-solid fa-skull-crossbones", gmOnly: true, label: "Волна" },
+  trade:     { icon: "fa-solid fa-scale-balanced", gmOnly: false, label: "Торговля" },
+  template:  { icon: "fa-solid fa-bullseye",      gmOnly: false, label: "Шаблон" },
+  groupsave: { icon: "fa-solid fa-users-shield",  gmOnly: true,  label: "Спасбросок" },
+  swarm:     { icon: "fa-solid fa-crosshairs",    gmOnly: true,  label: "Залп" },
+  squad:     { icon: "fa-solid fa-shield-halved", gmOnly: false, label: "Отряд" }
 });
 
 /** Разобрать строку внутри [[/...]] в структуру { cmd, args, label } (100% Node-тестируемая). */
@@ -185,7 +196,7 @@ async function runEnricherAction(cmd, args) {
   if (cmd === "terror") {
     const sc = globalThis.canvas?.scene;
     if (!sc) return refuse("Нет активной сцены.");
-    const lightHit = args.match(/\b(bright|normal|dim|dark|яркий|свет|полутьма|тьма)\b/i)?.[1] || "";
+    const lightHit = args.match(/(?:^|[\s,;|(])(bright|normal|dim|dark|яркий|свет|полутьма|тьма)(?=$|[\s,;|)])/i)?.[1] || "";
     const lightMap = { bright: "bright", normal: "normal", dim: "dim", dark: "dark", яркий: "bright", свет: "normal", полутьма: "dim", тьма: "dark" };
     const light = lightMap[normName(lightHit)] || undefined;
     const numM = args.match(/([+-]?\d+)/);
@@ -215,6 +226,28 @@ async function runEnricherAction(cmd, args) {
     const hit = getActiveTradeMarkets().find(m => normName(m.key) === q || normName(m.name).includes(q) || normName(m.short).includes(q));
     return api?.openTradeExchange?.(hit ? { marketKey: hit.key } : undefined);
   }
+
+  if (cmd === "template") {
+    return executeTemplateTag(args || "blast 4");
+  }
+
+  if (cmd === "groupsave") {
+    return executeGroupSaveTag(args || "fear 0");
+  }
+
+  if (cmd === "swarm") {
+    const api = globalThis.game?.warhammerDBC;
+    const fn = api?.openGmSwarmDialog || api?.openSwarmSalvo || api?.openSwarmCombat || api?.openSwarmAttack || api?.openMassAttack || api?.openBattleHQ;
+    if (typeof fn === "function") return fn(args ? { query: args } : undefined);
+    return refuse("Инструмент залпа / роя пока не подключён.");
+  }
+
+  if (cmd === "squad") {
+    const api = globalThis.game?.warhammerDBC;
+    if (typeof api?.openSquadCohesion === "function") return api.openSquadCohesion();
+    const m = await import("../squad-cohesion.mjs");
+    return m.openSquadCohesion();
+  }
   return null;
 }
 
@@ -222,6 +255,7 @@ let _enrichersWired = false;
 export function registerGmConsoleEnrichers() {
   if (_enrichersWired) return;
   _enrichersWired = true;
+  registerRuleEnrichers();
 
   const list = globalThis.CONFIG?.TextEditor?.enrichers;
   if (Array.isArray(list)) {
@@ -271,13 +305,21 @@ export async function openEnrichersGuideDialog() {
     ["[[/veil +2 Ритуал]]", "Сдвинуть Завесу Варпа текущей сцены"],
     ["[[/terror +1 dark]] · [[/hack]]", "Ужас/Свет сцены (Liber Noctis) или открыть Пульт Взломов ГМа"],
     ["[[/wave Засада]] / [[/волна Засада]]", "Выпустить сохранённую волну подкреплений сеткой на сцену и в бой"],
-    ["[[/trade]] / [[/торговля Чёрный]]", "Открыть Биржу и Обмен (опционально — сразу на указанной площадке)"]
+    ["[[/trade]] / [[/торговля Чёрный]]", "Открыть Биржу и Обмен (опционально — сразу на указанной площадке)"],
+    ["[[/template blast 4]] / [[/шаблон spray 30]]", "Разместить умный тактический шаблон (Blast / Spray / Flame / Psychic)"],
+    ["[[/groupsave fear -10]] / [[/спасбросок pinning -20]]", "Открыть диалог группового спасброска ГМа для выделенных/целевых токенов"],
+    ["[[/swarm]] / [[/залп]]", "Открыть панель массового залпа / роя противников"],
+    ["[[/squad]] / [[/отряд]]", "Открыть окно Отрядного режима и Когезии"],
+    ["@Check[awareness+10|Обнаружить засаду]", "Кликабельный тест характеристики (wp-20, СВ-10) или навыка (dodge+0, Бдительность+10)"],
+    ["@Damage[2d10+4 E Pen 6|Плазменный разряд]", "Бросок и применение урона (I/R/E/X, Pen/Прб, loc=Голова) к выделенным/целям"],
+    ["@Template[blast 4|Осколочная]", "Разместить шаблон (blast / spray / flame / psychic) в 1 клик"],
+    ["@GroupSave[pinning -20|Шквал огня]", "Открыть предзаполненный групповой спасбросок (fear / pinning / dodge_blast / poison)"]
   ];
   const html = `<table class="gmc-mini-tbl"><thead><tr><th>Тег</th><th>Действие</th></tr></thead><tbody>`
     + rows.map(([code, desc]) => `<tr><td><code>${esc(code)}</code></td><td>${esc(desc)}</td></tr>`).join("")
     + `</tbody></table>`;
   return DialogV2?.prompt?.({
-    window: { title: "Справочник 13 inline-тегов Warhammer DBC" },
+    window: { title: "Справочник интерактивных тегов Warhammer DBC" },
     classes: ["warhammer-dbc", "wh-gmc-dlg"],
     position: { width: 680 },
     content: html,

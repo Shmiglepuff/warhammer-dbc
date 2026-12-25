@@ -1,6 +1,3 @@
-import { registerBeastMaster } from "../elite/beast-master.mjs";
-import { registerSuccubusActiveHooks } from "../elite/succubus-active.mjs";
-import { registerBladeEvents } from "../elite/blades.mjs";
 // module/boot/init.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { refreshEnvWidget, refreshEnvironment } from "../apps/environment.mjs";
 import { registerHooks } from "../hooks.mjs";
@@ -43,6 +40,9 @@ import { installPerf } from "../helpers/perf.mjs";
 import { installScrollKeeper } from "../helpers/scroll-keeper.mjs";
 import { registerToadSettings } from "../helpers/toad-rules.mjs";
 import { registerHouseruleSettings } from "../helpers/houserules.mjs";
+import { resolveActor } from "../helpers/actor-resolve.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
+import { registerGmRequestHandler, isPlainObject, hasOwnerPerm } from "../helpers/socket-auth.mjs";
 import { WarhammerCharacterSheet } from "../sheets/actor-sheet.mjs";
 import { WarhammerDaemonSheet } from "../sheets/daemon-sheet.mjs";
 import { WarhammerDemonPrinceSheet } from "../sheets/demon-prince-sheet.mjs";
@@ -51,6 +51,22 @@ import { WarhammerItemSheet } from "../sheets/item-sheet.mjs";
 import { WarhammerShipSheet } from "../sheets/ship-sheet.mjs";
 import { WarhammerStarSystemSheet } from "../sheets/star-system-sheet.mjs";
 import { WarhammerVehicleSheet } from "../sheets/vehicle-sheet.mjs";
+
+const _deferReady = (fn, timeout = 800) => {
+  if (typeof globalThis.requestIdleCallback === "function") {
+    globalThis.requestIdleCallback(() => fn(), { timeout });
+  } else {
+    setTimeout(fn, 16);
+  }
+};
+
+const _rerenderOpenApp = (appId) => {
+  try {
+    const inst = foundry?.applications?.instances?.get?.(appId)
+      || Object.values(ui?.windows || {}).find(w => w?.id === appId);
+    if (inst?.rendered) inst.render();
+  } catch { /* ignore */ }
+};
 
 // ─── Инициализация ────────────────────────────────────────────────────────────
 
@@ -65,14 +81,79 @@ Hooks.once("init", () => {
     .then(m => m.endXenosBattle(combat)).catch(e => console.error("Warhammer DBC | Саэдат", e)));
   Hooks.on("updateWorldTime", () => import("../elite/xenos.mjs")
     .then(m => m.expireXenosForms()).catch(e => console.error("Warhammer DBC | Облики", e)));
-  Hooks.once("ready", registerBladeEvents);
-  Hooks.once("ready", registerBeastMaster);
-  Hooks.once("ready", registerSuccubusActiveHooks);
+  Hooks.once("ready", () => import("../elite/blades.mjs")
+    .then(m => m.registerBladeEvents()).catch(e => console.error("Warhammer DBC | Клинки Судьбы", e)));
+  Hooks.once("ready", () => import("../elite/beast-master.mjs")
+    .then(m => m.registerBeastMaster()).catch(e => console.error("Warhammer DBC | Укротитель зверей", e)));
+  Hooks.once("ready", () => import("../elite/succubus-active.mjs")
+    .then(m => m.registerSuccubusActiveHooks()).catch(e => console.error("Warhammer DBC | Суккуба", e)));
   Hooks.once("ready", () => import("../elite/chaos-cycle.mjs")
     .then(m => m.registerChaosEvents()).catch(e => console.error("Warhammer DBC | Пакты", e)));
   Hooks.once("ready", () => import("../elite/loyal.mjs")
     .then(m => m.registerLoyalEvents()).catch(e => console.error("Warhammer DBC | Элитные архетипы", e)));
   Hooks.once("ready", () => scheduleDeferredTemplateWarmup(4, 3000));
+  Hooks.once("ready", () => _deferReady(() => import("../apps/void-tactical-grid.mjs")
+    .then(m => { m.initVoidTacticalGrid(); m.refreshVoidTacticalGrid(); })
+    .catch(e => console.warn("warhammer-dbc | void-tactical-grid:", e)), 1000));
+  Hooks.once("ready", () => _deferReady(() => import("../apps/combat-vfx.mjs")
+    .then(m => { m.initCombatVfx(); m.refreshOverwatchCones(); })
+    .catch(e => console.warn("warhammer-dbc | combat-vfx:", e)), 1000));
+  Hooks.once("ready", () => _deferReady(() => import("../apps/token-rings-v14.mjs")
+    .then(m => { m.initDynamicTokenRings(); m.refreshAllTokenRings(); })
+    .catch(e => console.warn("warhammer-dbc | token-rings-v14:", e)), 1100));
+  Hooks.once("ready", () => _deferReady(() => import("../apps/combat-telemetry.mjs")
+    .then(m => {
+      m.registerCombatTelemetry();
+      document?.querySelectorAll?.(".wh-open-telemetry-btn")?.forEach(btn => {
+        if (btn.dataset.whCtBound) return;
+        btn.dataset.whCtBound = "1";
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          Promise.resolve(ensureStyle("combat-telemetry")).then(() => m.openCombatTelemetry(btn.dataset.telemetryId || ""));
+        });
+      });
+    })
+    .catch(e => console.warn("warhammer-dbc | combat-telemetry:", e)), 1200));
+  Hooks.once("ready", () => {
+    registerGmRequestHandler("squadModeAction", async (payload, requester) => {
+      if (!isPlainObject(payload) || !requester || !game?.user || game.user !== game.users?.activeGM) return;
+      const m = await import("../apps/squad-cohesion.mjs");
+      m.registerSquadCohesion();
+      const st = m.loadSquadModeState();
+      const op = String(payload.op || "");
+      const actorOf = (id) => { const s = String(id || "").trim(); return s ? resolveActor({ id: s }) : null; };
+      const owns = (a) => Boolean(a && (requester.isGM || hasOwnerPerm(a, requester)));
+      const isLeaderOwner = requester.isGM || owns(actorOf(st?.leaderId));
+      const canActivate = isLeaderOwner || (st?.members || []).some(mb => mb.mode === "squad" && owns(actorOf(mb.actorId)));
+      if (op === "setMode") {
+        const actorId = String(payload.actorId || "").trim();
+        const mode = payload.mode === "solo" ? "solo" : (payload.mode === "squad" ? "squad" : "");
+        if (mode && owns(actorOf(actorId))) await m.setMemberSquadMode(actorId, mode);
+      } else if (op === "activateAbility" && canActivate) {
+        await m.activateSquadAbility(String(payload.abilityId || ""), { actor: actorOf(payload.actorId) });
+      } else if (op === "endAbility" && isLeaderOwner) {
+        await m.endSquadAbility({ clearSustained: payload.clearSustained !== false, postChat: Boolean(payload.postChat) });
+      } else if (op === "adjustCohesion" && isLeaderOwner) {
+        await m.adjustCohesion(Number(payload.delta) || 0, {
+          reason: String(payload.reason || ""),
+          postChat: payload.postChat !== false,
+          actorName: String(payload.actorName || requester.name || "")
+        });
+      }
+    });
+    registerGmRequestHandler("lootStashAction", async (payload, requester) => {
+      if (!isPlainObject(payload) || !requester || !game?.user || game.user !== game.users?.activeGM) return;
+      const m = await import("../apps/loot-acquisition.mjs");
+      m.registerLootAcquisition();
+      if (payload.op === "claim") {
+        const actorId = String(payload.actorId || "").trim();
+        const actor = actorId ? resolveActor({ id: actorId }) : null;
+        if (!actor || actor.type !== "character" || (!requester.isGM && !hasOwnerPerm(actor, requester))) return;
+        await m.requestClaimLootItem({ itemId: String(payload.itemId || ""), actorId, qty: Number(payload.qty) || 1 });
+      }
+    });
+  });
 
   registerHandlebarsHelpers();
   installScrollKeeper();   // прокрутка всех окон переживает перерисовку
@@ -277,6 +358,94 @@ Hooks.once("init", () => {
   });
   // Командование (DoomBC, стр. 51–52): отряды, Слаженность, Риск, Присутствие и активные Команды.
   registerCommandSystem();
+  // Отрядный режим и Когезия (Solo ↔ Squad, пул Когезии, тактические способности отряда).
+  if (!game.settings.settings?.has?.("warhammer-dbc.squadModeState")) {
+    game.settings.register("warhammer-dbc", "squadModeState", {
+      name: "Состояние Отрядного режима и Когезии",
+      hint: "Партийная Когезия, доктрина, режимы бойцов и активные тактические приказы.",
+      scope: "world", config: false, type: Object,
+      default: {
+        name: "Ударный Отряд",
+        faction: "deathwatch",
+        leaderId: "",
+        cohesion: 5,
+        maxCohesion: 5,
+        bonusMod: 0,
+        activeAbilityId: "",
+        sustainedAbilityId: "",
+        members: [],
+        log: []
+      },
+      onChange: () => _rerenderOpenApp("wh-squad-cohesion")
+    });
+  }
+  // Тактическая сетка пустотных кораблей и встроенные PIXI боевые VFX / оверлей Перехвата.
+  if (!game.settings.settings?.has?.("warhammer-dbc.enableVoidTacticalGrid")) {
+    game.settings.register("warhammer-dbc", "enableVoidTacticalGrid", {
+      name: "Тактическая сетка пустотного боя",
+      hint: "При выборе токена корабля отображает на канвасе дуги обстрела (Н/ЛБ/ПБ/К/НП), кольца дальности в ПЕ, траекторию поворота и маркеры ордонанса.",
+      scope: "client", config: true, type: Boolean, default: true,
+      onChange: () => import("../apps/void-tactical-grid.mjs").then(m => m.refreshVoidTacticalGrid()).catch(() => {})
+    });
+  }
+  if (!game.settings.settings?.has?.("warhammer-dbc.enableCombatVfx")) {
+    game.settings.register("warhammer-dbc", "enableCombatVfx", {
+      name: "Боевые визуальные эффекты (PIXI VFX)",
+      hint: "Включает лёгкие встроенные анимации трассеров, лучей, щитов и варп-импульсов на канвасе (уважает prefers-reduced-motion).",
+      scope: "client", config: true, type: Boolean, default: true
+    });
+  }
+  if (!game.settings.settings?.has?.("warhammer-dbc.enableOverwatchOverlay")) {
+    game.settings.register("warhammer-dbc", "enableOverwatchOverlay", {
+      name: "Сектор перехвата (Overwatch) на канвасе",
+      hint: "Отображает янтарный тактический конус 45° для всех видимых токенов в режиме Дозора (Overwatch).",
+      scope: "client", config: true, type: Boolean, default: true,
+      onChange: () => import("../apps/combat-vfx.mjs").then(m => m.refreshOverwatchCones()).catch(() => {})
+    });
+  }
+  // Разбор сражения (боевая телеметрия) и настройки онбординг-тура для новых игроков.
+  if (!game.settings.settings?.has?.("warhammer-dbc.combatTelemetryHistory")) {
+    game.settings.register("warhammer-dbc", "combatTelemetryHistory", {
+      name: "История боевой телеметрии",
+      hint: "Снимок текущего боя и последние 8 отчётов Разбора сражения.",
+      scope: "world", config: false, type: Object,
+      default: { active: null, history: [] },
+      onChange: () => _rerenderOpenApp("wh-combat-telemetry")
+    });
+  }
+  if (!game.settings.settings?.has?.("warhammer-dbc.onboardingCompleted")) {
+    game.settings.register("warhammer-dbc", "onboardingCompleted", {
+      name: "Онбординг-тур завершён",
+      hint: "Отмечает, что короткий интерактивный тур по интерфейсу Warhammer DBC уже пройден или пропущен.",
+      scope: "client", config: true, type: Boolean, default: false
+    });
+  }
+  // Foundry v14 Dynamic Token Rings, Симулятор Варп-перехода и Сундук Трофеев / Приобретение.
+  if (!game.settings.settings?.has?.("warhammer-dbc.enableDynamicTokenRings")) {
+    game.settings.register("warhammer-dbc", "enableDynamicTokenRings", {
+      name: "Динамические кольца токенов (Foundry v14)",
+      hint: "Автоматическая подсветка и вспышки нативных колец токенов v14: активный ход, крит/кровотечение, Перехват, блок щита и Варп-феномены.",
+      scope: "client", config: true, type: Boolean, default: true,
+      onChange: () => import("../apps/token-rings-v14.mjs").then(m => m.refreshAllTokenRings()).catch(() => {})
+    });
+  }
+  if (!game.settings.settings?.has?.("warhammer-dbc.warpVoyageHistory")) {
+    game.settings.register("warhammer-dbc", "warpVoyageHistory", {
+      name: "Журнал Варп-переходов",
+      hint: "История последних 10 симулированных Варп-переходов кампании.",
+      scope: "world", config: false, type: Array, default: [],
+      onChange: () => _rerenderOpenApp("wh-warp-voyage")
+    });
+  }
+  if (!game.settings.settings?.has?.("warhammer-dbc.partyLootStash")) {
+    game.settings.register("warhammer-dbc", "partyLootStash", {
+      name: "Сундук Трофеев Отряда",
+      hint: "Общий сундук добычи и казны отряда с раздачей предметов игрокам.",
+      scope: "world", config: false, type: Object,
+      default: { name: "Сундук Трофеев Отряда", thrones: 0, profitNote: "", items: [] },
+      onChange: () => _rerenderOpenApp("wh-loot-acquisition")
+    });
+  }
   // Интегрированные эффекты погоды, регионы-укрытия (RegionBehavior) и авто-штрафы.
   registerWeatherSystem();
   // Боевой Режиссёр: учёт ОД/Реакций, авто-резолв атак, авто-фокус хода, авто-отметка павших.

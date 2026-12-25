@@ -37,12 +37,31 @@ export function pact(actor, rules, id) {
   const stage = owned ? clamp(saved.stage ?? level,5) : 0;
   return {saved,stage,owned:!!owned,active:stage>=2 && !!saved.toggles?.[id===56?"combatForm":"dreadForm"]};
 }
+const _CHAOS_RULE_CACHE = new Map();
+const _CHAOS_RULE_CACHE_MAX = 2048;
+function _chaosRuleFast(item) {
+  if (!item || item.system?.disabled) return null;
+  const t = item.type;
+  if (t !== "trait" && t !== "talent" && t !== "ability") return null;
+  const rawName = item.name;
+  if (typeof rawName === "string") {
+    const hit = _CHAOS_RULE_CACHE.get(rawName);
+    if (hit !== undefined) return hit;
+    const res = chaosRule(item) || null;
+    if (_CHAOS_RULE_CACHE.size >= _CHAOS_RULE_CACHE_MAX) _CHAOS_RULE_CACHE.clear();
+    _CHAOS_RULE_CACHE.set(rawName, res);
+    return res;
+  }
+  return chaosRule(item) || null;
+}
+
 export function chaosClock(actor) {
   const g = globalThis.game;
   const c = g?.combat?.started ? g.combat : null;
-  const turns = c?.turns || [];
+  if (!c) return {id:"",round:0,turn:0,own:-1,scene:g?.scenes?.current?.id || "",time:int(g?.time?.worldTime)};
+  const turns = c.turns || [];
   const own = turns.findIndex(t=>t.actor === actor || (actor?.id && t.actorId===actor.id && (!actor.isToken || t.tokenId===actor.token?.id)));
-  return {id:c?.id || "",round:int(c?.round),turn:int(c?.turn),own,scene:g?.scenes?.current?.id || "",time:int(g?.time?.worldTime)};
+  return {id:c.id || "",round:int(c.round),turn:int(c.turn),own,scene:g?.scenes?.current?.id || "",time:int(g?.time?.worldTime)};
 }
 // until = номер Раунда окончания, turn = номер Хода окончания (не включительно).
 export function readStamp(clock, stamp, fallback=0) {
@@ -52,17 +71,34 @@ export function readStamp(clock, stamp, fallback=0) {
   return stamp.v ?? fallback;
 }
 export function chaosState(actor, items=actor?.items, system=actor?.system) {
-  const all=items?.contents || [...(items || [])];
-  const rules = new Set(all.map(chaosRule).filter(Boolean));
+  const all = Array.isArray(items) ? items : (Array.isArray(items?.contents) ? items.contents : [...(items || [])]);
+  const rules = new Set();
+  for (let i = 0; i < all.length; i++) {
+    const r = _chaosRuleFast(all[i]);
+    if (r) rules.add(r);
+  }
   const clock=chaosClock(actor);
-  const fields=flags(actor).chaosElite || {};
-  const read=(k,fallback)=>readStamp(clock,fields[k],fallback);
-  if(read("orders") || read("steed") || read("machineCommand") || read("enemyBook") || read("injection") || read("victory") || read("avatar") || read("paralysis"))rules.add("received");
+  const fDbc = flags(actor);
+  const rawFields = fDbc.chaosElite;
+  const fields = rawFields || {};
+  const read=(k,fallback)=>rawFields ? readStamp(clock,rawFields[k],fallback) : fallback;
+  if (rawFields && (read("orders") || read("steed") || read("machineCommand") || read("enemyBook") || read("injection") || read("victory") || read("avatar") || read("paralysis"))) {
+    rules.add("received");
+  }
   const has=k=>rules.has(k);
   const active=k=>has(k) && read(k);
-  const cor=corruption(actor)+int(active("sin"));
+  const hasAny = rules.size > 0;
+  const cor=corruption(actor)+(hasAny ? int(active("sin")) : 0);
   const half=Math.ceil(cor/2);
   const cap=Math.floor(int(system?.characteristics?.ag?.total)/10);
+  if (!hasAny) {
+    const hasEngines = Boolean(fDbc.eliteEngines || flags(actor,"warhammer-dbc-automation").eliteEngines);
+    const emptyPact = () => ({saved:{},stage:0,owned:false,active:false});
+    return {actor,all,system,rules,has,clock,fields,read,active,cor,half,cap,momentum:0,music:false,musicPower:0,ws:0,agony:0,
+      vampire:hasEngines ? pact(actor,rules,56) : emptyPact(),
+      revenant:hasEngines ? pact(actor,rules,58) : emptyPact(),
+      cogitor:hasEngines ? pact(actor,rules,59) : emptyPact()};
+  }
   const momentum=clamp(active("momentum"),cap);
   const music=active("music");
   const musicPower=music ? int(music.degree)*clamp(music.mode,3) : 0;
@@ -134,6 +170,7 @@ export function chaosNetDamage(actor,{netDamage,armorKey,damageData={},armorNote
 
 export function chaosNaturalArmor(ctx,machineAP,natArmourAP) {
   const s = ctx.chaos=chaosState(ctx.actor,ctx.items,ctx.system);
+  if (!s.rules.size) return {machineAP,natArmourAP};
   if (s.cogitor.stage) machineAP=Math.max(machineAP,s.cogitor.stage);
   if(s.has("divine") || s.read("steed"))natArmourAP=Math.max(natArmourAP,8);
   if(s.has("divine"))s.divineBody=int(10-Math.max(natArmourAP,machineAP));

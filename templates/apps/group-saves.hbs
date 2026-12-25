@@ -1,0 +1,168 @@
+{{!-- Групповые спасброски ГМа (Warhammer DBC · Реликварий) --}}
+<div class="gs-root">
+  <header class="gs-head">
+    <div class="gs-title-row">
+      <h2 class="gs-title"><i class="fa-solid fa-users-shield"></i> Групповые спасброски</h2>
+      <span class="gs-count-pill">Целей: <b>{{selectedCount}}</b></span>
+    </div>
+    <div class="gs-presets" role="group" aria-label="Пресеты спасбросков">
+      {{#each presets as |p|}}
+      <button type="button" class="gs-preset-btn {{#if p.active}}is-active{{/if}}" data-gs-preset="{{p.key}}">
+        <i class="{{p.icon}}"></i>
+        <span>{{p.label}}</span>
+      </button>
+      {{/each}}
+    </div>
+    <div class="gs-hint">{{presetHint}}</div>
+  </header>
+
+  <div class="gs-scroll">
+    {{!-- Блок 1: Участники --}}
+    <section class="gs-card">
+      <div class="gs-sec-head">
+        <span class="gs-sec-title"><i class="fa-solid fa-crosshairs"></i> Участники теста</span>
+        <div class="gs-src-bar">
+          <button type="button" class="gs-mini-btn" data-gs-source="controlled">Выделенные</button>
+          <button type="button" class="gs-mini-btn" data-gs-source="targets">Цели</button>
+          <button type="button" class="gs-mini-btn" data-gs-source="hostiles">Враги</button>
+          <button type="button" class="gs-mini-btn" data-gs-source="all">Все на сцене</button>
+        </div>
+      </div>
+
+      {{#if hasParticipants}}
+      <div class="gs-participants">
+        {{#each participants as |pt|}}
+        <label class="gs-part-chip">
+          <input type="checkbox" data-gs-participant="{{pt.key}}" {{#if pt.checked}}checked{{/if}} />
+          <img class="gs-part-img" src="{{pt.img}}" alt="" />
+          <span class="gs-part-name">{{pt.name}}</span>
+        </label>
+        {{/each}}
+      </div>
+      {{else}}
+      <div class="gs-empty">Нет выбранных токенов. Выделите токены на карте или нажмите кнопку источника выше.</div>
+      {{/if}}
+    </section>
+
+    {{!-- Блок 2: Параметры теста --}}
+    <section class="gs-card">
+      <div class="gs-sec-head">
+        <span class="gs-sec-title"><i class="fa-solid fa-dice-d20"></i> Параметры проверки</span>
+      </div>
+      <div class="gs-grid">
+        <label class="gs-field gs-span-2">
+          <span>Заголовок карточки</span>
+          <input type="text" name="title" value="{{state.title}}" placeholder="Название спасброска…" />
+        </label>
+        <label class="gs-field">
+          <span>Характеристика</span>
+          <select name="charKey">
+            {{#each charOptions as |c|}}
+            <option value="{{c.key}}" {{#if c.selected}}selected{{/if}}>{{c.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="gs-field">
+          <span>Навык (опционально)</span>
+          <select name="skillKey">
+            <option value="">— Чистая характеристика —</option>
+            {{#each skillOptions as |s|}}
+            <option value="{{s.key}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+
+      <div class="gs-mod-row">
+        <span class="gs-mod-lbl">Модификатор:</span>
+        <div class="gs-mod-steps">
+          {{#each modSteps as |m|}}
+          <button type="button" class="gs-step-btn {{#if m.active}}is-active{{/if}}" data-gs-mod="{{m.val}}">{{m.label}}</button>
+          {{/each}}
+        </div>
+        <input class="gs-mod-input" type="number" name="mod" value="{{state.mod}}" step="5" min="-90" max="90" />
+      </div>
+    </section>
+
+    {{!-- Блок 3: Последствие при провале --}}
+    <section class="gs-card">
+      <div class="gs-sec-head">
+        <span class="gs-sec-title"><i class="fa-solid fa-bolt"></i> Последствие при провале</span>
+      </div>
+      <div class="gs-grid">
+        <label class="gs-field">
+          <span>Действие</span>
+          <select name="failAction">
+            <option value="condition" {{#if isConditionAction}}selected{{/if}}>Наложить состояние</option>
+            <option value="fatigue" {{#if isFatigueAction}}selected{{/if}}>Добавить Усталость</option>
+            <option value="damage" {{#if isDamageAction}}selected{{/if}}>Нанести урон</option>
+            <option value="none" {{#if isNoneAction}}selected{{/if}}>Только бросок (без автоэффекта)</option>
+          </select>
+        </label>
+
+        {{#if isConditionAction}}
+        <label class="gs-field">
+          <span>Состояние</span>
+          <select name="failCondition">
+            {{#each conditionOptions as |c|}}
+            <option value="{{c.key}}" {{#if c.selected}}selected{{/if}}>{{c.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        {{#if showRounds}}
+        <label class="gs-field">
+          <span>Длительность (раундов)</span>
+          <input type="number" name="failRounds" value="{{state.failRounds}}" min="1" max="20" step="1" />
+        </label>
+        {{/if}}
+        {{/if}}
+
+        {{#if isFatigueAction}}
+        <label class="gs-field">
+          <span>Уровней Усталости</span>
+          <input type="number" name="failFatigue" value="{{state.failFatigue}}" min="1" max="10" step="1" />
+        </label>
+        {{/if}}
+
+        {{#if isDamageAction}}
+        <label class="gs-field">
+          <span>Формула урона</span>
+          <input type="text" name="failDamage" value="{{state.failDamage}}" placeholder="2d10+2" />
+        </label>
+        <label class="gs-field">
+          <span>Пробитие (Pen)</span>
+          <input type="number" name="failPen" value="{{state.failPen}}" min="0" max="30" step="1" />
+        </label>
+        <label class="gs-field">
+          <span>Тип урона</span>
+          <select name="failDmgType">
+            {{#each damageTypeOptions as |dt|}}
+            <option value="{{dt.key}}" {{#if dt.selected}}selected{{/if}}>{{dt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        {{/if}}
+      </div>
+    </section>
+
+    {{#if lastResult}}
+    <section class="gs-last-banner">
+      <div class="gs-last-stats">
+        <span class="gs-ok">✅ Прошли: <b>{{lastResult.passedCount}}</b></span>
+        <span class="gs-bad">❌ Провалили: <b>{{lastResult.failedCount}}</b></span>
+      </div>
+      {{#if lastResult.canApply}}
+      <button type="button" class="gs-apply-btn" data-gs-apply-last>
+        ⚡ Применить к провалившим ({{lastResult.failedCount}})
+      </button>
+      {{/if}}
+    </section>
+    {{/if}}
+  </div>
+
+  <footer class="gs-foot">
+    <button type="button" class="gs-run-btn" data-gs-run>
+      🎲 Бросить групповой тест ({{selectedCount}})
+    </button>
+  </footer>
+</div>

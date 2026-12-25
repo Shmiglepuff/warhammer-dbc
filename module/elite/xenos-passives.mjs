@@ -207,17 +207,71 @@ export const maskNames = {
 };
 for (const [k, label] of Object.entries(maskNames)) add(k, "Mask of " + label.replace(" / ", " / Маска "));
 
+const _TRAIT_KEY_CACHE = new Map();
+const _TALENT_KEY_CACHE = new Map();
+const _XENOS_KEY_CACHE_MAX = 2048;
+const RE_AERO = /авиа|aeronautica/i;
+const RE_HYDRA_GLOVE = /Перчатка Гидры|Hydra Gauntlet/i;
+
 const head = item => norm(String(item?.name || "").split(/\s+\/\s+/, 1)[0]);
 export function xenosKey(item) {
   // У Холодов Тьмы совпадает русский перевод, английское имя — определяющее.
-  if (!item || (item.type !== "trait" && item.type !== "talent")) return;
-  return names.get(item.type + ":" + head(item));
+  if (!item) return;
+  const t = item.type;
+  if (t !== "trait" && t !== "talent") return;
+  const rawName = item.name;
+  if (typeof rawName === "string") {
+    const cache = t === "trait" ? _TRAIT_KEY_CACHE : _TALENT_KEY_CACHE;
+    const hit = cache.get(rawName);
+    if (hit !== undefined) return hit || undefined;
+    const res = names.get(t + ":" + head(item)) || "";
+    if (cache.size >= _XENOS_KEY_CACHE_MAX) cache.clear();
+    cache.set(rawName, res);
+    return res || undefined;
+  }
+  return names.get(t + ":" + head(item));
 }
 export const xenosCoverage = [...names.keys()].map(key => key.slice(key.indexOf(":") + 1));
-export const xenosItems = actor => Array.from(actor?.items?.values?.() ?? actor?.items ?? []);
+export const xenosItems = actor => {
+  const raw = actor?.items;
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (Array.isArray(raw.contents)) return raw.contents;
+  return Array.from(raw.values?.() ?? raw);
+};
 export const xenoFlag = (doc, key) => doc?.flags?.[NS]?.[key];
 export const xenoBonus = (actor, stat) => Math.max(0, Math.trunc(Number(actor?.system?.characteristics?.[stat]?.bonus) || 0));
-export const xenoOwned = (actor, key) => xenosItems(actor).filter(item => xenosKey(item) === key && !wychBlocked(actor, item));
+export const xenoOwned = (actor, key) => {
+  const list = xenosItems(actor);
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (xenosKey(item) === key && !wychBlocked(actor, item)) out.push(item);
+  }
+  return out;
+};
+
+function _collectXenosPowers(ctx) {
+  let powers = null;
+  const add = (item) => {
+    const k = xenosKey(item);
+    if (!k) return;
+    if (!powers) powers = new Map();
+    const list = powers.get(k);
+    if (list) list.push(item);
+    else powers.set(k, [item]);
+  };
+  if (ctx?.buckets) {
+    const tr = ctx.buckets.trait;
+    for (let i = 0; i < tr.length; i++) add(tr[i]);
+    const tl = ctx.buckets.talent;
+    for (let i = 0; i < tl.length; i++) add(tl[i]);
+  } else {
+    const list = ctx?.items ? ctx.items : xenosItems(ctx?.actor);
+    for (let i = 0; i < list.length; i++) add(list[i]);
+  }
+  return powers;
+}
 // В актуальной редакции «Чуждое Сознание» снимает From Beyond, но не даёт иммунитета к Телепатии.
 export function ignoresTelepathy() {
   return false;
@@ -255,7 +309,7 @@ export function xenosRank(actor, doc) {
 }
 
 export function hydraGlove(weapon) {
-  return weapon?.type === "weapon" && /Перчатка Гидры|Hydra Gauntlet/i.test(weapon.name);
+  return weapon?.type === "weapon" && RE_HYDRA_GLOVE.test(weapon.name);
 }
 export function shaimeshWeapon(item) {
   if (item?.type !== "weapon") return false;
@@ -268,9 +322,9 @@ export function shaimeshBlessing(item, now = globalThis.game?.time?.worldTime) {
   return state?.until > now ? state : null;
 }
 export function hydraState(actor) {
-  if (!wychTalentsAllowed(actor)) return null;
   const data = xenoFlag(actor, "xenosHydra");
   if (!data?.count) return null;
+  if (!wychTalentsAllowed(actor)) return null;
   const items = xenosItems(actor);
   const glove = items.find(i => i.id === data.weaponId && hydraGlove(i));
   if (!glove || !items.some(i => i.id === data.itemId && xenosKey(i) === "hydra")) return null;
@@ -341,9 +395,11 @@ export function battleCount(item, combat = globalThis.game?.combat) {
   return state && state.combat === (combat?.id || "") ? amount(state.count, xenosKey(item) === "deathHands" ? 6 : 4) : 0;
 }
 export function xenosNaturalArmor(ctx, natural) {
-  const state = huntState(ctx.items.find(i => xenosKey(i) === "beast"));
+  const powers = _collectXenosPowers(ctx);
+  if (!powers) return natural;
+  const state = huntState(powers.get("beast")?.[0]);
   if (!state) return natural;
-  const great = ctx.items.some(i => xenosKey(i) === "great");
+  const great = powers.has("great");
   const profile = huntProfile(state.form, great, state.authority);
   return Math.max(natural || 0, (profile.ap === null ? state.natural : profile.ap) || 0);
 }
@@ -363,44 +419,68 @@ export function applyXenosSkills(ctx) {
     skills[k].miscBonus += n;
     skills[k].total += n;
   };
-  if (xenoOwned(actor, "tyrant").length) addSkill("intimidate", Math.ceil(system.characteristics.inf.total / 2));
-  if (xenoOwned(actor, "infused").length) {
-    for (const group of ["commonLore", "scholasticLore"]) for (const s of system.groupSkills?.[group] || []) {
-      if (!s.rank || s.rank === "untrained") s.total = system.characteristics[s.char || "int"]?.total ?? s.total;
+  const powers = _collectXenosPowers(ctx);
+  if (powers) {
+    const owned = (key) => {
+      const list = powers.get(key);
+      if (!list) return [];
+      return list.filter(item => !wychBlocked(actor, item));
+    };
+    if (owned("tyrant").length) addSkill("intimidate", Math.ceil(system.characteristics.inf.total / 2));
+    if (owned("infused").length) {
+      for (const group of ["commonLore", "scholasticLore"]) for (const s of system.groupSkills?.[group] || []) {
+        if (!s.rank || s.rank === "untrained") s.total = system.characteristics[s.char || "int"]?.total ?? s.total;
+      }
     }
+    if (powers.has("actor") && activeMasks(actor).has("kurnous")) {
+      const n = 2 * xenoBonus(actor, "per");
+      addSkill("survival", n);
+      addSkill("stealth", n);
+    }
+    const role = xenoFlag(owned("play")[0], "xenosRole")?.role;
+    if (role === "diamond") addSkill("acrobatics", 20);
+    if (role === "queen") addSkill("psyniscience", 10);
+    const stacks = xenosBattle(owned("cognition")[0]);
+    for (const k of ["dodge", "parry"]) if (stacks?.[k]) addSkill(k, amount(stacks[k], 30));
+    const dodge = xenosBattle(owned("mirage")[0])?.evade;
+    if (dodge) for (const k of ["dodge", "parry"]) addSkill(k, dodge);
   }
-  if (activeMasks(actor).has("kurnous")) {
-    const n = 2 * xenoBonus(actor, "per");
-    addSkill("survival", n);
-    addSkill("stealth", n);
-  }
-  const role = xenoFlag(xenoOwned(actor, "play")[0], "xenosRole")?.role;
-  if (role === "diamond") addSkill("acrobatics", 20);
-  if (role === "queen") addSkill("psyniscience", 10);
-  const stacks = xenosBattle(xenoOwned(actor, "cognition")[0]);
-  for (const k of ["dodge", "parry"]) if (stacks?.[k]) addSkill(k, amount(stacks[k], 30));
-  const dodge = xenosBattle(xenoOwned(actor, "mirage")[0])?.evade;
-  if (dodge) for (const k of ["dodge", "parry"]) addSkill(k, dodge);
   if (xenosBattle(actor)?.hunted) for (const k of ["dodge", "parry"]) addSkill(k, -20);
   if (ctx.xenosFlying) {
     const n = 5 * xenoBonus(actor, "ag");
     for (const entry of system.groupSkills?.operate || []) {
-      if (/авиа|aeronautica/i.test(entry.name)) entry.total += n;
+      if (RE_AERO.test(entry.name)) entry.total += n;
     }
   }
 }
 
 export function applyXenosTraits(ctx) {
   const { items, system, traitCharBonus: bonuses } = ctx;
-  const powers = new Map(items.map(item => [xenosKey(item), item]));
+  const powers = _collectXenosPowers(ctx);
+  const order = xenosBattle(ctx.actor);
+  if (!powers) {
+    if (order?.limp) ctx.traitSpeedMod -= Math.max(...Object.values(order.limp), 0);
+    if (order?.spiritFel) for (const k of ["ws","bs"]) {
+      const c = system.characteristics[k];
+      ctx.traitCharValueBonus[k] = (ctx.traitCharValueBonus[k] || 0) + order.spiritFel - (c.base || 0) - (c.advance || 0);
+    }
+    if (order?.spirit) for (const k of order.spirit === "spear" ? ["ws", "t"] : ["bs", "per"]) {
+      ctx.traitCharValueBonus[k] = (ctx.traitCharValueBonus[k] || 0) + 10;
+    }
+    system.xenosTribeDebt = false;
+    return;
+  }
+  const getLast = (key) => {
+    const list = powers.get(key);
+    return list ? list[list.length - 1] : undefined;
+  };
   const grant = (key, n) => { if (n) bonuses[key] = (bonuses[key] || 0) + n; };
-  if (xenoFlag(powers.get("heights"), "xenosFlying") && hasScourgeKit(items)) {
+  if (xenoFlag(getLast("heights"), "xenosFlying") && hasScourgeKit(items)) {
     ctx.xenosFlying = true;
     grant("ag", 4);
   }
-  const order = xenosBattle(ctx.actor);
   if (powers.has("spires")) ctx.traitCharValueBonus.inf = (ctx.traitCharValueBonus.inf || 0) + 30;
-  const body = xenoFlag(powers.get("body"), "xenosBody");
+  const body = xenoFlag(getLast("body"), "xenosBody");
   if (body) for (const k of ["ws","bs","s","t","ag","int","per","wp","fel","inf"]) {
     const n = Math.min(5, items.filter(i => body[i.id] === k && boneImplant(i)).length);
     if (n) ctx.traitCharValueBonus[k] = (ctx.traitCharValueBonus[k] || 0) + n;
@@ -416,12 +496,12 @@ export function applyXenosTraits(ctx) {
   const masks = powers.has("actor") ? activeMasks(ctx.actor) : new Set();
   for (const key of ["isha", "vaul", "asuryan"]) if (masks.has(key)) grant("int", 2);
   if (masks.has("asuryan")) grant("fel", 2);
-  if (masks.has("khaine")) grant(xenoFlag(powers.get("actor"), "xenosMasks")?.stat === "bs" ? "bs" : "ws", 4);
+  if (masks.has("khaine")) grant(xenoFlag(getLast("actor"), "xenosMasks")?.stat === "bs" ? "bs" : "ws", 4);
   if (masks.has("morai")) {
     const fb = (ctx.preCharBonuses.fel || 0) + (bonuses.fel || 0) + (ctx.pathPassives?.charBonus?.fel || 0);
     for (const k of ["int", "wp"]) ctx.traitCharValueBonus[k] = (ctx.traitCharValueBonus[k] || 0) + fb;
   }
-  if (xenoFlag(powers.get("play"), "xenosRole")?.role === "knight") ctx.traitSpeedMod += 2;
+  if (xenoFlag(getLast("play"), "xenosRole")?.role === "knight") ctx.traitSpeedMod += 2;
   if (powers.has("star")) grant("per", 2);
   if (powers.has("kurnathi") && oathCount(items) >= 5) { grant("ws", 2); grant("bs", 2); }
   if (powers.has("prince")) for (const k of ["ws", "bs", "s"]) grant(k, upgrade(items, "Принц Кхейна", k, 4));
@@ -432,11 +512,11 @@ export function applyXenosTraits(ctx) {
     const diff = un("int") - un("wp");
     grant(diff > 0 ? "wp" : "int", Math.abs(diff));
   }
-  if (xenoFlag(powers.get("dark"), "xenosDark")) { grant("s", 4); grant("t", 4); }
-  const tribeDebt = Boolean(xenoFlag(powers.get("tribeLeader"), "xenosDebt"));
+  if (xenoFlag(getLast("dark"), "xenosDark")) { grant("s", 4); grant("t", 4); }
+  const tribeDebt = Boolean(xenoFlag(getLast("tribeLeader"), "xenosDebt"));
   system.xenosTribeDebt = tribeDebt;
-  const arms = battleCount(powers.get("hands"));
-  const extra = battleCount(powers.get("deathHands"));
+  const arms = battleCount(getLast("hands"));
+  const extra = battleCount(getLast("deathHands"));
   if (tribeDebt) {
     if (system.daemonicTb) grant("t", -system.daemonicTb);
     system.daemonicTb = 0;
@@ -447,7 +527,7 @@ export function applyXenosTraits(ctx) {
   }
   const great = powers.has("great");
   if (great) grant("t", 4);
-  const state = huntState(powers.get("beast"));
+  const state = huntState(getLast("beast"));
   if (state) {
     const profile = huntProfile(state.form, great, state.authority);
     for (const key of ["per", "s", "t", "fel"]) grant(key, profile[key]);
@@ -456,8 +536,10 @@ export function applyXenosTraits(ctx) {
 }
 
 export function applyXenosDerived(ctx) {
-  const wings = ctx.items.find(i => xenosKey(i) === "heights");
-  if (ctx.xenosFlying && ctx.items.some(i => xenosKey(i) === "solarite")) {
+  const powers = _collectXenosPowers(ctx);
+  if (!powers) return;
+  const wings = powers.get("heights")?.[0];
+  if (ctx.xenosFlying && powers.has("solarite")) {
     ctx.itemFlyerRating = Math.max(ctx.itemFlyerRating || 0, xenoBonus(ctx.actor, "ag") + 4 + 6);
   }
   if (wings && hasScourgeKit(ctx.items)) {
@@ -471,15 +553,15 @@ export function applyXenosDerived(ctx) {
       }
     }
   }
-  if (xenoFlag(ctx.items.find(i => xenosKey(i) === "mantle"), "xenosPhase")) {
+  if (xenoFlag(powers.get("mantle")?.[0], "xenosPhase")) {
     ctx.itemFlyerRating = Math.max(ctx.itemFlyerRating || 0, xenoBonus(ctx.actor, "per"));
   }
-  if (ctx.items.some(item => xenosKey(item) === "dance")) {
+  if (powers.has("dance")) {
     ctx.xenosDance = true;
     ctx.itemReactionsMod = (ctx.itemReactionsMod || 0) + 1;
   }
-  let delta = -(hydraState(ctx.actor)?.count || 0);
-  if (ctx.items.some(item => xenosKey(item) === "prince")) {
+  let delta = powers.has("hydra") ? -(hydraState(ctx.actor)?.count || 0) : 0;
+  if (powers.has("prince")) {
     delta += xenoBonus(ctx.actor, "s") + xenoBonus(ctx.actor, "t");
   }
   if (delta) ctx.traitWoundsBonus = (ctx.traitWoundsBonus || 0) + delta;

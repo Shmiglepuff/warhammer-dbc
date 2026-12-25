@@ -1,0 +1,241 @@
+{{!-- Умный планировщик развития (XP & Build Advisor · Реликварий) --}}
+<div class="xpa-root">
+  <header class="xpa-head">
+    <div class="xpa-top-row">
+      <div class="xpa-title-wrap">
+        <h2 class="xpa-title"><i class="fa-solid fa-compass-drafting"></i> Советник развития</h2>
+        <span class="xpa-actor-sub">{{actorName}}</span>
+      </div>
+      <div class="xpa-xp-pills">
+        <span class="xpa-pill xpa-pill-free">Свободно: <b>{{availableXP}}</b> XP</span>
+        <span class="xpa-pill">Всего: <b>{{totalXP}}</b></span>
+        <span class="xpa-pill">Потрачено: <b>{{spentXP}}</b></span>
+      </div>
+    </div>
+
+    <nav class="xpa-tabs" role="tablist">
+      <button type="button" class="xpa-tab {{#if isDeals}}is-active{{/if}}" data-xpa-tab="deals">
+        <i class="fa-solid fa-gem"></i> Выгодные покупки
+      </button>
+      <button type="button" class="xpa-tab {{#if isTalents}}is-active{{/if}}" data-xpa-tab="talents">
+        <i class="fa-solid fa-scroll"></i> Таланты и пререквизиты
+      </button>
+      <button type="button" class="xpa-tab {{#if isElites}}is-active{{/if}}" data-xpa-tab="elites">
+        <i class="fa-solid fa-crown"></i> Путь к Элите
+      </button>
+      <button type="button" class="xpa-tab {{#if isPlan}}is-active{{/if}}" data-xpa-tab="plan">
+        <i class="fa-solid fa-cart-shopping"></i> Корзина плана ({{planCount}})
+      </button>
+    </nav>
+  </header>
+
+  <div class="xpa-scroll">
+    {{#if isDeals}}
+    <section class="xpa-card">
+      <div class="xpa-sec-head"><i class="fa-solid fa-bolt"></i> Характеристики (выгодный шаг)</div>
+      <div class="xpa-grid">
+        {{#each dealChars as |c|}}
+        <div class="xpa-item {{#if c.affordable}}is-ok{{else}}is-low{{/if}}">
+          <div class="xpa-item-main">
+            <span class="xpa-cat xpa-cat-{{c.aptCat}}">{{c.aptCatShort}}</span>
+            <b>{{c.abbr}}</b>
+            <span class="xpa-muted">{{c.currentVal}} → {{c.nextVal}} ({{c.nextImpLabel}})</span>
+          </div>
+          <div class="xpa-item-right">
+            <span class="xpa-cost">{{c.xpCost}} XP</span>
+            {{#if ../canEdit}}
+            <button type="button" class="xpa-btn-mini" data-xpa-add-kind="char" data-xpa-add-key="{{c.key}}" data-xpa-add-label="{{c.label}} ({{c.nextImpLabel}})" data-xpa-add-cost="{{c.xpCost}}" data-xpa-add-step="{{c.nextImp}}">＋ План</button>
+            {{/if}}
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="xpa-card">
+      <div class="xpa-sec-head"><i class="fa-solid fa-graduation-cap"></i> Навыки (самые дешёвые)</div>
+      <div class="xpa-grid">
+        {{#each dealSkills as |s|}}
+        <div class="xpa-item {{#if s.affordable}}is-ok{{else}}is-low{{/if}}">
+          <div class="xpa-item-main">
+            <span class="xpa-cat xpa-cat-{{s.aptCat}}">{{s.aptCatShort}}</span>
+            <b>{{s.label}}</b>
+            <span class="xpa-muted">{{s.currentTotal}} → {{s.nextTotal}} ({{s.nextRankLabel}})</span>
+          </div>
+          <div class="xpa-item-right">
+            <span class="xpa-cost">{{s.xpCost}} XP</span>
+            {{#if ../canEdit}}
+            <button type="button" class="xpa-btn-mini" data-xpa-add-kind="skill" data-xpa-add-key="{{s.key}}" data-xpa-add-label="{{s.label}} ({{s.nextRankLabel}})" data-xpa-add-cost="{{s.xpCost}}" data-xpa-add-step="{{s.nextRank}}">＋ План</button>
+            {{/if}}
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="xpa-card">
+      <div class="xpa-sec-head"><i class="fa-solid fa-star"></i> Доступные таланты (выгодные)</div>
+      <div class="xpa-list">
+        {{#each dealTalents as |t|}}
+        <div class="xpa-row {{#if t.canBuyNow}}is-ok{{/if}}">
+          <div class="xpa-row-info">
+            <span class="xpa-cat xpa-cat-{{t.aptCat}}">{{t.aptCatShort}}</span>
+            <b>{{t.displayName}}</b>
+            <span class="xpa-badge">Ур.{{t.tier}}</span>
+            <span class="xpa-muted">{{t.folder}}</span>
+          </div>
+          <div class="xpa-item-right">
+            <span class="xpa-cost">{{t.xpCost}} XP</span>
+            {{#if ../canEdit}}
+            <button type="button" class="xpa-btn-mini" data-xpa-add-kind="talent" data-xpa-add-key="{{t.key}}" data-xpa-add-label="{{t.displayName}}" data-xpa-add-cost="{{t.xpCost}}" {{#if t.inPlan}}disabled{{/if}}>{{#if t.inPlan}}✓ В плане{{else}}＋ План{{/if}}</button>
+            {{/if}}
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    </section>
+    {{/if}}
+
+    {{#if isTalents}}
+    <div class="xpa-toolbar">
+      <input type="search" class="xpa-search" data-xpa-tsearch value="{{talentQuery}}" placeholder="Поиск таланта, ветки или требования…" />
+      <div class="xpa-filter-group">
+        <button type="button" class="xpa-filter {{#if isTfAll}}is-active{{/if}}" data-xpa-tf="all">Все ({{talentTotalCount}})</button>
+        <button type="button" class="xpa-filter {{#if isTfReady}}is-active{{/if}}" data-xpa-tf="ready">Доступны сейчас ({{talentReadyCount}})</button>
+        <button type="button" class="xpa-filter {{#if isTfAlmost}}is-active{{/if}}" data-xpa-tf="almost">Почти открыты ({{talentAlmostCount}})</button>
+      </div>
+    </div>
+
+    <div class="xpa-list">
+      {{#each talents as |t|}}
+      <article class="xpa-talent-card {{#if t.met}}is-met{{else}}{{#if t.almostMet}}is-almost{{/if}}{{/if}}">
+        <div class="xpa-row">
+          <div class="xpa-row-info">
+            <span class="xpa-cat xpa-cat-{{t.aptCat}}">{{t.aptCatShort}}</span>
+            <b>{{t.displayName}}</b>
+            <span class="xpa-badge">Ур.{{t.tier}}</span>
+            <span class="xpa-muted">{{t.folder}}</span>
+          </div>
+          <div class="xpa-item-right">
+            <span class="xpa-cost {{#if t.affordable}}is-ok{{else}}is-low{{/if}}">{{t.xpCost}} XP</span>
+            {{#if ../canEdit}}
+            <button type="button" class="xpa-btn-mini" data-xpa-add-kind="talent" data-xpa-add-key="{{t.key}}" data-xpa-add-label="{{t.displayName}}" data-xpa-add-cost="{{t.xpCost}}" {{#if t.inPlan}}disabled{{/if}}>{{#if t.inPlan}}✓ В плане{{else}}＋ План{{/if}}</button>
+            {{/if}}
+          </div>
+        </div>
+        <div class="xpa-prereq-bar">
+          {{#if t.met}}
+          <span class="xpa-tag xpa-tag-ok"><i class="fa-solid fa-check"></i> Требования выполнены</span>
+          {{else}}
+            {{#each t.missing as |m|}}
+            <span class="xpa-tag xpa-tag-miss"><i class="fa-solid fa-xmark"></i> {{m}}</span>
+            {{/each}}
+          {{/if}}
+        </div>
+      </article>
+      {{else}}
+      <div class="xpa-empty">Таланты по заданному фильтру не найдены.</div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if isElites}}
+    <div class="xpa-toolbar">
+      <input type="search" class="xpa-search" data-xpa-esearch value="{{eliteQuery}}" placeholder="Поиск Элитного Архетипа, расы или покровителя…" />
+      {{#if ownedElites.length}}
+      <span class="xpa-owned-pill">Открыто: {{ownedElites.length}}</span>
+      {{/if}}
+    </div>
+
+    <div class="xpa-list">
+      {{#each elites as |e|}}
+      <article class="xpa-elite-card {{#if e.met}}is-met{{/if}}">
+        <div class="xpa-row">
+          <div class="xpa-row-info">
+            <b>{{e.name}}</b>
+            <span class="xpa-badge">{{e.race}}</span>
+            {{#if e.god}}<span class="xpa-badge">{{e.god}}</span>{{/if}}
+            {{#if e.charBonus}}<span class="xpa-muted">{{e.charBonus}}</span>{{/if}}
+          </div>
+          <div class="xpa-item-right">
+            <span class="xpa-cost {{#if e.affordable}}is-ok{{else}}is-low{{/if}}">{{e.xpCost}} XP</span>
+            {{#if ../canEdit}}
+            <button type="button" class="xpa-btn-mini" data-xpa-add-kind="elite" data-xpa-add-key="{{e.key}}" data-xpa-add-label="Элита: {{e.name}}" data-xpa-add-cost="{{e.xpCost}}" {{#if e.inPlan}}disabled{{/if}}>{{#if e.inPlan}}✓ В плане{{else}}＋ План{{/if}}</button>
+            {{/if}}
+          </div>
+        </div>
+        <div class="xpa-prog-wrap">
+          <div class="xpa-prog-bar"><div class="xpa-prog-fill" style="width: {{e.progressPct}}%;"></div></div>
+          <span class="xpa-prog-pct">{{e.progressPct}}% ({{e.metCount}}/{{e.totalChecks}})</span>
+        </div>
+        <div class="xpa-prereq-bar">
+          {{#if e.met}}
+          <span class="xpa-tag xpa-tag-ok"><i class="fa-solid fa-crown"></i> Готов к получению</span>
+          {{else}}
+            {{#each e.missingList as |m|}}
+            <span class="xpa-tag xpa-tag-miss">{{m}}</span>
+            {{/each}}
+          {{/if}}
+        </div>
+      </article>
+      {{else}}
+      <div class="xpa-empty">Подходящие Элитные Архетипы не найдены.</div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if isPlan}}
+    <section class="xpa-budget-bar">
+      <div>Доступно: <b>{{plan.availableXP}} XP</b></div>
+      <div>Итого план: <b>{{plan.totalCost}} XP</b></div>
+      <div class="xpa-ok">Останется: <b>{{plan.remainingXP}} XP</b></div>
+      {{#if plan.deficit}}<div class="xpa-miss">Не хватает: <b>{{plan.deficit}} XP</b></div>{{/if}}
+    </section>
+
+    {{#if plan.count}}
+    <section class="xpa-card">
+      <div class="xpa-sec-head"><i class="fa-solid fa-list-check"></i> Запланированные покупки</div>
+      <div class="xpa-list">
+        {{#each plan.items as |it idx|}}
+        <div class="xpa-row {{#if it.affordableNow}}is-ok{{else}}is-low{{/if}}">
+          <div class="xpa-row-info">
+            <span class="xpa-badge">{{it.kind}}</span>
+            <b>{{it.label}}</b>
+          </div>
+          <div class="xpa-item-right">
+            <span class="xpa-cost">{{it.xpCost}} XP</span>
+            {{#if ../canEdit}}
+            <button type="button" class="xpa-btn-del" data-xpa-remove-idx="{{idx}}" title="Убрать из плана">✕</button>
+            {{/if}}
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="xpa-card">
+      <div class="xpa-sec-head"><i class="fa-solid fa-chart-line"></i> Предпросмотр характеристик и навыков</div>
+      <div class="xpa-preview-chips">
+        {{#each plan.projectedStats.changedChars as |ch|}}
+        <span class="xpa-prev-chip"><b>{{ch.abbr}}</b> {{ch.before}} → <em>{{ch.after}}</em> (+{{ch.delta}})</span>
+        {{/each}}
+        {{#each plan.projectedStats.changedSkills as |sk|}}
+        <span class="xpa-prev-chip"><b>{{sk.label}}</b> {{sk.before}} → <em>{{sk.after}}</em> (+{{sk.delta}})</span>
+        {{/each}}
+      </div>
+    </section>
+    {{else}}
+    <div class="xpa-empty">Корзина плана пуста. Добавляйте характеристики, навыки, таланты или Элитные Архетипы на других вкладках.</div>
+    {{/if}}
+    {{/if}}
+  </div>
+
+  {{#if isPlan}}
+  <footer class="xpa-foot">
+    <button type="button" class="xpa-btn-sec" data-xpa-clear {{#unless plan.count}}disabled{{/unless}}>Очистить план</button>
+    <button type="button" class="xpa-btn-pri" data-xpa-buy {{#unless canEdit}}disabled{{/unless}} {{#unless plan.buyableCount}}disabled{{/unless}}>
+      <i class="fa-solid fa-coins"></i> Купить доступное ({{plan.buyableCount}})
+    </button>
+  </footer>
+  {{/if}}
+</div>

@@ -228,14 +228,18 @@ function decoratePause(pausedArg) {
     <div class="whp-text"><b>${th.pause.title}</b><em>${th.pause.sub}</em><small><span class="whp-dot"></span>${th.pause.status}</small></div>`;
 }
 let _wasPaused = null;
-if (globalThis.Hooks) {
-  Hooks.on("renderGamePause", () => decoratePause());
-  Hooks.on("pauseGame", (paused) => {
+const _themeHooks = [];
+let _themesAbort = null;
+
+if (globalThis.Hooks && !globalThis.__whThemesHooksWired) {
+  globalThis.__whThemesHooksWired = true;
+  _themeHooks.push(["renderGamePause", Hooks.on("renderGamePause", () => decoratePause())]);
+  _themeHooks.push(["pauseGame", Hooks.on("pauseGame", (paused) => {
     decoratePause(paused);
     if (_wasPaused === null) { _wasPaused = paused; return; }
     if (paused !== _wasPaused) playSfx(paused ? `pause-${currentTheme()}` : "unpause");
     _wasPaused = paused;
-  });
+  })]);
   Hooks.once("ready", () => {
     _wasPaused = game.paused;
     syncThemeStylesheets(currentTheme());
@@ -251,12 +255,17 @@ const clicksOn = () => {
   if (_cachedClicks !== null) return _cachedClicks;
   try { return (_cachedClicks = Boolean(game.settings.get(NS, "uiClicks"))); } catch (e) { return false; }
 };
-if (globalThis.document) {
+if (globalThis.document && !globalThis.__whThemesDomWired) {
+  globalThis.__whThemesDomWired = true;
+  _themesAbort = typeof AbortController === "function" ? new AbortController() : null;
+  const docOpts = _themesAbort
+    ? { capture: true, passive: true, signal: _themesAbort.signal }
+    : { capture: true, passive: true };
   const markGesture = (ev) => {
     if (ev?.isTrusted) _lastUserGestureTs = performance.now();
   };
-  document.addEventListener("pointerdown", markGesture, { capture: true, passive: true });
-  document.addEventListener("dblclick", markGesture, { capture: true, passive: true });
+  document.addEventListener("pointerdown", markGesture, docOpts);
+  document.addEventListener("dblclick", markGesture, docOpts);
   document.addEventListener("click", (ev) => {
     if (!ev.isTrusted) return;
     _lastUserGestureTs = performance.now();
@@ -270,17 +279,32 @@ if (globalThis.document) {
     if (!el || el.disabled || el.closest("#board, .editor-content, [contenteditable], [data-no-click-sfx]")) return;
     const t = currentTheme();
     playUiSfx(`${el.matches(TABLIKE) ? "tab" : "click"}-${THEMES[t] ? t : "imperium"}`, 1);
-  }, { capture: true, passive: true });
+  }, docOpts);
 }
 // Открытие окна системы — только сразу после своего жеста (включая двойной клик по токену на #board).
-if (globalThis.Hooks) {
-  Hooks.on("renderApplicationV2", (app, element, context, options) => {
+if (globalThis.Hooks && !globalThis.__whThemesOpenHookWired) {
+  globalThis.__whThemesOpenHookWired = true;
+  _themeHooks.push(["renderApplicationV2", Hooks.on("renderApplicationV2", (app, element, context, options) => {
     if (!options?.isFirstRender || !clicksOn() || performance.now() - _lastUserGestureTs > 700) return;
     const cls = app.options?.classes || [];
     if (!cls.includes("warhammer-dbc") && !cls.includes("wh-cog")) return;
     const t = currentTheme();
     playUiSfx(`open-${THEMES[t] ? t : "imperium"}`, 1);
-  });
+  })]);
+}
+
+export function teardownThemeListeners() {
+  if (_themesAbort) {
+    _themesAbort.abort();
+    _themesAbort = null;
+  }
+  while (_themeHooks.length) {
+    const [name, id] = _themeHooks.pop();
+    globalThis.Hooks?.off?.(name, id);
+  }
+  globalThis.__whThemesHooksWired = false;
+  globalThis.__whThemesDomWired = false;
+  globalThis.__whThemesOpenHookWired = false;
 }
 
 // ── Окно «Тема интерфейса» (ленивая фабрика, безопасная для Node) ──────────

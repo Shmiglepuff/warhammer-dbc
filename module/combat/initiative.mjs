@@ -398,10 +398,12 @@ export async function autoRollInitiative(combat, ids, { respectSkipFlag = false 
 }
 
 let _initiativeRegistered = false;
+const _initiativeHookIds = [];
 
 export function registerInitiative() {
-  if (_initiativeRegistered) return;
+  if (_initiativeRegistered || globalThis.__whInitiativeRegistered) return;
   _initiativeRegistered = true;
+  globalThis.__whInitiativeRegistered = true;
   CONFIG.Combat.documentClass = WhCombat;
   CONFIG.Combatant.documentClass = WhCombatant;
   game.settings.register(SYS, "autoInitiative", {
@@ -417,8 +419,10 @@ export function registerInitiative() {
     onChange: () => { if (ui.combat?.rendered) ui.combat.render(); }
   });
 
+  if (!globalThis.Hooks?.on) return;
+
   // Token HUD: Shift+клик по стандартной кнопке «В бой» добавляет токен без автоброска Инициативы.
-  Hooks.on("renderTokenHUD", (_hud, html) => {
+  _initiativeHookIds.push(["renderTokenHUD", Hooks.on("renderTokenHUD", (_hud, html) => {
     if (!game.user?.isGM) return;
     const root = html instanceof HTMLElement ? html : html?.[0];
     const btn = root?.querySelector?.('[data-action="combat"]');
@@ -432,11 +436,17 @@ export function registerInitiative() {
     btn.addEventListener("click", (ev) => {
       if (ev.shiftKey) suppressAutoInitiative(3000);
     }, true);
-  });
+  })]);
 
   // Добавили в бой — бросить (пачкой: токены обычно добавляют группой), если не отключено и не подавлено Shift/флагом.
   const pending = new Map();
-  Hooks.on("createCombatant", (cb) => {
+  const clearPending = (combatId) => {
+    const entry = combatId ? pending.get(combatId) : null;
+    if (!entry) return;
+    if (entry.t) clearTimeout(entry.t);
+    pending.delete(combatId);
+  };
+  _initiativeHookIds.push(["createCombatant", Hooks.on("createCombatant", (cb) => {
     if (game.users.activeGM?.id !== game.user.id) return;
     if (!isAutoInitiativeOn() || Date.now() < _suppressAutoInitUntil || cb.getFlag?.(SYS, "skipAutoInit")) return;
     const combat = cb.parent; if (!combat) return;
@@ -450,16 +460,20 @@ export function registerInitiative() {
       }
     }, 250);
     pending.set(combat.id, set);
-  });
+  })]);
   // Старт боя — добросить тех, кто остался без Инициативы (кроме добавленных явно без броска).
-  Hooks.on("combatStart", (combat) => {
+  _initiativeHookIds.push(["combatStart", Hooks.on("combatStart", (combat) => {
+    clearPending(combat?.id);
     if (game.users.activeGM?.id !== game.user.id || !isAutoInitiativeOn()) return;
     autoRollInitiative(combat, combat.combatants.map(c => c.id), { respectSkipFlag: true })
       .catch(err => console.warn("warhammer-dbc | autoRollInitiative(combatStart):", err));
-  });
+  })]);
+  _initiativeHookIds.push(["deleteCombat", Hooks.on("deleteCombat", (combat) => {
+    clearPending(combat?.id);
+  })]);
 
   // Карточка броска: из чего сложилась Инициатива.
-  Hooks.on("preCreateChatMessage", (msg) => {
+  _initiativeHookIds.push(["preCreateChatMessage", Hooks.on("preCreateChatMessage", (msg) => {
     if (!msg.getFlag("core", "initiativeRoll")) return;
     const sp = msg.speaker || {};
     const actor = (sp.scene && sp.token && game.scenes.get(sp.scene)?.tokens.get(sp.token)?.actor) || game.actors.get(sp.actor);
@@ -467,5 +481,5 @@ export function registerInitiative() {
     if (!plan) return;
     const tieLbl = plan.tieLabel || "A";
     msg.updateSource({ flavor: `${msg.flavor || ""}<div class="wh-init-parts">${plan.parts.join(" · ")}${plan.tie ? ` · ничья — по ${tieLbl} (${Math.round(plan.tie * 1000)})` : ""}</div>` });
-  });
+  })]);
 }

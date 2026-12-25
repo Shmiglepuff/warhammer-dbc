@@ -136,3 +136,32 @@
   margin-top: 5px; font-size: 0.78em; font-style: italic;
   color: var(--wh-panel-mid); line-height: 1.4;
 }
+
+/* Кнопка запуска Paperdoll внутри карточки «Схема зон и броня» чарника */
+.cbx-paperdoll-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  margin-left: auto;
+  border: 1px solid rgba(182, 145, 76, 0.45);
+  border-radius: 3px;
+  background: rgba(182, 145, 76, 0.14);
+  color: #e9c983;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.cbx-paperdoll-btn:hover {
+  background: rgba(182, 145, 76, 0.28);
+  border-color: #e9c983;
+}
+.cbx-matrix-scan.is-clickable {
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+.cbx-matrix-scan.is-clickable:hover {
+  filter: drop-shadow(0 0 8px rgba(102, 230, 178, 0.45));
+}

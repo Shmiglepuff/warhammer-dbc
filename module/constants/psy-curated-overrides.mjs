@@ -1,6 +1,10 @@
 // module/constants/psy-curated-overrides.mjs
 // Кураторские точные переопределения для знаковых / сложных психосил.
 
+import { PSY_CURATED_WAVE8_OVERRIDES } from "./psy-curated-wave8.mjs";
+import { PSY_CURATED_WAVE9_AELDARI } from "./psy-curated-wave9-aeldari.mjs";
+import { PSY_CURATED_WAVE9_CHAOS_ELEM } from "./psy-curated-wave9-chaos-elem.mjs";
+
 export const PSY_CURATED_OVERRIDES = Object.freeze({
   "Might of Heroes / Мощь Героев": {
     duration: "PR Раундов",
@@ -1365,7 +1369,10 @@ export const PSY_CURATED_OVERRIDES = Object.freeze({
       testMods: [{ scope: "attack", label: "Ссылка (искривлённое пространство)", mod: -20, formula: "", adv: false, dis: false }],
       specialTags: ["teleport"]
     }
-  }
+  },
+  ...PSY_CURATED_WAVE8_OVERRIDES,
+  ...PSY_CURATED_WAVE9_AELDARI,
+  ...PSY_CURATED_WAVE9_CHAOS_ELEM
 });
 
 export const CURATED_PSY_OVERRIDES = PSY_CURATED_OVERRIDES;

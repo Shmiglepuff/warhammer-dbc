@@ -639,6 +639,33 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   // Сохраняем контекст атаки, чтобы переброс/+10 за Очко Судьбы могли
   // повторить именно эту атаку целиком (с местом попадания, уроном, защитой).
   const { forcedRoll, ...storedOpts } = opts;
+  const _findProp = (k) => (wProps || []).find(p => String(p?.key || "").toLowerCase() === k) || null;
+  const _blastR = Math.max(Number(_findProp("blast")?.rating) || 0, maximalOn ? 2 : 0);
+  const _barrageR = Number(_findProp("barrage")?.rating) || (_findProp("barrage") ? 4 : 0);
+  const _smokeR = Number(_findProp("smoke")?.rating) || 0;
+  const _haywireR = Number(_findProp("haywire")?.rating) || 0;
+  const _isFlame = Boolean(_findProp("flame") || /flamer|огнем[её]т/iu.test(String(item.name || "")));
+  const _isSpray = Boolean(wp.spray || _findProp("spray"));
+  let templateSpec = null;
+  if (_isSpray) {
+    const len = Number(P?.range || sys.range) || 30;
+    templateSpec = {
+      kind: _isFlame ? "flame" : "spray", shapeType: "cone",
+      lengthMeters: len, angleDeg: 30, radiusMeters: len,
+      label: `${item.name} (${_isFlame ? "Огнемёт" : "Спрей"} ${len} м)`,
+      color: _isFlame ? "#ff521b" : "#ff9d3b", allowDodge: true, dodgeMod: 0, flame: _isFlame, blastRating: 0
+    };
+  } else if (Math.max(_blastR, _barrageR, _smokeR, _haywireR) > 0) {
+    const r = Math.max(_blastR, _barrageR, _smokeR, _haywireR);
+    const kind = _blastR > 0 ? (_isFlame ? "flame" : "blast") : (_barrageR > 0 ? "barrage" : (_smokeR > 0 ? "smoke" : "haywire"));
+    templateSpec = {
+      kind, shapeType: "circle", radiusMeters: r, lengthMeters: 0, angleDeg: 0,
+      label: `${item.name} (Взрыв ${r} м)`,
+      color: kind === "flame" ? "#ff521b" : (kind === "smoke" ? "#8fa3b0" : (kind === "haywire" ? "#4fd1ff" : "#ff6b2b")),
+      allowDodge: true, dodgeMod: 0, flame: _isFlame, blastRating: r
+    };
+  }
+
   messageData.flags = foundry.utils.mergeObject(messageData.flags || {}, {
     "warhammer-dbc": {
       attack: {
@@ -647,11 +674,32 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         itemId: item.id, charKey, deferSuperagility: hitResult.deferSuperagility, melee: isMelee, hit: Boolean(hit && hitsCount > 0),
         threshold, rofMode, aimTarget: aimTarget ?? null, opts: storedOpts
       },
-      targets: targetDocs.map(t => t.uuid)
+      targets: targetDocs.map(t => t.uuid),
+      ...(templateSpec ? { templateSpec } : {})
     }
   });
 
   await ChatMessage.create(messageData);
+
+  try {
+    const vfxTargets = targetDocs.slice(0, 6);
+    for (const td of vfxTargets) {
+      globalThis.Hooks?.callAll?.("warhammer-dbc.combatVfx", {
+        kind: "attack",
+        attackerTokenUuid,
+        attackerId: actor.id,
+        attackerUuid: actor.uuid || "",
+        targetTokenUuid: td?.uuid || "",
+        targetActor: td?.actor || null,
+        weapon: item,
+        weaponName: item.name,
+        damageType: effDmgType,
+        subtype: dmgSubtype,
+        props: wProps,
+        isMelee
+      });
+    }
+  } catch { /* non-blocking VFX hook */ }
 
   if (!isMelee && isOverwatchActive(actor)) {
     await clearOverwatch(actor);

@@ -1,12 +1,11 @@
 // module/sheets/actor-sheet.mjs — тонкий фасад листа персонажа: рендер, getData, слушатели.
-// Контекст вкладок вынесен в module/sheets/actor/*.mjs, методы — в module/sheets/character/*.mjs.
+// Контекст вкладок вынесен в module/sheets/actor/*.mjs, методы — в module/sheets/character/*.mjs,
+// рантайм-хелперы, поповер и ленивые миксины — в module/sheets/actor-sheet-runtime.mjs.
 
 import { wireEngine } from "../loyalists/engine.mjs";
 import { servitorBase } from "../mechanicum/servitor-bases.mjs";
-import { wireCoreEngines, hasChaosPactElite } from "../automation/apps/elite-hub/sheet-panel.mjs";
+import { wireCoreEngines } from "../automation/apps/elite-hub/sheet-panel.mjs";
 import { handleStaleChunkError } from "../helpers/chunk-guard.mjs";
-import { isAeldariBranch } from "../constants/aeldari-branches.mjs";
-import { stampQualityOriginFlags } from "../constants/quality.mjs";
 import { fatiguePenaltyForActor } from "../data/derived/character.mjs";
 export { fatiguePenaltyForActor };
 import { ensureActorTabTemplate, ensureCharacterCoreTemplates } from "../helpers/template-loader.mjs";
@@ -20,7 +19,7 @@ import { InfamyControllerMixin } from "./actor/infamy-controller.mjs";
 import { SAFE_VIEW_SELECTOR, needContextBlock, needListener, resolveTabNeed, tabNeedsDraggableItems } from "./actor/lazy-tabs.mjs";
 import { registerRelationsRefresher, unregisterRelationsRefresher } from "../apps/relations/boot.mjs";
 import { RollMixin } from "./character/rolls.mjs";
-import { XENO_THEMES, applyMixins, splitTopLevel } from "./character/shared.mjs";
+import { applyMixins, splitTopLevel } from "./character/shared.mjs";
 import { wireElitePanel } from "./character/elite-panel-controls.mjs";
 import { bindGeneral } from "./character/listeners/general.mjs";
 import { bindAdvance } from "./character/listeners/advance.mjs";
@@ -30,7 +29,18 @@ import { bindItems } from "./character/listeners/items.mjs";
 import { bindConditions, bindConditionsUI } from "./character/listeners/conditions.mjs";
 import { bindActiveBuffs, bindActiveBuffsUI } from "./character/listeners/active-buffs.mjs";
 import { bindCombat } from "./character/listeners/combat.mjs";
-import { bindMinions, bindMinionsUI, handleSheetActorDrop } from "./character/listeners/minions.mjs";
+import { bindMinions, bindMinionsUI } from "./character/listeners/minions.mjs";
+import {
+  normalizeSubmitRaceData,
+  handleSheetDropItem,
+  handleSheetDropActor,
+  resolveOtherTargetActor,
+  applySheetThemeClasses,
+  cleanupFatePopover,
+  syncFatePopoverDom,
+  bindFatePopover,
+  installCharacterLazyMixins
+} from "./actor-sheet-runtime.mjs";
 
 function bindRelationsUI(html) {
   const relRoot = html?.[0] ?? html;
@@ -141,38 +151,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
 
   async _processSubmitData(event, form, submitData, options) {
     const prevSub = String(this.actor.system?.subrace || "");
-    let nextSub = undefined;
-    if (submitData && typeof submitData === "object") {
-      const hasFlat = Object.prototype.hasOwnProperty.call(submitData, "system.race");
-      const useFlat = hasFlat || Object.keys(submitData).some(k => k.includes("."));
-      const setField = (path, val) => {
-        if (useFlat) submitData[path] = val;
-        else foundry.utils.setProperty(submitData, path, val);
-      };
-      const getField = (path) => (
-        Object.prototype.hasOwnProperty.call(submitData, path)
-          ? submitData[path]
-          : foundry.utils.getProperty(submitData, path)
-      );
-      const prevRace = this.actor.system?.race;
-      const nextRace = hasFlat ? submitData["system.race"] : foundry.utils.getProperty(submitData, "system.race");
-      if (nextRace !== undefined && nextRace !== prevRace) {
-        setField("system.subrace", "");
-        if (isAeldariBranch(nextRace)) {
-          setField("system.alignment", "");
-          setField("system.virtue", "");
-          setField("system.possessed", false);
-          if (!hasChaosPactElite(this.actor)) setField("system.patronGod", "");
-        } else if (isAeldariBranch(prevRace) && !getField("system.alignment")) {
-          setField("system.alignment", "loyalist");
-        }
-      } else if (isAeldariBranch(prevRace) && this.actor.system?.alignment) {
-        setField("system.alignment", "");
-      }
-      const hasSubFlat = Object.prototype.hasOwnProperty.call(submitData, "system.subrace");
-      const rawSub = hasSubFlat ? submitData["system.subrace"] : foundry.utils.getProperty(submitData, "system.subrace");
-      if (rawSub !== undefined) nextSub = String(rawSub || "");
-    }
+    const { nextSub } = normalizeSubmitRaceData(this.actor, submitData);
     const res = await super._processSubmitData(event, form, submitData, options);
     if (nextSub !== undefined && nextSub !== prevSub && this.actor?.type === "character") {
       const { applySubraceChange } = await import("./character/subrace-apply.mjs");
@@ -182,38 +161,11 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   }
 
   async _onDropItem(event, data) {
-    if (!this.document || this.document.documentName !== "Actor" || !this.document.isOwner) return false;
-    const ItemCls = globalThis.Item;
-    if (typeof ItemCls?.fromDropData !== "function") return false;
-    const item = await ItemCls.fromDropData(data);
-    if (!item) return false;
-    if (item.parent?.uuid && item.parent.uuid === this.document.uuid) return false;
-    const obj = item.toObject();
-    delete obj._id;
-    delete obj.folder;
-    delete obj.sort;
-    stampQualityOriginFlags(item, obj);
-    if (obj.type === "psychicPower") {
-      const { promptSigillitePsyPurchase } = await import("./character/psy-dialog.mjs");
-      const ok = await promptSigillitePsyPurchase(this.actor, obj, item);
-      if (ok === false) return false;
-    }
-    return this.document.createEmbeddedDocuments("Item", [obj]);
+    return handleSheetDropItem(this, event, data);
   }
 
   async _onDropActor(event, data) {
-    if (this.actor?.type === "character") {
-      const target = event?.target instanceof Element ? event.target : null;
-      const onRelationsZone = Boolean(
-        target?.closest?.("[data-relations-drop], .rel-tab, .sheet-tabs a.rel-open-graph, .sheet-tabs a[data-tab='relations']")
-        || this._legacyTabs?.primary === "relations"
-      );
-      if (onRelationsZone) {
-        const { handleRelationsActorDrop } = await import("./character/listeners/relations.mjs");
-        if (await handleRelationsActorDrop(this, event, data)) return true;
-      }
-    }
-    return handleSheetActorDrop(this, event, data);
+    return handleSheetDropActor(this, event, data);
   }
 
   // ── Вспомогательные методы ────────────────────────────────────────────────
@@ -225,41 +177,11 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   }
 
   _resolveOtherTargetActor() {
-    const targets = [...(game.user.targets ?? [])];
-    let candidates = targets.length ? targets : [...(canvas.tokens?.controlled ?? [])];
-    candidates = candidates.filter(t => {
-      const a = t.actor ?? t.document?.actor;
-      return a && a.id !== this.actor.id;
-    });
-
-    if (candidates.length === 0) {
-      ui.notifications.warn("🎯 Нацельтесь на токен цели (или выделите его), чтобы применить препарат на другом.");
-      return null;
-    }
-    if (candidates.length > 1) {
-      ui.notifications.warn("🎯 Выберите ровно одну цель (один нацеленный/выделенный токен).");
-      return null;
-    }
-    const actor = candidates[0].actor ?? candidates[0].document?.actor;
-    if (!actor) {
-      ui.notifications.warn("Не удалось определить актора цели.");
-      return null;
-    }
-    return actor;
+    return resolveOtherTargetActor(this);
   }
 
   _applyThemeClasses() {
-    const root = this.element;
-    if (!root?.classList) return;
-    const sys = this.actor.system;
-    const cls = sys.isTechpriest ? "techpriest" : (sys.isPsyker ? "psyker" : "adept");
-    for (const c of [...root.classList]) if (/^wh-(align|race|class|god)-/.test(c) || c === "wh-themed") root.classList.remove(c);
-    if (this.actor.type === "character") return;
-    root.classList.add(`wh-align-${sys.alignment || "loyalist"}`, `wh-race-${sys.race || "none"}`, `wh-class-${cls}`);
-    const god = ["daemon", "demonPrince"].includes(this.actor.type) ? (sys.allegiance || "undivided")
-      : (sys.alignment === "heretic" ? (sys.patronGod || "undivided") : "");
-    if (god) root.classList.add(`wh-god-${god}`);
-    if (god || XENO_THEMES.has(sys.race)) root.classList.add("wh-themed");
+    applySheetThemeClasses(this);
   }
 
   // ── Ленивая достройка вкладок ─────────────────────────────────────────────
@@ -395,113 +317,15 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   }
 
   _cleanupFatePopover() {
-    if (this._fateDocClick) {
-      document.removeEventListener("pointerdown", this._fateDocClick, true);
-      this._fateDocClick = null;
-    }
-    if (this._fateDocKey) {
-      document.removeEventListener("keydown", this._fateDocKey, true);
-      this._fateDocKey = null;
-    }
+    cleanupFatePopover(this);
   }
 
   _syncFatePopoverDom() {
-    const root = this.element instanceof HTMLElement ? this.element : null;
-    if (!root) return;
-    const pop = root.querySelector("[data-fate-popover]");
-    if (!pop) return;
-    const open = Boolean(this._fateMenuOpen);
-    pop.classList.toggle("is-open", open);
-    const panels = pop.querySelectorAll("[data-fate-panel]");
-    if (!panels.length) {
-      this._fateMenuTab = "primary";
-    } else if (![...panels].some(p => p.dataset.fatePanel === this._fateMenuTab)) {
-      this._fateMenuTab = panels[0].dataset.fatePanel || "primary";
-    }
-    const tab = this._fateMenuTab || "primary";
-    panels.forEach(p => {
-      p.hidden = p.dataset.fatePanel !== tab;
-    });
-    pop.querySelectorAll("[data-fate-tab]").forEach(b => {
-      b.classList.toggle("is-active", b.dataset.fateTab === tab);
-    });
-    root.querySelectorAll("[data-fate-menu-toggle]").forEach(btn => {
-      const targetTab = btn.dataset.fateMenuToggle || "primary";
-      const active = open && (!panels.length || targetTab === tab);
-      btn.setAttribute("aria-expanded", active ? "true" : "false");
-      btn.classList.toggle("is-open", active);
-      btn.closest(".cg-meter")?.classList.toggle("is-menu-open", active);
-    });
+    syncFatePopoverDom(this);
   }
 
   _bindFatePopover(html) {
-    this._cleanupFatePopover();
-    const root = this.element instanceof HTMLElement ? this.element : (html?.[0] || null);
-    const pop = root?.querySelector?.("[data-fate-popover]");
-    if (!root || !pop) return;
-
-    const toggle = (tabKey) => {
-      const nextTab = tabKey || "primary";
-      const hasMulti = Boolean(pop.querySelector("[data-fate-panel]"));
-      if (this._fateMenuOpen && (!hasMulti || this._fateMenuTab === nextTab)) {
-        this._fateMenuOpen = false;
-      } else {
-        this._fateMenuTab = nextTab;
-        this._fateMenuOpen = true;
-      }
-      this._syncFatePopoverDom();
-    };
-
-    html.find("[data-fate-menu-toggle]").on("click", ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      toggle(ev.currentTarget.dataset.fateMenuToggle);
-    });
-    // Клик по самой карточке Очков Судьбы / Боли / Мёртвого Могущества в шапке (кроме input и кнопок-свечей)
-    html.find(".cg-meter.has-fate-menu").on("click", ev => {
-      if (ev.target.closest("input, select, textarea, button, a")) return;
-      const trig = ev.currentTarget.querySelector("[data-fate-menu-toggle]");
-      if (trig) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        toggle(trig.dataset.fateMenuToggle);
-      }
-    });
-    html.find("[data-fate-menu-close]").on("click", ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      this._fateMenuOpen = false;
-      this._syncFatePopoverDom();
-    });
-    html.find("[data-fate-tab]").on("click", ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      this._fateMenuTab = ev.currentTarget.dataset.fateTab || "primary";
-      this._fateMenuOpen = true;
-      this._syncFatePopoverDom();
-    });
-    html.find(".loy-fate").on("click", () => {
-      this._fateMenuOpen = false;
-      this._syncFatePopoverDom();
-    });
-
-    this._fateDocClick = ev => {
-      if (!this._fateMenuOpen) return;
-      if (!pop.isConnected) { this._cleanupFatePopover(); return; }
-      if (pop.contains(ev.target)) return;
-      if (ev.target?.closest?.("[data-fate-menu-toggle], .cg-meter.has-fate-menu")) return;
-      this._fateMenuOpen = false;
-      this._syncFatePopoverDom();
-    };
-    this._fateDocKey = ev => {
-      if (ev.key === "Escape" && this._fateMenuOpen) {
-        this._fateMenuOpen = false;
-        this._syncFatePopoverDom();
-      }
-    };
-    document.addEventListener("pointerdown", this._fateDocClick, true);
-    document.addEventListener("keydown", this._fateDocKey, true);
-    this._syncFatePopoverDom();
+    bindFatePopover(this, html);
   }
 
   _cleanupNavEye() {
@@ -796,119 +620,10 @@ applyMixins(WarhammerCharacterSheet, [
   RollMixin
 ]);
 
-function _installLazyMixin(ensureName, loader, methods) {
-  let promise = null;
-  WarhammerCharacterSheet.prototype[ensureName] = function () {
-    if (!promise) {
-      promise = loader().then(Mixins => {
-        applyMixins(WarhammerCharacterSheet, Array.isArray(Mixins) ? Mixins : [Mixins]);
-      }).catch(err => {
-        promise = null;
-        throw err;
-      });
-    }
-    return promise;
-  };
-  for (const method of methods) {
-    const stub = async function (...args) {
-      await this[ensureName]();
-      if (this[method] === stub) {
-        throw new Error(`warhammer-dbc | lazy mixin ${ensureName} did not define ${method}`);
-      }
-      return this[method](...args);
-    };
-    WarhammerCharacterSheet.prototype[method] = stub;
-  }
-}
-
 // Синхронный разбор списков верхнего уровня должен быть доступен всегда,
 // не дожидаясь ленивой загрузки PickerMixin (используется в EliteMixin / EliteBecomeMixin).
 WarhammerCharacterSheet.prototype._splitTopLevel = function _splitTopLevel(str) {
   return splitTopLevel(str);
 };
 
-// Ленивая подгрузка тяжёлых модальных миксинов (~420 КБ, 28 файлов) — устанавливаются
-// на прототип WarhammerCharacterSheet ровно один раз при первом вызове.
-_installLazyMixin("_ensureAttackMixin", () => import("./character/attack.mjs").then(m => m.AttackMixin), [
-  "_showAttackDialog", "_showAttackDialogWithTechnique", "_showAttackDialogNoWeapon"
-]);
-_installLazyMixin("_ensurePsyMixin", () => import("./character/psy.mjs").then(m => m.PsyMixin), [
-  "_showManifestDialog", "_executePsychotest", "_rollPsyniscience", "_rollPsyWpTest", "_postPsyPowerChat"
-]);
-_installLazyMixin("_ensureTechMixin", () => import("./character/tech.mjs").then(m => m.TechMixin), [
-  "_activateTechMiracle", "_postTechMiracleChat"
-]);
-_installLazyMixin("_ensureEliteMixin", () => import("./character/elite.mjs").then(m => m.EliteMixin), [
-  "_showElitePicker", "_haemStep", "_haemToggleTrait", "_haemRank"
-]);
-_installLazyMixin("_ensurePickersMixin", () => import("./character/pickers.mjs").then(m => m.PickerMixin), [
-  "_createTraitsFromList", "_createTalentsFromList", "_buildStartingTalentPlan", "_applyStartingTalents",
-  "_openItemPicker", "_promptDynamicAptTalent", "_promptTalentChoices", "_openGearPicker",
-  "_grantMechanicusImplants", "_grantSkitariiWarPlate"
-]);
-_installLazyMixin("_ensureEliteBecomeMixin", () => import("./character/elite-become.mjs").then(m => m.EliteBecomeMixin), [
-  "_becomeElite", "_setEliteName", "_revokeElite", "_applyElite", "_eliteTraitData"
-]);
-_installLazyMixin("_ensureSanityMixin", () => import("./character/sanity.mjs").then(m => m.SanityMixin), [
-  "_rollFear", "_rollTrauma", "_rollDisorder", "_createDisorderItem", "_addDisorderDialog",
-  "_rollDisorderTest", "_postFearMsg"
-]);
-_installLazyMixin("_ensureMutationMixin", () => import("./character/mutations.mjs").then(m => m.MutationMixin), [
-  "_rollMutation", "_openMutationPicker", "_rollGodGift"
-]);
-_installLazyMixin("_ensurePossessionMixin", () => import("./character/possession.mjs").then(m => m.PossessionMixin), [
-  "_toggleManifest"
-]);
-_installLazyMixin("_ensureHealingMixin", () => import("./character/healing.mjs").then(m => m.HealingMixin), [
-  "_showHealingDialog", "_applyHealing", "_painChatMsg", "_painChange", "_painSoulBurn"
-]);
-_installLazyMixin("_ensureDrugMixin", () => import("./character/drugs.mjs").then(m => m.DrugMixin), [
-  "_rollAddictionTest", "_applyDrug", "_triggerAfterEffect"
-]);
-_installLazyMixin("_ensureDialogMixin", () => import("./character/dialogs.mjs").then(m => m.DialogMixin), [
-  "_showAddItemDialog", "_showRenameDialog", "_addGroupSkill"
-]);
-_installLazyMixin("_ensureFatigueMixin", () => import("./character/fatigue.mjs").then(m => m.FatigueMixin), [
-  "_addFatigue", "_removeFatigue", "_fatiguePeriodRest", "_fatigueSleep", "_showAddConditionDialog"
-]);
-_installLazyMixin("_ensurePowerMixin", () => import("./character/powers.mjs").then(m => m.PowerMixin), [
-  "_activateNavigatorPower", "_techGenResource", "_activateFaithMiracle", "_activateFaithPrayer"
-]);
-
-// Ленивая подгрузка CreationMixin (creation/* + archetypes + chargen/constants ≈ 1.4 МБ):
-// при первом вызове любого асинхронного метода мастера или смены расы/легиона миксин
-// устанавливается на прототип WarhammerCharacterSheet навсегда (вместе с PickerMixin).
-let _creationMixinPromise = null;
-WarhammerCharacterSheet.prototype._ensureCreationMixin = function _ensureCreationMixin() {
-  if (!_creationMixinPromise) {
-    _creationMixinPromise = Promise.all([
-      this._ensurePickersMixin(),
-      import("./character/creation.mjs")
-    ]).then(([, { CreationMixin }]) => {
-      applyMixins(WarhammerCharacterSheet, [CreationMixin]);
-    }).catch(err => {
-      _creationMixinPromise = null;
-      throw err;
-    });
-  }
-  return _creationMixinPromise;
-};
-for (const method of [
-  "_showCreationWizard",
-  "_applyCreation",
-  "_applyAstartesRace",
-  "_syncGeneOrganItems",
-  "_applyYnnari",
-  "_applyHarlequin",
-  "_applyLegion",
-  "_grantCreationSkills"
-]) {
-  const stub = async function (...args) {
-    await this._ensureCreationMixin();
-    if (this[method] === stub) {
-      throw new Error(`warhammer-dbc | CreationMixin did not define ${method}`);
-    }
-    return this[method](...args);
-  };
-  WarhammerCharacterSheet.prototype[method] = stub;
-}
+installCharacterLazyMixins(WarhammerCharacterSheet);

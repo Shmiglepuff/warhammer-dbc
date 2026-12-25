@@ -1,0 +1,148 @@
+{{!-- Симулятор Варп-перехода (Warhammer DBC · Reliquary AppV2) --}}
+<div class="wv-root">
+  <header class="wv-head">
+    <div class="wv-brand">
+      <span class="wv-emblem"><i class="fa-solid fa-hurricane" aria-hidden="true"></i></span>
+      <div>
+        <h2 class="wv-title">СИМУЛЯТОР ВАРП-ПЕРЕХОДА</h2>
+        <div class="wv-sub">Навис Нобилите · Расчёт курса, Поля Геллера и Варп-столкновений</div>
+      </div>
+    </div>
+    <div class="wv-kpi-strip">
+      <div class="wv-kpi"><span>Порог Навигации</span><b>{{plan.navigatorThreshold}}</b><small>{{plan.navModSigned}}</small></div>
+      <div class="wv-kpi"><span>Оценка пути</span><b>~{{plan.estimatedDays}} дн.</b><small>Бросков: {{plan.encounterRolls}}</small></div>
+      <div class="wv-kpi wv-tone-{{plan.gellarTier.tone}}"><span>Поле Геллера</span><b>{{plan.gellarTier.label}}</b><small>Сдвиг: {{plan.encShiftSigned}}</small></div>
+    </div>
+  </header>
+
+  <main class="wv-body">
+    <section class="wv-col-plan">
+      <div class="wv-panel">
+        <div class="wv-panel-head"><h3><i class="fa-solid fa-compass-drafting" aria-hidden="true"></i> Параметры перехода</h3></div>
+        <div class="wv-form-grid">
+          <label class="wv-field wv-span-2"><span>Маршрут из Атласа Сектора</span>
+            <select data-wv-field="routeId">
+              <option value="">— Ручной ввод маршрута —</option>
+              {{#each sectorRoutes}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+          </label>
+          <label class="wv-field"><span>Корабль</span>
+            <select data-wv-field="shipId">
+              <option value="">— без корабля —</option>
+              {{#each ships}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}} (HI {{hi}} · Мораль {{morale}})</option>{{/each}}
+            </select>
+          </label>
+          <label class="wv-field"><span>Навигатор (Проводник)</span>
+            <select data-wv-field="navigatorId">
+              <option value="">— штатный Навигатор (40) —</option>
+              {{#each navigators}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}} (Нав. {{skill}})</option>{{/each}}
+            </select>
+          </label>
+          <label class="wv-field"><span>Точка отправления</span><input type="text" data-wv-field="origin" list="wv-sys-datalist" value="{{form.origin}}" maxlength="90" /></label>
+          <label class="wv-field"><span>Точка назначения</span><input type="text" data-wv-field="destination" list="wv-sys-datalist" value="{{form.destination}}" maxlength="90" /></label>
+          <label class="wv-field"><span>Стабильность маршрута</span>
+            <select data-wv-field="stabilityKey">{{#each stabilities}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+          </label>
+          <label class="wv-field"><span>Видимость Астрономикона</span>
+            <select data-wv-field="astronomicanKey">{{#each astronomicans}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+          </label>
+          <label class="wv-field"><span>Базовая длительность (дней)</span><input type="number" data-wv-field="baseDays" value="{{form.baseDays}}" min="1" max="180" /></label>
+          <label class="wv-field"><span>Уровень Завесы (−5..10)</span><input type="number" data-wv-field="veilLevel" value="{{form.veilLevel}}" min="-5" max="10" /></label>
+          <label class="wv-field wv-span-2"><span>Состояние Поля Геллера</span>
+            <select data-wv-field="gellarStrength">{{#each gellarPresets}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+          </label>
+          <label class="wv-check wv-span-2"><input type="checkbox" data-wv-field="charted" {{#if form.charted}}checked{{/if}} /><span>Имеются актуальные звёздные карты маршрута (без штрафа −10)</span></label>
+        </div>
+
+        <datalist id="wv-sys-datalist">{{#each sectorSystems}}<option value="{{name}}"></option>{{/each}}</datalist>
+        <div class="wv-breakdown">{{#each plan.breakdown}}<span class="wv-chip">{{label}}: <b>{{signed}}</b></span>{{/each}}</div>
+        <button type="button" class="wv-btn wv-btn-launch" data-wv-act="simulate"><i class="fa-solid fa-hurricane" aria-hidden="true"></i> Начать Варп-переход</button>
+      </div>
+
+      <div class="wv-panel">
+        <div class="wv-panel-head">
+          <h3><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Журнал переходов ({{history.length}}/10)</h3>
+          {{#if isGM}}{{#if history.length}}<button type="button" class="wv-mini danger" data-wv-act="clear-history" title="Очистить журнал">Очистить</button>{{/if}}{{/if}}
+        </div>
+        {{#if history.length}}
+          <div class="wv-hist-list">
+            {{#each history}}
+              <button type="button" class="wv-hist-item wv-tone-{{tone}} {{#if selected}}is-active{{/if}}" data-wv-act="pick-history" data-report-id="{{id}}">
+                <span class="wv-hist-route">{{route}}</span>
+                <small>{{days}} дн. · {{statusLabel}}</small>
+              </button>
+            {{/each}}
+          </div>
+        {{else}}
+          <div class="wv-empty-mini">Записей о Варп-переходах пока нет.</div>
+        {{/if}}
+      </div>
+    </section>
+
+    <section class="wv-col-report">
+      {{#if report}}
+        <div class="wv-panel wv-report-card wv-tone-{{report.tone}}">
+          <header class="wv-rep-head">
+            <div>
+              <div class="wv-rep-route">{{report.origin}} → {{report.destination}}</div>
+              <div class="wv-rep-meta"><span>{{report.statusLabel}}</span> · <span>Корабль: <b>{{#if report.shipName}}{{report.shipName}}{{else}}—{{/if}}</b></span> · <span>Навигатор: <b>{{report.navigatorName}}</b></span></div>
+            </div>
+            <div class="wv-rep-days"><b>{{report.actualDays}}</b><small>дней в варпе</small></div>
+          </header>
+
+          <div class="wv-nav-strip {{#if report.navigation.success}}is-ok{{else}}is-fail{{/if}}">
+            <span><i class="fa-solid fa-eye" aria-hidden="true"></i> Навигация (Варп): <b>{{report.navigation.roll}}</b> против порога <b>{{report.navigation.threshold}}</b></span>
+            <strong>{{report.navigation.label}}</strong>
+          </div>
+
+          <div class="wv-attrition-row">
+            <div class="wv-stat-box"><span>Корпус (HI)</span><b>{{report.hullSigned}}</b></div>
+            <div class="wv-stat-box"><span>Мораль</span><b>{{report.moraleSigned}}</b></div>
+            <div class="wv-stat-box"><span>Экипаж</span><b>{{report.crewSigned}}%</b></div>
+            <div class="wv-stat-box"><span>Отклонение срока</span><b>{{report.daysSigned}} дн.</b></div>
+          </div>
+
+          <div class="wv-rep-actions">
+            {{#if isGM}}<button type="button" class="wv-btn danger" data-wv-act="apply-ship" {{#unless report.canApplyShip}}disabled{{/unless}}><i class="fa-solid fa-wrench" aria-hidden="true"></i> {{#if report.appliedToShip}}Урон применён{{else}}Применить урон кораблю{{/if}}</button>{{/if}}
+            <button type="button" class="wv-btn" data-wv-act="post-chat"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> В чат</button>
+            {{#if isGM}}<button type="button" class="wv-btn primary" data-wv-act="post-recap"><i class="fa-solid fa-scroll" aria-hidden="true"></i> В Летопись сессии</button>{{/if}}
+          </div>
+
+          <div class="wv-enc-section">
+            <h4><i class="fa-solid fa-bolt" aria-hidden="true"></i> События в Имматериуме ({{report.encounters.length}})</h4>
+            <div class="wv-enc-list">
+              {{#each report.encounters}}
+                <article class="wv-enc-card wv-sev-{{severity}}">
+                  <div class="wv-enc-top">
+                    <span class="wv-enc-idx">#{{index}}</span>
+                    <strong class="wv-enc-title">{{title}}</strong>
+                    <span class="wv-enc-pill">{{severityLabel}}</span>
+                    <span class="wv-enc-roll" title="d100 {{rawRoll}} (сдвиг {{shiftSigned}})">d100: {{rawRoll}} → <b>{{effectiveRoll}}</b></span>
+                  </div>
+                  <p class="wv-enc-text">{{summary}}</p>
+                  <div class="wv-enc-deltas">
+                    {{#if hullSigned}}<span class="wv-delta neg">Корпус {{hullSigned}}</span>{{/if}}
+                    {{#if moraleSigned}}<span class="wv-delta">Мораль {{moraleSigned}}</span>{{/if}}
+                    {{#if crewSigned}}<span class="wv-delta neg">Экипаж {{crewSigned}}%</span>{{/if}}
+                    {{#if daysSigned}}<span class="wv-delta">Дни {{daysSigned}}</span>{{/if}}
+                  </div>
+                </article>
+              {{/each}}
+            </div>
+          </div>
+        </div>
+      {{else}}
+        <div class="wv-panel wv-empty-state">
+          <i class="fa-solid fa-hurricane" aria-hidden="true"></i>
+          <h3>Астрографический когитатор готов</h3>
+          <p>Выберите маршрут из Атласа Сектора или задайте точки вручную, настройте Завесу и Поле Геллера и нажмите <b>«Начать Варп-переход»</b>.</p>
+        </div>
+      {{/if}}
+    </section>
+  </main>
+
+  <footer class="wv-foot">
+    <span>Стабильность: <b>{{plan.stability.short}}</b> · Астрономикон: <b>{{plan.astronomican.short}}</b></span>
+    <span>Имматериум не прощает самоуверенности — да хранит Поле Геллера экипаж</span>
+  </footer>
+</div>

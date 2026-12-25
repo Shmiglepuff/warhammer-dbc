@@ -1,0 +1,176 @@
+{{!-- 15-секундная Кузница угроз NPC (Warhammer DBC · Реликварий) --}}
+<div class="nf-root">
+  <header class="nf-head">
+    <div class="nf-title-row">
+      <h2 class="nf-title"><i class="fa-solid fa-anvil"></i> Кузница угроз NPC</h2>
+      <span class="nf-sub-pill">15-секундный генератор · v14 Schema Safe</span>
+    </div>
+    <div class="nf-hint">{{tierHint}}</div>
+  </header>
+
+  <div class="nf-scroll">
+    <div class="nf-layout">
+      {{!-- Левая колонка: визуальные селекторы --}}
+      <div class="nf-controls">
+        <section class="nf-card">
+          <div class="nf-sec-title"><i class="fa-solid fa-layer-group"></i> 1. Уровень угрозы</div>
+          <div class="nf-pills nf-pills-4">
+            {{#each tiers as |t|}}
+            <button type="button" class="nf-pill {{#if t.active}}is-active{{/if}}" data-nf-tier="{{t.key}}">
+              <span class="nf-tier-badge">{{t.badge}}</span>
+              <i class="{{t.icon}}"></i>
+              <span>{{t.shortLabel}}</span>
+            </button>
+            {{/each}}
+          </div>
+        </section>
+
+        <section class="nf-card">
+          <div class="nf-sec-title"><i class="fa-solid fa-flag"></i> 2. Фракция</div>
+          <div class="nf-pills nf-pills-2">
+            {{#each factions as |f|}}
+            <button type="button" class="nf-pill {{#if f.active}}is-active{{/if}}" data-nf-faction="{{f.key}}">
+              <i class="{{f.icon}}"></i>
+              <span>{{f.label}}</span>
+            </button>
+            {{/each}}
+          </div>
+        </section>
+
+        <section class="nf-card">
+          <div class="nf-sec-title"><i class="fa-solid fa-crosshairs"></i> 3. Боевая роль</div>
+          <div class="nf-pills nf-pills-3">
+            {{#each roles as |r|}}
+            <button type="button" class="nf-pill {{#if r.active}}is-active{{/if}}" data-nf-role="{{r.key}}">
+              <i class="{{r.icon}}"></i>
+              <span>{{r.label}}</span>
+            </button>
+            {{/each}}
+          </div>
+        </section>
+
+        <section class="nf-card">
+          <div class="nf-sec-title"><i class="fa-solid fa-sliders"></i> 4. Параметры высадки</div>
+          <div class="nf-inline-grid">
+            <label class="nf-field nf-name-field">
+              <span>Своё имя (опционально)</span>
+              <input type="text" name="customName" value="{{customName}}" placeholder="{{preview.name}}" maxlength="80" />
+            </label>
+            <div class="nf-field">
+              <span>Токенов (1–6)</span>
+              <div class="nf-count-pills">
+                {{#each counts as |c|}}
+                <button type="button" class="nf-count-btn {{#if c.active}}is-active{{/if}}" data-nf-count="{{c.val}}">{{c.val}}</button>
+                {{/each}}
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {{!-- Правая колонка: живой предпросмотр NPC --}}
+      <aside class="nf-preview">
+        <div class="nf-pv-head">
+          <div class="nf-pv-name">{{preview.name}}</div>
+          <div class="nf-pv-tags">
+            <span class="nf-tag is-tier">{{preview.tierLabel}}</span>
+            <span class="nf-tag">{{preview.factionLabel}}</span>
+            <span class="nf-tag">{{preview.roleLabel}}</span>
+            {{#if preview.isPsyker}}
+            <span class="nf-tag is-psy">Псайкер PR {{preview.psyRating}}</span>
+            {{/if}}
+          </div>
+        </div>
+
+        <div class="nf-pv-vitals">
+          <div class="nf-vital">
+            <small>Раны</small>
+            <b>{{preview.wounds}}</b>
+          </div>
+          <div class="nf-vital">
+            <small>Броня (Макс/Торс)</small>
+            <b>{{preview.bestAP}} / {{preview.bodyAP}}</b>
+          </div>
+          <div class="nf-vital">
+            <small>Судьба</small>
+            <b>{{preview.fate}}</b>
+          </div>
+          <div class="nf-vital">
+            <small>Силовое поле</small>
+            <b>{{#if preview.forceFieldRating}}{{preview.forceFieldRating}}{{else}}—{{/if}}</b>
+          </div>
+        </div>
+
+        <div class="nf-stat-grid">
+          {{#each preview.stats as |s|}}
+          <div class="nf-stat-box">
+            <small>{{s.abbr}}</small>
+            <b>{{s.total}}</b>
+            {{#if s.unnatural}}<em>+{{s.unnatural}}</em>{{/if}}
+          </div>
+          {{/each}}
+        </div>
+
+        <div class="nf-pv-section">
+          <div class="nf-pv-sec-head"><i class="fa-solid fa-gun"></i> Вооружение</div>
+          <ul class="nf-pv-list">
+            {{#each preview.weapons as |w|}}
+            <li>
+              <b>{{w.name}}</b>
+              <span class="nf-pv-meta">{{w.damage}} {{w.damageType}} · Pen {{w.penetration}}{{#if w.range}} · {{w.range}} м{{/if}}</span>
+            </li>
+            {{/each}}
+          </ul>
+        </div>
+
+        <div class="nf-pv-section">
+          <div class="nf-pv-sec-head"><i class="fa-solid fa-shield"></i> Защита</div>
+          <div class="nf-pv-line">{{preview.armorName}} ({{preview.bestAP}}/{{preview.bodyAP}} AP)</div>
+          {{#if preview.forceFieldName}}
+          <div class="nf-pv-line is-accent"><i class="fa-solid fa-bolt"></i> {{preview.forceFieldName}} (Рейтинг {{preview.forceFieldRating}})</div>
+          {{/if}}
+        </div>
+
+        <div class="nf-pv-section">
+          <div class="nf-pv-sec-head"><i class="fa-solid fa-star"></i> Таланты ({{preview.talents.length}})</div>
+          <div class="nf-chip-wrap">
+            {{#each preview.talents as |t|}}
+            <span class="nf-chip">{{t}}</span>
+            {{/each}}
+          </div>
+        </div>
+
+        {{#if preview.traits.length}}
+        <div class="nf-pv-section">
+          <div class="nf-pv-sec-head"><i class="fa-solid fa-dna"></i> Черты ({{preview.traits.length}})</div>
+          <div class="nf-chip-wrap">
+            {{#each preview.traits as |tr|}}
+            <span class="nf-chip is-trait">{{tr}}</span>
+            {{/each}}
+          </div>
+        </div>
+        {{/if}}
+
+        {{#if preview.psyPowers.length}}
+        <div class="nf-pv-section">
+          <div class="nf-pv-sec-head"><i class="fa-solid fa-wand-sparkles"></i> Психосилы (PR {{preview.psyRating}})</div>
+          <div class="nf-chip-wrap">
+            {{#each preview.psyPowers as |p|}}
+            <span class="nf-chip is-psy">{{p}}</span>
+            {{/each}}
+          </div>
+        </div>
+        {{/if}}
+      </aside>
+    </div>
+  </div>
+
+  <footer class="nf-foot">
+    <button type="button" class="nf-btn nf-btn-secondary" data-nf-create="actor">
+      <i class="fa-solid fa-user-plus"></i> Создать актёра
+    </button>
+    <button type="button" class="nf-btn nf-btn-primary" data-nf-create="spawn" {{#unless canSpawnOnScene}}disabled title="Откройте активную сцену для высадки токенов"{{/unless}}>
+      <i class="fa-solid fa-chess-board"></i> Создать и высадить на сцену (×{{count}})
+    </button>
+  </footer>
+</div>

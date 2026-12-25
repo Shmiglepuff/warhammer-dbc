@@ -15,16 +15,14 @@ import { mountSceneDock, refreshSceneDock, scheduleSceneDock, registerSceneDockS
 import { registerSystemSettingsUI } from "../apps/settings/boot.mjs";
 import { addSceneControlTools } from "../automation/apps/hotbar-macros.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
-import { registerGmRequestHandler } from "../helpers/socket-auth.mjs";
+import { registerGmRequestHandler, installGmRelay } from "../helpers/socket-auth.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { initSidebarRail, applySidebarRail } from "../ui/sidebar-rail.mjs";
 import { initDirectoryIcons } from "../ui/directory-icons.mjs";
 import { registerCraftSync, migrateLegacyCraftProjects, notifyCraftRefresh } from "../apps/craft/store.mjs";
 import { registerTradeSync, notifyTradeRefresh } from "../apps/trade/store.mjs";
-import { registerDowntimeSync } from "../apps/downtime/store.mjs";
 import { registerRelationsSync, syncKnownNpcActorSnapshotLazy as syncKnownNpcActorSnapshot } from "../apps/relations/boot.mjs";
 import { initLanguagesChat, setChatLanguage, createLanguageChatMessage } from "../chat/languages-ui.mjs";
-import { registerSessionRecapHooks, openSessionRecapDialog } from "../apps/session-recap.mjs";
-import { registerWorldSetupSetting, maybeAutoOpenWorldSetup, openWorldSetupWizard } from "../apps/world-setup-wizard.mjs";
 
 registerSystemSettingsUI();
 initVeilBoot();
@@ -33,7 +31,6 @@ initGmConsoleBoot();
 initSidebarRail();
 initDirectoryIcons();
 initLanguagesChat();
-registerSessionRecapHooks();
 
 // Тяжёлые окна и разовые миграции грузятся лениво по первому обращению —
 // чтобы не тащить при старте ~1.5+ МБ библиотек бестиария, био-лаборатории, когитатора и т.п.
@@ -50,8 +47,65 @@ const openGearModExchange = (...a) => import("../apps/gear-mod-exchange.mjs").th
 const openSurgeon       = (...a) => import("../apps/surgeon.mjs").then(m => m.openSurgeon(...a));
 const openBattleHQ      = (...a) => import("../apps/battle-hq.mjs").then(m => m.openBattleHQ(...a));
 const openCommandConsole = (...a) => import("../apps/command-console.mjs").then(m => m.openCommandConsole(...a));
+const openSquadCohesion  = (...a) => import("../apps/squad-cohesion.mjs").then(m => m.openSquadCohesion(...a));
+const openGroupSaveDialog = (...a) => import("../apps/group-saves.mjs").then(m => m.openGroupSaveDialog(...a));
+const placeSmartTemplate = (...a) => import("../apps/smart-templates.mjs").then(m => m.placeSmartTemplate(...a));
+const toggleVoidTacticalGrid = (...a) => import("../apps/void-tactical-grid.mjs").then(m => m.toggleVoidTacticalGrid(...a));
+const openGmSwarmDialog  = (...a) => Promise.all([ensureStyle("gm-swarm"), import("../apps/gm-swarm.mjs")]).then(([, m]) => m.openGmSwarmDialog(...a));
+const openCombatTelemetry = (...a) => Promise.all([ensureStyle("combat-telemetry"), import("../apps/combat-telemetry.mjs")]).then(([, m]) => m.openCombatTelemetry(...a));
+const openXpAdvisor      = (...a) => Promise.all([ensureStyle("xp-advisor"), import("../apps/xp-advisor.mjs")]).then(([, m]) => m.openXpAdvisor(...a));
+const openBodyPaperdoll  = (...a) => Promise.all([ensureStyle("body-paperdoll"), import("../apps/body-paperdoll.mjs")]).then(([, m]) => m.openBodyPaperdoll(...a));
+const openSessionRecapDialog = (...a) => import("../apps/session-recap.mjs").then(m => m.openSessionRecapDialog(...a));
+const openWorldSetupWizard = (...a) => import("../apps/world-setup-wizard.mjs").then(m => m.openWorldSetupWizard(...a));
+const startOnboardingTour = (...a) => import("../apps/onboarding-tour.mjs").then(m => m.startOnboardingTour(...a));
+const closeOnboardingTour = (...a) => import("../apps/onboarding-tour.mjs").then(m => m.closeOnboardingTour(...a));
+const openWarpVoyage      = (...a) => import("../apps/warp-voyage.mjs").then(m => m.openWarpVoyage(...a));
+const openLootAcquisition = (...a) => import("../apps/loot-acquisition.mjs").then(m => m.openLootAcquisition(...a));
+const openPartyAuspex     = (...a) => import("../apps/party-auspex.mjs").then(m => m.openPartyAuspex(...a));
+const openNpcForge        = (...a) => import("../apps/npc-forge.mjs").then(m => m.openNpcForge(...a));
+const createWarhammerQuickMacro = (...a) => import("../apps/hotbar-macros-v2.mjs").then(m => m.createWarhammerQuickMacro(...a));
+const exportShipOrVehiclePdf = (...a) => import("../apps/ship-vehicle-pdf-export.mjs").then(m => m.exportShipOrVehiclePdf(...a));
 const openTradeExchange  = (...a) => import("../apps/trade-exchange.mjs").then(m => m.openTradeExchange(...a));
-const openDowntimeHub    = (...a) => import("../apps/downtime-hub.mjs").then(m => m.openDowntimeHub(...a));
+let _downtimeLoaded = false;
+const openDowntimeHub    = (...a) => {
+  _downtimeLoaded = true;
+  return import("../apps/downtime-hub.mjs").then(m => m.openDowntimeHub(...a));
+};
+
+function registerDowntimeSync() {
+  const g = globalThis.game;
+  if (g?.settings?.register && !g.settings.settings?.has?.("warhammer-dbc.downtimeState")) {
+    g.settings.register("warhammer-dbc", "downtimeState", {
+      scope: "world",
+      config: false,
+      type: Object,
+      default: {
+        title: "Цикл межсессионки",
+        mode: "downtime",
+        days: 7,
+        gellerActive: true,
+        hasNavigator: true,
+        shipId: "",
+        assignments: [],
+        history: []
+      },
+      onChange: () => {
+        if (_downtimeLoaded || foundry?.applications?.instances?.has?.("wh-downtime-hub")) {
+          import("../apps/downtime/store.mjs").then(m => m.notifyDowntimeRefresh()).catch(() => {});
+        }
+      }
+    });
+  }
+  installGmRelay();
+  registerGmRequestHandler("whDowntimeOp", async (req, user) => {
+    try {
+      const m = await import("../apps/downtime/store.mjs");
+      await m.applyDowntimeOpAsGM(req, user);
+    } catch (err) {
+      console.error("Warhammer DBC | Downtime whDowntimeOp:", err);
+    }
+  });
+}
 const openHomebrewStudio = (...a) => import("../apps/homebrew-studio.mjs").then(m => m.openHomebrewStudio(...a));
 const openQuickReference = (...a) => import("../apps/quick-reference.mjs").then(m => m.openQuickReference(...a));
 const exportCharacterPdf = (...a) => import("../apps/character-pdf-export.mjs").then(m => m.exportCharacterPdf(...a));
@@ -68,7 +122,8 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openGearModExchange, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, openDowntimeHub, openEncounterBuilder: openEncounterBuilderLazy, openHomebrewStudio, openQuickReference, exportCharacterPdf, openStatblockImporter, undoLastCombatAction, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, openSessionRecap: openSessionRecapDialog, openWorldSetupWizard, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openGearModExchange, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openSquadCohesion, openGroupSaveDialog, placeSmartTemplate, toggleVoidTacticalGrid, openGmSwarmDialog, openCombatTelemetry, openXpAdvisor, openBodyPaperdoll, startOnboardingTour, closeOnboardingTour, openWarpVoyage, openLootAcquisition, openPartyAuspex, openNpcForge, createWarhammerQuickMacro, exportShipOrVehiclePdf, openTradeExchange, openDowntimeHub, openEncounterBuilder: openEncounterBuilderLazy, openHomebrewStudio, openQuickReference, exportCharacterPdf, openStatblockImporter, undoLastCombatAction, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, openSessionRecap: openSessionRecapDialog, openWorldSetupWizard, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
+  import("../apps/hotbar-macros-v2.mjs").then(m => m.initHotbarMacrosV2()).catch(err => console.warn("warhammer-dbc | hotbar-macros-v2:", err));
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.
@@ -179,8 +234,54 @@ Hooks.once("init", () => registerCraftSync());
 Hooks.once("init", () => registerTradeSync());
 Hooks.once("init", () => registerDowntimeSync());
 Hooks.once("init", () => registerRelationsSync());
-Hooks.once("init", () => registerWorldSetupSetting());
-Hooks.once("ready", () => _deferReady(() => maybeAutoOpenWorldSetup(), 1100));
+Hooks.once("init", () => {
+  if (!game.settings?.register) return;
+  if (!game.settings.settings?.has?.("warhammer-dbc.worldSetupDone")) {
+    game.settings.register("warhammer-dbc", "worldSetupDone", {
+      name: "Мастер настройки мира завершён",
+      hint: "Отмечает, что первоначальная настройка нового мира уже пройдена.",
+      scope: "world",
+      config: false,
+      type: Boolean,
+      default: false
+    });
+  }
+  if (!game.settings.settings?.has?.("warhammer-dbc.sessionRecap")) {
+    game.settings.register("warhammer-dbc", "sessionRecap", {
+      name: "Хроника текущей сессии",
+      hint: "Автоматический буфер ключевых событий сессии для сборки сводки в Журнал.",
+      scope: "world",
+      config: false,
+      type: Object,
+      default: { sessionNumber: 1, startedAt: Date.now(), entries: [] },
+      onChange: () => {
+        try {
+          const dlg = foundry?.applications?.instances?.get?.("wh-session-recap")
+            || Object.values(ui?.windows || {}).find(w => w?.id === "wh-session-recap");
+          if (dlg?.rendered) dlg._refresh?.();
+        } catch { /* ignore */ }
+      }
+    });
+  }
+});
+Hooks.once("ready", () => _deferReady(() => import("../apps/session-recap.mjs")
+  .then(m => m.registerSessionRecapHooks())
+  .catch(err => console.warn("warhammer-dbc | session-recap:", err)), 1000));
+Hooks.once("ready", () => _deferReady(() => {
+  if (!game.user?.isGM) return;
+  let setupDone = false;
+  try { setupDone = Boolean(game.settings?.get?.("warhammer-dbc", "worldSetupDone")); } catch { setupDone = false; }
+  if (setupDone) return;
+  const actors = game.actors?.contents || [...(game.actors || [])];
+  if (actors.some(a => a?.type === "starSystem" || a?.type === "character")) return;
+  import("../apps/world-setup-wizard.mjs")
+    .then(m => m.maybeAutoOpenWorldSetup())
+    .catch(err => console.warn("warhammer-dbc | worldSetup:", err));
+}, 1100));
+Hooks.once("ready", () => _deferReady(() => {
+  try { if (game.settings?.get?.("warhammer-dbc", "onboardingCompleted")) return; } catch { /* ignore */ }
+  import("../apps/onboarding-tour.mjs").then(m => m.maybeAutoStartOnboarding()).catch(() => {});
+}, 2400));
 Hooks.once("init", () => {
   if (!game.settings || game.settings.settings?.has?.("warhammer-dbc.homebrewRegistry")) return;
   game.settings.register("warhammer-dbc", "homebrewRegistry", {
@@ -404,6 +505,15 @@ const dockCallbacks = {
   openRelationsGraph,
   openBattleHQ,
   openCommandConsole,
+  openSquadCohesion,
+  openGroupSaveDialog,
+  openGmSwarmDialog,
+  openCombatTelemetry,
+  openWarpVoyage,
+  openLootAcquisition,
+  openPartyAuspex,
+  openNpcForge,
+  startOnboardingTour,
   openHackHub,
   openCraftWorkshop,
   openTradeExchange,

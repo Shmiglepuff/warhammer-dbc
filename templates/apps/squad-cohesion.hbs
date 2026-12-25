@@ -1,0 +1,232 @@
+{{!-- Отрядный Режим и Когезия (Warhammer DBC · Reliquary AppV2) --}}
+<div class="sqc-root" style="--sqc-faction: {{faction.color}};">
+  <header class="sqc-head">
+    <div class="sqc-head-top">
+      <div class="sqc-brand">
+        <span class="sqc-emblem" title="{{faction.name}}"><i class="fa-solid {{faction.icon}}"></i></span>
+        <div class="sqc-title-wrap">
+          {{#if isGM}}
+            <input type="text" class="sqc-name-input" data-sqc-name value="{{state.name}}" maxlength="80" aria-label="Название отряда" />
+          {{else}}
+            <h2 class="sqc-title">{{state.name}}</h2>
+          {{/if}}
+          <div class="sqc-subtitle">
+            <span>{{faction.name}}</span>
+            {{#if leaderName}}<span class="sqc-dot">•</span><span>Лидер: <b>{{leaderName}}</b></span>{{/if}}
+          </div>
+        </div>
+      </div>
+
+      <div class="sqc-head-actions">
+        {{#if isGM}}
+          <select class="sqc-select" data-sqc-faction aria-label="Доктрина отряда">
+            {{#each factions}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+          </select>
+          <button type="button" class="sqc-btn primary" data-sqc-populate title="Добавить всех игровых персонажей в отряд"><i class="fa-solid fa-users-line"></i> Собрать партию</button>
+          <button type="button" class="sqc-btn" data-sqc-recalc title="Пересчитать макс. Когезию по Лидеру ({{calc.breakdown}})"><i class="fa-solid fa-calculator"></i></button>
+          <button type="button" class="sqc-btn ok" data-sqc-reset-max title="Восстановить Когезию до максимума ({{state.maxCohesion}})"><i class="fa-solid fa-rotate-right"></i> Макс.</button>
+        {{/if}}
+      </div>
+    </div>
+
+    <div class="sqc-cohesion-strip sqc-tone-{{cohesionTone}}">
+      <div class="sqc-coh-readout" title="{{calc.breakdown}}">
+        <span class="sqc-coh-label">КОГЕЗИЯ</span>
+        <span class="sqc-coh-nums"><b>{{state.cohesion}}</b><small>/ {{state.maxCohesion}}</small></span>
+        <span class="sqc-coh-formula">{{calc.breakdown}}</span>
+      </div>
+
+      <div class="sqc-pip-bar" role="group" aria-label="Шкала Когезии">
+        {{#each pips}}
+          <button type="button" class="sqc-pip {{#if filled}}is-filled{{/if}} {{#if isCurrent}}is-current{{/if}}" data-sqc-pip="{{value}}" title="Установить Когезию: {{value}}" {{#unless ../canControlCohesion}}disabled{{/unless}}><span>{{value}}</span></button>
+        {{/each}}
+      </div>
+
+      <div class="sqc-coh-controls">
+        {{#if canControlCohesion}}
+          <button type="button" class="sqc-mini danger" data-sqc-delta="-1" title="Снизить Когезию на 1">−1</button>
+          <button type="button" class="sqc-mini ok" data-sqc-delta="1" title="Повысить Когезию на 1">+1</button>
+        {{/if}}
+        {{#if isGM}}
+          <label class="sqc-mod-box" title="Ручной модификатор макс. Когезии">
+            <span>Мод</span>
+            <input type="number" class="sqc-mod-input" data-sqc-bonus-mod value="{{state.bonusMod}}" min="-10" max="20" />
+          </label>
+        {{/if}}
+      </div>
+    </div>
+
+    {{#if hasActiveOrder}}
+      <div class="sqc-active-banner">
+        <div class="sqc-active-info">
+          <span class="sqc-active-tag"><i class="fa-solid fa-bolt"></i> АКТИВНЫЙ ПРИКАЗ</span>
+          {{#if activeAbility}}
+            <strong class="sqc-active-name">{{activeAbility.name}}</strong>
+            <span class="sqc-active-sum">{{activeAbility.summary}}</span>
+          {{else if sustainedAbility}}
+            <strong class="sqc-active-name">{{sustainedAbility.name}}</strong>
+            <span class="sqc-active-sum">{{sustainedAbility.summary}}</span>
+          {{/if}}
+          {{#if sustainedAbility}}<span class="sqc-sustain-pill">Поддерживаемая ({{sustainedAbility.sustainCost}} Ког./сцена)</span>{{/if}}
+        </div>
+        {{#if canControlCohesion}}
+          <button type="button" class="sqc-btn danger" data-sqc-end-ability><i class="fa-solid fa-xmark"></i> Завершить</button>
+        {{/if}}
+      </div>
+    {{/if}}
+  </header>
+
+  <main class="sqc-body">
+    <section class="sqc-col-roster">
+      <div class="sqc-panel">
+        <div class="sqc-panel-head">
+          <h3><i class="fa-solid fa-users"></i> Состав Отряда ({{memberCount}})</h3>
+          <span class="sqc-counts"><b class="is-squad">{{squadModeCount}} Отряд</b> · <b class="is-solo">{{soloModeCount}} Соло</b></span>
+        </div>
+
+        {{#if isGM}}
+          <div class="sqc-roster-tools">
+            <div class="sqc-tool-row">
+              <label class="sqc-tool-lbl">Лидер</label>
+              <select class="sqc-select" data-sqc-leader aria-label="Лидер отряда">
+                <option value="">— не назначен —</option>
+                {{#each leaderOptions}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}} (Fel.b {{felBonus}})</option>{{/each}}
+              </select>
+            </div>
+            {{#if addableActors.length}}
+              <div class="sqc-tool-row">
+                <select class="sqc-select" data-sqc-add-select aria-label="Добавить бойца">
+                  <option value="">— добавить персонажа —</option>
+                  {{#each addableActors}}<option value="{{id}}">{{name}}</option>{{/each}}
+                </select>
+                <button type="button" class="sqc-btn primary" data-sqc-add-member><i class="fa-solid fa-user-plus"></i></button>
+              </div>
+            {{/if}}
+          </div>
+        {{/if}}
+
+        {{#if members.length}}
+          <div class="sqc-member-list">
+            {{#each members}}
+              <div class="sqc-member-card {{#if isSquad}}is-squad{{else}}is-solo{{/if}} {{#if isLeader}}is-leader{{/if}}">
+                <img class="sqc-avatar" src="{{img}}" alt="{{name}}" />
+                <div class="sqc-member-main">
+                  <div class="sqc-member-top">
+                    <span class="sqc-member-name">{{#if isLeader}}<i class="fa-solid fa-crown sqc-crown" title="Лидер отряда"></i>{{/if}}{{name}}</span>
+                    <span class="sqc-hp-chip" title="Раны">{{woundsLabel}}</span>
+                  </div>
+                  <div class="sqc-member-effect"><i class="fa-solid {{effectIcon}}"></i><span>{{effectLabel}}</span></div>
+                </div>
+                <div class="sqc-member-actions">
+                  <div class="sqc-mode-seg" role="group" aria-label="Режим бойца {{name}}">
+                    <button type="button" class="sqc-mode-btn {{#if isSquad}}is-on{{/if}}" data-sqc-set-mode="squad" data-actor-id="{{actorId}}" {{#unless canToggle}}disabled{{/unless}}>Отряд</button>
+                    <button type="button" class="sqc-mode-btn solo {{#if isSolo}}is-on{{/if}}" data-sqc-set-mode="solo" data-actor-id="{{actorId}}" {{#unless canToggle}}disabled{{/unless}}>Соло</button>
+                  </div>
+                  {{#if ../isGM}}
+                    <button type="button" class="sqc-icon-btn danger" data-sqc-remove-member="{{actorId}}" title="Убрать из отряда"><i class="fa-solid fa-trash-can"></i></button>
+                  {{/if}}
+                </div>
+              </div>
+            {{/each}}
+          </div>
+        {{else}}
+          <div class="sqc-empty-box">
+            <i class="fa-solid fa-shield-halved"></i>
+            <p>В отряде пока нет бойцов. Нажмите <b>«Собрать партию»</b> или добавьте персонажа выше.</p>
+          </div>
+        {{/if}}
+      </div>
+
+      <div class="sqc-panel">
+        <div class="sqc-panel-head"><h3><i class="fa-solid fa-scale-unbalanced"></i> Триггеры Когезии</h3></div>
+        <div class="sqc-triggers-grid">
+          <div class="sqc-trig-group">
+            <div class="sqc-trig-title neg">Потеря Когезии</div>
+            {{#each damageTriggers}}
+              <button type="button" class="sqc-trig-btn neg" data-sqc-trigger="{{id}}" title="{{hint}}" {{#unless ../canControlCohesion}}disabled{{/unless}}><i class="fa-solid {{icon}}"></i><span>{{label}}</span><b>{{delta}}</b></button>
+            {{/each}}
+          </div>
+          <div class="sqc-trig-group">
+            <div class="sqc-trig-title pos">Восстановление</div>
+            {{#each regainTriggers}}
+              <button type="button" class="sqc-trig-btn pos" data-sqc-trigger="{{id}}" title="{{hint}}" {{#unless ../canControlCohesion}}disabled{{/unless}}><i class="fa-solid {{icon}}"></i><span>{{label}}</span><b>+{{delta}}</b></button>
+            {{/each}}
+          </div>
+        </div>
+      </div>
+
+      <div class="sqc-panel">
+        <div class="sqc-panel-head"><h3><i class="fa-solid fa-scroll"></i> Вокс-журнал Когезии</h3></div>
+        {{#if logEntries.length}}
+          <ul class="sqc-log-list">
+            {{#each logEntries}}
+              <li class="sqc-log-item">
+                <span class="sqc-log-delta {{#if isPos}}pos{{else if isNeg}}neg{{/if}}">{{deltaLabel}}</span>
+                <span class="sqc-log-reason">{{reason}}{{#if actorName}} <em>({{actorName}})</em>{{/if}}</span>
+                <span class="sqc-log-after">→ {{after}}</span>
+              </li>
+            {{/each}}
+          </ul>
+        {{else}}
+          <div class="sqc-log-empty">Изменений Когезии пока не зафиксировано.</div>
+        {{/if}}
+      </div>
+    </section>
+
+    <section class="sqc-col-abilities">
+      <div class="sqc-solo-strip">
+        <div class="sqc-solo-badge"><i class="fa-solid fa-user-shield"></i> СОЛО-ПАССИВ ДОКТРИНЫ</div>
+        <div class="sqc-solo-text"><strong>{{faction.soloPassive.name}}</strong> — {{faction.soloPassive.summary}}</div>
+        <div class="sqc-chip-row">{{#each soloChips}}<span class="sqc-mech-chip solo">{{this}}</span>{{/each}}</div>
+      </div>
+
+      <div class="sqc-filter-bar">
+        <div class="sqc-tabs" role="tablist">
+          {{#each filterTabs}}
+            <button type="button" class="sqc-tab {{#if active}}is-active{{/if}}" data-sqc-filter="{{key}}"><i class="fa-solid {{icon}}"></i> {{label}} <small>({{count}})</small></button>
+          {{/each}}
+        </div>
+        <span class="sqc-avail-hint">Доступно: <b>{{abilities.length}}</b></span>
+      </div>
+
+      <div class="sqc-abilities-grid">
+        {{#each abilities}}
+          <article class="sqc-ability-card {{#if isActive}}is-active{{/if}} {{#if isFaction}}is-faction{{/if}} {{#unless canAfford}}is-unaffordable{{/unless}}">
+            <header class="sqc-ab-head">
+              <div class="sqc-ab-title-box">
+                <i class="fa-solid {{icon}} sqc-ab-icon"></i>
+                <div>
+                  <h4 class="sqc-ab-name">{{name}}</h4>
+                  <div class="sqc-ab-meta">
+                    <span class="sqc-pill kind-{{kind}}">{{kindLabel}}</span>
+                    <span class="sqc-pill {{#if isFaction}}faction{{else}}univ{{/if}}">{{scopeLabel}}</span>
+                    <span class="sqc-ab-action">{{action}}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="sqc-cost-badge" title="Стоимость в очках Когезии"><b>{{cost}}</b><small>Ког.</small></div>
+            </header>
+
+            <p class="sqc-ab-summary">{{summary}}</p>
+            <p class="sqc-ab-rule">{{ruleText}}</p>
+
+            <div class="sqc-ab-foot">
+              <div class="sqc-chip-row">
+                {{#each chips}}<span class="sqc-mech-chip">{{this}}</span>{{/each}}
+                {{#if sustained}}<span class="sqc-mech-chip sustain">Поддерж.</span>{{/if}}
+              </div>
+              <button type="button" class="sqc-btn {{#if isActive}}ok{{else}}primary{{/if}} sqc-ab-act" data-sqc-activate="{{id}}" {{#unless canActivate}}disabled{{/unless}}>
+                {{#if isActive}}<i class="fa-solid fa-check"></i> Активна{{else}}<i class="fa-solid fa-bolt"></i> Активировать{{/if}}
+              </button>
+            </div>
+          </article>
+        {{/each}}
+      </div>
+    </section>
+  </main>
+
+  <footer class="sqc-foot">
+    <span>Доктрина: <b>{{faction.shortName}}</b> · Бойцов: <b>{{memberCount}}</b> (Отряд: {{squadModeCount}} / Соло: {{soloModeCount}})</span>
+    <span>ActiveEffect синхронизируются автоматически при смене режима и активации приказов</span>
+  </footer>
+</div>

@@ -1,0 +1,219 @@
+<div class="gms-root">
+  <header class="gms-head">
+    <div class="gms-head-top">
+      <div class="gms-title">
+        <i class="fa-solid fa-users-rays" aria-hidden="true"></i>
+        <span>КОМАНДНЫЙ ЗАЛП И ГРУППОВОЙ КОНТРОЛЬ</span>
+      </div>
+      <div class="gms-sel-pill">
+        <span>Выделено: <b>{{selectedCount}}</b></span>
+        <button type="button" class="gms-mini-btn" data-gms-act="refresh" data-tooltip="Обновить список выделенных токенов">
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+    <nav class="gms-tabs" role="tablist">
+      <button type="button" class="gms-tab {{#if isVolley}}active{{/if}}" data-gms-tab="volley">
+        <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Залп отряда
+      </button>
+      <button type="button" class="gms-tab {{#if isBatch}}active{{/if}}" data-gms-tab="batch">
+        <i class="fa-solid fa-burst" aria-hidden="true"></i> Массовый урон/статус
+      </button>
+      <button type="button" class="gms-tab {{#if isVariation}}active{{/if}}" data-gms-tab="variation">
+        <i class="fa-solid fa-tags" aria-hidden="true"></i> Нумерация и HP
+      </button>
+    </nav>
+  </header>
+
+  <section class="gms-body">
+    {{#unless hasSelection}}
+    <div class="gms-empty-banner">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      <span>Выделите один или несколько токенов на сцене, затем нажмите «Обновить» (↻).</span>
+    </div>
+    {{/unless}}
+
+    {{#if isVolley}}
+    <div class="gms-panel">
+      <div class="gms-sec-title">Параметры единого залпа отряда</div>
+      <div class="gms-grid">
+        <label>
+          <span>Тип атаки</span>
+          <select data-v-field="mode">
+            <option value="ranged" {{#if isRanged}}selected{{/if}}>Стрельба (BS)</option>
+            <option value="melee" {{#if isMelee}}selected{{/if}}>Рукопашный натиск (WS)</option>
+          </select>
+        </label>
+        <label>
+          <span>Доп. модификатор</span>
+          <input type="number" data-v-field="extraMod" value="{{volley.extraMod}}" step="5"/>
+        </label>
+        <label>
+          <span>Оружие (переопр.)</span>
+          <input type="text" data-v-field="weaponName" value="{{volley.weaponName}}" placeholder="{{plan.weaponName}}"/>
+        </label>
+        <label>
+          <span>Формула урона</span>
+          <input type="text" data-v-field="damageFormula" value="{{volley.damageFormula}}" placeholder="{{plan.damageFormula}}"/>
+        </label>
+        <label>
+          <span>Пробитие (Pen)</span>
+          <input type="number" data-v-field="penetration" value="{{volley.penetration}}" placeholder="{{plan.penetration}}" min="0"/>
+        </label>
+        <label>
+          <span>Тип урона</span>
+          <select data-v-field="damageType">
+            {{#each damageTypes as |dt|}}
+            <option value="{{dt.key}}" {{#if dt.selectedVolley}}selected{{/if}}>{{dt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+
+      <div class="gms-summary-box">
+        <div class="gms-kpi"><span>Ведущий</span><b>{{#if plan.lead}}{{plan.lead.name}} ({{plan.baseStat}}){{else}}—{{/if}}</b></div>
+        <div class="gms-kpi"><span>Бонус отряда</span><b>+{{plan.mobBonus}}</b></div>
+        <div class="gms-kpi is-hi"><span>Итоговый порог</span><b>{{plan.threshold}}</b></div>
+        <div class="gms-kpi"><span>Попадания (1/3/5 СУ)</span><b>{{plan.previewHitsDos1}} / {{plan.previewHitsDos3}} / {{plan.previewHitsDos5}} (макс. {{plan.hitCap}})</b></div>
+        <div class="gms-kpi"><span>Цель</span><b>{{#if targetName}}{{targetName}}{{else}}не отмечена{{/if}}</b></div>
+      </div>
+
+      <div class="gms-actions">
+        <button type="button" class="gms-btn primary" data-gms-act="fire-volley" {{#unless hasSelection}}disabled{{/unless}}>
+          <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Провести залп отряда (×{{selectedCount}})
+        </button>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if isBatch}}
+    <div class="gms-panel">
+      <div class="gms-sec-title">Массовое воздействие на выделенные токены</div>
+      <div class="gms-grid">
+        <label>
+          <span>Режим</span>
+          <select data-b-field="kind">
+            <option value="condition" {{#if isBatchCondition}}selected{{/if}}>Наложить / снять состояние</option>
+            <option value="damage" {{#if isBatchDamage}}selected{{/if}}>Нанести массовый урон</option>
+          </select>
+        </label>
+        <label>
+          <span>Подпись источника</span>
+          <input type="text" data-b-field="label" value="{{batch.label}}" placeholder="Артналёт / Газ / Взрыв"/>
+        </label>
+
+        {{#if isBatchCondition}}
+        <label>
+          <span>Состояние</span>
+          <select data-b-field="conditionKey">
+            {{#each conditions as |c|}}
+            <option value="{{c.key}}" {{#if c.selected}}selected{{/if}}>{{c.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        {{#if selectedConditionHasRounds}}
+        <label>
+          <span>Раундов</span>
+          <input type="number" data-b-field="rounds" value="{{batch.rounds}}" min="1" max="20"/>
+        </label>
+        {{/if}}
+        <label class="gms-cb">
+          <input type="checkbox" data-b-field="remove" {{#if batch.remove}}checked{{/if}}/>
+          <span>Снять состояние вместо наложения</span>
+        </label>
+        {{/if}}
+
+        {{#if isBatchDamage}}
+        <label>
+          <span>Формула урона</span>
+          <input type="text" data-b-field="damageFormula" value="{{batch.damageFormula}}"/>
+        </label>
+        <label>
+          <span>Пробитие (Pen)</span>
+          <input type="number" data-b-field="penetration" value="{{batch.penetration}}" min="0"/>
+        </label>
+        <label>
+          <span>Тип урона</span>
+          <select data-b-field="damageType">
+            {{#each damageTypes as |dt|}}
+            <option value="{{dt.key}}" {{#if dt.selectedBatch}}selected{{/if}}>{{dt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label>
+          <span>Локация попадания</span>
+          <select data-b-field="hitLocation">
+            {{#each hitLocations as |hl|}}
+            <option value="{{hl.value}}" {{#if hl.selected}}selected{{/if}}>{{hl.value}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="gms-cb">
+          <input type="checkbox" data-b-field="rollPerToken" {{#if batch.rollPerToken}}checked{{/if}}/>
+          <span>Бросать урон отдельно для каждого токена</span>
+        </label>
+        {{/if}}
+      </div>
+
+      <div class="gms-actions">
+        <button type="button" class="gms-btn primary" data-gms-act="apply-batch" {{#unless hasSelection}}disabled{{/unless}}>
+          <i class="fa-solid fa-bolt" aria-hidden="true"></i> Применить ко всем выделенным ({{selectedCount}})
+        </button>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if isVariation}}
+    <div class="gms-panel">
+      <div class="gms-sec-title">Авто-нумерация и ±HP вариация рядовых</div>
+      <div class="gms-grid">
+        <label>
+          <span>Базовое имя (пусто — оставить своё)</span>
+          <input type="text" data-var-field="baseName" value="{{variation.baseName}}" placeholder="Культист / Гвардеец"/>
+        </label>
+        <label>
+          <span>Стиль нумерации</span>
+          <select data-var-field="numberStyle">
+            {{#each varStyles as |st|}}
+            <option value="{{st.key}}" {{#if st.selected}}selected{{/if}}>{{st.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label>
+          <span>Разброс Ран (±%)</span>
+          <input type="number" data-var-field="hpJitterPct" value="{{variation.hpJitterPct}}" min="0" max="50" step="5"/>
+        </label>
+      </div>
+
+      {{#if varPlan.length}}
+      <table class="gms-table">
+        <thead>
+          <tr><th>Текущее имя</th><th>Новое имя</th><th>Раны (предпросмотр)</th><th>Тип</th></tr>
+        </thead>
+        <tbody>
+          {{#each varPlan as |row|}}
+          <tr>
+            <td>{{row.oldName}}</td>
+            <td><b>{{row.newName}}</b></td>
+            <td>{{row.oldWoundsMax}} → <b>{{row.newWoundsMax}}</b></td>
+            <td>{{#if row.isLinked}}Связан (HP не трог.){{else}}Отдельный{{/if}}</td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+      {{/if}}
+
+      <div class="gms-actions">
+        <button type="button" class="gms-btn primary" data-gms-act="apply-variation" {{#unless hasSelection}}disabled{{/unless}}>
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Применить к выделенным ({{selectedCount}})
+        </button>
+      </div>
+    </div>
+    {{/if}}
+  </section>
+
+  <footer class="gms-foot">
+    <span>Бонус толпы: +10 за каждых 2 ассистентов (макс. +30)</span>
+    <span>Вариация HP меняет только несвязанные токены</span>
+  </footer>
+</div>

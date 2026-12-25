@@ -522,3 +522,25 @@
 /* Ровные компактные строки списка талантов. */
 .warhammer-dbc .advtal-bought td { height: 24px; padding: 2px 4px; vertical-align: middle; }
 .warhammer-dbc .advtal-bought .advtal-bought-name { font-size: calc(11px + var(--wfz, 0px)); line-height: 1.2; }
+
+/* Кнопка «План XP» в заголовке панели Опыта листа персонажа */
+.xp-advisor-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  margin-left: auto;
+  margin-right: 4px;
+  border: 1px solid rgba(182, 145, 76, 0.5);
+  border-radius: 3px;
+  background: rgba(182, 145, 76, 0.16);
+  color: #e9c983;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.xp-advisor-btn:hover {
+  background: rgba(182, 145, 76, 0.3);
+  border-color: #f0d797;
+}

@@ -774,7 +774,7 @@ export function openStatblockImporter({ initialText = "" } = {}) {
   dlg.innerHTML = `
     <style>
       #${DIALOG_ID} { width: min(980px, 94vw); max-height: 90vh; padding: 0; border: 1.5px solid var(--cs-rim, #c49c4e); background: var(--cs-bg-0, #0a0d0e); color: var(--cs-ink, #e6dcc6); border-radius: 3px; box-shadow: 0 22px 60px rgba(0,0,0,.78); overflow: hidden; }
-      #${DIALOG_ID}::backdrop { background: rgba(0,0,0,.68); backdrop-filter: blur(2px); }
+      #${DIALOG_ID}::backdrop { background: rgba(0, 0, 0, .74); }
       .wh-si-wrap { display: flex; flex-direction: column; max-height: 90vh; font-family: var(--cs-f-ui, sans-serif); }
       .wh-si-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: linear-gradient(180deg, rgba(196,156,78,.16), rgba(0,0,0,.35)); border-bottom: 1px solid var(--cs-line, rgba(196,156,78,.34)); }
       .wh-si-head h3 { margin: 0; font-family: var(--cs-f-title, Georgia, serif); font-size: 16px; color: var(--cs-rim-hi, #f0d48a); letter-spacing: .04em; text-transform: uppercase; }

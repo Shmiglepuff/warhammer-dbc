@@ -290,6 +290,12 @@ export function bindAdvanceMeta(html) {
     await this.actor.update({ "system.advanceTalents": arr });
   });
 
+  // ── Умный планировщик развития (XP & Build Advisor) ───────────────────────
+  html.find(".xp-advisor-btn").click(ev => {
+    ev.preventDefault();
+    globalThis.game?.warhammerDBC?.openXpAdvisor?.(this.actor);
+  });
+
   // ── Начисление опыта за сессию с автоматическим учётом Fast Learner (X)% ─
   html.find(".xp-grant-btn").click(async ev => {
     ev.preventDefault();

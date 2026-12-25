@@ -354,29 +354,38 @@ export function openTarotReader() { return openVeilMystic("tarot"); }
 
 export function refreshVeilWindow() { if (_veil?.rendered) _veil.render(false); }
 
-if (!isVeilBootWired() && globalThis.Hooks?.once) {
-  Hooks.once("ready", () => {
-    document.addEventListener("click", (ev) => {
-      const img = ev.target?.closest?.("img.tr-pv-art, img.tr-gc-art, img.tc-art");
-      if (!img) return;
-      openCardImage(img.getAttribute("src"), img.dataset.title || "Карта");
-    });
-    refreshVeilOverlay();
-  });
-}
+const _veilFallbackHooks = [];
+let _veilFallbackAbort = null;
 
-if (!isVeilBootWired() && globalThis.Hooks?.on) {
-  Hooks.on("updateScene", (scene) => {
-    if (scene?.id === currentScene()?.id) {
+if (!isVeilBootWired() && !globalThis.__whVeilFallbackWired) {
+  globalThis.__whVeilFallbackWired = true;
+  if (globalThis.Hooks?.once) {
+    Hooks.once("ready", () => {
+      if (typeof document !== "undefined") {
+        _veilFallbackAbort?.abort();
+        _veilFallbackAbort = typeof AbortController === "function" ? new AbortController() : null;
+        document.addEventListener("click", (ev) => {
+          const img = ev.target?.closest?.("img.tr-pv-art, img.tr-gc-art, img.tc-art");
+          if (!img) return;
+          openCardImage(img.getAttribute("src"), img.dataset.title || "Карта");
+        }, _veilFallbackAbort ? { signal: _veilFallbackAbort.signal } : undefined);
+      }
+      refreshVeilOverlay();
+    });
+  }
+  if (globalThis.Hooks?.on) {
+    _veilFallbackHooks.push(["updateScene", Hooks.on("updateScene", (scene) => {
+      if (scene?.id === currentScene()?.id) {
+        if (_veil?.rendered) _veil.render(false);
+        refreshVeilOverlay();
+      }
+    })]);
+    _veilFallbackHooks.push(["canvasReady", Hooks.on("canvasReady", () => {
       if (_veil?.rendered) _veil.render(false);
       refreshVeilOverlay();
-    }
-  });
-  Hooks.on("canvasReady", () => {
-    if (_veil?.rendered) _veil.render(false);
-    refreshVeilOverlay();
-  });
-  Hooks.on("canvasTearDown", () => {
-    stopVeilOverlay();
-  });
+    })]);
+    _veilFallbackHooks.push(["canvasTearDown", Hooks.on("canvasTearDown", () => {
+      stopVeilOverlay();
+    })]);
+  }
 }
