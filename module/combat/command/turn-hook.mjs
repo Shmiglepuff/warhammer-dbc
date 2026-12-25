@@ -10,7 +10,8 @@ const NS = "warhammer-dbc";
 
 /** 13. Хук начала Хода в бою (вызывается из module/combat/turn-effects.mjs на активном ГМе). */
 export async function onCommandTurnStart(actor) {
-  if (!actor || game.users.activeGM?.id !== game.user.id) return [];
+  const activeGM = globalThis.game?.users?.activeGM;
+  if (!actor || !activeGM?.id || activeGM.id !== globalThis.game?.user?.id) return [];
   return enqueueGmWrite(async () => {
     const squads = loadCommandSquads();
     if (!squads.length) return [];

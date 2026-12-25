@@ -266,3 +266,14 @@ test("XP advisor windows distinguish separate unlinked tokens of a single actor"
   assert.notEqual(open("a")._instKey, open("b")._instKey);
   assert.equal(open("a")._instKey, open("a")._instKey);
 });
+
+test("Command start-of-turn waits for a connected active GM before reading world settings", async t => {
+  const prior = globalThis.game;
+  t.after(() => { globalThis.game = prior; });
+  const { onCommandTurnStart } = await import("../module/combat/command/turn-hook.mjs");
+  const actor = new Doc("leader");
+  for (const data of [undefined, {}, { user: { id: "gm" } }, { users: { activeGM: { id: "other" } }, user: { id: "gm" } }]) {
+    globalThis.game = data;
+    assert.deepEqual(await onCommandTurnStart(actor), []);
+  }
+});
