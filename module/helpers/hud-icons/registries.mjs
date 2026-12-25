@@ -158,9 +158,9 @@ export const LEGION_WEAPON_SKINS = Object.freeze([
   "wordbearers", "salamanders", "ravenguard", "alphalegion"
 ]);
 
-/** 2 дополнительных фракционных скина (Гемункулы и Арлекины) с собственными моделями оружия (wpn-*) и брони (arm-*). */
+/** 3 дополнительных фракционных скина (Гемункулы, Арлекины, Некронтир) с собственными моделями оружия (wpn-*) и брони (arm-*). */
 export const EXTRA_FACTION_WEAPON_SKINS = Object.freeze([
-  "haemonculi", "harlequin"
+  "haemonculi", "harlequin", "necron"
 ]);
 
 /** Все 24 не-лоялистских скина, имеющих индивидуальные модели оружия (wpn-*) и брони (arm-*). */
@@ -188,7 +188,8 @@ export const LEGION_CORE_ASSET_FALLBACK = Object.freeze({
   ravenguard:    "",
   alphalegion:   "renegade",
   haemonculi:    "drukhari",
-  harlequin:     "aeldari"
+  harlequin:     "aeldari",
+  necron:        "mechanicus"
 });
 
 export function resolveCoreAssetSkin(skin) {

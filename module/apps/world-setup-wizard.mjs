@@ -10,7 +10,7 @@ const NS = "warhammer-dbc";
 export const WORLD_SETUP_DONE_KEY = "worldSetupDone";
 
 export const WIZARD_THEME_KEYS = Object.freeze([
-  "imperium", "night", "chaos", "aeldari", "drukhari", "haemonculi", "harlequin"
+  "imperium", "night", "chaos", "aeldari", "drukhari", "haemonculi", "harlequin", "necron"
 ]);
 
 export const WIZARD_SECTOR_PRESETS = Object.freeze([

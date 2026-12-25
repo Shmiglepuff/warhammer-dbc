@@ -27,6 +27,7 @@ export function renderSettingsHubHTML({
   isGM = true,
   themes = {},
   accents = {},
+  necronVariants = {},
   seeders = [],
   seedBusy = false,
   needsReload = false,
@@ -58,7 +59,7 @@ export function renderSettingsHubHTML({
     stageBody = renderSearchResults(filteredItems, values, { isGM, query: searchQuery, onlyModified });
   } else {
     let bodyContent;
-    if (section.id === "appearance") bodyContent = renderAppearanceSection(values, { themes, accents });
+    if (section.id === "appearance") bodyContent = renderAppearanceSection(values, { themes, accents, necronVariants });
     else if (section.id === "audio") bodyContent = renderAudioSection(values);
     else if (section.id === "interface") bodyContent = renderInterfaceSection(values);
     else if (section.id === "combat") bodyContent = renderCombatSection(values, { isGM });

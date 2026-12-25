@@ -333,3 +333,29 @@
   --wh-red-tab:      var(--c-4a2820);
   --wh-panel-bg:     var(--c-d3c6b5);
 }
+
+/* ── Палитра Некронов (ноктилит-обсидиан, гробничная бронза Сареха и изумруд Гаусса) ── */
+.warhammer-dbc.wh-race-necron {
+  --wh-bg:           #060a08;
+  --wh-parchment:    #0b1410;
+  --wh-parchment2:   #101c17;
+  --wh-parchment3:   #16261f;
+  --wh-panel-dark:   #040705;
+  --wh-panel-mid:    #1a2e25;
+  --wh-border:       #7c6134;
+  --wh-border-light: #367a54;
+  --wh-input-bg:     #0d1813;
+  --wh-input-dark:   #08100c;
+  --wh-text:         #e5eadc;
+  --wh-text-dark:    #f2f5eb;
+  --wh-text-mid:     #9db8a8;
+  --wh-text-light:   #f2f5eb;
+  --wh-red:          #d85a5a;
+  --wh-accent:       #00ff66;
+  --wh-link:         #5ef2a0;
+  --wh-link-hover:   #a0ffd0;
+  --wh-xp-current:   #00ff66;
+  --wh-xp-spent:     #d8825a;
+  --wh-red-tab:      #060c09;
+  --wh-panel-bg:     #0f1a15;
+}

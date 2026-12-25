@@ -587,15 +587,16 @@ test("deep visual & chat audit invariants: zero v1 seafoam/teal leaks, Vox dice/
   assert.match(read("module/apps/gm-console/enrichers.mjs"), /await\s+ensureStyle\("gm-console"\)/);
   assert.match(read("module/apps/bestiary/app.mjs"), /await\s+ensureStyles\(\["bestiary",\s*"ship"\]\)/);
 
-  // 4. Item sheet Haemonculi skin, high-contrast .armor-power-title, and Setup Welcome Xenos cants
+  // 4. Item sheet Haemonculi/Harlequin/Necron skins, high-contrast .armor-power-title, and Setup Welcome Xenos cants
   const itemRelCss = read("styles/cog/cog-item-reliquary.css");
   assert.match(itemRelCss, /\[data-item-skin="haemonculi"\]/, "cog-item-reliquary.css must define haemonculi item skin");
   assert.match(itemRelCss, /\[data-item-skin="harlequin"\]/, "cog-item-reliquary.css must define harlequin item skin");
+  assert.match(itemRelCss, /\[data-item-skin="necron"\]/, "cog-item-reliquary.css must define necron item skin");
   assert.match(itemRelCss, /\.armor-power-title/, "cog-item-reliquary.css must style .armor-power-title for dark readability");
   assert.match(itemRelCss, /--hw-crt:\s*var\(--cs-acc\)/, "cog-item-reliquary.css must bridge --hw-crt to --cs-acc");
 
   const setupHbs = read("templates/actor/parts/setup-welcome.hbs");
-  for (const t of ["aeldari", "drukhari", "haemonculi", "harlequin"]) {
+  for (const t of ["aeldari", "drukhari", "haemonculi", "harlequin", "necron"]) {
     assert.ok(setupHbs.includes(`data-t="${t}"`), `setup-welcome.hbs must include data-t="${t}" cant`);
   }
 

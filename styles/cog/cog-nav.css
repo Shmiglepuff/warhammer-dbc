@@ -168,6 +168,22 @@ html.wh-theme-harlequin #wh-scene-dock {
   --sd-hide-l: 79.4%; --sd-hide-t: 24.4%;
   --sd-foot-l: 36.0%; --sd-foot-t: 77.5%; --sd-foot-h: 6.4%; --sd-tech-w: 52.5%;
 }
+html.wh-theme-necron #wh-scene-dock {
+  --sd-med-l: 9.2%;   --sd-med-t: 24.4%;  --sd-med-w: 27.0%;  --sd-med-h: 57.6%;
+  --sd-head-l: 41.8%; --sd-head-t: 30.8%; --sd-head-w: 38.6%; --sd-head-h: 24.4%;
+  --sd-aus-l: 41.4%;  --sd-aus-t: 63.2%;  --sd-aus-w: 31.0%;  --sd-aus-h: 8.6%;
+  --sd-gear-l: 73.2%; --sd-gear-t: 67.5%;
+  --sd-hide-l: 75.5%; --sd-hide-t: 24.5%;
+  --sd-foot-l: 39.2%; --sd-foot-t: 80.5%; --sd-foot-h: 9.6%; --sd-tech-w: 52.0%;
+}
+html.wh-theme-necron.wh-necron-light #wh-scene-dock {
+  --sd-med-l: 6.4%;   --sd-med-t: 29.0%;  --sd-med-w: 29.4%;  --sd-med-h: 61.6%;
+  --sd-head-l: 41.2%; --sd-head-t: 28.8%; --sd-head-w: 42.4%; --sd-head-h: 19.6%;
+  --sd-aus-l: 41.2%;  --sd-aus-t: 54.0%;  --sd-aus-w: 32.0%;  --sd-aus-h: 11.4%;
+  --sd-gear-l: 73.4%; --sd-gear-t: 59.6%;
+  --sd-hide-l: 80.0%; --sd-hide-t: 27.4%;
+  --sd-foot-l: 38.4%; --sd-foot-t: 77.4%; --sd-foot-h: 10.2%; --sd-tech-w: 50.0%;
+}
 
 .wh-sd-card {
   position: relative;
@@ -1340,6 +1356,22 @@ html.wh-theme-harlequin .wh-sd-cbody {
     linear-gradient(180deg, rgba(25, 16, 50, 0.96), rgba(7, 5, 17, 0.98));
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(232, 194, 106, 0.28);
 }
+html.wh-theme-necron .wh-sd-cwing {
+  width: 56px;
+  height: 58px;
+  filter: drop-shadow(0 0 8px rgba(44, 230, 122, 0.26)) drop-shadow(0 0 6px rgba(196, 155, 86, 0.22));
+}
+html.wh-theme-necron .wh-sd-cbtn,
+html.wh-theme-necron .wh-sd-ctrl {
+  border-radius: 0;
+}
+html.wh-theme-necron .wh-sd-cbody {
+  background:
+    radial-gradient(62% 100% at 14% 0%, rgba(44, 230, 122, 0.12), transparent 64%),
+    radial-gradient(56% 100% at 88% 100%, rgba(196, 155, 86, 0.12), transparent 64%),
+    linear-gradient(180deg, rgba(16, 28, 22, 0.96), rgba(6, 10, 8, 0.98));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(196, 155, 86, 0.30);
+}
 
 /* ── 5. Единая верхне-центральная монолитная плашка Картографа (#wh-sector .sx-handle.sx-winged) ─ */
 #wh-sector {
@@ -1476,6 +1508,17 @@ html.wh-theme-harlequin #wh-sector .sx-handle-plate {
 html.wh-theme-harlequin #wh-sector .sx-handle-plate::before {
   inset: 7px 15px;
   background: radial-gradient(76% 130% at 28% 0%, rgba(240, 56, 120, 0.28) 0%, rgba(44, 22, 82, 0.42) 54%, rgba(62, 242, 232, 0.20) 100%);
+}
+html.wh-theme-necron #wh-sector .sx-handle-plate {
+  padding: 9px 26px;
+  filter: brightness(1.10) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 10px rgba(0, 255, 102, 0.32));
+}
+html.wh-theme-necron #wh-sector .sx-handle-plate::before {
+  inset: 7px 15px;
+  background: radial-gradient(76% 130% at 28% 0%, rgba(0, 255, 102, 0.24) 0%, rgba(8, 22, 14, 0.56) 54%, rgba(20, 68, 42, 0.24) 100%);
+}
+html.wh-theme-necron.wh-necron-light #wh-sector .sx-handle-plate::before {
+  background: radial-gradient(76% 130% at 28% 0%, rgba(44, 230, 122, 0.22) 0%, rgba(16, 30, 22, 0.48) 54%, rgba(196, 155, 86, 0.22) 100%);
 }
 #wh-sector .sx-handle-plate > i {
   font-size: 12px;

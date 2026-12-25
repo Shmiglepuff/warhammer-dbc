@@ -9,6 +9,7 @@
 .application.wh-cog.wh-cog.wh-race-drukhari { --g: #b07cff; --gd: #220c3a; --th-hue: 143; --th-chroma: 1.0; --race-ic: "\f714"; }
 .application.wh-cog.wh-cog.wh-race-ynnari { --g: #ff5a6e; --gd: #4a0812; --th-hue: -140; --th-chroma: 1.05; --race-ic: "\f6e2"; }
 .application.wh-cog.wh-cog.wh-race-harlequin { --g: #ff8ad8; --gd: #3a0a36; --th-hue: -175; --th-chroma: 0.88; --race-ic: "\f630"; }
+.application.wh-cog.wh-cog.wh-race-necron { --g: #00ff66; --gd: #0b1812; --th-hue: -4; --th-chroma: 0.92; --race-ic: "\f644"; }
 .application.wh-cog.wh-cog.wh-race-exodite { --g: #e8b04a; --gd: #3a2808; --th-hue: -77; --th-chroma: 0.71; --race-ic: "\f6d5"; }
 .application.wh-cog.wh-cog.wh-race-halfEldar { --g: #9fbfff; --gd: #18243e; --th-hue: 107; --th-chroma: 0.52; --race-ic: "\f6ad"; }
 .application.wh-cog.wh-cog.wh-race-sslyth { --g: #40c8d8; --gd: #06303a; --th-hue: 50; --th-chroma: 0.61; --race-ic: "\e599"; }
@@ -40,6 +41,10 @@
 .application.wh-cog.wh-race-harlequin .sheet-header {
   background-image: repeating-conic-gradient(from 45deg, rgba(255, 138, 216, 0.07) 0 25%, rgba(138, 216, 255, 0.06) 0 50%);
   background-size: 28px 28px;
+}
+/* Некроны — ноктилитовая сетка монолита и тонкая бронзовая кромка */
+.application.wh-cog.wh-race-necron .sheet-header {
+  box-shadow: inset 0 0 0 1px rgba(0, 255, 102, 0.36), inset 0 0 36px rgba(44, 230, 122, 0.07);
 }
 /* Друкхари — шипастая кромка снизу */
 .application.wh-cog.wh-race-drukhari .sheet-header { border-bottom: 2px solid transparent; border-image: repeating-linear-gradient(90deg, var(--g) 0 6px, transparent 6px 14px) 2; }

@@ -492,6 +492,180 @@ html.wh-theme-harlequin .wh-extr-menu.sx-menu {
   --sx-on-bg:       linear-gradient(180deg, rgba(240, 56, 120, 0.34) 0%, rgba(28, 16, 56, 0.94) 100%);
 }
 
+/* ── Некроны · Гробничный Мир (Тёмный Монолит · Чёрный и Гаусс) ── */
+html.wh-theme-necron #wh-sector,
+html.wh-theme-necron .warhammer-dbc.wh-sx-dlg,
+html.wh-theme-necron .wh-extr-menu.sx-menu {
+  --brass:          #3b825a;
+  --brass-hi:       #88ffb8;
+  --brass-lo:       #112e1e;
+  --bone:           #ecfbf2;
+  --bone-dim:       #80ab92;
+  --bone-faint:     #476956;
+  --blood:          #00ff66;
+  --ink:            #020503;
+
+  --sx-bg-0:        #030604;
+  --sx-bg-1:        #060d09;
+  --sx-bg-2:        #0c1c13;
+  --sx-well:        rgba(2, 6, 4, 0.96);
+  --sx-card-0:      rgba(8, 19, 13, 0.94);
+  --sx-card-1:      rgba(4, 9, 6, 0.98);
+  --sx-head-0:      rgba(9, 22, 15, 0.98);
+  --sx-head-1:      rgba(3, 8, 5, 0.99);
+  --sx-edge:        rgba(48, 138, 86, 0.48);
+  --sx-edge-soft:   rgba(38, 108, 68, 0.30);
+  --sx-edge-hi:     #78f5ab;
+  --sx-acc:         #00ff66;
+  --sx-acc-hi:      #90ffbd;
+  --sx-acc-dim:     rgba(0, 255, 102, 0.20);
+  --sx-acc-glow:    rgba(0, 255, 102, 0.42);
+  --sx-rim-glow:    rgba(0, 255, 102, 0.30);
+  --sx-ink-hi:      #ecfbf2;
+  --sx-ink:         #d4ebdd;
+  --sx-ink-dim:     #80ab92;
+  --sx-ink-faint:   #476956;
+  --sx-danger:      #e84e58;
+  --sx-danger-bg:   rgba(232, 78, 88, 0.22);
+  --sx-ok:          #00ff66;
+  --sx-ok-bg:       rgba(0, 255, 102, 0.14);
+
+  --sx-void:        #020503;
+  --sx-grid-ln:     rgba(0, 255, 102, 0.06);
+  --sx-astro-ring:  rgba(44, 156, 92, 0.16);
+  --sx-astro-dash:  rgba(0, 255, 102, 0.16);
+  --sx-astro-ray:   rgba(0, 255, 102, 0.05);
+  --sx-astro-tick:  rgba(58, 168, 104, 0.42);
+  --sx-astro-corn:  rgba(0, 255, 102, 0.68);
+  --sx-frame-ln:    rgba(44, 146, 88, 0.32);
+  --sx-grid-txt:    rgba(128, 171, 146, 0.56);
+  --sx-sec-ticks:   rgba(58, 168, 104, 0.48);
+  --sx-sec-inner:   #3b825a;
+  --sx-sec-hair:    rgba(0, 255, 102, 0.50);
+  --sx-sec-sel:     #88ffb8;
+  --sx-route-st:    #78f5ab;
+  --sx-route-un:    #00ff66;
+  --sx-route-pe:    #e84e58;
+  --sx-route-uc:    #80ab92;
+  --sx-route-cor:   #48e8b0;
+  --sx-sys-lbl:     #ecfbf2;
+  --sx-sys-key:     #88ffb8;
+  --sx-ruler:       #78f5ab;
+
+  --sx-void-tint:   rgba(4, 16, 10, 0.38);
+  --sx-vig-tint:    rgba(2, 8, 5, 0.36);
+
+  --sx-pri-fg:      #ecfbf2;
+  --sx-pri-bg:      linear-gradient(180deg, #0b331d 0%, #05170d 100%);
+  --sx-on-fg:       #ecfbf2;
+  --sx-on-bg:       linear-gradient(180deg, rgba(0, 255, 102, 0.22) 0%, rgba(5, 22, 13, 0.96) 100%);
+}
+/* ── Некроны · Светлый вариант Сарехан (Бронза) ── */
+html.wh-theme-necron.wh-necron-light #wh-sector,
+html.wh-theme-necron.wh-necron-light .warhammer-dbc.wh-sx-dlg,
+html.wh-theme-necron.wh-necron-light .wh-extr-menu.sx-menu {
+  --brass:          #c49b56;
+  --brass-hi:       #dfc082;
+  --brass-lo:       #5c4824;
+  --bone:           #f2f5eb;
+  --bone-dim:       #9db8a8;
+  --bone-faint:     #5f7a6c;
+  --blood:          #2ce67a;
+  --ink:            #040705;
+  --sx-bg-0:        #060a08;
+  --sx-bg-1:        #0b1410;
+  --sx-bg-2:        #122019;
+  --sx-well:        rgba(6, 10, 8, 0.94);
+  --sx-card-0:      rgba(16, 28, 22, 0.92);
+  --sx-card-1:      rgba(7, 12, 9, 0.96);
+  --sx-head-0:      rgba(20, 35, 27, 0.96);
+  --sx-head-1:      rgba(8, 14, 11, 0.98);
+  --sx-edge:        rgba(196, 155, 86, 0.52);
+  --sx-edge-soft:   rgba(44, 230, 122, 0.28);
+  --sx-edge-hi:     #dfc082;
+  --sx-acc:         #2ce67a;
+  --sx-acc-hi:      #82ffb8;
+  --sx-acc-dim:     rgba(44, 230, 122, 0.22);
+  --sx-acc-glow:    rgba(44, 230, 122, 0.38);
+  --sx-rim-glow:    rgba(196, 155, 86, 0.34);
+  --sx-ink-hi:      #f2f5eb;
+  --sx-ink:         #e5eadc;
+  --sx-ink-dim:     #9db8a8;
+  --sx-ink-faint:   #5f7a6c;
+  --sx-pri-bg:      linear-gradient(135deg, #154a2e 0%, #1c2e24 58%, #47381c 100%);
+  --sx-on-bg:       linear-gradient(180deg, rgba(44, 230, 122, 0.28) 0%, rgba(12, 24, 18, 0.94) 100%);
+}
+/* ── Каноничный UI Картографа Некронов (только хром панелей, без вмешательства в саму карту) ── */
+html.wh-theme-necron #wh-sector .sx-panel {
+  border-color: var(--sx-edge);
+  background: linear-gradient(180deg, var(--sx-bg-1), var(--sx-bg-0));
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.96), inset 0 -1px 0 var(--sx-acc-dim);
+}
+html.wh-theme-necron #wh-sector .sx-head {
+  border-bottom: 1px solid var(--sx-edge);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--sx-acc) 14%, transparent) 0%, transparent 28%, transparent 72%, color-mix(in srgb, var(--sx-acc) 12%, transparent) 100%),
+    linear-gradient(180deg, var(--sx-head-0), var(--sx-head-1));
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--sx-acc) 36%, transparent), 0 8px 24px rgba(0, 0, 0, 0.82);
+}
+html.wh-theme-necron #wh-sector :is(.sx-tabs a.active, .sx-ov-btn.on, .sx-editbtn.on, .sx-ar-mode.on, .sx-ar-chip.on, .ix-acts button.pri, .sx-helm-acts button.go) {
+  border-color: var(--sx-acc);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-acc) 20%, var(--sx-bg-2)) 0%, var(--sx-well) 100%);
+  color: #f0fff6;
+  box-shadow: inset 0 -2px 0 var(--sx-acc), inset 0 1px 0 color-mix(in srgb, var(--sx-acc-hi) 26%, transparent), 0 0 10px var(--sx-acc-dim);
+}
+html.wh-theme-necron #wh-sector .sx-ar-gh {
+  border: 1px solid var(--sx-edge-soft);
+  border-left: 3px solid var(--sx-acc);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sx-acc) 15%, var(--sx-bg-1)) 0%, var(--sx-bg-1) 46%, var(--sx-bg-0) 100%);
+  color: var(--sx-ink-hi);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sx-acc) 14%, transparent);
+}
+html.wh-theme-necron #wh-sector .sx-ar-item {
+  border: 1px solid color-mix(in srgb, var(--sx-edge-soft) 70%, transparent);
+  border-left: 2px solid var(--sx-edge-soft);
+  background: linear-gradient(90deg, var(--sx-card-0), var(--sx-well));
+}
+html.wh-theme-necron #wh-sector .sx-ar-item:hover {
+  border-color: var(--sx-edge);
+  border-left-color: var(--sx-acc);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sx-acc) 12%, var(--sx-bg-2)), var(--sx-bg-1));
+}
+html.wh-theme-necron #wh-sector :is(.sx-cart-in, .sx-era-tabs, .sx-overlays, .sx-helm, .sx-leg-btn, .sx-mapctl a) {
+  border-color: var(--sx-edge);
+  background: linear-gradient(180deg, rgba(6, 15, 10, 0.94), rgba(2, 6, 4, 0.97));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.84), inset 0 1px 0 color-mix(in srgb, var(--sx-acc) 16%, transparent);
+}
+html.wh-theme-necron #wh-sector .sx-cart-in {
+  border-left: 3px solid var(--sx-acc);
+}
+html.wh-theme-necron #wh-sector .sx-helm {
+  border-bottom: 2px solid var(--sx-acc);
+}
+html.wh-theme-necron #wh-sector :is(.ix-kpis span, .ix-card, .sx-desc) {
+  border-color: var(--sx-edge-soft);
+  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-card-1));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sx-acc) 12%, transparent);
+}
+html.wh-theme-necron #wh-sector .ix-card {
+  border-left: 2.5px solid var(--sx-acc);
+}
+html.wh-theme-necron #wh-sector .ix-card:hover {
+  border-color: var(--sx-acc);
+  box-shadow: 0 0 12px var(--sx-acc-dim), inset 0 1px 0 color-mix(in srgb, var(--sx-acc-hi) 22%, transparent);
+}
+html.wh-theme-necron #wh-sector :is(.sx-archive, .sx-insp) {
+  border-color: var(--sx-edge);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--sx-acc) 6%, transparent) 0%, transparent 18%),
+    linear-gradient(180deg, var(--sx-bg-1) 0%, var(--sx-bg-0) 100%);
+}
+html.wh-theme-necron #wh-sector :is(.sx-ar-head, .ix-head) {
+  border-bottom: 1px solid var(--sx-edge);
+  background: linear-gradient(180deg, var(--sx-head-0), var(--sx-head-1));
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--sx-acc) 28%, transparent);
+}
+
 /* ── Хаос · Кхорн (по умолчанию для Хаоса) ── */
 html.wh-theme-chaos #wh-sector,
 html.wh-theme-chaos .warhammer-dbc.wh-sx-dlg,
@@ -8244,12 +8418,15 @@ html.wh-anim-off #wh-sector :is(
   top: 10px;
   left: 12px;
   right: 12px;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  container-type: inline-size;
   z-index: 18;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 8px 10px;
   pointer-events: none;
 }
 #wh-sector .sx-top-left {
@@ -8276,8 +8453,8 @@ html.wh-anim-off #wh-sector :is(
   pointer-events: none;
 }
 #wh-sector .sx-top-hud .sx-cart-in {
-  max-width: 280px;
-  padding: 7px 12px 7px 11px;
+  max-width: 268px;
+  padding: 6px 11px 6px 10px;
 }
 #wh-sector .sx-top-hud .sx-erabar {
   z-index: 3;
@@ -8290,16 +8467,46 @@ html.wh-anim-off #wh-sector :is(
   align-items: center;
   justify-content: flex-end;
   gap: 2px;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 100%;
+  box-sizing: border-box;
   margin-left: auto;
   pointer-events: auto;
 }
 #wh-sector .sx-top-hud .sx-ov-btn {
-  padding: 0 8px;
+  height: 26px;
+  padding: 0 7px;
+  gap: 4px;
+  font-size: calc(10px + var(--wfz, 0px));
   white-space: nowrap;
 }
 #wh-sector .sx-top-hud .sx-ov-btn span {
   white-space: nowrap;
+}
+@container (max-width: 1120px) {
+  #wh-sector .sx-top-hud .sx-cart-in {
+    max-width: 220px;
+    padding: 5px 9px;
+  }
+  #wh-sector .sx-top-hud .sx-ov-btn {
+    height: 25px;
+    padding: 0 6px;
+    font-size: calc(9.5px + var(--wfz, 0px));
+  }
+}
+@container (max-width: 960px) {
+  #wh-sector .sx-top-hud .sx-overlays .sx-ov-btn:not(.sx-engine-btn):not(.sx-ov-edit) span {
+    display: none;
+  }
+  #wh-sector .sx-top-hud .sx-overlays .sx-ov-btn:not(.sx-engine-btn):not(.sx-ov-edit) {
+    padding: 0 7px;
+  }
+}
+@container (max-width: 700px) {
+  #wh-sector .sx-top-hud .sx-overlays .sx-ov-btn span {
+    display: none;
+  }
 }
 #wh-sector .sx-ruler-box {
   top: auto;

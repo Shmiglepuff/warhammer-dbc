@@ -110,10 +110,10 @@ function makeMockActor({ type = "character", name = "Owner", system = {}, items 
   };
 }
 
-test("ITEM_SKINS catalog covers all 25 alignment, chaos god, legion, and faction skins cleanly", () => {
-  assert.equal(ITEM_SKINS.length, 25);
+test("ITEM_SKINS catalog covers all 26 alignment, chaos god, legion, and faction skins cleanly", () => {
+  assert.equal(ITEM_SKINS.length, 26);
   const keys = ITEM_SKINS.map(s => s.key);
-  assert.equal(new Set(keys).size, 25);
+  assert.equal(new Set(keys).size, 26);
   assert.equal(Object.keys(LEGION_ITEM_SKIN_MAP).length, 18);
   for (const s of ITEM_SKINS) {
     assert.equal(ITEM_SKINS_MAP[s.key], s);
@@ -245,11 +245,11 @@ test("resolveItemSkin respects GM override flag, system override, and auto fallb
   assert.equal(badRes.isCustom, false);
 });
 
-test("buildItemSkinGroups structures all 25 options across 4 groups and marks selected entry", () => {
+test("buildItemSkinGroups structures all 26 options across 4 groups and marks selected entry", () => {
   const groups = buildItemSkinGroups("aeldari");
   assert.equal(groups.length, 4);
   const all = groups.flatMap(g => g.options);
-  assert.equal(all.length, 25);
+  assert.equal(all.length, 26);
   assert.deepEqual(all.filter(o => o.selected).map(o => o.key), ["aeldari"]);
 });
 
@@ -303,12 +303,12 @@ test("item-sheet template and JS apply data-item-skin before isEditable guard an
   assert.ok(metaJs.includes("if (!globalThis.game?.user?.isGM) return;"), "GM-only guard required for item skin switcher");
 });
 
-test("all 200 weapon model skin textures (8 base + 24x8 faction & legion skins) exist on disk", () => {
+test("all 208 weapon model skin textures (8 base + 25x8 faction & legion skins) exist on disk", () => {
   const baseDir = path.join(ROOT_DIR, "assets", "rogue-trader", "hud-icons");
   assert.equal(WEAPON_ICON_SLOTS.length, 8);
   assert.equal(SKINNED_CORE_SKINS.length, 10);
   assert.equal(LEGION_WEAPON_SKINS.length, 12);
-  assert.equal(SKINNED_WEAPON_SKINS.length, 24);
+  assert.equal(SKINNED_WEAPON_SKINS.length, 25);
 
   for (const slot of WEAPON_ICON_SLOTS) {
     const p = path.join(baseDir, `wpn-${slot}.webp`);
@@ -387,10 +387,10 @@ test("resolveHudWeaponIcon, resolveSheetItemIcon, and resolveChatIcon apply fact
   assert.equal(resolveWeaponIconSlot({ name: "Грозовые когти", system: { weaponClass: "melee" } }), "gauntlet");
 });
 
-test("all 200 armor & shield model skin textures (8 base + 24x8 faction & legion skins) exist on disk", () => {
+test("all 208 armor & shield model skin textures (8 base + 25x8 faction & legion skins) exist on disk", () => {
   const baseDir = path.join(ROOT_DIR, "assets", "rogue-trader", "hud-icons");
   assert.equal(ARMOR_ICON_SLOTS.length, 8);
-  assert.equal(SKINNED_WEAPON_SKINS.length, 24);
+  assert.equal(SKINNED_WEAPON_SKINS.length, 25);
 
   for (const slot of ARMOR_ICON_SLOTS) {
     const p = path.join(baseDir, `arm-${slot}.webp`);

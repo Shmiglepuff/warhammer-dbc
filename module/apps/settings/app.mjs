@@ -14,7 +14,7 @@ import {
   computeSettingsStats
 } from "./schema.mjs";
 import { renderSettingsHubHTML } from "./render.mjs";
-import { THEMES, ACCENTS, registerThemeMenuOpener } from "../../ui/themes.mjs";
+import { THEMES, ACCENTS, NECRON_VARIANTS, registerThemeMenuOpener } from "../../ui/themes.mjs";
 import { setScreenMode } from "../../ui/cogitator-terminal.mjs";
 import { loadSeederStatuses } from "./actions-world.mjs";
 import { wireSettingsListeners } from "./wire.mjs";
@@ -157,6 +157,7 @@ export class WarhammerSettingsApp extends ApplicationV2 {
       isGM,
       themes: THEMES,
       accents: ACCENTS,
+      necronVariants: NECRON_VARIANTS,
       seeders: this._seeders,
       seedBusy: this._seedBusy,
       needsReload: this._needsReload(values),

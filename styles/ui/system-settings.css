@@ -1011,6 +1011,34 @@ html.wh-accent-undivided .wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before { 
   box-shadow: 0 0 22px -5px rgba(240, 56, 120, 0.78), inset 0 0 20px rgba(62, 242, 232, 0.20);
 }
 
+.wh-settings-hub .whs-tc-necron {
+  background: linear-gradient(155deg, #101c16 0%, #060a08 100%);
+  color: #f2f5eb;
+  border-color: #7c6134;
+}
+.wh-settings-hub .whs-tc-necron::before {
+  background-image: url("../../assets/themes/banner-necron.webp");
+  opacity: 0.44;
+  filter: saturate(1.04) brightness(0.92);
+}
+.wh-settings-hub .whs-tc-necron .whs-tc-top {
+  background: linear-gradient(90deg, rgba(44, 230, 122, 0.16), transparent 48%, rgba(0, 255, 102, 0.16)), linear-gradient(180deg, #14241c, #08100c);
+  color: #f2f5eb;
+  border-bottom: 1px solid rgba(0, 255, 102, 0.62);
+  font-family: "WH Cormorant SC", Georgia, serif;
+}
+.wh-settings-hub .whs-tc-necron .whs-tc-active { color: #82ffb8; }
+.wh-settings-hub .whs-tc-necron .whs-tc-sigil {
+  background: linear-gradient(160deg, #78f5ab, #367a54 48%, #00ff66);
+}
+.wh-settings-hub .whs-tc-necron .whs-tc-sigil::before {
+  background-image: url("../../assets/themes/crest-necron.webp");
+}
+.wh-settings-hub .whs-tc-necron.is-on {
+  border-color: #00ff66;
+  box-shadow: 0 0 22px -5px rgba(44, 230, 122, 0.65), inset 0 0 20px rgba(0, 255, 102, 0.20);
+}
+
 /* Панель акцентов Скверны / Палитры Когитатора (скульптурная рама --rt-chat-panel-url) */
 .wh-settings-hub .whs-accent-bar {
   display: flex;

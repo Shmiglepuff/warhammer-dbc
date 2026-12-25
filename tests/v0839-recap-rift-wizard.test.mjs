@@ -297,8 +297,9 @@ test("4A. World Setup Wizard: auto-open predicate, theme aliases, starter actors
   assert.equal(shouldAutoOpenWorldSetup({ isGM: true, setupDone: false, systemActorsCount: 0, characterActorsCount: 2 }), false);
   assert.equal(shouldAutoOpenWorldSetup({}), false);
 
-  // Themes (all 7 + imperial alias)
-  assert.equal(WIZARD_THEME_KEYS.length, 7);
+  // Themes (all 8 + imperial alias)
+  assert.equal(WIZARD_THEME_KEYS.length, 8);
+  assert.equal(normalizeThemeKey("necron"), "necron");
   assert.equal(normalizeThemeKey("imperial"), "imperium");
   assert.equal(normalizeThemeKey("imperium"), "imperium");
   assert.equal(normalizeThemeKey("haemonculi"), "haemonculi");

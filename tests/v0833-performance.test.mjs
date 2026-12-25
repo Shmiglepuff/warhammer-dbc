@@ -49,7 +49,7 @@ test("v0.8.33 JS runtime freeze eliminations (smooth-thumbs, gi, chat-enhance, s
 });
 
 test("v0.8.33 CSS lazy theme & secondary sheet splitting + rewriteLazyChunkImports unit checks", () => {
-  assert.deepEqual([...LAZY_THEME_IDS], ["chaos", "night", "aeldari", "drukhari", "haemonculi", "harlequin"]);
+  assert.deepEqual([...LAZY_THEME_IDS], ["chaos", "night", "aeldari", "drukhari", "haemonculi", "harlequin", "necron"]);
   for (const key of ["item", "actors-extra", "scene-nexus", "ship-hud", "vehicle-hud"]) {
     assert.ok(Array.isArray(LAZY_CSS_BUNDLES[key]) && LAZY_CSS_BUNDLES[key].length > 0, `Missing lazy CSS bundle '${key}'`);
   }

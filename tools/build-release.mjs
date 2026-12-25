@@ -97,7 +97,7 @@ export const LAZY_CSS_BUNDLES = {
 };
 
 /** Недефолтные темы, выносимые из eager warhammer-dbc.css в lazy-theme-<id>.css. */
-export const LAZY_THEME_IDS = Object.freeze(["chaos", "night", "aeldari", "drukhari", "haemonculi", "harlequin"]);
+export const LAZY_THEME_IDS = Object.freeze(["chaos", "night", "aeldari", "drukhari", "haemonculi", "harlequin", "necron"]);
 
 const LAZY_CSS_FILE_SET = new Set(Object.values(LAZY_CSS_BUNDLES).flat());
 
@@ -466,7 +466,7 @@ export function splitTopLevelCss(css) {
   return out;
 }
 
-const SINGLE_THEME_PREFIX_RE = /^html\.wh-theme-(chaos|night|aeldari|drukhari|haemonculi|harlequin)(?:[.\s:>+~[]|$)/;
+const SINGLE_THEME_PREFIX_RE = /^html\.wh-theme-(chaos|night|aeldari|drukhari|haemonculi|harlequin|necron)(?:[.\s:>+~[]|$)/;
 
 /** Если ВСЕ селекторы верхнеуровневого CSS-правила принадлежат строго одной не-дефолтной теме — вернуть её ID. */
 export function detectSingleThemeRule(stmt) {

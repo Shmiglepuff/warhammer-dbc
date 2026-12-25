@@ -312,6 +312,38 @@ html.wh-theme-harlequin .whx-bar .whx-btn:hover {
   border-color: rgba(62, 242, 232, 0.78);
   box-shadow: inset 0 0 12px rgba(240, 56, 120, 0.24), 0 0 10px -2px rgba(62, 242, 232, 0.44);
 }
+html.wh-theme-necron .whx-bar {
+  --phos: #00ff66;
+  --phos-hi: #82ffb8;
+  --phos-mid: #b2d4be;
+  --phos-dim: #86a694;
+  --amber: #367a54;
+  --cyan: #5ef2a0;
+  --hud-ink-hi: #f2f5eb;
+  --hud-ink: #e5eadc;
+  --hud-label: #78f5ab;
+  --hud-muted: #9db8a8;
+  --hud-ranged: #00ff66;
+  --hud-melee: #78f5ab;
+  --hud-hp-ok: #00ff66;
+  --hud-num: #f2f5eb;
+  --hud-danger: #e84e58;
+  --hud-icon-flt: saturate(1.04) brightness(1.04) contrast(1.06);
+  --hud-glow: rgba(44, 230, 122, 0.38);
+  --hud-btn-rim: rgba(0, 255, 102, 0.44);
+}
+html.wh-theme-necron .whx-bar .whx-btn,
+html.wh-theme-necron .whx-bar .whx-pill {
+  border-radius: 0;
+}
+html.wh-theme-necron .whx-bar .whx-tab {
+  border-radius: 0;
+  clip-path: none;
+}
+html.wh-theme-necron .whx-bar .whx-btn:hover {
+  border-color: rgba(44, 230, 122, 0.76);
+  box-shadow: inset 0 0 12px rgba(44, 230, 122, 0.20), 0 0 10px -2px rgba(44, 230, 122, 0.42);
+}
 
 /* ── Режимы экрана и выбираемые схемы подсветки текста (только тема Империум) ── */
 html.wh-theme-imperium.wh-mode-amber .whx-bar,
@@ -492,10 +524,10 @@ html.wh-theme-night .whx-idle-wing.is-r { margin-left: -4px; }
 html.wh-theme-chaos .whx-idle-wing { width: 38px; height: 42px; flex-basis: 38px; }
 html.wh-theme-chaos .whx-idle-wing.is-l { margin-right: -3px; }
 html.wh-theme-chaos .whx-idle-wing.is-r { margin-left: -3px; }
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) .whx-idle-wing { width: 44px; height: 40px; flex-basis: 44px; }
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .whx-idle-wing { width: 44px; height: 40px; flex-basis: 44px; }
 html.wh-theme-drukhari .whx-idle-wing { width: 46px; height: 42px; flex-basis: 46px; }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .whx-idle-wing.is-l { margin-right: -4px; }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .whx-idle-wing.is-r { margin-left: -4px; }
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .whx-idle-wing.is-l { margin-right: -4px; }
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .whx-idle-wing.is-r { margin-left: -4px; }
 .whx-idle-body {
   display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px;
   border-radius: 3px; border: 1.5px solid color-mix(in srgb, var(--brass) 75%, #000);
@@ -1100,6 +1132,7 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
 .whx-shield.on { background: var(--hud-ranged); color: #050a08; border-color: var(--phos-hi); box-shadow: 0 0 6px var(--hud-glow); }
 html.wh-theme-haemonculi .whx-shield.on { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
 html.wh-theme-harlequin .whx-shield.on { color: #fcf6ec; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
+html.wh-theme-necron .whx-shield.on { color: #f2f5eb; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.88); }
 
 /* Нижняя полочка левого крыла: быстрые слоты оружия + безоружный бой */
 .whx-w-rack {
@@ -1134,6 +1167,8 @@ html.wh-theme-haemonculi .whx-slot b { color: #ffffff; }
 html.wh-theme-haemonculi .whx-slot.hand-off b { color: #140a0c; }
 html.wh-theme-harlequin .whx-slot b { color: #fcf6ec; }
 html.wh-theme-harlequin .whx-slot.hand-off b { color: #070511; }
+html.wh-theme-necron .whx-slot b { color: #f2f5eb; }
+html.wh-theme-necron .whx-slot.hand-off b { color: #060a08; }
 .whx-slot.is-stowed { opacity: 0.72; }
 .whx-slot.is-stowed:hover { opacity: 1; }
 .whx-slot-add {
@@ -1324,6 +1359,39 @@ html.wh-theme-harlequin .whx-ped-side small { font-size: 10px; }
 html.wh-theme-harlequin .whx-ped-side b { font-size: 13.5px; }
 html.wh-theme-harlequin .whx-fate-arc { top: 64.4%; }
 html.wh-theme-harlequin .whx-port-name { top: 57.6%; }
+
+/* Точная посадка элементов HUD на монолитное шасси Некронов (1600×480) */
+html.wh-theme-necron .whx-wing {
+  top: 32.4%;
+  width: 20.4%;
+  height: 31.8%;
+  padding: 3px 5px;
+}
+html.wh-theme-necron .whx-wing.is-left  { left: 10.2%; }
+html.wh-theme-necron .whx-wing.is-right { left: 69.4%; }
+html.wh-theme-necron .whx-w-defs { gap: 2px; }
+html.wh-theme-necron .whx-row-btn,
+html.wh-theme-necron .whx-stance,
+html.wh-theme-necron .whx-shield,
+html.wh-theme-necron .whx-foot-btn { height: 21px; }
+html.wh-theme-necron .whx-tab { height: 22px; }
+html.wh-theme-necron .whx-tabs:has(> .whx-tab:nth-child(5)) .whx-tab { height: 18px; }
+html.wh-theme-necron .whx-slot,
+html.wh-theme-necron .whx-unarmed a,
+html.wh-theme-necron .whx-rack-gear { width: 20px; height: 20px; flex-basis: 20px; }
+html.wh-theme-necron .whx-slot img.whx-art-ico { width: 16px; height: 16px; }
+html.wh-theme-necron .whx-orb-port { left: 43.75%; top: 26.2%; width: 12.5%; height: 41.4%; }
+html.wh-theme-necron .whx-socket { top: 36.8%; width: 6.9%; height: 23.2%; }
+html.wh-theme-necron .whx-socket.is-main { left: 32.85%; }
+html.wh-theme-necron .whx-socket.is-off  { left: 60.25%; }
+html.wh-theme-necron .whx-sock-top { top: -13px; }
+html.wh-theme-necron .whx-sock-bot { bottom: -13px; }
+html.wh-theme-necron .whx-pedestal { left: 40.9%; top: 71.2%; width: 18.2%; height: 10.6%; }
+html.wh-theme-necron .whx-ped-side { gap: 1px; }
+html.wh-theme-necron .whx-ped-side small { font-size: 10px; }
+html.wh-theme-necron .whx-ped-side b { font-size: 13.5px; }
+html.wh-theme-necron .whx-fate-arc { top: 65.2%; }
+html.wh-theme-necron .whx-port-name { top: 58.2%; }
 
 /* Точная посадка элементов HUD на скульптурное шасси Друкхари (1600×480) */
 html.wh-theme-drukhari .whx-wing {
@@ -1535,6 +1603,7 @@ html:is(.wh-theme-haemonculi, .wh-theme-drukhari) #wh-hud .whx-stance select {
 html:is(.wh-theme-night, .wh-theme-drukhari) .whx-wpn-hbtn.is-off.on { color: #ffffff; }
 html.wh-theme-haemonculi .whx-wpn-hbtn.is-main.on { color: #ffffff; }
 html.wh-theme-harlequin .whx-wpn-hbtn.is-main.on { color: #fcf6ec; }
+html.wh-theme-necron .whx-wpn-hbtn.is-main.on { color: #f2f5eb; }
 .whx-dr-note { margin-top: 6px; font-size: calc(10.5px + var(--wfz, 0px)); color: var(--hud-ink); }
 .whx-dr-note em { margin-right: 8px; color: var(--hud-ink-hi); font-style: normal; }
 .whx-dr-armor { display: flex; align-items: center; gap: 16px; }
@@ -1711,10 +1780,10 @@ html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::before,
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 38px; height: 44px; }
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -35px; }
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -35px; }
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) body.wh-hud-on.wh-hotbar-on #hotbar::before,
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 44px; height: 40px; }
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -40px; }
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -40px; }
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) body.wh-hud-on.wh-hotbar-on #hotbar::before,
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 44px; height: 40px; }
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -40px; }
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -40px; }
 html.wh-theme-drukhari body.wh-hud-on.wh-hotbar-on #hotbar::before,
 html.wh-theme-drukhari body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 44px; height: 44px; }
 html.wh-theme-drukhari body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -40px; }

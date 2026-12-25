@@ -1620,6 +1620,14 @@ body.wh-select-skin select.wh-sel-open {
     radial-gradient(ellipse at 78% 100%, rgba(62, 242, 232, 0.12), transparent 60%),
     linear-gradient(180deg, var(--cs-bg-1, #140c29), var(--cs-bg-0, #070511));
 }
+.wh-sel-popup.wh-theme-necron {
+  border-radius: 0;
+  background-color: var(--cs-bg-0, #060a08);
+  background-image:
+    radial-gradient(ellipse at 25% 0%, rgba(44, 230, 122, 0.10), transparent 60%),
+    radial-gradient(ellipse at 82% 100%, rgba(0, 255, 102, 0.12), transparent 60%),
+    linear-gradient(180deg, var(--cs-bg-1, #0f1a15), var(--cs-bg-0, #060a08));
+}
 
 .wh-sel-popup .wh-sel-list {
   display: flex;

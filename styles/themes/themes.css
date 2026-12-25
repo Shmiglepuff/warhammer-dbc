@@ -142,6 +142,12 @@ html.wh-theme-harlequin {
   --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
   --wf-data: "WH Jura", "WH Cuprum", sans-serif;
 }
+html.wh-theme-necron {
+  --wf-engrave: "WH Cormorant SC", "WH Spectral SC", Georgia, serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
+  --wf-data: "WH Jura", "WH Cuprum", sans-serif;
+}
 
 /* ── Скверна: угли и почерневшая бронза (по умолчанию — Кхорн) ───────── */
 html.wh-theme-chaos {
@@ -226,6 +232,18 @@ html.wh-theme-harlequin {
   --wt-acc: #f03878;
 }
 
+/* ── Некроны: Династия Сарех (ноктилит-обсидиан, кованая гробничная бронза и сдержанный изумруд Гаусса) ── */
+html.wh-theme-necron {
+  --tgmH: -4;   --tgmC: .94;  --tgmL: .96;
+  --tgdH: -4;   --tgdC: .50;  --tgdL: .86;
+  --tgtH: -8;   --tgtC: .22;
+  --tcyH: -24;  --tcyC: .86;
+  --tbH: -2;    --tbC: .88;   --tbL: 1.00;
+  --trH: 0;     --trC: .98;
+  --tnH: 158;   --tnC: .010;
+  --wt-acc: #2ce67a;
+}
+
 /* Основной текст окон системы — шрифт темы (включая Империум). */
 html.wh-theme-imperium .application.warhammer-dbc .window-content,
 html.wh-theme-chaos .application.warhammer-dbc .window-content,
@@ -233,7 +251,8 @@ html.wh-theme-night .application.warhammer-dbc .window-content,
 html.wh-theme-aeldari .application.warhammer-dbc .window-content,
 html.wh-theme-drukhari .application.warhammer-dbc .window-content,
 html.wh-theme-haemonculi .application.warhammer-dbc .window-content,
-html.wh-theme-harlequin .application.warhammer-dbc .window-content { font-family: var(--wf-body, inherit); }
+html.wh-theme-harlequin .application.warhammer-dbc .window-content,
+html.wh-theme-necron .application.warhammer-dbc .window-content { font-family: var(--wf-body, inherit); }
 
 /* ── Размер текста окон системы (client-настройка uiTextSize) ──────────
    Прибавка к мелкому (<13px: --wfz) и обычному (13–16px: --wfz2) тексту;
@@ -245,15 +264,16 @@ html.wh-fz-2,
 html.wh-fz-2 :is(.application, .app.window-app):is(.warhammer-dbc, .wh-cog) { --wfz: 2.5px; --wfz2: 2px; }
 #wh-hud { --wfz: 0px; --wfz2: 0px; }
 
-/* ── Текст по теме: <span class="wt-i">…</span><span class="wt-c">…</span><span class="wt-n">…</span><span class="wt-a">…</span><span class="wt-d">…</span><span class="wt-h">…</span><span class="wt-q">…</span> ── */
-.wt-c, .wt-n, .wt-a, .wt-d, .wt-h, .wt-q { display: none; }
-html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .wt-i { display: none; }
+/* ── Текст по теме: <span class="wt-i">…</span><span class="wt-c">…</span><span class="wt-n">…</span><span class="wt-a">…</span><span class="wt-d">…</span><span class="wt-h">…</span><span class="wt-q">…</span><span class="wt-k">…</span> ── */
+.wt-c, .wt-n, .wt-a, .wt-d, .wt-h, .wt-q, .wt-k { display: none; }
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .wt-i { display: none; }
 html.wh-theme-chaos .wt-c,
 html.wh-theme-night .wt-n,
 html.wh-theme-aeldari .wt-a,
 html.wh-theme-drukhari .wt-d,
 html.wh-theme-haemonculi .wt-h,
-html.wh-theme-harlequin .wt-q { display: inline; }
+html.wh-theme-harlequin .wt-q,
+html.wh-theme-necron .wt-k { display: inline; }
 
 /* ── Знак темы для водяных знаков и печатей ── */
 html {
@@ -271,6 +291,7 @@ html.wh-theme-aeldari { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/si
 html.wh-theme-drukhari { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-drukhari.png"); }
 html.wh-theme-haemonculi { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-haemonculi.png"); }
 html.wh-theme-harlequin { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-harlequin.png"); }
+html.wh-theme-necron { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-necron.png"); }
 
 /* Приглушённый текст когитатора (подписи, метки) — читаемый в тёмных темах */
 html.wh-theme-chaos { --th-phos-dim: #b8907c; }
@@ -279,3 +300,4 @@ html.wh-theme-aeldari { --th-phos-dim: #8eaac4; }
 html.wh-theme-drukhari { --th-phos-dim: #938fb2; }
 html.wh-theme-haemonculi { --th-phos-dim: #a6929b; }
 html.wh-theme-harlequin { --th-phos-dim: #a699c4; }
+html.wh-theme-necron { --th-phos-dim: #9db8a8; }

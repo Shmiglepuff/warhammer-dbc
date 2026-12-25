@@ -289,6 +289,23 @@ html.wh-theme-harlequin .whx-bar.whx-ship.whs4 {
   --sh-def-bar: #3ef2e8;
   --sh-nav-bar: #e8c26a;
 }
+html.wh-theme-necron .whx-bar.whx-ship.whs4 {
+  --sh-shield: #00ff66;
+  --sh-shield-hi: #a4ffc8;
+  --sh-shield-glow: rgba(44, 230, 122, 0.52);
+  --sh-arc-ok: #00ff66;
+  --sh-arc-ok-ink: #040806;
+  --sh-arc-part: #367a54;
+  --sh-arc-dead: #e84e58;
+  --sh-grid: rgba(0, 255, 102, 0.24);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #13281d 0%, #09130e 74%, #040705 100%);
+  --sh-fire: #00ff66;
+  --sh-lance: #78f5ab;
+  --sh-torp: #5ef2a0;
+  --sh-nova: #82ffb8;
+  --sh-def-bar: #00ff66;
+  --sh-nav-bar: #367a54;
+}
 
 /* Режимы экрана и выбираемые схемы подсветки текста (только тема Империум) */
 html.wh-theme-imperium.wh-mode-amber .whx-bar.whx-ship.whs4,
@@ -682,6 +699,13 @@ html.wh-theme-harlequin .whs4 .whs-orb { left: 43.0%; top: 26.8%; width: 14.0%; 
 html.wh-theme-harlequin .whs4 .whs-pedestal { top: 73.4%; height: 9.6%; }
 html.wh-theme-harlequin .whs4 .whs-shields-arc { top: 67.4%; }
 html.wh-theme-harlequin .whs4 .whs-orb-name { top: 60.0%; }
+html.wh-theme-necron .whs4 .whs-wing { top: 29.8%; width: 19.6%; height: 36.4%; padding: 4px 6px; }
+html.wh-theme-necron .whs4 .whs-wing.is-left  { left: 19.8%; }
+html.wh-theme-necron .whs4 .whs-wing.is-right { left: 60.5%; }
+html.wh-theme-necron .whs4 .whs-orb { left: 43.0%; top: 28.0%; width: 14.0%; height: 41.2%; }
+html.wh-theme-necron .whs4 .whs-pedestal { top: 75.4%; height: 9.2%; }
+html.wh-theme-necron .whs4 .whs-shields-arc { top: 68.4%; }
+html.wh-theme-necron .whs4 .whs-orb-name { top: 60.8%; }
 
 /* Заголовок левого крыла (Орудийные палубы) */
 .whs-wing-h {

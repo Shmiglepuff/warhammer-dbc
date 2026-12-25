@@ -275,6 +275,9 @@ html.wh-theme-haemonculi .cog-image {
 html.wh-theme-harlequin .cog-image {
   filter: grayscale(1) sepia(0.70) hue-rotate(-52deg) saturate(1.85) brightness(0.96) contrast(1.18);
 }
+html.wh-theme-necron .cog-image {
+  filter: grayscale(1) sepia(0.55) hue-rotate(84deg) saturate(1.65) brightness(0.94) contrast(1.22);
+}
 .cog-image-frame::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px);

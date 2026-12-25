@@ -218,17 +218,24 @@ export function buildBioscan({ uid = "x", implants = [], absorption = {}, bodyTy
   const positionedMarks = [...leftNodes, ...rightNodes].sort((a, b) => a.n - b.n);
 
   // ── SVG ──
-  const isHarlequin = (() => {
+  const themeSuffix = (() => {
     try {
-      if (globalThis.document?.documentElement?.classList?.contains("wh-theme-harlequin")) return true;
-      return globalThis.game?.settings?.get?.("warhammer-dbc", "uiTheme") === "harlequin";
-    } catch { return false; }
+      const cl = globalThis.document?.documentElement?.classList;
+      if (cl?.contains("wh-theme-harlequin")) return "-harlequin";
+      if (cl?.contains("wh-theme-necron")) return cl.contains("wh-necron-light") ? "-necron-light" : "-necron";
+      const t = globalThis.game?.settings?.get?.("warhammer-dbc", "uiTheme");
+      if (t === "harlequin") return "-harlequin";
+      if (t === "necron") {
+        const nv = globalThis.game?.settings?.get?.("warhammer-dbc", "uiNecronVariant");
+        return nv === "szarekhan" ? "-necron-light" : "-necron";
+      }
+      return "";
+    } catch { return ""; }
   })();
-  const hq = isHarlequin ? "-harlequin" : "";
   const bioBgUrl = esc(assetUrl(`${SHEET_ROOT}cs-bioscan-bg.webp`));
-  const bioFrameUrl = esc(assetUrl(`${SHEET_ROOT}cs-bioscan-frame${hq}.webp`));
-  const plateImgUrl = esc(assetUrl(`${SHEET_ROOT}cs-codex-kpi${hq}.webp`));
-  const bossImgUrl = esc(assetUrl(`${SHEET_ROOT}cs-bonus-boss${hq}.webp`));
+  const bioFrameUrl = esc(assetUrl(`${SHEET_ROOT}cs-bioscan-frame${themeSuffix}.webp`));
+  const plateImgUrl = esc(assetUrl(`${SHEET_ROOT}cs-codex-kpi${themeSuffix}.webp`));
+  const bossImgUrl = esc(assetUrl(`${SHEET_ROOT}cs-bonus-boss${themeSuffix}.webp`));
   const defaultBare = `${SCAN_ROOT}${isFemale ? "scan-human-female-bare.webp" : "scan-human-bare.webp"}`;
   const effectiveScan = scanSrc || defaultBare;
   const xrayUrl = esc(assetUrl(effectiveScan));

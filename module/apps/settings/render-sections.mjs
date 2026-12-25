@@ -27,9 +27,10 @@ const AUDIO_SOUNDBOARD = [
   { id: "alert-warn",     kind: "cue",   label: "Тревога",  icon: "fa-solid fa-triangle-exclamation" }
 ];
 
-export function renderAppearanceSection(values, { themes, accents }) {
+export function renderAppearanceSection(values, { themes, accents, necronVariants = {} }) {
   const curTheme = coerceSettingValue(SETTING_MAP.uiTheme, values.uiTheme);
   const curAcc = coerceSettingValue(SETTING_MAP.uiAccent, values.uiAccent);
+  const curNecronVar = coerceSettingValue(SETTING_MAP.uiNecronVariant, values.uiNecronVariant);
   const curScreen = coerceSettingValue(SETTING_MAP.uiScreenMode, values.uiScreenMode);
   const curSize = coerceSettingValue(SETTING_MAP.uiTextSize, values.uiTextSize);
   const accColor = accents[curAcc]?.[1] || "#e2412f";
@@ -92,6 +93,17 @@ export function renderAppearanceSection(values, { themes, accents }) {
     </button>`;
   }).join("");
 
+  const necronSeals = Object.entries(necronVariants).map(([key, [name, color]]) => {
+    const active = key === curNecronVar && curTheme === "necron";
+    const selected = key === curNecronVar;
+    return `<button type="button" class="whs-god-btn whs-nec-btn ${active ? "is-on" : ""} ${selected ? "is-picked" : ""}"
+      data-act="pick-necron-variant" data-value="${esc(key)}"
+      style="--whs-god:${esc(color)}" aria-pressed="${active ? "true" : "false"}">
+      <span class="whs-god-dot" style="background:${esc(color)}"></span>
+      <span>${esc(name)}</span>
+    </button>`;
+  }).join("");
+
   const renderScreenCard = sc => {
     const active = sc.key === curScreen;
     return `<button type="button" class="whs-screen-card ${active ? "is-on" : ""}"
@@ -126,6 +138,13 @@ export function renderAppearanceSection(values, { themes, accents }) {
           <span class="whs-accent-sub">Палитра Бога Хаоса для темы «Скверна»</span>
         </div>
         <div class="whs-god-row" role="group" aria-label="Акцент Скверны">${godSeals}</div>
+      </div>
+      <div class="whs-accent-bar is-necron">
+        <div class="whs-accent-meta">
+          <span class="whs-row-label">Стиль Гробницы</span>
+          <span class="whs-accent-sub">Чёрный каноничный Монолит с гауссом или светлый бронзовый Сарехан для темы «Некронтир»</span>
+        </div>
+        <div class="whs-god-row" role="group" aria-label="Стиль Гробницы">${necronSeals}</div>
       </div>
     </section>
 
@@ -356,7 +375,7 @@ export function renderSearchResults(items, values, { isGM, query, onlyModified }
   const rows = items.map(item => {
     if (item.kind === "slider") return renderSliderRow(item, values, { isGM, showSectionTag: true });
     if (item.kind === "segmented") return renderSegmentedRow(item, values, { isGM, showSectionTag: true });
-    if (item.kind === "theme-cards" || item.kind === "accent-pills" || item.kind === "screen-cards") {
+    if (item.kind === "theme-cards" || item.kind === "accent-pills" || item.kind === "necron-pills" || item.kind === "screen-cards") {
       const val = String(coerceSettingValue(item, values[item.key]));
       const valLabel = item.kind === "screen-cards"
         ? (SCREEN_MODES.find(m => m.key === val)?.title || val)

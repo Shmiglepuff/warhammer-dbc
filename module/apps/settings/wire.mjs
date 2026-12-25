@@ -130,6 +130,19 @@ export function wireSettingsListeners(app, el, { readAllValues, nowTimeStr }) {
     });
   });
 
+  // ── Стиль Гробницы (Монолит / Светлый Сарехан, с автопереключением на Некронтир) ──
+  el.querySelectorAll('[data-act="pick-necron-variant"]').forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const variant = btn.dataset.value;
+      await app._writeSetting("uiNecronVariant", variant, { silentToast: true });
+      if (currentTheme() !== "necron") {
+        await app._writeSetting("uiTheme", "necron", { silentToast: true });
+      }
+      app._lastSavedText = `Сохранено: Стиль Гробницы (${nowTimeStr()})`;
+      app.render();
+    });
+  });
+
   // ── Слайдеры громкости (без ререндера на drag, сохранение на change) ──
   el.querySelectorAll("[data-setting-range]").forEach(range => {
     const key = range.dataset.settingRange;

@@ -55,7 +55,7 @@ function vol() {
 function activeTheme() {
   try {
     const t = game.settings.get(NS, "uiTheme");
-    return (t === "chaos" || t === "night" || t === "aeldari" || t === "drukhari" || t === "haemonculi" || t === "harlequin") ? t : "imperium";
+    return (t === "chaos" || t === "night" || t === "aeldari" || t === "drukhari" || t === "haemonculi" || t === "harlequin" || t === "necron") ? t : "imperium";
   } catch (e) { return "imperium"; }
 }
 
@@ -673,6 +673,51 @@ const SOUNDS = {
     modalStrike(a, d, { t: 0.090, base: 987.77, ratios: [1, 1.5, 2.5], amps: [0.54, 0.34, 0.14], decays: [0.58, 0.40, 0.24], gain: 0.15, attack: 0.008 });
   },
 
+  // ── НЕКРОНТИР · ГРОБНИЧНЫЙ МИР (ноктилитовый резонанс, тяжёлый металл, сухой импульс Гаусса) ──
+
+  "click-necron": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.22 });
+    const k = jit(1, 0.015);
+    thump(a, d, { f0: 140 * k, f1: 58 * k, dur: 0.036, gain: 0.24 });
+    modalStrike(a, d, { base: 440 * k, ratios: [1, 1.414, 2.0, 2.828], amps: [0.50, 0.34, 0.20, 0.10], decays: [0.065, 0.048, 0.032, 0.02], gain: 0.15 });
+  },
+
+  "tab-necron": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.28, hall: 0.12 });
+    const k = jit(1, 0.014);
+    thump(a, d, { f0: 120 * k, f1: 52 * k, dur: 0.048, gain: 0.26 });
+    modalStrike(a, d, { t: 0, base: 329.63 * k, ratios: [1, 1.5, 2.0], amps: [0.48, 0.28, 0.14], decays: [0.09, 0.06, 0.036], gain: 0.14 });
+    modalStrike(a, d, { t: 0.028, base: 493.88 * k, ratios: [1, 1.414, 2.0], amps: [0.46, 0.26, 0.12], decays: [0.11, 0.07, 0.04], gain: 0.14 });
+  },
+
+  "open-necron": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.34, hall: 0.34 });
+    const k = jit(1, 0.012);
+    thump(a, d, { t: 0, f0: 96 * k, f1: 38 * k, dur: 0.18, gain: 0.34, attack: 0.008 });
+    modalStrike(a, d, { t: 0.012, base: 220 * k, ratios: [1, 1.414, 2.0, 3.0], amps: [0.56, 0.36, 0.22, 0.10], decays: [0.42, 0.30, 0.20, 0.12], gain: 0.16, attack: 0.012 });
+    noiseBurst(a, d, { buf: "pink", t: 0.02, dur: 0.18, attack: 0.03, type: "bandpass", f0: 900 * k, f1: 2400 * k, q: 3.4, gain: 0.08 });
+  },
+
+  "pause-necron": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.30, hall: 0.80 });
+    thump(a, d, { t: 0, f0: 88, f1: 32, dur: 0.32, gain: 0.38, attack: 0.014 });
+    modalStrike(a, d, {
+      t: 0.015, base: 146.83,
+      ratios: [1, 1.414, 2.0, 2.828, 4.0],
+      amps:   [0.80, 0.52, 0.34, 0.20, 0.10],
+      decays: [2.20, 1.70, 1.25, 0.85, 0.45],
+      gain: 0.22, attack: 0.018
+    });
+    noiseBurst(a, d, { buf: "brown", t: 0.05, dur: 1.6, attack: 0.28, type: "bandpass", f0: 760, f1: 240, q: 3.6, gain: 0.09 });
+  },
+
+  "unpause-necron": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.30, hall: 0.42 });
+    thump(a, d, { t: 0, f0: 110, f1: 48, dur: 0.12, gain: 0.32, attack: 0.006 });
+    modalStrike(a, d, { t: 0.01, base: 293.66, ratios: [1, 1.5, 2.0, 2.828], amps: [0.58, 0.38, 0.22, 0.10], decays: [0.58, 0.42, 0.26, 0.14], gain: 0.17, attack: 0.008 });
+    modalStrike(a, d, { t: 0.06, base: 440.0, ratios: [1, 1.5, 2.0], amps: [0.52, 0.32, 0.16], decays: [0.54, 0.38, 0.22], gain: 0.16, attack: 0.008 });
+  },
+
   "unpause": (a, nomGain) => {
     const fn = SOUNDS[`unpause-${activeTheme()}`] || SOUNDS["unpause-imperium"];
     fn(a, nomGain);
@@ -720,7 +765,12 @@ export const SFX_LEVEL_TRIM = Object.freeze({
   "tab-harlequin":      0.76,
   "open-harlequin":     1.02,
   "pause-harlequin":    0.38,
-  "unpause-harlequin":  0.64
+  "unpause-harlequin":  0.64,
+  "click-necron":       0.72,
+  "tab-necron":         0.78,
+  "open-necron":        1.04,
+  "pause-necron":       0.38,
+  "unpause-necron":     0.64
 });
 
 /** Сыграть звук темы по имени (тихо пропускается при громкости 0 или без WebAudio). */

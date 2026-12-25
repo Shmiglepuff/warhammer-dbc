@@ -8,19 +8,21 @@
 /* ── Текст ленты по теме (decorateCogFrame выводит тематические варианты во всех окнах с .whc-casing) ── */
 .whc-casing .whc-litany[data-t]:not([data-t="imperium"]),
 .whc-casing .whc-cant[data-t]:not([data-t="imperium"]) { display: none; }
-html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .whc-casing :is(.whc-litany, .whc-cant)[data-t="imperium"] { display: none; }
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .whc-casing :is(.whc-litany, .whc-cant)[data-t="imperium"] { display: none; }
 html.wh-theme-chaos .whc-casing .whc-litany[data-t="chaos"],
 html.wh-theme-night .whc-casing .whc-litany[data-t="night"],
 html.wh-theme-aeldari .whc-casing .whc-litany[data-t="aeldari"],
 html.wh-theme-drukhari .whc-casing .whc-litany[data-t="drukhari"],
 html.wh-theme-haemonculi .whc-casing .whc-litany[data-t="haemonculi"],
-html.wh-theme-harlequin .whc-casing .whc-litany[data-t="harlequin"] { display: inline; }
+html.wh-theme-harlequin .whc-casing .whc-litany[data-t="harlequin"],
+html.wh-theme-necron .whc-casing .whc-litany[data-t="necron"] { display: inline; }
 html.wh-theme-chaos .whc-casing .whc-cant[data-t="chaos"],
 html.wh-theme-night .whc-casing .whc-cant[data-t="night"],
 html.wh-theme-aeldari .whc-casing .whc-cant[data-t="aeldari"],
 html.wh-theme-drukhari .whc-casing .whc-cant[data-t="drukhari"],
 html.wh-theme-haemonculi .whc-casing .whc-cant[data-t="haemonculi"],
-html.wh-theme-harlequin .whc-casing .whc-cant[data-t="harlequin"] { display: block; }
+html.wh-theme-harlequin .whc-casing .whc-cant[data-t="harlequin"],
+html.wh-theme-necron .whc-casing .whc-cant[data-t="necron"] { display: block; }
 
 /* ════════════════════════════ СКВЕРНА ════════════════════════════ */
 /* Медальон: восьмиконечная звезда из чёрной бронзы на двух цепях */
@@ -148,20 +150,20 @@ html.wh-theme-night .wh-cog .cg-plate { background: linear-gradient(180deg, #1a2
 html.wh-theme-night .wh-cog .cg-barcode i { transform: skewX(18deg); background: rgba(143, 196, 255, 0.55); }
 
 /* ── Водяные знаки и чеканка вне листов — знак темы вместо аквилы ── */
-html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .wh-roll-result::before {
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .wh-roll-result::before {
   -webkit-mask-image: var(--wt-sigil); mask-image: var(--wt-sigil); width: 30px; height: 28px;
 }
-html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .warhammer-dbc.wh-holo .window-header::before {
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .warhammer-dbc.wh-holo .window-header::before {
   -webkit-mask-image: var(--wt-sigil); mask-image: var(--wt-sigil);
 }
-html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .warhammer-dbc .sheet-header.loyalist-aligned::before { opacity: 0; }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-led {
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .warhammer-dbc .sheet-header.loyalist-aligned::before { opacity: 0; }
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-led {
   background: var(--wt-acc); box-shadow: 0 0 7px var(--wt-acc);
 }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .application.wh-cog.wh-cog .whc-footer {
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .application.wh-cog.wh-cog .whc-footer {
   color: color-mix(in srgb, var(--u-dim) 78%, transparent);
 }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .wh-cog .cg-crest-glyph {
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .wh-cog .cg-crest-glyph {
   width: 24px; height: 24px; background: var(--wt-acc);
   -webkit-mask: var(--wt-sigil) center / contain no-repeat;
           mask: var(--wt-sigil) center / contain no-repeat;
@@ -439,14 +441,83 @@ html.wh-theme-harlequin .wh-cog .cg-plate {
 }
 html.wh-theme-harlequin .wh-cog .cg-barcode i { transform: skewX(-18deg); background: linear-gradient(180deg, #f03878, #3ef2e8); }
 
+/* ── Некроны (Династия Сарех): октагональная печать Триархии, ноктилитовые грани и узел Гаусса ── */
+html.wh-theme-necron .application.wh-cog.wh-cog .whc-seal { right: -16px; top: 50px; width: 34px; height: 34px; }
+html.wh-theme-necron .application.wh-cog.wh-cog .whc-seal-wax {
+  background: linear-gradient(155deg, #78f5ab 0%, #367a54 36%, #24382c 70%, #060a08 100%);
+  box-shadow: none;
+  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+}
+html.wh-theme-necron .application.wh-cog.wh-cog .whc-seal-wax::after {
+  inset: 8px; border-radius: 0;
+  -webkit-mask: none; mask: none;
+  clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%);
+  background: linear-gradient(135deg, #82ffb8 0%, #00ff66 58%, #0f4c2a 100%);
+  box-shadow: 0 0 10px rgba(44, 230, 122, 0.72), 0 0 6px rgba(0, 255, 102, 0.45);
+  animation: whcEmber 4.2s ease-in-out infinite;
+}
+html.wh-theme-necron .application.wh-cog.wh-cog .whc-seal-ribbon {
+  top: -28px; width: 5px; height: 36px; box-shadow: none;
+  background: linear-gradient(180deg, #367a54, #3c321c 56%, #060a08);
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
+}
+html.wh-theme-necron .application.wh-cog.wh-cog .whc-seal-ribbon.a { left: 9px; transform: rotate(-10deg); }
+html.wh-theme-necron .application.wh-cog.wh-cog .whc-seal-ribbon.b {
+  left: 20px; transform: rotate(10deg); height: 34px;
+  background: linear-gradient(180deg, #00ff66, #123c24 56%, #060a08);
+}
+/* Заклёпки → гранёные бронзовые октаэдры гробничной матрицы */
+html.wh-theme-necron .application.wh-cog.wh-cog .whc-rivet {
+  width: 10px; height: 10px; border-radius: 0;
+  background: linear-gradient(135deg, #78f5ab 0%, #367a54 48%, #00ff66 82%, #0a140e 100%);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+/* Стекло экрана: ноктилит-обсидиан + тонкая энергетическая нить Гаусса */
+html.wh-theme-necron .application.wh-cog.wh-cog > .window-content::after {
+  background:
+    radial-gradient(88% 48% at 18% 0%, rgba(44, 230, 122, 0.065), transparent 58%),
+    radial-gradient(88% 48% at 84% 100%, rgba(0, 255, 102, 0.06), transparent 58%),
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(3, 6, 4, 0.60) 100%);
+}
+html.wh-theme-necron .application.wh-cog.wh-cog > .window-content::before {
+  top: 0; bottom: auto; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(0, 255, 102, 0.68) 24%, rgba(44, 230, 122, 0.78) 50%, rgba(0, 255, 102, 0.68) 76%, transparent);
+  animation: whcEmber 5.4s ease-in-out infinite;
+}
+/* Реликварий портрета в мастере/диалогах: скошенная стела монолита */
+html.wh-theme-necron .wh-cog .cg-frame,
+html.wh-theme-necron .wh-cog .cg-frame .cg-portrait,
+html.wh-theme-necron .wh-cog .cg-frame-scan {
+  clip-path: polygon(12% 0, 88% 0, 100% 10%, 100% 90%, 88% 100%, 12% 100%, 0 90%, 0 10%);
+}
+html.wh-theme-necron .wh-cog .cg-frame {
+  background: linear-gradient(155deg, #78f5ab 0%, #367a54 28%, #101e17 62%, #00ff66 92%, #060a08 100%);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.9));
+}
+html.wh-theme-necron .wh-cog .cg-frame-scan {
+  background: radial-gradient(85% 45% at 50% 0%, rgba(44, 230, 122, 0.18), rgba(0, 255, 102, 0.10) 55%, transparent 78%);
+  background-size: 100% 100%; mix-blend-mode: screen; animation: whcEmber 4.8s ease-in-out infinite;
+}
+html.wh-theme-necron .wh-cog .cg-crest {
+  background: radial-gradient(circle at 40% 34%, #15281e, #0a140f 62%, #040806);
+  box-shadow: inset 0 0 0 1.5px rgba(0, 255, 102, 0.78), 0 0 10px rgba(44, 230, 122, 0.36);
+}
+html.wh-theme-necron .wh-cog .cg-plate {
+  background: linear-gradient(180deg, #111f18, #060a08);
+  color: #f2f5eb;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+  box-shadow: inset 0 0 0 1px rgba(0, 255, 102, 0.60), 0 1px 2px #000;
+}
+html.wh-theme-necron .wh-cog .cg-barcode i { transform: none; background: linear-gradient(180deg, #78f5ab, #00ff66); }
+
 /* ── Выключенные анимации ── */
 body.wh-anim-off .whc-seal-wax::after,
 body.wh-anim-off .whc-led,
 body.wh-anim-off .cg-frame-scan,
 body.wh-anim-off .application.wh-cog.wh-cog > .window-content::before { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .application.wh-cog.wh-cog > .window-content::before,
-  html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .wh-cog .cg-frame-scan { animation: none; }
+  html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .application.wh-cog.wh-cog > .window-content::before,
+  html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, .wh-theme-necron) .wh-cog .cg-frame-scan { animation: none; }
 }
 
 /* Табличка под портретом — в одну строку при любой теме и размере текста */

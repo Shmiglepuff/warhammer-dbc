@@ -252,6 +252,14 @@ export const ITEM_SKINS = Object.freeze([
     swatch: "#f03878"
   },
   {
+    key: "necron",
+    group: "faction",
+    label: "Некронтир · Гробничный Мир",
+    shortLabel: "Некронтир",
+    icon: "fa-ankh",
+    swatch: "#2ce67a"
+  },
+  {
     key: "mechanicus",
     group: "faction",
     label: "Адептус Механикус",
@@ -303,6 +311,7 @@ function matchFactionText(text) {
   if (/альфа[-\s]?легион|alpha\s*legion|альфари|alpharius|омегон|omegon/.test(s)) return "alphalegion";
   if (/гемункул|ковен\s+плоти|haemoncul|wrack|гротеск|талос|кронос/.test(s)) return "haemonculi";
   if (/арлекин|цегорах|солитер|теневидец|шут\s+смерти|трупп|harlequin|cegorach|solitaire|shadowseer|death\s*jester|troupe|masque/.test(s)) return "harlequin";
+  if (/некрон|каноптек|криптек|гробнич|династи|триарх|гаусс|necron|canoptek|cryptek|triarch|gauss/.test(s)) return "necron";
   if (/друкхар|коммор|кабал|сслит|drukhari|commorragh|kabal|sslyth|dark\s*eldar/.test(s)) return "drukhari";
   if (/аэльдар|эльдар|азуриан|иннари|экзодит|aeldari|eldar|asuryan|ynnari|exodite|craftworld/.test(s)) return "aeldari";
   if (/механикус|адмех|скитар|техножр|марс|mechanicus|admech|skitarii|forge\s*world/.test(s)) return "mechanicus";

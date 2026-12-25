@@ -11,9 +11,10 @@ import { isCogAudioEnabled, resolveCogitatorClickCue } from "./cogitator-audio.m
 import { SCREEN_MODES, currentScreenMode, setScreenMode, registerScreenModeSetting } from "./cogitator-terminal.mjs";
 import { ensureStyle, setStyleEnabled } from "../helpers/lazy-css.mjs";
 
-const LAZY_THEMES = ["chaos", "night", "aeldari", "drukhari", "haemonculi", "harlequin"];
+const LAZY_THEMES = ["chaos", "night", "aeldari", "drukhari", "haemonculi", "harlequin", "necron"];
 let _cachedTheme = null;
 let _cachedAccent = null;
+let _cachedNecronVar = null;
 let _cachedTextSize = null;
 let _cachedClicks = null;
 
@@ -32,9 +33,15 @@ export const THEMES = {
   haemonculi: { label: "Гемункулы · Ковен Плоти", short: "Гемункулы", desc: "Биомеханика Друкхари: обсидиан-слива, резная кость, алые жилы и рубины витэ Анатомической Оперы.",
     swatches: ["#07040a", "#1b0f1d", "#dc2a4d", "#cbbda8", "#92d645"], pause: { title: "Операция прервана", sub: "Ковен изучает образец в стазисе", status: "Механизм боли Талос в ожидании" } },
   harlequin: { label: "Арлекины · Маска Цегораха", short: "Арлекины", desc: "Театр Паутины: полуночный бархат, фарфоровая кость, барочное золото, ромбы и призмы Домино-поля.",
-    swatches: ["#070511", "#1b1136", "#f03878", "#3ef2e8", "#e8c26a"], pause: { title: "Занавес замер", sub: "Танец Смеющегося Бога приостановлен", status: "Труппа ждёт нового акта в Паутине" } }
+    swatches: ["#070511", "#1b1136", "#f03878", "#3ef2e8", "#e8c26a"], pause: { title: "Занавес замер", sub: "Танец Смеющегося Бога приостановлен", status: "Труппа ждёт нового акта в Паутине" } },
+  necron: { label: "Некронтир · Гробничный Мир", short: "Некронтир", desc: "Чёрный некродермис, тёмный изумруд и светящиеся полосы Гаусса (либо светлый вариант Сарехан).",
+    swatches: ["#030705", "#0c1c14", "#00ff66", "#165c36", "#587a68"], pause: { title: "Хроностазис", sub: "Гробничный мир в покое", status: "Протоколы пробуждения приостановлены" } }
 };
 export const ACCENTS = { khorne: ["Кхорн", "#e2412f"], nurgle: ["Нургл", "#9bc04a"], tzeentch: ["Тзинч", "#4fb4ff"], slaanesh: ["Слаанеш", "#e05aa8"], undivided: ["Неделимый", "#d8b25a"] };
+export const NECRON_VARIANTS = {
+  monolith: ["Монолит (Тёмный · Гаусс)", "#00ff66"],
+  szarekhan: ["Сарехан (Светлый · Бронза)", "#c49b56"]
+};
 
 /** Значение client-настройки ещё до регистрации (localStorage), чтобы не мигала старая тема. */
 function early(key, fallback) {
@@ -47,6 +54,10 @@ export const currentTheme = () => {
 const currentAccent = () => {
   if (_cachedAccent !== null) return _cachedAccent;
   try { return (_cachedAccent = game.settings.get(NS, "uiAccent")); } catch (e) { return early("uiAccent", "khorne"); }
+};
+export const currentNecronVariant = () => {
+  if (_cachedNecronVar !== null) return _cachedNecronVar;
+  try { return (_cachedNecronVar = game.settings.get(NS, "uiNecronVariant")); } catch (e) { return early("uiNecronVariant", "monolith"); }
 };
 
 export const TEXT_SIZES = { 0: "Как было", 1: "Крупнее", 2: "Крупно" };
@@ -65,14 +76,18 @@ function syncThemeStylesheets(themeId) {
   }
 }
 
-function syncBioscanThemeAssets(themeId) {
+function syncBioscanThemeAssets(themeId, necronVariant = "monolith") {
   const doc = globalThis.document;
   if (!doc) return;
-  const hq = themeId === "harlequin" ? "-harlequin" : "";
+  const suffix = themeId === "harlequin"
+    ? "-harlequin"
+    : themeId === "necron"
+      ? (necronVariant === "szarekhan" ? "-necron-light" : "-necron")
+      : "";
   const swap = (sel, base) => {
     for (const img of doc.querySelectorAll(sel)) {
       const cur = img.getAttribute("href") || "";
-      const next = cur.replace(new RegExp(`${base}(?:-harlequin)?\\.webp$`), `${base}${hq}.webp`);
+      const next = cur.replace(new RegExp(`${base}(?:-(?:harlequin|necron(?:-light)?))?\\.webp$`), `${base}${suffix}.webp`);
       if (next && next !== cur) img.setAttribute("href", next);
     }
   };
@@ -81,34 +96,44 @@ function syncBioscanThemeAssets(themeId) {
   swap(".bs-svg .bs-mark-img", "cs-bonus-boss");
 }
 
-export function applyTheme(theme = currentTheme(), accent = currentAccent(), size = currentTextSize()) {
+export function applyTheme(theme = currentTheme(), accent = currentAccent(), size = currentTextSize(), necronVar = currentNecronVariant()) {
   const el = globalThis.document?.documentElement;
   const resolvedTheme = THEMES[theme] ? theme : "imperium";
   const resolvedAccent = ACCENTS[accent] ? accent : "khorne";
   const resolvedSize = TEXT_SIZES[size] ? String(size) : "1";
+  const resolvedNecronVar = NECRON_VARIANTS[necronVar] ? necronVar : "monolith";
   _cachedTheme = resolvedTheme;
   _cachedAccent = resolvedAccent;
   _cachedTextSize = resolvedSize;
+  _cachedNecronVar = resolvedNecronVar;
+  try { localStorage.setItem(`${NS}.uiNecronVariant`, JSON.stringify(resolvedNecronVar)); } catch { /* ignore */ }
   if (!el) return;
   syncThemeStylesheets(resolvedTheme);
-  for (const c of [...el.classList]) if (/^wh-(theme|accent|fz)-/.test(c)) el.classList.remove(c);
+  for (const c of [...el.classList]) if (/^wh-(theme|accent|fz)-|^wh-necron-light$/.test(c)) el.classList.remove(c);
   el.classList.add(`wh-theme-${resolvedTheme}`, `wh-accent-${resolvedAccent}`, `wh-fz-${resolvedSize}`);
-  syncBioscanThemeAssets(resolvedTheme);
+  if (resolvedTheme === "necron" && resolvedNecronVar === "szarekhan") {
+    el.classList.add("wh-necron-light");
+  }
+  syncBioscanThemeAssets(resolvedTheme, resolvedNecronVar);
   decoratePause();
 }
 if (globalThis.document) {
-  applyTheme(early("uiTheme", "imperium"), early("uiAccent", "khorne"), early("uiTextSize", "1"));
+  applyTheme(early("uiTheme", "imperium"), early("uiAccent", "khorne"), early("uiTextSize", "1"), early("uiNecronVariant", "monolith"));
 }
 
 globalThis.Hooks?.once?.("init", () => {
   game.settings.register(NS, "uiTheme", {
-    name: "Тема интерфейса", hint: "Облик всей системы на этом компьютере: Империум, Скверна, Нострамо, Аэльдари, Друкхари, Гемункулы или Арлекины.",
+    name: "Тема интерфейса", hint: "Облик всей системы на этом компьютере: Империум, Скверна, Нострамо, Аэльдари, Друкхари, Гемункулы, Арлекины или Некронтир.",
     scope: "client", config: false, type: String, default: "imperium",
     choices: Object.fromEntries(Object.entries(THEMES).map(([k, v]) => [k, v.label])), onChange: v => applyTheme(v)
   });
   game.settings.register(NS, "uiAccent", {
     name: "Акцент Скверны", scope: "client", config: false, type: String, default: "khorne",
     choices: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v[0]])), onChange: v => applyTheme(undefined, v)
+  });
+  game.settings.register(NS, "uiNecronVariant", {
+    name: "Стиль Гробницы", scope: "client", config: false, type: String, default: "monolith",
+    choices: Object.fromEntries(Object.entries(NECRON_VARIANTS).map(([k, v]) => [k, v[0]])), onChange: v => applyTheme(undefined, undefined, undefined, v)
   });
   game.settings.register(NS, "uiSfx", {
     name: "Звуки интерфейса", hint: "Единая громкость всех звуков интерфейса, тем, когитатора и паузы. 0 — без звука.",
@@ -137,12 +162,13 @@ globalThis.Hooks?.once?.("init", () => {
   });
   _cachedTheme = null;
   _cachedAccent = null;
+  _cachedNecronVar = null;
   _cachedTextSize = null;
   _cachedClicks = null;
   const ThemeMenuCtor = getThemeMenuClass();
   if (ThemeMenuCtor) {
     game.settings.registerMenu(NS, "uiThemeMenu", {
-      name: "Тема интерфейса", label: "Выбрать тему", hint: "Империум, Скверна, Нострамо, Аэльдари, Друкхари, Гемункулы или Арлекины — у каждого игрока своя.",
+      name: "Тема интерфейса", label: "Выбрать тему", hint: "Империум, Скверна, Нострамо, Аэльдари, Друкхари, Гемункулы, Арлекины или Некронтир — у каждого игрока своя.",
       icon: "fa-solid fa-palette", type: ThemeMenuCtor, restricted: false
     });
   }
@@ -221,6 +247,11 @@ function decoratePause(pausedArg) {
       `<i class="hq-s${i % 3}" style="left:${6 + ((i * 27) % 88)}%;--dx:${((i * 47) % 110) - 55}px;animation-duration:${(5.6 + (i % 5) * 1.25).toFixed(1)}s;animation-delay:${((i * 0.55) % 5.5).toFixed(1)}s"></i>`).join("");
     extra = `<div class="whp-ring whp-ring1"></div><div class="whp-ring whp-ring2"></div>
       <div class="whp-fog"></div><div class="whp-embers">${shards}</div>`;
+  } else if (theme === "necron") {
+    const motes = Array.from({ length: 16 }, (_, i) =>
+      `<i style="left:${7 + ((i * 29) % 86)}%;--dx:${((i * 31) % 60) - 30}px;animation-duration:${(6.4 + (i % 5) * 1.3).toFixed(1)}s;animation-delay:${((i * 0.6) % 5.8).toFixed(1)}s"></i>`).join("");
+    extra = `<div class="whp-scan"></div><div class="whp-ring whp-ring1"></div><div class="whp-ring whp-ring2"></div>
+      <div class="whp-fog"></div><div class="whp-embers">${motes}</div>`;
   }
 
   fx.innerHTML = `<div class="whp-veil"></div>${extra}
@@ -361,10 +392,13 @@ function getThemeMenuClass() {
             <span class="wtm-sigil"></span>${k === cur ? `<span class="wtm-on">Выбрано</span>` : ""}</span></button>`;
       }).join("");
       const gods = Object.entries(ACCENTS).map(([k, [n, c]]) => `<button type="button" class="wtm-god ${k === acc ? "on" : ""}" data-accent="${k}" aria-pressed="${k === acc}" style="--wtm-g:${c}"><i style="background:${c}"></i>${n}</button>`).join("");
+      const necVar = currentNecronVariant();
+      const necPills = Object.entries(NECRON_VARIANTS).map(([k, [n, c]]) => `<button type="button" class="wtm-god ${k === necVar && cur === "necron" ? "on" : ""}" data-necron-var="${k}" aria-pressed="${k === necVar && cur === "necron"}" style="--wtm-g:${c}"><i style="background:${c}"></i>${n}</button>`).join("");
       return `<div class="wtm-root">
         <p class="wtm-lead">Облик всей системы на этом компьютере. Тема — ваша личная: у других игроков может быть своя. Листы персонажей больше не перекрашиваются от их настроек.</p>
         <div class="wtm-cards">${cards}</div>
         <div class="wtm-row"><span class="wtm-k">Акцент Скверны</span><span class="wtm-gods">${gods}</span></div>
+        <div class="wtm-row"><span class="wtm-k">Стиль Гробницы</span><span class="wtm-gods">${necPills}</span></div>
         <div class="wtm-row"><span class="wtm-k">Подсветка текста</span><span class="wtm-gods">${SCREEN_MODES.map(m =>
           `<button type="button" class="wtm-god ${m.key === currentScreenMode() ? "on" : ""}" data-screen-mode-opt="${m.key}" aria-pressed="${m.key === currentScreenMode()}" style="--wtm-g:${m.border}"><i style="background:${m.border}"></i>${m.title}</button>`).join("")}</span></div>
         <div class="wtm-row"><span class="wtm-k">Размер текста</span><span class="wtm-gods">${Object.entries(TEXT_SIZES).map(([k, n]) =>
@@ -388,6 +422,9 @@ function getThemeMenuClass() {
       }));
       el.querySelectorAll("[data-accent]").forEach(b => b.addEventListener("click", async () => {
         await game.settings.set(NS, "uiAccent", b.dataset.accent); if (currentTheme() !== "chaos") await game.settings.set(NS, "uiTheme", "chaos"); this.render({ _whFallback: true });
+      }));
+      el.querySelectorAll("[data-necron-var]").forEach(b => b.addEventListener("click", async () => {
+        await game.settings.set(NS, "uiNecronVariant", b.dataset.necronVar); if (currentTheme() !== "necron") await game.settings.set(NS, "uiTheme", "necron"); this.render({ _whFallback: true });
       }));
       el.querySelectorAll("[data-screen-mode-opt]").forEach(b => b.addEventListener("click", async () => {
         await setScreenMode(b.dataset.screenModeOpt); this.render({ _whFallback: true });
