@@ -1,6 +1,7 @@
 // module/automation/core/derived/ae/key-classifier.mjs
 // Классификация ключей ActiveEffect и распределение изменений по доменным корзинам.
 
+import { SKILLS_DEF } from "../../../../constants/skills.mjs";
 import { CHAR_KEYS, HIT_LOCATIONS } from "../snapshot-schema.mjs";
 
 const CHAR_KEY_SET = new Set(CHAR_KEYS);
@@ -21,6 +22,9 @@ export function classifyChangeKey(key) {
 
   m = key.match(/^wda\.char\.([a-z]+)\.unnatural$/);
   if (m && CHAR_KEY_SET.has(m[1])) return { kind: "charUnnatural", stat: m[1] };
+
+  m = key.match(/^wda\.skill\.([a-zA-Z]+)$/);
+  if (m && Object.hasOwn(SKILLS_DEF, m[1])) return { kind: "skill", skill: m[1] };
 
   if (key === "system.absorption.all") return { kind: "absorptionAll" };
   if (key === "wda.armor.all" || key === "wda.armour.all") return { kind: "armorAll" };
@@ -50,6 +54,7 @@ export function partitionChanges(changes) {
     charTotalChanges: new Map(),
     charUnnaturalChanges: new Map(),
     charBonusChanges: new Map(),
+    skillChanges: [],
     armorChanges: [],
     initChanges: [],
     speedChanges: [],
@@ -69,6 +74,9 @@ export function partitionChanges(changes) {
     if (!parsed) continue;
     buckets.appliedCount++;
     switch (parsed.kind) {
+      case "skill":
+        buckets.skillChanges.push({ ...ch, skill: parsed.skill });
+        break;
       case "charTotal": {
         let arr = buckets.charTotalChanges.get(parsed.stat);
         if (!arr) { arr = []; buckets.charTotalChanges.set(parsed.stat, arr); }

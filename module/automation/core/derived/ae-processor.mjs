@@ -19,7 +19,7 @@ import {
   resetCleanDerivedWda
 } from "./ae/modes-collect.mjs";
 import { partitionChanges } from "./ae/key-classifier.mjs";
-import { applyCharChanges, applyArmorChanges } from "./ae/appliers-stats.mjs";
+import { applyCharChanges, applySkillChanges, applyArmorChanges } from "./ae/appliers-stats.mjs";
 import { applyCombatChanges } from "./ae/appliers-combat.mjs";
 
 export {
@@ -43,6 +43,7 @@ export function applyActiveEffectsCore(actor, system, index = null) {
   system.aeUnnaturalBonus = {};
 
   const charDeltas = applyCharChanges(actor, system, buckets, modes, index);
+  applySkillChanges(system, buckets.skillChanges, modes);
   applyArmorChanges(system, buckets.armorChanges, modes);
   const combatRes = applyCombatChanges(actor, system, buckets, modes, index);
 

@@ -227,6 +227,14 @@ export async function savePartyLootStash(nextStash) {
   return true;
 }
 
+async function createLootItem(actor, data) {
+  const created = await actor.createEmbeddedDocuments("Item", [data]);
+  if (!Array.isArray(created) || created.length !== 1) {
+    throw Error(`Предмет «${data.name}» не добавлен на лист «${actor.name}».`);
+  }
+  return created[0];
+}
+
 async function _execClaimAsGM({ itemId, actorId, qty = 1 }, requester) {
   const actor = resolveActor({ id: String(actorId || "").trim() });
   if (!actor || actor.type !== "character") return { ok: false, reason: "Персонаж не найден." };
@@ -238,7 +246,7 @@ async function _execClaimAsGM({ itemId, actorId, qty = 1 }, requester) {
     const itemDoc = buildClaimedItemDocumentData(res.claimed, res.claimed.quantity);
     if (!itemDoc) return { ok: false, reason: "Не удалось собрать данные предмета." };
     await savePartyLootStash(res.stash);
-    try { await actor.createEmbeddedDocuments("Item", [itemDoc]); }
+    try { await createLootItem(actor, itemDoc); }
     catch (err) { await savePartyLootStash(before); throw err; }
     if (globalThis.ChatMessage?.create) {
       await globalThis.ChatMessage.create(applyChatMode({
@@ -250,7 +258,7 @@ async function _execClaimAsGM({ itemId, actorId, qty = 1 }, requester) {
   });
 }
 
-async function _handleGmLootAction(payload, requester) {
+export async function handleGmLootAction(payload, requester) {
   const g = globalThis.game;
   if (!isPlainObject(payload) || !requester || !g?.user || g.user !== g.users?.activeGM) return;
   if (payload.op === "claim") {
@@ -282,7 +290,7 @@ export function registerLootAcquisition() {
       onChange: () => { if (_appInstance?.rendered) _appInstance.render(); }
     });
   }
-  if (!_relayWired) { registerGmRequestHandler(LOOT_GM_ACTION, _handleGmLootAction); _relayWired = true; }
+  if (!_relayWired) { registerGmRequestHandler(LOOT_GM_ACTION, handleGmLootAction); _relayWired = true; }
   return true;
 }
 
@@ -385,7 +393,7 @@ export class LootAcquisitionApp extends BaseApp {
     const users = globalThis.game?.users?.contents || [...(globalThis.game?.users || [])];
     const assigned = new Set(users.filter(u => !u?.isGM && u?.character?.id).map(u => u.character.id));
     const pcs = allChars.filter(a => a.hasPlayerOwner || assigned.has(a.id));
-    const recipients = pcs.length ? pcs : allChars.slice(0, 1);
+    const recipients = pcs;
 
     await _enqueueWrite(async () => {
       const before = loadPartyLootStash();
@@ -395,7 +403,11 @@ export class LootAcquisitionApp extends BaseApp {
       let paid = 0;
       try {
         for (const pc of recipients) {
-          await pc.update({ "system.wallet.thrones": (Number(pc.system?.wallet?.thrones) || 0) + res.perRecipient });
+          const balance = (Number(pc.system?.wallet?.thrones) || 0) + res.perRecipient;
+          const updated = await pc.update({ "system.wallet.thrones": balance });
+          if (!updated || Number(pc.system?.wallet?.thrones) !== balance) {
+            throw Error(`Не удалось выдать Троны персонажу «${pc.name}».`);
+          }
           paid++;
         }
       } catch (err) {
@@ -453,10 +465,10 @@ export class LootAcquisitionApp extends BaseApp {
       globalThis.ui?.notifications?.warn?.("Нет прав для выдачи предмета на выбранный лист.");
       return;
     }
-    await actor.createEmbeddedDocuments("Item", [{
+    await createLootItem(actor, {
       name: lr.itemName, type: VALID_LOOT_TYPES.includes(lr.itemType) ? lr.itemType : "gear", img: DEFAULT_LOOT_IMG,
       system: { quantity: lr.qty || 1, quality: lr.craftsmanship || "common", availability: String(ACQUISITION_AVAILABILITY[lr.availabilityKey]?.code ?? 0), description: `Приобретено (бросок ${lr.roll} против ${lr.calc.threshold}).` }
-    }]);
+    });
     lr.granted = true;
     globalThis.ui?.notifications?.info?.(`Предмет «${lr.itemName}» выдан на лист «${actor.name}».`);
     this.render();
@@ -538,7 +550,10 @@ export class LootAcquisitionApp extends BaseApp {
         const delta = Math.trunc(Number(btn.dataset.delta) || 0);
         _enqueueWrite(() => savePartyLootStash({ ...loadPartyLootStash(), thrones: Math.max(0, loadPartyLootStash().thrones + delta) })).then(() => this.render()).catch(onErr).finally(done);
       } else if (act === "claim") {
-        requestClaimLootItem({ itemId: btn.dataset.itemId, actorId: this._claimActorId, qty: Math.max(1, Math.floor(Number(btn.dataset.qty) || 1)) }).then(() => this.render()).catch(onErr).finally(done);
+        requestClaimLootItem({ itemId: btn.dataset.itemId, actorId: this._claimActorId, qty: Math.max(1, Math.floor(Number(btn.dataset.qty) || 1)) }).then(result => {
+          if (!result.ok && result.reason) globalThis.ui?.notifications?.warn?.(result.reason);
+          this.render();
+        }).catch(onErr).finally(done);
       } else if (act === "remove-item") {
         _enqueueWrite(() => { const cur = loadPartyLootStash(); return savePartyLootStash({ ...cur, items: cur.items.filter(it => it.id !== btn.dataset.itemId) }); }).then(() => this.render()).catch(onErr).finally(done);
       } else if (act === "split-thrones") this._splitThronesToParty().then(() => this.render()).catch(onErr).finally(done);

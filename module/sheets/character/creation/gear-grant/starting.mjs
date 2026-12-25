@@ -32,7 +32,7 @@ function applyMonoBonus(data, labelStr) {
   if (!/\([^)]*\+?\s*\bmono\b[^)]*\)/i.test(String(labelStr || "")) || data.type !== "weapon") return;
   data.system.penetration = (Number(data.system.penetration) || 0) + 2;
   if (typeof data.system.special === "string") {
-    data.system.special = data.system.special.replace(/\b(?:Primitive|Примитивное)\b[,;\s]*/gi, "").trim();
+    data.system.special = data.system.special.replace(/(?<![\p{L}\p{N}_])(?:Primitive|Примитивное)(?![\p{L}\p{N}_])[,;\s]*/giu, "").trim();
   }
   if (Array.isArray(data.system.weaponProps)) {
     data.system.weaponProps = data.system.weaponProps.filter(p => !/^(?:primitive|примитивное)$/i.test(String(p?.key || "")));

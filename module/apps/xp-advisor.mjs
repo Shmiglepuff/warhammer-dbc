@@ -8,6 +8,9 @@ import {
   crystalMindInsanity, hasCrystalMind, isPsyniscienceRankBlocked, skillCostXP,
   specialTalentCostXP, talentAffinityCat, talentApts, talentCostXP, virtueCatForItem
 } from "../constants/advancement.mjs";
+import { calcForbiddenCor } from "../constants/aeldari-path-rules-lite.mjs";
+import { XP_PLAN_FLAG, _canMutateActor, _normalizePlanItem, planTarget, readXpPlan, saveXpPlan } from "./xp-plan-items.mjs";
+export { XP_PLAN_FLAG, readXpPlan, saveXpPlan };
 import { CHARACTERISTICS, IMPROVEMENT_BONUS, IMPROVEMENTS, SKILL_RANKS } from "../constants/characteristics.mjs";
 import { ELITE_ARCHETYPES } from "../constants/elite-archetypes.mjs";
 import { cultureCat } from "../constants/legions.mjs";
@@ -22,7 +25,6 @@ import { checkToken, eliteReqRows, talentReqRows } from "../sheets/character/eli
 import { loyalAffilFriendly, skillCatFor } from "../sheets/helpers/skill-affinity.mjs";
 import { decorateCogFrame } from "../sheets/v2/cog-chrome.mjs";
 
-export const XP_PLAN_FLAG = "xpPlan";
 export const BASE_CHAR_KEYS = Object.freeze(["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel"]);
 export const CHAR_IMP_ORDER = Object.freeze(["none", "simple", "average", "trained", "significant", "expert"]);
 export const SKILL_RANK_ORDER = Object.freeze(["untrained", "knows", "trained", "veteran", "expert"]);
@@ -32,7 +34,6 @@ const CAT_SHORT = Object.freeze({ ally: "Д", neutral: "Н", enemy: "В" });
 const CHAR_IMP_STEPS = Object.freeze({ none: 0, simple: 1, average: 2, trained: 3, significant: 4, expert: 5 });
 const SKILL_RANK_STEPS = Object.freeze({ untrained: 0, knows: 1, trained: 2, veteran: 3, expert: 4, master: 5 });
 const SKILL_BONUS_BY_RANK = Object.freeze({ untrained: -20, knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 });
-const VALID_PLAN_KINDS = new Set(["char", "skill", "talent", "elite"]);
 const LONG_CHAR_PREFIX_RE = /^(Ag|Int|Per|WP|Fel|Inf|Cor)\s*(\d+\+?)$/i;
 const LONG_CHAR_MAP = Object.freeze({ ag: "A", int: "I", per: "P", wp: "W", fel: "F", inf: "Inf", cor: "Cor" });
 const RACE_TOKENS = new Set([
@@ -71,7 +72,6 @@ const _actorItems = (actor) => {
   return typeof items[Symbol.iterator] === "function" ? [...items] : [];
 };
 const _safeActor = (actor) => ({ ...(actor || {}), items: _actorItems(actor), system: { ...(actor?.system || {}) } });
-const _canMutateActor = (actor) => !actor ? false : (globalThis.game?.user ? Boolean(globalThis.game.user.isGM || actor.isOwner === true) : actor.isOwner !== false);
 
 /** Доступный свободный опыт персонажа (учитывает derived current и fallback total - spent). */
 export function resolveAvailableXp(actor) {
@@ -350,36 +350,6 @@ export function analyzeCharacterAdvancements(actor, { talentLimit = 180, include
   };
 }
 
-function _normalizePlanItem(raw, idx) {
-  if (!raw || typeof raw !== "object") return null;
-  const kind = VALID_PLAN_KINDS.has(raw.kind) ? raw.kind : "";
-  const key = String(raw.key || "").trim();
-  if (!kind || !key) return null;
-  return {
-    id: String(raw.id || `${kind}:${key}:${idx}`), kind, key,
-    label: String(raw.label || key).trim().slice(0, 140),
-    xpCost: raw.xpCost !== undefined && raw.xpCost !== null ? Math.max(0, Math.trunc(Number(raw.xpCost) || 0)) : null,
-    targetStep: raw.targetStep ? String(raw.targetStep).trim() : ""
-  };
-}
-
-/** Прочитать корзину плана из `actor.flags["warhammer-dbc"].xpPlan`. */
-export function readXpPlan(actor) {
-  const raw = actor?.getFlag?.(NS, XP_PLAN_FLAG) ?? actor?.flags?.[NS]?.[XP_PLAN_FLAG];
-  return Array.isArray(raw) ? raw.map((item, idx) => _normalizePlanItem(item, idx)).filter(Boolean) : [];
-}
-
-/** Сохранить корзину плана в `actor.flags["warhammer-dbc"].xpPlan` (не мутируя `actor.system`). */
-export async function saveXpPlan(actor, planItems = []) {
-  if (!actor || !_canMutateActor(actor)) return false;
-  const clean = (Array.isArray(planItems) ? planItems : [])
-    .map((item, idx) => _normalizePlanItem(item, idx)).filter(Boolean)
-    .map(({ id, kind, key, label, xpCost, targetStep }) => ({ id, kind, key, label, xpCost: Math.max(0, Number(xpCost) || 0), targetStep }));
-  if (typeof actor.setFlag === "function") { await actor.setFlag(NS, XP_PLAN_FLAG, clean); return true; }
-  if (typeof actor.update === "function") { await actor.update({ [`flags.${NS}.${XP_PLAN_FLAG}`]: clean }); return true; }
-  return false;
-}
-
 /** Чистый оценщик корзины плана: сумма XP, остаток/дефицит и предпросмотр статов и навыков. */
 export function evaluateBuildPlan(actor, planItems = []) {
   const safe = _safeActor(actor);
@@ -412,14 +382,15 @@ export function evaluateBuildPlan(actor, planItems = []) {
 
   const normalized = (Array.isArray(planItems) ? planItems : []).map((it, i) => _normalizePlanItem(it, i)).filter(Boolean);
   const items = [], talents = [], elites = [];
-  let totalCost = 0, buyableCount = 0;
+  let totalCost = 0, buyableCount = 0, availableForDirect = availableXP;
 
   for (const entry of normalized) {
-    let xpCost = entry.xpCost, targetStep = entry.targetStep;
-    if (entry.kind === "char" && charState[entry.key]) {
+    let xpCost = entry.xpCost, targetStep = entry.targetStep, buyableDirectly = false;
+    if (entry.kind === "char" && Object.hasOwn(charState, entry.key)) {
       const cs = charState[entry.key];
-      const nextIdx = Math.max(cs.curStep, Math.min(5, targetStep && CHAR_IMP_STEPS[targetStep] ? CHAR_IMP_STEPS[targetStep] : Math.min(5, cs.curStep + 1)));
-      if (xpCost === null) xpCost = _sumRange(cs.curStep, nextIdx, i => charCostXP(i, entry.key, apts, safe));
+      const nextIdx = planTarget(CHAR_IMP_ORDER, cs.curStep, targetStep);
+      buyableDirectly = nextIdx > cs.curStep;
+      xpCost = _sumRange(cs.curStep, nextIdx, i => charCostXP(i, entry.key, apts, safe));
       const stepDiff = Math.max(0, nextIdx - cs.curStep);
       if (stepDiff > 0) {
         cs.curStep = nextIdx; cs.afterImp = CHAR_IMP_ORDER[nextIdx];
@@ -428,14 +399,13 @@ export function evaluateBuildPlan(actor, planItems = []) {
         for (const sk of Object.values(skillState)) if (sk.charKey === entry.key) { sk.after += stepDiff * 5; sk.delta = sk.after - sk.before; }
       }
       if (!targetStep) targetStep = cs.afterImp;
-    } else if (entry.kind === "skill" && skillState[entry.key]) {
+    } else if (entry.kind === "skill" && Object.hasOwn(skillState, entry.key)) {
       const ss = skillState[entry.key];
-      const nextIdx = Math.max(ss.curIdx, Math.min(4, targetStep && SKILL_RANK_STEPS[targetStep] ? SKILL_RANK_STEPS[targetStep] : Math.min(4, ss.curIdx + 1)));
-      if (xpCost === null) {
-        const { cat, itemApts } = skillCatFor(safe, SKILLS_DEF[entry.key], null, { skill: entry.key });
-        xpCost = _sumRange(ss.curIdx, nextIdx, i => skillCostXP(i, itemApts, apts, cat));
-      }
-      if (nextIdx > ss.curIdx) {
+      const nextIdx = planTarget(SKILL_RANK_ORDER, ss.curIdx, targetStep);
+      buyableDirectly = nextIdx > ss.curIdx && !isPsyniscienceRankBlocked(safe, entry.key, SKILL_RANK_ORDER[nextIdx]);
+      const { cat, itemApts } = skillCatFor(safe, SKILLS_DEF[entry.key], null, { skill: entry.key });
+      xpCost = _sumRange(ss.curIdx, nextIdx, i => skillCostXP(i, itemApts, apts, cat));
+      if (buyableDirectly) {
         const newRank = SKILL_RANK_ORDER[nextIdx];
         ss.after += (SKILL_BONUS_BY_RANK[newRank] ?? 0) - (SKILL_BONUS_BY_RANK[ss.afterRank] ?? -20);
         ss.curIdx = nextIdx; ss.afterRank = newRank; ss.delta = ss.after - ss.before; ss.touched = true;
@@ -455,9 +425,8 @@ export function evaluateBuildPlan(actor, planItems = []) {
     }
 
     totalCost += xpCost;
-    const affordableNow = totalCost <= availableXP;
-    const buyableDirectly = entry.kind === "char" || entry.kind === "skill";
-    if (buyableDirectly && affordableNow) buyableCount++;
+    const affordableNow = buyableDirectly ? xpCost <= availableForDirect : totalCost <= availableXP;
+    if (buyableDirectly && affordableNow) { buyableCount++; availableForDirect -= xpCost; }
     items.push({ ...entry, xpCost, targetStep, cumulativeCost: totalCost, affordableNow, buyableDirectly });
   }
 
@@ -477,7 +446,7 @@ export function evaluateBuildPlan(actor, planItems = []) {
 
 /** 1-клик покупка доступных характеристик и навыков из корзины плана (строгий owner guard). */
 export async function purchaseAffordablePlanItems(actor, explicitPlan = null) {
-  if (!actor || !_canMutateActor(actor)) {
+  if (!_canMutateActor(actor) || typeof actor.update !== "function") {
     globalThis.ui?.notifications?.warn?.("Покупать продвижения может только ГМ или владелец персонажа.");
     return { purchased: [], remaining: readXpPlan(actor), spentXp: 0, blocked: true };
   }
@@ -491,13 +460,14 @@ export async function purchaseAffordablePlanItems(actor, explicitPlan = null) {
   const skillSteps = Object.fromEntries(Object.keys(SKILLS_DEF).map(k => [k, SKILL_RANK_STEPS[safe.system.skills?.[k]?.rank || "untrained"] ?? 0]));
 
   const patch = {}, purchased = [], remaining = [];
-  let spentXp = 0, insanityGain = 0;
+  let spentXp = 0, insanityGain = 0, corruptionGain = 0;
 
   for (const item of plan) {
     if (item.kind === "char" && BASE_CHAR_KEYS.includes(item.key)) {
       const cur = charSteps[item.key];
-      const tgt = item.targetStep && CHAR_IMP_STEPS[item.targetStep] ? CHAR_IMP_STEPS[item.targetStep] : Math.min(5, cur + 1);
-      if (tgt <= cur || cur >= 5) { remaining.push(item); continue; }
+      const tgt = planTarget(CHAR_IMP_ORDER, cur, item.targetStep);
+      if (tgt < 0) { remaining.push(item); continue; }
+      if (tgt <= cur) continue;
       const delta = _sumRange(cur, tgt, i => charCostXP(i, item.key, apts, safe));
       if (delta > freeXp) { remaining.push(item); continue; }
 
@@ -510,11 +480,13 @@ export async function purchaseAffordablePlanItems(actor, explicitPlan = null) {
       }
       charSteps[item.key] = tgt; freeXp -= delta; spentXp += delta;
       purchased.push({ ...item, xpCost: delta, targetStep: nextImp });
-    } else if (item.kind === "skill" && SKILLS_DEF[item.key]) {
+    } else if (item.kind === "skill" && Object.hasOwn(SKILLS_DEF, item.key)) {
       const cur = skillSteps[item.key];
-      const tgt = item.targetStep && SKILL_RANK_STEPS[item.targetStep] ? SKILL_RANK_STEPS[item.targetStep] : Math.min(4, cur + 1);
+      const tgt = planTarget(SKILL_RANK_ORDER, cur, item.targetStep);
+      if (tgt < 0) { remaining.push(item); continue; }
+      if (tgt <= cur) continue;
       const nextRank = SKILL_RANK_ORDER[tgt];
-      if (tgt <= cur || cur >= 4 || isPsyniscienceRankBlocked(safe, item.key, nextRank)) { remaining.push(item); continue; }
+      if (isPsyniscienceRankBlocked(safe, item.key, nextRank)) { remaining.push(item); continue; }
       const { cat, itemApts } = skillCatFor(safe, SKILLS_DEF[item.key], null, { skill: item.key });
       const delta = _sumRange(cur, tgt, i => skillCostXP(i, itemApts, apts, cat));
       if (delta > freeXp) { remaining.push(item); continue; }
@@ -525,6 +497,7 @@ export async function purchaseAffordablePlanItems(actor, explicitPlan = null) {
       if (hasCrystalMind(safe) && cat === "enemy") {
         insanityGain += _sumRange(Math.max(cur, floor) + 1, tgt + 1, s => crystalMindInsanity("skill", s));
       }
+      corruptionGain += calcForbiddenCor(safe.system, { skill: item.key }, SKILL_RANK_ORDER[cur], nextRank)?.gain ?? 0;
       skillSteps[item.key] = tgt; freeXp -= delta; spentXp += delta;
       purchased.push({ ...item, xpCost: delta, targetStep: nextRank });
     } else {
@@ -532,12 +505,16 @@ export async function purchaseAffordablePlanItems(actor, explicitPlan = null) {
     }
   }
 
-  if (purchased.length > 0 && typeof actor.update === "function") {
+  if (purchased.length > 0) {
+    if (corruptionGain > 0) patch["system.corruption.value"] = (Number(safe.system.corruption?.value) || 0) + corruptionGain;
     if (insanityGain > 0) patch["system.insanity.value"] = (Number(safe.system.insanity?.value) || 0) + insanityGain;
-    patch[`flags.${NS}.${XP_PLAN_FLAG}`] = remaining.map(({ id, kind, key, label, xpCost, targetStep }) => ({
-      id, kind, key, label, xpCost: Math.max(0, Number(xpCost) || 0), targetStep
-    }));
-    await actor.update(patch);
+    patch[`flags.${NS}.${XP_PLAN_FLAG}`] = remaining;
+    const updated = await actor.update(patch);
+    if (updated === null || (!updated && actor._source)) {
+      globalThis.ui?.notifications?.warn?.("Изменения листа отменены. План сохранён без покупок.");
+      return { purchased: [], remaining: plan, spentXp: 0, blocked: true };
+    }
+    if (corruptionGain > 0) globalThis.ui?.notifications?.warn?.(`Запретные навыки Пути приносят +${corruptionGain} Порчи.`);
     globalThis.ui?.notifications?.info?.(`Куплено продвижений: ${purchased.length} (−${spentXp} XP).`);
     if (insanityGain > 0 && typeof globalThis.ChatMessage?.create === "function") {
       await globalThis.ChatMessage.create(applyChatMode({
@@ -545,13 +522,19 @@ export async function purchaseAffordablePlanItems(actor, explicitPlan = null) {
         content: `<div class="wh-path-card forbidden"><b>Кристальный Разум</b><div>+${insanityGain} Безумия за враждебные продвижения (${esc(actor.name)}).</div></div>`
       }, chatMode()));
     }
+  } else if (remaining.length < plan.length) {
+    // Все отмеченные цели уже достигнуты на листе.
+    if (!explicitPlan) await saveXpPlan(actor, remaining);
   } else if (remaining.some(i => i.kind === "talent" || i.kind === "elite")) {
     globalThis.ui?.notifications?.info?.("В корзине нет доступных характеристик/навыков. Таланты и Элиты добавляются через их каталоги.");
   } else {
     globalThis.ui?.notifications?.warn?.("Недостаточно свободного XP для покупки запланированных продвижений.");
   }
-  return { purchased, remaining, spentXp, insanityGain, blocked: false };
+  return { purchased, remaining, spentXp, insanityGain, corruptionGain, blocked: false };
 }
+
+// Синтетические актёры разных жетонов имеют общий id исходного актёра.
+const advisorKey = actor => String(actor?.uuid || actor?.id || "default");
 
 /** Reliquary ApplicationV2 — Умный планировщик развития персонажа. */
 export class XpAdvisorApp extends BaseXpAdvisorApp {
@@ -564,9 +547,10 @@ export class XpAdvisorApp extends BaseXpAdvisorApp {
   static PARTS = { main: { template: "systems/warhammer-dbc/templates/apps/xp-advisor.hbs", scrollable: [".xpa-scroll"] } };
 
   constructor(actor, options = {}) {
-    super({ ...options, id: actor?.id ? `wh-xp-advisor-${actor.id}` : "wh-xp-advisor" });
+    const key = advisorKey(actor);
+    super({ ...options, id: `wh-xp-advisor-${key.replace(/[^A-Za-z0-9_-]/g, "-")}` });
     this.actor = actor || null;
-    this._instKey = String(actor?.id || actor?.uuid || "default");
+    this._instKey = key;
     this._tab = "deals"; this._talentFilter = "all"; this._talentQuery = ""; this._eliteQuery = "";
     this._busy = false; this._abort = null;
   }
@@ -614,7 +598,7 @@ export class XpAdvisorApp extends BaseXpAdvisorApp {
       return globalThis.ui?.notifications?.warn?.("Редактировать план может только ГМ или владелец персонажа.");
     }
     const cur = readXpPlan(this.actor);
-    if ((kind === "talent" || kind === "elite") && cur.some(i => i.kind === kind && i.key === key)) {
+    if (cur.some(i => i.kind === kind && i.key === key && i.targetStep === targetStep)) {
       return globalThis.ui?.notifications?.info?.(`«${label}» уже в корзине плана.`);
     }
     cur.push({ id: `${kind}:${key}:${Date.now().toString(36)}`, kind, key, label, xpCost: Math.max(0, Math.trunc(Number(xpCost) || 0)), targetStep });
@@ -683,7 +667,7 @@ export function openXpAdvisor(actor = null) {
     return null;
   }
   void ensureStyle("xp-advisor");
-  const key = String(target.id || target.uuid || "default");
+  const key = advisorKey(target);
   let app = _instances.get(key);
   if (!app) { app = new XpAdvisorApp(target); _instances.set(key, app); }
   else app.actor = target;

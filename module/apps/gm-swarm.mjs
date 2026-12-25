@@ -6,6 +6,7 @@ import { NS, esc } from "../helpers/html.mjs";
 import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { evalTest } from "../helpers/test.mjs";
 import { chatMode, applyChatMode, _degWord, actorItemsArray } from "../helpers/utils.mjs";
+import { CONDITIONS_DEF } from "../constants/conditions.mjs";
 import { DAMAGE_TYPES } from "../constants/items.mjs";
 import { HIT_LOCATIONS } from "../constants/combat.mjs";
 import { applyDamageToActor } from "../combat/damage.mjs";
@@ -312,7 +313,17 @@ export async function applyBatchDamageOrCondition({
   rollPerToken = false, label = "", rollFn = null
 } = {}) {
   if (!_isGmAllowed()) return { ok: false, reason: "gm-only" };
-  const list = Array.isArray(tokens) ? tokens.filter(Boolean) : [...(tokens ?? globalThis.canvas?.tokens?.controlled ?? [])].filter(Boolean);
+  const selected = tokens ?? globalThis.canvas?.tokens?.controlled ?? [];
+  const seen = new Set();
+  const list = [...selected].filter(tok => {
+    if (!tok) return false;
+    const doc = tok.document ?? tok;
+    const actor = tok.actor ?? doc.actor ?? tok;
+    const key = doc.actorLink === false ? (doc.uuid || doc) : (actor.uuid || actor.id || actor);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   if (!list.length) {
     globalThis.ui?.notifications?.warn?.("Выберите токены на сцене для массового применения.");
     return { ok: false, reason: "no-tokens", appliedCount: 0, results: [] };
@@ -349,12 +360,14 @@ export async function applyBatchDamageOrCondition({
     if (!actor || typeof actor.update !== "function") continue;
     const patch = key === "shaken"
       ? { [`flags.${NS}.shaken`]: !remove }
-      : {
-          [`system.conditions.${key}`]: !remove,
-          ...(key === "stunned" ? { "system.conditions.stunnedRounds": remove ? 0 : roundsNum } : {}),
-          ...(key === "blinded" ? { "system.conditions.blindedRounds": remove ? 0 : roundsNum } : {})
-        };
-    await actor.update(patch);
+      : { [`system.conditions.${key}`]: !remove };
+    const field = CONDITIONS_DEF[key]?.levelField;
+    if (field) {
+      const current = Number(actor.system?.conditions?.[field]) || 0;
+      patch[`system.conditions.${field}`] = remove ? 0 : Math.max(current, condMeta?.hasRounds ? roundsNum : 1);
+    }
+    const updated = await actor.update(patch);
+    if (updated === null || (!updated && actor._source)) continue;
     const nm = String(tok?.name || tok?.document?.name || actor.name || "Токен");
     affectedNames.push(nm);
     results.push({ actorId: actor.id || "", name: nm, conditionKey: key, active: !remove });

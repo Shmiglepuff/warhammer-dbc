@@ -66,7 +66,7 @@ function _tokenMeta(entry) {
 
 function _resolveTestSpec({ presetKey = "", charKey, skillKey, mod } = {}) {
   const preset = GROUP_SAVE_PRESETS[presetKey] || null;
-  let effSkillKey = "";
+  let effSkillKey;
   if (skillKey !== undefined && skillKey !== null) effSkillKey = String(skillKey).trim();
   else if (charKey !== undefined && charKey !== null && String(charKey).trim() !== "") effSkillKey = "";
   else effSkillKey = String(preset?.skillKey || "").trim();
@@ -133,30 +133,18 @@ export function evaluateGroupSaveForActor(actor, { presetKey = "", charKey, skil
 
 function _dedupeParticipants(tokens = [], actors = []) {
   const list = [];
-  const seenTok = new Set();
-  const seenAct = new Set();
-  for (const raw of (Array.isArray(tokens) ? tokens : [...(tokens || [])])) {
-    if (!raw) continue;
+  const seen = new Set();
+  for (const raw of [...(tokens || []), ...(actors || [])]) {
     const { actor, token } = _tokenMeta(raw);
     if (!actor) continue;
-    const tokDoc = token?.document ?? token;
-    const tKey = String(tokDoc?.uuid || token?.uuid || tokDoc?.id || token?.id || "");
-    if (tKey && seenTok.has(tKey)) continue;
-    if (tKey) seenTok.add(tKey);
-    const aKey = String(actor.uuid || actor.id || "");
-    if ((tokDoc ? tokDoc.actorLink !== false : true) && aKey) seenAct.add(aKey);
-    list.push({ actor, token });
-  }
-  for (const raw of (Array.isArray(actors) ? actors : [...(actors || [])])) {
-    if (!raw) continue;
-    const { actor, token } = _tokenMeta(raw);
-    if (!actor) continue;
-    const tokDoc = token?.document ?? token;
-    const tKey = String(tokDoc?.uuid || token?.uuid || tokDoc?.id || token?.id || "");
-    const aKey = String(actor.uuid || actor.id || "");
-    if ((tKey && seenTok.has(tKey)) || (!tKey && aKey && seenAct.has(aKey))) continue;
-    if (tKey) seenTok.add(tKey);
-    if (aKey) seenAct.add(aKey);
+    const doc = token?.document ?? token;
+    // Связанные жетоны используют один документ. У независимых копий
+    // одинаковый actor.id, но разные TokenDocument и запасы ресурсов.
+    const key = doc?.actorLink === false
+      ? (doc.uuid || doc.id || doc)
+      : (actor.uuid || actor.id || actor);
+    if (seen.has(key)) continue;
+    seen.add(key);
     list.push({ actor, token });
   }
   return list;
@@ -236,6 +224,7 @@ export async function runGroupSave({
   const passed = results.filter(r => r.success);
   const failed = results.filter(r => !r.success);
   const payload = {
+    saveId: globalThis.foundry?.utils?.randomID?.() ?? globalThis.crypto.randomUUID(),
     presetKey,
     title: effTitle,
     testLabel: spec.label,
@@ -302,7 +291,33 @@ function _canMutateTarget(actor) {
 }
 
 /** Применяет последствия провала (состояние / усталость / урон) ко всем провалившим с проверкой прав. */
-export async function applyGroupSaveFailure(payload, { rollDamageFn = null, applyDamageFn = null } = {}) {
+// Чат и диалог могут запустить один и тот же бросок одновременно.
+let pendingFailures = Promise.resolve();
+
+export function applyGroupSaveFailure(payload, options = {}) {
+  const task = pendingFailures.then(() => _applyFailures(payload, options));
+  pendingFailures = task.catch(() => {});
+  return task;
+}
+
+function _failureTarget(entry) {
+  return entry?.actor || resolveTokenActor({
+    tokenUuid: entry?.tokenUuid || "", actorUuid: entry?.actorUuid || "",
+    actorId: entry?.actorId || "", tokenId: entry?.tokenId || ""
+  });
+}
+
+function _receipts(actor) {
+  const ids = actor?.getFlag?.(NS, "groupSaveReceipts") ?? actor?.flags?.[NS]?.groupSaveReceipts;
+  return Array.isArray(ids) ? ids : [];
+}
+
+function _alreadyApplied(payload) {
+  return Boolean(payload?.saveId && Array.isArray(payload.failed) && payload.failed.length
+    && payload.failed.every(entry => _receipts(_failureTarget(entry)).includes(payload.saveId)));
+}
+
+async function _applyFailures(payload, { rollDamageFn = null, applyDamageFn = null } = {}) {
   const applied = [];
   const skipped = [];
   const failAction = String(payload?.failAction || "none");
@@ -310,20 +325,27 @@ export async function applyGroupSaveFailure(payload, { rollDamageFn = null, appl
   if (!failedList.length || failAction === "none") return { applied, skipped };
 
   const dmgHandler = typeof applyDamageFn === "function" ? applyDamageFn : applyDamageToActor;
-  for (const entry of failedList) {
+  // Сначала независимые токены. Иначе изменение базового актора может
+  // попасть в их начальную усталость, уровни состояний и отметки применения.
+  const targets = failedList.map(entry => ({ entry, actor: _failureTarget(entry) }));
+  targets.sort((a, b) => Number(!!b.actor?.isToken) - Number(!!a.actor?.isToken));
+  const seen = new Set();
+  for (const { entry, actor } of targets) {
     const fallbackName = String(entry?.name || entry?.actorId || "Цель");
-    const actor = entry?.actor || resolveTokenActor({
-      tokenUuid: entry?.tokenUuid || "", actorUuid: entry?.actorUuid || "",
-      actorId: entry?.actorId || "", tokenId: entry?.tokenId || ""
-    });
     if (!actor || !_canMutateTarget(actor)) { skipped.push(fallbackName); continue; }
 
     const name = String(actor.name || fallbackName);
+    const ids = _receipts(actor);
+    const key = actor.uuid || actor;
+    if (seen.has(key) || (payload.saveId && ids.includes(payload.saveId))) continue;
+    seen.add(key);
+    const receipt = payload.saveId
+      ? { [`flags.${NS}.groupSaveReceipts`]: [...ids.slice(-39), payload.saveId] } : {};
     if (failAction === "condition") {
       const condKey = String(payload.failCondition || "").trim();
       const condDef = CONDITIONS_DEF[condKey];
       if (!condDef) { skipped.push(name); continue; }
-      const patch = { [`system.conditions.${condKey}`]: true };
+      const patch = { ...receipt, [`system.conditions.${condKey}`]: true };
       const lvl = condDef.levelField;
       if (lvl) {
         const cur = Math.max(0, Number(actor.system?.conditions?.[lvl]) || 0);
@@ -331,11 +353,14 @@ export async function applyGroupSaveFailure(payload, { rollDamageFn = null, appl
           ? Math.max(cur, Math.max(1, Math.trunc(Number(payload.failRounds) || 1)))
           : Math.max(1, cur + 1);
       }
-      await actor.update(patch);
+      const updated = await actor.update(patch);
+      if (updated === null || (!updated && actor._source)) { skipped.push(name); continue; }
       applied.push(name);
     } else if (failAction === "fatigue") {
       const inc = Math.max(1, Math.trunc(Number(payload.failFatigue) || 1));
-      await actor.update({ "system.fatigue.value": Math.max(0, Number(actor.system?.fatigue?.value) || 0) + inc });
+      const value = Math.max(0, Number(actor.system?.fatigue?.value) || 0) + inc;
+      const updated = await actor.update({ ...receipt, "system.fatigue.value": value });
+      if (updated === null || (!updated && actor._source)) { skipped.push(name); continue; }
       applied.push(name);
     } else if (failAction === "damage") {
       const rawDamage = await _rollDamageFormula(payload.failDamage || "1d10", rollDamageFn);
@@ -347,6 +372,7 @@ export async function applyGroupSaveFailure(payload, { rollDamageFn = null, appl
         weaponName: String(payload.testLabel || ""),
         targetTokenUuid: String(entry?.tokenUuid || "")
       });
+      if (payload.saveId && typeof actor.update === "function") await actor.update(receipt);
       applied.push(name);
     } else {
       skipped.push(name);
@@ -373,6 +399,8 @@ function _collectCombatHostileTokens() {
   }
   return out.length ? out : (globalThis.canvas?.tokens?.placeables || []).filter(t => t?.actor && !t.document?.hidden && Number(t.document?.disposition) < 0);
 }
+
+let _dialogInstance = null;
 
 /** Диалог ГМа для групповых спасбросков (ApplicationV2 + HandlebarsApplicationMixin). */
 export class GroupSavesDialog extends BaseGroupSavesApp {
@@ -471,7 +499,7 @@ export class GroupSavesDialog extends BaseGroupSavesApp {
       lastResult: this._lastResult ? {
         passedCount: this._lastResult.passed.length,
         failedCount: this._lastResult.failed.length,
-        canApply: this._lastResult.failed.length > 0 && this._lastResult.payload?.failAction !== "none"
+        canApply: this._lastResult.failed.length > 0 && this._lastResult.payload?.failAction !== "none" && !_alreadyApplied(this._lastResult.payload)
       } : null
     };
   }
@@ -537,7 +565,10 @@ export class GroupSavesDialog extends BaseGroupSavesApp {
     applyLastBtn?.addEventListener("click", async () => {
       if (this._busy || !this._lastResult?.payload) return;
       this._busy = true;
-      try { await applyGroupSaveFailure(this._lastResult.payload); applyLastBtn.disabled = true; }
+      try {
+        const { skipped } = await applyGroupSaveFailure(this._lastResult.payload);
+        applyLastBtn.disabled = !skipped.length;
+      }
       catch (err) { console.error("warhammer-dbc | GroupSavesDialog apply:", err); globalThis.ui?.notifications?.error?.("Ошибка применения спасброска."); }
       finally { this._busy = false; }
     }, sig);
@@ -554,7 +585,6 @@ export class GroupSavesDialog extends BaseGroupSavesApp {
   }
 }
 
-let _dialogInstance = null;
 
 /** Открывает (или обновляет) диалог групповых спасбросков ГМа. */
 export function openGroupSaveDialog(opts = {}) {
@@ -575,6 +605,12 @@ export function bindGroupSaveChatHandlers(html, message = null) {
   root.querySelectorAll(".wh-group-apply-btn").forEach(btn => {
     if (btn.dataset.whGsBound === "1") return;
     btn.dataset.whGsBound = "1";
+    const saved = message?.getFlag?.(NS, "groupSave") ?? message?.flags?.[NS]?.groupSave;
+    if (_alreadyApplied(saved)) {
+      btn.disabled = true;
+      btn.textContent = `✓ Применено (${saved.failed.length})`;
+      return;
+    }
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       if (btn.disabled || btn.dataset.busy === "1") return;
@@ -586,9 +622,9 @@ export function bindGroupSaveChatHandlers(html, message = null) {
       btn.dataset.busy = "1";
       try {
         const res = await applyGroupSaveFailure(payload);
-        if (res.applied.length > 0) {
+        if (!res.skipped.length) {
           btn.disabled = true;
-          btn.textContent = `✓ Применено (${res.applied.length})`;
+          btn.textContent = `✓ Применено (${payload.failed.length})`;
         } else if (res.skipped.length > 0) {
           globalThis.ui?.notifications?.warn("Недостаточно прав (нужен ГМ или владелец целей) или цели не найдены.");
         }

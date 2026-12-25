@@ -5,6 +5,14 @@ import { esc } from "../../helpers/html.mjs";
 import { loadCanonicalCatalog, clearCanonicalCatalogCache } from "./catalog.mjs";
 import { planActorSync } from "./plan.mjs";
 
+// Вето preCreate/Update/Delete в Foundry может вернуть пустой или
+// неполный список документов без исключения. Такую операцию нужно повторить.
+function checkBatch(result, expected, operation) {
+  if (result === null || result === false || (Array.isArray(result) && result.length !== expected.length)) {
+    throw Error(`${operation}: обработано ${result?.length ?? 0} из ${expected.length} предметов.`);
+  }
+}
+
 export async function syncActorFromLibraries(actor, {
   catalog = null,
   syncItems = true,
@@ -42,27 +50,41 @@ export async function syncActorFromLibraries(actor, {
       }
       if (plan.itemUpdates.length) {
         const updated = await actor.updateEmbeddedDocuments("Item", plan.itemUpdates, opts);
-        if (Array.isArray(updated) && updated.length !== plan.itemUpdates.length) throw Error("Маркеры обновлены не полностью.");
+        checkBatch(updated, plan.itemUpdates, "Обновление");
       }
     } catch (error) {
       // Метка и дельта ран образуют одну операцию. Вернуть только затронутые
       // поля и документы, прежде чем следующий план снова вычислит дельту.
       const errors = [error];
       if (wroteActor) {
-        try { await actor.update(restore, opts); } catch (e) { errors.push(e); }
+        try {
+          const restored = await actor.update(restore, opts);
+          if (restored === null || (!restored && actor._source)) throw Error("Откат изменений персонажа отменён.");
+        } catch (e) { errors.push(e); }
       }
       const changedItems = priorItems.filter(o => {
         const current = actor.items.get(o._id)?.toObject?.();
         return current && JSON.stringify(current) !== JSON.stringify(o);
       });
       if (changedItems.length) {
-        try { await actor.updateEmbeddedDocuments("Item", changedItems, opts); } catch (e) { errors.push(e); }
+        try {
+          const restored = await actor.updateEmbeddedDocuments("Item", changedItems, opts);
+          checkBatch(restored, changedItems, "Откат изменений");
+        } catch (e) { errors.push(e); }
       }
-      if (errors.length > 1) throw new AggregateError(errors, "Не удалось полностью отменить синхронизацию.");
+      if (errors.length > 1) throw new AggregateError(errors, "Не удалось полностью отменить синхронизацию.", { cause: error });
       throw error;
     }
-    if (plan.itemCreates.length) await actor.createEmbeddedDocuments("Item", plan.itemCreates, { whWorldSync: true });
-    if (plan.itemDeletes.length) await actor.deleteEmbeddedDocuments("Item", plan.itemDeletes, { whWorldSync: true });
+    // Маркер ран уже согласован с актёром. При частичном отказе новый план
+    // добавит только недостающие черты и не начислит раны второй раз.
+    if (plan.itemCreates.length) {
+      const created = await actor.createEmbeddedDocuments("Item", plan.itemCreates, opts);
+      checkBatch(created, plan.itemCreates, "Создание");
+    }
+    if (plan.itemDeletes.length) {
+      const deleted = await actor.deleteEmbeddedDocuments("Item", plan.itemDeletes, opts);
+      checkBatch(deleted, plan.itemDeletes, "Удаление");
+    }
   }
 
   if (notify) {
@@ -87,6 +109,7 @@ let _worldSyncBusy = false;
 
 export async function syncWorldActors({
   includeTokens = true,
+  onlyIds = null,
   syncItems = true,
   syncElites = true,
   dryRun = false,
@@ -127,15 +150,19 @@ export async function syncWorldActors({
     eliteTraitsUpdated: 0,
     eliteTraitsRemoved: 0,
     errors: 0,
+    failedIds: [],
     details: []
   };
 
   try {
+    const filter = Array.isArray(onlyIds) ? new Set(onlyIds) : null;
     const catalog = await loadCanonicalCatalog();
 
     // 1. Все актёры мира (персонажи, техника, корабли, демоны, орды).
     const worldActors = [...(g.actors?.values?.() ?? g.actors ?? [])];
     for (const actor of worldActors) {
+      const key = actor.uuid || `Actor.${actor.id}`;
+      if (filter && !filter.has(key)) continue;
       report.actorsChecked++;
       try {
         const res = await syncActorFromLibraries(actor, { catalog, syncItems, syncElites, dryRun, notify: false });
@@ -151,6 +178,7 @@ export async function syncWorldActors({
         }
       } catch (err) {
         report.errors++;
+        report.failedIds.push(key);
         console.error(`Warhammer DBC | Ошибка синхронизации актёра «${actor?.name}»:`, err);
       }
       if (report.actorsChecked % 16 === 0) await new Promise(r => setTimeout(r, 0));
@@ -160,9 +188,12 @@ export async function syncWorldActors({
     if (includeTokens) {
       for (const scene of (g.scenes?.values?.() ?? g.scenes ?? [])) {
         for (const tok of (scene.tokens?.values?.() ?? scene.tokens ?? [])) {
-          if (tok.actorLink || !tok.actor) continue;
-          report.actorsChecked++;
+          if (tok.actorLink) continue;
+          const key = tok.uuid || `Scene.${scene.id}.Token.${tok.id}`;
+          if (filter && !filter.has(key)) continue;
           try {
+            if (!tok.actor) continue;
+            report.actorsChecked++;
             const res = await syncActorFromLibraries(tok.actor, { catalog, syncItems, syncElites, dryRun, notify: false });
             if (res.changed) {
               report.tokensUpdated++;
@@ -176,6 +207,7 @@ export async function syncWorldActors({
             }
           } catch (err) {
             report.errors++;
+            report.failedIds.push(key);
             console.error(`Warhammer DBC | Ошибка синхронизации токена «${tok?.name}»:`, err);
           }
         }

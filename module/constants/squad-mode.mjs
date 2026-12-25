@@ -5,6 +5,7 @@
 //  расчёт максимальной Когезии, нормализация состояния и конструкторы ActiveEffect.
 // ═════════════════════════════════════════════════════════════════════════════
 
+import { SKILLS_DEF } from "./skills.mjs";
 import { SKILL_RANKS } from "./characteristics.mjs";
 
 const NS = "warhammer-dbc";
@@ -26,7 +27,7 @@ export const SQUAD_FACTIONS = Object.freeze({
       img: "icons/svg/combat.svg",
       changes: Object.freeze([
         Object.freeze({ key: "wda.init", mode: AE_ADD, value: "1" }),
-        Object.freeze({ key: "wda.char.per.mod", mode: AE_ADD, value: "10" })
+        Object.freeze({ key: "wda.skill.awareness", mode: AE_ADD, value: "10" })
       ]),
       flags: Object.freeze({ skillBonuses: Object.freeze({ awareness: 10 }), initBonus: 1 })
     })
@@ -43,7 +44,8 @@ export const SQUAD_FACTIONS = Object.freeze({
       summary: "+10 к Уклонению и маскировке в укрытии в Соло-режиме",
       img: "icons/svg/shield.svg",
       changes: Object.freeze([
-        Object.freeze({ key: "wda.char.ag.mod", mode: AE_ADD, value: "10" }),
+        Object.freeze({ key: "wda.skill.dodge", mode: AE_ADD, value: "10" }),
+        Object.freeze({ key: "wda.skill.stealth", mode: AE_ADD, value: "10" }),
         Object.freeze({ key: "wda.armour.all", mode: AE_ADD, value: "1" })
       ]),
       flags: Object.freeze({ skillBonuses: Object.freeze({ dodge: 10, stealth: 10 }), coverBonus: 1 })
@@ -61,8 +63,8 @@ export const SQUAD_FACTIONS = Object.freeze({
       summary: "+10 к Проницательности (Scrutiny) и Сбору сведений в Соло-режиме",
       img: "icons/svg/eye.svg",
       changes: Object.freeze([
-        Object.freeze({ key: "wda.char.per.mod", mode: AE_ADD, value: "10" }),
-        Object.freeze({ key: "wda.char.fel.mod", mode: AE_ADD, value: "5" })
+        Object.freeze({ key: "wda.skill.scrutiny", mode: AE_ADD, value: "10" }),
+        Object.freeze({ key: "wda.skill.inquiry", mode: AE_ADD, value: "10" })
       ]),
       flags: Object.freeze({ skillBonuses: Object.freeze({ scrutiny: 10, inquiry: 10 }) })
     })
@@ -79,7 +81,7 @@ export const SQUAD_FACTIONS = Object.freeze({
       summary: "+10 к Запугиванию и +2 к урону в ближнем бою в Соло-режиме",
       img: "icons/svg/skull.svg",
       changes: Object.freeze([
-        Object.freeze({ key: "wda.char.wp.mod", mode: AE_ADD, value: "10" }),
+        Object.freeze({ key: "wda.skill.intimidate", mode: AE_ADD, value: "10" }),
         Object.freeze({ key: "system.characteristics.s.bonus", mode: AE_ADD, value: "2" })
       ]),
       flags: Object.freeze({ skillBonuses: Object.freeze({ intimidate: 10 }), meleeDamageBonus: 2 })
@@ -98,7 +100,7 @@ export const SQUAD_FACTIONS = Object.freeze({
       img: "icons/svg/wing.svg",
       changes: Object.freeze([
         Object.freeze({ key: "wda.speed", mode: AE_ADD, value: "1" }),
-        Object.freeze({ key: "wda.char.ag.mod", mode: AE_ADD, value: "10" })
+        Object.freeze({ key: "wda.skill.acrobatics", mode: AE_ADD, value: "10" })
       ]),
       flags: Object.freeze({ skillBonuses: Object.freeze({ acrobatics: 10 }), speedBonus: 1 })
     })
@@ -210,7 +212,7 @@ export const SQUAD_MODE_ABILITIES = Object.freeze([
     summary: "Мгновенный выход из Подавления/Шока и +10 к Уклонению до след. хода",
     ruleText: "По команде лидера бойцы смыкают ряды, мгновенно сбрасывая Подавление и Шок, и получают +10 к Уклонению (Ag) и +1 к Инициативе до начала следующего раунда.",
     aeChanges: Object.freeze([
-      Object.freeze({ key: "wda.char.ag.mod", mode: AE_ADD, value: "10" }),
+      Object.freeze({ key: "wda.skill.dodge", mode: AE_ADD, value: "10" }),
       Object.freeze({ key: "wda.init", mode: AE_ADD, value: "1" })
     ]),
     flags: Object.freeze({ clearsConditions: Object.freeze(["pinned", "stunned"]), skillBonuses: Object.freeze({ dodge: 10 }) })
@@ -644,6 +646,10 @@ export function formatAeChangeChip(ch) {
   const valNum = Number(ch.value);
   const sign = Number.isFinite(valNum) ? (valNum >= 0 ? `+${valNum}` : `${valNum}`) : String(ch.value ?? "");
   const k = ch.key;
+  if (k.startsWith("wda.skill.")) {
+    const skill = k.slice("wda.skill.".length);
+    return `${sign} ${SKILLS_DEF[skill]?.label || skill}`;
+  }
   if (k.startsWith("wda.char.") && k.endsWith(".mod")) {
     const stat = k.slice("wda.char.".length, -".mod".length);
     return `${sign} ${CHAR_LABEL_SHORT[stat] || stat.toUpperCase()}`;

@@ -11,7 +11,7 @@ import { WARP_COMBAT_TABLES } from "../constants/ship-combat.mjs";
 import { crewRatingSkill } from "../constants/ship.mjs";
 import { signedDeg } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
-import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { chatMode, applyChatMode, replaceFlag } from "../helpers/utils.mjs";
 import {
   appendShipDamageLog,
   isIntegralComponent,
@@ -62,7 +62,7 @@ function _itemsArray(actor) {
 }
 
 function _readFlag(actor, key, fallback = null) {
-  let raw = null;
+  let raw;
   try {
     raw = typeof actor?.getFlag === "function"
       ? actor.getFlag(FLAG_NS, key)
@@ -74,16 +74,7 @@ function _readFlag(actor, key, fallback = null) {
 }
 
 async function _writeFlag(actor, key, value) {
-  if (!actor) return;
-  if (typeof actor.setFlag === "function") {
-    await actor.setFlag(FLAG_NS, key, value);
-  } else if (typeof actor.update === "function") {
-    await actor.update({ [`flags.${FLAG_NS}.${key}`]: value });
-  } else {
-    actor.flags ??= {};
-    actor.flags[FLAG_NS] ??= {};
-    actor.flags[FLAG_NS][key] = value;
-  }
+  return replaceFlag(actor, FLAG_NS, key, value);
 }
 
 async function _rollDie(sides, forced = null, rng = Math.random) {

@@ -197,16 +197,12 @@ export async function applyDrukhariPainOnHit(actor, attackerActor, { pierced, da
     || actorItemsArray(actor).some(i => i.type === "trait" && /^(?:Machine|Daemonic|Машина|Демоническ)/i.test(String(i.name || "")));
   let painGain = painOnHit + (isNonLivingTarget ? 0 : painOnLiving);
   let conductorTriggered = false;
-  const targetTrackKey = String(actor.id || actor.uuid || actor.name || "");
+  const targetTrackKey = String((actor.isToken && actor.uuid) || actor.id || actor.uuid || actor.name || "");
   let nextConductorTargets = null;
   if (painGain > 0 && painBonus > 0 && targetTrackKey) {
-    const prevTargets = Array.isArray(
-      typeof attackerActor.getFlag === "function"
-        ? attackerActor.getFlag("warhammer-dbc", "painConductorTargets")
-        : attackerActor.flags?.["warhammer-dbc"]?.painConductorTargets
-    ) ? [...(typeof attackerActor.getFlag === "function"
-        ? attackerActor.getFlag("warhammer-dbc", "painConductorTargets")
-        : attackerActor.flags?.["warhammer-dbc"]?.painConductorTargets)] : [];
+    const recorded = attackerActor.getFlag?.("warhammer-dbc", "painConductorTargets")
+      ?? attackerActor.flags?.["warhammer-dbc"]?.painConductorTargets;
+    const prevTargets = Array.isArray(recorded) ? [...recorded] : [];
     if (!prevTargets.includes(targetTrackKey)) {
       painGain += painBonus;
       conductorTriggered = true;
@@ -217,7 +213,10 @@ export async function applyDrukhariPainOnHit(actor, attackerActor, { pierced, da
   const attackerUsesPain = attackerActor.system?.race === "drukhari" || Boolean(attackerActor.system?.painActive);
   if (painGain > 0 && attackerUsesPain) {
     const curPain = Math.max(0, Number(attackerActor.system?.fate?.value) || 0);
-    const maxPain = Math.max(curPain + painGain, Number(attackerActor.system?.fate?.max) || 99);
+    // Тот же предел, что и при подготовке листа. Иначе лишние очки
+    // сохраняются в _source и возвращаются при увеличении максимума.
+    const limit = Number(attackerActor.system?.fate?.max ?? 99);
+    const maxPain = Number.isFinite(limit) ? Math.max(0, limit) : 99;
     const nextPain = Math.min(maxPain, curPain + painGain);
     const atkPatch = { "system.fate.value": nextPain };
     if (nextConductorTargets) atkPatch["flags.warhammer-dbc.painConductorTargets"] = nextConductorTargets;
@@ -232,7 +231,7 @@ export async function applyDrukhariPainOnHit(actor, attackerActor, { pierced, da
         attackerActor.flags["warhammer-dbc"].painConductorTargets = nextConductorTargets;
       }
     }
-    armorNotes.push(`Болевые моды: ${esc(attackerActor.name)} получает +${painGain} Очк. Боли (${curPain} → ${nextPain})${conductorTriggered ? " [Болевой Проводник]" : ""}`);
+    armorNotes.push(`Болевые моды: ${esc(attackerActor.name)} получает +${nextPain - curPain} Очк. Боли (${curPain} → ${nextPain})${conductorTriggered ? " [Болевой Проводник]" : ""}`);
   }
 }
 

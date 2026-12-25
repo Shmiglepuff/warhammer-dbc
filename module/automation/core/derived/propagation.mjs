@@ -181,7 +181,7 @@ export function propagateCharDeltasToSkills(system, charTotalDeltas) {
   if (system.skills && typeof system.skills === "object") {
     for (const [key, sk] of Object.entries(system.skills)) {
       if (!sk || typeof sk !== "object") continue;
-      const charKey = sk.char || SKILL_CHAR_MAP[key];
+      const charKey = sk.testChar || sk.char || SKILL_CHAR_MAP[key];
       const delta = charKey ? (charTotalDeltas[charKey] || 0) : 0;
       if (!delta) continue;
       const cur = Number(sk.total);

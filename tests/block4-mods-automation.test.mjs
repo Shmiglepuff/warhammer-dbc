@@ -236,7 +236,10 @@ test("Block 4: Drukhari pain weapon mods grant Pain on pierced hit, respect livi
     race: "drukhari",
     fate: { value: 2, max: 20 }
   }, { id: "druk1", name: "Заэлис" });
+  // Keep the derived W.b high enough to test all three gains before hitting the cap.
+  drukhari.system.characteristics.wp.base = 90;
   prepareCharacterData(drukhari);
+  assert.ok(drukhari.system.fate.max >= 9);
 
   const prof = buildAttackProfile(drukhari, wpn, "melee", {});
   assert.equal(prof.painOnHit, 1);

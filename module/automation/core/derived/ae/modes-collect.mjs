@@ -91,6 +91,19 @@ export function applyNumericMode(current, mode, value, modes) {
   }
 }
 
+// В сохранённых эффектах 0.9.17 узкий бонус к навыку записан как бонус
+// ко всей характеристике. Используем исходные адресные бонусы без миграции мира.
+function squadChanges(effect, changes) {
+  const f = effect.flags?.["warhammer-dbc"];
+  if (!f?.squadModeManaged || !(f.squadModeKind === "solo" || f.squadModeAbilityId === "regroup")) return changes;
+  const skills = f.squadModeMods?.skillBonuses;
+  if (!skills || !changes.some(ch => ch?.key?.startsWith("wda.char."))) return changes;
+  return [
+    ...changes.filter(ch => !ch?.key?.startsWith("wda.char.")),
+    ...Object.entries(skills).map(([skill, value]) => ({ key: `wda.skill.${skill}`, type: "add", value }))
+  ];
+}
+
 export function collectActiveChanges(actor, modes) {
   const list = [];
   let seq = 0;
@@ -106,7 +119,7 @@ export function collectActiveChanges(actor, modes) {
     const changes = Array.isArray(effect.system?.changes)
       ? effect.system.changes
       : (Array.isArray(effect.changes) ? effect.changes : []);
-    for (const ch of changes) {
+    for (const ch of squadChanges(effect, changes)) {
       if (!ch || typeof ch.key !== "string") continue;
       const key = ch.key.trim();
       if (!key) continue;

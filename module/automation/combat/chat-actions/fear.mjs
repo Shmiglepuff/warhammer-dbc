@@ -49,7 +49,7 @@ const SHOCK_TABLE = Object.freeze([
 export function extractActorFearRating(actor, fallback = 1) {
   const sysVal = Number(actor?.system?.fearRating) || 0;
   let itemVal = 0;
-  for (const it of findItemsBySlugOrPattern(actor, { slug: "fear", pattern: /^(?:Fear|Страх)\b/i, types: ["trait", "ability"] })) {
+  for (const it of findItemsBySlugOrPattern(actor, { slug: "fear", pattern: /^(?:Fear|Страх)(?![\p{L}\p{N}_])/iu, types: ["trait", "ability"] })) {
     const r = Number(it.system?.effects?.fearRating) || extractTraitRating(it, 0);
     itemVal = Math.max(itemVal, r);
   }

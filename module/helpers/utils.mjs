@@ -300,6 +300,33 @@ export function safeFromUuidSync(uuid) {
   }
 }
 
+function isFlagRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Вложенные словари (эффекты, счётчики за бой) Foundry тоже сливает по ключам.
+// Строим отдельный патч, не добавляя служебные поля в состояние вызывающего кода.
+function replacementPatch(prev, next) {
+  if (!isFlagRecord(prev) || !isFlagRecord(next) || prev === next) return next;
+  const patch = { ...next };
+  for (const [k, oldValue] of Object.entries(prev)) {
+    if (!Object.hasOwn(next, k)) {
+      const deletion = globalThis.foundry?.data?.operators?.ForcedDeletion;
+      if (deletion?.create) patch[k] = deletion.create();
+      else patch[`-=${k}`] = null; // Foundry 13
+    } else if (isFlagRecord(oldValue)) patch[k] = replacementPatch(oldValue, next[k]);
+  }
+  return patch;
+}
+
+/** Значение флага для атомарного doc.update вместе с полями system. */
+export function flagReplacementValue(doc, scope, key, next) {
+  const Document = globalThis.foundry?.abstract?.Document;
+  if (!Document || !(doc instanceof Document)) return next;
+  const prev = doc.getFlag?.(scope, key) ?? doc.flags?.[scope]?.[key];
+  return replacementPatch(prev, next);
+}
+
 /**
  * Атомарная замена объекта-флага без ловушки глубокого слияния Foundry `doc.setFlag`:
  * ключи, присутствовавшие в старом флаге и удалённые из `nextObj`, явно сбрасываются через `-=key: null`.
@@ -313,19 +340,9 @@ export async function replaceFlag(doc, scope, key, nextObj, { unsetIfEmpty = fal
     if (doc.flags?.[scope] && typeof doc.flags[scope] === "object") delete doc.flags[scope][key];
     return doc;
   }
-  const DocCls = globalThis.foundry?.abstract?.Document;
-  const isRealDoc = Boolean(DocCls && doc instanceof DocCls && typeof doc.update === "function");
-  if (isRealDoc && typeof nextObj === "object" && !Array.isArray(nextObj)) {
-    const prev = doc.getFlag?.(scope, key);
-    const diff = { ...nextObj };
-    if (prev && typeof prev === "object" && !Array.isArray(prev)) {
-      for (const k of Object.keys(prev)) {
-        if (!Object.prototype.hasOwnProperty.call(nextObj, k)) {
-          diff[`-=${k}`] = null;
-        }
-      }
-    }
-    return await doc.update({ [`flags.${scope}.${key}`]: diff });
+  const value = flagReplacementValue(doc, scope, key, nextObj);
+  if (typeof doc.update === "function" && (value !== nextObj || typeof doc.setFlag !== "function")) {
+    return await doc.update({ [`flags.${scope}.${key}`]: value });
   }
   if (typeof doc.setFlag === "function") {
     return await doc.setFlag(scope, key, nextObj);

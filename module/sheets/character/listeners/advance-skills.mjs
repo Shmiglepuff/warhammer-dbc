@@ -5,7 +5,7 @@ import { readXpCost } from "../../../helpers/xp-cost.mjs";
 import {
   crystalMindInsanity, hasCrystalMind, isPsyniscienceRankBlocked, skillCostXP
 } from "../../../constants/advancement.mjs";
-import { forbiddenCor, pathSkillStatus } from "../../../constants/aeldari-path-rules-lite.mjs";
+import { calcForbiddenCor } from "../../../constants/aeldari-path-rules-lite.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../../constants/skills.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { applyChatMode, chatMode } from "../../../helpers/utils.mjs";
@@ -18,7 +18,6 @@ export { skillCatFor };
 export const SKILL_RANK_STEPS = Object.freeze({
   untrained: 0, knows: 1, trained: 2, veteran: 3, expert: 4
 });
-const RANK_KEYS = ["untrained", "knows", "trained", "veteran", "expert"];
 
 export function skillCumCostFor(actor, def, rank, entryChar, grantedRank, id = null) {
   const { cat, itemApts, apts } = skillCatFor(actor, def, entryChar, id);
@@ -39,17 +38,6 @@ function crystalSkillInsanityFor(actor, def, entryChar, id, oldRank, grantedRank
   let gain = 0;
   for (let s = prevEff + 1; s <= nextSteps; s++) gain += crystalMindInsanity("skill", s);
   return gain;
-}
-
-function calcForbiddenCor(actor, id, oldRank, newRank) {
-  const o = RANK_KEYS.indexOf(oldRank || "untrained");
-  const n = RANK_KEYS.indexOf(newRank || "untrained");
-  if (n <= o) return null;
-  const st = pathSkillStatus(actor.system, id);
-  if (!st.forbidden) return null;
-  let gain = 0;
-  for (let r = o + 1; r <= n; r++) gain += forbiddenCor(RANK_KEYS[r]);
-  return { gain, sources: st.sources };
 }
 
 function notifyForbiddenCor(actor, label, cor) {
@@ -73,7 +61,7 @@ export async function updateGroupSkill(actor, groupKey, entries, idx, nextRank) 
     const granted = entries[idx].grantedRank || "untrained";
     entries[idx].cost = skillCumCostFor(actor, def, nextRank, entries[idx].char, granted, pid);
     insGain = crystalSkillInsanityFor(actor, def, entries[idx].char, pid, oldRank, granted, nextRank);
-    cor = calcForbiddenCor(actor, pid, oldRank, nextRank);
+    cor = calcForbiddenCor(actor.system, pid, oldRank, nextRank);
   }
   const upd = { [`system.groupSkills.${groupKey}`]: entries };
   if (cor?.gain) upd["system.corruption.value"] = (actor.system.corruption?.value || 0) + cor.gain;
@@ -159,7 +147,7 @@ export function bindAdvanceSkills(html) {
     };
     const insGain = crystalSkillInsanityFor(this.actor, def, null, { skill: key }, oldRank, granted, nextRank);
     if (insGain > 0) upd["system.insanity.value"] = (Number(this.actor.system.insanity?.value) || 0) + insGain;
-    const cor = calcForbiddenCor(this.actor, { skill: key }, oldRank, nextRank);
+    const cor = calcForbiddenCor(this.actor.system, { skill: key }, oldRank, nextRank);
     if (cor?.gain) upd["system.corruption.value"] = (this.actor.system.corruption?.value || 0) + cor.gain;
     await this.actor.update(upd);
     if (cor?.gain) notifyForbiddenCor(this.actor, label, cor);

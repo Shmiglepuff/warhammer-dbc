@@ -89,11 +89,13 @@ export function captureDerivedSnapshot(system) {
 
   let skills = null;
   if (system?.skills && typeof system.skills === "object") {
-    const totals = {};
+    const totals = {}, misc = {};
     for (const [k, sk] of Object.entries(system.skills)) {
-      if (sk && typeof sk === "object") totals[k] = sk.total;
+      if (!sk || typeof sk !== "object") continue;
+      totals[k] = sk.total;
+      if (Object.hasOwn(sk, "miscBonus")) misc[k] = sk.miscBonus;
     }
-    skills = { ref: system.skills, totals };
+    skills = { ref: system.skills, totals, misc };
   }
 
   let groupSkills = null;
@@ -182,7 +184,7 @@ export function matchesDerivedFingerprint(system, post) {
   if (post.skills) {
     if (!system.skills || system.skills !== post.skills.ref) return false;
     for (const [k, val] of Object.entries(post.skills.totals)) {
-      if (system.skills[k]?.total !== val) return false;
+      if (system.skills[k]?.total !== val || system.skills[k]?.miscBonus !== post.skills.misc[k]) return false;
     }
   }
 
@@ -268,7 +270,11 @@ export function restoreDerivedSnapshot(system, base, { preserveFrenzied = false 
 
   if (base.skills && system.skills && typeof system.skills === "object") {
     for (const [k, val] of Object.entries(base.skills.totals)) {
-      if (system.skills[k] && typeof system.skills[k] === "object") system.skills[k].total = val;
+      const sk = system.skills[k];
+      if (!sk || typeof sk !== "object") continue;
+      sk.total = val;
+      if (Object.hasOwn(base.skills.misc, k)) sk.miscBonus = base.skills.misc[k];
+      else if (Object.hasOwn(sk, "miscBonus")) delete sk.miscBonus;
     }
   }
 

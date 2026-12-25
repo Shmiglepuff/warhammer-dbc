@@ -1,4 +1,5 @@
 // Книга Пустоты (22.12.2026), с. 111, 116–122, 127–128.
+import { flagReplacementValue } from "../helpers/utils.mjs";
 import { isShipNodeDown } from "../constants/ship.mjs";
 import { inStoreQueue, plasmaCost, storesFor, voyagePlan } from "../helpers/void-stores.mjs";
 
@@ -57,7 +58,7 @@ export async function spendShields(ship, count, receipt = "", face = "side", { p
           data: { ...(nextPsy.active.psychicDeflection.data || {}), tempVS: nextTemp, label: `Психический щит (+${nextTemp} VS)` }
         };
       }
-      patch["flags.warhammer-dbc.voidPsychic"] = nextPsy;
+      patch["flags.warhammer-dbc.voidPsychic"] = flagReplacementValue(ship, "warhammer-dbc", "voidPsychic", nextPsy);
     }
     if (realUsed > 0) {
       patch["system.voidStores.shieldSpent"] = (Number(ops.shieldSpent) || 0) + realUsed;

@@ -170,3 +170,15 @@ export function applyArmorChanges(system, armorChanges, modes) {
     }
   }
 }
+
+export function applySkillChanges(system, changes, modes) {
+  // Защита и макросы берут miscBonus, лист и групповые тесты берут total.
+  // Прибавляем только разницу, уже после переноса изменений характеристик.
+  for (const ch of changes) {
+    const sk = system.skills?.[ch.skill];
+    if (!sk || !Number.isFinite(sk.total)) continue;
+    const total = Math.round(applyNumericMode(sk.total, ch.mode, ch.value, modes));
+    sk.miscBonus = (Number(sk.miscBonus) || 0) + (total - sk.total);
+    sk.total = total;
+  }
+}

@@ -685,3 +685,60 @@ test("10. Защита ручных правок (manualFields) и веса: К�
   await syncActorFromLibraries(mockActor, { catalog, notify: false });
   assert.equal(capturedOpts?.whWorldSync, true, "world-sync обязан помечать свои обновления { whWorldSync: true }");
 });
+
+test("11. World sync detects cancelled creation/deletion and keeps Russian Fear distinct from obsolete grants", async () => {
+  const name = "Рыцарь Теста";
+  const source = "Элитный архетип: " + name;
+  const item = (id, label) => ({
+    id, name: label, type: "trait", system: { source, effects: {}, rating: 1 },
+    flags: { [NS]: { eliteGrant: name } }
+  });
+  const actor = {
+    name: "Дуэлянт", type: "character", isOwner: true,
+    system: { eliteArchetypes: [{ name, xp: 1000, order: 0 }], eliteArchetype: name },
+    items: [item("fear", "Страх (1)")],
+    async updateEmbeddedDocuments(_type, updates) { return updates; },
+    async createEmbeddedDocuments() { return []; },
+    async deleteEmbeddedDocuments() { return []; }
+  };
+  const makeCatalog = traits => buildCanonicalCatalog({
+    elites: [{ name, freeTraits: "Fear (3)", traits: traits.map(tr => [tr, "Описание"]) }],
+    eliteTraits: traits.map(tr => ({ name: tr, type: "trait", folder: name, system: { source, benefit: "Описание", effects: {} } }))
+  });
+  const catalog = makeCatalog(["Тестовая черта"]);
+  const plan = planActorSync(actor, catalog);
+  assert.equal(plan.itemCreates.length, 1);
+  assert.equal(plan.itemDeletes.length, 0);
+  assert.equal(plan.itemUpdates.find(u => u._id === "fear")["system.rating"], 3);
+  await assert.rejects(syncActorFromLibraries(actor, { catalog }), /Создание.*0 из 1/);
+  actor.items.push(item("old", "Устаревшая черта"));
+  const clear = makeCatalog([]);
+  assert.deepEqual(planActorSync(actor, clear).itemDeletes, ["old"]);
+  await assert.rejects(syncActorFromLibraries(actor, { catalog: clear }), /Удаление.*0 из 1/);
+});
+
+test("12. On retry, sync only the affected synthetic actor even with a shared actor ID", async t => {
+  const prevGame = globalThis.game;
+  t.after(() => { globalThis.game = prevGame; });
+  const make = () => ({
+    id: "shared", type: "character", name: "Боец", isOwner: true, system: {},
+    items: [{ id: "w", type: "weapon", name: "Sublimator / Сублиматор", system: { damage: "1d10+111", book: "toad" } }],
+    async updateEmbeddedDocuments() { assert.fail("Unrelated actor was updated"); }
+  });
+  const gm = { id: "gm", isGM: true };
+  const a = make(), b = make(), base = make();
+  const token = (id, actor) => ({ id, uuid: "Scene.test.Token." + id, actorLink: false, actor });
+  const first = token("first", a), other = token("other", b);
+  globalThis.game = { user: gm, users: { activeGM: gm }, actors: [base], scenes: [{ id: "test", tokens: [first, other] }] };
+  a.updateEmbeddedDocuments = async () => [];
+  const opts = { postReport: false, quiet: true, reason: "retry" };
+  const partial = await syncWorldActors({ ...opts, onlyIds: [first.uuid] });
+  assert.equal(partial.errors, 1);
+  assert.deepEqual(partial.failedIds, [first.uuid]);
+  a.updateEmbeddedDocuments = async (_type, updates) => updates;
+  const retry = await syncWorldActors({ ...opts, onlyIds: partial.failedIds });
+  assert.equal(retry.errors, 0);
+  assert.equal(retry.actorsChecked, 1);
+  assert.equal(retry.tokensUpdated, 1);
+  assert.equal(retry.actorsUpdated, 0);
+});

@@ -40,9 +40,8 @@ import { installPerf } from "../helpers/perf.mjs";
 import { installScrollKeeper } from "../helpers/scroll-keeper.mjs";
 import { registerToadSettings } from "../helpers/toad-rules.mjs";
 import { registerHouseruleSettings } from "../helpers/houserules.mjs";
-import { resolveActor } from "../helpers/actor-resolve.mjs";
 import { ensureStyle } from "../helpers/lazy-css.mjs";
-import { registerGmRequestHandler, isPlainObject, hasOwnerPerm } from "../helpers/socket-auth.mjs";
+import { registerGmRequestHandler, isPlainObject } from "../helpers/socket-auth.mjs";
 import { WarhammerCharacterSheet } from "../sheets/actor-sheet.mjs";
 import { WarhammerDaemonSheet } from "../sheets/daemon-sheet.mjs";
 import { WarhammerDemonPrinceSheet } from "../sheets/demon-prince-sheet.mjs";
@@ -119,39 +118,12 @@ Hooks.once("init", () => {
     registerGmRequestHandler("squadModeAction", async (payload, requester) => {
       if (!isPlainObject(payload) || !requester || !game?.user || game.user !== game.users?.activeGM) return;
       const m = await import("../apps/squad-cohesion.mjs");
-      m.registerSquadCohesion();
-      const st = m.loadSquadModeState();
-      const op = String(payload.op || "");
-      const actorOf = (id) => { const s = String(id || "").trim(); return s ? resolveActor({ id: s }) : null; };
-      const owns = (a) => Boolean(a && (requester.isGM || hasOwnerPerm(a, requester)));
-      const isLeaderOwner = requester.isGM || owns(actorOf(st?.leaderId));
-      const canActivate = isLeaderOwner || (st?.members || []).some(mb => mb.mode === "squad" && owns(actorOf(mb.actorId)));
-      if (op === "setMode") {
-        const actorId = String(payload.actorId || "").trim();
-        const mode = payload.mode === "solo" ? "solo" : (payload.mode === "squad" ? "squad" : "");
-        if (mode && owns(actorOf(actorId))) await m.setMemberSquadMode(actorId, mode);
-      } else if (op === "activateAbility" && canActivate) {
-        await m.activateSquadAbility(String(payload.abilityId || ""), { actor: actorOf(payload.actorId) });
-      } else if (op === "endAbility" && isLeaderOwner) {
-        await m.endSquadAbility({ clearSustained: payload.clearSustained !== false, postChat: Boolean(payload.postChat) });
-      } else if (op === "adjustCohesion" && isLeaderOwner) {
-        await m.adjustCohesion(Number(payload.delta) || 0, {
-          reason: String(payload.reason || ""),
-          postChat: payload.postChat !== false,
-          actorName: String(payload.actorName || requester.name || "")
-        });
-      }
+      return m.handleGmSquadAction(payload, requester);
     });
     registerGmRequestHandler("lootStashAction", async (payload, requester) => {
       if (!isPlainObject(payload) || !requester || !game?.user || game.user !== game.users?.activeGM) return;
       const m = await import("../apps/loot-acquisition.mjs");
-      m.registerLootAcquisition();
-      if (payload.op === "claim") {
-        const actorId = String(payload.actorId || "").trim();
-        const actor = actorId ? resolveActor({ id: actorId }) : null;
-        if (!actor || actor.type !== "character" || (!requester.isGM && !hasOwnerPerm(actor, requester))) return;
-        await m.requestClaimLootItem({ itemId: String(payload.itemId || ""), actorId, qty: Number(payload.qty) || 1 });
-      }
+      return m.handleGmLootAction(payload, requester);
     });
   });
 

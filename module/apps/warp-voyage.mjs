@@ -3,6 +3,8 @@
 
 import { NS, esc } from "../helpers/html.mjs";
 import { clamp, formatSigned, applyChatMode, chatMode } from "../helpers/utils.mjs";
+import { inStoreQueue } from "../helpers/void-stores.mjs";
+import { shipMoraleMaximum } from "../constants/ship.mjs";
 import { evalTest } from "../helpers/test.mjs";
 import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { sceneVeilTotal } from "../helpers/veil-state.mjs";
@@ -381,7 +383,17 @@ export async function applyWarpVoyageToShip(report, shipActor = null) {
     globalThis.ui?.notifications?.warn?.("Выберите корабль для применения последствий перехода.");
     return { ok: false, reason: "No ship" };
   }
-  const alreadyApplied = Boolean(report?.appliedToShip)
+  if (!report || (report.shipId && ship.id && report.shipId !== ship.id)) {
+    globalThis.ui?.notifications?.warn?.("Выбранный корабль не соответствует отчёту о переходе.");
+    return { ok: false, reason: "Wrong ship" };
+  }
+  return inStoreQueue(ship, () => applyVoyageReport(ship, report));
+}
+
+async function applyVoyageReport(ship, report) {
+  const saved = ship.getFlag?.(NS, "warpVoyageReceipts") ?? ship.flags?.[NS]?.warpVoyageReceipts;
+  const receipts = Array.isArray(saved) ? saved : [];
+  const alreadyApplied = Boolean(report.appliedToShip) || (report.id && receipts.includes(report.id))
     || (report?.id && loadWarpVoyageHistory().some(r => r.id === report.id && r.appliedToShip));
   if (alreadyApplied) {
     globalThis.ui?.notifications?.info?.("Последствия этого перехода уже применены к кораблю.");
@@ -391,10 +403,19 @@ export async function applyWarpVoyageToShip(report, shipActor = null) {
   const curHull = Number(ship.system?.hullIntegrity?.value) || 0;
   const maxHull = Math.max(curHull, Number(ship.system?.derived?.hullIntegrityMax || ship.system?.hullIntegrity?.max) || curHull);
   const nextHull = clamp(curHull + (Number(tot.hullDelta) || 0), 0, maxHull);
-  const nextMorale = clamp(Number(ship.system?.crew?.morale ?? 100) + (Number(tot.moraleDelta) || 0), 0, Math.max(100, Number(ship.system?.crew?.moraleMax ?? 100)));
-  const nextPop = clamp(Number(ship.system?.crew?.population ?? 100) + (Number(tot.crewDelta) || 0), 0, 100);
+  const nextMorale = clamp(Number(ship.system?.crew?.morale ?? 100) + (Number(tot.moraleDelta) || 0), 0, Math.max(0, shipMoraleMaximum(ship.system)));
+  const maxPop = Math.max(0, Number(ship.system?.derived?.cpMax ?? 100));
+  const nextPop = clamp(Number(ship.system?.crew?.population ?? 100) + (Number(tot.crewDelta) || 0), 0, maxPop);
 
-  await ship.update({ "system.hullIntegrity.value": nextHull, "system.crew.morale": nextMorale, "system.crew.population": nextPop });
+  // Отметка и последствия попадают на корабль одной операцией. Повтор
+  // безопасен даже при сбое последующей записи мировой истории.
+  const patch = { "system.hullIntegrity.value": nextHull, "system.crew.morale": nextMorale, "system.crew.population": nextPop };
+  if (report.id) patch[`flags.${NS}.warpVoyageReceipts`] = [...receipts.slice(1 - MAX_VOYAGE_HISTORY), report.id];
+  const updated = await ship.update(patch);
+  if (updated === null || (!updated && ship._source)) {
+    globalThis.ui?.notifications?.warn?.("Изменения корабля отменены. Переход можно применить повторно.");
+    return { ok: false, reason: "Update cancelled" };
+  }
   if (report && typeof report === "object" && !Object.isFrozen(report)) report.appliedToShip = true;
   await saveWarpVoyageHistory(loadWarpVoyageHistory().map(r => (r.id === report?.id ? { ...r, appliedToShip: true } : r)));
   globalThis.ui?.notifications?.info?.(`Корабль «${ship.name}» обновлён: HI ${nextHull}, Мораль ${nextMorale}, Экипаж ${nextPop}%.`);

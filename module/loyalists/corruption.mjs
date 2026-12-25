@@ -49,7 +49,7 @@ export function computeExorcismBonus(actor) {
   const items = Array.isArray(rawItems)
     ? rawItems
     : (Array.isArray(rawItems?.contents) ? rawItems.contents : [...(rawItems?.values?.() ?? rawItems ?? [])]);
-  const hasExorcist = items.some(i => i?.type === "talent" && /^(?:Exorcist|Экзорцист)\b/i.test(String(i.name || "")));
+  const hasExorcist = items.some(i => i?.type === "talent" && /^(?:Exorcist|Экзорцист)(?![\p{L}\p{N}_])/iu.test(String(i.name || "")));
   const isEbonChalice = /Эбенового Кубка|Ebon Chalice/i.test(String(sys.loyalAffil || ""))
     || items.some(i => i?.type === "trait" && /Древнейший Орден|Эбенового Кубка|Ebon Chalice/i.test(String(i.name || "")));
   const ap = typeof actor.getFlag === "function"

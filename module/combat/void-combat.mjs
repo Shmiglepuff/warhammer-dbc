@@ -10,7 +10,7 @@ import { tickShipFires } from "./void-warp-combat.mjs";
 import { isShipNodeDown } from "../constants/ship.mjs";
 import { effectiveWeapon } from "../constants/ship-quality.mjs";
 import { esc } from "../helpers/html.mjs";
-import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { chatMode, applyChatMode, replaceFlag } from "../helpers/utils.mjs";
 import {
   applyShipHullDamageToActor,
   applyIonDestabilizerUnpower,
@@ -76,7 +76,7 @@ function _sumShipProp(item, key, defaultRating = 1) {
 }
 
 function _readFlagMap(actor, key) {
-  let raw = null;
+  let raw;
   try {
     raw = typeof actor?.getFlag === "function"
       ? actor.getFlag("warhammer-dbc", key)
@@ -88,16 +88,7 @@ function _readFlagMap(actor, key) {
 }
 
 async function _writeFlagMap(actor, key, value) {
-  if (!actor) return;
-  if (typeof actor.setFlag === "function") {
-    await actor.setFlag("warhammer-dbc", key, value);
-  } else if (typeof actor.update === "function") {
-    await actor.update({ [`flags.warhammer-dbc.${key}`]: value });
-  } else {
-    actor.flags ??= {};
-    actor.flags["warhammer-dbc"] ??= {};
-    actor.flags["warhammer-dbc"][key] = value;
-  }
+  return replaceFlag(actor, "warhammer-dbc", key, value);
 }
 
 /**

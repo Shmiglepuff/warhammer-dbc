@@ -5,11 +5,11 @@
 // Фаза (Incorporeal) и определение демонических черт (Fear / Daemonic Presence / Unnatural W).
 
 const UNNAT_WP_RE = /Unnatural\s+(?:Willpower|WP|W)\b|Сверхъест\.?\s*Сила\s+Воли/i;
-const FEAR_RE = /^(?:Fear|Страх)\b/i;
+const FEAR_RE = /^(?:Fear|Страх)(?![\p{L}\p{N}_])/iu;
 const PRESENCE_RE = /Daemonic\s+Presence|Демоническое\s+Присутствие/i;
-const POSSESS_RE = /^(?:Possession|Одержимость)\b/i;
-const PHASE_RE = /^(?:Phase|Фаза)\b/i;
-const INCORP_RE = /^(?:Incorporeal|Бесплотный|Нематериальный)\b/i;
+const POSSESS_RE = /^(?:Possession|Одержимость)(?![\p{L}\p{N}_])/iu;
+const PHASE_RE = /^(?:Phase|Фаза)(?![\p{L}\p{N}_])/iu;
+const INCORP_RE = /^(?:Incorporeal|Бесплотный|Нематериальный)(?![\p{L}\p{N}_])/iu;
 
 /** Канонические модификаторы призыва и Демонического Владычества (DoomBC Core, стр. 393). */
 export const DOMINION_MODIFIERS = Object.freeze([

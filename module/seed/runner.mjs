@@ -170,11 +170,6 @@ export async function runSeeding({ force = false, sync = false, only = null, qui
       // Записываем настройку мира только если что-то реально обновилось (иначе на каждый
       // вход ГМа летит лишняя запись в БД и рассылка сокета всем клиентам).
       if (ran > 0 || errors > 0) await game.settings.set(NS, "seedSignatures", saved);
-      const curVer = String(game.system?.version || "").trim();
-      if (errors > 0 && game.settings.get(NS, "seedSystemVersion")) await game.settings.set(NS, "seedSystemVersion", "");
-      if (errors === 0 && !only && curVer && game.settings.get(NS, "seedSystemVersion") !== curVer) {
-        await game.settings.set(NS, "seedSystemVersion", curVer);
-      }
     } finally {
       seedMode.sync = false;
       seedMode.changed = 0;
@@ -189,6 +184,12 @@ export async function runSeeding({ force = false, sync = false, only = null, qui
         errors++;
         console.error("Warhammer DBC | Раскладка по книгам:", e);
       }
+    }
+    // Отмечаем завершение только после успешной раскладки по книгам.
+    const curVer = String(game.system?.version || "").trim();
+    if (errors > 0 && game.settings.get(NS, "seedSystemVersion")) await game.settings.set(NS, "seedSystemVersion", "");
+    if (errors === 0 && !only && curVer && game.settings.get(NS, "seedSystemVersion") !== curVer) {
+      await game.settings.set(NS, "seedSystemVersion", curVer);
     }
   } finally {
     try {
@@ -305,23 +306,27 @@ export async function runStartupSync() {
     try {
       // Неразрушающий аддитивный режим (sync: false): ручные правки ГМа в компендиумах не перезаписываются.
       const seedReport = { ran: 0, changed: 0, errors: 0, skippedBusy: false };
-      await runSeeding({ force: true, sync: false, quiet: true, report: seedReport });
-      const { syncWorldActors } = await import("./world-sync.mjs");
-      const actorReport = await syncWorldActors({
-        reason: "upgrade",
-        fromVersion: prevVer,
-        toVersion: curVer
-      });
-      const seedErrs = Number(seedReport.errors) || 0;
-      const actorErrs = Number(actorReport?.errors) || 0;
-      const actorFatal = actorErrs > 0 && (Number(actorReport?.actorsChecked) || 0) <= actorErrs;
-      if (seedErrs === 0 && !actorFatal && !seedReport.skippedBusy && !actorReport?.busy && !actorReport?.skippedNonActiveGM) {
-        await game.settings.set(NS, "worldSyncVersion", curVer);
-        if (actorErrs > 0) {
-          console.warn(`Warhammer DBC | Автообновление v${curVer}: завершено с ${actorErrs} ошибками отдельных актёров/токенов (версия зафиксирована, чтобы не повторять прогон на каждом перезаходе).`);
-        }
+      const pending = game.settings.get(NS, "worldSyncPending");
+      const onlyIds = pending?.version === curVer && Array.isArray(pending.ids) && pending.ids.length
+        && game.settings.get(NS, "seedSystemVersion") === curVer ? pending.ids : null;
+      if (!onlyIds) await runSeeding({ force: true, sync: false, quiet: true, report: seedReport });
+      if (seedReport.errors || seedReport.skippedBusy) {
+        console.warn(`Warhammer DBC | Обновление мира v${curVer} отложено до завершения загрузки библиотек.`);
       } else {
-        console.warn(`Warhammer DBC | Автообновление v${curVer} завершилось не полностью (seed=${seedErrs}, seedBusy=${!!seedReport.skippedBusy}, actors=${actorErrs}); worldSyncVersion не сохранён.`);
+        const { syncWorldActors } = await import("./world-sync.mjs");
+        const report = await syncWorldActors({
+          reason: onlyIds ? "retry" : "upgrade", onlyIds, fromVersion: prevVer, toVersion: curVer
+        });
+        if (!report.busy && !report.skippedNonActiveGM) {
+          if (report.errors) {
+            // Следующий вход ГМа повторит только ошибки этой версии. Жетоны
+            // сохраняем по UUID сцены, так как их actor.id может совпадать.
+            await game.settings.set(NS, "worldSyncPending", { version: curVer, ids: report.failedIds });
+          } else {
+            await game.settings.set(NS, "worldSyncVersion", curVer);
+            if (pending?.version) await game.settings.set(NS, "worldSyncPending", {});
+          }
+        }
       }
     } catch (e) {
       console.error("Warhammer DBC | Автообновление мира при смене версии:", e);
@@ -396,6 +401,7 @@ Hooks.once("init", () => {
   game.settings.register(NS, "drukhariRevision", { scope: "world", config: false, type: Number, default: 0 });
   game.settings.register(NS, "seedSignatures", { scope: "world", config: false, type: Object, default: {} });
   game.settings.register(NS, "seedSystemVersion", { scope: "world", config: false, type: String, default: "" });
+  game.settings.register(NS, "worldSyncPending", { scope: "world", config: false, type: Object, default: {} });
   game.settings.register(NS, "worldSyncVersion", { scope: "world", config: false, type: String, default: "" });
   game.settings.register(NS, "modEffectsRestored", { scope: "world", config: false, type: Boolean, default: false });
   game.settings.register(NS, "sigilliteTalentsFix", { scope: "world", config: false, type: Number, default: 0 });

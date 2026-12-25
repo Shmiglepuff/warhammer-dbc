@@ -11,7 +11,7 @@ import { resolveShipCrewTalents } from "../constants/void-crew-talents.mjs";
 import { shipMoraleMaximum } from "../constants/ship.mjs";
 import { evalTest } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
-import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { chatMode, applyChatMode, replaceFlag } from "../helpers/utils.mjs";
 import { WhDialog as Dialog } from "../helpers/dialog.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
 import {
@@ -106,7 +106,7 @@ function _itemsArray(actor) {
 }
 
 function _readState(shipActor) {
-  let raw = null;
+  let raw;
   try {
     raw = typeof shipActor?.getFlag === "function"
       ? shipActor.getFlag(FLAG_NS, FLAG_KEY)
@@ -130,16 +130,7 @@ function _readState(shipActor) {
 }
 
 async function _writeState(shipActor, state) {
-  if (!shipActor) return;
-  if (typeof shipActor.setFlag === "function") {
-    await shipActor.setFlag(FLAG_NS, FLAG_KEY, state);
-  } else if (typeof shipActor.update === "function") {
-    await shipActor.update({ [`flags.${FLAG_NS}.${FLAG_KEY}`]: state });
-  } else {
-    shipActor.flags ??= {};
-    shipActor.flags[FLAG_NS] ??= {};
-    shipActor.flags[FLAG_NS][FLAG_KEY] = state;
-  }
+  return replaceFlag(shipActor, FLAG_NS, FLAG_KEY, state);
 }
 
 async function _rollDie(sides, forced = null, rng = Math.random) {
@@ -620,8 +611,7 @@ export async function manifestVoidPsychicTechnique(shipActor, techniqueKey, {
               if (ex.id in nextFt) { delete nextFt[ex.id]; changed = true; }
             }
             if (changed) {
-              if (typeof shipActor.setFlag === "function") await shipActor.setFlag(FLAG_NS, "fireTurns", nextFt);
-              else if (typeof shipActor.update === "function") await shipActor.update({ "flags.warhammer-dbc.fireTurns": nextFt });
+              await replaceFlag(shipActor, FLAG_NS, "fireTurns", nextFt);
             }
           }
         }
@@ -733,6 +723,9 @@ export async function resetVoidPsychicLimits(shipActor, { combat = true, encount
 export async function tickVoidPsychicAtTurnStart(shipActor, { resetCombat = false } = {}) {
   if (!shipActor || shipActor.type !== "ship") return { expired: [], active: [], tempVS: 0, combatReset: false };
   const st = _readState(shipActor);
+  if (!st.tempVS && !Object.keys(st.active).length && !(resetCombat && Object.keys(st.usedCombat).length)) {
+    return { expired: [], active: [], tempVS: 0, combatReset: Boolean(resetCombat) };
+  }
   const expired = [];
   const nextActive = {};
   for (const [k, eff] of Object.entries(st.active)) {

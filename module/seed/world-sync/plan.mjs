@@ -70,11 +70,14 @@ function matchEliteTraitToCanonical(item, wantTraits) {
     || null;
 }
 
+const FEAR_TRAIT = /^(?:Fear|Страх)(?![\p{L}\p{N}_])/iu;
+
 function isFixedFreeTraitName(item, freeTokens) {
   const nk = normSyncName(item.name);
   const ek = enHalf(item.name);
   for (const tok of freeTokens) {
     const base = tok.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    if (FEAR_TRAIT.test(base) && FEAR_TRAIT.test(item.name)) return true;
     const bn = normSyncName(base);
     if (bn && (nk.startsWith(bn) || ek === bn || ek.startsWith(bn))) return true;
   }
@@ -205,6 +208,7 @@ function planEliteSync(actor, catalog, items, { actorPatch, mergeItemUpdate, ite
     // Переименовать флаг eliteGrant на всех предметах переименованного архетипа.
     if (prevName !== newName) {
       for (const it of items) {
+        if (getFlagSafe(it, "lockSync") === true) continue;
         const g = getFlagSafe(it, "eliteGrant");
         if (g && normSyncName(g) === normSyncName(prevName)) {
           mergeItemUpdate({ _id: it.id ?? it._id, [`flags.${NS}.eliteGrant`]: newName });
@@ -377,7 +381,7 @@ function planEliteSync(actor, catalog, items, { actorPatch, mergeItemUpdate, ite
     // 1c. Фиксированные Unnatural X (+N) и Fear (N) из freeTraits (обновляем рейтинг, если изменился в книге).
     for (const rawTok of freeTokens) {
       if (/\s+или\s+/i.test(rawTok)) continue;
-      const fm = rawTok.match(/^Fear\s*\(\+?(\d+)\)$/i);
+      const fm = rawTok.match(/^(?:Fear|Страх)\s*\(\+?(\d+)\)$/i);
       if (fm) {
         const wantFear = Number(fm[1]) || 0;
         const ex = items.find(it =>
@@ -385,7 +389,7 @@ function planEliteSync(actor, catalog, items, { actorPatch, mergeItemUpdate, ite
           && !handledEliteTraitIds.has(it.id ?? it._id)
           && getFlagSafe(it, "lockSync") !== true
           && nameVariants.has(normSyncName(getFlagSafe(it, "eliteGrant") || ""))
-          && /^(?:Fear|Страх)\b/i.test(it.name || "")
+          && FEAR_TRAIT.test(it.name || "")
         );
         const curFear = Number(ex?.system?.effects?.fearRating) || Number(ex?.system?.rating) || 0;
         if (ex && wantFear > 0 && curFear !== wantFear) {

@@ -8,6 +8,7 @@
 //  Строго L3 (combat): импортирует только constants/ и helpers/.
 // ════════════════════════════════════════════════════════════════════════
 
+import { replaceFlag } from "../helpers/utils.mjs";
 import { SHIP_MANEUVERS, SHIP_LONG_ACTIONS } from "../constants/ship-combat.mjs";
 import { shipMoraleMaximum, isShipNodeDown } from "../constants/ship.mjs";
 import {
@@ -32,7 +33,7 @@ function _itemsArray(actor) {
 }
 
 function _readMap(actor) {
-  let raw = null;
+  let raw;
   try {
     raw = typeof actor?.getFlag === "function"
       ? actor.getFlag(FLAG_NS, FLAG_KEY)
@@ -49,16 +50,7 @@ function _readMap(actor) {
 }
 
 async function _writeMap(actor, map) {
-  if (!actor) return;
-  if (typeof actor.setFlag === "function") {
-    await actor.setFlag(FLAG_NS, FLAG_KEY, map);
-  } else if (typeof actor.update === "function") {
-    await actor.update({ [`flags.${FLAG_NS}.${FLAG_KEY}`]: map });
-  } else {
-    actor.flags ??= {};
-    actor.flags[FLAG_NS] ??= {};
-    actor.flags[FLAG_NS][FLAG_KEY] = map;
-  }
+  return replaceFlag(actor, FLAG_NS, FLAG_KEY, map);
 }
 
 async function _rollSum(count, sides, { forcedRoll = null, rng = Math.random } = {}) {
@@ -331,8 +323,7 @@ export async function persistBridgeOrderEffect(actor, key, result = {}, opts = {
         if (ft && typeof ft === "object" && burning.id in ft) {
           const nextFt = { ...ft };
           delete nextFt[burning.id];
-          if (typeof actor.setFlag === "function") await actor.setFlag(FLAG_NS, "fireTurns", nextFt);
-          else if (typeof actor.update === "function") await actor.update({ "flags.warhammer-dbc.fireTurns": nextFt });
+          await replaceFlag(actor, FLAG_NS, "fireTurns", nextFt);
         }
       }
       expiresOn = "endOfTurn";

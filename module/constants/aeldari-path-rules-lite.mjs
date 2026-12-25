@@ -84,3 +84,15 @@ export function pathSkillStatus(system, id) {
 
 export const friendlier = cat => cat === "enemy" ? "neutral" : "ally";
 export const forbiddenCor = rank => 1 + (FORBIDDEN_COR_X[rank] || 0);
+
+const RANK_KEYS = ["untrained", "knows", "trained", "veteran", "expert"];
+export function calcForbiddenCor(system, id, oldRank, newRank) {
+  const o = RANK_KEYS.indexOf(oldRank || "untrained");
+  const n = RANK_KEYS.indexOf(newRank || "untrained");
+  if (n <= o) return null;
+  const st = pathSkillStatus(system, id);
+  if (!st.forbidden) return null;
+  let gain = 0;
+  for (let r = o + 1; r <= n; r++) gain += forbiddenCor(RANK_KEYS[r]);
+  return { gain, sources: st.sources };
+}

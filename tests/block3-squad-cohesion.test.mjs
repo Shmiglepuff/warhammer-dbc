@@ -361,7 +361,7 @@ test("buildSquadAbilityActiveEffect & buildSoloPassiveActiveEffect produce valid
   assert.equal(marine.system.absorption.body, 10, "+2 AP applied to body absorption (8 -> 10)");
   assert.equal(marine.system.characteristics.wp.total, 50, "+10 WP applied (40 -> 50)");
 
-  // Solo Passive AE test (Deathwatch: +1 Init, +10 Per)
+  // Solo Passive AE test (Deathwatch: +1 Init, +10 Awareness)
   const soloAe = buildSoloPassiveActiveEffect("deathwatch");
   assert.equal(soloAe.flags[NS].squadModeManaged, true);
   assert.equal(soloAe.flags[NS].squadModeKind, "solo");
@@ -372,7 +372,25 @@ test("buildSquadAbilityActiveEffect & buildSoloPassiveActiveEffect produce valid
   const soloRes = applyActiveEffectsToDerived(scout);
   assert.equal(soloRes.appliedCount, 2);
   assert.equal(scout.system.initiative, 5, "+1 Initiative from Deathwatch Solo Passive");
-  assert.equal(scout.system.characteristics.per.total, 45, "+10 Per from Deathwatch Solo Passive");
+  assert.equal(scout.system.characteristics.per.total, 35, "Awareness must not boost every Perception skill");
+  assert.equal(scout.system.skills.awareness.total, 45);
+  assert.equal(scout.system.skills.awareness.miscBonus, 10);
+  applyActiveEffectsToDerived(scout);
+  assert.equal(scout.system.skills.awareness.total, 45, "No stacking on repeated preparation");
+  scout.effects = [];
+  applyActiveEffectsToDerived(scout);
+  assert.equal(scout.system.skills.awareness.total, 35);
+  assert.equal(scout.system.skills.awareness.miscBonus, undefined);
+
+  const regroup = buildSquadAbilityActiveEffect("regroup");
+  // Saved effects from 0.9.17 used the whole Agility characteristic.
+  regroup.changes = [{ key: "wda.char.ag.mod", mode: 2, value: "10" }];
+  scout.effects.push(regroup);
+  const ag = scout.system.characteristics.ag.total;
+  applyActiveEffectsToDerived(scout);
+  assert.equal(scout.system.characteristics.ag.total, ag);
+  assert.equal(scout.system.skills.dodge.total, 50);
+  assert.equal(scout.system.skills.dodge.miscBonus, 10);
 
   assert.equal(buildSquadAbilityActiveEffect("nonexistent_id"), null);
 });
@@ -483,9 +501,13 @@ test("end-to-end Squad Cohesion lifecycle: populate, Solo/Squad AE sync, ability
     assert.ok(!lastChat.content.includes("<Титус>"), "Chat HTML must escape angle brackets");
 
     // 4. Activate regroup (cost 1) -> clears pinned on a1, deducts 1 Cohesion (6 -> 5)
+    a1.system.conditions.stunned = true;
+    a1.system.conditions.stunnedRounds = 3;
     const regRes = await activateSquadAbility("regroup", { actor: a1 });
     assert.equal(regRes.ok, true);
     assert.equal(regRes.state.cohesion, 5);
+    assert.equal(a1.system.conditions.stunnedRounds, 0);
+    assert.equal(a1.system.conditions.stunned, false);
     assert.equal(a1.system.conditions.pinned, false, "Regroup clears pinned on squad members");
 
     // 5. Adjust Cohesion down to 0, verify clamping & refusal of unaffordable ability

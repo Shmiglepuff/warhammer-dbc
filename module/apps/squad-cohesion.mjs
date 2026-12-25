@@ -13,6 +13,7 @@ import {
   buildSquadAbilityActiveEffect, buildSoloPassiveActiveEffect,
   getActorSquadModeSummary
 } from "../constants/squad-mode.mjs";
+import { CONDITIONS_DEF } from "../constants/conditions.mjs";
 import { NS, esc } from "../helpers/html.mjs";
 import { applyChatMode, chatMode, getSystemSetting } from "../helpers/utils.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
@@ -313,7 +314,11 @@ export async function activateSquadAbility(abilityId, { actor = null, postChat =
         const memberActor = _resolveSquadActor(m.actorId);
         if (!memberActor || typeof memberActor.update !== "function") continue;
         const patch = {};
-        for (const cKey of clears) if (memberActor.system?.conditions?.[cKey]) patch[`system.conditions.${cKey}`] = false;
+        for (const cKey of clears) {
+          if (memberActor.system?.conditions?.[cKey]) patch[`system.conditions.${cKey}`] = false;
+          const level = CONDITIONS_DEF[cKey]?.levelField;
+          if (level && memberActor.system?.conditions?.[level]) patch[`system.conditions.${level}`] = 0;
+        }
         if (Object.keys(patch).length) { try { await memberActor.update(patch); } catch { /* ignore */ } }
       }
     }
@@ -527,7 +532,7 @@ export async function populatePartyMembers() {
   });
 }
 
-async function _handleGmSquadAction(payload, requester) {
+export async function handleGmSquadAction(payload, requester) {
   const g = globalThis.game;
   if (!isPlainObject(payload) || !requester || !g?.user || g.user !== g.users?.activeGM) return;
   const st = loadSquadModeState();
@@ -567,7 +572,7 @@ export function registerSquadCohesion() {
     }
   }
   if (!_registered) {
-    registerGmRequestHandler(SQUAD_GM_ACTION, _handleGmSquadAction);
+    registerGmRequestHandler(SQUAD_GM_ACTION, handleGmSquadAction);
     _registered = true;
   }
   return true;
