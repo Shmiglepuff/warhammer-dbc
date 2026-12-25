@@ -340,7 +340,7 @@ function turnPanel(combat) {
         else if (wg?.arcOk === false) tagBits.push("вне дуги");
         else if (wg?.band != null) tagBits.push(wg.band > 0 ? `+${wg.band}` : `${wg.band}`);
         const tagHtml = tagBits.length ? `<em class="whc-act-tag">${esc(tagBits.join("·"))}</em>` : "";
-        const tip = `Огонь из батареи: ${w.name}${wg?.arcOk === false ? " (цель вне дуги)" : wg?.outOfRange ? " (вне 2× дальности)" : ""}`;
+        const tip = `Огонь из батареи: ${w.name}${wg?.arcOk === false ? " (цель вне дуги)" : wg?.outOfRange ? " (вне максимальной дальности)" : ""}`;
         acts.push(`<button type="button" class="whc-act${oob ? " whc-oob" : ""}" data-whc="attack" data-item="${w.id}" data-tooltip="${esc(tip)}">${gi("crosshair", { cls: "gi-sm" })}${esc(label)}${tagHtml}</button>`);
       } else {
         acts.push(`<button type="button" class="whc-act" data-whc="attack" data-item="${w.id}" data-tooltip="ЛКМ — выбрать цель и диалог атаки · Shift+ЛКМ — ⚡ Быстрая атака по текущей цели">${gi(ranged ? "crosshair" : "crossed-swords", { cls: "gi-sm" })}${esc(label)}</button>`);
@@ -500,7 +500,7 @@ async function _runTrackerAction(btn, actor, combat, ev = null) {
 }
 
 let _rerender = null;
-const rerender = () => {
+function rerender() {
   const hasMain = Boolean(ui.combat?.rendered);
   const hasPop = Boolean(ui.combat?.popout?.rendered);
   if (!hasMain && !hasPop) return;
@@ -509,7 +509,7 @@ const rerender = () => {
     if (ui.combat?.rendered) ui.combat.render();
     if (ui.combat?.popout?.rendered) ui.combat.popout.render();
   }, 120);
-};
+}
 const inCombat = (actor) => !!actor && (game.combat?.combatants ?? []).some(c =>
   actor.token ? c.tokenId === actor.token.id : c.actor === actor
 );

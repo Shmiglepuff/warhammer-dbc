@@ -37,6 +37,7 @@ export function sightParryModifier(defender, message) {
   return mark?.from === who && mark.failed && mark.round === game.combat.round ? -20 : 0;
 }
 
+const warn = s => ui.notifications.warn(s);
 async function startGaze(actor, fight) {
   const selected = targetsFor(actor);
   if (selected.length !== 1 || !selected[0].isOwner || !selected[0].sheet?._rollFear)
@@ -76,7 +77,6 @@ const sourceFor = actor => {
 function targetsFor(actor) {
   return [...new Set([...(game.user.targets || [])].map(t => t.actor).filter(a => a && a !== actor))];
 }
-const warn = s => ui.notifications.warn(s);
 const locked = new WeakSet();
 export function nightTools(actor, item, {edit}) {
   const key = keyOf(item);

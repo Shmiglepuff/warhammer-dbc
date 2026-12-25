@@ -29,6 +29,9 @@ function _defaultWindowSize() {
   };
 }
 
+let _instance = null;
+let _snRaf = 0;
+
 export class SceneNexus extends WhAppBase {
   static get defaultOptions() {
     const { width, height } = _defaultWindowSize();
@@ -567,7 +570,7 @@ export class SceneNexus extends WhAppBase {
   }
 
   async close(options) {
-    if (_snRaf) {
+    if (_instance === this && _snRaf) {
       cancelAnimationFrame(_snRaf);
       _snRaf = 0;
     }
@@ -576,13 +579,11 @@ export class SceneNexus extends WhAppBase {
   }
 }
 
-let _instance = null;
 export function openSceneNexus() {
   if (!_instance) _instance = new SceneNexus();
   _instance.render(true);
   return _instance;
 }
-let _snRaf = 0;
 export function refreshSceneNexus() {
   if (!_instance?.rendered || _snRaf) return;
   _snRaf = requestAnimationFrame(() => {

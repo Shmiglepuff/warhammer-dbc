@@ -47,7 +47,7 @@ export async function setEngineStateFlag(actor, key, mode = "set", value = true,
   const prev = actor.getFlag?.(SYS, "lengState") || {};
   const next = { ...prev };
   let outVal;
-  if (mode === "toggle") { outVal = !Boolean(prev[key]); next[key] = outVal; }
+  if (mode === "toggle") { outVal = !prev[key]; next[key] = outVal; }
   else if (mode === "inc") {
     const raw = (Number(prev[key]) || 0) + (Number(value) || 1);
     outVal = max != null ? Math.min(Number(max), raw) : raw;
@@ -167,7 +167,7 @@ export async function applyEngineActiveEffect(targetActor, aeSpec, { sourceName 
       }
     }
   };
-  let created = null;
+  let created;
   if (typeof targetActor.createEmbeddedDocuments === "function") {
     const res = await targetActor.createEmbeddedDocuments("ActiveEffect", [aeData]);
     created = Array.isArray(res) ? res[0] : res;

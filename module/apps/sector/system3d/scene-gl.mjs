@@ -410,7 +410,7 @@ export function renderSystemSceneGL(S3D, {
       const kindIdx = SYSTEM_ZONE_KIND_INDEX[z.kind] ?? 1;
       const hi = (D.sysZoneId === z.id) ? 1.0 : (S3D.hoverId === z.id ? 0.55 : 0.0);
       const op = z.hidden ? 0.54 : 1.0;
-      let qx = 0, qz = 0, hx = 220, hz = 220;
+      let qx, qz, hx, hz;
       if (shapeIdx === 0) {
         const pad = Math.max(z.rx, z.rz) * 1.38 + 36;
         qx = z.x; qz = z.z; hx = pad; hz = pad;

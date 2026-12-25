@@ -55,9 +55,7 @@ export function resolvePsyCastPreview(actorSys, powerSys) {
     return baseVal + rankBon + (Number(sk?.misc) || 0);
   };
 
-  let baseVal = 0;
-  let abbr = "";
-  let fullLabel = "";
+  let baseVal, abbr, fullLabel;
   if (key === "psyniscience") {
     baseVal = skillTotal("psyniscience", "per");
     abbr = "Псин";

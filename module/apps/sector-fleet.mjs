@@ -82,8 +82,8 @@ export function fleetList(A, { isGM = isGmView() } = {}) {
 
 /** Навигатор на борту: офицер-навигатор (подраса или должность), иначе — любой навигатор игроков. */
 export function shipNavigator(ship) {
-  const officers = (Array.isArray(ship?.system?.officers) ? ship.system.officers : []).filter(o => o.uuid);
-  const actorOf = o => { let doc = null; try { doc = fromUuidSync(o.uuid); } catch (e) { doc = null; } return doc?.actor ?? doc; };
+  const officers = (Array.isArray(ship?.system?.officers) ? ship.system.officers : []).filter(o => o?.uuid);
+  const actorOf = o => { try { const doc = fromUuidSync(o.uuid); return doc?.actor ?? doc; } catch { return null; } };
   // Сначала — тот, кто стоит на должности Навигатора; затем любой навигатор-подраса на борту.
   for (const pass of [o => /навигат|navigat/i.test(o.title || ""), o => actorOf(o)?.system?.subrace === "navigator"]) {
     const o = officers.find(x => pass(x) && actorOf(x));
@@ -170,6 +170,7 @@ function currentVeilTotal() {
   try { return veilTotal(resolveVeilContainer(canvas?.scene ?? game.scenes?.current).read()); } catch (e) { return 0; }
 }
 
+const orbitRunning = new WeakSet();
 let _courseBusy = false;
 
 /**
@@ -545,7 +546,6 @@ async function flyToOrbit(ctx,ship,e,sysActor,bodyId,hdw) {
   if (notes.length) await ChatMessage.create({speaker:{alias:"Встречи в пути"},whisper:ChatMessage.getWhisperRecipients("GM").map(u=>u.id),content:notes.join("")});
 }
 
-const orbitRunning = new WeakSet();
 /** Перелёт по таблице VL / HDW. Режим старых карт сохранён для актёров без HDW. */
 export async function orbitShip(ctx, shipId, sysActor, bodyId) {
   if (!game.user.isGM) return;

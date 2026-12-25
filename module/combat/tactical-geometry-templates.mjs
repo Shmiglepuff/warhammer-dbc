@@ -323,7 +323,7 @@ export function resolveCanvasTemplateTargets({
   if (!shape && isSpray && atkTok) {
     const aC = _extractCenter(atkTok, g.gridSize);
     const tC = primaryTgt ? _extractCenter(primaryTgt, g.gridSize) : null;
-    let dirDeg = 0;
+    let dirDeg;
     if (aC && tC && (tC.x !== aC.x || tC.y !== aC.y)) {
       dirDeg = _normalizeAngleDeg(Math.atan2(tC.y - aC.y, tC.x - aC.x) * 180 / Math.PI);
     } else {

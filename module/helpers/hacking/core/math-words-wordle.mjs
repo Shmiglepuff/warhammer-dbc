@@ -65,8 +65,8 @@ function parseCustomMathItems(raw, rng) {
 }
 
 function makeMathItem(level, rng) {
-  let expr = "";
-  let answer = 0;
+  let expr;
+  let answer;
   const traps = [];
   if (level <= 2) {
     const isAdd = rng() < 0.55;

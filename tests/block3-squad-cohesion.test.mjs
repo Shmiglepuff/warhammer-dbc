@@ -649,3 +649,45 @@ test("Block 3B files satisfy line budget, L1 boundary, zero Cyrillic \\b/\\w, ze
   // Zero white backgrounds in CSS
   assert.ok(!/background(?:-color)?\s*:\s*(?:#fff(?:fff)?\b|white\b|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))/i.test(cssSrc));
 });
+
+test("failed squad operations preserve orders, conditions, manual effects and cohesion on all members", async t => {
+  const members = ["a", "b"].map(id => makeMockActor({ id, stunned: true, pinned: true }));
+  for (const actor of members) {
+    actor.system.conditions.stunnedRounds = 3;
+    actor.effects.push({ id: "manual", flags: {} });
+  }
+  const [a, b] = members;
+  const env = setupMockFoundry(members);
+  t.after(() => env.restore());
+  t.mock.method(console, "warn", () => {});
+  const order = id => activateSquadAbility(id, { actor: a, postChat: false });
+  await saveSquadModeState({ leaderId: a.id, members: members.map(actor => actor.id), cohesion: 9, maxCohesion: 9 });
+  assert.equal((await order("bolter_assault")).ok, true);
+  const original = loadSquadModeState();
+  assert.equal(original.cohesion, 6);
+  for (const [target, method, refused] of [
+    [b, "createEmbeddedDocuments", []],
+    [b, "deleteEmbeddedDocuments", []],
+    [b, "update", null],
+    [game.settings, "set", original]
+  ]) {
+    const reject = t.mock.method(target, method, async () => refused, { times: 1 });
+    const result = await order("regroup");
+    reject.mock.restore();
+    assert.equal(result.ok, false, method);
+    assert.deepEqual(loadSquadModeState(), original);
+    for (const actor of members) {
+      assert.deepEqual(actor.system.conditions, { pinned: true, stunned: true, stunnedRounds: 3 });
+      assert.deepEqual(actor.effects.map(e => e.flags[NS]?.squadModeAbilityId ?? e.id), ["manual", "bolter_assault"]);
+    }
+  }
+  const [regroup, oath] = await Promise.all([order("regroup"), order("oath_of_moment")]);
+  assert.ok(regroup.ok && oath.ok);
+  assert.equal(loadSquadModeState().cohesion, 3);
+  assert.deepEqual(await syncActorSquadEffects(a), { removed: 0, created: 0 });
+  for (const actor of members) {
+    assert.equal(actor.effects.length, 2);
+    assert.equal(actor.system.conditions.stunnedRounds, 0);
+    assert.equal(actor.system.conditions.pinned, false);
+  }
+});

@@ -28,8 +28,9 @@ import { esc } from "../../helpers/html.mjs";
 import { actorDaemonFeatures, computeWarpInstabilityResult } from "../../constants/daemon-automation.mjs";
 const _loadDaemonActions = () => import("../daemon-actions.mjs");
 
-// v13+/v14: FilePicker живёт в foundry.applications.apps (берём реализацию лениво — её могут подменить модули).
-const FilePicker = class { constructor(o) { return new foundry.applications.apps.FilePicker.implementation(o); } };
+// Набор путей сигилов богов (для отличия сигила от пользовательского арта в _setAvatar).
+// Хуки preCreateActor / updateActor перенесены в module/hooks/document-lifecycle.mjs.
+const SIGIL_PATHS = new Set(DEMON_ALLEGIANCES.map(a => allegianceMeta(a.key).sigil));
 
 // Повторяемые дары Герольда (Книга Хаоса): Смертоносность и Договор Кузницы Душ.
 const REPEATABLE_GIFTS = new Set(["hg_1", "hg_11"]);
@@ -490,7 +491,7 @@ class DaemonRuntimeMethods {
   }
 
   _pickAvatar() {
-    const FP = foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+    const FP = foundry.applications.apps.FilePicker.implementation ?? foundry.applications.apps.FilePicker;
     const fp = new FP({ type: "image", current: this.actor.img, callback: p => this._setAvatar(p) });
     if (typeof fp.browse === "function") fp.browse();
     else fp.render({ force: true });
@@ -771,11 +772,6 @@ class DaemonRuntimeMethods {
     return total;
   }
 }
-
-// Набор путей сигилов богов (для отличия сигила от пользовательского арта в _setAvatar).
-// Хуки preCreateActor / updateActor перенесены в module/hooks/document-lifecycle.mjs.
-const SIGIL_PATHS = new Set(DEMON_ALLEGIANCES.map(a => allegianceMeta(a.key).sigil));
-
 
 const _mixed = new WeakSet();
 export function attachDaemonMixins(SheetClass) {

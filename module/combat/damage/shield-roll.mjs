@@ -562,8 +562,8 @@ export async function rollActiveShield(actor, {
   const typeLabel    = typeLabels[shieldType]    ?? shieldType;
   const natureLabel  = natureLabels[shieldNature] ?? shieldNature;
 
-  let resultLabel = "";
-  let resultClass = "";
+  let resultLabel;
+  let resultClass;
   if (overloaded) {
     resultLabel = `Бросок <b>${rv}</b> ≤ Рейтинг <b>${rating}</b> — попадание аннулировано, но щит перегружен (≤ ${threshold}) и выключен!`;
     resultClass = "roll-warning";

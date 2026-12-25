@@ -16,8 +16,6 @@ import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
 import { resolveHudWeaponIcon } from "../../helpers/hud-icons.mjs";
-// v13+/v14: FilePicker живёт в foundry.applications.apps (берём реализацию лениво — её могут подменить модули).
-const FilePicker = class { constructor(o) { return new foundry.applications.apps.FilePicker.implementation(o); } };
 
 const CHAR_ORDER = ["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel"];
 // Общие модификаторы атаки Орды (без Прицеливания и Избирательных — их у Орд нет).
@@ -81,7 +79,7 @@ export class HordeRuntimeMethods {
 
     // Портрет отряда: выбор изображения через файл-пикер.
     el.querySelector(".horde-portrait")?.addEventListener("click", () => {
-      const FP = foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+      const FP = foundry.applications.apps.FilePicker.implementation ?? foundry.applications.apps.FilePicker;
       const fp = new FP({
         type: "image",
         current: this.actor.img || "",

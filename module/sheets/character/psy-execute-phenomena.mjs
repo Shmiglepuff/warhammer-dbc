@@ -88,7 +88,7 @@ export async function resolveLoyalAndAstralEffects({
       loyalNotes.push(`Искажение послания (<b>3+ Провала — авто-Крик 10+</b>): <b>${esc(d.name)}.</b> ${d.text}`);
     } else {
       const { ASTRO_DISTORTION } = await import("../../constants/psyker.mjs");
-      let formula = "1d8";
+      let formula;
       if (!success) {
         const extra = Math.max(0, deg - 1) + astroDistMod;
         formula = extra > 0 ? `1d10 + ${extra}` : (extra < 0 ? `1d10 - ${Math.abs(extra)}` : "1d10");
@@ -158,7 +158,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
     toadNotes.push(`Феномен при провале (k=${failK}): 1d100 = ${fr.total}, нужно ${need}+ → ${phenomena ? "<b>Феномен</b>" : "нет"}`);
   }
 
-  let phenSection = "";
+  let phenSection;
   let perilTriggered = false;
   let lastPhenVal = 0;
   if (phenomena) {

@@ -271,8 +271,8 @@ export function computeShipArcAndRange(shipActor, attackerToken, targetToken, gr
 
   let dist = null;
   const grid = gridOverride || (globalThis.canvas?.ready ? {
-    size: globalThis.canvas.dimensions?.size || 100,
-    distance: globalThis.canvas.dimensions?.distance || 1,
+    size: globalThis.canvas.dimensions?.size,
+    distance: globalThis.canvas.dimensions?.distance,
     units: String(globalThis.canvas.scene?.grid?.units || "").trim(),
     measure: (p1, p2) => globalThis.canvas.grid?.measurePath?.([p1, p2])?.distance
   } : null);
@@ -280,8 +280,9 @@ export function computeShipArcAndRange(shipActor, attackerToken, targetToken, gr
   if (grid?.measure) {
     try { dist = grid.measure(a, b); } catch { dist = null; }
   }
-  if (dist == null && grid?.size) {
-    dist = Math.hypot(b.x - a.x, b.y - a.y) / grid.size * (Number(grid.distance) || 1);
+  if (!Number.isFinite(dist) || dist < 0) {
+    const { size, distance = 1 } = grid ?? {};
+    dist = size > 0 && distance > 0 ? Math.hypot(b.x - a.x, b.y - a.y) / size * distance : null;
   }
   const units = String(grid?.units || "").trim();
   if (dist != null && Number.isFinite(dist)) {
@@ -290,22 +291,27 @@ export function computeShipArcAndRange(shipActor, attackerToken, targetToken, gr
     out.isVU = /пе|vu|void/i.test(units);
   }
 
-  out.evaluateWeapon = (item) => _evalWeaponGeo(item, shipActor, out.relBearing, out.dist, out.isVU);
+  // Сравниваем с границами до округления. Для диалога дальность уже включает профиль боеприпаса.
+  out.evaluateWeapon = (item, overrides) => _evalWeaponGeo(item, shipActor, out.relBearing, dist, out.isVU, overrides);
   return out;
 }
 
-function _evalWeaponGeo(item, shipActor, relBearing, dist, isVU) {
+function _evalWeaponGeo(item, shipActor, relBearing, dist, isVU, overrides = {}) {
   const w = item?.system ? effectiveWeapon(item.system) : (item || {});
-  const props = resolveShipWeaponProperties(item, shipActor);
+  const props = overrides.props ?? resolveShipWeaponProperties(item, shipActor);
   const arc = String(item?.system?.weapon?.arc || w.arc || "");
-  const range = Math.max(0, (Number(w.range) || 0) + props.rangeBonus);
+  const range = Math.max(0, overrides.range ?? ((Number(w.range) || 0) + props.rangeBonus));
+  const hasVoidBallistics = Boolean(shipActor?.system?.derived?.crewTalents?.flags?.voidBallistics);
+  const maxRange = range * (hasVoidBallistics ? 3 : 2);
   const arcOk = evaluateShipWeaponArc(item, shipActor?.system?.derived?.shipType || shipActor?.system?.shipType, relBearing);
   let band = null;
   let outOfRange = false;
   if (isVU && dist != null && range > 0) {
-    if (dist > range * 2) {
+    if (dist > maxRange) {
       outOfRange = true;
       band = props.ignoreLongRange ? 0 : -10;
+    } else if (dist > range * 2) {
+      band = -30;
     } else if (dist < range / 2) {
       band = 10;
     } else if (dist <= range) {
@@ -319,6 +325,7 @@ function _evalWeaponGeo(item, shipActor, relBearing, dist, isVU) {
     arcAbbr: SHIP_ARC_ABBR[arc] || "",
     arcOk,
     range,
+    maxRange,
     rangeBonus: props.rangeBonus,
     ignoreLongRange: props.ignoreLongRange,
     band,

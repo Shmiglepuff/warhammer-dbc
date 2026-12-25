@@ -1160,10 +1160,10 @@ export function resolveHaggleOutcome({
 
   const baseRatio = deal?.coverageRatio ?? 1;
   let shiftPct = 0;
-  let verdict = "counterOffer";
-  let verdictLabel = "Контрпредложение";
+  let verdict;
+  let verdictLabel;
   let repDelta = 0;
-  let note = "";
+  let note;
 
   if (netDos > 0 && pRes.success) {
     shiftPct = Math.min(tac.maxShift, netDos * tac.shiftPerDos);

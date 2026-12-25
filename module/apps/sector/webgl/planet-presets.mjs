@@ -200,7 +200,7 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     };
   }
 
-  let key = "";
+  let key;
   const isStarSpec = bodyType === "star" || opts.asStar || (!bodyType && !role && ["blackhole", "whitehole", "redhole"].includes(starClass));
   if (isStarSpec) {
     if (starClass === "blackhole") key = "blackHole";

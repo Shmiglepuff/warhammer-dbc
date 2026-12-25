@@ -143,9 +143,9 @@ export function evaluateTerminalState(actor) {
     : "ENTITY";
 
   // ── Целостность (Раны / Корпус корабля / Структура техники / Магнитуда Орды) ──
-  let wVal = 0;
-  let wMax = 0;
-  let wCrit = 0;
+  let wVal;
+  let wMax;
+  let wCrit;
   if (actor.type === "ship") {
     wVal = Number(sys.hullIntegrity?.value ?? sys.hull?.value ?? 0);
     wMax = Number(sys.hullIntegrity?.max || sys.derived?.hullIntegrityMax || sys.hull?.max || 0);

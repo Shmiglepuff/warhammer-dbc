@@ -57,7 +57,7 @@ function _buildSheetIconCacheKey(item, skin, folderHint) {
   const name = String(item?.name || "");
   const skinArg = skin === undefined ? "~" : String(skin);
   const customSkin = item?.flags?.["warhammer-dbc"]?.skin ?? "";
-  let extra = "";
+  let extra;
   if (type === "weapon" || type === "armor" || type === "forcefield") {
     const p = item?.parent || item?.actor;
     const ps = p?.system;

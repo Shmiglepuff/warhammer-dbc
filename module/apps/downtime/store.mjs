@@ -172,7 +172,7 @@ function _enqueueWrite(fn) {
 }
 
 export function loadDowntimeState() {
-  let raw = null;
+  let raw;
   try { raw = globalThis.game?.settings?.get?.(NS, DOWNTIME_SETTING); } catch { raw = null; }
   return normalizeDowntimeState(raw);
 }

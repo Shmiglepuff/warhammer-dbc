@@ -314,7 +314,7 @@ async function commit(actor, before, items, source, desired, previous, state) {
     const rollback = [...edits.filter(e => equal(e.after,e.path.split(".").slice(1).reduce((p,k)=>p?.[k],sourceOf(actor))))
       .map(e=>({...e,after:e.before})), ...diff(current(actor),previous,FLAG)];
     if (rollback.length) await attempt(() => actor.update(patch(rollback)));
-    if (failures.length) throw new AggregateError([error,...failures],"Прошивка прервана. Не удалось полностью восстановить лист.");
+    if (failures.length) throw new AggregateError([error,...failures],"Прошивка прервана. Не удалось полностью восстановить лист.", { cause: error });
     throw error;
   }
 }

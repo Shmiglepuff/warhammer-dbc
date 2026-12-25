@@ -432,7 +432,7 @@ export function buildOuterWildsSvg(langId, seed = 0, { decoded = false, partial 
   const stateCls = decoded ? "is-decoded" : (partial ? "is-partial" : "is-locked");
   const kind = script.spiralKind;
 
-  let mainPath = "";
+  let mainPath;
   const branches = [];
   const nodes = [];
 
@@ -483,7 +483,7 @@ export function buildOuterWildsSvg(langId, seed = 0, { decoded = false, partial 
   } else if (kind === "cartouche-necron") {
     // Строгий ступенчатый картуш Некронтир с ортогональными отводами и квадратными узлами
     let x = 14;
-    let y = 22;
+    const y = 22;
     mainPath = `M ${x} ${y}`;
     for (let i = 0; i < 8; i++) {
       const stepX = 32 + Math.round(rand() * 10);
@@ -494,7 +494,6 @@ export function buildOuterWildsSvg(langId, seed = 0, { decoded = false, partial 
       }
       nodes.push([Number((x + stepX * 0.5).toFixed(1)), nextY, "2.2"]);
       x += stepX;
-      y = nextY;
       if (x > 292) break;
     }
   } else if (kind === "wave-binary") {

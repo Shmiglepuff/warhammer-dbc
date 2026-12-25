@@ -164,18 +164,6 @@ const PATH_KEY_ALIASES = Object.freeze({
   titanhelm: "titanHelm", "путь рулевого титана": "titanHelm"
 });
 
-function _canonicalPathKey(rawKey) {
-  const raw = String(rawKey || "").trim();
-  if (!raw) return "";
-  if (
-    WARRIOR_ASPECT_SPECS[raw] || MINOR_ASPECT_SPECS[raw]
-    || SEER_PATH_SPECS[raw] || CIVILIAN_PATH_SPECS[raw]
-  ) return raw;
-  const n = _norm(raw);
-  const compact = n.replace(/[\s_-]+/g, "");
-  return PATH_KEY_ALIASES[n] || PATH_KEY_ALIASES[compact] || raw;
-}
-
 // ── Классификаторы оружия для Аспектов ───────────────────────────────────────
 
 function _weaponHay(weapon) {
@@ -283,7 +271,7 @@ function _rawPathRows(actor) {
       if (!row) continue;
       if (typeof row === "string") {
         const key = _canonicalPathKey(row);
-        if (key) list.push({ key, grade: "novice", active: undefined });
+        if (key) list.push({ key, grade: "novice", gradeIdx: _gradeIdx("novice"), active: undefined });
         continue;
       }
       const key = _canonicalPathKey(row.key || row.id || row.name);
@@ -1335,6 +1323,18 @@ export const CIVILIAN_PATH_SPECS = Object.freeze({
     }
   })
 });
+
+function _canonicalPathKey(rawKey) {
+  const raw = String(rawKey || "").trim();
+  if (!raw) return "";
+  if (
+    WARRIOR_ASPECT_SPECS[raw] || MINOR_ASPECT_SPECS[raw]
+    || SEER_PATH_SPECS[raw] || CIVILIAN_PATH_SPECS[raw]
+  ) return raw;
+  const n = _norm(raw);
+  const compact = n.replace(/[\s_-]+/g, "");
+  return PATH_KEY_ALIASES[n] || PATH_KEY_ALIASES[compact] || raw;
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 // 5. Маска Войны (Анн-тхаг) — resolveWarMaskState(actor)

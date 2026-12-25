@@ -59,7 +59,6 @@ export const SCREEN_TEMPLATES = Object.freeze([
 
 function buildSceneWeatherContext(scene, night, needHead) {
   let sceneEnvLabel = "20°C · Ясно";
-  let wxCurKey = "clear";
   let wxActiveKeys = new Set(["clear"]);
   let wxShortLabel = "Ясно";
   let wxBarIcon = "fa-sun";
@@ -86,7 +85,7 @@ function buildSceneWeatherContext(scene, night, needHead) {
       if (ev) {
         const tVal = ev.temp?.value ?? 20;
         const wLbl = ev.weather?.label || "Ясно";
-        wxCurKey = ev.weather?.key || "clear";
+        const wxCurKey = ev.weather?.key || "clear";
         wxActiveKeys = new Set(ev.weather?.keys || [wxCurKey]);
         if (ev.weather?.multi) {
           const firstKey = ev.weather.items?.[0]?.key || wxCurKey;

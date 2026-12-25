@@ -95,7 +95,7 @@ export function collectSystemCartoucheMeta(actor, {
     : "Без светила (глубокая пустота)";
 
   const rawCfg = String(sys.starConfig || "").trim();
-  let starConfigLabel = "";
+  let starConfigLabel;
   if (rawCfg && STAR_CONFIGS[rawCfg]) starConfigLabel = STAR_CONFIGS[rawCfg];
   else if (rawCfg) starConfigLabel = rawCfg;
   else if (stars.length === 0) starConfigLabel = STAR_CONFIGS.starless;

@@ -563,8 +563,8 @@ export async function rollDenyTheWitch(defenderActor, {
   const t = rolled.test;
   const cDeg = Math.max(0, Number(casterDeg) || 0);
 
-  let denied = false;
-  let margin = 0;
+  let denied;
+  let margin;
   if (t.success) {
     if (t.deg > cDeg) {
       denied = true;

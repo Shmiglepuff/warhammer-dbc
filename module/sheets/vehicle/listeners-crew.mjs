@@ -28,7 +28,7 @@ export async function handleDropActor(sheet, event, data) {
     || (data.type === "Token" && data.sceneId && data.tokenId ? `Scene.${data.sceneId}.Token.${data.tokenId}` : null);
   if (!uuid) return false;
 
-  let doc = null;
+  let doc;
   try { doc = await fromUuid(uuid); } catch { doc = null; }
   const occActor = doc?.actor ?? doc;
   if (!occActor || occActor.id === sheet.actor.id) return false;

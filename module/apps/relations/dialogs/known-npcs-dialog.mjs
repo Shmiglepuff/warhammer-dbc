@@ -149,7 +149,6 @@ export function openKnownNpcsManager({ focusNpcId = "", focusPcId = "" } = {}) {
       </div>`;
   };
 
-  let dlg = null;
   const wire = (html) => {
     const root = html?.[0] || html;
     if (!root) return;
@@ -289,7 +288,7 @@ export function openKnownNpcsManager({ focusNpcId = "", focusPcId = "" } = {}) {
     });
   };
 
-  dlg = new WhDialog({
+  const dlg = new WhDialog({
     title: "Знакомые НПС — Допуск для игроков",
     content: renderBody(),
     buttons: {

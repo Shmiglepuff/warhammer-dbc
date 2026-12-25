@@ -22,9 +22,9 @@ const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export async function rollBuiltin40kTable(tableKey, { whisper = true, silent = false } = {}) {
-  let title = "";
-  let subtitle = "";
-  let body = "";
+  let title;
+  let subtitle;
+  let body;
 
   if (tableKey === "crit") {
     const { CRITICAL_TABLES } = await import("../../constants/critical-tables.mjs");

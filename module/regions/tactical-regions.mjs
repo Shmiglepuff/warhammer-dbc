@@ -167,7 +167,7 @@ export function evaluateActorRadiationReduction(actor) {
     if (at !== "drukhari" && !s.drukhari) continue;
     const props = Array.isArray(s.properties) ? s.properties.map(p => String(p).toLowerCase()) : [];
     if (props.includes("open")) continue;
-    if (Boolean(s.helmetOff || isHelmetOffEffective(it))) continue;
+    if (s.helmetOff || isHelmetOffEffective(it)) continue;
     const fullCoverage = (Number(s.head) || 0) > 0 && (Number(s.body) || 0) > 0
       && (Number(s.leftArm) || 0) > 0 && (Number(s.rightArm) || 0) > 0
       && (Number(s.leftLeg) || 0) > 0 && (Number(s.rightLeg) || 0) > 0;

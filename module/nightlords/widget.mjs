@@ -116,7 +116,7 @@ function wire(el) {
         el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
       });
     };
-    const up = () => {
+    function up() {
       if (ended) return;
       ended = true;
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -130,7 +130,7 @@ function wire(el) {
       const finalLeft = startLeft + dx, finalTop = startTop + dy;
       el.style.left = `${finalLeft}px`; el.style.top = `${finalTop}px`;
       try { localStorage.setItem("wh-nl-pos", JSON.stringify({ left: finalLeft, top: finalTop })); } catch (e) { /* нет хранилища */ }
-    };
+    }
     el._endDrag = up;
     addEventListener("pointermove", move, { passive: true });
     addEventListener("pointerup", up);
@@ -143,14 +143,14 @@ function wire(el) {
     const c = el.classList.toggle("collapsed");
     try { localStorage.setItem("wh-nl-collapsed", c ? "1" : "0"); } catch (e) { /* нет хранилища */ }
   };
-  el.querySelectorAll("[data-set]").forEach(b => b.onclick = () => {
+  for (const b of el.querySelectorAll("[data-set]")) b.onclick = () => {
     const st = sceneState(), n = Number(b.dataset.set);
     nightOp({ terror: { set: st.terror === n ? n - 1 : n }, reason: "ГМ выставил Ужас" });
-  });
-  el.querySelectorAll(".nlw-pm [data-d]").forEach(b => b.onclick = () => nightOp({ terror: Number(b.dataset.d), reason: "ГМ" }));
-  el.querySelectorAll("[data-light]").forEach(b => b.onclick = () => nightOp({ light: b.dataset.light, reason: `Свет: ${LIGHT[b.dataset.light].label}`, logAlways: true }));
+  };
+  for (const b of el.querySelectorAll(".nlw-pm [data-d]")) b.onclick = () => nightOp({ terror: Number(b.dataset.d), reason: "ГМ" });
+  for (const b of el.querySelectorAll("[data-light]")) b.onclick = () => nightOp({ light: b.dataset.light, reason: `Свет: ${LIGHT[b.dataset.light].label}`, logAlways: true });
   el.querySelector(".nlw-shift")?.addEventListener("change", ev => nightOp({ shift: Number(ev.target.value) }));
-  el.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+  for (const b of el.querySelectorAll("[data-act]")) b.onclick = () => {
     if (b.hasAttribute("disabled")) return;
     if (b.dataset.act === "create") openCreateTerror();
     if (b.dataset.act === "spend") openSpendTerror();
@@ -160,7 +160,7 @@ function wire(el) {
       const nextVis = !shouldShowFearHud(cur, true);
       nightOp({ showFear: nextVis, reason: nextVis ? "Шкала Страха показана" : "Шкала Страха скрыта" });
     }
-  });
+  };
 }
 
 // ── Визуальный HUD «Уровень Страха» поверх сцены (опция DBC + тумблер сцены) ──
@@ -238,7 +238,7 @@ function wireFearHud(el) {
           el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
         });
       };
-      const up = () => {
+      function up() {
         if (ended) return;
         ended = true;
         if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -253,7 +253,7 @@ function wireFearHud(el) {
         el.style.left = `${finalLeft}px`;
         el.style.top = `${finalTop}px`;
         try { localStorage.setItem("wh-fear-hud-pos", JSON.stringify({ left: finalLeft, top: finalTop })); } catch { /* ignore */ }
-      };
+      }
       el._endDrag = up;
       addEventListener("pointermove", move, { passive: true });
       addEventListener("pointerup", up);

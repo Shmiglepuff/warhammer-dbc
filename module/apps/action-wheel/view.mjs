@@ -173,7 +173,7 @@ export function subsHtml(W, i) {
   const n = s.items.length;
   const hasGroups = s.items.some(it => it.group);
   const cols = (!hasGroups && n > 10) ? 3 : 2;
-  let bodyHtml = "";
+  let bodyHtml;
   if (hasGroups) {
     const groups = new Map();
     s.items.forEach((it, idx) => {

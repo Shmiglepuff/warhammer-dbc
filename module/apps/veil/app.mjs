@@ -32,6 +32,8 @@ import {
 
 export { openCardImage };
 
+let _veil = null;
+
 export class VeilMystic extends WhAppBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
@@ -336,7 +338,6 @@ export class VeilMystic extends WhAppBase {
   }
 }
 
-let _veil = null;
 export function openVeilMystic(tab = null, scope = null) {
   if (!_veil) _veil = new VeilMystic();
   if (tab && typeof tab === "object") {

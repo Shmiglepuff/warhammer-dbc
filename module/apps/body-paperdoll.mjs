@@ -306,7 +306,7 @@ export function buildPaperdollModel(actor, { selectedZone = "body", helmetlessEn
   const wLevelKey = (wCrit > 0 || (wMax > 0 && wVal <= 0)) ? "critical" : (wLost > baseTB * 2 ? "heavy" : (wLost > 0 ? "light" : "healthy"));
   const wLevelLabel = { critical: "Критическое", heavy: "Тяжёлое", light: "Лёгкое", healthy: "Стабилен" }[wLevelKey];
 
-  let ablativeWounds = 0;
+  let ablativeWounds;
   try { ablativeWounds = _int0(totalAblativeWounds(actor)); } catch { ablativeWounds = 0; }
 
   return {
@@ -528,7 +528,7 @@ export class BodyPaperdollApp extends BaseApp {
     const arm = items.find(i => i?.type === "armor" && (i.id === model.helmetArmorId || i._id === model.helmetArmorId))
       || items.find(i => i?.type === "armor" && i.system?.equipped && isHelmetCapableArmor(i));
     if (!arm || typeof arm.update !== "function") { globalThis.ui?.notifications?.warn?.("Не найден надетый комплект брони со шлемом."); return; }
-    const next = !Boolean(arm.system?.helmetOff);
+    const next = !arm.system?.helmetOff;
     await arm.update({ "system.helmetOff": next });
     globalThis.ui?.notifications?.info?.(next ? `${actor.name}: шлем снят (0 AP на голове).` : `${actor.name}: шлем надет и загерметизирован.`);
   }

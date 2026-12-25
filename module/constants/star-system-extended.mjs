@@ -488,31 +488,29 @@ export function generateGraveyardInstances(rawCfg = null, centerPos = [0, 0, 0],
     const minGap = Math.max(9.5, 11.5 * baseScale);
     let dx = 0, dy = 0, dz = 0;
     for (let attempt = 0; attempt < 6; attempt++) {
-      let cxTry = 0, cyTry = 0, czTry = 0;
       if (cfg.shape === "ring") {
         const a = (i / nTotal) * Math.PI * 2 + (rnd() - 0.5) * 0.28;
         const rRing = Math.max(24, cfg.spread * (0.74 + (rnd() - 0.5) * 0.42));
-        cxTry = Math.cos(a) * rRing;
-        czTry = Math.sin(a) * rRing;
-        cyTry = (rnd() - 0.5) * Math.min(24, cfg.spread * 0.26);
+        dx = Math.cos(a) * rRing;
+        dz = Math.sin(a) * rRing;
+        dy = (rnd() - 0.5) * Math.min(24, cfg.spread * 0.26);
       } else if (cfg.shape === "arc" && orbitR > 40) {
         const spanRad = Math.min(Math.PI * 1.15, (cfg.spread * 2.2) / Math.max(60, orbitR));
         const a = baseAng + (rnd() - 0.5) * spanRad;
         const rVar = orbitR + (rnd() + rnd() - 1) * (cfg.spread * 0.38);
-        cxTry = Math.cos(a) * rVar - cx;
-        czTry = Math.sin(a) * rVar - cz;
-        cyTry = (rnd() - 0.5) * Math.min(26, cfg.spread * 0.28);
+        dx = Math.cos(a) * rVar - cx;
+        dz = Math.sin(a) * rVar - cz;
+        dy = (rnd() - 0.5) * Math.min(26, cfg.spread * 0.28);
       } else {
         const a = rnd() * Math.PI * 2;
         const rMin = isCenterHulk ? 0 : Math.min(cfg.spread * 0.24, 18);
         const r = isCenterHulk
           ? (rnd() * cfg.spread * 0.14)
           : (rMin + Math.pow(rnd(), 0.68) * Math.max(10, cfg.spread - rMin));
-        cxTry = Math.cos(a) * r;
-        czTry = Math.sin(a) * r;
-        cyTry = (rnd() + rnd() - 1) * Math.min(30, cfg.spread * 0.30);
+        dx = Math.cos(a) * r;
+        dz = Math.sin(a) * r;
+        dy = (rnd() + rnd() - 1) * Math.min(30, cfg.spread * 0.30);
       }
-      dx = cxTry; dy = cyTry; dz = czTry;
       let tooClose = false;
       for (let p = 0; p < placed.length; p++) {
         const q = placed[p];

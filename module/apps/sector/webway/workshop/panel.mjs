@@ -49,6 +49,7 @@ export function workshopTop(st){
       (w.preview?btn("preview","К редактору","pen-nib","","primary"):btn("info",st.inspCollapsed?"Объекты":"Скрыть","list")))+
     action("close","xmark","Свернуть карту")+'</header>';
 }
+const landforms=[["acropolis","Акрополь"],["terraces","Уступы"],["canyon","Расщелина"],["islands","Острова"],["crater","Котловина"],["ruins","Руины"]];
 export function mapManager(st,gm){
   const parent=parentOf(st),maps=parent?.districtMaps||[];
   return '<div class="cc-cap cc-site-cap">'+cap("Карты района · "+maps.length)+'<h3>'+e(parent?.name)+'</h3>'+btn("list","К зданиям","arrow-left")+'</div>'+
@@ -79,7 +80,6 @@ export function libraryResults(w){
       action("star","star","Избранное",p.id,w.favorites.includes(p.id))+'</div>';
   }).join("")||tip("Нет совпадений."))+'</div>';
 }
-const landforms=[["acropolis","Акрополь"],["terraces","Уступы"],["canyon","Расщелина"],["islands","Острова"],["crater","Котловина"],["ruins","Руины"]];
 const bases=[["obsidian","Обсидиан"],["iron","Металл"],["sand","Песок"],["bone","Кость"],["void","Бездна"]];
 const brushes=[
   ["raise","Поднять","arrow-up"],["lower","Опустить","arrow-down"],

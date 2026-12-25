@@ -524,7 +524,7 @@ function runSalvageDeadAspirant(sheet, aspId) {
     const asp = cur.aspirants[idx];
     cur.aspirants[idx] = { ...asp, salvaged: true };
     let next = cur;
-    let outcome = "";
+    let outcome;
     if (test.success) {
       next = addVaultBatch(next, {
         lineage: asp.lineage, secondaryLineage: asp.secondaryLineage,

@@ -197,7 +197,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
   if (kind === "rad" || propKey === "rad") {
     const rawRad = String(ds.wpRating || dmgFormula || "1").trim() || "1";
     const radRolls = [];
-    let radDmg = 1;
+    let radDmg;
     const canRollRad = typeof globalThis.Roll?.validate !== "function" || globalThis.Roll.validate(rawRad);
     if (canRollRad) {
       try {

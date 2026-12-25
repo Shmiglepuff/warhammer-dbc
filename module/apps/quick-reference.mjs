@@ -445,7 +445,7 @@ export class QuickReferenceApp extends ApplicationV2 {
       </button>`;
     }).join("");
 
-    let bodyHtml = "";
+    let bodyHtml;
     if (!entries.length) {
       bodyHtml = `<div class="whqr-empty">
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>

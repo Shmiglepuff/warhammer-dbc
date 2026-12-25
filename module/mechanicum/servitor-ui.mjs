@@ -238,11 +238,11 @@ function frame(root,d) {
     </div>`;
   if (cancel) root.querySelector(".sv-foot").append(cancel);
   for (const sel of opened) root.querySelector(sel)?.setAttribute("open","");
-  if (readonly) root.querySelectorAll("input, select, [data-sv-action]").forEach(b=>b.disabled=true);
+  if (readonly) root.querySelectorAll("input, select, [data-sv-action]").forEach(b=> { b.disabled = true; });
   if (d.mode==="reflash") {
     for (const wrap of root.querySelectorAll("[data-sv-variant]")) {
       if (!readonly && !d.current.legacy && locked(d,wrap.dataset.svVariant)) {
-        wrap.querySelectorAll("select, input").forEach(i=>i.disabled=!runtimeSetting(i.dataset.svChoice));
+        wrap.querySelectorAll("select, input").forEach(i=> { i.disabled = !runtimeSetting(i.dataset.svChoice); });
       }
     }
   }

@@ -345,7 +345,7 @@ export function detectActorAirSupply(actor) {
 
   for (const it of items) {
     if (!it || it.type !== "armor" || !it.system?.equipped) continue;
-    if (Boolean(it.system?.helmetOff || isHelmetOffEffective(it))) continue;
+    if (it.system?.helmetOff || isHelmetOffEffective(it)) continue;
     const at = String(it.system?.armorType || "").toLowerCase();
     const props = Array.isArray(it.system?.properties) ? it.system.properties.map(p => String(p).toLowerCase()) : [];
     if (POWER_VOID_ARMOR_TYPES.has(at) || props.includes("void")) {

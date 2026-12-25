@@ -165,6 +165,27 @@ export const STAR_PROFILES = Object.freeze({
   }
 });
 
+const isLifeHab = (h) => h === "limitedEcosystem" || h === "verdant";
+const chance = (p) => Math.random() < p;
+const rid = () => globalThis.foundry?.utils?.randomID?.() || Math.random().toString(36).slice(2, 10);
+const emptyRes = () => ({ gems: 0, radioactive: 0, xenosRuins: 0, ore: 0, promethium: 0, adamantium: 0, phlogiston: 0, organics: 0,
+  plasteel: 0, weapons: 0, tech: 0, provisions: 0, manpower: 0, archeotech: 0, xenotech: 0, heretek: 0, notes: "" });
+const d  = (n) => Math.floor(Math.random() * n) + 1;
+const rd = (n, s) => { let t = 0; for (let i = 0; i < n; i++) t += d(s); return t; };
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const sample = (arr, n) => {
+  const a = [...arr]; const out = [];
+  while (n-- > 0 && a.length) out.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]);
+  return out;
+};
+// Взвешенный выбор: weights = [[key, weight], ...]
+const pickW = (weights) => {
+  const tot = weights.reduce((s, w) => s + w[1], 0);
+  let r = Math.random() * tot;
+  for (const [k, w] of weights) { if ((r -= w) <= 0) return k; }
+  return weights[0][0];
+};
+
 // С. 190. Класс звезды определяется двумя независимыми бросками.
 const pickStar = () => voidStarClass(d(10), d(10));
 
@@ -898,21 +919,6 @@ export function improvementFlow(imp) {
 }
 
 // ── Генератор системы ────────────────────────────────────────────────────────
-const d  = (n) => Math.floor(Math.random() * n) + 1;
-const rd = (n, s) => { let t = 0; for (let i = 0; i < n; i++) t += d(s); return t; };
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const sample = (arr, n) => {
-  const a = [...arr]; const out = [];
-  while (n-- > 0 && a.length) out.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]);
-  return out;
-};
-// Взвешенный выбор: weights = [[key, weight], ...]
-const pickW = (weights) => {
-  const tot = weights.reduce((s, w) => s + w[1], 0);
-  let r = Math.random() * tot;
-  for (const [k, w] of weights) { if ((r -= w) <= 0) return k; }
-  return weights[0][0];
-};
 const ROMAN = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI"];
 
 // Элементы по зонам (тип → вес).
@@ -929,10 +935,6 @@ const ZONE_GEN = {
     ["derelict", 2], ["warpGate", 1] ] }
 };
 
-const chance = (p) => Math.random() < p;
-const rid = () => globalThis.foundry?.utils?.randomID?.() || Math.random().toString(36).slice(2, 10);
-const emptyRes = () => ({ gems: 0, radioactive: 0, xenosRuins: 0, ore: 0, promethium: 0, adamantium: 0, phlogiston: 0, organics: 0,
-  plasteel: 0, weapons: 0, tech: 0, provisions: 0, manpower: 0, archeotech: 0, xenotech: 0, heretek: 0, notes: "" });
 
 const ALLEG_ENUM = { imperium: "imperial", mechanicus: "mechanicus", astartes: "astartes", rogueTrader: "rogueTrader", humans: "humans", xenos: "xenos", pirates: "unknown", heretics: "chaos" };
 const GOV_LABEL  = { imperium: "Имперское правление", mechanicus: "Адептус Механикус", astartes: "Орден Адептус Астартес", rogueTrader: "Владение Вольного Торговца", humans: "Независимое человечество", xenos: "Ксеносы", pirates: "Пиратская вольница", heretics: "Культ Хаоса" };
@@ -1416,7 +1418,6 @@ export function generateEndemic(roll = d(10), nature = d(10)) {
   return { archetype: voidSignal("beast", roll), nature: voidSignal("nature" + Math.floor((roll - 1) / 2), nature) };
 }
 
-const isLifeHab = (h) => h === "limitedEcosystem" || h === "verdant";
 // Принудительно делает тело обитаемым (тонкая настройка генератора).
 function makeLife(sys, type) {
   if (!sys.atmospherePresence || sys.atmospherePresence === "none") sys.atmospherePresence = "moderate";
@@ -1531,9 +1532,8 @@ export function buildManualCelestialBody(o = {}) {
   if (Array.isArray(o.orbitPos) && o.orbitPos.length === 2) system.orbitPos = [Math.round(Number(o.orbitPos[0]) || 0), Math.round(Number(o.orbitPos[1]) || 0)];
   if (o.modelVariant !== undefined && o.modelVariant !== null && o.modelVariant !== "") system.modelVariant = String(o.modelVariant);
 
-  let traits = null;
   if (bodyType === "planet" || bodyType === "planetoid" || bodyType === "gasGiant" || bodyType === "moon") {
-    traits = autoGen ? (bodyType === "moon"
+    const traits = autoGen ? (bodyType === "moon"
       ? genMoonTraits(o.parentSystem || { zone }, 1, o.starClass, Math.random, features)
       : genPlanetTraits(zone, bodyType === "gasGiant", 1, o.starClass, Math.random, features)) : {};
     if (bodyType === "planetoid") {
@@ -1710,14 +1710,14 @@ export function generateSystem(o = {}) {
       sysObj.description = generateEcosystem(traits);
     }
   };
+  const primaries = [];
   const pushOrbitalBody = (element, zoneKey, host, flags = features) => {
     // Use existing hololith representations; the dossier retains the exact book element.
     const variant = { solarFlares: ["radiationField", "Солнечные вспышки"], navBuoy: ["station", "Навигационный буй"], arkShip: ["derelict", "Корабль-ковчег"] }[element];
     const type = variant?.[0] ?? element;
-    let traits = null;
     const system = { bodyType: type, zone: zoneKey, parentId: host.id };
     if (type === "planet" || type === "gasGiant") {
-      traits = genPlanetTraits(zoneKey, type === "gasGiant", host.life, host.sc, Math.random, flags);
+      const traits = genPlanetTraits(zoneKey, type === "gasGiant", host.life, host.sc, Math.random, flags);
       Object.assign(system, traits);
       setEco(system, traits);
     }
@@ -1759,7 +1759,6 @@ export function generateSystem(o = {}) {
   delete guarMap.anomaly;
 
   const forcedClasses = (o.worldClasses || []).filter(c => WORLD_CLASSES[c]);
-  const primaries = [];
   const zonePlaced = { innerCauldron: 0, primaryBiosphere: 0, outerReaches: 0 };
   let totalOrbital = 0;
 

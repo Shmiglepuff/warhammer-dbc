@@ -391,3 +391,36 @@ test("6. Slow Reload lifecycle & Damage Control modifiers (Боевой мост
   assert.equal(repArch.threshold, 35);
   assert.equal(repArch.success, true);
 });
+
+test("concurrent hits read the latest hull and report only actual crew losses", async t => {
+  const ship = makeShipActor([], { hi: 12, cp: 11, cm: 7 });
+  const update = ship.update.bind(ship);
+  t.mock.method(ship, "update", async patch => { await Promise.resolve(); return update(patch); });
+  const hit = n => applyShipHullDamageToActor(ship, n);
+  const hits = await Promise.all([hit(2), hit(3)]);
+  assert.deepEqual(hits.map(r => [r.cur, r.next]), [[12, 10], [10, 7]]);
+  const last = await applyShipHullDamageToActor(ship, 20, { extraCpLoss: 6 });
+  assert.deepEqual([last.lost, last.cpDelta, last.cmDelta], [7, 6, 2]);
+  assert.equal(ship.system.hullIntegrity.value, 0);
+  assert.equal(ship.system.crew.population, 0);
+  assert.equal(ship.system.crew.morale, 0);
+});
+
+test("cancelled hull, ion and critical damage does not report success or create phantom hits", async t => {
+  const drive = cloneCatalogComponent("Модель Юпитер класса 8.1", "drive-veto");
+  const ship = makeShipActor([drive]);
+  t.mock.method(ship, "update", async () => null, { times: 1 });
+  t.mock.method(drive, "update", async () => null);
+  const damage = await applyShipHullDamageToActor(ship, 5);
+  assert.equal(damage.ok, false);
+  assert.equal(damage.lost, 0);
+  const ion = await applyIonDestabilizerUnpower(ship, 1, { postChat: false, robustRoll: 1 });
+  assert.equal(ion.ok, false);
+  assert.deepEqual(ion.unpowered, []);
+  const crit = await applyShipCriticalToActor(ship, 4, {
+    componentId: drive.id, postChat: false, robustRoll: 1
+  });
+  assert.equal(crit.ok, false);
+  assert.deepEqual(crit.targets, []);
+  assert.equal((await applyShipHullDamageToActor(ship, 5)).next, 65);
+});

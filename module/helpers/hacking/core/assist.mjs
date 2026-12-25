@@ -56,8 +56,8 @@ export function computeHackAssist(actor, {
   const ward = Math.max(0, Math.trunc(Number(infoWard) || 0));
   const extMod = Number(extraMod) || 0;
 
-  let techTotal = 0;
-  let secTotal = 0;
+  let techTotal;
+  let secTotal;
   let uplinkMod = 0;
   let fatPen = 0;
   let gear = { bonus: 0, label: "" };

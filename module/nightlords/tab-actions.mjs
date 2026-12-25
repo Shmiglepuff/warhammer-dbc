@@ -222,7 +222,7 @@ export async function necroStep(actor, NL, d) {
     });
     if (!ok) return;
     const add = (NL_NECRO_GRANTS[next] || []).filter(t => !actor.items.some(i => i.name === t.name))
-      .map(({ folder, folderParent, ...data }) => ({ ...data, flags: { [SYS]: { nlNecro: next } } })); // eslint-disable-line no-unused-vars
+      .map(({ folder, folderParent, ...data }) => ({ ...data, flags: { [SYS]: { nlNecro: next } } }));
     if (add.length) await actor.createEmbeddedDocuments("Item", add);
     const insRoll = await new Roll("1d5").evaluate();
     const upd = { "system.insanity.value": (Number(actor.system?.insanity?.value) || 0) + insRoll.total };

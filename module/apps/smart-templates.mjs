@@ -115,7 +115,7 @@ export function extractTemplateSpecFromWeapon({
   const effPsychic = Boolean(isPsychic || weapon?.type === "psyPower" || weapon?.type === "psychicPower" || wType.toLowerCase() === "psychic");
   const effRange = Number(rangeMeters || sys.range) || 0;
 
-  let kind = "", shapeType = "", radiusMeters = 0, lengthMeters = 0, angleDeg = 0, widthMeters = 0;
+  let kind, shapeType, radiusMeters = 0, lengthMeters = 0, angleDeg = 0, widthMeters = 0;
   let allowDodge = true, dodgeMod = 0;
 
   if (effPsychic) {
@@ -173,19 +173,19 @@ function _resolveCollisionTester(type = "move", testCollisionFn = null) {
 }
 
 /** Разделяет токены на `clear` (прямая видимость/проходимость от центра шаблона) и `blocked` (за стеной). */
-export function filterTokensByWallLoS(origin, tokens = [], { type = "move", checkLoS = true, testCollisionFn = null } = {}) {
+export function filterTokensByWallLoS(origin, tokens = [], { type = "move", checkLoS = true, testCollisionFn = null, gridSize = null } = {}) {
   const list = (Array.isArray(tokens) ? tokens : [...(tokens || [])]).filter(Boolean);
   if (!checkLoS || !origin || !list.length) return { clear: list, blocked: [] };
-  const originPt = _extractCenter(origin) || { x: Number(origin.x) || 0, y: Number(origin.y) || 0 };
+  const gs = Number(gridSize ?? globalThis.canvas?.dimensions?.size ?? globalThis.canvas?.scene?.grid?.size) || 100;
+  const originPt = _extractCenter(origin, gs) || { x: Number(origin.x) || 0, y: Number(origin.y) || 0 };
   const tester = _resolveCollisionTester(type, testCollisionFn);
   if (!tester) return { clear: list, blocked: [] };
 
-  const gs = Number(globalThis.canvas?.dimensions?.size ?? globalThis.canvas?.scene?.grid?.size) || 100;
   const clear = [], blocked = [];
   for (const tok of list) {
     const center = _extractCenter(tok, gs);
     if (!center || Math.hypot(center.x - originPt.x, center.y - originPt.y) < 1e-6) { clear.push(tok); continue; }
-    let hit = false;
+    let hit;
     try { hit = Boolean(tester(originPt, center)); } catch { hit = false; }
     (hit ? blocked : clear).push(tok);
   }
@@ -218,7 +218,7 @@ export function collectTargetsInRegionOrTemplate(
   const allTokens = tokens !== null ? (Array.isArray(tokens) ? tokens : [...tokens]) : (globalThis.canvas?.tokens?.placeables || []);
   const excl = excludeTokenId ? String(excludeTokenId) : "";
   const isRegion = Array.isArray(d.shapes) || d.documentName === "Region";
-  let shapeType = "circle";
+  let shapeType;
   let resolvedOrigin = origin ? (_extractCenter(origin, g.gridSize) || { x: Number(origin.x) || 0, y: Number(origin.y) || 0 }) : null;
   let inside = [];
 
@@ -257,7 +257,7 @@ export function collectTargetsInRegionOrTemplate(
     }, allTokens, { gridSize: g.gridSize, gridDistance: g.gridDistance, units: g.units, excludeTokenId: excl || null }).map(m => m.token);
   }
 
-  const los = filterTokensByWallLoS(resolvedOrigin, inside, { type: "move", checkLoS, testCollisionFn });
+  const los = filterTokensByWallLoS(resolvedOrigin, inside, { type: "move", checkLoS, testCollisionFn, gridSize: g.gridSize });
   return { targets: los.clear, blocked: los.blocked, origin: resolvedOrigin, shapeType };
 }
 
@@ -449,7 +449,7 @@ export function bindSmartTemplateChatHandlers(html, message = null) {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       if (btn.dataset.busy === "1") return;
-      let spec = null;
+      let spec;
       try { spec = JSON.parse(btn.dataset.templateSpec || "null"); } catch { spec = null; }
       if (!spec) return;
       const atkDoc = btn.dataset.attackerToken ? safeUuidSync(btn.dataset.attackerToken) : null;

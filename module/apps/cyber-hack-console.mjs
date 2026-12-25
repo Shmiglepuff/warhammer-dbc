@@ -154,7 +154,7 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
         recalc();
       };
 
-      const recalc = () => {
+      function recalc() {
         const { methodKey, method, targetActor, targetItem, secKey, xVal, manualWard, extraMod } = resolveSelection();
         q("#cyh-method-desc").textContent = method.desc;
         const isElec = methodKey === "electronic";
@@ -218,7 +218,7 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
           }
         }
         dlg?.setPosition?.({ height: "auto" });
-      };
+      }
 
       q("#cyh-actor").addEventListener("change", syncItems);
       q("#cyh-sec").addEventListener("change", () => { q("#cyh-sec").dataset.touched = "1"; recalc(); });

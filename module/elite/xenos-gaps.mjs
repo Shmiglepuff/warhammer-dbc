@@ -284,6 +284,7 @@ export function absorbedEffects(item) {
 
 const testKeys = new Set(["tracking","chosenDark","polyglot","sword","paint","hekatrix","speech","approach","omens","athesdan","network","binding","mimic","technical","overlord","argument","role","stormStrike"]);
 const stockLabels = { skulls:"Добавить череп", limbs:"Собрать конечности", evolution:"Продвинуть крафт", archsybarite:"Слаженность", coverUp:"Создать ячейку", tyrant:"Изменить Inf" };
+const interval = actor => xenoOwned(actor,"sentence").length ? 1 : Math.max(1,30-(actor.system.daemonicTb || 0));
 export function gapTools(actor,item,key,button) {
   const state = xenosBattle(item) || {};
   const labels = [];
@@ -383,7 +384,6 @@ export function gapTools(actor,item,key,button) {
   }
 }
 
-const interval = actor => xenoOwned(actor,"sentence").length ? 1 : Math.max(1,30-(actor.system.daemonicTb || 0));
 async function tribeContract(ctx) {
   const { actor, item } = ctx;
   const pick = await choose(item.name, "Применить", select("outcome", "Результат контракта",

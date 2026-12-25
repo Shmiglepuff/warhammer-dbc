@@ -105,7 +105,7 @@ export async function moveGroup(id, dir) {
   const i = list.findIndex(g => g.id === id); if (i < 0) return;
   const j = i + (dir < 0 ? -1 : 1); if (j < 0 || j >= list.length) return;
   [list[i], list[j]] = [list[j], list[i]];
-  list.forEach((g, k) => g.order = k);
+  list.forEach((g, k) => { g.order = k; });
   await saveGroups(list);
 }
 export async function addSceneToGroup(groupId, sceneId) {

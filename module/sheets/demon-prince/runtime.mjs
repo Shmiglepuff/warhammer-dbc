@@ -19,8 +19,7 @@ import {
   undoDemonPrinceAscension
 } from "./ascension.mjs";
 
-// v13+/v14: FilePicker живёт в foundry.applications.apps (берём реализацию лениво — её могут подменить модули).
-const FilePicker = class { constructor(o) { return new foundry.applications.apps.FilePicker.implementation(o); } };
+const DP_SIGILS = new Set(DP_GODS.map(g => dpGodMeta(g.key).sigil));
 
 class DemonPrinceRuntimeMethods {
 
@@ -108,7 +107,7 @@ class DemonPrinceRuntimeMethods {
     html.find(".dp-favor-plus").click(() => this._changeFavor(+1));
     html.find(".dp-favor-minus").click(() => this._changeFavor(-1));
     html.find(".dp-sigil").on("click", () => {
-      const FP = foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+      const FP = foundry.applications.apps.FilePicker.implementation ?? foundry.applications.apps.FilePicker;
       const fp = new FP({ type: "image", current: this.actor.img, callback: p => this._setAvatar(p) });
       if (typeof fp.browse === "function") fp.browse();
       else fp.render({ force: true });
@@ -236,9 +235,6 @@ class DemonPrinceRuntimeMethods {
   _performAscension()   { return performDemonPrinceAscension(this); }
   _undoAscension()      { return undoDemonPrinceAscension(this); }
 }
-
-const DP_SIGILS = new Set(DP_GODS.map(g => dpGodMeta(g.key).sigil));
-
 
 const _mixed = new WeakSet();
 export function attachDemonPrinceMixins(SheetClass) {

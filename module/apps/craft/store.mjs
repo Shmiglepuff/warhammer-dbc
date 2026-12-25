@@ -260,7 +260,7 @@ let _craftCacheList = null;
 /** Загружает общий список проектов Мастерской из настройки мира (с кэшем по ссылке raw). */
 export function loadCraftProjects() {
   const g = globalThis.game;
-  let raw = null;
+  let raw;
   try {
     raw = g?.settings?.get?.(NS, CRAFT_SETTING);
   } catch {

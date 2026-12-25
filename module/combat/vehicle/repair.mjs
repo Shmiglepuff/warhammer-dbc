@@ -85,10 +85,10 @@ export async function _resolveRepair(actor, { skill, cond, pace, mod, per, state
   const curCrit   = Number(actor.system.structure?.critical) || 0;
   const hasIndestructible = Boolean(actor.system.derived?.indestructibleChassis || actor.system.derived?.traitFlags?.indestructibleChassis);
 
-  let body, gain = 0, clearedLabel = "";
+  let body, clearedLabel = "";
   if (passed) {
     // Неразрушимое Шасси: ремонт критических повреждений восстанавливает +1 Структуры за каждый нечётный Успех.
-    gain = (curVal <= 0 && curCrit > 0 && hasIndestructible)
+    const gain = (curVal <= 0 && curCrit > 0 && hasIndestructible)
       ? Math.max(1, Math.ceil(deg / 2))
       : per * deg;
     let g = gain, newCrit = curCrit, newVal = curVal;
@@ -109,7 +109,7 @@ export async function _resolveRepair(actor, { skill, cond, pace, mod, per, state
     }
     await actor.update(upd);
 
-    body = `<div class="roll-outcome"><span class="roll-success">Успех — ${deg} ${_degWord(deg)}. Восстановлено Структуры: <b>+${gain}</b>.</span></div>
+    body = `<div class="roll-outcome"><span class="roll-success">Успех — ${deg} ${_degWord(deg)}. Восстановлено Структуры: <b>+${newVal - curVal}</b>.${newCrit < curCrit ? ` Снято критических повреждений: <b>${curCrit - newCrit}</b>.` : ""}</span></div>
       <div class="roll-damage-meta">Структура: <b>${curVal}${curCrit ? `/крит ${curCrit}` : ""}</b> → <b>${newVal}${newCrit ? `/крит ${newCrit}` : ""}</b>${structMax ? ` (макс. ${structMax})` : ""}</div>
       ${clearedLabel ? `<div class="roll-allout-note">Снята поломка: <b>${esc(clearedLabel)}</b>.</div>` : ""}`;
   } else {

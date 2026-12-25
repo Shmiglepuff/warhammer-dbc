@@ -270,7 +270,7 @@ export class CharGenCharsMixin {
       return { up, shM, modBadge };
     };
 
-    let mainDistributionHtml = "";
+    let mainDistributionHtml;
     if (isPB) {
       const pbStateCls = pbLeft < 0 ? "over" : pbLeft === 0 ? "ok" : "warn";
       const pbSlots = CH.map(k => {

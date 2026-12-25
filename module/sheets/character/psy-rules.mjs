@@ -290,7 +290,7 @@ export function isPsyPathAvailable(actor, pathKey, power = null) {
         if (famRe.test(`${m?.name || ""} ${m?.alias || ""} ${m?.role || ""}`)) return true;
         const uuid = String(m?.uuid || "").trim();
         if (!uuid) return false;
-        let resolved = null;
+        let resolved;
         try { resolved = globalThis.fromUuidSync?.(uuid) ?? null; } catch { resolved = null; }
         if (!resolved && globalThis.game?.actors?.get) {
           const id = uuid.startsWith("Actor.") ? uuid.slice(6) : uuid;
@@ -423,7 +423,7 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
     ? { ...PATH, bestFocus: true }
     : PATH;
 
-  let ePR = mPR;
+  let ePR;
   let pushBonus = 0;
   let eprSuffix = "";
   let phenMod = 0;

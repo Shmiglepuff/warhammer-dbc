@@ -5,6 +5,7 @@
 //  Чистая модель состояний и критов живёт в module/helpers/ship-damage.mjs
 //  и реэкспортируется здесь для полной обратной совместимости.
 // ════════════════════════════════════════════════════════════════════════
+import { clearShipFireCounter } from "../../combat/void-bridge-orders.mjs";
 import { crewRatingSkill } from "../../constants/ship.mjs";
 import { SHIP_PROPERTIES } from "../../constants/ship-properties.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -82,7 +83,7 @@ function _collectCrewCandidates(shipActor, plan, crewActor = null) {
 
   for (const o of (shipActor?.system?.officers || [])) {
     if (!o?.uuid) continue;
-    let doc = null;
+    let doc;
     try { doc = globalThis.fromUuidSync?.(o.uuid) ?? null; } catch { doc = null; }
     const off = doc?.actor ?? doc;
     if (!off) continue;
@@ -187,6 +188,7 @@ async function _executeRollAndApply(shipActor, comp, curStatus, actionKey, {
   }
 
   if (basePlan.instant || success) {
+    if (curStatus === "fire" && nextStatus !== "fire") await clearShipFireCounter(shipActor, comp.id);
     const nextLabel = COMPARTMENT_HAZARDS[nextStatus]?.label || nextStatus;
     await appendShipDamageLog(shipActor, {
       ts: Date.now(),
@@ -395,12 +397,12 @@ export async function executeCompartmentDamageControl(shipActor, componentId, ac
           html.find("#dc-mod").val(useAlt ? plan.altMod : initialMod);
           updTotal();
         };
-        const updTotal = () => {
+        function updTotal() {
           const b = parseInt(html.find("#dc-base").val(), 10) || 0;
           const m = parseInt(html.find("#dc-mod").val(), 10) || 0;
           html.find("#dc-total").text(b + m);
           html.find("#dc-break").text(`База ${b}${m ? ` ${m > 0 ? `+${m}` : `−${-m}`}` : ""}`);
-        };
+        }
         html.find("#dc-actor, #dc-method").on("change", syncFromSelect);
         html.find("#dc-base, #dc-mod").on("input change", updTotal);
         updTotal();

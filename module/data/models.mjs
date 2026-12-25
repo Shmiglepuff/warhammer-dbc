@@ -129,6 +129,16 @@ class _FallbackSchemaField extends _FallbackDataField {
   }
 }
 
+const fields = globalThis.foundry?.data?.fields ?? {
+  NumberField:  class extends _FallbackDataField {},
+  StringField:  class extends _FallbackDataField {},
+  BooleanField: class extends _FallbackDataField {},
+  ArrayField:   _FallbackArrayField,
+  ObjectField:  class extends _FallbackDataField {},
+  SchemaField:  _FallbackSchemaField,
+  AnyField:     class extends _FallbackDataField {}
+};
+
 class _FallbackTypeDataModel {
   static get schema() {
     if (!Object.prototype.hasOwnProperty.call(this, "_schema")) {
@@ -142,16 +152,6 @@ class _FallbackTypeDataModel {
     return this.schema.clean(source, options, _state);
   }
 }
-
-const fields = globalThis.foundry?.data?.fields ?? {
-  NumberField:  class extends _FallbackDataField {},
-  StringField:  class extends _FallbackDataField {},
-  BooleanField: class extends _FallbackDataField {},
-  ArrayField:   _FallbackArrayField,
-  ObjectField:  class extends _FallbackDataField {},
-  SchemaField:  _FallbackSchemaField,
-  AnyField:     class extends _FallbackDataField {}
-};
 
 const BaseTypeDataModel = globalThis.foundry?.abstract?.TypeDataModel ?? _FallbackTypeDataModel;
 

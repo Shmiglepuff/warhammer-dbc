@@ -254,11 +254,11 @@ export const ELITE_RES = {
 export const eliteResList = (actor) => actorEliteList(actor)
   .map(name => (ELITE_RES[name] ? { ...ELITE_RES[name], eliteName: name } : null))
   .filter(Boolean);
-export const eliteRes = (actor, eliteId) => {
+export function eliteRes(actor, eliteId) {
   const list = eliteResList(actor);
   if (!eliteId) return list[0] || null;
   return list.find(r => r.eliteName === eliteId || r.key === eliteId) || null;
-};
+}
 export function resValue(actor, r) {
   if (!r) return 0;
   const v = nlFlags(actor).res?.[r.key];

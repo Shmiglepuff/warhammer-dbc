@@ -167,9 +167,9 @@ export async function executePossessionRound(daemon, target, { daemonMod = 0, ta
     targetMod: Number(targetMod) || 0
   };
 
-  let outcomeHtml = "";
+  let outcomeHtml;
   let extraRolls = [dRollObj, tRollObj];
-  let actionButtons = "";
+  let actionButtons;
   const dActorUuid = esc(daemon.uuid || daemon.id);
   const tActorUuid = esc(target.uuid || target.id);
 

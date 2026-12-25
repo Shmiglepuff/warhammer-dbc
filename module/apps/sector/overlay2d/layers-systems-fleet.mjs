@@ -369,7 +369,7 @@ export function renderFleetLayer(ov, ctx, frame, projectedSys) {
     let sx, sy;
     let heading = -0.48;
     let isJumpingNow = false;
-    let fJumpU = 0;
+    let fJumpU;
     const isDraggingShip = dragPrev?.mode === "ship" && dragPrev.id === f.id;
     if (isDraggingShip && dragPrev.screenPos) {
       sx = dragPrev.screenPos[0];

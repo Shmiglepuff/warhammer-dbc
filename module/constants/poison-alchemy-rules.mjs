@@ -729,7 +729,7 @@ export function resolveDrugToxicity(item, actor) {
   const hasExplicitTox = typeof sys.toxicity === "number" && Number.isFinite(sys.toxicity) && sys.toxicity > 0;
   const isDrukhariChem = Boolean(sys.drukhari);
 
-  let baseToxicity = 0;
+  let baseToxicity;
   let isInstant = false;
 
   if (hasExplicitTox) {

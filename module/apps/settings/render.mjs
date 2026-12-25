@@ -53,11 +53,11 @@ export function renderSettingsHubHTML({
     </div>`;
   };
 
-  let stageBody = "";
+  let stageBody;
   if (isFiltering) {
     stageBody = renderSearchResults(filteredItems, values, { isGM, query: searchQuery, onlyModified });
   } else {
-    let bodyContent = "";
+    let bodyContent;
     if (section.id === "appearance") bodyContent = renderAppearanceSection(values, { themes, accents });
     else if (section.id === "audio") bodyContent = renderAudioSection(values);
     else if (section.id === "interface") bodyContent = renderInterfaceSection(values);

@@ -322,8 +322,8 @@ export function renderArchiveIndex(ctx) {
     <a class="sx-ar-mode ${mode === "objects" ? "on" : ""}" data-act="archive-mode" data-mode="objects" role="tab" data-tooltip="Поиск станций, планет, скитальцев, врат и аномалий внутри систем">Объекты <em>${localEntries.length}</em></a>
   </div>`;
 
-  let listHtml = "";
-  let visibleCount = 0;
+  let listHtml;
+  let visibleCount;
 
   if (mode === "objects") {
     const filteredLocals = localEntries.filter(e => {

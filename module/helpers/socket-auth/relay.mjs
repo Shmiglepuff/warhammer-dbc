@@ -41,7 +41,9 @@ export function installGmRelay() {
       if (!SAFE_REQ_ID_RE.test(reqId) || PROTO_KEYS.has(reqId)) continue;
       if (!req || typeof req !== "object" || Array.isArray(req) || typeof req.action !== "string") continue;
       validEntries.push([reqId, req]);
-      clearPatch[`flags.${NS}.gmReq.-=${reqId}`] = null;
+      const deletion = globalThis.foundry?.data?.operators?.ForcedDeletion;
+      if (deletion?.create) clearPatch[`flags.${NS}.gmReq.${reqId}`] = deletion.create();
+      else clearPatch[`flags.${NS}.gmReq.-=${reqId}`] = null; // Foundry 13
     }
     if (!validEntries.length) return;
     try {

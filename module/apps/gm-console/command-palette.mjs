@@ -146,8 +146,8 @@ function decorateEntry(entry, isGM) {
   const isSlash = String(entry.id || "").startsWith("slash:");
   let cat = entry.cat || "";
   let badge = entry.badge || "";
-  let tone = entry.tone || "gold";
-  let icoCls = entry.icoCls || "is-ico-gold";
+  let tone;
+  let icoCls;
 
   if (isSlash) {
     cat ||= "slash";

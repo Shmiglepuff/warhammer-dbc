@@ -75,7 +75,10 @@ export async function spendShields(ship, count, receipt = "", face = "side", { p
         patch["system.voidShieldsDown"] = false;
       }
     }
-    if (Object.keys(patch).length) await ship.update(patch);
+    if (Object.keys(patch).length) {
+      const saved = await ship.update(patch);
+      if (saved === null || (!saved && ship._source)) return { cancelled: true, used: 0, tempUsed: 0, realUsed: 0 };
+    }
     const down = Boolean(realUsed > 0 ? patch["system.voidShieldsDown"] : s.voidShieldsDown);
     return tempUsed > 0 ? { used, tempUsed, realUsed, down } : { used, down };
   });

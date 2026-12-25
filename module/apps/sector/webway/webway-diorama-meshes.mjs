@@ -600,7 +600,10 @@ export function buildHorizonSilhouetteSpireMesh() {
   const b = new DioramaMeshBuilder();
   const silMat = { col: [0.055, 0.045, 0.095], em: 0.08, mt: 2 };
   let s = 133740;
-  const rnd = () => (s = (s * 16807) % 2147483647, (s - 1) / 2147483646);
+  const rnd = () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
   for (let i = 0; i < 42; i++) {
     const a = (i / 42) * Math.PI * 2 + (rnd() - 0.5) * 0.1;
     const r = 105 + rnd() * 58;

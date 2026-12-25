@@ -191,7 +191,7 @@ export async function executeLog(sheet, action, v) {
       lines.push("Срок — неделя.");
     } else {
       const now = Number(s.hullIntegrity?.value)||0, lack = Math.max(0,(d.hullIntegrityMax||0) - now);
-      let restored = 0, success = false;
+      let restored = 0, success;
       if (v.mode === "crew") {
         let sum = 0, wins = 0;
         for (let k=0;k<v.weeks;k++) {

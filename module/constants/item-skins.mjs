@@ -528,10 +528,7 @@ export function resolveItemSkin(item) {
   const autoKey     = resolveAutoItemSkin(item);
   const autoMeta    = ITEM_SKINS_MAP[autoKey] || null;
 
-  let key = "";
-  let source = "system";
-  let override = ITEM_SKIN_AUTO;
-  let isCustom = false;
+  let key, source, override, isCustom;
 
   if (rawOverride === ITEM_SKIN_SYSTEM) {
     key = "";

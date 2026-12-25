@@ -197,7 +197,6 @@ export async function resolveRitualFailure(R, failures, prMax, allRolls, ctx = {
 
     let corVal = 0;
     let dmgVal = 0;
-    let swarmCount = 0;
     const rollLines = [];
 
     if (a.corruption) {
@@ -215,7 +214,7 @@ export async function resolveRitualFailure(R, failures, prMax, allRolls, ctx = {
     if (a.key === "consumed") {
       const swarmRoll = await new Roll("5d10").evaluate();
       allRolls.push(swarmRoll);
-      swarmCount = Math.max(5, Number(swarmRoll.total) || 5);
+      const swarmCount = Math.max(5, Number(swarmRoll.total) || 5);
       rollLines.push(`⛧ Из разлома вырывается низших демонов (5d10): <b>${swarmCount}</b>`);
     }
 

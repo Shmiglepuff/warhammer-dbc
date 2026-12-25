@@ -112,7 +112,7 @@ export function computePopoverPosition(targetRect, cardSize, viewport, preferred
   };
   const chosen = (orderMap[preferredPlacement] || orderMap.bottom).find(p => fits[p]) || preferredPlacement;
 
-  let left = (vw - cw) / 2, top = (vh - ch) / 2;
+  let left, top;
   if (chosen === "right") { left = tr + gap; top = tt + (th - ch) / 2; }
   else if (chosen === "left") { left = tl - gap - cw; top = tt + (th - ch) / 2; }
   else if (chosen === "top") { left = tl + (tw - cw) / 2; top = tt - gap - ch; }
@@ -129,7 +129,7 @@ export function isWorldSetupWizardOpen(doc = globalThis.document) {
 
 /** Чистый критерий автозапуска онбординга на событии `ready`. */
 export function shouldAutoStartOnboarding({ completed = false, wizardOpen = false, alreadyAttempted = false } = {}) {
-  return !Boolean(completed) && !Boolean(wizardOpen) && !Boolean(alreadyAttempted);
+  return !completed && !wizardOpen && !alreadyAttempted;
 }
 
 /** Безопасная сборка HTML карточки шага онбординга (100% экранирование через `esc()`). */
@@ -204,7 +204,7 @@ export async function markOnboardingCompleted(completed = true) {
 
 function _findVisibleTarget(selector, doc = globalThis.document) {
   if (!selector || !doc?.querySelector) return null;
-  let el = null;
+  let el;
   try { el = doc.querySelector(selector); } catch { return null; }
   if (!el || typeof el.getBoundingClientRect !== "function") return null;
   const r = el.getBoundingClientRect();

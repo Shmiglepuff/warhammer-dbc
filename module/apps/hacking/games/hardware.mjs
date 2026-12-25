@@ -71,7 +71,7 @@ export function mountHardwareGame(stage, puzzle, api) {
     render();
   };
 
-  const render = () => {
+  function render() {
     if (destroyed) return;
     const livesHtml = puzzle.infiniteMistakes
       ? `<span class="hk-hw-blindpill" title="Без лимита ошибок — гонка со временем"><i class="fa-solid fa-eye-slash"></i> ВСЛЕПУЮ · ∞ ошибок</span>`
@@ -475,7 +475,7 @@ export function mountHardwareGame(stage, puzzle, api) {
       render();
       api.finish(true, `Аппаратный ритуал пробуждения выполнен${isBlind ? " ВСЛЕПУЮ" : ""} (${puzzle.steps.length} этапов, ошибок: ${mistakes})!`);
     });
-  };
+  }
 
   render();
 

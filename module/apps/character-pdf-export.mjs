@@ -771,14 +771,14 @@ export function exportCharacterPdf(actor, { mode: initMode = "doombc" } = {}) {
       document.removeEventListener("keydown", onKeyDown, true);
       modal.remove();
     };
-    const onKeyDown = (ev) => {
+    function onKeyDown(ev) {
       if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
         if (popEl && !popEl.hidden) hidePopover();
         else closeModal();
       }
-    };
+    }
     document.addEventListener("keydown", onKeyDown, true);
 
     modal.addEventListener("click", async (ev) => {

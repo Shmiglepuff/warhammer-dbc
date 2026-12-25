@@ -100,7 +100,7 @@ export function buildBodyState(implants = []) {
     const imp = implants[idx];
     const c = classifyImplant(imp.name, imp.installed, imp.category) || { kind: "other" };
     const cat = imp.category || "cybernetic";
-    let locus = "", side = null;
+    let locus, side = null;
     if (EXTRA_ARMS_RE.test(`${imp.name || ""} ${imp.installed || ""}`)) {
       extraArms++;
     }

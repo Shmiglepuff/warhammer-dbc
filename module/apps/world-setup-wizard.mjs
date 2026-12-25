@@ -188,7 +188,7 @@ export function registerWorldSetupSetting() {
 export function maybeAutoOpenWorldSetup() {
   const g = globalThis.game;
   if (!g?.user?.isGM) return false;
-  let setupDone = false;
+  let setupDone;
   try { setupDone = Boolean(g.settings?.get?.(NS, WORLD_SETUP_DONE_KEY)); } catch { setupDone = false; }
   const actors = g.actors?.contents || [...(g.actors || [])];
   const systemActorsCount = actors.filter(a => a?.type === "starSystem").length;
@@ -345,7 +345,7 @@ function renderWizardHtml(st) {
     </button>`;
   }).join("");
 
-  let body = "";
+  let body;
   if (st.step === 1) {
     const modeCards = CAMPAIGN_MODE_KEYS.map(key => {
       const m = CAMPAIGN_MODES[key];
@@ -516,7 +516,7 @@ export function openWorldSetupWizard() {
       }
     };
 
-    const wire = (c) => {
+    function wire(c) {
       c.querySelectorAll("[data-wiz-goto]").forEach(b => b.addEventListener("click", () => {
         if (st.busy) return;
         st.step = Math.max(1, Math.min(3, Number(b.dataset.wizGoto) || 1));
@@ -590,7 +590,7 @@ export function openWorldSetupWizard() {
           st.busy = false;
         }
       });
-    };
+    }
 
     wire(root);
   };

@@ -162,7 +162,7 @@ export function mountWordsGame(stage, puzzle, api) {
     }
   };
 
-  const render = () => {
+  function render() {
     const lives = Array.from({ length: puzzle.maxMistakes }, (_, i) =>
       `<i class="fa-solid fa-heart hk-life ${i < (puzzle.maxMistakes - mistakes) ? "on" : "off"}"></i>`
     ).join("");
@@ -296,7 +296,7 @@ export function mountWordsGame(stage, puzzle, api) {
         }
       });
     });
-  };
+  }
 
   render();
 
@@ -370,7 +370,7 @@ export function mountWordleGame(stage, puzzle, api) {
     }
   };
 
-  const render = () => {
+  function render() {
     const left = Math.max(0, puzzle.maxAttempts - history.length);
     const maskSlots = Array.from({ length: puzzle.wordLen }, (_, i) => {
       const knownExact = revealedIdx.has(i) || history.some(h => !h.wrongLen && h.states[i] === "exact");
@@ -432,7 +432,7 @@ export function mountWordleGame(stage, puzzle, api) {
     stage.querySelectorAll("[data-wl-word]").forEach(btn => {
       btn.addEventListener("click", () => submitWord(btn.dataset.wlWord, btn.dataset.wlDecoy === "1"));
     });
-  };
+  }
 
   render();
 

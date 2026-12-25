@@ -94,7 +94,7 @@ export const SILENCE_REACH_TRADE_MARKETS = Object.freeze(
 
 export async function ensureSilenceReachTradeMarkets() {
   if (!globalThis.game?.user?.isGM || !globalThis.game?.settings) return false;
-  let cur = [];
+  let cur;
   try { cur = globalThis.game.settings.get(NS, "customTradeMarkets") || []; } catch { cur = []; }
   const existing = new Set((Array.isArray(cur) ? cur : []).map(m => m?.key));
   const additions = SILENCE_REACH_TRADE_MARKETS

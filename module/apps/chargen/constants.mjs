@@ -41,6 +41,7 @@ export const SEER_RECORD_TIERS = [
   { key: "bpr7_8", name: "Запись Психической Силы (бPR 7–8, ×3 копии)", rarity: 3, label: "бPR 7–8 · R3 (2 ОС за 1 шт.)" }
 ];
 
+export const CH = ["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel"];
 export const POINT_BUY_MIN = 2;
 export const POINT_BUY_MAX = 20;
 
@@ -182,7 +183,6 @@ export function gearPointCost(cart) {
   return items + quality;
 }
 
-export const CH = ["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel"];
 export const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 export const TAROT_CIPHERS = [

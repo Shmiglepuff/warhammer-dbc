@@ -217,7 +217,7 @@ export async function importSectorTransferIntoWorld(bundle, {
   }
 
   if (createQueue.length) {
-    let createdDocs = [];
+    let createdDocs;
     try {
       createdDocs = await Actor.createDocuments(
         createQueue.map(q => q.actorData),

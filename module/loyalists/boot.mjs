@@ -292,7 +292,7 @@ export function registerLoyalistMechanics() {
       const atk = msg.getFlag?.(SYS, "attack");
       const hasExplicitAtkUuid = Boolean(atk?.actorUuid || atk?.tokenUuid);
       const hasSpeakerToken = Boolean(msg.speaker?.token);
-      let actor = null;
+      let actor;
       if (hasExplicitAtkUuid) {
         actor = resolveActor({ uuid: atk.actorUuid || atk.tokenUuid });
         if (!actor) return;

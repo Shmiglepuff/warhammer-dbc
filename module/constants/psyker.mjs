@@ -206,9 +206,7 @@ export function normalizePsyFocuses(rawList = [], { isEldar = false } = {}) {
   const arr = Array.isArray(rawList) ? rawList : [];
 
   for (const item of arr) {
-    let key = "";
-    let label = "";
-    let id = "";
+    let key, label, id;
     if (typeof item === "string") {
       const trimmed = _focusNormLabel(item);
       if (!trimmed) continue;

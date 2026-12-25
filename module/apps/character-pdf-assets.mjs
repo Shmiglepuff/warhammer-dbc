@@ -368,8 +368,8 @@ export function loadDossierImage(url) {
   const p = new Promise(resolve => {
     const img = new Image();
     let done = false;
-    const finish = (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
     const t = setTimeout(() => finish(null), 3000);
+    function finish(v) { if (!done) { done = true; clearTimeout(t); resolve(v); } }
     if (!url.startsWith("data:")) img.crossOrigin = "anonymous";
     img.onload = () => finish(img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null);
     img.onerror = () => finish(null);

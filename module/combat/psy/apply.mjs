@@ -151,7 +151,7 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
 
     if (payload.clearFatigue) {
       const curFat = Number(targetActor.system?.fatigue?.value) || 0;
-      let nextFat = curFat;
+      let nextFat;
       if (String(payload.clearFatigue).toLowerCase() === "all") {
         nextFat = 0;
       } else {

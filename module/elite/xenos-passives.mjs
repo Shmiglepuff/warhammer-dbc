@@ -567,6 +567,9 @@ export function applyXenosDerived(ctx) {
   if (delta) ctx.traitWoundsBonus = (ctx.traitWoundsBonus || 0) + delta;
 }
 
+export const speedDelta = (actor, target) => Math.max(0, Math.floor(actor?.system?.movement?.spd - target?.system?.movement?.spd) || 0);
+const size = a => Number(a?.system?.sizeTotal ?? a?.system?.size) || 0;
+const larger = (a, t) => Math.max(0, size(t) - size(a));
 export function xenosAttack(actor, item, { isMelee, entries, fx, opts = {}, rofMode }) {
   const has = key => entries.some(p => p.key === key);
   const grant = (key, fields) => { if (!has(key)) entries.push({ key, ...fields }); };
@@ -768,9 +771,6 @@ export function xenosMount(actor) {
   const mount = globalThis.game?.actors?.get?.(bond.active);
   return mount?.type === "character" && mount !== actor ? mount : null;
 }
-export const speedDelta = (actor, target) => Math.max(0, Math.floor(actor?.system?.movement?.spd - target?.system?.movement?.spd) || 0);
-const size = a => Number(a?.system?.sizeTotal ?? a?.system?.size) || 0;
-const larger = (a, t) => Math.max(0, size(t) - size(a));
 export function xenosAttackContext(actor, weapon, opts = {}, res) {
   const target = xenosTarget(opts);
   const items = xenosItems(actor);

@@ -16,7 +16,7 @@ export function spendTypedReaction(pool, kind = "other") {
 
   const normKind = String(kind || "other").trim().toLowerCase();
   const next = { ...cur };
-  let spentSlot = null;
+  let spentSlot;
 
   if (normKind === "dodge" || normKind === "swerve") {
     if (next.dodgeOnly > 0) {

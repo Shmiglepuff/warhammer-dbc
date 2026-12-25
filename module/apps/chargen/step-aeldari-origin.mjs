@@ -30,7 +30,7 @@ export class CharGenAeldariOriginMixin {
     const usedSteps = pathStepsUsed(S.paths);
     const pathBudget = this._pathStepBudget();
 
-    let tabs = [];
+    let tabs;
     if (eff === "azuriane") {
       tabs = [
         { key: "world", label: "Мир-Корабль", count: AELDARI_WORLDS.length, has: Boolean(bundle.worldObj) },

@@ -282,7 +282,7 @@ export function attachFateContextMenu(message, html) {
 
     // Закрытие по клику/ПКМ вне меню с полной очисткой таймера и слушателей
     let attachTimer = null;
-    const closeMenu = () => {
+    function closeMenu() {
       if (attachTimer !== null) {
         clearTimeout(attachTimer);
         attachTimer = null;
@@ -291,7 +291,7 @@ export function attachFateContextMenu(message, html) {
       document.removeEventListener("click", closeMenu);
       document.removeEventListener("contextmenu", closeMenu);
       if (activeCloseMenu === closeMenu) activeCloseMenu = null;
-    };
+    }
     activeCloseMenu = closeMenu;
     attachTimer = setTimeout(() => {
       attachTimer = null;
@@ -466,7 +466,7 @@ export function attachFateContextMenu(message, html) {
       let newThr = null;
       let shownRv = oldRv;
       let evT = null;
-      let outcomeHtml = "";
+      let outcomeHtml;
       if (threshold !== null) {
         newThr = threshold + 10;
         evT = evaluateFateTest(actor, meta, oldRv, newThr);

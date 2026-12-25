@@ -118,12 +118,12 @@ export function renderHandoutOverlay(payload) {
 
   let closed = false;
   const onEsc = (ev) => { if (ev.key === "Escape") close(); };
-  const close = () => {
+  function close() {
     if (closed) return;
     closed = true;
     document.removeEventListener("keydown", onEsc);
     overlay.remove();
-  };
+  }
   overlay._whCleanup = close;
   overlay.addEventListener("click", async (ev) => {
     if (ev.target === overlay || (ev.target instanceof Element && ev.target.closest("[data-close]"))) {
@@ -205,12 +205,12 @@ export function renderArtSpotlightOverlay(data) {
   </div>`;
   let closed = false;
   const onEsc = (ev) => { if (ev.key === "Escape") close(); };
-  const close = () => {
+  function close() {
     if (closed) return;
     closed = true;
     document.removeEventListener("keydown", onEsc);
     overlay.remove();
-  };
+  }
   overlay._whCleanup = close;
   overlay.addEventListener("click", (ev) => {
     if (ev.target === overlay || (ev.target instanceof Element && ev.target.closest("[data-close]"))) close();

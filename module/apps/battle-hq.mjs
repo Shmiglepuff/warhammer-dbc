@@ -20,6 +20,7 @@ const BaseApp = (_api.ApplicationV2 && _api.HandlebarsApplicationMixin)
   ? _api.HandlebarsApplicationMixin(_api.ApplicationV2)
   : class {};
 
+const SETTING_KEY = "battleFormations";
 let _inst = null;
 let _syncWired = false;
 export function openBattleHQ(tab = "roster") {
@@ -36,8 +37,6 @@ export function openBattleHQ(tab = "roster") {
   _inst.render({ force: true });
   return _inst;
 }
-
-const SETTING_KEY = "battleFormations";
 
 /**
  * Безопасная загрузка ростера: каждая запись разбирается отдельно, битая запись
@@ -260,7 +259,7 @@ export class BattleHQ extends BaseApp {
       const f = list.find(x => x.id === btn.dataset.digId);
       if (!f) return;
       if (!game.user.isGM) return saveRoster(list);
-      let gain = 10;
+      let gain;
       const rolls = [];
       if (f.isTank) {
         const r = await new Roll("1d10").evaluate(); rolls.push(r); gain = r.total;

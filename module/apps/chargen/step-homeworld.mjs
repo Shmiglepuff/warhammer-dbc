@@ -33,7 +33,7 @@ export class CharGenHomeworldMixin {
       </a>`;
     }).join("");
 
-    let detailHtml = "";
+    let detailHtml;
     if (entry) {
       const fx = entry.fx || {};
       const pickers = [];

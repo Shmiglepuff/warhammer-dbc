@@ -427,7 +427,7 @@ export function openGenerateSystemDialog(actor) {
         updateTelemetry();
       };
 
-      const updateTelemetry = () => {
+      function updateTelemetry() {
         const tel = html.find("#gen-telemetry")[0];
         if (!tel) return;
         const sc = html.find("#gen-starclass").val();
@@ -454,7 +454,7 @@ export function openGenerateSystemDialog(actor) {
           sp.append(b);
           tel.append(sp);
         }
-      };
+      }
 
       const toggleDyn = () => {
         html.find(".ss-gen-dyn").css("display",

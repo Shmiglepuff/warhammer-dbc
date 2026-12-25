@@ -30,6 +30,7 @@ const PIN_MONITOR_ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer
 
 let _placing = null; // { journalId, cleanup }
 let _pinCtxCleanup = null;
+let _cancelPinDrag = null;
 let _rafPos = 0;
 let _boardRect = null;
 
@@ -504,6 +505,7 @@ export function scheduleRepositionSceneCogPins() {
 /** Полная перерисовка кнопок когитаторов на активной сцене. */
 export function refreshSceneCogPins() {
   if (typeof document === "undefined") return;
+  _cancelPinDrag?.();
   closePinContextMenu();
   const scene = canvas?.scene;
   const existing = document.getElementById(OVERLAY_ID);
@@ -570,17 +572,19 @@ export function refreshSceneCogPins() {
     let dragged = false;
     if (isGM) {
       btn.addEventListener("pointerdown", (ev) => {
-        if (ev.button !== 0) return;
+        if (ev.button !== 0 || _cancelPinDrag) return;
         const startX = ev.clientX, startY = ev.clientY;
         dragged = false;
         let ended = false;
         let moveRaf = 0;
         let lastX = startX, lastY = startY;
-        btn.setPointerCapture?.(ev.pointerId);
+        try { btn.setPointerCapture?.(ev.pointerId); } catch { /* window still tracks this pointer */ }
 
         const cleanupDrag = () => {
           if (ended) return false;
           ended = true;
+          _cancelPinDrag = null;
+          btn.removeEventListener("lostpointercapture", onCancel);
           if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
           window.removeEventListener("pointermove", onMove, true);
           window.removeEventListener("pointerup", onUp, true);
@@ -590,7 +594,8 @@ export function refreshSceneCogPins() {
           btn.classList.remove("is-dragging");
           return true;
         };
-        const onMove = (mv) => {
+        function onMove(mv) {
+          if (mv.pointerId !== ev.pointerId) return;
           if (!dragged && Math.hypot(mv.clientX - startX, mv.clientY - startY) < 6) return;
           dragged = true;
           btn.classList.add("is-dragging");
@@ -606,22 +611,25 @@ export function refreshSceneCogPins() {
               repositionSceneCogPins();
             });
           }
-        };
-        const onCancel = () => {
+        }
+        function onCancel(event) {
+          if (event?.pointerId != null && event.pointerId !== ev.pointerId) return;
           if (!cleanupDrag()) return;
           if (dragged) {
             btn.dataset.wx = String(pin.x);
             btn.dataset.wy = String(pin.y);
             repositionSceneCogPins();
           }
-        };
-        const onUp = async (up) => {
-          if (!cleanupDrag()) return;
-          if (dragged) {
+        }
+        async function onUp(up) {
+          if (up.pointerId !== ev.pointerId || !cleanupDrag()) return;
+          if (dragged && canvas?.scene === scene && btn.isConnected) {
             const w = clientToWorldCoords(up.clientX, up.clientY);
-            await updateSceneCogPin(pin.id, { x: w.x, y: w.y });
+            await updateSceneCogPin(pin.id, { x: w.x, y: w.y }, scene);
           }
-        };
+        }
+        _cancelPinDrag = onCancel;
+        btn.addEventListener("lostpointercapture", onCancel);
         window.addEventListener("pointermove", onMove, { capture: true, passive: true });
         window.addEventListener("pointerup", onUp, true);
         window.addEventListener("pointercancel", onCancel, true);
@@ -648,6 +656,7 @@ export function teardownSceneCogPins() {
   if (_rafPos) { cancelAnimationFrame(_rafPos); _rafPos = 0; }
   _boardRect = null;
   cancelPinPlacement();
+  _cancelPinDrag?.();
   closePinContextMenu();
   const root = document.getElementById(OVERLAY_ID);
   if (root) root.innerHTML = "";

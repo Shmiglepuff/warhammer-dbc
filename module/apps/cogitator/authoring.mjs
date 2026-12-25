@@ -120,14 +120,14 @@ function openAnchoredMenu(app, { anchorEl = null, clientX = 0, clientY = 0, rowE
       app._activeCtxMenuKey = "";
     }
   };
-  const onOutside = e2 => {
+  function onOutside(e2) {
     if (menu.contains(e2.target)) return;
     if (anchorEl && anchorEl.contains(e2.target)) return;
     cleanup();
-  };
-  const onKey = e2 => {
+  }
+  function onKey(e2) {
     if (e2.key === "Escape") { e2.stopPropagation(); cleanup(); }
-  };
+  }
   app._closeBodyMenu = cleanup;
   app._activeCtxMenuKey = toggleKey;
   rowEl?.classList.add("is-menu-open");
@@ -322,7 +322,7 @@ export function showBodyContextMenu(app, ev, el) {
     document.removeEventListener("mousedown", onOutside);
     if (app._closeBodyMenu === cleanup) app._closeBodyMenu = null;
   };
-  const onOutside = e2 => { if (!menu.contains(e2.target)) cleanup(); };
+  function onOutside(e2) { if (!menu.contains(e2.target)) cleanup(); }
   app._closeBodyMenu = cleanup;
   const item = (iconCls, label, fn, disabled = false) => {
     const b = document.createElement("div");

@@ -29,7 +29,7 @@ const RE_NIGHT = /ужас\s+сцен|приговор|повелител[а-я�
 const RE_FAITH = /очки\s+судьбы|очки\s+бесчестия|очки\s+боли|мёртвое\s+могущество|молитв|чудо\s+веры|отпущение|очищение|несгибаемый\s+дух|притязание\s+/i;
 const RE_SHIP = /прочност[а-яё]*\s+корабл|пустотн[а-яё]*\s+щит|макробатаре|торпедн|корабельн[а-яё]+\s+оруд/i;
 
-const LEADING_EMOJI_RE = /^(?:[\u2600-\u27BF\uFE0F\u200D]|[\uD83C-\uDBFF][\uDC00-\uDFFF]|[⚜✦⚡👁⚙☣⚔🛡📜🏳✨🔥💀🩸🌙⟁◎◈]+|\s)+/u;
+const LEADING_EMOJI_RE = /^(?:[\u2600-\u27BF⟁◎◈\s]|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\uFE0F|\u200D)+/u;
 const STOCK_TOKEN_RE = /(?:^|\/)(?:icons\/svg\/|mystery-man|steve\.svg)/i;
 
 export function cleanTitle(raw) {
@@ -326,7 +326,7 @@ export function parseRollVerdict({ outcomeText = "", rollVal = null, targetVal =
   const extraPips = degrees !== null && degrees > 8 ? degrees - 8 : 0;
 
   const stripped = txt
-    .replace(/^[✓✔✕✖✗×✦★⚔🔥💀\u2600-\u27BF\uFE0F\u200D\s]+/u, "")
+    .replace(/^(?:[\u2600-\u27BF×\s]|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\uFE0F|\u200D)+/u, "")
     .replace(/^(?:(?:крит(?:ическ[а-яё]*)?\.?\s*)?(?:успех|провал|попадание|промах|манифестация\s+удалась|психотест\s+провален|активировано|автоматическая\s+активация(?:\s*\(без\s+теста\))?|сбой|уклонение\s+(?:успешно|провалено)|парирование\s+(?:успешно|провалено)|вираж\s+(?:успешен|провален)|тест\s+(?:пройден|успешен|провален)|бросок\s+(?:успешен|провален)))\s*[:!—–-]*\s*/i, "")
     .replace(/^\(?\s*[+-]?\d+\s*(?:ст(?:епен(?:и|ья|ей|ь)?|еп\.?)\s*(?:успеха|провала)?|усп(?:ех(?:а|ов)?|\.)|пров(?:ал(?:а|ов)?|\.)|су|сп|dos|dof)\s*\)?\.?\s*/i, "")
     .replace(/^[:!—–·.,-]+\s*/, "")

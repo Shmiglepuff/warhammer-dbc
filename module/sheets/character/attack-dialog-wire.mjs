@@ -104,7 +104,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     qAll(".attack-mod-check, .avc-row").forEach(l => l.classList.toggle("is-on", !!l.querySelector("input:checked")));
   };
 
-  const updateTotal = () => {
+  function updateTotal() {
     const rofSelVal = q("input[name='atk-rof']:checked")?.value;
     const thrownMeleeNow = isThrown && (rofSelVal === "melee" || rofSelVal === "charge");
     state.autoFail = false;
@@ -235,7 +235,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     }
 
     refreshActiveSit();
-  };
+  }
 
   qAll("#atk-char, #atk-aim").forEach(el => el.addEventListener("change", updateTotal));
   q("#atk-modifier")?.addEventListener("input", updateTotal);
@@ -289,7 +289,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
 
   const rzCb = k => q(`.atk-mod-cb[data-label="${RZ[k]}"]`);
   let lastVehPb = false;
-  const syncRz = (recalc = true) => {
+  function syncRz(recalc = true) {
     qAll(".a3-rz[data-rz]").forEach(z => z.classList.toggle("is-on", !!rzCb(z.dataset.rz)?.checked));
     const isPb = !!q("#atk-myrmidon")?.checked || !!rzCb("pb")?.checked || !!q("#atk-pointblank")?.checked;
     // Стрельба по лежачей цели в упор идёт без штрафа −20 (корбук, стр. 32).
@@ -320,7 +320,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
       }
     }
     if ((holoChanged || proneChanged) && recalc) updateTotal();
-  };
+  }
 
   const closeShot = q("#atk-myrmidon");
   if (closeShot) {

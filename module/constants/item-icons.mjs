@@ -83,7 +83,7 @@ const TYPE_ICON = {
 
 /** Путь к иконке для типа+подтипа, либо null (тип без своей иконки). */
 export function itemIconFor(type, system = {}) {
-  let name = null;
+  let name;
   if (type === "weapon") {
     const sp = system?.special || "";
     if      (/Мехадендрит/i.test(sp))                            name = "mechadendrite";

@@ -431,7 +431,7 @@ export function planSectorImport(currentEnvelope, bundle, {
 }
 
 function makeFoundryId(used) {
-  let id = "";
+  let id;
   do {
     id = "";
     for (let i = 0; i < 16; i++) {

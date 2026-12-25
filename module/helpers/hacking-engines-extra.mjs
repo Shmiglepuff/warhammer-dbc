@@ -200,8 +200,8 @@ export function generateCipherPuzzle({ level = 5, assist = null, seed = null, cu
   const alphabet = HACK_CIPHER_ALPHABETS[alphaKey] || HACK_CIPHER_ALPHABETS.morse;
 
   const customText = cleanCipherText(custom?.cipherCustomText);
-  let targetText = "";
-  let hintText = "";
+  let targetText;
+  let hintText;
   if (customText && customText.replace(/\s/g, "").length >= 3) {
     targetText = customText;
     hintText = String(custom?.cipherCustomHint || "").trim() || "Расшифруйте перехваченное сообщение ГМа";

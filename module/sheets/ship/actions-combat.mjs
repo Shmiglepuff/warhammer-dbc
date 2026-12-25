@@ -14,6 +14,7 @@ import {
   setShipWarpCombat,
   rollWarpCombatTable,
   tickShipFires,
+  boardingCommandModifier,
   resolveBoardingCpCm
 } from "../../combat/void-warp-combat.mjs";
 import { normalizeCompartmentStatus } from "../../helpers/ship-damage.mjs";
@@ -58,8 +59,10 @@ export async function applyBridgeOrder(actor, key, result, choice, target) {
     case "shiftShields": Object.assign(o, { shieldFace: choice, shieldMod: (ops.shieldMod || 0) + (ops.shieldFace ? 0 : 1) }); break;
     case "pulse":
       o.shieldMod = (ops.shieldMod || 0) - 1;
-      if (target?.isOwner) await spendShields(target, 1 + Math.floor(result.deg / 2), "", "side", { pulse: true });
-      else ui.notifications.info("Списать щиты противника должен владелец или МИ.");
+      if (target?.isOwner) {
+        const spent = await spendShields(target, 1 + Math.floor(result.deg / 2), "", "side", { pulse: true });
+        if (spent.cancelled) return ui.notifications.warn("Импульс отменён. Щиты цели не изменились.");
+      } else ui.notifications.info("Списать щиты противника должен владелец или МИ.");
       break;
     case "chant": o.chant = true; break;
     case "arcAugury": Object.assign(o, { rangeGun: choice, rangeBoost: 2 + Math.floor(result.deg / 2) }); break;
@@ -235,7 +238,7 @@ export const ShipActionsCombatMixin = {
     const hit  = evalTest(roll.total, threshold).success;
     const rollMode = chatMode();
     const allRolls = [roll];
-    let body = "";
+    let body;
     if (!hit) {
       body = `<div class="roll-outcome"><span class="roll-failure">Промах — таран не удался.</span></div>`;
     } else {
@@ -245,6 +248,7 @@ export const ShipActionsCombatMixin = {
       const selfDmg = Math.max(0, selfR.total + tgtArm - prowArm);                 // таранящему (сквозь щиты)
       // Урон таранящему применяем сразу к себе (с учётом Dreadnought и crewMods).
       const selfRes = await applyShipHullDamageToActor(this.actor, selfDmg);
+      if (selfRes?.reason === "cancelled") return ui.notifications.warn("Таран отменён. Изменения корабля не сохранены.");
       const cur = selfRes?.cur ?? (Number(this.actor.system.hullIntegrity?.value) || 0);
       const next = selfRes?.next ?? cur;
       const cpLost = selfRes?.cpDelta ?? 0;
@@ -257,7 +261,7 @@ export const ShipActionsCombatMixin = {
           <div class="roll-damage-label">${ICO.dmg} Урон цели: <b>${ramDmg}</b> (${dice} ${dmgR.total} + броня ${prowArm} − броня цели ${tgtArm}, щиты не спасают)</div>
           <button class="wh-ship-dmg-btn" type="button" data-hi="${ramDmg}"${tgtAttr}>${ICO.dmg} Применить ${ramDmg} → ${esc(tgt?.name || "отмеченной цели")}</button>
         </div>
-        <div class="roll-threshold" style="font-size:0.85em;">Таранящий получил <b>${selfDmg}</b> Прочности (1d5 ${selfR.total} + броня цели ${tgtArm} − нос ${prowArm}): ${cur} → ${next}${(cpLost || cmLost) ? `, экипаж −${cpLost} CP / −${cmLost} CM` : ""}${dreadNote}.</div>`;
+        <div class="roll-threshold" style="font-size:0.85em;">Таранящий получил <b>${selfRes?.lost ?? 0}</b> Прочности (1d5 ${selfR.total} + броня цели ${tgtArm} − нос ${prowArm}): ${cur} → ${next}${(cpLost || cmLost) ? `, экипаж −${cpLost} CP / −${cmLost} CM` : ""}${dreadNote}.</div>`;
     }
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
@@ -272,6 +276,7 @@ export const ShipActionsCombatMixin = {
 
   // ── Абордаж ────────────────────────────────────────────────────────────────
   _showBoardingDialog() {
+    if (isShipInWarpCombat(this.actor)) return ui.notifications.warn("В варп-бою абордаж невозможен.");
     if (!canBoard(this.actor)) return ui.notifications.warn("При CP ≤ 10 или CM ≤ 20 абордаж недоступен.");
     const my = this.actor.system, myDer = this.actor.system.derived || {};
     const tTok = this._orderTarget(); const tgtA = tTok ? (tTok.actor ?? tTok.document?.actor) : null;
@@ -280,16 +285,14 @@ export const ShipActionsCombatMixin = {
     const nl = isNightShip(this.actor) && voidTerror(this.actor) ? voidTerror(this.actor) : 0;
     const cr = this._effectiveCR();
     const cap = resolveOfficerStat(this.actor, /капитан|старпом|оружи|абордаж|комиссар/i, "fel", { fallback: cr, preferRe: /капитан/i });
-    const penCmd = Number(myDer.penalties?.command) || 0;
-    const myBoardDef = Number(myDer.crewMods?.boardingDef) || 0;
-    const tgBoardDef = Number(tDer.crewMods?.boardingDef) || 0;
-    const tgPenCmd = Number(tDer.penalties?.command) || 0;
+    const myCommand = boardingCommandModifier(this.actor, false);
+    const tgCommand = boardingCommandModifier(tgtA, true);
     const tgCr = tgtA ? this._effectiveCR(tgtA) : 40;
     const bonus = (v) => {
       const cpDiff = Math.floor(Math.abs(v("#bd-mcp") - v("#bd-tcp")) / 10) * 10, hiDiff = Math.floor(Math.abs(v("#bd-mhi") - v("#bd-thi")) / 10) * 10;
       return {
-        my: (v("#bd-mcp") >= v("#bd-tcp") ? cpDiff : 0) + (v("#bd-mhi") >= v("#bd-thi") ? hiDiff : 0) + v("#bd-mtr") * 10 + penCmd + myBoardDef,
-        tg: (v("#bd-tcp") > v("#bd-mcp") ? cpDiff : 0) + (v("#bd-thi") > v("#bd-mhi") ? hiDiff : 0) + v("#bd-ttr") * 10 + tgPenCmd + tgBoardDef
+        my: (v("#bd-mcp") >= v("#bd-tcp") ? cpDiff : 0) + (v("#bd-mhi") >= v("#bd-thi") ? hiDiff : 0) + v("#bd-mtr") * 10 + myCommand,
+        tg: (v("#bd-tcp") > v("#bd-mcp") ? cpDiff : 0) + (v("#bd-thi") > v("#bd-mhi") ? hiDiff : 0) + v("#bd-ttr") * 10 + tgCommand
       };
     };
     this._orderDialog({
@@ -312,7 +315,7 @@ export const ShipActionsCombatMixin = {
         await this._resolveBoarding({
           mc: v("#bd-mc"), tc: v("#bd-tc"), mcp: v("#bd-mcp"), tcp: v("#bd-tcp"),
           mhi: v("#bd-mhi"), thi: v("#bd-thi"), mtr: v("#bd-mtr"), ttr: v("#bd-ttr"), tgt,
-          myExtra: penCmd + myBoardDef, tgExtra: tgPenCmd + tgBoardDef,
+          myExtra: myCommand, tgExtra: tgCommand,
           nlTerror: html.find("#bd-nl").is(":checked") ? voidTerror(this.actor) : 0
         });
       }
@@ -378,7 +381,7 @@ export const ShipActionsCombatMixin = {
           label: "Определить крит", icon: '<i class="fas fa-burst"></i>',
           callback: async html => {
             const mode = html.find("#sc-mode").val();
-            let val = 1, rolls = [];
+            let val, rolls = [];
             if (mode === "idx") {
               val = Math.max(1, Math.min(11, parseInt(html.find("#sc-idx").val()) || 1));
             } else {

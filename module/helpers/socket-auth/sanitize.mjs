@@ -159,15 +159,9 @@ function tokenizePsyFormula(s) {
  * Поддерживает сигнатуры `(raw, lo, hi)` и `(raw, { lo, hi })`.
  */
 export function sanitizePsyFormulaOrNum(raw, loOrOpts = 0, hiArg = 100) {
-  let lo = 0;
-  let hi = 100;
-  if (loOrOpts && typeof loOrOpts === "object") {
-    lo = Number.isFinite(loOrOpts.lo) ? loOrOpts.lo : 0;
-    hi = Number.isFinite(loOrOpts.hi) ? loOrOpts.hi : 100;
-  } else {
-    lo = Number.isFinite(loOrOpts) ? loOrOpts : 0;
-    hi = Number.isFinite(hiArg) ? hiArg : 100;
-  }
+  const opts = loOrOpts && typeof loOrOpts === "object" ? loOrOpts : { lo: loOrOpts, hi: hiArg };
+  const lo = Number.isFinite(opts.lo) ? opts.lo : 0;
+  const hi = Number.isFinite(opts.hi) ? opts.hi : 100;
 
   if (raw === undefined || raw === null || raw === "") return { ok: true, value: "" };
   if (typeof raw === "number") {

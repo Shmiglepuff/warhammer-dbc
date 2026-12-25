@@ -299,7 +299,7 @@ export class CharGenAspirationsMixin {
     const S = this.S;
     const isAel = isAeldariBranch(S.raceKey);
     const allowed = this._aspirationsAllowed();
-    let aspirHtml = "";
+    let aspirHtml;
     if (S.raceKey === "custodes") {
       aspirHtml = `<div class="cg-gear-intro cg-aspir-custodes">
         <i class="fa-solid fa-crown"></i>

@@ -125,7 +125,7 @@ function _parseDeadlyRammingFormula(aspects, rating) {
 }
 
 function _readSlowReloadMap(actor) {
-  let raw = null;
+  let raw;
   try {
     raw = typeof actor?.getFlag === "function"
       ? actor.getFlag("warhammer-dbc", "slowReload")
@@ -401,6 +401,7 @@ export function prepareShipData(actor, system = actor.system) {
   mods.voidShields += crewTalents.vsBonus;
   crBonus += crewTalents.crBonus;
   repairTechBonus += crewTalents.repairBonus;
+  const hullBoardingDef = boardingDef;
   boardingDef += crewTalents.boardingBonus + bridgeEffects.repelBoardersBonus + voidPsychic.boardingDefBonus;
   cmLossMod -= crewTalents.moraleLossReduce;
   cpLossMod -= crewTalents.cpLossReduce;
@@ -492,7 +493,7 @@ export function prepareShipData(actor, system = actor.system) {
     },
     crewMods: {
       cmLoss: cmLossMod + pcWeakSpirit,
-      cpLoss: cpLossMod, boardingDef, repairHiBonus, silentRun, augurVs
+      cpLoss: cpLossMod, hullBoardingDef, boardingDef, repairHiBonus, silentRun, augurVs
     },
     dpMods: { reduce: dpReduce, floor: dpFloor, extra: dpExtra },
     crewTalents,

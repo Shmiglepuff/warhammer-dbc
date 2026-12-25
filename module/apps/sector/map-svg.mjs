@@ -215,7 +215,7 @@ export function renderMap(el, ctx) {
       : z.kind === "warpstorm"
         ? pickWarpstormArt()
         : (ZONE_ART[z.kind] || ZONE_ART.hazard);
-    let aw, ah, rot = 0;
+    let aw, ah, rot;
     const stormScale = (z.kind === "warpstorm" || z.kind === "chaos") ? 1.48 : 1.46;
     if (bh > bw * 1.16) {
       aw = bh * stormScale;

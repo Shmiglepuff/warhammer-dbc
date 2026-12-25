@@ -95,7 +95,7 @@ export function mountPocketsGame(stage, puzzle, api) {
     });
   };
 
-  const syncDom = () => {
+  function syncDom() {
     if (seqEl && lastProgress !== state.progress) {
       lastProgress = state.progress;
       seqEl.innerHTML = puzzle.targetSeq.map((tok, i) => {
@@ -144,7 +144,7 @@ export function mountPocketsGame(stage, puzzle, api) {
         if (barEl && ref.lastWidth !== wStr) { barEl.style.width = wStr; ref.lastWidth = wStr; }
       }
     }
-  };
+  }
 
   buildShell();
   syncDom();

@@ -42,7 +42,7 @@ export function mountSignalGame(stage, initialPuzzle, api) {
     return false;
   };
 
-  const render = (preFlow = null) => {
+  function render(preFlow = null) {
     const flow = preFlow || traceSignalFlow(puzzle);
     const editableSet = new Set(puzzle.editableCols);
     const rotSet = new Set(puzzle.rotatableCells || []);
@@ -144,7 +144,7 @@ export function mountSignalGame(stage, initialPuzzle, api) {
         }, { passive: false });
       }
     });
-  };
+  }
 
   const onKeyDown = (ev) => {
     if (api.isEnded()) return;

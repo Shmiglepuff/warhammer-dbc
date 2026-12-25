@@ -89,8 +89,8 @@ export function enhanceDirectoryIcons(app, element) {
     const id = li.dataset.entryId || li.dataset.documentId || "";
     if (!id) continue;
 
-    let entry = null;
-    let folderHint = "";
+    let entry;
+    let folderHint;
     if (isCompendium) {
       entry = col.index.get(id) || null;
       const fId = typeof entry?.folder === "string" ? entry.folder : (entry?.folder?.id || "");

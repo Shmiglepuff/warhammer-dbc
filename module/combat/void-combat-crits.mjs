@@ -3,6 +3,7 @@
 
 import { summarizeBridgeEffectModifiers } from "./void-bridge-orders.mjs";
 import { isShipNodeDown } from "../constants/ship.mjs";
+import { inStoreQueue } from "../helpers/void-stores.mjs";
 import { getShipCrit } from "../constants/ship-combat.mjs";
 import { esc } from "../helpers/html.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
@@ -15,6 +16,13 @@ import {
   resolveIntegralParentKind,
   normalizeCompartmentStatus
 } from "../helpers/ship-damage.mjs";
+
+// Предварительные хуки Foundry могут отменить запись без исключения.
+async function updateConfirmed(doc, patch) {
+  if (typeof doc.update !== "function") return false;
+  const result = await doc.update(patch);
+  return result !== null && (result !== undefined || !doc._source);
+}
 
 function _itemsArray(actor) {
   if (!actor?.items) return [];
@@ -35,12 +43,18 @@ function _isShipDreadnought(actor) {
  * Применить урон Прочности корпуса к кораблю с учётом `Dreadnought` (нет потерь CM/CP, пока HI ≥ 100),
  * `crewMods` (Enduring/Weak Spirit, Tempered/Weak Flesh, мин. 1 при потере) и `extraCpLoss` (`Lifetaker`).
  */
-export async function applyShipHullDamageToActor(actor, dmg, {
+export async function applyShipHullDamageToActor(actor, dmg, options = {}) {
+  if (!actor || actor.type !== "ship") return { ok: false, reason: "not-ship" };
+  // Две карточки могут отработать до первого ответа сервера. Читать HI, CP и
+  // CM нужно внутри очереди того же корабля, что и при списании щитов.
+  return inStoreQueue(actor, () => applyHullHit(actor, dmg, options));
+}
+
+async function applyHullHit(actor, dmg, {
   extraCpLoss = 0,
   vulnerabilityBonus = 0,
   ignoreDreadnought = false
 } = {}) {
-  if (!actor || actor.type !== "ship") return { ok: false, reason: "not-ship" };
   const d = Math.max(0, (Number(dmg) || 0) + Math.max(0, Number(vulnerabilityBonus) || 0));
   const extraCp = Math.max(0, Number(extraCpLoss) || 0);
   if (d <= 0 && extraCp <= 0) return { ok: false, reason: "no-damage" };
@@ -54,21 +68,21 @@ export async function applyShipHullDamageToActor(actor, dmg, {
     ? (next >= 100 ? 0 : Math.max(0, Math.min(cur, 100) - next))
     : lost;
 
-  const cp = Number(actor.system?.crew?.population) || 0;
-  const cm = Number(actor.system?.crew?.morale) || 0;
+  const cp = Math.max(0, Number(actor.system?.crew?.population) || 0);
+  const cm = Math.max(0, Number(actor.system?.crew?.morale) || 0);
   const cMods = actor.system?.derived?.crewMods || {};
   const bMods = summarizeBridgeEffectModifiers(actor);
   const cpFromHull = effectiveCrewHit > 0 ? Math.max(1, effectiveCrewHit + (Number(cMods.cpLoss) || 0) - (Number(bMods.cpLossReduce) || 0)) : 0;
-  const cmDelta = effectiveCrewHit > 0 ? Math.max(1, effectiveCrewHit + (Number(cMods.cmLoss) || 0) - (Number(bMods.cmLossReduce) || 0)) : 0;
-  const cpDelta = cpFromHull + extraCp;
+  const cmFromHull = effectiveCrewHit > 0 ? Math.max(1, effectiveCrewHit + (Number(cMods.cmLoss) || 0) - (Number(bMods.cmLossReduce) || 0)) : 0;
+  const cpDelta = Math.min(cp, cpFromHull + extraCp);
+  const cmDelta = Math.min(cm, cmFromHull);
 
-  if (typeof actor.update === "function") {
-    await actor.update({
-      "system.hullIntegrity.value": next,
-      "system.crew.population": Math.max(0, cp - cpDelta),
-      "system.crew.morale": Math.max(0, cm - cmDelta)
-    });
-  }
+  const written = await updateConfirmed(actor, {
+    "system.hullIntegrity.value": next,
+    "system.crew.population": cp - cpDelta,
+    "system.crew.morale": cm - cmDelta
+  });
+  if (!written) return { ok: false, reason: "cancelled", cur, next: cur, lost: 0, cpDelta: 0, cmDelta: 0 };
 
   return {
     ok: true,
@@ -150,8 +164,8 @@ export async function applyIonDestabilizerUnpower(shipActor, count, {
         continue;
       }
     }
-    if (typeof comp.update === "function") {
-      await comp.update({ "system.status": "unpowered", "system.damaged": true });
+    if (!await updateConfirmed(comp, { "system.status": "unpowered", "system.damaged": true })) {
+      return { ok: false, reason: "cancelled", unpowered, resisted, partial: unpowered.length > 0 };
     }
     unpowered.push({ id: comp.id, name: comp.name });
     await appendShipDamageLog(shipActor, {
@@ -224,6 +238,10 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
   const explosions = [];
   const effects = [];
   let firstPlan = null;
+  const cancelled = (partial = false) => ({
+    ok: false, reason: "cancelled", rollVal, targets: appliedTargets, explosions, cascadedUnpowered,
+    partial: partial || appliedTargets.some(t => !t.resisted)
+  });
 
   const drawInt = (max) => Math.floor((typeof rng === "function" ? rng() : Math.random()) * max) + 1;
 
@@ -252,13 +270,11 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
 
     let nextStatus = picked.nextStatus;
     const robustThr = _getComponentRobustRating(targetComp, shipActor);
-    let resisted = false;
     if (robustThr > 0) {
       const rVal = typeof robustRoll === "function"
         ? Number(robustRoll(targetComp, idx))
         : (robustRoll != null ? Number(robustRoll) : drawInt(10));
       if (rVal >= robustThr) {
-        resisted = true;
         effects.push(`🛡 Надёжная конструкция (${robustThr}+): 1d10=${rVal} — «${targetComp.name}» выдержал крит`);
         appliedTargets.push({
           componentId: targetComp.id,
@@ -284,13 +300,12 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
       : ["fire", "depressurized"].includes(previous) ? targetComp.getFlag?.("warhammer-dbc", "underlyingFault") : null;
     const fault = ["fire", "depressurized"].includes(nextStatus) ? underlying || null : null;
     const shouldMarkDamaged = isStatusDamagedFlag(nextStatus) || Boolean(fault);
-    if (typeof targetComp.update === "function") {
-      await targetComp.update({
-        "system.status": nextStatus,
-        "flags.warhammer-dbc.underlyingFault": fault,
-        "system.damaged": shouldMarkDamaged
-      });
-    }
+    const written = await updateConfirmed(targetComp, {
+      "system.status": nextStatus,
+      "flags.warhammer-dbc.underlyingFault": fault,
+      "system.damaged": shouldMarkDamaged
+    });
+    if (!written) return cancelled();
 
     // Explosive: при повреждении/уничтожении — 10% взрыв (узел уничтожен + 2d5 HI кораблю).
     if ((nextStatus === "damaged" || nextStatus === "destroyed") && _hasShipProp(targetComp, "explosive")) {
@@ -300,9 +315,7 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
       if (eRoll <= 10) {
         if (nextStatus !== "destroyed") {
           nextStatus = "destroyed";
-          if (typeof targetComp.update === "function") {
-            await targetComp.update({ "system.status": "destroyed", "system.damaged": true });
-          }
+          if (!await updateConfirmed(targetComp, { "system.status": "destroyed", "system.damaged": true })) return cancelled(true);
         }
         let expDmg;
         if (typeof explosiveDmgRoll === "function") {
@@ -315,7 +328,8 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
         } else {
           expDmg = drawInt(5) + drawInt(5);
         }
-        await applyShipHullDamageToActor(shipActor, expDmg);
+        const hit = await applyShipHullDamageToActor(shipActor, expDmg);
+        if (hit.reason === "cancelled") return cancelled(true);
         explosions.push({ componentId: targetComp.id, componentName: targetComp.name, roll: eRoll, damage: expDmg });
         effects.push(`💥 Взрывоопасный узел (1d100=${eRoll}≤10): «${targetComp.name}» сдетонировал — уничтожен, кораблю −${expDmg} HI`);
       }
@@ -337,9 +351,7 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
           if (resolveIntegralParentKind(c) !== destroyedKind) continue;
           const st = normalizeCompartmentStatus(c.system);
           if (st === "destroyed" || st === "unpowered") continue;
-          if (typeof c.update === "function") {
-            await c.update({ "system.status": "unpowered", "system.damaged": true });
-          }
+          if (!await updateConfirmed(c, { "system.status": "unpowered", "system.damaged": true })) return cancelled(true);
           cascadedUnpowered.push({ id: c.id, name: c.name, parentKind: destroyedKind });
           effects.push(`⚡ Встроенный узел «${c.name}» обесточен (родитель уничтожен)`);
         }
@@ -353,7 +365,7 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
       componentName: targetComp.name,
       status: nextStatus,
       hazardLabel,
-      resisted
+      resisted: false
     });
 
     await appendShipDamageLog(shipActor, {
@@ -387,9 +399,7 @@ export async function applyShipCriticalToActor(shipActor, critRoll, {
       "system.crew.morale": Math.floor(cm / 2)
     };
     effects.push(`CP ${cp} → ${extraUpdates["system.crew.population"]}, CM ${cm} → ${extraUpdates["system.crew.morale"]}`);
-    if (typeof shipActor.update === "function") {
-      await shipActor.update(extraUpdates);
-    }
+    if (!await updateConfirmed(shipActor, extraUpdates)) return cancelled();
   }
 
   const primary = appliedTargets[0] || null;

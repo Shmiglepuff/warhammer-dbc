@@ -69,7 +69,7 @@ export function safeMathEval(expr) {
   let pos = 0;
 
   const peek = () => s[pos] || "";
-  const parseExpr = () => {
+  function parseExpr() {
     let left = parseTerm();
     while (peek() === "+" || peek() === "-") {
       const op = s[pos++];
@@ -77,8 +77,8 @@ export function safeMathEval(expr) {
       left = op === "+" ? left + right : left - right;
     }
     return left;
-  };
-  const parseTerm = () => {
+  }
+  function parseTerm() {
     let left = parseUnary();
     while (peek() === "*" || peek() === "/") {
       const op = s[pos++];
@@ -86,13 +86,13 @@ export function safeMathEval(expr) {
       left = op === "*" ? left * right : (right === 0 ? 0 : left / right);
     }
     return left;
-  };
-  const parseUnary = () => {
+  }
+  function parseUnary() {
     if (peek() === "+") { pos++; return parseUnary(); }
     if (peek() === "-") { pos++; return -parseUnary(); }
     return parsePrimary();
-  };
-  const parsePrimary = () => {
+  }
+  function parsePrimary() {
     if (peek() === "(") {
       pos++;
       const v = parseExpr();
@@ -121,7 +121,7 @@ export function safeMathEval(expr) {
       return Number(numMatch[0]);
     }
     return NaN;
-  };
+  }
 
   const val = parseExpr();
   return pos === s.length && Number.isFinite(val) ? val : NaN;

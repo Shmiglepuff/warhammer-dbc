@@ -159,7 +159,10 @@ export function ensureStyle(bundleName) {
   const p = new Promise(resolve => {
     let settled = false;
     let pollTimer = null;
-    const done = (ok) => {
+    // The map relies on absolute canvas sizing. On slow connections do not
+    // discard its stylesheet while the sector's JS chunks are still loading.
+    const timer = setTimeout(() => done(false), key === "sector" ? 15000 : 2500);
+    function done(ok) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -171,10 +174,7 @@ export function ensureStyle(bundleName) {
         _loaded.delete(key);
       }
       resolve(ok);
-    };
-    // The map relies on absolute canvas sizing. On slow connections do not
-    // discard its stylesheet while the sector's JS chunks are still loading.
-    const timer = setTimeout(() => done(false), key === "sector" ? 15000 : 2500);
+    }
     const preCore = PRE_CORE_BUNDLES.has(key);
 
     if (layer) {
@@ -183,13 +183,6 @@ export function ensureStyle(bundleName) {
       const safeHref = String(href).replace(/[\\"]/g, "\\$&");
       const safeLayer = String(layer).replace(/[^a-zA-Z0-9_.-]/g, "") || "system";
       el.textContent = `@import url("${safeHref}") layer(${safeLayer});`;
-      el.addEventListener("load", () => {
-        if (key !== "sector") return done(true);
-        // A style element can finish loading even when its @import failed.
-        checkImportReady();
-        if (!settled) done(false);
-      }, { once: true });
-      el.addEventListener("error", () => done(false), { once: true });
       const checkImportReady = () => {
         if (settled) return;
         try {
@@ -197,8 +190,16 @@ export function ensureStyle(bundleName) {
           if (count >= (key === "sector" ? 1 : 0)) done(true);
         } catch { /* ignore pending @import */ }
       };
-      insertRelativeToCore(el, core.node, preCore);
+      el.addEventListener("load", () => {
+        if (key !== "sector") return done(true);
+        // A style element can finish loading even when its @import failed.
+        checkImportReady();
+        if (!settled) done(false);
+      }, { once: true });
+      el.addEventListener("error", () => done(false), { once: true });
       _nodes.set(key, el);
+      insertRelativeToCore(el, core.node, preCore);
+      if (settled) return;
       queueMicrotask(checkImportReady);
       // В Chromium/Electron <style>@import ... layer(...)</style> может не стрельнуть load из кеша — опрашиваем sheet раз в 25 мс вместо ожидания 2500 мс.
       pollTimer = setInterval(checkImportReady, 25);
@@ -215,14 +216,15 @@ export function ensureStyle(bundleName) {
     const checkLinkReady = () => {
       if (!settled && link.sheet) done(true);
     };
-    insertRelativeToCore(link, core.node, preCore);
     _nodes.set(key, link);
+    insertRelativeToCore(link, core.node, preCore);
+    if (settled) return;
     queueMicrotask(checkLinkReady);
     pollTimer = setInterval(checkLinkReady, 25);
     pollTimer?.unref?.();
   });
 
-  _loaded.set(key, p);
+  if (_nodes.has(key)) _loaded.set(key, p);
   return p;
 }
 

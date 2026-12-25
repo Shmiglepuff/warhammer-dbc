@@ -9,11 +9,9 @@ import {
   SQUAD_FACTIONS, SQUAD_FACTION_LIST, SQUAD_ABILITY_KINDS,
   COHESION_TRIGGERS, COHESION_TRIGGER_BY_ID,
   getSquadAbility, getAbilitiesForFaction, formatAeChangeChip,
-  computeMaxCohesion, createDefaultSquadState, normalizeSquadState,
-  buildSquadAbilityActiveEffect, buildSoloPassiveActiveEffect,
-  getActorSquadModeSummary
+  computeMaxCohesion, createDefaultSquadState, normalizeSquadState
 } from "../constants/squad-mode.mjs";
-import { CONDITIONS_DEF } from "../constants/conditions.mjs";
+import { applySquadChanges, SquadSyncError } from "./squad-sync.mjs";
 import { NS, esc } from "../helpers/html.mjs";
 import { applyChatMode, chatMode, getSystemSetting } from "../helpers/utils.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
@@ -33,14 +31,19 @@ let _appInstance = null;
 let _registered = false;
 let _writeQueue = Promise.resolve();
 
+const _warn = (msg) => globalThis.ui?.notifications?.warn?.(msg);
 const _enqueueWrite = (task) => {
-  const run = _writeQueue.then(task, task);
+  const run = _writeQueue.then(task, task).catch(error => {
+    if (!(error instanceof SquadSyncError)) throw error;
+    _warn(error.message);
+    console.warn("warhammer-dbc | squadMode", error);
+    return { ok: false, reason: error.message, affectedCount: 0 };
+  });
   _writeQueue = run.then(() => undefined, () => undefined);
   return run;
 };
 
 const _isGm = (user = globalThis.game?.user) => Boolean(user?.isGM);
-const _warn = (msg) => globalThis.ui?.notifications?.warn?.(msg);
 const _resolveSquadActor = (actorId) => {
   const id = String(actorId || "").trim();
   return id ? resolveActor({ id }) : null;
@@ -53,14 +56,6 @@ function _listWorldCharacters() {
   return all
     .filter(a => a && (!a.type || a.type === "character"))
     .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ru"));
-}
-
-function _iterEffects(actor) {
-  const ef = actor?.effects;
-  if (!ef) return [];
-  if (Array.isArray(ef)) return ef;
-  if (Array.isArray(ef.contents)) return ef.contents;
-  return typeof ef[Symbol.iterator] === "function" ? [...ef] : [];
 }
 
 function _ownsActor(actor, user = globalThis.game?.user) {
@@ -123,7 +118,11 @@ export function loadSquadModeState() {
 export async function saveSquadModeState(nextState) {
   const clean = normalizeSquadState(nextState);
   if (typeof globalThis.game?.settings?.set === "function") {
-    await globalThis.game.settings.set(NS, SQUAD_MODE_SETTING, clean);
+    const stored = await globalThis.game.settings.set(NS, SQUAD_MODE_SETTING, clean);
+    // В случае preUpdateSetting=false Foundry может вернуть старое значение.
+    if (stored === null || JSON.stringify(loadSquadModeState()) !== JSON.stringify(clean)) {
+      throw new SquadSyncError("Сохранение отряда отменено.");
+    }
   }
   refreshSquadCohesion();
   return clean;
@@ -132,55 +131,28 @@ export async function saveSquadModeState(nextState) {
 /** Синхронизировать управляемые `squadModeManaged` ActiveEffect на одном акторе. */
 export async function syncActorSquadEffects(actor, squadState = loadSquadModeState()) {
   if (!actor || typeof actor !== "object") return { removed: 0, created: 0 };
-  const state = normalizeSquadState(squadState);
-  const summary = getActorSquadModeSummary(actor, state);
-
-  const oldIds = _iterEffects(actor)
-    .filter(ef => ef?.flags?.[NS]?.squadModeManaged === true && (ef.id || ef._id))
-    .map(ef => ef.id || ef._id);
-
-  const desired = [];
-  if (summary.inSquad) {
-    if (summary.mode === "solo") {
-      const soloAe = buildSoloPassiveActiveEffect(state.faction);
-      if (soloAe) desired.push(soloAe);
-    } else if (summary.mode === "squad") {
-      const opts = { squadName: state.name, factionKey: state.faction };
-      if (summary.activeAbility) desired.push(buildSquadAbilityActiveEffect(summary.activeAbility, opts));
-      if (summary.sustainedAbility && summary.sustainedAbility.id !== summary.activeAbility?.id) {
-        desired.push(buildSquadAbilityActiveEffect(summary.sustainedAbility, opts));
-      }
-    }
-  }
-  const cleanDesired = desired.filter(Boolean);
-  let removed = 0, created = 0;
-  try {
-    if (oldIds.length && typeof actor.deleteEmbeddedDocuments === "function") {
-      await actor.deleteEmbeddedDocuments("ActiveEffect", oldIds);
-      removed = oldIds.length;
-    }
-    if (cleanDesired.length && typeof actor.createEmbeddedDocuments === "function") {
-      const made = await actor.createEmbeddedDocuments("ActiveEffect", cleanDesired);
-      created = Array.isArray(made) ? made.length : cleanDesired.length;
-    }
-  } catch (err) {
-    console.warn(`warhammer-dbc | syncActorSquadEffects (${actor.name || actor.id}):`, err);
-  }
-  return { removed, created };
+  const [result] = await applySquadChanges([actor], normalizeSquadState(squadState));
+  return result;
 }
 
 /** Синхронизировать ActiveEffect по всем участникам отряда (или только по режиму `onlyMode`). */
 export async function syncAllSquadEffects(squadState = loadSquadModeState(), { onlyMode = "" } = {}) {
   const state = normalizeSquadState(squadState);
-  let synced = 0;
-  for (const m of state.members) {
-    if (onlyMode && m.mode !== onlyMode) continue;
-    const actor = _resolveSquadActor(m.actorId);
-    if (!actor) continue;
-    await syncActorSquadEffects(actor, state);
-    synced++;
-  }
-  return synced;
+  const actors = _squadActors(state, onlyMode);
+  await applySquadChanges(actors, state);
+  return actors.length;
+}
+
+function _squadActors(state, mode) {
+  return state.members.filter(m => !mode || m.mode === mode)
+    .map(m => _resolveSquadActor(m.actorId)).filter(Boolean);
+}
+
+async function _saveWithEffects(next, { actors, mode, clears } = {}) {
+  const saved = normalizeSquadState(next);
+  const targets = actors ? actors.filter(Boolean) : _squadActors(saved, mode);
+  await applySquadChanges(targets, saved, { clears, commit: saveSquadModeState });
+  return { saved, affectedCount: targets.length };
 }
 
 /** Пересчитать максимальную Когезию по Лидеру и доктрине, опционально сбросить до макс. */
@@ -260,11 +232,10 @@ export async function setMemberSquadMode(actorId, mode) {
   return _enqueueWrite(async () => {
     const cur = loadSquadModeState();
     if (!cur.members.some(m => m.actorId === id)) return { ok: false, reason: "Боец не состоит в отряде." };
-    const saved = await saveSquadModeState({
+    const { saved } = await _saveWithEffects({
       ...cur,
       members: cur.members.map(m => (m.actorId === id ? { ...m, mode: nextMode } : m))
-    });
-    if (actor) await syncActorSquadEffects(actor, saved);
+    }, { actors: [actor] });
     return { ok: true, state: saved, mode: nextMode };
   });
 }
@@ -298,31 +269,13 @@ export async function activateSquadAbility(abilityId, { actor = null, postChat =
 
     const nextCoh = Math.max(0, cur.cohesion - ability.cost);
     const initiatorName = actor?.name || _resolveSquadActor(cur.leaderId)?.name || "";
-    const saved = await saveSquadModeState({
+    const { saved, affectedCount } = await _saveWithEffects({
       ...cur,
       cohesion: nextCoh,
       activeAbilityId: ability.id,
       sustainedAbilityId: ability.sustained ? ability.id : cur.sustainedAbilityId,
       log: _appendLog(cur.log, { delta: -ability.cost, after: nextCoh, reason: ability.name, actorName: initiatorName })
-    });
-    const affectedCount = await syncAllSquadEffects(saved, { onlyMode: "squad" });
-
-    const clears = Array.isArray(ability.flags?.clearsConditions) ? ability.flags.clearsConditions : [];
-    if (clears.length) {
-      for (const m of saved.members) {
-        if (m.mode !== "squad") continue;
-        const memberActor = _resolveSquadActor(m.actorId);
-        if (!memberActor || typeof memberActor.update !== "function") continue;
-        const patch = {};
-        for (const cKey of clears) {
-          if (memberActor.system?.conditions?.[cKey]) patch[`system.conditions.${cKey}`] = false;
-          const level = CONDITIONS_DEF[cKey]?.levelField;
-          if (level && memberActor.system?.conditions?.[level]) patch[`system.conditions.${level}`] = 0;
-        }
-        if (Object.keys(patch).length) { try { await memberActor.update(patch); } catch { /* ignore */ } }
-      }
-    }
-
+    }, { mode: "squad", clears: ability.flags?.clearsConditions });
     if (postChat) {
       const fac = SQUAD_FACTIONS[saved.faction] || SQUAD_FACTIONS.deathwatch;
       const chips = (ability.aeChanges || []).map(formatAeChangeChip).filter(Boolean).join(" · ");
@@ -358,12 +311,11 @@ export async function endSquadAbility({ clearSustained = true, postChat = false 
   return _enqueueWrite(async () => {
     const cur = loadSquadModeState();
     const prevName = getSquadAbility(cur.activeAbilityId)?.name || getSquadAbility(cur.sustainedAbilityId)?.name || "";
-    const saved = await saveSquadModeState({
+    const { saved } = await _saveWithEffects({
       ...cur,
       activeAbilityId: "",
       sustainedAbilityId: clearSustained ? "" : cur.sustainedAbilityId
-    });
-    await syncAllSquadEffects(saved, { onlyMode: "squad" });
+    }, { mode: "squad" });
     if (postChat && prevName) {
       const fac = SQUAD_FACTIONS[saved.faction] || SQUAD_FACTIONS.deathwatch;
       await _postSquadChat({
@@ -386,12 +338,10 @@ export async function addSquadMember(actorId, { mode = "squad" } = {}) {
   return _enqueueWrite(async () => {
     const cur = loadSquadModeState();
     if (cur.members.some(m => m.actorId === id)) return { ok: true, state: cur, added: false };
-    const saved = await saveSquadModeState({
+    const { saved } = await _saveWithEffects({
       ...cur,
       members: [...cur.members, { actorId: id, mode: mode === "solo" ? "solo" : "squad" }]
-    });
-    const actor = _resolveSquadActor(id);
-    if (actor) await syncActorSquadEffects(actor, saved);
+    }, { actors: [_resolveSquadActor(id)] });
     return { ok: true, state: saved, added: true };
   });
 }
@@ -406,15 +356,13 @@ export async function removeSquadMember(actorId) {
     const leaderCleared = cur.leaderId === id;
     const calc = leaderCleared ? computeMaxCohesion(null, { factionKey: cur.faction, bonusMod: cur.bonusMod }) : null;
     const nextMax = calc ? calc.max : cur.maxCohesion;
-    const saved = await saveSquadModeState({
+    const { saved } = await _saveWithEffects({
       ...cur,
       leaderId: leaderCleared ? "" : cur.leaderId,
       maxCohesion: nextMax,
       cohesion: Math.min(cur.cohesion, nextMax),
       members: cur.members.filter(m => m.actorId !== id)
-    });
-    const actor = _resolveSquadActor(id);
-    if (actor) await syncActorSquadEffects(actor, saved);
+    }, { actors: [_resolveSquadActor(id)] });
     return { ok: true, state: saved };
   });
 }
@@ -428,14 +376,13 @@ export async function setSquadLeader(actorId) {
     const leader = id ? _resolveSquadActor(id) : null;
     const calc = computeMaxCohesion(leader, { factionKey: cur.faction, bonusMod: cur.bonusMod });
     const hasMember = !id || cur.members.some(m => m.actorId === id);
-    const saved = await saveSquadModeState({
+    const { saved } = await _saveWithEffects({
       ...cur,
       leaderId: id,
       maxCohesion: calc.max,
       cohesion: Math.min(cur.cohesion, calc.max),
       members: hasMember ? cur.members : [...cur.members, { actorId: id, mode: "squad" }]
-    });
-    if (!hasMember && leader) await syncActorSquadEffects(leader, saved);
+    }, { actors: hasMember ? [] : [leader] });
     return { ok: true, state: saved, calc };
   });
 }
@@ -451,7 +398,7 @@ export async function setSquadFaction(factionKey) {
       const ab = getSquadAbility(abId);
       return (ab && (ab.faction === "universal" || ab.faction === factionKey)) ? ab.id : "";
     };
-    const saved = await saveSquadModeState({
+    const { saved } = await _saveWithEffects({
       ...cur,
       faction: factionKey,
       maxCohesion: calc.max,
@@ -459,7 +406,6 @@ export async function setSquadFaction(factionKey) {
       activeAbilityId: keepAb(cur.activeAbilityId),
       sustainedAbilityId: keepAb(cur.sustainedAbilityId)
     });
-    await syncAllSquadEffects(saved);
     return { ok: true, state: saved, calc };
   });
 }
@@ -520,14 +466,13 @@ export async function populatePartyMembers() {
     }
 
     const calc = computeMaxCohesion(_resolveSquadActor(leaderId), { factionKey: cur.faction, bonusMod: cur.bonusMod });
-    const saved = await saveSquadModeState({
+    const { saved } = await _saveWithEffects({
       ...cur,
       leaderId,
       maxCohesion: calc.max,
       cohesion: cur.members.length === 0 ? calc.max : Math.min(cur.cohesion, calc.max),
       members: nextMembers
     });
-    await syncAllSquadEffects(saved);
     return { ok: true, added, state: saved };
   });
 }

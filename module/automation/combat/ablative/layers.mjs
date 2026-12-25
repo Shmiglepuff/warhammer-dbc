@@ -104,7 +104,7 @@ export async function reconcileAeAblativeUsed(actor, { mode = "sync", effect = n
     const activeRaw = Math.max(0, Math.floor(Number(computeStandaloneAeAblative(actor)) || 0));
     const effectVal = effectAblativeContribution(effect);
 
-    let nextUsed = curUsed;
+    let nextUsed;
     if (activeRaw <= 0) {
       nextUsed = 0;
     } else if (mode === "deleted" || mode === "disabled") {

@@ -99,7 +99,7 @@ function _wireActorDrop(app, vp, { signal }) {
     const hitNodeId = hitNode?.dataset?.nodeId || "";
     clearDropHighlight();
 
-    let data = null;
+    let data;
     try {
       const te = globalThis.foundry?.applications?.ux?.TextEditor?.implementation || globalThis.TextEditor;
       if (te?.getDragEventData) data = te.getDragEventData(ev);

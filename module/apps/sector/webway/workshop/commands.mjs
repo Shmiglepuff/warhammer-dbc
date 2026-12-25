@@ -407,7 +407,7 @@ export async function workAction(name,el,ctx){
         active.sort((a,b)=>a[axis]-b[axis]);
         if(active.length<2)break;
         const lo=active[0][axis],hi=active.at(-1)[axis];
-        active.forEach((v,i)=>v[axis]=round(name==="align"?(lo+hi)/2:lo+i*(hi-lo)/(active.length-1)));
+        active.forEach((v,i)=> { v[axis] = round(name==="align"?(lo+hi)/2:lo+i*(hi-lo)/(active.length-1)); });
         break;
       }
       case "command":if(k==="assign"&&fieldValue)for(const v of active)v.layerId=fieldValue;break;

@@ -156,7 +156,7 @@ function _enqueueTradeWrite(fn) {
 }
 
 export function loadTradeDeals({ includeHidden = Boolean(globalThis.game?.user?.isGM) } = {}) {
-  let raw = null;
+  let raw;
   try { raw = globalThis.game?.settings?.get?.(NS, TRADE_DEALS_SETTING); } catch { raw = null; }
   if (!Array.isArray(raw)) return [];
   const out = [];
@@ -173,7 +173,7 @@ export function loadTradeDeals({ includeHidden = Boolean(globalThis.game?.user?.
 }
 
 export function loadTradeContracts({ includeHidden = Boolean(globalThis.game?.user?.isGM) } = {}) {
-  let raw = null;
+  let raw;
   try { raw = globalThis.game?.settings?.get?.(NS, TRADE_CONTRACTS_SETTING); } catch { raw = null; }
   if (!Array.isArray(raw)) return [];
   const out = [];
@@ -190,7 +190,7 @@ export function loadTradeContracts({ includeHidden = Boolean(globalThis.game?.us
 }
 
 export function loadTradeHistory() {
-  let raw = null;
+  let raw;
   try { raw = globalThis.game?.settings?.get?.(NS, TRADE_HISTORY_SETTING); } catch { raw = null; }
   if (!Array.isArray(raw)) return [];
   return raw.map(sanitizeTradeHistoryEntry).filter(Boolean).slice(0, MAX_TRADE_HISTORY);

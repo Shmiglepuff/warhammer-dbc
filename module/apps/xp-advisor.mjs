@@ -535,6 +535,7 @@ export async function purchaseAffordablePlanItems(actor, explicitPlan = null) {
 
 // Синтетические актёры разных жетонов имеют общий id исходного актёра.
 const advisorKey = actor => String(actor?.uuid || actor?.id || "default");
+const _instances = new Map();
 
 /** Reliquary ApplicationV2 — Умный планировщик развития персонажа. */
 export class XpAdvisorApp extends BaseXpAdvisorApp {
@@ -654,8 +655,6 @@ export class XpAdvisorApp extends BaseXpAdvisorApp {
     return super._onClose?.(options);
   }
 }
-
-const _instances = new Map();
 
 /** Открыть (или вывести на передний план) Советник развития для указанного персонажа. */
 export function openXpAdvisor(actor = null) {

@@ -120,11 +120,11 @@ export function computeDropScatter({
   const effDos = Math.max(0, Math.trunc(Number(dos) || 0));
   const effDof = Math.max(0, Math.trunc(Number(dof) || 0));
 
-  let scatterMeters = 0;
+  let scatterMeters;
   let roughLanding = false;
   let warpMishap = false;
   let warning = "";
-  let description = "";
+  let description;
 
   if (success && effDof === 0) {
     if (effDos >= profile.precisionDos) {

@@ -418,7 +418,7 @@ export class HealingMixin {
         lines.push(`<i>Ассистенты: ${plan.assistants} (+${plan.assistantTestMod} к тесту${plan.assistantHealBonus ? `, Консилиум +${plan.assistantHealBonus} Ран` : ""}).</i>`);
       }
       const baseHeal = { light: plan.effectiveIb, heavy: 2, critical: 1 }[lvl.key];
-      let success = false;
+      let success;
       if (plan.autoSuccess) {
         success = true;
         lines.push(`${rollIcon("heart","#ff8a8a")}<b>Первая Помощь</b> (${lvl.label}) — <b>Просто Царапина</b>: <span class="roll-success">автоматический успех</span>!`);
@@ -473,7 +473,7 @@ export class HealingMixin {
         }
       }
       const modeLabel = { rest: "Отдых", bedRest: "Постельный режим", passive: "Пассивное лечение" }[effMode];
-      let amount = 0, needT = false;
+      let amount, needT = false;
       if (effMode === "rest") {
         amount = { light: Math.max(1, half(tb)), heavy: 1, critical: 0 }[key];
         if (key === "critical") needT = true;

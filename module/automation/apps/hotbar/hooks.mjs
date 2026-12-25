@@ -37,7 +37,7 @@ export function addSceneControlTools(controls) {
       if (Array.isArray(tokenCtrl.tools)) {
         if (!tokenCtrl.tools.some(t => t?.name === legacyHubTool.name)) tokenCtrl.tools.push(legacyHubTool);
       } else {
-        let nextOrder = Math.max(
+        const nextOrder = Math.max(
           0,
           ...Object.values(tokenCtrl.tools).map(t => Number(t?.order) || 0)
         ) + 1;
@@ -47,7 +47,7 @@ export function addSceneControlTools(controls) {
             title: "Хаб Элитных Двигателей (Core Chaos / Загонщик)",
             icon: "fa-solid fa-crown",
             button: true,
-            order: nextOrder++,
+            order: nextOrder,
             onChange: () => _openEliteHub()
           };
         }

@@ -159,7 +159,7 @@ export function prepareResources(ctx) {
     const saintSup = corNow > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
     const burned = Math.max(0, Number(system.fate?.burned) || 0);
     const fateMaxMod = Number(_getFlag(actor, "warhammer-dbc", "fateMaxMod")) || 0;
-    let computedMax = base;
+    let computedMax;
     if (isAeldariBranch(system.race)) {
       const aelBase = Math.max(1, Number(actor?._source?.system?.fate?.base ?? system.fate?.base) || 1);
       const aelTouched = items

@@ -308,7 +308,7 @@ export function buildNonCharPrintHtml(actor, { mode = "doombc", theme, css }) {
   const name = String(actor?.name || pdfTypeTitleOf(type));
   const titleLabel = pdfTypeTitleOf(type);
 
-  let bodyInner = "";
+  let bodyInner;
   if (type === "ship") {
     bodyInner = buildShipPrintHtmlBody(buildShipPdfDossierModel(actor), theme);
   } else if (type === "vehicle") {

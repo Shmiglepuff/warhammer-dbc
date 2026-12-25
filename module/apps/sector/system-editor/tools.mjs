@@ -111,7 +111,7 @@ export function computeOrbitPlacement(lay, worldX, worldZ, hitBody = null, tool 
     primaryBiosphere: [250, 432],
     outerReaches: [432, 640]
   };
-  let zone = "primaryBiosphere";
+  let zone;
   if (rClick <= zoneR.innerCauldron[1]) zone = "innerCauldron";
   else if (rClick <= zoneR.primaryBiosphere[1]) zone = "primaryBiosphere";
   else zone = "outerReaches";

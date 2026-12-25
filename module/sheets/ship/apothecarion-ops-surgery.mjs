@@ -80,7 +80,7 @@ export async function runRubiconPrimaris(sheet) {
           const lines = ev.results.map(r =>
             `Этап ${r.stage}: Medicae <b>${r.med.success ? "✓" : "✗"}</b> (${steps[r.stage - 1].medRoll}/${mT}) · FL <b>${r.fl.success ? "✓" : "✗"}</b> (${steps[r.stage - 1].flRoll}/${fT})`
           );
-          let outcome = "";
+          let outcome;
           let tone = "bad";
           if (ev.outcome === "primarisClean") {
             tone = "ok";
@@ -154,7 +154,7 @@ export async function openRestoreOrganDialog(sheet) {
           const roll = await (new Roll("1d100")).evaluate();
           const test = evalTest(roll.total, thr, { unnatural: chief.unnaturalInt || 0 });
           const orgName = GENE_ORGAN_BY_ID[organId]?.name || organId;
-          let outcome = "";
+          let outcome;
           if (test.success) {
             const freshLost = Array.isArray(patient.system?.geneSeed?.lost) ? patient.system.geneSeed.lost : [];
             const nextLost = freshLost.filter(x => x !== organId);
@@ -357,7 +357,7 @@ export async function openExtractProgenoidDialog(sheet) {
             unnatural: chief.unnaturalInt || 0
           });
           let cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
-          let outcome = "";
+          let outcome;
           if (res.test.success) {
             const added = addVaultBatch(cur, {
               lineage: defLin,

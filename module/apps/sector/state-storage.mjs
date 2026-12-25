@@ -422,6 +422,8 @@ export function mergedProtectorateAtlas() {
   return mergeRoutesAndShips(rawEnvelope());
 }
 
+export const rid = () => foundry.utils.randomID(10);
+
 /** Создать новый независимый сектор, переключиться на него и обновить UI. */
 export async function createSectorAtlas(opts = {}) {
   if (!game.user?.isGM) return null;
@@ -545,8 +547,6 @@ export async function placeShipExclusive(shipId, sysId, bodyId = "") {
   await game.settings.set(NS, KEY, next);
   return A;
 }
-
-export const rid = () => foundry.utils.randomID(10);
 
 export const plural = (n, a, b, c) =>
   (n % 10 === 1 && n % 100 !== 11) ? a

@@ -219,7 +219,7 @@ export async function exportBattlemap(st,{mode="download",atlasId,checkTarget,co
       return scene;
     } catch (error) {
       if(!paths.length)throw error;
-      throw Error(`${error.message} Сохранённые изображения — ${paths.join(", ")}`);
+      throw Error(`${error.message} Сохранённые изображения — ${paths.join(", ")}`, { cause: error });
     }
   } finally {
     exporting = false;

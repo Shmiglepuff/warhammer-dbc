@@ -510,6 +510,7 @@ export function wireRetinueRadialDrag(container, { isGM = false, onMoveCommit = 
       doc?.removeEventListener("pointerup", onPointerUp);
       doc?.removeEventListener("pointercancel", onPointerCancel);
       win?.removeEventListener("keydown", onEscCancel);
+      win?.removeEventListener("blur", onPointerCancel);
       try {
         if (drag.node.hasPointerCapture?.(drag.pointerId)) {
           drag.node.releasePointerCapture(drag.pointerId);
@@ -535,7 +536,7 @@ export function wireRetinueRadialDrag(container, { isGM = false, onMoveCommit = 
       });
     };
 
-    const onPointerMove = (ev) => {
+    function onPointerMove(ev) {
       if (!activeDrag || ev.pointerId !== activeDrag.pointerId) return;
       const dxPx = ev.clientX - activeDrag.startClientX;
       const dyPx = ev.clientY - activeDrag.startClientY;
@@ -556,28 +557,28 @@ export function wireRetinueRadialDrag(container, { isGM = false, onMoveCommit = 
       activeDrag.curX = pos.x;
       activeDrag.curY = pos.y;
       applyNodePos(activeDrag.node, activeDrag.id, pos.x, pos.y);
-    };
+    }
 
-    const onPointerUp = (ev) => {
+    function onPointerUp(ev) {
       if (!activeDrag || ev.pointerId !== activeDrag.pointerId) return;
       endDrag(false);
-    };
+    }
 
-    const onPointerCancel = (ev) => {
+    function onPointerCancel(ev) {
       if (!activeDrag || (ev.pointerId != null && ev.pointerId !== activeDrag.pointerId)) return;
       endDrag(true);
-    };
+    }
 
-    const onEscCancel = (ev) => {
+    function onEscCancel(ev) {
       if (ev.key === "Escape" && activeDrag) {
         ev.preventDefault();
         ev.stopPropagation();
         endDrag(true);
       }
-    };
+    }
 
     stage.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== 0) return;
+      if (ev.button !== 0 || activeDrag) return;
       const node = ev.target?.closest?.(".cm-rad-node[data-id]");
       if (!node || !stage.contains(node)) return;
       const rect = stage.getBoundingClientRect();
@@ -608,6 +609,7 @@ export function wireRetinueRadialDrag(container, { isGM = false, onMoveCommit = 
       doc?.addEventListener("pointerup", onPointerUp);
       doc?.addEventListener("pointercancel", onPointerCancel);
       win?.addEventListener("keydown", onEscCancel);
+      win?.addEventListener("blur", onPointerCancel);
     });
 
     stage.addEventListener("lostpointercapture", (ev) => {

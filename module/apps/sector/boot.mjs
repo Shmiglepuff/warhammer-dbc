@@ -153,7 +153,7 @@ export function initSectorDrawer() {
     handle?.addEventListener("pointerenter", _scheduleIdlePrefetch, { passive: true });
     handle?.addEventListener("focus", _scheduleIdlePrefetch);
   }
-  let syncVer = 0;
+  let syncVer;
   try { syncVer = Number(globalThis.game?.settings?.get?.(NS, SR_SYNC_KEY)) || 0; } catch { syncVer = 0; }
   if (globalThis.game?.user?.isGM && syncVer < 3) {
     import("./preset-silence-reach.mjs")

@@ -357,7 +357,7 @@ export function wireWebwayStageEvents(host) {
             const wz0 = raw.y - ch * 0.5;
             // При пологом наклоне (<52°) тащим в плоскости экрана (объект приклеен к курсору и никогда не улетает за горизонт!)
             const useHoriz3D = is3DActive() && !ev.altKey && Math.abs(ST.cam3d.pitch) >= 52 * DEG;
-            let ox = 0, oy = 0, oz = 0;
+            let ox, oy, oz = 0;
             if (is3DActive()) {
               if (useHoriz3D) {
                 const [ax, ay] = ST.cam3d.screenToAtlas(sx, sy, planeY);

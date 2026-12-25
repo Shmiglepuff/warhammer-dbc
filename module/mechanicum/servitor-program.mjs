@@ -67,6 +67,7 @@ export function checkSelection(current, base, ids, choices) {
   return resolveServitorVariants(ids, choices);
 }
 
+const norm = s => String(s ?? "").toLowerCase().trim().replaceAll("ё","е");
 export function previewProgram({actor, base, ids, choices, operator, plate, override, stamp}) {
   const current = programOf(actor);
   if (stamp != null && stamp !== current.stamp) return failed("Данные изменились. Откройте когитатор заново.");
@@ -122,7 +123,6 @@ export function previewProgram({actor, base, ids, choices, operator, plate, over
   return {...ctx,ok:true};
 }
 
-const norm = s => String(s ?? "").toLowerCase().trim().replaceAll("ё","е");
 async function makeItems(record) {
   const items = [];
   for (const entry of record.kit) {

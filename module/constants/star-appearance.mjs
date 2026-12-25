@@ -220,7 +220,7 @@ export function rgb01ToHsl([r, g, b]) {
   if (max === min) return [0, 0, l];
   const d = max - min;
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h = 0;
+  let h;
   if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
   else if (max === g) h = ((b - r) / d + 2) / 6;
   else h = ((r - g) / d + 4) / 6;
@@ -267,7 +267,7 @@ export function effectiveStarSizeTier(src) {
 
 /** Человекочитаемое название размера (1..10) с учётом того, звезда это или дыра. */
 export function starSizeLabel(tierOrSrc, starClassOpt = "") {
-  let tier = 5;
+  let tier;
   let sc = starClassOpt;
   if (typeof tierOrSrc === "number") {
     tier = Math.max(STAR_SIZE_MIN, Math.min(STAR_SIZE_MAX, Math.round(tierOrSrc) || 5));

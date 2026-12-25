@@ -80,7 +80,7 @@ export function inferDioramaPresetForNode(node) {
   else if (kind === "hub" || kind === "nexus" || kind === "junction" || kind === "webwayGate" || kind === "terminal") biome = "aeldari_hub";
   else if (kind === "city") biome = "aeldari_sanctum";
 
-  let scale = "hub";
+  let scale;
   if (kind === "city" || kind === "nexus") scale = "citadel";
   else if (kind === "hub" || kind === "special") scale = "hub";
   else scale = "outpost";
@@ -140,7 +140,7 @@ function computeLayoutPos(index, total, stratum, layout, spread, rng) {
   }
 
   const t = index / Math.max(1, total - 1);
-  let x = 0, z = 0;
+  let x, z;
 
   if (layout === "radial_hub") {
     const arms = 4 + (total >= 16 ? 1 : 0);

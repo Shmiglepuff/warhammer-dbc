@@ -32,7 +32,8 @@ export function initialState(options = {}) {
 }
 
 export function catalog() {
-  return CATALOG ||= forgeCatalog();
+  CATALOG ||= forgeCatalog();
+  return CATALOG;
 }
 
 /** Каталог для просмотра: варианты одного шаблона (роль × подфракция) сведены в одну запись. */
@@ -55,7 +56,8 @@ export function browse() {
   for (const t of byTemplate.values()) {
     t.search = `${t.name} ${t.faction} ${t.subfaction} ${t.role} ${t.variants.map(v => `${v.variantLabel} ${v.variantGroup}`).join(" ")}`.toLowerCase();
   }
-  return BROWSE = out;
+  BROWSE = out;
+  return BROWSE;
 }
 
 export function byId(id) {

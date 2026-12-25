@@ -265,7 +265,16 @@ export function installSafeWaitForImages() {
       await new Promise(resolve => {
         let remaining = images.length;
         let settled = false;
-        const finish = () => {
+        const onDone = event => {
+          // При смене src один элемент может прислать и error, и load.
+          const img = event?.currentTarget;
+          img?.removeEventListener?.("load", onDone);
+          img?.removeEventListener?.("error", onDone);
+          remaining--;
+          if (remaining <= 0) finish();
+        };
+        const timer = setTimeout(finish, 1500);
+        function finish() {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
@@ -274,12 +283,7 @@ export function installSafeWaitForImages() {
             img.removeEventListener?.("error", onDone);
           }
           resolve();
-        };
-        const onDone = () => {
-          remaining--;
-          if (remaining <= 0) finish();
-        };
-        const timer = setTimeout(finish, 1500);
+        }
         for (const img of images) {
           if (img.complete) {
             remaining--;
@@ -555,12 +559,6 @@ function installGpuWindowDrag() {
         st.el.classList.add("wh-drag-target", "wh-drag-move");
         document.body.classList.add("wh-dragging");
 
-        const detachFallbacks = () => {
-          window.removeEventListener("blur", abortDrag);
-          window.removeEventListener("pointercancel", abortDrag, true);
-          window.removeEventListener("mouseup", onFallbackMouseUp);
-          window.removeEventListener("keydown", onFallbackKeyDown, true);
-        };
         const abortDrag = (abortEv) => {
           detachFallbacks();
           if (_cancelActiveGpuDrag === abortDrag) _cancelActiveGpuDrag = null;
@@ -586,6 +584,12 @@ function installGpuWindowDrag() {
         const onFallbackKeyDown = (kev) => {
           if (kev.key === "Escape") abortDrag();
         };
+        function detachFallbacks() {
+          window.removeEventListener("blur", abortDrag);
+          window.removeEventListener("pointercancel", abortDrag, true);
+          window.removeEventListener("mouseup", onFallbackMouseUp);
+          window.removeEventListener("keydown", onFallbackKeyDown, true);
+        }
         st.detachFallbacks = detachFallbacks;
         st.abortDrag = abortDrag;
         _cancelActiveGpuDrag = abortDrag;

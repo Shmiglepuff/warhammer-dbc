@@ -162,13 +162,13 @@ export function applyImplantOperation(aspirant, opId, {
     a.failedOps.push({ opId: op.id, failures, ts: Date.now() });
     if (op.id === "op7_susan") {
       if (!a.lostOrgans.includes("susan")) a.lostOrgans.push("susan");
-      note = "Сус-ан Мембрана уничтожена без шанса спасти (стр. 487).";
     }
     const lethalOps = new Set(["op1_core", "op2_blood", "op3_catalepsean", "op7_susan", "op9_filter"]);
     if ((medTest.critFail || flTest.critFail) && lethalOps.has(op.id)) {
       fatal = true;
       a.status = "dead";
       note = `Критический провал на операции «${op.name}» — аспирант погиб на операционном столе.`;
+      if (op.id === "op7_susan") note += " Сус-ан Мембрана уничтожена без шанса спасти (стр. 487).";
     } else if (op.id === "op3_catalepsean" && failures >= 2) {
       a.statPenalties.int -= 1;
       a.statPenalties.per -= 1;
@@ -299,7 +299,7 @@ export function harvestGeneFarm(farm, { rollVal, threshold, unnatural = 0 } = {}
   }
   const seeds = rawSeeds;
   const test = evalTest(rollVal, threshold, { unnatural });
-  let produced = 0;
+  let produced;
   if (test.critSuccess) produced = seeds * 2;
   else if (test.success) produced = Math.max(seeds, Math.round(seeds * (1.5 + Math.min(0.5, test.deg * 0.1))));
   else if (test.critFail) produced = 0;

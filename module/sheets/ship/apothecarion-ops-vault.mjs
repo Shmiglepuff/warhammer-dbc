@@ -184,7 +184,7 @@ export function runCloneProgenoid(sheet, batchId) {
     let next = normalizeApothecarionState(sheet.actor.system?.apothecarion);
     const batch = next.vault.find(b => b.id === batchId);
     if (!batch || batch.kind !== "progenoid") return;
-    let outcome = "";
+    let outcome;
     if (test.success) {
       const qty = test.critSuccess ? 2 : 1;
       const added = addVaultBatch(next, {

@@ -61,6 +61,13 @@ function _stripEditorialParensForDisplay(raw) {
   return s;
 }
 
+export const _norm = s => String(s || "")
+  .replace(/[’‘`]/g, "'")
+  .replace(/[–—−]/g, "-")
+  .toLowerCase()
+  .replace(/\s+/g, " ")
+  .trim();
+
 export function ruTalentEntry(raw) {
   const clean = _stripEditorialParensForDisplay(raw);
   if (!clean) return "";
@@ -155,12 +162,6 @@ export const _SPEC_RU = {
   // Все знания, языки и ремёсла — из единого словаря constants/skills.mjs
   ...SKILL_SPECIALTY_RU
 };
-export const _norm = s => String(s || "")
-  .replace(/[’‘`]/g, "'")
-  .replace(/[–—−]/g, "-")
-  .toLowerCase()
-  .replace(/\s+/g, " ")
-  .trim();
 export function ruSpec(x) {
   const s = String(x || "").trim();
   const k = _norm(s);

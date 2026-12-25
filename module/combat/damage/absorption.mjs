@@ -127,10 +127,10 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     armorNotes.push("Робы Мучения (Слаанеш): +1 входящий урон в тело/конечности");
   }
 
-  let tb = 0;
-  let armorAP = 0;
-  let effArmorAP = 0;
-  let totalAbsorption = 0;
+  let tb;
+  let armorAP;
+  let effArmorAP;
+  let totalAbsorption;
   let effectivePenetration = Math.max(0, Number(penetration) || 0);
   const isRearAttack = Boolean(rearAttack);
 
@@ -220,12 +220,13 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
   }
 
   // Полулаты Катафрон (Теплоотвод): первый за бой урон от Overheats → 1 непоглощаемый E в торс.
-  if (damageData.overheat && absorption.kataphronOverheatSink && !damageData.kataphronOverheatUsed && rawDamage > 0) {
-    rawDamage = 1;
-    extreme = false;
-    tb = 0; armorAP = 0; effArmorAP = 0; totalAbsorption = 0;
+  const heatCombat = damageData.overheat && globalThis.game?.combat?.id;
+  const spentHeatSink = damageData.kataphronOverheatUsed ||
+    (heatCombat && actor.flags?.["warhammer-dbc"]?.kataphronHeatCombat === heatCombat);
+  if (damageData.overheat && absorption.kataphronOverheatSink && !spentHeatSink && rawDamage > 0) {
     armorNotes.push("Полулаты Катафрон (теплоотвод): первый Перегрев за бой снижен до 1 непоглощаемого E в торс");
     return {
+      kataphronSink: true, heatCombat,
       armorKey: "body", isJoint: false, isEye: false, sub: "fl", phys,
       baseRawDamage, rawDamage: 1, extreme: false, tb: 0, armorAP: 0, effArmorAP: 0,
       effectivePenetration: 0, totalAbsorption: 0, netDamage: 1, armorNotes,

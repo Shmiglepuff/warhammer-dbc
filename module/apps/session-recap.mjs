@@ -599,7 +599,7 @@ export function openSessionRecapDialog() {
       }
     };
 
-    const wireEvents = (container) => {
+    function wireEvents(container) {
       const titleInp = container.querySelector('input[name="recapTitle"]');
       titleInp?.addEventListener("input", () => { uiState.sessionTitle = titleInp.value; });
 
@@ -674,7 +674,7 @@ export function openSessionRecapDialog() {
       container.querySelector('[data-recap-act="close"]')?.addEventListener("click", () => {
         _recapDlg?.close();
       });
-    };
+    }
 
     wireEvents(host);
     if (_recapDlg) _recapDlg._refresh = rerenderBody;

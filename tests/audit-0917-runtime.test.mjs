@@ -277,3 +277,18 @@ test("Command start-of-turn waits for a connected active GM before reading world
     assert.deepEqual(await onCommandTurnStart(actor), []);
   }
 });
+
+test("a vetoed shield update consumes neither the hit receipt nor a temporary shield", async t => {
+  const ship = new Doc("shield-veto", "ship");
+  ship.flags[NS].voidPsychic = { tempVS: 2 };
+  t.mock.method(ship, "update", async () => null, { times: 1 });
+  const result = await spendShields(ship, 1, "retry");
+  assert.equal(result.cancelled, true);
+  assert.equal(result.used, 0);
+  assert.equal(ship.flags[NS].voidPsychic.tempVS, 2);
+  assert.equal(ship.system.voidStores.shieldReceipts, undefined);
+  const [first, second] = await Promise.all([spendShields(ship, 1, "retry"), spendShields(ship, 1, "retry")]);
+  assert.equal(first.tempUsed, 1);
+  assert.equal(second.repeat, true);
+  assert.equal(ship.flags[NS].voidPsychic.tempVS, 1);
+});

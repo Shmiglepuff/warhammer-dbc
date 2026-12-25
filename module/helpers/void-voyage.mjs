@@ -2,6 +2,7 @@
 import { isShipNodeDown } from "../constants/ship.mjs";
 import { lookupTable, ROUTE_STABILITY, jumpDurationMult } from "../constants/warp-travel.mjs";
 
+const cap = (v, min, max) => Math.min(max, Math.max(min, v));
 const vl = [
   [4,6,7,8,8,8], [9,10,11,11,12,12], [6,10,12,14,15,15],
   [19,20,20,21,21,21], [17,19,21,22,22,23], [14,19,24,26,28,28],
@@ -66,7 +67,6 @@ export const ROUTE_FEATURES = [
   [75,"resonant","Резонирующий"],[83,"hunt","Охотничьи угодья"],[91,"border","Граница"],[100,"intuitive","Интуитивный"]
 ];
 export const KNOWLEDGE = ["Неизвестный", "Предполагаемый", "Известный", "Выученный", "Избранный"];
-const cap = (v, min, max) => Math.min(max, Math.max(min, v));
 export function routeProfile({ category = 1, type = 5, survey = 5, light = 5, stabilityRoll = 5, features = [], knowledge = 1,
   guide = "nav", helpers = 0, ships = 0, classes = 0, drives = 0, tow = 0, eye = 0 } = {}) {
   const row = lookupTable(ROUTE_STABILITY, category);

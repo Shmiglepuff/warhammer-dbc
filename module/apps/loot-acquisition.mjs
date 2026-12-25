@@ -476,7 +476,7 @@ export class LootAcquisitionApp extends BaseApp {
 
   async _handleItemDrop(ev) {
     if (!globalThis.game?.user?.isGM) return;
-    let raw = null;
+    let raw;
     try { raw = JSON.parse(ev.dataTransfer?.getData("text/plain") || "null"); } catch { return; }
     if (!raw || raw.type !== "Item" || !raw.uuid || typeof globalThis.fromUuid !== "function") return;
     const doc = await globalThis.fromUuid(raw.uuid);

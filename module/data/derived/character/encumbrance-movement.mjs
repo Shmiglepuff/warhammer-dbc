@@ -142,7 +142,7 @@ export function prepareEncumbranceAndMovement(ctx) {
   system.sizeTotal = size;
   const stance = system.meleeStance || "standard";
 
-  let { spd, halfMove, move, charge, run } = calcMovement(agBonus, sizeForSpd);
+  let { spd } = calcMovement(agBonus, sizeForSpd);
 
   if (traitSpeedMod) spd = Math.max(0.5, spd + traitSpeedMod);
   if (armorSpeedMod) spd = Math.max(0.5, spd + armorSpeedMod);
@@ -169,6 +169,7 @@ export function prepareEncumbranceAndMovement(ctx) {
     /^Sprint\b|(?<![а-яё])Спринт(?![а-яё])/i.test(String(i.name || ""))
     && !/Psychic Sprint|Психический Рывок/i.test(String(i.name || "")));
 
+  let halfMove, move, charge, run;
   if (hasAcrobaticMastery) {
     halfMove = spd * 2;
     move     = spd * 4;

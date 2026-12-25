@@ -78,7 +78,7 @@ export function estimateNetDamageForTarget(actor, ds = {}) {
   if (raw <= 0) return { raw: 0, soak: 0, netDamage: 0, helpless };
 
   const sys = actor?.system || {};
-  let soak = 0;
+  let soak;
   if ((Number(ds.distortionRating) || Number(ds.distortion) || 0) > 0) {
     soak = 0;
   } else if (ds.warpSoak === "1") {

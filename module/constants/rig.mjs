@@ -1045,7 +1045,7 @@ export function resolveWeaponRigState(actor, weapon) {
     const comfort = lightningFingers(actor, weapon) ? "normal" : (sl.comfort || "normal");
     const noMoveOnDraw = comfort === "veryAwkward";
     const canQuickDraw = comfort === "normal";
-    let drawHint = "";
+    let drawHint;
     if (comfort === "veryAwkward") {
       drawHint = `Очень неудобный слот (${sl.note || rig.name}): Quick Draw недоступен и нельзя перемещаться в Ход снятия/укладки.`;
     } else if (comfort === "awkward") {

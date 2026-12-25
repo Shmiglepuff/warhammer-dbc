@@ -49,6 +49,15 @@ function _readMap(actor) {
   return out;
 }
 
+/** Тушение и продувка убирают возраст только этого очага, другие продолжают гореть. */
+export async function clearShipFireCounter(actor, componentId) {
+  const turns = actor?.getFlag?.(FLAG_NS, "fireTurns") ?? actor?.flags?.[FLAG_NS]?.fireTurns;
+  if (!componentId || !turns || !Object.hasOwn(turns, componentId)) return;
+  const next = { ...turns };
+  delete next[componentId];
+  await replaceFlag(actor, FLAG_NS, "fireTurns", next);
+}
+
 async function _writeMap(actor, map) {
   return replaceFlag(actor, FLAG_NS, FLAG_KEY, map);
 }
@@ -124,9 +133,9 @@ export async function persistBridgeOrderEffect(actor, key, result = {}, opts = {
   }
 
   let entryId = key;
-  let expiresOn = "endOfTurn";
-  let turnsLeft = 1;
-  let data = {};
+  let expiresOn;
+  let turnsLeft;
+  let data;
   let sideEffect = null;
 
   switch (key) {
@@ -319,12 +328,7 @@ export async function persistBridgeOrderEffect(actor, key, result = {}, opts = {
           critRoll: null,
           note: `Тушение пожара (${deg} СУ) → ${nextStatus === "intact" ? "Исправен" : "Повреждён"}`
         });
-        const ft = typeof actor.getFlag === "function" ? actor.getFlag(FLAG_NS, "fireTurns") : actor.flags?.[FLAG_NS]?.fireTurns;
-        if (ft && typeof ft === "object" && burning.id in ft) {
-          const nextFt = { ...ft };
-          delete nextFt[burning.id];
-          await replaceFlag(actor, FLAG_NS, "fireTurns", nextFt);
-        }
+        await clearShipFireCounter(actor, burning.id);
       }
       expiresOn = "endOfTurn";
       turnsLeft = 1;

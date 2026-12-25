@@ -544,7 +544,7 @@ export class CharGenGearDossierMixin {
       ${noQual ? "<span></span>" : `<select data-sgp-q="${i}">${Object.entries(GP_QUALITY).map(([k, l]) => `<option value="${k}" ${c.quality === k ? "selected" : ""}>${l}</option>`).join("")}</select>`}
       <button type="button" class="cg-raw cg-gp-del" data-sgp-del="${i}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button></li>`;
     }).join("");
-    let shopHtml = "";
+    let shopHtml;
     if (pool.filter === "seerRecords") {
       shopHtml = `<div class="cg-sgp-records">${SEER_RECORD_TIERS.map(t => `<button type="button" class="cg-gp-opt" data-sgp-add="seerRecord|${t.key}"><i class="fa-solid fa-scroll"></i><span>${esc(t.name)}<small>${esc(t.label)}</small></span><em class="r${t.rarity}">R ${t.rarity}</em><i class="fa-solid fa-plus"></i></button>`).join("")}</div>`;
     } else {

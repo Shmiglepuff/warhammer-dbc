@@ -147,7 +147,7 @@ function wireManager(html, actor, dlg, draw) {
   // Имя файла без расширения — сносная подпись по умолчанию.
   const labelFromPath = (p) => {
     const raw = String(p || "").split("/").pop() || "";
-    let decoded = raw;
+    let decoded;
     try { decoded = decodeURIComponent(raw); } catch { decoded = raw; }
     return decoded.replace(/\.[^.]+$/, "");
   };

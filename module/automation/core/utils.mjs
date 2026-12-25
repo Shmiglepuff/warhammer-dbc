@@ -4,6 +4,11 @@
 import { esc } from "../../helpers/html.mjs";
 export { esc };
 
+export const NS = "warhammer-dbc";
+export const MODULE_ID = NS;
+export const SYSTEM_ID = NS;
+export const LEGACY_MODULE_ID = "warhammer-dbc-automation";
+
 /** Декодировать базовые HTML-сущности, созданные `esc()` в карточках чата. */
 export function unescapeHtmlEntities(str) {
   return String(str ?? "")
@@ -22,7 +27,7 @@ export function unescapeHtmlEntities(str) {
  */
 export function isDuplicateSustainedPsyEffect(actor, effect) {
   if (!actor || !effect) return false;
-  const pe = effect.flags?.[NS]?.psyEffect || effect.flags?.["warhammer-dbc"]?.psyEffect;
+  const pe = effect.flags?.[NS]?.psyEffect;
   if (!pe || typeof pe !== "object") return false;
 
   const sustainedIds = new Set();
@@ -49,11 +54,6 @@ export function isDuplicateSustainedPsyEffect(actor, effect) {
   }
   return false;
 }
-
-export const NS = "warhammer-dbc";
-export const MODULE_ID = NS;
-export const SYSTEM_ID = NS;
-export const LEGACY_MODULE_ID = "warhammer-dbc-automation";
 
 /** Ограничить число диапазоном [min, max]. */
 export function clamp(value, min, max) {

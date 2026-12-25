@@ -59,7 +59,10 @@ export function dioramaGlbUrl(file, { lod = false } = {}) {
 
 export function initAmbientParticles() {
   let s = 266791;
-  const rnd = () => (s = (s * 16807) % 2147483647, (s - 1) / 2147483646);
+  const rnd = () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
   const pal = [[0.56, 0.26, 0.10], [0.24, 0.29, 0.32], [0.69, 0.36, 0.13], [0.29, 0.21, 0.16]];
   const dustData = [];
   for (let i = 0; i < 520; i++) {
@@ -406,7 +409,8 @@ export function renderEffectsAndParticlesPass(r, gl, cam, state, {
   let ptPtr = 0;
   const ptMax = r._ptCapFloats - 7;
   const rotD = timeSec * 0.012, cd = Math.cos(rotD), sd = Math.sin(rotD);
-  for (let i = 0; !map && i < r._dustData.length && ptPtr <= ptMax; i++) {
+  const dustCount = map ? 0 : r._dustData.length;
+  for (let i = 0; i < dustCount && ptPtr <= ptMax; i++) {
     const d = r._dustData[i];
     ptBuf[ptPtr++] = d.x * cd - d.z * sd;
     ptBuf[ptPtr++] = d.y;

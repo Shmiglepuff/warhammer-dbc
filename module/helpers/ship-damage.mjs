@@ -407,7 +407,7 @@ export function pickCritCompartment(shipActor, critRoll, rng = Math.random, { ex
     component = _pickWithRng(primaryPool.length ? primaryPool : secondaryPool, rng);
   }
 
-  let note = "";
+  let note;
   if (rollVal === 3) {
     note = component?.system?.kind === "augur"
       ? "Авгуры выведены из строя (BS −30)."
@@ -456,16 +456,16 @@ export function pickCritCompartment(shipActor, critRoll, rng = Math.random, { ex
   };
 }
 
+function shipDamageEntries(actor) {
+  try {
+    if (typeof actor?.getFlag === "function") return actor.getFlag("warhammer-dbc", "damageLog");
+  } catch { /* При ошибке Foundry читаем флаги напрямую. */ }
+  return actor?.flags?.["warhammer-dbc"]?.damageLog;
+}
+
 /** Безопасно прочитать журнал повреждений корабля (`flags.warhammer-dbc.damageLog`, newest-first). */
 export function readShipDamageLog(actor) {
-  let raw = null;
-  try {
-    raw = typeof actor?.getFlag === "function"
-      ? actor.getFlag("warhammer-dbc", "damageLog")
-      : actor?.flags?.["warhammer-dbc"]?.damageLog;
-  } catch {
-    raw = actor?.flags?.["warhammer-dbc"]?.damageLog;
-  }
+  const raw = shipDamageEntries(actor);
   if (!Array.isArray(raw)) return [];
   return raw
     .filter(e => e && typeof e === "object")
@@ -493,14 +493,7 @@ export function readShipDamageLog(actor) {
 /** Добавить компактную запись в `flags.warhammer-dbc.damageLog` (строго не более 12 записей). */
 export async function appendShipDamageLog(actor, entry) {
   if (!actor || !entry) return [];
-  let prev = null;
-  try {
-    prev = typeof actor.getFlag === "function"
-      ? actor.getFlag("warhammer-dbc", "damageLog")
-      : actor.flags?.["warhammer-dbc"]?.damageLog;
-  } catch {
-    prev = actor.flags?.["warhammer-dbc"]?.damageLog;
-  }
+  const prev = shipDamageEntries(actor);
   const base = Array.isArray(prev) ? prev.filter(e => e && typeof e === "object") : [];
   const rec = {
     ts: Number(entry.ts) || Date.now(),

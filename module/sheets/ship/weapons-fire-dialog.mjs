@@ -6,7 +6,7 @@ import { beginTargeting } from "../../combat/aim.mjs";
 import {
   resolveShipWeaponProperties,
   computeRelativeBearing,
-  evaluateShipWeaponArc
+  computeShipArcAndRange
 } from "../../combat/void-combat.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
@@ -347,37 +347,25 @@ export const ShipWeaponsFireDialogMixin = {
   _fireGeometry(item, tgtTok, rng, props = null) {
     const out = { dist: null, unit: "", band: null, arcOk: null, note: "", outOfRange: false };
     const me = this.actor.getActiveTokens?.()[0];
-    if (!me || !tgtTok?.center || !canvas?.ready) return out;
-    const a = me.center, b = tgtTok.center;
-    let d = null;
-    try { d = canvas.grid.measurePath([a, b]).distance; } catch (e) { d = null; }
-    if (d == null) { const px = Math.hypot(b.x - a.x, b.y - a.y); d = px / canvas.dimensions.size * canvas.dimensions.distance; }
-    const units = String(canvas.scene?.grid?.units || "").trim();
-    out.dist = Math.round(d * 10) / 10; out.unit = units ? ` ${units}` : "";
-    const isVU = /пе|vu|void/i.test(units);
-    const hasVoidBallistics = Boolean(this.actor.system?.derived?.crewTalents?.flags?.voidBallistics);
-    if (isVU && rng > 0) {
-      if (d > rng * 2 && hasVoidBallistics && d <= rng * 3) {
-        out.band = -30;
-        out.note = `Экстремальная дистанция (${out.dist} ПЕ ≤ ${rng * 3} ПЕ): Пустотная баллистика позволяет огонь с −30 BS.`;
-      } else {
-        out.band = d < rng / 2 ? 10 : d <= rng ? 0 : (props?.ignoreLongRange ? 0 : -10);
-        if (d > rng * (hasVoidBallistics ? 3 : 2)) {
-          out.outOfRange = true;
-          out.note = `Цель в ${out.dist} ПЕ — больше максимальной дальности орудия (${rng * (hasVoidBallistics ? 3 : 2)} ПЕ).`;
-        }
-      }
-    } else if (rng > 0) {
-      out.note = `Шкала сцены — «${esc(units || "клетки")}», не ПЕ: полосу дальности выберите вручную (дальность орудия ${rng} ПЕ).`;
+    if (!me?.center || !tgtTok?.center || !globalThis.canvas?.ready) return out;
+    const geo = computeShipArcAndRange(this.actor, me, tgtTok);
+    const shot = geo.evaluateWeapon(item, { range: rng, props });
+    out.dist = geo.dist;
+    out.unit = geo.unit ? ` ${geo.unit}` : "";
+    out.band = shot.band;
+    out.outOfRange = shot.outOfRange;
+    out.arcOk = shot.arcOk;
+    if (out.dist == null && rng > 0) {
+      out.note = "Расстояние не определено. Выберите полосу дальности вручную.";
+    } else if (!geo.isVU && rng > 0) {
+      out.note = `Шкала сцены — «${esc(geo.unit || "клетки")}», не ПЕ: полосу дальности выберите вручную (дальность орудия ${rng} ПЕ).`;
+    } else if (out.outOfRange) {
+      out.note = `Цель в ${out.dist} ПЕ — больше максимальной дальности орудия (${shot.maxRange} ПЕ).`;
+    } else if (out.band === -30) {
+      out.note = `Экстремальная дистанция (${out.dist} ПЕ ≤ ${shot.maxRange} ПЕ): Пустотная баллистика позволяет огонь с −30 BS.`;
     }
-    const arc = item.system.weapon?.arc || "";
-    if (arc) {
-      const bearing = Math.atan2(b.x - a.x, -(b.y - a.y)) * 180 / Math.PI;
-      let rel = bearing - (Number(me.document.rotation) || 0);
-      rel = ((rel + 540) % 360) - 180;                       // (−180; 180], + — правый борт
-      const ok = evaluateShipWeaponArc(item, this.actor.system.shipType, rel);
-      out.arcOk = ok;
-      if (!ok) out.note = (out.note ? out.note + " " : "") + `Цель вне дуги орудия (пеленг ${Math.round(rel)}° от носа).`;
+    if (out.arcOk === false) {
+      out.note = (out.note ? out.note + " " : "") + `Цель вне дуги орудия (пеленг ${Math.round(geo.relBearing)}° от носа).`;
     }
     return out;
   },

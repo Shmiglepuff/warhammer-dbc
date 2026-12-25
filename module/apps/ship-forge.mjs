@@ -165,7 +165,8 @@ function parseWC(wc) {
   const out = [];
   for (const m of String(wc || "").matchAll(/(\d+)?\s*(НП|ПБ|ЛБ|Н|К)\s*(\d+)?/g)) {
     const n = Number(m[1] || m[3] || 1), arc = ARC[m[2]];
-    for (let i = 0; i < n && arc; i++) out.push(arc);
+    if (!arc) continue;
+    for (let i = 0; i < n; i++) out.push(arc);
   }
   return out;
 }

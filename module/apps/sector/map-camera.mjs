@@ -405,6 +405,11 @@ export function svFit(host) {
   return { s, x: w / 2 - 700 * s, y: h / 2 - 700 * s };
 }
 
+let _orbitRaf = 0;
+let _orbitLast = 0;
+let _orbitEpoch = 0;
+let _orbitPausedMs = 0;
+
 function currentOrbitElapsedSec(now = performance.now()) {
   const activeMs = _orbitEpoch ? (now - _orbitEpoch) : 0;
   return (activeMs + _orbitPausedMs) / 1000;
@@ -681,11 +686,6 @@ export function applyCam(host) {
     bg.style.transform = `translate(${((RT.svCam.x - fit.x) * 0.08).toFixed(1)}px, ${((RT.svCam.y - fit.y) * 0.08).toFixed(1)}px) scale(${(1 + Math.log2(Math.max(0.2, RT.svCam.s / fit.s)) * 0.05).toFixed(3)})`;
   }
 }
-
-let _orbitRaf = 0;
-let _orbitLast = 0;
-let _orbitEpoch = 0;
-let _orbitPausedMs = 0;
 
 export function stopSystemOrbitLoop() {
   if (_orbitRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(_orbitRaf);

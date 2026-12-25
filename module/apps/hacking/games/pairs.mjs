@@ -135,7 +135,7 @@ export function mountPairsGame(stage, puzzle, api) {
     renderMem();
   };
 
-  const renderMem = () => {
+  function renderMem() {
     if (destroyed) return;
     const lives = Array.from({ length: puzzle.maxMistakes }, (_, i) =>
       `<i class="fa-solid fa-heart hk-life ${i < (puzzle.maxMistakes - mistakes) ? "on" : "off"}"></i>`
@@ -247,7 +247,7 @@ export function mountPairsGame(stage, puzzle, api) {
         }
       });
     });
-  };
+  }
 
   renderMem();
 

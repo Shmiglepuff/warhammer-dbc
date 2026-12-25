@@ -198,7 +198,7 @@ export function resolveFormationClash({
   const coverTotal = (terrain.cover || 0) + (Number(defender?.cover) || 0) + (Number(extraCover) || 0)
     + (attacker?.isAir ? (Number(aaCover) || 0) : 0);
 
-  let rawOns = 0;
+  let rawOns;
   let halfAir = false;
   if (orbitalMode === "lance") {
     rawOns = 75 + (Number(rollTotal) || 0); // 75 + 5d10

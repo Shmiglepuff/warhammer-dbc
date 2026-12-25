@@ -80,7 +80,7 @@ export function registerDamageRelay() {
   installGmRelay();
   registerGmRequestHandler("whApplyDamage", async (msg, requester) => {
     if (!requester || typeof msg?.tokenUuid !== "string" || !msg.tokenUuid) return;
-    let doc = null;
+    let doc;
     try { doc = await fromUuid(msg.tokenUuid); } catch { doc = null; }
     const actor = doc?.actor;
     const message = msg.attackMessageId ? game.messages?.get(msg.attackMessageId) : null;

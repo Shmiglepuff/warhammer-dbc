@@ -59,7 +59,7 @@ export async function syncActorFromLibraries(actor, {
       if (wroteActor) {
         try {
           const restored = await actor.update(restore, opts);
-          if (restored === null || (!restored && actor._source)) throw Error("Откат изменений персонажа отменён.");
+          if (restored === null || (!restored && actor._source)) throw Error("Откат изменений персонажа отменён.", { cause: error });
         } catch (e) { errors.push(e); }
       }
       const changedItems = priorItems.filter(o => {

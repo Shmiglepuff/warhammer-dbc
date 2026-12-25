@@ -134,7 +134,7 @@ export async function runSeeding({ force = false, sync = false, only = null, qui
   _busy = true;
   let ran = 0;
   let errors = 0;
-  let changed = 0;
+  let changed;
   const t0 = performance.now();
   try {
     await ensureSeedersLoaded();

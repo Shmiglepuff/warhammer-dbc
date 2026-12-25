@@ -220,7 +220,7 @@ export async function spendTrueFaithAction(actor, kind, {
     }
     const opt2 = check.options.find(o => o.mode === "2faith");
     const opt11 = check.options.find(o => o.mode === "1faith1fate");
-    let chosen = null;
+    let chosen;
     if (paymentMode === "2faith" || paymentMode === "1faith1fate") {
       const req = check.options.find(o => o.mode === paymentMode);
       if (!req?.ok) {

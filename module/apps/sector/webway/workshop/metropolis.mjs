@@ -156,7 +156,7 @@ export function populateDistrict(map,seed,{piece=barePiece,uid=unique,relief="au
   map.fog=style==="shadow"?.52:map.sky==="mist"?.39:.28;
   map.ambient=style==="shadow"?.86:1.12;
   const layers=map.layers.map(l=>l.id);
-  ["Улицы и пролёты","Владения и шпили","Ремёсла и причалы","Свет и знамёна"].forEach((name,i)=>map.layers[i].name=name);
+  ["Улицы и пролёты","Владения и шпили","Ремёсла и причалы","Свет и знамёна"].forEach((name,i)=> { map.layers[i].name = name; });
   if(flat)delete map.terrain;
   else districtGround(map,id,vertical);
   const add=(code,x,z,yaw=0,scale=1,layer=1,lift=0)=>{
@@ -171,6 +171,14 @@ export function populateDistrict(map,seed,{piece=barePiece,uid=unique,relief="au
   };
   const prop=(code,x,z,yaw=0,s=1,lift=0)=>add(code,x,z,yaw,s,2,lift);
   const accent=(code,x,z,yaw=0,s=1,lift=0)=>add(code,x,z,yaw,s,3,lift);
+  const strip=(code,x,z,length,width,alongZ=false,lift=0)=>{
+    const {width:w,depth:d}=kits.get(code);
+    const n=add(code,x,z,alongZ?90:0,1,0,lift*vertical);
+    n.scaleX=round(length*(alongZ?depth:span)/(w*vertical));
+    n.scaleZ=round(width*(alongZ?span:depth)/(d*vertical));
+    return n;
+  };
+  const road=(x,z,length,width,along=false,code="road")=>strip(code,x,z,length,width,along,-.102);
   const flight=(x,z,d,w)=>{
     if(flat)return road(x,z,d,w,true,district.road);
     const a=elevation(x,z-d/2), b=elevation(x,z+d/2);
@@ -180,14 +188,6 @@ export function populateDistrict(map,seed,{piece=barePiece,uid=unique,relief="au
     n.scaleY=round(abs(a-b)/(3*vertical));
     n.scaleZ=round((d*depth)/(6*vertical));
   };
-  const strip=(code,x,z,length,width,alongZ=false,lift=0)=>{
-    const {width:w,depth:d}=kits.get(code);
-    const n=add(code,x,z,alongZ?90:0,1,0,lift*vertical);
-    n.scaleX=round(length*(alongZ?depth:span)/(w*vertical));
-    n.scaleZ=round(width*(alongZ?span:depth)/(d*vertical));
-    return n;
-  };
-  const road=(x,z,length,width,along=false,code="road")=>strip(code,x,z,length,width,along,-.102);
   const bridge=(x,z,length,along,code="bridge")=>strip(code,x,z,length,8,along,-.784);
   const links=(a,b,type)=>map.links.push({id:uid(),fromId:a.id,toId:b.id,type});
 

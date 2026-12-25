@@ -220,7 +220,7 @@ function _cleanLines(val, maxItems = 40, maxLen = 300) {
   const out = [];
   for (const item of rawList) {
     if (out.length >= maxItems) break;
-    let line = "";
+    let line;
     if (Array.isArray(item)) {
       line = item.map(p => _cleanStr(p, maxLen)).filter(Boolean).join(": ");
     } else if (item && typeof item === "object") {

@@ -27,6 +27,8 @@ const BaseApp = (_api.ApplicationV2 && _api.HandlebarsApplicationMixin)
   ? _api.HandlebarsApplicationMixin(_api.ApplicationV2)
   : class {};
 
+let _graphInstance = null;
+
 export class RelationsGraphApp extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-relations-graph",
@@ -212,7 +214,6 @@ export class RelationsGraphApp extends BaseApp {
   }
 }
 
-let _graphInstance = null;
 export function openRelationsGraph({ focusActorId = "", selectedEdgeId = "", onlyFocusCircle = false } = {}) {
   if (!_graphInstance) {
     _graphInstance = new RelationsGraphApp({ focusActorId, selectedEdgeId, onlyFocusCircle });

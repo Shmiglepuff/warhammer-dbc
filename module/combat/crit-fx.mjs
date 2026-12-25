@@ -179,7 +179,7 @@ export async function applyCriticalEffects(actor, critText, opts = {}) {
     html: "", rolls: [],
     died: false, savedFromDeath: false, pendingDeath: false, sawDeadOp: false, autoApplied: false
   };
-  let critAutoOn = false;
+  let critAutoOn;
   try { critAutoOn = Boolean(globalThis.game?.settings?.get("warhammer-dbc", SETTING)); } catch { critAutoOn = false; }
   if (!critText || !critAutoOn) return empty;
   const plan = parseCritical(critText);

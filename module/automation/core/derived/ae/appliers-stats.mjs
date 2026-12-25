@@ -136,7 +136,7 @@ export function applyArmorChanges(system, armorChanges, modes) {
     for (const targetLoc of targets) {
       const oldArmor = Number(abs.armorOnly[targetLoc]) || 0;
       const oldAbs = Number(abs[targetLoc] ?? (oldArmor + tb)) || 0;
-      let armorDelta = 0;
+      let armorDelta;
 
       if (ch.mode === modes.ADD || ch.mode === modes.SUBTRACT) {
         const delta = ch.mode === modes.SUBTRACT ? -ch.value : ch.value;

@@ -2609,7 +2609,8 @@ function _matchArchetypeSpecsInternal(actor, archTraitSet) {
   }
   if (!hitIdxSet || hitIdxSet.size === 0) return [];
   if (hitIdxSet.size === 1) {
-    for (const idx of hitIdxSet) return [BASE_ARCHETYPE_LIST[idx]];
+    const [idx] = hitIdxSet;
+    return [BASE_ARCHETYPE_LIST[idx]];
   }
   const matched = [];
   for (let i = 0; i < BASE_ARCHETYPE_LIST.length; i++) {

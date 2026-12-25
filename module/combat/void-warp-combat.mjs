@@ -345,27 +345,36 @@ export async function tickShipFires(ship, {
   };
 }
 
+/** Общий модификатор Command для обоих вариантов абордажа, без TR и сравнения CP/HI. */
+export function boardingCommandModifier(ship, isDefender, bridge = null) {
+  if (!ship) return 0;
+  const der = ship.system?.derived || {};
+  const talents = der.crewTalents || {};
+  const psy = getActiveVoidPsychicEffects(ship).active;
+  // Подготовка данных уже исключила штраф морали у дисциплинарного офицера.
+  // Штраф за малочисленный экипаж при этом остаётся.
+  const common = (Number(der.penalties?.command) || 0) + (Number(talents.boardingBonus) || 0)
+    + (Number(talents.commandBonus) || 0);
+  if (!isDefender) return common + (Number(psy?.unseenStandard?.data?.boardingBonus) || 0);
+
+  // boardingDef на листе — сумма. При расчёте берём отдельно корпус и текущие эффекты.
+  const hull = Number(der.crewMods?.hullBoardingDef ?? der.crewMods?.boardingDef) || 0;
+  const repel = Number((bridge ?? summarizeBridgeEffectModifiers(ship)).repelBoardersBonus) || 0;
+  const labyrinth = (psy?.darkLabyrinth || psy?.dimensionalLabyrinth) ? 20 : 0;
+  return common + hull + repel + labyrinth;
+}
+
 function _boardingProfile(ship, isDefender, extraMod = 0, skillOverride = null) {
   const der = ship?.system?.derived || {};
   const talents = der.crewTalents || {};
   const bridge = summarizeBridgeEffectModifiers(ship);
-  const psy = getActiveVoidPsychicEffects(ship);
+  const commandMod = boardingCommandModifier(ship, isDefender, bridge);
   const baseCR = (Number(der.crewRatingOverride) || crewRatingSkill(ship?.system?.crew?.rating, 30))
     + (Number(der.combat?.crBonus) || 0);
   const baseSkill = skillOverride != null && Number.isFinite(Number(skillOverride))
     ? Number(skillOverride)
     : baseCR;
 
-  const ignoreCmCmd = Boolean(talents.flags?.ignoreCmCommandPenalty);
-  const rawPenCmd = Number(der.penalties?.command) || 0;
-  const cmdPen = ignoreCmCmd ? 0 : rawPenCmd;
-  const talentBoarding = (Number(talents.boardingBonus) || 0) + (Number(talents.commandBonus) || 0);
-  const repelBonus = isDefender ? (Number(bridge.repelBoardersBonus) || 0) : 0;
-  const tenebroBonus = (isDefender && (psy.active?.darkLabyrinth || psy.active?.dimensionalLabyrinth)) ? 20 : 0;
-  const unseenBonus = (!isDefender && psy.active?.unseenStandard)
-    ? (Number(psy.active.unseenStandard.data?.boardingBonus) || 0)
-    : 0;
-  const shipDef = isDefender ? (Number(der.crewMods?.boardingDef) || 0) : 0;
   const tr = Number(der.chars?.turretRating) || 0;
   const cp = Number(ship?.system?.crew?.population) || 0;
   const cm = Number(ship?.system?.crew?.morale) || 0;
@@ -374,7 +383,7 @@ function _boardingProfile(ship, isDefender, extraMod = 0, skillOverride = null) 
   const cmReduce = (Number(talents.moraleLossReduce) || 0) + (Number(bridge.cmLossReduce) || 0);
 
   return {
-    baseSkill, cmdPen, talentBoarding, repelBonus, tenebroBonus, unseenBonus, shipDef,
+    baseSkill, commandMod,
     tr, cp, cm, hi, cpReduce, cmReduce, extraMod: Number(extraMod) || 0
   };
 }
@@ -404,9 +413,9 @@ export async function resolveBoardingCpCm(attackerShip, defenderShip, {
   const cpDiff = Math.floor(Math.abs(atk.cp - def.cp) / 10) * 10;
   const hiDiff = Math.floor(Math.abs(atk.hi - def.hi) / 10) * 10;
 
-  const atkThr = atk.baseSkill + atk.cmdPen + atk.talentBoarding + atk.unseenBonus + atk.tr * 10
+  const atkThr = atk.baseSkill + atk.commandMod + atk.tr * 10
     + (atk.cp >= def.cp ? cpDiff : 0) + (atk.hi >= def.hi ? hiDiff : 0) + atk.extraMod;
-  const defThr = def.baseSkill + def.cmdPen + def.talentBoarding + def.repelBonus + def.tenebroBonus + def.shipDef + def.tr * 10
+  const defThr = def.baseSkill + def.commandMod + def.tr * 10
     + (def.cp > atk.cp ? cpDiff : 0) + (def.hi > atk.hi ? hiDiff : 0) + def.extraMod;
 
   let atkRoll = null, defRoll = null;
@@ -434,8 +443,8 @@ export async function resolveBoardingCpCm(attackerShip, defenderShip, {
     return Math.max(1, sum - reduce);
   };
 
-  let attackerCpLoss = 0, attackerCmLoss = 0;
-  let defenderCpLoss = 0, defenderCmLoss = 0;
+  let attackerCpLoss, attackerCmLoss = 0;
+  let defenderCpLoss, defenderCmLoss = 0;
   let verdict = "stalemate";
   let verdictLabel = "Ничья — бой на палубах продолжается";
 

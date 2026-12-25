@@ -96,9 +96,6 @@ export function expiredTactic(record, combat) {
 
 function activeRules(actor) {
   const tac = tactics(actor);
-  let hasAny = false;
-  for (const _ in tac) { hasAny = true; break; }
-  if (!hasAny) return [];
   const effects = [];
   for (const [id, record] of Object.entries(tac)) {
     const combat = record?.combat && (globalThis.game?.combats?.get?.(record.combat) ?? globalThis.game?.combat);
@@ -260,6 +257,7 @@ export function loyalReactions(actor) {
   return result;
 }
 
+const normalizeSpec = spec => String(spec || "").replace(/ё/gi, "е");
 export function loyalTestMods(actor, { skillKey, charKey, spec } = {}) {
   const key = skillKey || charKey;
   if (!key) return [];
@@ -280,7 +278,6 @@ export function loyalTestMods(actor, { skillKey, charKey, spec } = {}) {
   }
   return out;
 }
-const normalizeSpec = spec => String(spec || "").replace(/ё/gi, "е");
 
 const shield = item => item?.system?.weaponType === "shield" || /щит|shield/i.test(item?.name);
 const slab = item => /slab shield|brute shield|плит[аы]|щит (?:грубой силы|громилы)/i.test(item?.name);

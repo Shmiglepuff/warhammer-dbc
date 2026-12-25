@@ -368,18 +368,14 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
     const sizeDiff = Math.max(0, rawSizeDiff - (Number(parrySizeBonus) || 0));
 
     if (sizeDiff >= 4) {
-      canParry = false;
       breakdown.parryBlockedReason = `Разница Размеров +${sizeDiff} (4+ — парирование невозможно).`;
     } else if (sizeDiff > 0 && pRank < sizeDiff * 10) {
-      canParry = false;
       breakdown.parryBlockedReason = `Разница Размеров +${sizeDiff} требует Parry +${sizeDiff * 10} (сейчас ${pRank >= 0 ? "+" : ""}${pRank}).`;
     } else {
       const weap = evaluateParryWeapon(actor, { unarmedAttack });
       if (!weap.valid) {
-        canParry = false;
         breakdown.parryBlockedReason = `Оружием «${weap.weapon?.name || "?"}» нельзя парировать (Баланс ${weap.balance}).`;
       } else if (attackerFlexible && !weaponCanParryFlexible(weap.weapon)) {
-        canParry = false;
         breakdown.parryBlockedReason = "Оружие атакующего Гибкое (Flexible) — парирование невозможно (кроме Силового Меча Арлекинов).";
       } else {
         const stBonus = stance.parryBonus || 0;

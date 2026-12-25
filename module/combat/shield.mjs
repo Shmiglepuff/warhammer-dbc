@@ -263,9 +263,9 @@ export async function _rollShieldActivation(actor, item) {
   const absorbed   = rv <= rating;
   const overloaded = absorbed && threshold > 0 && rv <= threshold;
 
-  let msgTitle = "";
-  let msgBody  = "";
-  let msgCss   = "";
+  let msgTitle;
+  let msgBody;
+  let msgCss;
 
   if (overloaded) {
     msgTitle = `${rollIcon("shield","#ffb84d")}Щит поглотил удар и перегрузился!`;

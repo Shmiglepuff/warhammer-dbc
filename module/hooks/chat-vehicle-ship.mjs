@@ -26,6 +26,15 @@ function _resolveTargetShip(targetUuid = "") {
   return targeted || selected || null;
 }
 
+function reportInterruptedHit(el, res) {
+  el.disabled = Boolean(res?.partial);
+  if (res?.reason !== "cancelled") return;
+  if (res.partial) {
+    el.textContent = "Применено частично";
+    ui.notifications.warn("Часть узлов уже изменена. Проверьте отсеки корабля.");
+  } else ui.notifications.warn("Изменения корабля отменены.");
+}
+
 /** Применение урона Прочности к кораблю-цели (с учётом Dreadnought и Lifetaker). */
 async function _applyShipHullDamage(dmg, targetUuid = "", extraCpLoss = 0) {
   const actor = _resolveTargetShip(targetUuid);
@@ -37,13 +46,16 @@ async function _applyShipHullDamage(dmg, targetUuid = "", extraCpLoss = 0) {
   if (d <= 0 && extraCp <= 0) return;
 
   const res = await applyShipHullDamageToActor(actor, d, { extraCpLoss: extraCp });
-  if (!res?.ok) return;
+  if (!res?.ok) {
+    if (res?.reason === "cancelled") ui.notifications.warn("Урон кораблю не применён.");
+    return;
+  }
   const half = res.crippledNow ? " — ПОЛУРАЗРУШЕН!" : "";
   const dreadNote = res.dreadnoughtProtected ? " (Дредноут: без потерь экипажа выше HI 100)" : "";
   const crewPart = (res.cpDelta || res.cmDelta)
     ? `, экипаж −${res.cpDelta} CP / −${res.cmDelta} CM`
     : "";
-  ui.notifications.info(`${actor.name}: Прочность ${res.cur} → ${res.next} (−${d})${crewPart}${dreadNote}${half}`);
+  ui.notifications.info(`${actor.name}: Прочность ${res.cur} → ${res.next} (−${res.lost})${crewPart}${dreadNote}${half}`);
 }
 
 /** Привязывает обработчики урона Ходовой техники, Прочности и пустотных щитов кораблей. */
@@ -77,13 +89,14 @@ export function bindVehicleShipHandlers(html) {
           : (chType === "tracked" && overflow > 0 ? overflow : 0);
         const curSpdDmg = Number(actor.system.chassis?.spdDamage) || 0;
         const curManDmg = Number(actor.system.chassis?.manoeuvreDamage) || 0;
-        await actor.update({
+        const saved = await actor.update({
           "system.structure.value": next,
           "system.structure.critical": curCrit + overflow,
           "system.chassis.spdDamage": curSpdDmg + spdAdd,
           ...(chType === "wheeled" && !ignoreWheelSpdDmg && dmg > 0 ? { "system.chassis.manoeuvreDamage": curManDmg + 10 } : {})
         });
-        ui.notifications.info(`${actor.name}: Ходовая повреждена — Структура ${cur} → ${next} (−${dmg})${spdAdd ? `, −${spdAdd} SPD` : ""}.`);
+        if (saved === null || (!saved && actor._source)) return ui.notifications.warn("Урон ходовой не применён.");
+        ui.notifications.info(`${actor.name}: Ходовая повреждена — Структура ${cur} → ${next} (−${cur - next})${overflow ? `, критический урон +${overflow}` : ""}${spdAdd ? `, −${spdAdd} SPD` : ""}.`);
       } finally {
         el.disabled = false;
       }
@@ -126,9 +139,7 @@ export function bindVehicleShipHandlers(html) {
           el.textContent = res.unpowered.length
             ? `✓ Обесточено: ${res.unpowered.map(u => u.name).join(", ")}`
             : `✓ Узлы выдержали ионный импульс`;
-        } else {
-          el.disabled = false;
-        }
+        } else reportInterruptedHit(el, res);
       } catch (err) {
         console.error("Warhammer DBC | ship ion unpower:", err);
         el.disabled = false;
@@ -148,14 +159,18 @@ export function bindVehicleShipHandlers(html) {
       el.disabled = true;
       try {
         const count = Number(el.dataset.vsCount);
-        if (!count) await actor.update({ "system.voidShieldsDown": true });
-        else {
-          const result = await spendShields(actor, count, el.dataset.vsReceipt, el.dataset.vsFace);
-          el.textContent = result.repeat ? "Уже учтено" : `Погашено: ${result.used} VS`;
+        const result = count
+          ? await spendShields(actor, count, el.dataset.vsReceipt, el.dataset.vsFace)
+          : { cancelled: !(await actor.update({ "system.voidShieldsDown": true })) && Boolean(actor._source) };
+        if (result.cancelled) {
+          el.disabled = false;
+          return ui.notifications.warn("Щиты не списаны. Повторите действие.");
         }
+        if (count) el.textContent = result.repeat ? "Уже учтено" : `Погашено: ${result.used} VS`;
       } catch (error) {
         el.disabled = false;
-        throw error;
+        console.error("Warhammer DBC | spend shields", error);
+        ui.notifications.warn("Не удалось обновить щиты. Проверьте состояние корабля.");
       }
     });
   });
@@ -179,9 +194,7 @@ export function bindVehicleShipHandlers(html) {
           el.textContent = names.length
             ? `✓ Крит применён → ${names.join(", ")}`
             : `✓ Крит #${res.rollVal} применён`;
-        } else {
-          el.disabled = false;
-        }
+        } else reportInterruptedHit(el, res);
       } catch (err) {
         console.error("Warhammer DBC | ship crit apply:", err);
         el.disabled = false;

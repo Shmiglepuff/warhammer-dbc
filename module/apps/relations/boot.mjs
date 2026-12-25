@@ -82,7 +82,7 @@ export async function syncKnownNpcActorSnapshotLazy(actor, changes = {}) {
   const g = globalThis.game;
   if (!actor || !g?.user?.isGM || (g.users?.activeGM && g.user !== g.users.activeGM)) return;
   if (!("name" in changes || "img" in changes || "prototypeToken" in changes)) return;
-  let raw = null;
+  let raw;
   try { raw = g.settings?.get?.(NS, RELATIONS_SETTING); } catch { return; }
   if (!raw?.knownNpcs?.[actor.id]) return;
   const m = await import("./mutations.mjs");

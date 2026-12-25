@@ -118,7 +118,7 @@ function wireTurnDock(el) {
         el.style.left = `${Math.max(12, Math.min((window.innerWidth || 1280) - r.width - 12, startLeft + dx))}px`;
         el.style.top = `${Math.max(12, Math.min((window.innerHeight || 720) - r.height - 12, startTop + dy))}px`;
       };
-      const up = () => {
+      function up() {
         removeEventListener("pointermove", move);
         removeEventListener("pointerup", up);
         removeEventListener("pointercancel", up);
@@ -127,7 +127,7 @@ function wireTurnDock(el) {
           const fr = el.getBoundingClientRect();
           try { localStorage.setItem(POS_KEY, JSON.stringify({ left: Math.round(fr.left), top: Math.round(fr.top) })); } catch { /* ignore */ }
         }
-      };
+      }
       el._endDrag = up;
       addEventListener("pointermove", move, { passive: true });
       addEventListener("pointerup", up);

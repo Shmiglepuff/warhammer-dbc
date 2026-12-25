@@ -338,7 +338,6 @@ export function evaluateOpposedCyberHack({
   let defenderThreshold = 0;
   let defenderRollDos = 0;
   let defenderAutoDos = effWard.total;
-  let defenderRes = null;
 
   if (method.key === "techsorcismPurge") {
     defenderAutoDos = Math.max(effWard.total, cyber.scrapcode.dos || 0);
@@ -352,7 +351,7 @@ export function evaluateOpposedCyberHack({
     defenderThreshold = daemonWp;
     defenderAutoDos = 0;
     if (defenderRoll !== null && defenderRoll !== undefined) {
-      defenderRes = evalTest(Number(defenderRoll) || 100, defenderThreshold, defenderActor ? testOpts(defenderActor, "wp") : {});
+      const defenderRes = evalTest(Number(defenderRoll) || 100, defenderThreshold, defenderActor ? testOpts(defenderActor, "wp") : {});
       defenderRollDos = defenderRes.success ? defenderRes.deg : 0;
     }
   } else {
@@ -369,7 +368,7 @@ export function evaluateOpposedCyberHack({
       defenderThreshold = (manualDefenderStat !== null && manualDefenderStat !== undefined)
         ? Number(manualDefenderStat)
         : ((defDef?.techUseTotal ?? 25) + firewallBonus + defFatPen);
-      defenderRes = evalTest(Number(defenderRoll) || 100, defenderThreshold, defenderActor ? testOpts(defenderActor, "int") : {});
+      const defenderRes = evalTest(Number(defenderRoll) || 100, defenderThreshold, defenderActor ? testOpts(defenderActor, "int") : {});
       defenderRollDos = defenderRes.success ? defenderRes.deg : 0;
     }
   }
@@ -392,7 +391,7 @@ export function evaluateOpposedCyberHack({
   const atkCorB = Math.max(0, Number(attacker?.system?.corruptionBonus ?? Math.floor((Number(attacker?.system?.corruption?.value) || 0) / 10)) || 0);
   const atkName = String(attacker?.name || "Техножрец");
   let itemPatch = null;
-  let outcomeSummary = "";
+  let outcomeSummary;
 
   if (!attackerWin) {
     outcomeSummary = atkRes.success

@@ -55,6 +55,11 @@ function buildPerspectiveViewProj(aspect, eyeZ = 3.15, fovRad = 0.66, near = 0.1
   return m;
 }
 
+const _activeGlobes = new WeakMap();
+const _liveGlobes = new Set();
+let _planetVisWired = false;
+let _globesNavPaused = false;
+
 function getSharedPlanetGL() {
   if (SHARED_PLANET_GL.ready) return SHARED_PLANET_GL.gl ? SHARED_PLANET_GL : null;
   if (SHARED_PLANET_GL.failed || typeof document === "undefined") return null;
@@ -454,11 +459,6 @@ export class DossierPlanet3D {
   }
 }
 
-const _activeGlobes = new WeakMap();
-const _liveGlobes = new Set();
-let _planetVisWired = false;
-let _globesNavPaused = false;
-
 /** Временно ставит фоновую отрисовку 3D-глобусов в досье на паузу при зуме/перелёте основной карты (0 конкуренции за GPU). */
 export function setGlobesNavPaused(paused) {
   _globesNavPaused = Boolean(paused);
@@ -487,13 +487,13 @@ export function hydrateDossierPlanets3D(container) {
         if (!inst.raf) { inst.renderOnce(0, true); inst.start(); }
         continue;
       }
-      let spec = null;
+      let spec;
       try { spec = JSON.parse(rawJson); } catch { spec = null; }
       inst._specJson = rawJson;
       inst.setSpec(spec);
       continue;
     }
-    let spec = null;
+    let spec;
     try { spec = JSON.parse(rawJson); } catch { spec = null; }
     inst = new DossierPlanet3D(c);
     inst._specJson = rawJson;

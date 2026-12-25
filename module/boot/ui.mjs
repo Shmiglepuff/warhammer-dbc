@@ -269,7 +269,7 @@ Hooks.once("ready", () => _deferReady(() => import("../apps/session-recap.mjs")
   .catch(err => console.warn("warhammer-dbc | session-recap:", err)), 1000));
 Hooks.once("ready", () => _deferReady(() => {
   if (!game.user?.isGM) return;
-  let setupDone = false;
+  let setupDone;
   try { setupDone = Boolean(game.settings?.get?.("warhammer-dbc", "worldSetupDone")); } catch { setupDone = false; }
   if (setupDone) return;
   const actors = game.actors?.contents || [...(game.actors || [])];

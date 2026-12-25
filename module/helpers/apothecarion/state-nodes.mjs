@@ -80,7 +80,7 @@ export function inspectShipApothecarion(actor, config = getApothecarionConfig())
   const activeStdApo   = stdApos.filter(n => !isShipNodeDown(n.system));
   const activeCells    = cellsNodes.filter(n => !isShipNodeDown(n.system));
 
-  let primaryNode = null;
+  let primaryNode;
   let facility = APOTHECARION_FACILITY_TIERS.none;
   if (activeBiologis.length) {
     primaryNode = bestNodeOf(activeBiologis);

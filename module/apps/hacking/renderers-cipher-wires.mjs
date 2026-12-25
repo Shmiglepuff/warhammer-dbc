@@ -128,7 +128,7 @@ export function mountWiresGame(stage, puzzle, api) {
     return true;
   };
 
-  const render = () => {
+  function render() {
     if (destroyed) return;
     const obj = {};
     for (const [pid, path] of paths.entries()) obj[pid] = path;
@@ -262,7 +262,7 @@ export function mountWiresGame(stage, puzzle, api) {
         }
       });
     });
-  };
+  }
 
   const onPointerUp = () => { dragging = false; };
   window.addEventListener("pointerup", onPointerUp);
@@ -412,7 +412,7 @@ export function mountCipherGame(stage, puzzle, api) {
     }
   };
 
-  const render = () => {
+  function render() {
     if (destroyed) return;
     const lives = Array.from({ length: puzzle.maxMistakes }, (_, i) =>
       `<i class="fa-solid fa-heart hk-life ${i < (puzzle.maxMistakes - mistakes) ? "on" : "off"}"></i>`
@@ -528,7 +528,7 @@ export function mountCipherGame(stage, puzzle, api) {
       btn.addEventListener("mouseenter", () => applyHighlight(code));
       btn.addEventListener("mouseleave", () => applyHighlight(""));
     });
-  };
+  }
 
   const onKeyDown = (ev) => {
     if (destroyed || api.isEnded()) return;

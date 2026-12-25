@@ -306,7 +306,7 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
         commandDodgeBonus: cmdDodge,
         commandParryBonus: cmdParry,
         parrySizeBonus: cmdParrySize,
-        reactionPool: Boolean(getSetting("enableTypedReactions", true)) ? budget.typed : null
+        reactionPool: getSetting("enableTypedReactions", true) ? budget.typed : null
       }) : { pick: null };
       const pick = defChoice.pick;
 

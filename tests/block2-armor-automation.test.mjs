@@ -281,3 +281,32 @@ test("Block 2: Open helmet, Rods, Protective vs environment, Fire Dragon x2 vs E
     globalThis.game = origGame;
   }
 });
+
+test("Kataphron heat sink is spent once, together with actual wounds, even on concurrent hits", async t => {
+  const { game, ChatMessage } = globalThis;
+  const posted = [];
+  globalThis.game = { settings: { get: () => "publicroll" }, user: { id: "u1" }, users: [], combat: { id: "c1" } };
+  globalThis.ChatMessage = { applyRollMode: d => d, create: async p => { posted.push(p); } };
+  t.after(() => { globalThis.game = game; globalThis.ChatMessage = ChatMessage; });
+  const a = makeActor([cloneArmor("Kataphron Demiplate / Полулаты Катафрон")]);
+  prepareCharacterData(a);
+  const input = { rawDamage: 10, damageType: "energy", overheat: true, hitLocation: "П. Рука", ignoreShield: true };
+  const full = calculateDamageAbsorption(a, { ...input, overheat: false }).netDamage;
+  assert.ok(full > 1);
+  const preview = () => calculateDamageAbsorption(a, input).netDamage;
+  const apply = () => applyDamageToActor(a, input);
+  const start = a.system.wounds.value;
+  assert.equal(preview(), 1);
+  t.mock.method(a, "update", async () => null, { times: 1 });
+  assert.equal((await apply()).cancelled, true);
+  assert.equal(posted.length, 0);
+  assert.equal(preview(), 1);
+  const hits = await Promise.all([apply(), apply()]);
+  assert.deepEqual(hits.map(r => r.netDamage), [1, full]);
+  assert.equal(a.system.wounds.value, start - 1 - full);
+  assert.match(posted[0].content, /Торс/);
+  assert.equal(preview(), full);
+  globalThis.game.combat.id = "c2";
+  assert.equal(preview(), 1);
+  assert.equal(calculateDamageAbsorption(a, { ...input, kataphronOverheatUsed: true }).netDamage, full);
+});

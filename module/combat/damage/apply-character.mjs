@@ -41,6 +41,10 @@ export function registerAblativeDamageConsumer(fn) {
   _ablativeConsumer = typeof fn === "function" ? fn : null;
 }
 
+// Каждое последующее попадание должно увидеть уже списанные раны и
+// израсходованные защиты. Попадания по разным целям остаются независимыми.
+const pendingDamage = new WeakMap();
+
 /** Применить урон к актору (маршрутизирует технику и Орду в профильные обработчики). */
 export async function applyDamageToActor(actor, damageData = {}) {
   if (actor.type === "vehicle") {
@@ -63,9 +67,17 @@ export async function applyDamageToActor(actor, damageData = {}) {
 
   if (actor.type === "horde") return applyDamageToHorde(actor, damageData);
 
+  const apply = () => applyCharacterHit(actor, damageData);
+  const next = (pendingDamage.get(actor) ?? Promise.resolve()).then(apply, apply);
+  pendingDamage.set(actor, next);
+  try { return await next; }
+  finally { if (pendingDamage.get(actor) === next) pendingDamage.delete(actor); }
+}
+
+async function applyCharacterHit(actor, damageData) {
+  let { damageType = "impact", unsoakable = false } = damageData;
   const {
     penetration = 0,
-    damageType = "impact",
     hitLocation = "Торс",
     attackerName = "",
     weaponName = "",
@@ -79,8 +91,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
     critBonus = 0,
     shieldRatingPenalty = 0,
     baneRating = 0,
-    extremeLevel: initialExtremeLevel = 0,
-    unsoakable = false
+    extremeLevel: initialExtremeLevel = 0
   } = damageData;
 
   const system     = actor.system || {};
@@ -186,6 +197,13 @@ export async function applyDamageToActor(actor, damageData = {}) {
     if (paid.extreme && calc.extreme) extremeLevel = (await new Roll("1d5").evaluate()).total + paid.extraExtreme;
     calc.armorNotes.unshift(arenaNote(paid));
   }
+  if (calc.kataphronSink) {
+    effectiveHitLocation = "Торс";
+    damageType = "energy";
+    unsoakable = true;
+    extremeLevel = 0;
+    damageData = { ...damageData, hitLocation: effectiveHitLocation, damageType, unsoakable, extreme: false };
+  }
   if (preRedirectNotes.length) calc.armorNotes.unshift(...preRedirectNotes);
   const {
     sub, phys, rawDamage, tb, armorAP, effArmorAP, effectivePenetration, totalAbsorption,
@@ -239,7 +257,8 @@ export async function applyDamageToActor(actor, damageData = {}) {
   if (damageData.stunOnly && netDamage > 0) {
     const stunR = Math.ceil(netDamage / 2);
     const curS = Number(system.conditions?.stunnedRounds) || 0;
-    await actor.update({ "system.conditions.stunned": true, "system.conditions.stunnedRounds": Math.max(curS, stunR) });
+    const saved = await actor.update({ "system.conditions.stunned": true, "system.conditions.stunnedRounds": Math.max(curS, stunR) });
+    if (saved === null || (!saved && actor._source)) return { netDamage: 0, cancelled: true };
     await ChatMessage.create(applyChatMode({
       speaker: { alias: "Система" },
       content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("bolt", "#ffbf52")}Оглушить → ${esc(actor.name)}</div>
@@ -574,10 +593,17 @@ export async function applyDamageToActor(actor, damageData = {}) {
   if (!graceSavedFatal && (mockeryId || (gotCritical && actor.getFlag?.("warhammer-dbc", "mockeryId")))) {
     actorUpdate["flags.warhammer-dbc.mockeryId"] = mockeryId;
   }
+  // Предпросмотр, поглощённое попадание и отменённая запись не тратят защиту.
+  if (calc.kataphronSink && calc.heatCombat && netDamage > 0) {
+    actorUpdate["flags.warhammer-dbc.kataphronHeatCombat"] = calc.heatCombat;
+  }
   if (!graceSavedFatal && Object.keys(actorUpdate).length > 0) {
     const updateOpts = { whAblativeHandled: true };
     if (ablUndoSnapshotId) updateOpts.whUndoSnapshotId = ablUndoSnapshotId;
-    await actor.update(actorUpdate, updateOpts);
+    const saved = await actor.update(actorUpdate, updateOpts);
+    if (saved === null || (!saved && actor._source)) {
+      return { netDamage: 0, cancelled: true, woundsAfter: currentWounds, criticalAfter: currentCritical };
+    }
   }
   if (!graceSavedFatal && netDamage > 0) {
     const belOpts = {

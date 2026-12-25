@@ -181,7 +181,7 @@ export function mountLockpickGame(stage, puzzle, api) {
     });
   };
 
-  const strikeTiming = () => {
+  function strikeTiming() {
     if (api.isEnded() || mode !== "timing") return;
     const curPin = pins[pinIdx];
     if (!curPin) return;
@@ -216,7 +216,7 @@ export function mountLockpickGame(stage, puzzle, api) {
       }
       buildShell();
     }
-  };
+  }
 
   let lastRattle = 0;
   const tick = (now) => {

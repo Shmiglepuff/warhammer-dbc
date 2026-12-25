@@ -456,7 +456,7 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
       if (eff) eff.textContent = `эффект: эPR ${plan.ePR}`;
     }
 
-    let phenText = "";
+    let phenText;
     const curPathObj = PSY_PATHS[path];
     if (plan.effMode === "safe") {
       phenText = "Феноменов нет";
@@ -544,7 +544,7 @@ export async function promptSigillitePsyPurchase(actor, data, doc) {
     </div>`;
 
   const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
-  let choice = null;
+  let choice;
   if (DialogV2?.wait) {
     choice = await DialogV2.wait({
       window: { title: "Покупка психосилы — Орден Сигиллитов", icon: "fa-solid fa-wand-sparkles" },

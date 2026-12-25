@@ -146,7 +146,7 @@ export async function resolveRam(actor, {
 
   let counter = null;
   let counterApplied = false;
-  let counterHtml = "";
+  let counterHtml;
   if (targetBigger) {
     const dieFormula = fast ? "1d10" : "1d5";
     const cRoll = await new Roll(dieFormula).evaluate();

@@ -89,7 +89,7 @@ export function mountDialsGame(stage, puzzle, api) {
     syncDynamic();
   };
 
-  const renderStatic = () => {
+  function renderStatic() {
     if (destroyed) return;
     const lives = Array.from({ length: puzzle.maxMistakes }, (_, i) =>
       `<i class="fa-solid fa-heart hk-life ${i < (puzzle.maxMistakes - mistakes) ? "on" : "off"}"></i>`
@@ -173,10 +173,10 @@ export function mountDialsGame(stage, puzzle, api) {
     });
 
     syncDynamic();
-  };
+  }
 
   // ВАЖНО: в 60 FPS цикле НЕ трогаем livesEl.innerHTML и msgEl — только буквы роторов и полосу резонанса!
-  const syncDynamic = () => {
+  function syncDynamic() {
     if (destroyed) return;
     for (let i = 0; i < puzzle.rotors.length; i++) {
       const r = puzzle.rotors[i];
@@ -190,7 +190,7 @@ export function mountDialsGame(stage, puzzle, api) {
       if (resEls[i]) resEls[i].style.width = `${Math.round((locked[i] ? 1 : ev.closeness) * 100)}%`;
       if (winEls[i]) winEls[i].classList.toggle("is-hot", !locked[i] && i === activeIdx && ev.hit);
     }
-  };
+  }
 
   const onKeyDown = (ev) => {
     if (destroyed || api.isEnded()) return;

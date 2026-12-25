@@ -360,17 +360,6 @@ export function registerActorSeeders() {
     // В новый бестиарий копируются лишь несколько предметов из каждого пака.
     const kitQueries = new Map();
     const _packCache = {};
-    const _getPackDocs = async (key) => {
-      if (_packCache[key]) return _packCache[key];
-      const p = game.packs.get(`warhammer-dbc.${key}`);
-      _packCache[key] = p ? await selectedPackDocs(p, rows => {
-        const chosen = new Set(kitQueries.get(key).map(q => _resolve(rows, q)));
-        return rows.filter(r => chosen.has(r));
-      }) : [];
-      if (!p) console.warn(`Warhammer DBC | Бестиарий: компендиум '${key}' не найден.`);
-      return _packCache[key];
-    };
-
     // Гибкий поиск: точное (ci) → подстрока (ci) → пустой токен = первый в паке.
     const _resolve = (docs, tokens) => {
       const lc = (s) => (s || "").toLowerCase();
@@ -380,6 +369,17 @@ export function registerActorSeeders() {
         const h = docs.find(d => lc(d.name).includes(t)); if (h) return h; }
       if (tokens.some(t => t === "")) return docs[0] ?? null;
       return null;
+    };
+
+    const _getPackDocs = async (key) => {
+      if (_packCache[key]) return _packCache[key];
+      const p = game.packs.get(`warhammer-dbc.${key}`);
+      _packCache[key] = p ? await selectedPackDocs(p, rows => {
+        const chosen = new Set(kitQueries.get(key).map(q => _resolve(rows, q)));
+        return rows.filter(r => chosen.has(r));
+      }) : [];
+      if (!p) console.warn(`Warhammer DBC | Бестиарий: компендиум '${key}' не найден.`);
+      return _packCache[key];
     };
 
     // Собирает массив вложенных предметов актора из его kit.

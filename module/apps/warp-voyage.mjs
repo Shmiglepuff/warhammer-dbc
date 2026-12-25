@@ -485,7 +485,7 @@ export class WarpVoyageApp extends BaseApp {
 
     const shipActor = ships.find(s => s.id === this._form.shipId) || null;
     const navigatorActor = navs.find(n => n.id === this._form.navigatorId) || null;
-    let atlasRaw = null;
+    let atlasRaw;
     try { atlasRaw = globalThis.game?.settings?.get?.(NS, "sectorAtlas") || null; } catch { atlasRaw = null; }
     const sectorData = extractSectorRoutes(atlasRaw);
     const plan = computeWarpVoyagePlan({ ...this._form, shipActor, navigatorActor });
@@ -574,7 +574,7 @@ export class WarpVoyageApp extends BaseApp {
       if (!field) return;
       if (field === "routeId") {
         this._form.routeId = el.value;
-        let atlasRaw = null;
+        let atlasRaw;
         try { atlasRaw = globalThis.game?.settings?.get?.(NS, "sectorAtlas") || null; } catch { atlasRaw = null; }
         const hit = extractSectorRoutes(atlasRaw).routes.find(r => r.id === el.value);
         if (hit) Object.assign(this._form, { origin: hit.origin, destination: hit.destination, stabilityKey: hit.stabilityKey, baseDays: hit.baseDays });

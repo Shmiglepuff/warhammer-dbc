@@ -252,7 +252,7 @@ export function wireAudioContextUnlock(shouldUnlock, ensureCtx) {
     document.removeEventListener("pointerdown", unlock, true);
     document.removeEventListener("keydown", unlock, true);
   };
-  const unlock = () => {
+  function unlock() {
     try {
       if (typeof shouldUnlock === "function" && !shouldUnlock()) return;
       const ctx = typeof ensureCtx === "function" ? ensureCtx() : getSharedAudioContext();
@@ -267,7 +267,7 @@ export function wireAudioContextUnlock(shouldUnlock, ensureCtx) {
         }).catch(() => {});
       }
     } catch { /* ignore */ }
-  };
+  }
   document.addEventListener("pointerdown", unlock, { capture: true, passive: true });
   document.addEventListener("keydown", unlock, { capture: true, passive: true });
   return detach;

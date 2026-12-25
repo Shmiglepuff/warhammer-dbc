@@ -394,10 +394,10 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const origin = context.aeldariOrigin || {};
   const factionId = String(origin.factionId || origin.drukhariFaction || context.drukhariFaction || "");
   const archKey = String(context.archKey || "");
-  const addReason = msg => { reason = reason ? `${reason}; ${msg}` : msg; };
-
   let shift = 0;
   let reason = "";
+  const addReason = msg => { reason = reason ? `${reason}; ${msg}` : msg; };
+
   if (!anyEldar && itemAnyEldar) {
     shift = 3;
     reason = "ксеноснаряжение +3";

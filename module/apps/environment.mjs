@@ -50,6 +50,8 @@ const wxFx = k => (WX[k] || WX.clear)[1];
 
 const CORE_WEATHER_KEYS = new Set(["clear", "clouds", "rain", "storm", "snow", "fog", "wind", "ash"]);
 
+let _instance = null;
+
 export class EnvironmentApp extends WhAppBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
@@ -375,12 +377,11 @@ export class EnvironmentApp extends WhAppBase {
 
   async close(options) {
     clearCanvasWeatherPreview();
-    _instance = null;
+    if (_instance === this) _instance = null;
     return super.close(options);
   }
 }
 
-let _instance = null;
 export function openEnvironment(opts = null) {
   if (!game.user.isGM) { ui.notifications?.info("Окружающая среда настраивается Мастером."); return null; }
   if (!_instance) _instance = new EnvironmentApp();
@@ -466,7 +467,7 @@ function _wireEnvDrag(el) {
         el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
       });
     };
-    const up = () => {
+    function up() {
       if (ended) return;
       ended = true;
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -482,7 +483,7 @@ function _wireEnvDrag(el) {
       el.style.left = `${finalLeft}px`; el.style.top = `${finalTop}px`;
       el.style.right = "auto"; el.style.bottom = "auto";
       try { localStorage.setItem("wh-env-pos", JSON.stringify({ left: finalLeft, top: finalTop })); } catch (e) {}
-    };
+    }
     el._endDrag = up;
     document.addEventListener("mousemove", move, { passive: true });
     document.addEventListener("mouseup", up);

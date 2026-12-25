@@ -262,7 +262,7 @@ export function validatePsyApply(msg, {
     }
   } else if (resolver && targetActorUuids.length) {
     for (const u of targetActorUuids) {
-      let doc = null;
+      let doc;
       try { doc = resolver(u); } catch { doc = null; }
       const token = doc && "actor" in doc ? doc : null;
       const actor = doc ? ("actor" in doc ? doc.actor : doc) : null;

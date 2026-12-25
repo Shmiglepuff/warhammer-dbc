@@ -335,7 +335,7 @@ function enrichEntry(doc, { source, key, uuid = "", worldId = "", libIdx = -1, c
   const catLabel = isFrame ? "Фрейм" : (IMPL_CAT_LABELS[category] ?? category);
   const aeldari = isAeldariImplant(doc) || isAeldariImplant(canonicalFallback);
 
-  let autoChips = [];
+  let autoChips;
   try {
     autoChips = formatImplantAutoChips(synthItem) || [];
   } catch { autoChips = []; }

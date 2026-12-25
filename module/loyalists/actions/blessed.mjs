@@ -14,7 +14,7 @@ export async function actBlessedHalo(actor, engine, spend) {
     globalThis.ui?.notifications?.warn?.("При Порче 11+ черты Благословлённого заморожены до Очищения.");
     return { blocked: "corruption" };
   }
-  const next = !Boolean(actor.getFlag?.(SYS, "blessedHaloActive"));
+  const next = !actor.getFlag?.(SYS, "blessedHaloActive");
   await actor.setFlag(SYS, "blessedHaloActive", next);
   const radius = Math.max(1, charBonus(actor, "wp")) * 3;
   const hasPurity = hasTalent(actor, /Aura\s+of\s+Purity|Аура\s+Чистоты/i);

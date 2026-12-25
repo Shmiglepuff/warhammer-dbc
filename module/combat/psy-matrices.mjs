@@ -30,7 +30,7 @@ function _isGreyKnight(actor) {
  * Возвращает { powerId, streak } (0..3).
  */
 export function readPsyMemoryState(actor) {
-  let raw = null;
+  let raw;
   try {
     raw = typeof actor?.getFlag === "function"
       ? actor.getFlag("warhammer-dbc", "psyMemory")

@@ -217,7 +217,6 @@ export const ShipWeaponsFireMixin = {
 
       // Критическое попадание (только если хотя бы одно попадание прошло сквозь щиты и не Ионный взрыв)
       let critSection = "";
-      let critRollVal = 0;
       const tgtAttr = effectiveTarget?.uuid ? ` data-target-uuid="${esc(effectiveTarget.uuid)}"` : "";
       const tgtLabel = effectiveTarget?.name || "отмеченной цели";
       const penetrated = dmgParts.filter(d => d > effArmour).length;
@@ -228,7 +227,7 @@ export const ShipWeaponsFireMixin = {
       if (critHappens || critByNova > 0) {
         const cr = await (new Roll("1d5")).evaluate();
         allRolls.push(cr);
-        critRollVal = Math.min(11, cr.total + props.havoc + vulnCrit + talentCritMod + (o.face === "dorsal" ? 1 : 0));
+        const critRollVal = Math.min(11, cr.total + props.havoc + vulnCrit + talentCritMod + (o.face === "dorsal" ? 1 : 0));
         const ce = getShipCrit(critRollVal);
         const critCount = (critRollVal === 1 || critRollVal === 2) ? props.chainReactionTargets : 1;
         const countAttr = critCount > 1 ? ` data-crit-count="${critCount}"` : "";

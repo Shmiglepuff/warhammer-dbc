@@ -158,7 +158,7 @@ export function wireSettingsListeners(app, el, { readAllValues, nowTimeStr }) {
       const item = SETTING_MAP[key];
       if (!item) return;
       const cur = Number(readAllValues()[key] ?? item.default);
-      let target = 0;
+      let target;
       if (cur > 0) {
         app._muteMemory.set(key, cur);
         target = 0;

@@ -151,7 +151,7 @@ export class PowerMixin {
     const enMax = en.maxTotal ?? en.max ?? 0;
     const src  = item.name.split("/")[0].trim();
     const upd  = {};
-    let msg = "";
+    let msg;
 
     if (fromCognition > 0) {
       // Конверсия ⚙→⚡ (Двигатель Холодного Синтеза). Цена по Качеству.

@@ -66,7 +66,7 @@ export async function rollPsyOpposed(ds, { isPsyPower = undefined, message } = {
   }
   if (!tokens.length) return ui.notifications.warn("⚠️ Отметьте цель или выделите её токен.");
 
-  let casterDeg = 0;
+  let casterDeg;
   let casterThr = Number(ds.threshold) || 0;
   const rawDeg = ds.deg;
   const needsDispelPrompt = ds.faithDispel === "1"
