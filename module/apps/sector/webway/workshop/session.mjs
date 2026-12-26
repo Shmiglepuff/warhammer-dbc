@@ -1,3 +1,5 @@
+import { reducedMotion } from "./navigation.mjs";
+import { lowerDeck } from "./gravity.mjs";
 import { hitPlatform } from "./platform-placement.mjs";
 import { inspectGraphics } from "./district-life.mjs";
 import { layerActive,phaseFor } from "./district-data.mjs";
@@ -28,10 +30,17 @@ export function renderMap(st,parent,gm){
   w.software=inspectGraphics(st.diorama?.gl);
   const previous=w.livePhase;
   w.livePhase=phaseFor(w.map,parent);
-  if(previous&&previous!==w.livePhase&&!globalThis.document?.documentElement?.classList.contains("wh-anim-off")&&!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){
+  if(previous&&previous!==w.livePhase&&!reducedMotion()){
     st.host?.querySelector?.(".ww-dio-gl")?.animate?.([{opacity:.34,filter:"saturate(.46)"},{opacity:1,filter:"none"}],{duration:540,easing:"ease-out"});
   }
+  const lower=w.lower;
   const view=localView(parent,w,w.preview?m:w.map);
+  if(w.lower)for(const n of view.nodes)if(lowerDeck(n))n.showLabel=true;
+  if(lower&&!w.lower&&!w.tactics&&!w.cut){
+    // A changed audience or active layer must never leave the camera in an empty cutaway.
+    w.views=undefined;
+    if(view.workshopMap.entryView)st.dioramaCam?.jumpTo?.(view.workshopMap.entryView);
+  }
   st.dioramaSelId=w.selected.at(-1)||"";
   st.dioramaEditMode=false;u.path=null;
   return view;
@@ -50,7 +59,7 @@ export function target(st,id){
   if(!n)return;
   const c=st.dioramaCam,b=workshopBounds(n);
   const frame={tx:b.cx??n.x,ty:b.center,tz:b.cz??n.z,yaw:c.yaw,pitch:c.plan?c.pitch:.36,dist:Math.max(4,b.radius*4,(b.top-b.low)*2.1)};
-  if(document.documentElement.classList.contains("wh-anim-off")||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches)c.jumpTo(frame);
+  if(reducedMotion())c.jumpTo(frame);
   else c.flyTo(frame,.56,{arc:true});
   st.dirtyFrame=true;
 }
@@ -181,6 +190,13 @@ function landMove(st,w,d,surf,sx,sy){
   st.dirtyFrame=true;
   return true;
 }
+function placeAt(st,x,y){
+  if(!st.city.workshop.edit){
+    const tag=st.dioramaLabelBoxes?.find(b=>x>=b.x1&&x<=b.x2&&y>=b.y1&&y<=b.y2);
+    if(tag&&st.dioramaData.nodes.some(n=>n.id===tag.id&&!n.scenery))return tag.id;
+  }
+  return pickWorkshop(st.dioramaCam,st.dioramaData,x,y);
+}
 export function down(st,ev,surf,sx,sy){
   const w=st.city.workshop;
   if(tacticalDown(st,ev,surf,sx,sy))return true;
@@ -194,7 +210,7 @@ export function down(st,ev,surf,sx,sy){
     st.dirtyFrame=true;return true;
   }
   if(w.edit&&w.tool==="terrain"&&beginLand(st,w,ev,surf,sx,sy))return true;
-  const id=pickWorkshop(st.dioramaCam,st.dioramaData,sx,sy),n=w.map.nodes.find(n=>n.id===id);
+  const id=placeAt(st,sx,sy),n=w.map.nodes.find(n=>n.id===id);
   let mode="wk-select";
   if(w.edit){
     if((ev.ctrlKey||ev.metaKey)&&!n)mode="wk-box";
@@ -230,7 +246,7 @@ export function move(st,ev,surf,sx,sy){
   }
   if(!d){
     if(w.edit&&w.tool==="place")ghost(st,w,p);
-    const id=w.tool==="place"?"":pickWorkshop(c,st.dioramaData,sx,sy);
+    const id=w.tool==="place"?"":placeAt(st,sx,sy);
     surf.style.cursor=w.tool==="place"||w.tool==="link"?"crosshair":id?"pointer":"grab";
     if(id===st.dioramaHovId&&w.tool!=="place")return true;
     w.hovered=st.dioramaHovId=id;

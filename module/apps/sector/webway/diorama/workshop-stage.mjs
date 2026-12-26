@@ -456,7 +456,7 @@ export class WorkshopStage {
     const seed=((map.terrain?.seed||0)%8191)*.0251;
     const brush=w.edit&&w.tool==="terrain"&&w.brushPoint;
     const grid=w.edit && w.grid;
-    gl.uniform4f(u.uFloor,map.width*.5,map.depth*.5,Number(map.grid)||1,map.expansive===true?1:0);
+    gl.uniform4f(u.uFloor,map.width*.5,map.depth*.5,Number(map.grid)||1,map.expansive===true?(map.base==="void"?2:1):0);
     gl.uniform4f(u.uSurvey,0,0,0,seed);
     if(!kind&&!grid&&!brush)return;
     const ground=this.ground;
@@ -540,7 +540,9 @@ export class WorkshopStage {
     const w=Math.round(width*scale),h=Math.round(height*scale);
     if(!this.background) this.background={buffer:gl.createFramebuffer(),depth:gl.createRenderbuffer(),texture:gl.createTexture()};
     const b=this.background;
-    const key=[w,h,cam.yaw,cam.pitch,cam.dist,cam.tx,cam.ty,cam.tz,dys,...r._lighting.sun,r._weather?.angle,...(r._weather?.sun.slice(0,3)||[])].join("|");
+    const map=r._workshop;
+    const key=[w,h,map?.base,map?.expansive,map?.width,map?.depth,map?.style,map?.sky,map?.phase,map?.fog,
+      cam.yaw,cam.pitch,cam.dist,cam.tx,cam.ty,cam.tz,dys,...r._lighting.sun,r._weather?.angle,...(r._weather?.sun.slice(0,3)||[])].join("|");
     const {prog,u}=r.progs.sky;
     if(b.key!==key) {
       gl.bindFramebuffer(gl.FRAMEBUFFER,b.buffer);
@@ -572,7 +574,7 @@ export class WorkshopStage {
       gl.enable(gl.BLEND);
       // Preserve sky visibility behind translucent silhouettes in the cache.
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE_MINUS_SRC_ALPHA);
-      r._districts.draw(cam,time,r._lighting.sun,dys);
+      r._districts.draw(cam,time,r._lighting.sun,dys,map,r._weather);
       gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       gl.bindFramebuffer(gl.FRAMEBUFFER,target);
       gl.viewport(0,0,width,height);

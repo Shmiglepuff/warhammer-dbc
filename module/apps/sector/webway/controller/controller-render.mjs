@@ -218,7 +218,7 @@ export function startLoop() {
       } else {
         ST.dioramaDysjCur = targetDysj;
       }
-      ST.dioramaCam.step(dt);
+      ST.dioramaCam.step(dt,ST.dioramaKey==="commorragh"?now:undefined);
       if(ST.city?.workshop)travel(ST,dt);
       if (!ST.paused) ST.timeSec += dt;
       drawFrame();

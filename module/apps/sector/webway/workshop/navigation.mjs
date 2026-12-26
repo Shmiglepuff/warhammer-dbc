@@ -5,7 +5,8 @@ import { ground,hitLand,onLand } from "./terrain.mjs";
 import { pickWorkshop,workshopPoint,workshopBounds } from "./viewport.mjs";
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-export const reducedMotion=()=>globalThis.document?.documentElement?.classList.contains("wh-anim-off")||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+export const reducedMotion=()=>Boolean(globalThis.document?.documentElement?.classList?.contains("wh-anim-off")||
+  globalThis.document?.body?.classList?.contains("wh-anim-off")||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
 export function cityEntrance(parent){
   return parent?.districtMaps?.find(m=>m.districtEntry);

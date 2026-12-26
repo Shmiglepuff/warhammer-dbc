@@ -109,8 +109,15 @@ export function renderSkyPass(r, gl, cam, { cssW, cssH, pw, ph, timeSec, dysj, m
   gl.uniform1f(sky.u.uDysjunction, dysj);
   gl.uniform1f(sky.u.uMood, moodId);
   gl.uniform1f(sky.u.uCity, r._city ? r._lighting.count ? 1 : 2 : 0);
-  const skyMode = map ? cam.plan ? 1 : Math.max(0, ["city", "void", "mist", "blood"].indexOf(map.sky)) : 0;
+  const skyKind = map ? cam.plan ? 1 : Math.max(0, ["city", "void", "mist", "blood"].indexOf(map.sky)) : 0;
+  const aerial = map?.expansive && map.base==="void";
+  // A fog bank belongs in front of the skyline. Keep the empty void and
+  // orthographic plan flat, and leave the ground-based presets untouched.
+  const skyMode = aerial && skyKind>=2 ? 0 : skyKind;
   gl.uniform1f(sky.u.uWorkshopSky, skyMode);
+  gl.uniform4f(sky.u.uAbyss, aerial?Math.max(1,skyKind):0, r._weather?.air?.[3]??0,
+    (aerial || !map) && (map || r.data)?.hasTraffic ? 1:0,
+    aerial ? Math.min(1,Math.max(0,-cam.ty/Math.max(1,map.width*.16))) : 0);
   gl.uniform1f(sky.u.uSunAngle, r._weather?.angle || 0);
   gl.uniform4fv(sky.u.uDaylight, r._weather?.sun || [1, .51, .22, -1]);
   if (r._city && !skyMode && !r._lighting.count) {
@@ -136,7 +143,7 @@ export function renderArchitecturePass(r, gl, cam, state, {
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
   const arch = r.progs.arch;
-  if (r._city && !skyMode && !cached) r._districts.draw(cam, timeSec, r._lighting.sun, dysj);
+  if (r._city && !skyMode && !cached) r._districts.draw(cam, timeSec, r._lighting.sun, dysj, map, r._weather);
   gl.useProgram(arch.prog);
   r._lighting?.bind(arch.prog, r._city && r._panorama, map, cam);
   gl.uniformMatrix4fv(arch.u.uViewProj, false, cam.viewProj);

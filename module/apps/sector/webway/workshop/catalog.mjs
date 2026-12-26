@@ -387,8 +387,14 @@ aerial("plaza-grav", platformSize.width, platformSize.height, platformSize.depth
   "Гравиплатформа · Диск", "Гравиплатформа · Киль", "Гравиплатформа · Лезвие", "Гравиплатформа · Бастион"
 ]);
 aerial("sky-spire", 11, 34, 11, [
-  "Шпиль-серп", "Шпиль раздвоенного когтя", "Сплетённые иглы", "Корона семи лезвий", "Ребристый маяк"
+  "Шпиль-серп", "Шпиль раздвоенного когтя", "Сплетённые иглы", "Корона семи лезвий", "Ребристый маяк",
+  "Уступы над бездной", "Венец трёх сестёр", "Витая цитадель", "Рассечённое крыло"
 ]);
+aerial("blade-arch", 36, 34, 5, ["Врата парных клинков"]);
+aerial("grav-halo", 40, 9, 40, ["Кольца гравитационного стабилизатора"]);
+aerial("suspension-vault", 22, 26, 22, ["Свод подвесных капсул"]);
+aerial("citadel-ribs", 34, 60, 34, ["Рёбра основания цитадели"]);
+aerial("sky-sling", 12, 24, 12, ["Подвес нижнего яруса"]);
 export const CATALOG = Object.freeze(list);
 const cache = new Map();
 // Near models are generated only on demand. A byte budget also bounds long browsing sessions.

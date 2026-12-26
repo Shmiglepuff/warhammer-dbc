@@ -1,6 +1,7 @@
 import { cityBounds } from "../diorama/commorragh-assets.mjs";
-import { deckProfiles,clipRim } from "./gravity.mjs";
+import { deckProfiles,clipRim,lowerLayer } from "./gravity.mjs";
 import { skylinePlan,skylineTemplates } from "./skyline-plan.mjs";
+import { freeBerths,populateBerths,quayside,hangGalleries,airLanes } from "./skyline-levels.mjs";
 import { quarters,families,forecourts } from "./quarters.mjs";
 
 const {atan2,cos,sin,hypot,PI,min,max}=Math;
@@ -37,7 +38,7 @@ function abutment(a,dx,dz){
   return clipRim(deckProfiles.get(a.hull),0,0,localX,localZ,0,Infinity).far;
 }
 
-function join(a,b,add,q){
+function join(a,b,add,q,layer){
   const distance=hypot(b.x-a.x,b.z-a.z);
   const dx=(b.x-a.x)/distance,dz=(b.z-a.z)/distance;
   const start=abutment(a,dx,dz)-.95,end=distance-abutment(b,-dx,-dz)+.95;
@@ -47,19 +48,22 @@ function join(a,b,add,q){
   const length=hypot(run,dy),count=max(1,Math.round(length/13));
   for(let i=0;i<count;i++){
     const u=(i+.5)/count,dist=start+u*run+.895*sin(bank);
-    const n=add(q.bridge,0,a.x+dx*dist,a.y+u*dy-.895*cos(bank),a.z+dz*dist,yaw,1);
+    const n=add(q.bridge,layer??0,a.x+dx*dist,a.y+u*dy-.895*cos(bank),a.z+dz*dist,yaw,1);
     n.tiltZ=bank*180/PI;
     n.scaleX=(length/count+.022)/12;
-    n.scaleZ=1.38;
+    n.scaleZ=layer?1:1.38;
     n.name="Переход · "+a.name+" — "+b.name;
   }
+  if(layer==="sky-berths")return;
   for(let i=1;i<count;i+=2){
     const t=i/count,along=start+t*run;
     for(const s of sides){
-      const lantern=add(q.lamp,3,a.x+dx*along-dz*2.56*s,a.y+dy*t,a.z+dz*along+dx*2.56*s,yaw,.76);
+      const side=(layer?1.84:2.56)*s;
+      const lantern=add(q.lamp,layer??3,a.x+dx*along-dz*side,a.y+dy*t,a.z+dz*along+dx*side,yaw,.76);
       lantern.scaleY=1.26;
     }
   }
+  if(layer)return;
   for(const [p,d,y] of [[a,start,a.y],[b,end,b.y]]){
     for(const s of sides){
       const offset=p===a?-1.35:1.35;
@@ -74,11 +78,13 @@ export function populateSkyline(map,type,seed,{piece,supports="auto"}) {
   const {sites,edges,crown,layout,choice,range,rand}=skylinePlan(type,map.style,seed);
   const k=map.width/320,q=quarters[map.style],variant=id=>choice(families.get(id)||[id]);
   const free=supports==="floating"||supports==="auto"&&["sky-chasm","sky-isles"].includes(layout);
-  map.base="void";map.sky=q.sky;map.fog=.23;map.ambient=1.12;
+  map.base="void";map.sky=q.sky;map.fog=.23;map.ambient=1.12;map.hasTraffic=true;
   map.layers[0].name="Платформы и мосты";
   map.layers[1].name="Застройка";
   map.layers.push({id:"sky-landing",name:"Площадь прибытия",visible:true,locked:false,gmOnly:false},
-    {id:"sky-spires",name:"Шпили и опоры",visible:true,locked:false,gmOnly:false});
+    {id:"sky-spires",name:"Шпили и опоры",visible:true,locked:false,gmOnly:false},
+    {id:"sky-berths",name:"Террасы и причалы",visible:true,locked:false,gmOnly:false},
+    {id:lowerLayer,name:"Подвесные галереи",visible:true,locked:false,gmOnly:false});
   const add=(id,layer,x,y,z,yaw=0,size=1)=>{
     const n=piece(id,typeof layer==="string"?layer:"layer"+layer,x*k,y*k,z*k,yaw,round(size*k));
     n.tint=q.tint;
@@ -94,15 +100,29 @@ export function populateSkyline(map,type,seed,{piece,supports="auto"}) {
   }
   const preferred={market:0,docks:1,coven:2,arena:3,temple:4,scar:5,fringe:6,palace:7}[map.style];
   if(preferred!=null)order.unshift(...order.splice(order.indexOf(locales[preferred]),1));
+  // Even the shortest plans have room for these four distinct silhouettes.
+  const landmarks=[0,1,2,5].map(i=>locales[i]);
+  if(sites.length===9&&landmarks.includes(order.at(-1))){
+    const i=order.findLastIndex(t=>!landmarks.includes(t));
+    [order[i],order[7]]=[order[7],order[i]];
+  }
+  const context={q,k,add,join,style:map.style},occupied=[];
   let next=0;
-  const spires=[...families.get("sky-spire")];
+  // The left flank identifies the district from afar. The other spires
+  // come from the remaining variants without repeating its silhouette.
+  const signature="sky-spire-"+({
+    kabal:9,palace:7,coven:8,arena:7,fringe:6,docks:9,market:6,shadow:8,temple:7,scar:9
+  }[map.style]??9);
+  const choices=families.get("sky-spire").filter(id=>id!==signature);
+  const spires=[...choices];
   const nextTower=()=>{
-    if(!spires.length)spires.push(...families.get("sky-spire"));
+    if(!spires.length)spires.push(...choices);
     return spires.splice(Math.floor(rand()*spires.length),1)[0];
   };
   for(const p of sites){
     const first=p===landing,main=p===district;
     const plot=first||main?null:order[next++%order.length];
+    p.crown=main;p.kind=plot?.[2];
     const r=p.r;
     p.name=first?q.avenue:main?"Верховный двор":plot[0]+(next>order.length?" · дальняя пристань":"");
     p.hull=first?hulls[0]:main?hulls[3]:choice(hulls);
@@ -111,6 +131,7 @@ export function populateSkyline(map,type,seed,{piece,supports="auto"}) {
     p.rz=r;
     // Keep the collision surface at the nominal height after serialization.
     const scale=round(k*r/16),sy=range(.72,1.15);
+    p.thickness=12*scale*sy/k;
     const deck=add(p.hull,first?"sky-landing":0,p.x,p.y-12*scale*sy/k,p.z,p.yaw,r/16);
     deck.scaleX=p.rx/r;deck.scaleY=sy;
     deck.name=p.name;deck.subtitle=first?"Площадь прибытия":main?q.name:"Гравитационная платформа";
@@ -120,29 +141,29 @@ export function populateSkyline(map,type,seed,{piece,supports="auto"}) {
       return add(id,layer,p.x+c*x+s*z,p.y+dy,p.z+c*z-s*x,p.yaw+angle,size);
     };
     const f=r/20;
-    const support=!free&&(supports==="roots"||main||p.i%3===1);
-    const rootType=variant("sky-spire"),drop=range(1.05,1.67);
-    if(support){
-      const root=local(rootType,0,0,r/6.1,PI,"sky-spires",-5*sy*r/16);
-      root.inverted=true;root.scaleY=drop;root.tint="#879db0";
-    }
+    p.root=variant("sky-spire");p.drop=range(1.05,1.67);
+    p.arms=freeBerths(p,sites,edges,occupied,abutment);
     if(first){
+      local("blade-arch",0,.43*r,r/21.5,0,"sky-landing");
       const gate=local(q.gate,0,-r*.68,1.15*f,0,"sky-landing");
       gate.name="Врата прибытия";
       for(const s of sides){
         local(forecourts[map.style][0][s<0?0:1],s*.48*r,-.42*r,1.15*f,-s*.32);
-        local(q.hall,s*.65*r,.17*r,.79*f,-s*1.35);
+        local(q.hall,s*.66*r,.08*r,.67*f,-s*1.35);
         local(q.flag,s*.28*r,-.58*r,1.28*f,0,3);
         local(q.lamp,s*.22*r,.15*r,1.07*f,0,3);
       }
     }else if(main){
       local("glb-black_heart_citadel",0,-r*.28,r/7.8,0,1,.1);
       for(const s of sides){
-        const flank=local(nextTower(),s*r*.65,-.26*r,1.04*f,-s*.4,"sky-spires");
+        const flank=local(s===-1?signature:nextTower(),s*r*.65,-.26*r,1.04*f,-s*.4,"sky-spires");
         flank.scaleY=range(1.1,1.55);
         local(q.pillar,s*r*.48,.44*r,1.38*f,0,2);
         local(q.flag,s*r*.39,.51*r,1.2*f,0,3);
       }
+    }else if(p.arms.length){
+      const building=quayside(p,sites,edges,context,variant,abutment)??deck;
+      building.name=p.name;building.lore=plot[1];building.showLabel=next<=3;
     }else{
       // The largest empty arc faces away from the roads. Preserve the centre
       // lane between every pair of bridge mouths, including three-way forks.
@@ -194,14 +215,29 @@ export function populateSkyline(map,type,seed,{piece,supports="auto"}) {
     }
   }
   for(const [a,b] of edges)join(sites[a],sites[b],add,q);
+  for(const p of sites)populateBerths(p,p.arms,context);
+  hangGalleries(sites,context);
+  for(const p of sites){
+    const special=p.crown?"citadel-ribs":p.kind==="clinic"?"suspension-vault":p.kind==="factory"?"grav-halo":"";
+    if(special){
+      const r=p.crown?p.r/17:p.kind==="clinic"?p.rx/13:p.r/16;
+      const base=add(special,"sky-berths",p.x,p.y-11.6*p.thickness/12,p.z,p.yaw,r);
+      base.inverted=true;
+    }
+    // At suspension sites the keel belongs below the last inhabited floor.
+    // Extending it from the top would swallow the entire gallery.
+    if(!free&&(supports==="roots"||p.crown||p.i%3===1)){
+      const d=p.below||p;
+      const root=add(p.root,p.below?lowerLayer:"sky-spires",d.x,d.y-5*d.thickness/12,d.z,d.yaw+PI,d.r/(special||p.below?10:6.1));
+      root.inverted=true;root.scaleY=p.drop;root.tint="#879db0";
+    }
+  }
   const title=skylineTemplates.find(([id])=>id===layout)[1];
-  map.description=title+" · "+q.name+". "+sites.length+" площадок, "+edges.length+" переходов. Вход — "+landing.name+".";
+  map.description=title+" · "+q.name+". Верхний ярус — "+sites.length+" площадок, "+edges.length+" переходов. Под настилом — три галереи. Вход — "+landing.name+".";
   const point=({x,y,z})=>({x:round(x*k),y:round(y*k),z:round(z*k)});
   map.zones=[{id:"gust",kind:"void",name:"Ветер над провалом",layerId:"layer3",...point(landing),radius:32*k,strength:.71},
     {id:"core",kind:"turbine",name:"Гул стабилизаторов",layerId:"layer3",...point(district),radius:40*k,strength:.65}];
-  const points=Array.from({length:12},(_,i)=>point({x:149*sin(i*PI/6),z:149*cos(i*PI/6),y:range(-19,16)}));
-  map.routes=[{id:"patrol",name:"Дозор по внешней кромке",layerId:"layer3",ship:map.style==="docks"?4:2,
-    speed:14,count:3,size:1.7,loop:true,points}];
+  map.routes=airLanes(map.style,point,range(0,2*PI));
 }
 
 // Fit the perspective frustum to the inhabited decks and the actual
@@ -229,7 +265,7 @@ export function skylineView(map,aspect=1.36) {
     }else if(!n.kitId){
       const shape=cityBounds(n);
       if(shape)fit(n.x,n.y+(shape.top-n.y)*n.scaleY,n.z);
-    }else if(n.kitId.startsWith("sky-spire")&&!n.inverted){
+    }else if((n.kitId.startsWith("sky-spire")||n.kitId==="blade-arch")&&!n.inverted){
       fit(n.x,n.y+n.scale*n.scaleY*34,n.z);
     }else if(n.layerId==="layer1"||n.layerId==="sky-landing"){
       fit(n.x,n.y+14*n.scale,n.z);

@@ -1,6 +1,7 @@
 import { deckProfiles, clipRim } from "./gravity.mjs";
 import { ground as terrainY,placeY } from "./terrain.mjs";
-import { CATALOG } from "./catalog.mjs";
+import { CATALOG, kitMesh } from "./catalog.mjs";
+import { DIORAMA_VERT_STRIDE as stride } from "../webway-diorama-meshes.mjs";
 import { MAP_LIMITS } from "./data.mjs";
 import { COMMORRAGH_ASSETS } from "../diorama/commorragh-assets.mjs";
 import { cityBounds } from "../diorama/commorragh-assets.mjs";
@@ -70,6 +71,37 @@ export function workshopBounds(n) {
   return {w,d,top,low,center:(top+low)*.5,radius:Math.hypot(w,d)*.5,kit};
 }
 
+// Open frames cover whole streets in projection. Only after a box hit,
+// intersect their shared base mesh so the space inside still admits picks.
+const openFrames=new Set(["blade-arch","sky-sling","grav-halo","suspension-vault","citadel-ribs"]);
+function frameHit(n,box,origin,dir,near,far){
+  const {vertices:v,indices}=kitMesh(n.kitId);
+  // The tilted box basis already includes inversion. Keep the ray's
+  // world-distance parameter unchanged even for nonuniformly scaled kits.
+  const sign=!box.axes&&n.inverted?-1:1,s=n.scale||1;
+  const sx=s*(n.scaleX||1),sy=sign*s*(n.scaleY||1),sz=sign*s*(n.scaleZ||1);
+  const x=origin[0]/sx,y=origin[1]/sy+box.kit.height*.5,z=origin[2]/sz;
+  const dx=dir[0]/sx,dy=dir[1]/sy,dz=dir[2]/sz;
+  let closest=null;
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i]*stride,b=indices[i+1]*stride,c=indices[i+2]*stride;
+    const ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2];
+    const vx=v[c]-v[a],vy=v[c+1]-v[a+1],vz=v[c+2]-v[a+2];
+    const px=dy*vz-dz*vy,py=dz*vx-dx*vz,pz=dx*vy-dy*vx;
+    const det=ux*px+uy*py+uz*pz;
+    if(Math.abs(det)<1e-12)continue;
+    const tx=x-v[a],ty=y-v[a+1],tz=z-v[a+2];
+    const r=(tx*px+ty*py+tz*pz)/det;
+    if(r<0||r>1)continue;
+    const qx=ty*uz-tz*uy,qy=tz*ux-tx*uz,qz=tx*uy-ty*ux;
+    const t=(dx*qx+dy*qy+dz*qz)/det;
+    if(t<0||r+t>1)continue;
+    const distance=(vx*qx+vy*qy+vz*qz)/det;
+    if(distance>=near-1e-7&&distance<=far+1e-7)closest=far=Math.max(near,distance);
+  }
+  return closest;
+}
+
 // Луч в системе координат повёрнутого габарита. При совпадении выбираем
 // ближайшую грань, затем верхний предмет из списка отрисовки.
 export function pickWorkshop(cam,data,sx,sy) {
@@ -117,6 +149,10 @@ export function pickWorkshop(cam,data,sx,sy) {
       const hit=clipRim(rim,origin[0]/half[0],origin[2]/half[2],dir[0]/half[0],dir[2]/half[2],near,far);
       if(!hit)continue;
       near=hit.near;
+    }
+    if(near<=far&&openFrames.has(n.kitId)){
+      near=frameHit(n,box,origin,dir,near,far);
+      if(near===null)continue;
     }
     if(near<=far) {best=near;found=n.id;}
   }

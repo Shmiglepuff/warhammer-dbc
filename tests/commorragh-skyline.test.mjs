@@ -15,7 +15,10 @@ import { placeY } from "../module/apps/sector/webway/workshop/terrain.mjs";
 
 const parent=COMMORRAGH_DATA.nodes.find(n=>n.id==="corespur-black-heart");
 const shape=n=>[n.kitId,n.x,n.y,n.z,n.rotationY,n.tiltZ,n.scale,n.scaleX,n.scaleY,n.scaleZ];
-const rafts=m=>m.nodes.filter(n=>deckProfiles.has(n.kitId));
+// The street graph indexes the primary platforms. Terraces and underslung
+// decks have their own inclined spans covered in commorragh-gallery.test.mjs.
+const rafts=m=>m.nodes.filter(n=>deckProfiles.has(n.kitId)&&["sky-landing","layer0"].includes(n.layerId));
+const root=n=>n.inverted&&n.kitId.startsWith("sky-spire");
 const types=skylineTemplates.slice(1).map(([id])=>id);
 const {abs,cos,sin,hypot}=Math;
 
@@ -42,8 +45,8 @@ test("Seed and support mode preserve the same street plan and the five layouts r
   for(const type of types){
     const build=mode=>makeMap(parent,"",type,320,"Провал",mode);
     const m=build("roots"),other=build("floating");
-    assert.deepEqual(m.nodes.filter(n=>!n.inverted).map(shape),other.nodes.map(shape));
-    assert.equal(m.nodes.filter(n=>n.inverted).length,rafts(m).length);
+    assert.deepEqual(m.nodes.filter(n=>!root(n)).map(shape),other.nodes.map(shape));
+    assert.equal(m.nodes.filter(root).length,rafts(m).length);
     assert.deepEqual(m.nodes.map(shape),build("roots").nodes.map(shape));
     assert.notDeepEqual(rafts(m).map(shape),rafts(makeMap(parent,"",type,320,"Другое")).map(shape));
     fixed.add(JSON.stringify(rafts(m).map(shape)));

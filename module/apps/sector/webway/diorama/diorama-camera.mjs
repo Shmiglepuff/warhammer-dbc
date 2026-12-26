@@ -190,10 +190,17 @@ export class DioramaCamera {
     if(distance===this.targetDist)this.zoomAnchor=null;
   }
 
-  step(dtSec) {
+  step(dtSec, frameTimeMs) {
     const dt = Math.min(0.05, Math.max(0.001, dtSec));
     if (this.fly) {
-      this.fly.t = Math.min(1, this.fly.t + dt / this.fly.dur);
+      // Only a scripted camera move consumes elapsed frame time. Walking,
+      // orbiting and inertia still use a bounded step after a long frame.
+      let elapsed=dt;
+      if(Number.isFinite(frameTimeMs)){
+        if(this.fly.frameTimeMs!=null)elapsed=Math.max(0,(frameTimeMs-this.fly.frameTimeMs)*.001);
+        this.fly.frameTimeMs=frameTimeMs;
+      }
+      this.fly.t = Math.min(1, this.fly.t + elapsed / this.fly.dur);
       const t = this.fly.t;
       const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       const { from, to } = this.fly;

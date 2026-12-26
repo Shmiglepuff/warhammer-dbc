@@ -1,3 +1,4 @@
+import { approach,currentView,keepVisit,recallVisit,switchView,tierFrame } from "./levels.mjs";
 import { floatingPlan } from "./skyline-plan.mjs";
 import { scenesForDistrict } from "./set-dressing.mjs";
 import { setGraphicsChoice } from "./district-life.mjs";
@@ -114,10 +115,11 @@ export async function workAction(name,el,ctx){
       return !w.dirty;
     }finally{w.saving=false;refresh();}
   }
-  async function open(m,focus="",{roam=false,generated=false,pose,trail=[]}={}){
+  async function open(m,focus="",{roam=false,generated=false,pose,trail=[],lower=false,views,plan=false}={}){
     if(!m||st.city!==u||u.district!==parent.id)return;
     const next=createWorkspace(structuredClone(m),gm&&!roam);
     next.roam=roam;next.generated=generated;next.trail=trail;
+    next.lower=lower;next.views=views;
     u.workshop=next;u.maps=false;st.inspCollapsed=!next.edit;u.plan=false;st.dioramaHovId="";st.drag=null;
     u.edgeWheel=null;
     next.rev=revision();
@@ -130,17 +132,24 @@ export async function workAction(name,el,ctx){
         }else clearDraft(st);
       }
     }
-    cam.setWorkshop?.(true);cam.setPlan(false);cam.yaw=.36;cam.pitch=.57;cam.updateMatrices();
+    u.plan=plan;
+    if(roam&&!w&&!focus)recallVisit(st,next);
+    cam.setWorkshop?.(true);cam.setPlan(u.plan);cam.yaw=.36;cam.pitch=.57;cam.updateMatrices();
     if(focus)next.selected=[focus];
     if(next.map.expansive||next.map.entryView||pose){
       refresh();
-      if(!pose&&cam.jumpTo)cam.jumpTo({tx:0,ty:13,tz:0,yaw:.18,pitch:.59,dist:Math.max(28,Math.max(m.width,m.depth)*.62)});
-      flyEntrance(st,{pose,immediate:!!pose});ctx.frame();
+      const goal=pose||currentView(st)||(next.lower||u.plan?tierFrame(cam,st.dioramaData.nodes):next.map.entryView);
+      if(!pose&&goal&&roam)approach(st,parent,goal);
+      else if(!pose&&cam.jumpTo)cam.jumpTo({tx:0,ty:13,tz:0,yaw:.18,pitch:.59,dist:Math.max(28,Math.max(m.width,m.depth)*.62)});
+      flyEntrance(st,{pose:goal,immediate:!!pose});ctx.frame();
     }else refresh(true);
     if(focus){target(st,focus);ctx.frame();}
   }
   if(name==="tactics"&&w)return tacticalAction(el,ctx);
   if(w&&["back","maps","close","open","preview","edit","follow","tool","asset","tab"].includes(name))stopTactics(w);
+  if(name==="tier"&&w&&(id==="lower"||id==="upper")){
+    switchView(st,refresh,id);ctx.frame();return;
+  }
   if(name==="deck"&&w){changeDeck(st,Number(id),reducedMotion());ctx.frame();return;}
   if(name==="slice"&&w?.cut){
     if(id==="flip")w.cut.side*=-1;
@@ -170,7 +179,7 @@ export async function workAction(name,el,ctx){
     return open(w.map,"",{pose,trail:w.trail});
   }
   if(name==="street"&&w||name==="entry"&&w){
-    u.plan=false;cam.setPlan(false);w.selected=[];refresh();
+    w.lower=false;u.plan=false;cam.setPlan(false);w.selected=[];refresh();
     flyEntrance(st,{street:name==="street"});ctx.frame();return;
   }
   if(name==="list"){
@@ -179,12 +188,13 @@ export async function workAction(name,el,ctx){
   if(name==="open"&&!w)return open(byId(id));
   if((name==="back"||name==="maps")&&w){
     if(w.saving)return;
-    if(w.preview){w.preview=false;w.edit=gm;st.inspCollapsed=false;refresh();return;}
+    if(w.preview){togglePreview();return;}
     if(w.dirty&&w.edit&&!await persist())return;
     if(name==="back"&&w.trail?.length){
       const last=w.trail.at(-1),m=parentOf(st).districtMaps?.find(m=>m.id===last.id);
-      if(m)return open(m,"",{roam:last.roam,pose:last.pose,trail:w.trail.slice(0,-1)});
+      if(m)return open(m,"",{...last,trail:w.trail.slice(0,-1)});
     }
+    keepVisit(st);
     if(name==="back"&&u.returnView?.direct){
       u.workshop=null;st.drag=null;u.edgeWheel=null;
       return ctx.returnCity();
@@ -196,8 +206,12 @@ export async function workAction(name,el,ctx){
   }
   if(name==="close"){if(await persist())await close();return;}
   if(name==="info"&&w){st.inspCollapsed=!st.inspCollapsed;refresh();return;}
-  if(name==="plan"&&w){u.plan=!u.plan;cam.setPlan(u.plan);refresh(true);return;}
-  if(name==="fit"&&w){refresh(true);return;}
+  if(name==="plan"&&w){
+    if(w.edit||w.tactics){u.plan=!u.plan;cam.setPlan(u.plan);refresh(true);}
+    else{switchView(st,refresh,"plan");ctx.frame();}
+    return;
+  }
+  if(name==="fit"&&w){w.lower=false;refresh(true);return;}
   if(name==="focus"&&w){
     const focus=id||w.selected.at(-1),v=st.dioramaData.nodes.find(o=>o.id===focus);
     if(!v)return;
@@ -207,15 +221,25 @@ export async function workAction(name,el,ctx){
     const v=st.dioramaData.nodes.find(o=>o.id===id);
     if(!v?.targetMapId)return;
     if(w.preview&&v.targetMapId!==w.map.id){ui.notifications?.info("Переход виден игрокам. Откройте другую карту из редактора.");return;}
-    if(v.targetMapId===w.map.id){if(v.targetNodeId){w.selected=[v.targetNodeId];target(st,v.targetNodeId);}refresh(!v.targetNodeId);return;}
+    if(v.targetMapId===w.map.id){
+      if(w.lower&&!st.dioramaData.nodes.some(n=>n.id===v.targetNodeId)){w.lower=false;refresh();}
+      if(v.targetNodeId){w.selected=[v.targetNodeId];target(st,v.targetNodeId);}
+      refresh(!v.targetNodeId);return;
+    }
     if(w.dirty&&!await persist())return;
-    return open(parentOf(st).districtMaps?.find(m=>m.id===v.targetMapId),v.targetNodeId,{roam:w.roam,trail:[...(w.trail||[]),{id:w.map.id,pose:cam.pose(),roam:w.roam}].slice(-32)});
+    return open(parentOf(st).districtMaps?.find(m=>m.id===v.targetMapId),v.targetNodeId,{roam:w.roam,trail:[...(w.trail||[]),{id:w.map.id,pose:cam.pose(),roam:w.roam,lower:w.lower,views:w.views,plan:u.plan}].slice(-32)});
   }
   if(!gm)return;
-  if(name==="preview"&&w){
+  function togglePreview(){
+    if(!gm)return;
+    const saved=w.preview?w.editorView:null;
+    w.editorView=w.preview?null:{pose:cam.pose?.(),plan:u.plan};
     w.preview=!w.preview;w.edit=!w.preview;st.inspCollapsed=w.preview;
-    useTool(w,"select");w.selected=[];refresh();return;
+    w.lower=false;w.views=undefined;
+    if(saved){u.plan=saved.plan;cam.setPlan(u.plan);if(saved.pose)cam.jumpTo(saved.pose);}
+    useTool(w,"select");w.selected=[];refresh();
   }
+  if(name==="preview"&&w){togglePreview();return;}
   if(name==="export"){const m=w?.map||byId(id);if(m)storeMap(m);return;}
   if(!w){
     if(name==="removeMap"){

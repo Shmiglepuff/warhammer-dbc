@@ -4,7 +4,7 @@ import { RiftVolumes, RIFT_KEYS, RIFT_VOLUME } from "./workshop-rifts.mjs";
 // глубины, что и при отрисовке зданий. Отдельная сцена нормалей не нужна.
 export const GRADE_KEYS=[
   "uDepthField","uDustShadow","uProfile","uBasis","uClip","uObserver",
-  "uSunStage","uSkyStage","uMist","uCutLight",...RIFT_KEYS
+  "uSunStage","uSkyStage","uAirSpan","uMist","uCutLight",...RIFT_KEYS
 ];
 
 export function bindDistrictGrade(r,cam,time) {
@@ -30,6 +30,8 @@ export function bindDistrictGrade(r,cam,time) {
   gl.uniform4fv(u.uSunStage,weather.sun);
   gl.uniform4fv(u.uSkyStage,weather.sky);
   gl.uniform4fv(u.uMist,weather.air);
+  const scene=r._workshop;
+  gl.uniform1f(u.uAirSpan,scene?.expansive&&scene.base==="void"?scene.width/320:0);
   gl.uniformMatrix4fv(u.uCutLight,false,r._lighting.clip);
   return true;
 }
@@ -39,6 +41,7 @@ uniform highp sampler2D uDepthField;
 uniform highp sampler2D uDustShadow;
 uniform vec4 uProfile,uClip,uObserver,uSunStage,uSkyStage,uMist;
 uniform mat3 uBasis;
+uniform float uAirSpan;
 uniform mat4 uCutLight;
 ${RIFT_VOLUME}
 
@@ -100,6 +103,19 @@ vec3 exposedStreet(vec3 col,vec3 glow) {
   float low=clamp(sink*(1.17+.115*swell)*uMist.w,0.,.78);
   float horizon=1.-smoothstep(235.,450.,z);
   float fog=clamp((air*.84+low*(1.-air))*horizon,0.,.93);
+  if(uAirSpan>0.){
+    // Integrate a height band between the eye and the surface. The two
+    // endpoints prevent hovering decks from changing colour when panning.
+    float eye=uObserver.y/uAirSpan;
+    float base=at.y/uAirSpan;
+    float bottom=-36.+3.*swell;
+    float rayHeight=eye-base;
+    float interval=abs(rayHeight)<.001?step(eye,bottom)
+       :clamp((bottom-min(eye,base))/abs(rayHeight),0.,1.);
+    float submerged=1.-smoothstep(bottom-24.,bottom+15.,base);
+    float bank=(interval*.85+.25*submerged)*(1.-exp(-.026*z/uAirSpan));
+    fog=clamp(air*.58*horizon+bank*uMist.w*.95,0.,.77);
+  }
   float inView=1.-smoothstep(240.,500.,z);
   float occlusion=contact(z,texel)*inView;
   vec3 grade=mix(vec3(.64,.848,1.04),uSkyStage.rgb,.37);
@@ -129,5 +145,8 @@ vec3 exposedStreet(vec3 col,vec3 glow) {
   float edge=1.-.183*smoothstep(.46,1.41,length(p*vec2(.94,1.)));
   vec3 lift=.015*grade*(1.-smoothstep(.0,.32,luma));
   vec3 lit=max(vec3(0.),col*1.077-.023+lift)*edge;
+  if(uAirSpan>0. && texture(uDepthField,vUv).r<1.){
+    lit=lit*vec3(1.05,1.095,1.087)+vec3(.008,.015,.017)*(1.-flame);
+  }
   return uRiftCount>0?warpedAir(lit,normalize(ray),length(ray)*z):lit;
 }`;

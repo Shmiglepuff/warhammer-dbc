@@ -1,3 +1,4 @@
+import { lowerDeck, lowerLayer } from "./gravity.mjs";
 import { tiltedBounds } from "./tilt.mjs";
 import { ground } from "./terrain.mjs";
 import { phaseFor,skyFor,layerActive,extras } from "./district-data.mjs";
@@ -91,7 +92,13 @@ export function visibleSection(n,cut) {
   return (edge-level)*side<=.001;
 }
 export function districtViewSettings(map,w,parent) {
-  const phase=phaseFor(map,parent),layers=map.layers.filter(l=>layerActive(l,phase));
+  const phase=phaseFor(map,parent);
+  let layers=map.layers.filter(l=>layerActive(l,phase));
+  // A cutaway is local to the reader. Only test the already projected map.
+  if(w.lower){
+    if(w.edit||w.tactics||w.cut||!layers.some(l=>l.id===lowerLayer)||!map.nodes.some(lowerDeck))w.lower=false;
+    else layers=layers.filter(l=>l.id===lowerLayer);
+  }
   const ids=new Set(layers.map(l=>l.id));
   const view={...map,...skyFor(map,phase),phase,cut:w.cut||null,quality:localBudget(w.budget,w.software),layers,
     frozen:!!(w.edit||w.still||globalThis.document?.documentElement?.classList.contains("wh-anim-off")||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)};

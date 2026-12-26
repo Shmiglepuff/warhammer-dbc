@@ -332,3 +332,14 @@
 
 #wh-sector .cc-workshop .wk-draft .cc-row{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px}
 #wh-sector .cc-workshop .wk-draft .cc-row .cc-btn{min-width:0;padding-inline:5px}
+
+#wh-sector .cc-workshop .wk-tiers{
+ position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:3px;pointer-events:auto;
+ padding:4px;background:var(--ww-metal);border:1px solid var(--sx-edge);box-shadow:0 5px 16px #0007
+}
+#wh-sector .cc-workshop .wk-tiers .cc-btn{
+ border-color:transparent;background:none;box-shadow:none;padding-inline:10px;height:32px;min-height:0
+}
+#wh-sector .cc-workshop .wk-tiers .cc-btn:is([aria-pressed=true],:hover,:focus-visible){
+ color:var(--sx-acc-hi);background:var(--sx-on-bg);border-color:var(--sx-acc)
+}

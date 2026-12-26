@@ -1,4 +1,5 @@
 import { deckProfiles } from "../gravity.mjs";
+import { suspendedKits, inhabitedSpire } from "./suspended.mjs";
 import { black, iron, slate, brass, gold, steel, cold, violet, blood, window, radial, polar, mix, sides, sin, cos, TAU } from "./form.mjs";
 
 // A load-bearing keel and separate field coils below the inhabited surface.
@@ -98,6 +99,7 @@ function needle(b,path,width,light,trim,twist=0) {
   }
 }
 function spire(b) {
+  if(b.v>=5)return inhabitedSpire(b);
   const glow=[cold,blood,violet,window,cold][b.v],trim=[steel,brass,steel,gold,brass][b.v];
   b.turn(0,0,0,[[0,5],[.42,5,trim],[.61,4.7],[1.6,4.2,black],[1.88,4.21,glow],[2.12,4.55,trim],[4,3.42,slate],[5,3.35,iron]],iron,12);
   radial(12,(a,i)=>{
@@ -136,4 +138,4 @@ function spire(b) {
       b.hoop(0,14.54,0,5,.13,glow,false,18);
   }
 }
-export const skyKits={"plaza-grav":raft,"sky-spire":spire};
+export const skyKits={"plaza-grav":raft,"sky-spire":spire,...suspendedKits};

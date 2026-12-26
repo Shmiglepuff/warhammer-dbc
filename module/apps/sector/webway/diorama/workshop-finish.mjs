@@ -203,6 +203,15 @@ vec4 forgedKit(vec3 N,vec3 V){
   if(glass>.5) {lit*=.71; emission+=vCol*edge*.42;}
   vec3 outputLight=cityLight(vWorldPos,N,V,rough,metal,lit,emission);
   float dist=length(uCamEye-vWorldPos);
+  if(uFloor.w>1.5 && uEditor.z<.5){
+    // Cool reflected light under the decks keeps the sling cables and ribs
+    // readable even on the single-pass software preset. No light in plan view.
+    float bounce=.22+.78*max(0.,dot(N,normalize(vec3(.33,-.74,.61))));
+    float orbit=smoothstep(.15,.83,uEditor.w/max(1.,uFloor.x*2.));
+    outputLight+=uSkyTint.rgb*min(1.25,uEditor.x)
+      *(.095*bounce*metal+.056*edge+.031*orbit+color*.29*orbit);
+    outputLight+=emission*.17;
+  }
   float fog=uFloor.w>.5?districtFog(vWorldPos,dist):uEditor.z>.5?0.:uEditor.y*smoothstep(.43,1.94,dist/max(uEditor.w,1.))*.65;
   outputLight=mix(outputLight,uFloor.w>.5?cityHaze:vec3(.119,.147,.179),fog);
   return vec4(outputLight,mix(1.,.84,glass));

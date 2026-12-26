@@ -1,3 +1,4 @@
+import { lowerDeck } from "./gravity.mjs";
 import { studioControls } from "./studio-panel.mjs";
 import { tacticalPanel, tacticalEnabled } from "./tactics.mjs";
 import { PHASES } from "./district-data.mjs";
@@ -33,7 +34,7 @@ export function workshopTop(st){
   const w=st.city.workshop,m=st.dioramaData.workshopMap,edit=w.edit;
   const sound=soundLevel();
   const back=w.preview?"К редактору":w.trail?.length?"Назад":st.city.returnView?.direct?"К городу":"Район";
-  return '<header class="cc-top wk-top ww-mapbar">'+btn("back",back,"arrow-left")+
+  return '<header class="cc-top wk-top ww-mapbar">'+btn(w.preview?"preview":"back",back,"arrow-left")+
     '<div class="cc-mark"><div><b>'+e(m.name)+'</b><small>'+e(m.name===parentOf(st)?.name?(w.generated?"Обзор района":m.width+" × "+m.depth+"　·　"+st.dioramaData.nodes.filter(n=>!n.scenery).length+" объектов"):parentOf(st)?.name)+'</small></div></div>'+
     (edit?action("undo","rotate-left","Отменить • Ctrl Z","",false,!w.undo.length)+action("redo","rotate-right","Повторить • Ctrl Y","",false,!w.redo.length)+
       action("grid","border-all","Сетка • G","",w.grid)+action("snap","magnet","Привязка к шагу сетки","",w.snap):"")+
@@ -46,7 +47,7 @@ export function workshopTop(st){
     (sound?'<input type="range" min="1" max="100" value="'+sound+'" class="cc-volume" data-wwact="cc-volume" aria-label="Громкость города">':"")+
     (w.roam&&game.user.isGM&&!st.asPlayer?btn("edit",w.generated?"Создать и править":"Редактор","pen-nib","","primary",w.generated?"Сохранить район как закрытую карту и открыть редактор":"Править карту"):"")+
     (edit?btn("preview","Как игрок","eye")+btn("save",w.saving?"Запись…":w.dirty?"Сохранить •":"Сохранено","floppy-disk","","primary","Сохранить карту • Ctrl S",w.saving||!w.dirty):
-      (w.preview?btn("preview","К редактору","pen-nib","","primary"):btn("info",st.inspCollapsed?"Объекты":"Скрыть","list")))+
+      btn("info",st.inspCollapsed?"Объекты":"Скрыть","list"))+
     action("close","xmark","Свернуть карту")+'</header>';
 }
 const landforms=[["acropolis","Акрополь"],["terraces","Уступы"],["canyon","Расщелина"],["islands","Острова"],["crater","Котловина"],["ruins","Руины"]];
@@ -171,7 +172,12 @@ export function workshopRail(st){
   const w=st.city.workshop;
   if(!w.edit){
     const n=st.dioramaData.nodes.find(n=>n.id===st.dioramaSelId);
-    return n?'<section class="cc-focus">'+cap(st.dioramaData.title)+'<strong>'+e(n.name)+'</strong><span>'+e(n.subtitle||"")+'</span><div>'+btn("focus","Приблизить","crosshairs",n.id)+(n.targetMapId?btn("follow","Перейти","door-open",n.id):"")+'</div></section>':w.map.expansive?'<div class="wk-status"><span>WASD · полёт　 Shift · быстрее　 PgUp / PgDn · высота　 C · улица　 Q / E · ярусы</span><small>Home　·　весь район</small></div>':"";
+    const levels=!w.tactics&&!w.cut&&st.dioramaData.nodes.some(lowerDeck)?
+      '<div class="wk-tiers" role="group" aria-label="Ярусы района">'+
+      [["upper","Общий вид","city"],["lower","Нижний ярус","angles-down"]].map(([id,title,icon])=>
+        '<button type="button" class="cc-btn" data-wwact="cc-w-tier" data-id="'+id+'" aria-pressed="'+(!!w.lower===(id==="lower"))+'">'+ico(icon)+title+'</button>'
+      ).join("")+'</div>':"";
+    return levels+(n?'<section class="cc-focus">'+cap(st.dioramaData.title)+'<strong>'+e(n.name)+'</strong><span>'+e(n.subtitle||"")+'</span><div>'+btn("focus","Приблизить","crosshairs",n.id)+(n.targetMapId?btn("follow","Перейти","door-open",n.id):"")+'</div></section>':w.map.expansive?'<div class="wk-status"><span>WASD · полёт　 Shift · быстрее　 PgUp / PgDn · высота　 C · улица　 Q / E · ярусы</span><small>Home　·　весь район</small></div>':"");
   }
   const help=w.tool==="draft"?"ЛКМ · поставить точку　 Enter · применить　 Esc · выйти":w.tool==="terrain"?"ЛКМ кисть　·　ПКМ обзор　·　Alt высота":w.tool==="place"?assets.get(w.asset)?.name+"　 ·　 Q / E поворот　 ·　 Esc закончить":w.tool==="link"?(w.from?"Выберите вторую точку":"Укажите начало перехода"):
     w.tool==="erase"?"Щелчок удаляет один объект":w.tool==="pan"?"Перетащите карту":w.selected.length?"Выбрано "+w.selected.length+"　 ·　 Alt высота　 ·　 Ctrl D копия":"WASD полёт　 ·　 ЛКМ выбор　 ·　 Ctrl добавляет　 ·　 Shift сдвиг";

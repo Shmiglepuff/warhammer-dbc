@@ -37,3 +37,6 @@ export function clipRim(profile, x, z, dx, dz, near, far) {
 
 // A dedicated layer survives cloning, import and renaming by the GM.
 export const arrivalDeck=nodes=>nodes?.find(n=>n.layerId==="sky-landing"&&deckProfiles.has(n.kitId)&&!n.inverted&&!n.tiltX&&!n.tiltZ);
+
+export const lowerLayer="sky-lower";
+export const lowerDeck=n=>n.layerId===lowerLayer&&deckProfiles.has(n.kitId)&&!n.inverted;

@@ -1,3 +1,4 @@
+import { returnToCity } from "../workshop/levels.mjs";
 import { WhDialog } from "../../../../helpers/dialog.mjs";
 import { D, CB, activeAtlasId } from "../../state-storage.mjs";
 import { ST, CTRL_HOOKS as hooks, currentWebway } from "../controller/controller-state.mjs";
@@ -131,10 +132,11 @@ export async function cityAction(act,el,host) {
     case "cc-city":{
       const back=u.returnView;
       if(!u.district||!back)return;
+      const parent=u.source?.nodes?.find(n=>n.id===u.district);
       ST.dioramaSelId=u.district;ST.dioramaHovId="";u.district="";u.returnView=null;u.maps=false;u.workshop=null;
       u.tab=back.tab||"atlas";u.plan=back.plan;ST.inspCollapsed=back.collapsed;
       ST.dioramaEditMode=gm&&!ST.inspCollapsed&&!u.district;ST.dioramaStrata=new Set(back.decks);
-      ST.dioramaCam.setWorkshop?.(false);ST.dioramaCam.setPlan(u.plan);ST.dioramaCam.jumpTo(back.pose);redraw();
+      returnToCity(ST,back,parent);redraw();
       return;
     }
     case "cc-visit":if(u.district)selectDioramaNode(k,host);return;

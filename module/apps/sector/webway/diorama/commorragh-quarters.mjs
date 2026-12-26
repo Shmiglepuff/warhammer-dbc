@@ -1,6 +1,7 @@
 // Дальние улицы — общая для игроков декорация. Карта, фракции и скрытые
 // владения в генератор не передаются. Одно обращение к GPU на тип силуэта.
 import { DioramaMeshBuilder } from "../webway-diorama-meshes.mjs";
+import { horizonLandmarks } from "./commorragh-horizon.mjs";
 import { compileProg } from "./diorama-shaders.mjs";
 
 const shell = { col:[.126,.165,.20], em:0, mt:1 };
@@ -138,6 +139,8 @@ in float vHeight;
 in vec4 vClip;
 uniform float uFocus;
 uniform float uDys;
+uniform vec4 uDepthTint;
+uniform float uScale;
 out vec4 outColor;
 float hash(vec2 v) {
   vec3 p=fract(vec3(v.xyx)*.1031);
@@ -145,7 +148,7 @@ float hash(vec2 v) {
   return fract((p.x+p.y)*p.z);
 }
 void main() {
-  float depth=1./gl_FragCoord.w-uFocus;
+  float depth=(1./gl_FragCoord.w-uFocus)/uScale;
   // Плавно растворяем передний план при облёте, даже при взгляде сверху.
   vec2 ndc=vClip.xy/vClip.w;
   float center=1.-smoothstep(.2,.94,length(ndc*vec2(1.,.92)));
@@ -157,9 +160,21 @@ void main() {
   vec2 c=vec2((vWorld.x+vWorld.z*.74)*1.46,vWorld.y*.77);
   float h=hash(floor(c));
   vec2 cell=abs(fract(c)-.5);
-  float windows=step(.73,h)*step(cell.x,.18)*step(cell.y,.25)*step(.03,vHeight);
+  float footprint=max(fwidth(c.x),fwidth(c.y));
+  float windows=(1.-smoothstep(.42,1.9,footprint))*step(.73,h)*step(cell.x,.18)*step(cell.y,.25)*step(.03,vHeight);
   vec3 light=vLight+mix(vec3(.29,.124,.044),vec3(.21,.247,.25),step(.91,h))*windows*vGlow;
   vec3 col=mix(light,air,clamp(.24+.43*haze+.21*center,.22,.85));
+  if(uDepthTint.w>0.){
+    vec3 q=vWorld/uScale;
+    // The lower city loses contrast through banks of suspended dust.
+    // Fade geometry rather than drawing a solid wall in the far distance.
+    float fold=sin(q.x*.023+q.z*.032)+.62*sin(q.z*.087+q.y*.052);
+    float sink=1.-smoothstep(-143.,-30.,q.y+fold*9.);
+    float veil=(.12+.31*sink+.12*center)*uDepthTint.w;
+    vec3 mist=mix(air*.66,uDepthTint.rgb*.52,.39);
+    col=mix(col*.77,mist,veil);
+    fade*=1.-(.22+.31*center)*sink;
+  }
   outColor=vec4(col,fade*(.91-.28*center));
 }`;
 
@@ -168,8 +183,8 @@ export class CityDistricts {
     this.gl=gl;
     this.program=compileProg(gl,vs,fs);
     this.u={};
-    for (const n of ["uVp","uEye","uFocus","uSun","uTime","uDys"]) this.u[n]=gl.getUniformLocation(this.program,n);
-    this.groups=buildSkyDistricts().map(({mesh,placements})=>{
+    for (const n of ["uVp","uEye","uFocus","uSun","uTime","uDys","uDepthTint","uScale"]) this.u[n]=gl.getUniformLocation(this.program,n);
+    this.groups=buildSkyDistricts().concat(horizonLandmarks()).map(({mesh,placements})=>{
       const gpu=upload(mesh);
       const instances=gl.createBuffer();
       gl.bindVertexArray(gpu.vao);
@@ -185,25 +200,33 @@ export class CityDistricts {
     });
   }
 
-  draw(cam,time,sun,dys) {
+  draw(cam,time,sun,dys,map,weather) {
     const gl=this.gl,u=this.u;
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(u.uVp,false,cam.viewProj);
     gl.uniform3fv(u.uEye,cam.eye);
     gl.uniform3fv(u.uSun,sun);
     gl.uniform1f(u.uFocus,cam.dist);
+    const open=map?.expansive&&map.base==="void";
+    const scale=open?Math.max(.75,Math.max(map.width,map.depth)/320):1;
+    const air=weather?.air;
+    gl.uniform1f(u.uScale,scale);
+    gl.uniform4f(u.uDepthTint,air?.[0]??0,air?.[1]??0,air?.[2]??0,open?.58+.42*(air?.[3]??.35):0);
     gl.uniform1f(u.uTime,time);
     gl.uniform1f(u.uDys,dys);
     const m=cam.viewProj;
-    for(const {gpu,instances,placements:p,visible:v} of this.groups) {
+    for(const [index,group] of this.groups.entries()) {
+      if(index>=5&&map&&!open)continue;
+      const {gpu,instances,placements:p,visible:v}=group;
       let count=0;
       for(let i=0;i<p.length;i+=9) {
-        const x=p[i],y=p[i+1],z=p[i+2],rad=p[i+8];
+        const x=p[i]*scale,y=p[i+1]*scale,z=p[i+2]*scale,rad=p[i+8]*scale;
         const w=m[3]*x+m[7]*y+m[11]*z+m[15];
-        if(w+rad<cam.dist-12 || w-rad>650) continue;
+        if(w+rad<cam.dist-12*scale || w-rad>Math.max(650,cam.dist+450*scale)) continue;
         if(Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])>w+rad*(1+cam.proj[0])) continue;
         if(Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])>w+rad*(1+cam.proj[5])) continue;
-        for(let j=0;j<9;j++) v[count++]=p[i+j];
+        for(let j=0;j<6;j++) v[count++]=p[i+j]*scale;
+        v[count++]=p[i+6];v[count++]=p[i+7];v[count++]=rad;
       }
       if(!count) continue;
       gl.bindVertexArray(gpu.vao);

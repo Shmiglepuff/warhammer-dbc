@@ -25,6 +25,7 @@ uniform float uCity;
 uniform float uWorkshopSky;
 uniform vec4 uDaylight;
 uniform float uSunAngle;
+uniform vec4 uAbyss;
 float soot(vec2 p) {
   vec3 a = fract(vec3(p.xyx) * vec3(0.1031,0.1137,0.1371));
   a += dot(a,a.yzx+33.33);
@@ -66,6 +67,36 @@ vec3 horizonSun(vec3 sky,vec2 q,float visibility) {
   return mix(sky,star*uDaylight.w,visibility*(1.-smoothstep(2.6,3.2,r)));
 }
 
+// The quiet lanes beyond the last bridges live on the sky, under all
+// foreground geometry. Their phase wraps on a complete camera turn.
+vec3 highCity(vec4 city,vec2 ndc) {
+  vec3 col=city.rgb;
+  if(uAbyss.x>.0){
+    float band=1.-smoothstep(-.83,.56,ndc.y+.14*abs(ndc.x));
+    float low=clamp(band+.4*uAbyss.w,0.,1.);
+    float veil=(.4+.6*uAbyss.y)*low;
+    vec3 floorLight=mix(vec3(.015,.028,.052),vec3(.034,.091,.114),city.a*.5);
+    col=mix(col*vec3(.81,.985,1.04),floorLight,veil*.63);
+    // Keep silhouettes legible behind the nearest decks and below the sun.
+    col*=1.-.24*(1.-smoothstep(.26,1.1,length(ndc)));
+  }
+  if(uAbyss.z<.5||ndc.y<-.63||ndc.y>.44)return col;
+  float az=atan(uCamFwd.x,-uCamFwd.z)+atan(ndc.x*uAspect*uTanHalfY);
+  float level=ndc.y+.29*(uCamFwd.y+.35);
+  for(int j=0;j<2;j++){
+    float s=j==0?1.:-1.;
+    float t=az*(j==0?4.:6.)*.15915494+s*uTime*.019+.25*s;
+    float dx=fract(t)-.5;
+    float y=level-.16*s-.14*sin(az*3.+s*1.77)-.04*cos(az*7.-s);
+    float dy=abs(y)*315.;
+    float head=abs(dx)*245.;
+    float sharp=max(0.,1.-dy*.49)*max(0.,1.-head*.52);
+    float wake=max(0.,1.-dy*.91)*max(0.,1.-head*.13)*step(.0,s*dx);
+    float glint=1./(1.+dy*dy+head*head);
+    col+=(j==0?vec3(.36,.86,.81):vec3(1.,.51,.19))*(sharp+.26*wake+.39*glint)*(.48+.52*city.a);
+  }
+  return col;
+}
 vec4 oldCity(vec2 ndc,vec2 q) {
   // Удалённая панорама следует за азимутом, крен даёт мягкий параллакс.
   float yaw=atan(uCamFwd.x, -uCamFwd.z)+0.68;
@@ -116,7 +147,18 @@ void main() {
     vec2 q=vec2(ndc.x*uAspect+atan(sin(yaw),cos(yaw))*2.37,ndc.y-.56-lift*.56);
     vec4 city=uWorkshopSky>3.5 ? texture(uPanorama,vUv) : oldCity(ndc,q);
     if(uWorkshopSky<-.5) {outColor=city;return;}
+    city.rgb=highCity(city,ndc);
     if(uCity>1.5) city.rgb=horizonSun(city.rgb,q,city.a);
+    if(uAbyss.x>1.5){
+      bool blood=uAbyss.x>2.5;
+      vec2 hazeUv=vec2(atan(uCamFwd.x,-uCamFwd.z)+atan(ndc.x*uAspect*uTanHalfY),ndc.y+.35*uCamFwd.y);
+      vec2 drift=vec2(sin(hazeUv.x)*4.2,cos(hazeUv.x)*2.1+hazeUv.y*3.1)+uTime*.007;
+      float plume=.71*smoke(drift)+.29*smoke(2.17*drift);
+      float bank=(.21+.53*plume+.15*uAbyss.y)*(1.-smoothstep(.0,.9,-ndc.y)*.66);
+      vec3 tint=blood?vec3(1.12,.51,.42):vec3(.75,1.,1.);
+      vec3 haze=blood?vec3(.39,.09,.055):vec3(.18,.28,.32);
+      city.rgb=mix(city.rgb*tint,haze*(.49+.71*plume),bank);
+    }
     outColor=vec4(city.rgb,1.);
     return;
   }
@@ -221,7 +263,7 @@ float hash21(vec2 p) {
 }
 
 #ifdef CITY_SURFACE
-// Half extents, editor grid step, continuous district flag.
+// Half extents, editor grid step, district type (0 isolated, 1 ground, 2 airborne).
 uniform vec4 uFloor;
 const vec3 cityHaze=vec3(.115,.142,.174);
 float cityDistance(vec3 p){

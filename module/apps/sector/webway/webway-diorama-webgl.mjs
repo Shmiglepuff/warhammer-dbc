@@ -152,7 +152,7 @@ export class WebwayDioramaWebGL {
       // только используемые ветви GLSL, включая PBR моделей, одним пакетом.
       const lighting = this.cityPrograms ? CITY_LIGHT_GLSL : "";
       this.pendingPrograms = startProgramBatch(gl, [
-        ["sky", FULLSCREEN_VS, SKY_FS, ["uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY", "uTime", "uDysjunction", "uMood", "uPanorama", "uCity", "uWorkshopSky", "uSunNoise", "uSunAngle", "uDaylight"]],
+        ["sky", FULLSCREEN_VS, SKY_FS, ["uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY", "uTime", "uDysjunction", "uMood", "uPanorama", "uCity", "uWorkshopSky", "uAbyss", "uSunNoise", "uSunAngle", "uDaylight"]],
         ["arch", ARCH_VS, architectureShader(lighting), ["uViewProj", "uModel", "uCamEye", "uTime", "uDysjunction", "uHighlight", "uCity", "uFloor", "uKitPass","uForge","uSurvey","uCursor","uMarks","uPaintOn"]],
         ["fx", FX_VS, FX_FS, ["uViewProj", "uModel", "uCamEye", "uTint", "uTime", "uDysjunction", "uKind", "uCity","uSunNoise","uSection"]],
         ["pt", PARTICLE_VS, PARTICLE_FS, ["uViewProj", "uDpr"]],
