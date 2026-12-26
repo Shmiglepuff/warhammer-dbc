@@ -249,7 +249,8 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   }
 
   _mountNightTab(root) {
-    const nlRoot = (root instanceof HTMLElement ? root : root?.[0])?.querySelector?.(".nlt-root");
+    const host = root instanceof HTMLElement ? root : root?.[0];
+    const nlRoot = host?.querySelector?.('.tab[data-tab="night"] > .nlt-root, .nlt-tab > .nlt-root');
     if (!nlRoot || nlRoot.dataset.nlMounted) return;
     nlRoot.dataset.nlMounted = "1";
     this._nightTabRendered = true;

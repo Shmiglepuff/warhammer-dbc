@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { ELITE_ARCHETYPES } from "../module/constants/elite-archetypes.mjs";
 import { WhDialog } from "../module/helpers/dialog.mjs";
 import { invalidatePack } from "../module/helpers/pack-cache.mjs";
@@ -157,4 +159,16 @@ test("Фиксированная цена Пактов и обычные уро�
   t.mock.method(WhDialog, "confirm", async () => true);
   await addEliteTalent(sheet, names[0], cards[0].talents[0].key, "buy");
   assert.equal(sheet.actor.items[0].system.cost, 750);
+});
+
+test("Вкладка «Ночь» и пульт «Протоколы» элитки не перехватывают .nlt-root друг у друга", () => {
+  const actorSheetSrc = fs.readFileSync(path.resolve("module/sheets/actor-sheet.mjs"), "utf8");
+  const nightTabSrc = fs.readFileSync(path.resolve("module/nightlords/tab.mjs"), "utf8");
+  assert.doesNotMatch(actorSheetSrc, /querySelector\?\.\(\s*["']\.nlt-root["']\s*\)/,
+    "_mountNightTab must scope to .nlt-tab > .nlt-root, never bare .nlt-root (collides with .elq-console.nlt-root in abilities tab)");
+  assert.match(actorSheetSrc, /\.nlt-tab\s*>\s*\.nlt-root/);
+  assert.doesNotMatch(nightTabSrc, /querySelector\?\.\(\s*["']\.nlt-root["']\s*\)/,
+    "refreshNightTabs must scope Night tab refresh to .nlt-tab > .nlt-root and refresh .elq-console panels with selectedElite");
+  assert.match(nightTabSrc, /\.nlt-tab\s*>\s*\.nlt-root/);
+  assert.match(nightTabSrc, /\.elq-card\s+\.elq-console\.nlt-root/);
 });

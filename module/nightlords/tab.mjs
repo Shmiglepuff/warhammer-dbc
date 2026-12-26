@@ -187,8 +187,16 @@ export function refreshNightTabs() {
     ...(globalThis.foundry?.applications?.instances?.values?.() || [])
   ]);
   for (const app of apps) {
-    const el = !app?._nightTabRendered ? null : app.element instanceof HTMLElement ? app.element : app.element?.[0];
-    const root = el?.querySelector?.(".nlt-root");
-    if (root) renderNightTab(app, root);
+    const el = app?.element instanceof HTMLElement ? app.element : app?.element?.[0];
+    if (!el) continue;
+    if (app._nightTabRendered) {
+      const root = el.querySelector('.tab[data-tab="night"] > .nlt-root, .nlt-tab > .nlt-root');
+      if (root) renderNightTab(app, root);
+    }
+    for (const panel of el.querySelectorAll(".elq-card .elq-console.nlt-root")) {
+      if (!panel.childElementCount || panel.dataset.loading) continue;
+      const eliteName = panel.closest(".elq-card")?.dataset?.name;
+      if (eliteName) renderNightTab(app, panel, eliteName);
+    }
   }
 }
