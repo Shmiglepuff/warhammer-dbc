@@ -115,7 +115,9 @@ export function buildSceneDockModel({
   const subName = String(subgroup?.name || "").trim();
   const scopeLabel = groupName ? (subName ? `${groupName} · ${subName}` : groupName) : "";
   const eyebrow = scopeLabel ? `ВЫ ЗДЕСЬ · ${scopeLabel}` : "ВЫ ЗДЕСЬ";
-  const thumb = String(scene?.thumb || scene?.background?.src || "").trim();
+  const bgSrc = String(scene?.background?.src || "").trim();
+  const isVideoBg = /\.(webm|mp4|m4v|ogv)(\?.*)?$/i.test(bgSrc);
+  const thumb = (!isVideoBg && bgSrc) || String(scene?.thumb || "").trim();
 
   // ── Завеса Варпа ────────────────────────────────────────────────────────
   const veilNum = veilTotal(veil);
