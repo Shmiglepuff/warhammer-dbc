@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { COMMORRAGH_DATA, normalizeDioramaData } from "../../module/apps/sector/webway/webway-diorama-data.mjs";
 import { hasDistrict } from "../../module/apps/sector/webway/commorragh/district.mjs";
+import { arrivalDeck, lowerDeck } from "../../module/apps/sector/webway/workshop/gravity.mjs";
 import { makeMap } from "../../module/apps/sector/webway/workshop/model.mjs";
 import { validateMap } from "../../module/apps/sector/webway/workshop/data.mjs";
 import { scenesForDistrict } from "../../module/apps/sector/webway/workshop/set-dressing.mjs";
@@ -15,13 +16,15 @@ fs.mkdirSync("dist", { recursive: true });
 const out = fs.mkdtempSync(path.join("dist", "commorragh-maps-"));
 
 for (const [index, district] of districts.entries()) {
-  const draft = makeMap(district, district.name, "metropolis", 320, district.id);
+  const draft = makeMap(district, district.name, "sky-auto", 320, district.id);
   const map = validateMap(scenesForDistrict(draft));
   map.gmOnly = true;
   map.knownTo = [];
   const json = JSON.stringify(map);
   const check = validateMap(JSON.parse(json));
-  if (!check.gmOnly || !check.nodes.length || check.nodes.some(n => n.kitId?.startsWith("citizen"))) {
+  if (!check.gmOnly || check.knownTo.length || !arrivalDeck(check.nodes) ||
+      check.nodes.filter(lowerDeck).length !== 3 || !check.hasTraffic || check.routes.length !== 2 ||
+      check.nodes.some(n => n.kitId?.startsWith("citizen"))) {
     throw Error("Unexpected district content " + district.id);
   }
   const name = district.name.replace(/[\\/:*?"<>|]+/g, " –").trim();
