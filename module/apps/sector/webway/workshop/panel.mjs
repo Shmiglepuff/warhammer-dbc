@@ -19,7 +19,7 @@ const field=(k,name,v="",cmd="",attr="")=>'<label>'+e(name)+'<input '+key(k,cmd)
 const num=(k,name,v,min=-1000,max=1000,step=.1,cmd="field")=>field(k,name,v,cmd,'type="number" step="'+step+'" min="'+min+'" max="'+max+'"');
 const box=(k,name,v,cmd="field")=>'<label class="cc-check"><input type="checkbox" '+key(k,cmd)+(v?' checked':'')+'>'+e(name)+'</label>';
 const area=(k,name,v)=>'<label>'+e(name)+'<textarea '+key(k,"field")+' rows="3" maxlength="4000">'+e(v)+'</textarea></label>';
-const select=(k,name,v,opts,cmd="field")=>'<label>'+e(name)+'<select '+key(k,cmd)+'>'+opts.map(([id,n])=>'<option value="'+e(id)+'" '+(String(id)===String(v)?"selected":"")+'>'+e(n)+'</option>').join("")+'</select></label>';
+const select=(k,name,v,opts,cmd="field",hidden=false)=>'<label'+(hidden?" hidden":"")+'>'+e(name)+'<select '+key(k,cmd)+'>'+opts.map(([id,n])=>'<option value="'+e(id)+'" '+(String(id)===String(v)?"selected":"")+'>'+e(n)+'</option>').join("")+'</select></label>';
 const detail=(t,s,open=false)=>'<details data-cc-section="'+e(t)+'" '+(open?"open":"")+'><summary>'+e(t)+'</summary>'+s+'</details>';
 const entries=arr=>arr.map(n=>[n.id,n.name]);
 const links=Object.entries(COMMORRAGH_LINK_TYPES).map(([k,v])=>[k,v.name]);
@@ -55,7 +55,10 @@ export function mapManager(st,gm){
   return '<div class="cc-cap cc-site-cap">'+cap("Карты района · "+maps.length)+'<h3>'+e(parent?.name)+'</h3>'+btn("list","К зданиям","arrow-left")+'</div>'+
     '<div class="cc-body" data-citytab="maps">'+(gm?
       detail("Новая карта",field("name","Название","","",'placeholder="Например, Гавань крови" maxlength="100"')+
-        select("template","Начать с","metropolis",templates,"")+select("relief","Рельеф","auto",[["auto","По шаблону"],["flat","Ровная площадка"],...landforms],"")+row(num("size","Сторона",320,240,500,1,""),field("seed","Зерно","Рассвет"))+
+        select("template","Начать с","sky-auto",templates,"")+
+        select("supports","Опоры платформ","auto",[["auto","По планировке"],["floating","Свободный полёт"],["roots","На шпилях"]],"")+
+        select("relief","Рельеф","auto",[["auto","По шаблону"],["flat","Ровная площадка"],...landforms],"",true)+
+        row(num("size","Сторона",320,240,500,1,""),field("seed","Зерно","","",'placeholder="Случайное" maxlength="128"'))+
         btn("new","Создать карту","plus","","primary")+tip("Большой район занимает от 240 до 500 единиц. Новая карта видна только ведущей."),true):"")+
     (maps.length?cap("Выберите карту")+maps.map(m=>'<article class="wk-map">'+
       btn("open",m.name,m.gmOnly?"lock":"map",m.id,"list")+

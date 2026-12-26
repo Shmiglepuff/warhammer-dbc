@@ -1,3 +1,5 @@
+import { skylineTemplates, floatingPlan } from "./skyline-plan.mjs";
+import { populateSkyline, skylineView } from "./skyline.mjs";
 import { portalTarget } from "./window.mjs";
 import { dressDistrict, districtViewSettings, enrichView, visibleSection, readGraphicsChoice } from "./district-life.mjs";
 import { populateDistrict } from "./metropolis.mjs";
@@ -39,13 +41,21 @@ function districtIdentity(map,parent){
   }
 }
 
-export const templates=[["empty","Без застройки"],["overview","Семь зданий района"],["metropolis","Городской район"],["fortress","Двор архонта"],["docks","Невольничьи доки"],["market","Базар трофеев"],["arena","Кровавая арена"],["coven","Обитель ковена"],["temple","Храм Инкубов"],["hall","Тронный зал"],["maze","Лабиринт под городом"],["ring","Кольцо парящих островов"]];
+export const templates=[["empty","Без застройки"],["overview","Семь зданий района"],...skylineTemplates,["metropolis","Осевой город · классика"],["fortress","Двор архонта"],["docks","Невольничьи доки"],["market","Базар трофеев"],["arena","Кровавая арена"],["coven","Обитель ковена"],["temple","Храм Инкубов"],["hall","Тронный зал"],["maze","Лабиринт под городом"],["ring","Кольцо парящих островов"]];
 export function makeMap(parent,name,type="empty",size=80,seed="Сумерки",relief="auto"){
-  const district=type==="metropolis";
+  const sky=floatingPlan(type),district=sky||type==="metropolis";
   if(district)size=Math.max(240,size);
   const map=layout(parent,name,district?"empty":type,size,seed);
   map.style=({fortress:"palace",market:"market",arena:"arena",coven:"coven",docks:"docks",temple:"temple"})[type]||districtStyle(parent);
   map.expansive=!["overview","ring","hall","maze"].includes(type);
+  if(sky){
+    populateSkyline(map,type,seed,{piece,supports:relief});
+    districtIdentity(map,parent);
+    map.entryView=skylineView(map);
+    map.districtEntry=true;
+    if(!name.trim())map.name=parent?.name||"Район шпилей";
+    return map;
+  }
   if(district){
     populateDistrict(map,seed,{piece,uid,assets,relief});
     districtIdentity(map,parent);

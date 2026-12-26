@@ -1,3 +1,4 @@
+import { arrivalDeck } from "./gravity.mjs";
 import { MAP_LIMITS, validateMap } from "./data.mjs";
 import { PHASES } from "./district-data.mjs";
 import { assets, piece, round, clamp } from "./model.mjs";
@@ -17,12 +18,13 @@ function locate(map){
   const ids=new Set(map.layers.filter(l=>l.visible!==false&&!l.gmOnly&&(!l.when||l.when==="always")).map(l=>l.id));
   const live=map.nodes.filter(n=>ids.has(n.layerId)&&!n.gmOnly&&!n.inverted);
   const px=map.width/320,pz=map.depth/320;
-  const central=map.districtEntry&&live.some(n=>n.kitId.startsWith("plaza")&&abs(n.x)<.01&&abs(n.z-30*pz)<.01);
+  const arrival=arrivalDeck(live);
+  const central=!arrival&&map.districtEntry&&live.some(n=>n.kitId.startsWith("plaza")&&abs(n.x)<.01&&abs(n.z-30*pz)<.01);
   const nearest=ns=>ns.sort((a,b)=>hypot(a.x,a.z)-hypot(b.x,b.z))[0];
-  const plaza=nearest(live.filter(n=>/^(plaza|crossing)(-|$)/.test(n.kitId)));
+  const plaza=arrival||nearest(live.filter(n=>/^(plaza|crossing)(-|$)/.test(n.kitId)));
   const angle=central?0:plaza?.rotationY||0,c=cos(angle),s=sin(angle);
   const ox=central?0:plaza?.x||0,oz=central?30*pz:plaza?.z||0;
-  const span=central?min(1,px,pz):clamp(min(map.width/2-abs(ox),map.depth/2-abs(oz))/22,.15,1);
+  const span=arrival?min(1,arrival.scale*min(arrival.scaleX,arrival.scaleZ)*.88):central?min(1,px,pz):clamp(min(map.width/2-abs(ox),map.depth/2-abs(oz))/22,.15,1);
   const transform=(x,z)=>central?{x:x*px,z:z*pz}:{x:ox+span*(c*x+s*(z-30)),z:oz+span*(c*(z-30)-s*x)};
   const foot=(x,z)=>{
     const land=ground(map,x,z),ref=central?land:plaza?deckY(plaza,ox,oz):land;
@@ -34,7 +36,7 @@ function locate(map){
     return y;
   };
   const gates=live.filter(n=>/^(gate|portal)(-|$)/.test(n.kitId));
-  const gate=central?gates.find(n=>abs(n.x)<.01&&abs(n.z+31*pz)<.01):nearest(gates);
+  const gate=arrival?gates.find(n=>n.layerId===arrival.layerId):central?gates.find(n=>abs(n.x)<.01&&abs(n.z+31*pz)<.01):nearest(gates);
   return {span,angle,transform,foot,gate,central};
 }
 

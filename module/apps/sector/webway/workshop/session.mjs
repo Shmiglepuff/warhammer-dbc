@@ -1,3 +1,4 @@
+import { hitPlatform } from "./platform-placement.mjs";
 import { inspectGraphics } from "./district-life.mjs";
 import { layerActive,phaseFor } from "./district-data.mjs";
 import { tacticalDown,tacticalMove } from "./tactics.mjs";
@@ -105,7 +106,9 @@ export function stamp(w,p,end){
   w.selected=ids;
 }
 export function snapped(w,cam,x,y,plane){
-  const p=(plane===undefined&&w.grounded&&hitLand(cam,w.map,x,y,w.plane))||workshopPoint(cam,x,y,plane??w.plane);
+  const surface=plane===undefined&&w.grounded;
+  const p=(surface&&w.map.base==="void"&&hitPlatform(w,cam,x,y))||
+    (surface&&hitLand(cam,w.map,x,y,w.plane))||workshopPoint(cam,x,y,plane??w.plane);
   if(!p)return null;
   const d=w.snap?w.map.grid:.001;
   return {x:clamp(round(p.x,d),-999,999),z:clamp(round(p.z,d),-999,999)};

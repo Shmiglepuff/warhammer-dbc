@@ -1,3 +1,4 @@
+import { deckProfiles, insideRim } from "./gravity.mjs";
 // R_y(yaw) · R_z(bank) · R_x(pitch) · inversion · S. The axis columns
 // carry no scale, so the same basis also transforms a picking ray by Rᵀ.
 // Preserve the old Y rotation in radians. X/Z inspector angles use degrees.
@@ -57,7 +58,7 @@ export function tiltedDeckY(n,size,x,z) {
   const [a,b,c]=frame(n),s=n.scale||1,sy=s*(n.scaleY||1);
   const width=size.width*s*(n.scaleX||1),depth=size.depth*s*(n.scaleZ||1);
   const stair=n.kitId.startsWith("stairs");
-  const height=sy*(stair?1.5:n.kitId.startsWith("bridge")?.895:size.height*.9);
+  const height=sy*(stair?1.5:n.kitId.startsWith("bridge")?.895:size.height*(deckProfiles.has(n.kitId)?1:.9));
   const slope=stair?-3*sy:0;
   const dx=x-n.x-b[0]*height,dz=z-n.z-b[2]*height;
   const ux=a[0]*width,uz=a[2]*width;
@@ -66,5 +67,7 @@ export function tiltedDeckY(n,size,x,z) {
   if(Math.abs(det)<=width*Math.hypot(depth,slope)*1e-7)return null;
   const u=(dx*vz-dz*vx)/det,v=(dz*ux-dx*uz)/det;
   if(Math.abs(u)>.501||Math.abs(v)>.501)return null;
+  const rim=deckProfiles.get(n.kitId);
+  if(rim&&!insideRim(rim,2*u,2*v))return null;
   return n.y+b[1]*(height+slope*Math.max(-.5,Math.min(.5,v)))+a[1]*width*u+c[1]*depth*v;
 }

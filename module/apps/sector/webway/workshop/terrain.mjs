@@ -1,3 +1,4 @@
+import { platformHeight } from "./platform-placement.mjs";
 // Heights belong to vertices, openings to the cell with its NW corner there.
 // The GPU surface and mouse picks share the NE–SW diagonal.
 export const SIDE = 65;
@@ -44,7 +45,9 @@ export function ground(map,x,z){
   return sample(map.terrain.heights,toU(x,map.width),toU(z,map.depth));
 }
 export function placeY(w,x,z){
-  return w.grounded ? Math.round((w.plane+ground(w.map,x,z))*1000)/1000 : w.plane;
+  if(!w.grounded)return w.plane;
+  const surface=w.map.base==="void"?platformHeight(w,x,z):null;
+  return Math.round((w.plane+(surface??ground(w.map,x,z)))*1000)/1000;
 }
 export function onLand(map,x,z){
   if(map.base==="void" || Math.abs(x)>map.width/2 || Math.abs(z)>map.depth/2)return false;

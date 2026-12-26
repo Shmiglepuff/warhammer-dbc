@@ -5,7 +5,8 @@ import { facades } from "./facades.mjs";
 import { relics } from "./relics.mjs";
 import { machines } from "./machines.mjs";
 import { decor } from "./decor.mjs";
-const builders = { ...paths, ...facades, ...relics, ...machines, ...decor };
+import { skyKits } from "./sky.mjs";
+const builders = { ...skyKits, ...paths, ...facades, ...relics, ...machines, ...decor };
 export function createKit(definition, fine = false) {
   const b = new Form(definition, fine);
   const fn = builders[b.k];

@@ -1,3 +1,4 @@
+import { floatingPlan } from "./skyline-plan.mjs";
 import { scenesForDistrict } from "./set-dressing.mjs";
 import { setGraphicsChoice } from "./district-life.mjs";
 import { changeDeck } from "./walking.mjs";
@@ -156,7 +157,7 @@ export async function workAction(name,el,ctx){
   }
   if(name==="enter"&&!w){
     const landing=cityEntrance(parent);
-    const m=landing||normalizeMap(scenesForDistrict(makeMap(parent,parent.name,"metropolis",320,parent.id)));
+    const m=landing||normalizeMap(scenesForDistrict(makeMap(parent,parent.name,"sky-auto",320,parent.id)));
     return open(m,"",{roam:true,generated:!landing});
   }
   if(name==="edit"&&gm&&w?.roam&&!w.saving){
@@ -233,8 +234,11 @@ export async function workAction(name,el,ctx){
         const size=Number(get("size"));
         if(!Number.isFinite(size)||size<24||size>500)throw Error("Укажите размер от 24 до 500.");
         const template=get("template");
-        const draft=makeMap(parent,get("name"),template,size,get("seed"),get("relief")||"auto");
-        m=normalizeMap(template==="metropolis"?scenesForDistrict(draft):draft);
+        const sky=floatingPlan(template);
+        const seed=get("seed")||(sky?uid():"Рассвет");
+        const draft=makeMap(parent,get("name"),template,size,seed,get(sky?"supports":"relief")||"auto");
+        if(sky)draft.description+=" Зерно — "+seed.slice(0,128)+".";
+        m=normalizeMap(draft.districtEntry?scenesForDistrict(draft):draft);
       }else{
         if(name==="import"){
           const file=await pickJSON();
@@ -372,9 +376,9 @@ export async function workAction(name,el,ctx){
         try{localStorage.setItem(prefs,JSON.stringify(w.favorites));}catch{}
         break;
       case "center":case "drop":{
+        if(name==="drop"&&assets.has(id))w.asset=id;
         const p=name==="center"?{x:round(cam.tx,w.snap?m.grid:.01),z:round(cam.tz,w.snap?m.grid:.01)}:snapped(w,cam,el.dataset.x,el.dataset.y);
         if(!p)throw Error("Переместите камеру выше рабочей плоскости.");
-        if(name==="drop"&&assets.has(id))w.asset=id;
         stamp(w,p);useTool(w,"move");w.tab="props";break;
       }
       case "select":select(w,m.nodes.find(n=>n.id===id),!!el.dataset.multi);useTool(w,"select");break;

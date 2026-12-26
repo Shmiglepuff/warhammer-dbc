@@ -1,5 +1,6 @@
+import { arrivalDeck } from "./gravity.mjs";
 import { flightDelta, flightVector } from "../../keyboard-flight.mjs";
-import { fieldAt,floorAt,traverseField } from "./walking.mjs";
+import { fieldAt,floorAt,traverseField,deckY } from "./walking.mjs";
 import { ground,hitLand,onLand } from "./terrain.mjs";
 import { pickWorkshop,workshopPoint,workshopBounds } from "./viewport.mjs";
 
@@ -42,9 +43,11 @@ export function flyEntrance(st,{pose,street=false,immediate=false}={}){
   const start=pose||m.entryView||{tx:0,ty:ground(m,0,0)+3,tz:0,yaw:.14,pitch:.42,dist:Math.max(14,.56*Math.max(m.width,m.depth))};
   let view=start;
   if(street){
-    const z=m.districtEntry&&m.width>=240?47*m.depth/320:0;
-    const yaw=start.yaw;
-    view={tx:-Math.sin(yaw)*2,ty:ground(m,0,z)+1.85,tz:z-Math.cos(yaw)*2,yaw,pitch:-.067,dist:2};
+    const deck=arrivalDeck(st.dioramaData.nodes??m.nodes);
+    const yaw=deck?.rotationY??start.yaw;
+    const x=deck?.x??0,z=deck?.z??(m.districtEntry&&m.width>=240?47*m.depth/320:0);
+    const y=deck?deckY(deck,x,z):ground(m,x,z);
+    view={tx:x-Math.sin(yaw)*2,ty:y+1.85,tz:z-Math.cos(yaw)*2,yaw,pitch:-.067,dist:2};
   }
   if(immediate||reducedMotion())c.jumpTo(view);
   else c.flyTo(view,street?.8:1.04);

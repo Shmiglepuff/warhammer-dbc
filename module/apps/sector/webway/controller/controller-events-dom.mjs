@@ -1,3 +1,4 @@
+import { floatingPlan } from "../workshop/skyline-plan.mjs";
 // module/apps/sector/webway/controller/controller-events-dom.mjs
 // Клавиатурные горячие клавиши, сброс фокуса полей Досье и делегирование DOM-событий `.sx-webway`.
 
@@ -481,8 +482,18 @@ export function wireWebwayDomEvents(host) {
     const target = ev.target;
     if(target.dataset?.wf==="template"){
       const size=host.querySelector('[data-wf="size"]');
-      const big=target.value==="metropolis";
-      if(size){size.min=big?"240":"24";size.value=big?"320":"80";}
+      const sky=floatingPlan(target.value),big=sky||target.value==="metropolis";
+      if(size){
+        const previous=size.min==="240";
+        size.min=big?"240":"24";
+        if(previous!==big)size.value=big?"320":"80";
+      }
+      for(const field of ["relief","supports"]){
+        const row=host.querySelector('[data-wf="'+field+'"]')?.closest("label");
+        if(row)row.hidden=sky===(field==="relief");
+      }
+      const seed=host.querySelector('[data-wf="seed"]');
+      if(seed)seed.placeholder=sky?"Случайное":"Рассвет";
       return;
     }
     if (target.dataset?.wwFlushed === "1") {

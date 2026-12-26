@@ -38,9 +38,49 @@ export function districtType(n){
 }
 
 export const hasDistrict=n=>!!n && n.archetype!=="ilmaea_sun";
-const coords=[[0,6,-13,1.42],[-24,4,-18,1.02],[23,7,-24,.94],[-33,0,6,.86],[34,-3,8,1.1],[12,-6,19,1.08],[-14,-3,23,1]];
+// The seven site IDs belong to the GM's scene links, not to the layout.
+// Keep their identities stable while the street graph follows the district.
+const belts=[[1,0],[0,2],[1,3],[2,4],[4,5],[5,6],[6,3],[0,6],[0,5]];
+const quarters={
+  court:{
+    sites:[[0,13,-24],[-21,7,-9],[23,6,-12],[-36,3,7],[37,-3,5],[15,-4,18],[-7,-1,31]],
+    streets:[[0,1],[0,2],[1,3],[2,4],[4,5],[5,6],[6,3],[1,6],[2,5]]
+  },
+  arena:{
+    sites:[[0,2,0],[-14,9,-28],[17,7,-28],[-32,3,0],[33,2,1],[16,-6,29],[-16,-3,29]],
+    streets:[[1,2],[2,4],[4,5],[5,6],[6,3],[3,1],[0,1],[0,4],[0,6]]
+  },
+  docks:{
+    sites:[[0,7,-22],[-24,4,-27],[27,6,-19],[-31,-2,0],[32,-2,17],[8,-7,8],[-14,-8,32]],
+    streets:[[1,0],[0,2],[1,3],[2,4],[4,5],[5,6],[6,3],[0,5],[3,5]]
+  },
+  coven:{
+    sites:[[2,13,0],[-17,10,-16],[7,6,-31],[-30,-6,9],[31,2,-13],[28,-2,17],[1,-5,31]],
+    streets:[[0,1],[1,2],[2,4],[4,5],[5,6],[6,3],[1,3],[0,5],[0,4]]
+  },
+  fringe:{
+    sites:[[-6,6,-13],[-33,3,-23],[21,1,-29],[-25,-5,4],[36,-2,-4],[20,-8,20],[-7,-7,31]],
+    streets:belts
+  },
+  scar:{
+    sites:[[-11,10,-28],[-24,2,-6],[24,4,-23],[-36,-2,18],[13,-6,1],[31,-11,25],[-9,-5,33]],
+    streets:[[0,1],[0,2],[1,3],[2,4],[4,5],[5,6],[6,3],[1,4],[1,6]]
+  }
+};
+function neighbourhood(kind,id){
+  let key=1779033703;
+  for(const ch of String(id))key=Math.imul(key^ch.codePointAt(0),16777619);
+  const rand=()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296);
+  const mirror=rand()<.5?1:-1,yaw=(rand()-.5)*.8,c=Math.cos(yaw),s=Math.sin(yaw);
+  const {sites,streets}=quarters[kind];
+  const coords=sites.map(([x,y,z],i)=>[
+    mirror*(x*c+z*s),y+rand()*3-1.5,z*c-x*s,i===0?1.42:.82+rand()*.32
+  ]);
+  return {coords,streets};
+}
 export function districtView(parent,privateView){
   const kind=districtType(parent);
+  const {coords,streets}=neighbourhood(kind,parent.id);
   const nodes=sites[kind].map(([label,archetype],index)=>{
     const id="site-"+index;
     const saved=privateView && parent.interiors?.find(s=>s.id===id);
@@ -59,7 +99,7 @@ export function districtView(parent,privateView){
         arrivalX:saved?.arrivalX??(main?parent.arrivalX:0),arrivalY:saved?.arrivalY??(main?parent.arrivalY:0)}:{})
     };
   });
-  const links=[[1,0],[0,2],[1,3],[2,4],[4,5],[5,6],[6,3],[0,6],[0,5]].map(([a,b],i)=>({
+  const links=streets.map(([a,b],i)=>({
     id:"lane-"+i,fromId:nodes[a].id,toId:nodes[b].id,
     type:i===5?"raid_route":i%3?"skybridge":"chainbridge",label:"Галерея "+(i+1)
   }));

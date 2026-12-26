@@ -1,3 +1,4 @@
+import { deckProfiles, clipRim } from "./gravity.mjs";
 import { ground as terrainY,placeY } from "./terrain.mjs";
 import { CATALOG } from "./catalog.mjs";
 import { MAP_LIMITS } from "./data.mjs";
@@ -111,6 +112,12 @@ export function pickWorkshop(cam,data,sx,sy) {
         if(near>far) break;
       }
     }
+    const rim=deckProfiles.get(n.kitId);
+    if(rim&&near<=far){
+      const hit=clipRim(rim,origin[0]/half[0],origin[2]/half[2],dir[0]/half[0],dir[2]/half[2],near,far);
+      if(!hit)continue;
+      near=hit.near;
+    }
     if(near<=far) {best=near;found=n.id;}
   }
   return found;
@@ -119,6 +126,12 @@ export function pickWorkshop(cam,data,sx,sy) {
 // Чертёжные обозначения поверх настоящего вида сверху. Геометрия остаётся
 // в WebGL, где учитываются высота, окклюзия, вырезы арок и форма лестниц.
 function corners(cam,n,b,y) {
+  const rim=deckProfiles.get(n.kitId)?.rim;
+  if(rim&&b.axes){
+    const sign=(y===b.top?1:-1)*(b.axes[1][1]<0?-1:1);
+    return rim.map(([x,z])=>cam.projectWorld(...b.mid.map((p,j)=>
+      p+x*b.half[0]*b.axes[0][j]+sign*b.half[1]*b.axes[1][j]+z*b.half[2]*b.axes[2][j])));
+  }
   if(b.axes){
     // Use the most horizontal face in plan view. A vertical street's
     // original underside otherwise collapses to a line in the overlay.
@@ -132,7 +145,7 @@ function corners(cam,n,b,y) {
     });
   }
   const c=Math.cos(n.rotationY||0),s=Math.sin(n.rotationY||0);
-  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{
+  return (rim||[[-1,-1],[1,-1],[1,1],[-1,1]]).map(([u,v])=>{
     const x=u*b.w*.5,z=v*b.d*.5;
     return cam.projectWorld(n.x+c*x+s*z,y,n.z-s*x+c*z);
   });
@@ -165,7 +178,7 @@ function outline(ctx,cam,n,box,color,active,ghost=false) {
       ctx.lineWidth=.9;
       ctx.setLineDash([3,5]);
       path(ctx,top);
-      for(let j=0;j<4;j++) {
+      for(let j=0;j<pts.length;j++) {
         ctx.moveTo(pts[j].x,pts[j].y);
         ctx.lineTo(top[j].x,top[j].y);
       }

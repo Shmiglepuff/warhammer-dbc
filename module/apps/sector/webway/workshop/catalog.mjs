@@ -1,3 +1,4 @@
+import { platformSize } from "./gravity.mjs";
 // Modules use X across the façade, Y up, Z facing the street. Origin: centre of the base.
 // The library is metadata only until a specific mesh is requested.
 import { createKit } from "./kits/build.mjs";
@@ -380,6 +381,13 @@ decor("citizen", 0.4, 0.6, 0.4, [
   "Паломник",
   "Носильщик",
   "Дозорный"
+]);
+const aerial = category("Над бездной", "гравитация шпиль платформа Прорва");
+aerial("plaza-grav", platformSize.width, platformSize.height, platformSize.depth, [
+  "Гравиплатформа · Диск", "Гравиплатформа · Киль", "Гравиплатформа · Лезвие", "Гравиплатформа · Бастион"
+]);
+aerial("sky-spire", 11, 34, 11, [
+  "Шпиль-серп", "Шпиль раздвоенного когтя", "Сплетённые иглы", "Корона семи лезвий", "Ребристый маяк"
 ]);
 export const CATALOG = Object.freeze(list);
 const cache = new Map();

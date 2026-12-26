@@ -1,3 +1,4 @@
+import { deckProfiles, insideRim } from "./gravity.mjs";
 import { tiltedDeckY } from "./tilt.mjs";
 import { CATALOG } from "./catalog.mjs";
 import { ground, onLand } from "./terrain.mjs";
@@ -15,8 +16,10 @@ export function deckY(n,x,z){
   const u=(c*dx-sn*dz)/(size.width*s*(n.scaleX||1));
   const v=(sn*dx+c*dz)/(size.depth*s*(n.scaleZ||1));
   if(Math.abs(u)>.501||Math.abs(v)>.501)return null;
+  const rim=deckProfiles.get(n.kitId);
+  if(rim&&!insideRim(rim,2*u,2*v))return null;
   const height=n.kitId.startsWith("stairs")?3*Math.min(1,Math.max(0,.5-v)):
-    n.kitId.startsWith("bridge")?.895:size.height*.9;
+    n.kitId.startsWith("bridge")?.895:size.height*(rim?1:.9);
   return n.y+s*(n.scaleY||1)*height;
 }
 
