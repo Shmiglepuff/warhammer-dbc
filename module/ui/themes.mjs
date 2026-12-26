@@ -176,7 +176,7 @@ globalThis.Hooks?.once?.("init", () => {
   applyTheme();
 });
 
-// ── 16 каноничных некронских глифов (по Necron Transfer Sheet) для потока паузы ──
+// ── 24 каноничных некронских глифа (по Necron Transfer Sheet) для потока паузы ──
 const NECRON_PAUSE_GLYPHS = [
   '<path d="M14,4 A6,6 0 0,0 26,4 M20,10 V14 M8,20 H14 M26,20 H32 M16,25 L10,33 M24,25 L30,33 M20,26 V38"/><circle cx="20" cy="20" r="6"/>',
   '<path d="M9,8 A11,11 0 0,0 31,8 M16,19 V36 M24,19 V36 M11,28 H29"/><circle cx="20" cy="12" r="4.5"/>',
@@ -193,45 +193,150 @@ const NECRON_PAUSE_GLYPHS = [
   '<path d="M20,2 V38 M20,10 H12 M20,20 H28 M20,30 H12"/><circle cx="9" cy="10" r="3"/><circle cx="31" cy="20" r="3"/><circle cx="9" cy="30" r="3"/>',
   '<path d="M11,9 A9,9 0 0,0 29,9 M20,18 V37 M12,29 H28 M15,34 H25"/><circle cx="20" cy="10" r="2.2"/><circle cx="20" cy="23" r="4.5"/>',
   '<circle cx="20" cy="12" r="5"/><path d="M16.5,16 L10,27 M23.5,16 L30,27 M20,2 V7 M20,17 V37"/><circle cx="9" cy="30" r="3"/><circle cx="31" cy="30" r="3"/>',
-  '<path d="M13,8 A7,7 0 0,0 27,8 M20,15 V20 M20,31 V38 M10,25.5 H14.5 M25.5,25.5 H30"/><circle cx="20" cy="25.5" r="5.5"/>'
+  '<path d="M13,8 A7,7 0 0,0 27,8 M20,15 V20 M20,31 V38 M10,25.5 H14.5 M25.5,25.5 H30"/><circle cx="20" cy="25.5" r="5.5"/>',
+  '<circle cx="20" cy="8" r="3.4"/><path d="M12,18 A8,8 0 0,1 28,18 M20,11.4 V21 M20,32 V38 M13,35 H27"/><circle cx="20" cy="26.5" r="5.5"/>',
+  '<circle cx="13" cy="13" r="4.5"/><circle cx="27" cy="27" r="4.5"/><path d="M16.2,16.2 L23.8,23.8 M13,4 V8.5 M27,31.5 V36 M17.5,13 H31"/>',
+  '<circle cx="20" cy="9" r="3.2"/><circle cx="10" cy="28" r="3.2"/><circle cx="30" cy="28" r="3.2"/><path d="M20,12.2 V22 M20,22 L12.5,26.2 M20,22 L27.5,26.2 M20,22 V37"/>',
+  '<path d="M27,13 A10,10 0 1,0 27,27 M20,30 V38 M20,2 V10"/><circle cx="20" cy="20" r="3.5"/>',
+  '<path d="M15,10 V30 M25,10 V30 M15,15 H25 M15,20 H25 M15,25 H25 M20,2 V10 M20,30 V38"/><circle cx="20" cy="7" r="3"/><circle cx="20" cy="33" r="3"/>',
+  '<path d="M14,36 A6,6 0 0,1 26,36 M20,30 V26 M8,20 H14 M26,20 H32 M16,15 L10,7 M24,15 L30,7 M20,14 V2"/><circle cx="20" cy="20" r="6"/>',
+  '<path d="M20,6 L31,20 L20,34 L9,20 Z M4,20 H9 M31,20 H36 M20,2 V6 M20,34 V38"/><circle cx="20" cy="20" r="4"/>',
+  '<path d="M12,6 A8,8 0 0,0 28,6 M20,14 V16 M13,24 V32 M27,24 V32 M20,27 V38"/><circle cx="20" cy="21.5" r="5.5"/><circle cx="13" cy="35" r="2.6"/><circle cx="27" cy="35" r="2.6"/>'
 ];
+
+let _necronGlyphTimer = null;
+
+function stopNecronGlyphMutation() {
+  if (_necronGlyphTimer !== null) {
+    clearInterval(_necronGlyphTimer);
+    _necronGlyphTimer = null;
+  }
+}
+
+function startNecronGlyphMutation(fig, fx) {
+  stopNecronGlyphMutation();
+  if (!globalThis.document || !fx) return;
+  if (document.body?.classList?.contains("wh-anim-off")) return;
+  if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+
+  const leads = [...fx.querySelectorAll("use.whp-ng-lead")];
+  const trails = [...fx.querySelectorAll("use.whp-ng-item")];
+  if (!leads.length && !trails.length) return;
+
+  const total = NECRON_PAUSE_GLYPHS.length;
+  let prevFlashed = [];
+  const swapGlyph = (el) => {
+    const cur = el.getAttribute("href") || "";
+    let next = Math.floor(Math.random() * total);
+    if (cur === `#whp-ng-${next}`) next = (next + 1 + Math.floor(Math.random() * (total - 1))) % total;
+    el.setAttribute("href", `#whp-ng-${next}`);
+  };
+
+  _necronGlyphTimer = setInterval(() => {
+    if (!fx.isConnected || !fig.classList.contains("paused") || document.body?.classList?.contains("wh-anim-off")) {
+      stopNecronGlyphMutation();
+      return;
+    }
+    for (const el of prevFlashed) el.classList.remove("whp-ng-flash");
+    prevFlashed = [];
+
+    // Ведущие белые/изумрудные глифы активно перебирают энграммы на лету
+    const leadSwaps = Math.min(4, leads.length);
+    for (let i = 0; i < leadSwaps; i++) {
+      swapGlyph(leads[Math.floor(Math.random() * leads.length)]);
+    }
+    // В шлейфе часть глифов вспыхивает и сменяется на другой символ, как в Матрице
+    const trailSwaps = Math.min(7, trails.length);
+    for (let i = 0; i < trailSwaps; i++) {
+      const el = trails[Math.floor(Math.random() * trails.length)];
+      swapGlyph(el);
+      el.classList.add("whp-ng-flash");
+      prevFlashed.push(el);
+    }
+  }, 160);
+}
+
+function buildNecronAltar() {
+  const echoPoly = '192,20 320,20 416,180 318,492 194,492 96,180';
+  return `<div class="whp-nec-beam"></div>
+    <svg class="whp-nec-echo e1" viewBox="0 0 512 512" aria-hidden="true"><polygon points="${echoPoly}"/></svg>
+    <svg class="whp-nec-echo e2" viewBox="0 0 512 512" aria-hidden="true"><polygon points="${echoPoly}"/></svg>
+    <svg class="whp-nec-circuit" viewBox="0 0 680 266" aria-hidden="true">
+      <g class="whp-nc-base" fill="none" stroke-linecap="square" stroke-linejoin="miter">
+        <path d="M254,95 H192 L166,69 H96"/>
+        <path class="s2" d="M242,109 H178 L156,131 H114"/>
+        <path class="s3" d="M192,95 V123 L176,139 H146"/>
+        <circle cx="90" cy="69" r="4.8"/>
+        <circle class="s2" cx="109" cy="131" r="3.4"/>
+        <circle class="s3" cx="141" cy="139" r="2.6"/>
+        <rect class="whp-nc-node" x="190" y="92.5" width="5" height="5" transform="rotate(45 192.5 95)"/>
+
+        <path d="M426,95 H488 L514,69 H584"/>
+        <path class="s2" d="M438,109 H502 L524,131 H566"/>
+        <path class="s3" d="M488,95 V123 L504,139 H534"/>
+        <circle cx="590" cy="69" r="4.8"/>
+        <circle class="s2" cx="571" cy="131" r="3.4"/>
+        <circle class="s3" cx="539" cy="139" r="2.6"/>
+        <rect class="whp-nc-node" x="485" y="92.5" width="5" height="5" transform="rotate(45 487.5 95)"/>
+
+        <path class="s2" d="M278,244 H148 L128,224 H72"/>
+        <path class="s2" d="M402,244 H532 L552,224 H608"/>
+        <path class="s3" d="M250,254 H174 L160,240"/>
+        <path class="s3" d="M430,254 H506 L520,240"/>
+        <circle class="s2" cx="66" cy="224" r="4.2"/>
+        <circle class="s2" cx="614" cy="224" r="4.2"/>
+        <circle cx="284" cy="244" r="2.8"/>
+        <circle cx="396" cy="244" r="2.8"/>
+      </g>
+      <g class="whp-nc-pulse" fill="none" stroke-linecap="square" stroke-linejoin="miter">
+        <path d="M254,95 H192 L166,69 H96"/>
+        <path d="M426,95 H488 L514,69 H584"/>
+        <path class="p2" d="M278,244 H148 L128,224 H72"/>
+        <path class="p2" d="M402,244 H532 L552,224 H608"/>
+      </g>
+    </svg>`;
+}
 
 function buildNecronGlyphMatrix() {
   const rnd = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
   const defs = NECRON_PAUSE_GLYPHS.map((body, i) =>
     `<symbol id="whp-ng-${i}" viewBox="0 0 40 40"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">${body}</g></symbol>`
   ).join("");
-  const COLS = 34;
+  const COLS = 44;
   const cols = Array.from({ length: COLS }, (_, c) => {
-    const xNorm = (c + 0.2 + rnd(c, 2) * 0.6) / COLS;
-    const inCenter = xNorm > 0.36 && xNorm < 0.64;
+    const xNorm = (c + 0.18 + rnd(c, 2) * 0.64) / COLS;
+    const inCenter = xNorm > 0.37 && xNorm < 0.63;
     const z = rnd(c, 1);
     const layer = inCenter
-      ? (z < 0.68 ? 0 : 1)
-      : (z < 0.40 ? 0 : z < 0.76 ? 1 : 2);
-    const gw = layer === 0 ? 20 : layer === 1 ? 28 : 36;
-    const count = layer === 2 ? 9 : layer === 1 ? 11 : 13;
+      ? (z < 0.70 ? 0 : 1)
+      : (z < 0.38 ? 0 : z < 0.74 ? 1 : 2);
+    const gw = layer === 0 ? 19 : layer === 1 ? 27 : 35;
+    const count = layer === 2 ? 10 : layer === 1 ? 12 : 14;
     const step = 45;
     const vbH = count * step + 10;
     const hPx = Math.round((vbH / 40) * gw);
     const dur = layer === 0
-      ? (18 + rnd(c, 3) * 7).toFixed(2)
+      ? (17 + rnd(c, 3) * 7).toFixed(2)
       : layer === 1
-        ? (11.5 + rnd(c, 3) * 4.5).toFixed(2)
-        : (7.6 + rnd(c, 3) * 3.2).toFixed(2);
+        ? (11 + rnd(c, 3) * 4.5).toFixed(2)
+        : (7.4 + rnd(c, 3) * 3.0).toFixed(2);
     const delay = -(rnd(c, 4) * Number(dur)).toFixed(2);
-    const rest = Math.round(6 + rnd(c, 5) * 62);
+    const rest = Math.round(4 + rnd(c, 5) * 66);
     let inner = "";
     for (let r = 0; r < count; r++) {
       const y = r * step + 4;
       const gid = Math.floor(rnd(c * 19 + r, 6) * NECRON_PAUSE_GLYPHS.length);
-      const trail = r === 0 ? 1 : Math.max(0.06, Math.pow(1 - r / count, 1.45));
-      if (r > 0 && rnd(c * 31 + r, 7) > 0.40) {
-        inner += `<line x1="20" y1="${y - 10}" x2="20" y2="${y + 3}" stroke="currentColor" stroke-opacity="${(trail * 0.58).toFixed(2)}" stroke-width="1.4"/>`;
+      const trail = r === 0 ? 1 : Math.max(0.06, Math.pow(1 - r / count, 1.42));
+      if (r > 0 && rnd(c * 31 + r, 7) > 0.42) {
+        inner += `<line x1="20" y1="${y - 10}" x2="20" y2="${y + 3}" stroke="currentColor" stroke-opacity="${(trail * 0.56).toFixed(2)}" stroke-width="1.35"/>`;
       }
       const isLead = r === 0 && layer >= 1;
-      const isPulse = !isLead && r < 6 && rnd(c * 43 + r, 8) > 0.78;
-      const cls = isLead ? " class=\"whp-ng-lead\"" : isPulse ? " class=\"whp-ng-pulse\"" : "";
+      const isPulse = !isLead && r < 5 && rnd(c * 43 + r, 8) > 0.80;
+      const cls = isLead
+        ? ' class="whp-ng-lead"'
+        : isPulse
+          ? ' class="whp-ng-item whp-ng-pulse"'
+          : ' class="whp-ng-item"';
       const pDelay = isPulse ? ` style="animation-delay:${(rnd(c * 13 + r, 9) * 3.2).toFixed(2)}s"` : "";
       inner += `<use href="#whp-ng-${gid}" x="0" y="${y}" width="40" height="40" opacity="${trail.toFixed(2)}"${cls}${pDelay}/>`;
     }
@@ -246,6 +351,7 @@ function buildNecronGlyphMatrix() {
 // действительно на паузе и только для текущей темы — при снятой паузе в слоях
 // композитора над WebGL-канвасом не висит ни одного скрытого анимационного узла.
 function decoratePause(pausedArg) {
+  stopNecronGlyphMutation();
   const fig = globalThis.document?.getElementById?.("pause");
   if (!fig) return;
   const isPaused = typeof pausedArg === "boolean"
@@ -313,12 +419,13 @@ function decoratePause(pausedArg) {
     extra = `<div class="whp-ring whp-ring1"></div><div class="whp-ring whp-ring2"></div>
       <div class="whp-fog"></div><div class="whp-embers">${shards}</div>`;
   } else if (theme === "necron") {
-    extra = `<div class="whp-scan"></div>${buildNecronGlyphMatrix()}<div class="whp-fog"></div>`;
+    extra = `<div class="whp-scan"></div>${buildNecronGlyphMatrix()}<div class="whp-fog"></div>${buildNecronAltar()}`;
   }
 
   fx.innerHTML = `<div class="whp-veil"></div>${extra}
     <div class="whp-sigil"><span class="whp-eye l"></span><span class="whp-eye r"></span></div>
     <div class="whp-text"><b>${th.pause.title}</b><em>${th.pause.sub}</em><small><span class="whp-dot"></span>${th.pause.status}</small></div>`;
+  if (theme === "necron") startNecronGlyphMutation(fig, fx);
 }
 let _wasPaused = null;
 const _themeHooks = [];
