@@ -111,14 +111,25 @@
 
         {{!-- ── Корабль ── --}}
         <div class="yd-ship-wrap">
-          <div class="shx-bp-ship yd-ship" style="aspect-ratio:{{bp.aspect}}">
+          <div class="shx-bp-ship yd-ship">
             <div class="shx-bp-grid"></div>
             {{#if bp.model}}<img class="shx-bp-img" src="{{bp.model.src}}" alt="" loading="lazy" decoding="async"/>{{else}}<div class="shx-bp-noimg">Модель не выбрана — выберите её на «Мостике»</div>{{/if}}
+            {{#if bp.leaders.length}}
+            <svg class="yd-leaders" viewBox="0 0 320 530" preserveAspectRatio="none" aria-hidden="true">
+              {{#each bp.leaders as |l|}}
+              <g class="yd-leader k-{{l.kind}} {{#if l.down}}down{{/if}} {{l.hazardClass}} {{#if l.sel}}sel{{/if}}" data-node="{{l.id}}">
+                <polyline points="{{l.points}}" vector-effect="non-scaling-stroke"/>
+                <circle cx="{{l.ax}}" cy="{{l.ay}}" r="2.6"/>
+              </g>
+              {{/each}}
+            </svg>
+            {{/if}}
             {{#each bp.pins as |n|}}
             <div class="yd-pin {{n.hazardClass}}" style="left:{{n.x}}%;top:{{n.y}}%">
               {{#if n.hasHazard}}<span class="yd-pin-fx {{n.hazardClass}}" aria-hidden="true"></span>{{/if}}
               <button type="button" class="yd-mark k-{{n.kind}} {{#if n.down}}down{{/if}} {{n.hazardClass}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"
                 data-tooltip="{{n.n}}. {{n.name}} — {{n.kindLabel}}{{#if n.hasHazard}} · {{n.hazardLabel}}{{/if}}">
+                <span class="yd-hex" aria-hidden="true"></span>
                 <i class="wh-gi gi-{{n.gi}}"></i><b>{{n.n}}</b>
                 {{#if n.hasHazard}}<span class="yd-mark-st {{n.hazardClass}}"><i class="fa-solid {{n.hazardIcon}}"></i></span>{{/if}}
               </button>
@@ -126,7 +137,7 @@
             {{/each}}
             {{#each bp.emptyPins as |e|}}
             <div class="yd-pin" style="left:{{e.x}}%;top:{{e.y}}%">
-              <button type="button" class="yd-mark empty {{#if e.sel}}sel{{/if}}" data-yd-slot="{{e.kind}}" data-tooltip="Пустое гнездо: {{e.label}}"><i class="wh-gi gi-{{e.gi}}"></i></button>
+              <button type="button" class="yd-mark empty {{#if e.sel}}sel{{/if}}" data-yd-slot="{{e.kind}}" data-tooltip="Пустое гнездо: {{e.label}}"><span class="yd-hex" aria-hidden="true"></span><i class="wh-gi gi-{{e.gi}}"></i></button>
             </div>
             {{/each}}
           </div>

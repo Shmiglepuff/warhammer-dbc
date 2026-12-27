@@ -1527,11 +1527,29 @@ html .application.wh-cog.wh-holo.ship .yd-ship-wrap {
   box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.9), 0 6px 18px rgba(0, 0, 0, 0.72);
 }
 html .application.wh-cog.wh-holo.ship .shx-bp-ship.yd-ship {
-  width: auto !important;
-  height: 520px !important;
-  max-width: 100% !important;
+  width: 100% !important;
+  max-width: 340px !important;
+  height: 530px !important;
   max-height: 560px !important;
   background: radial-gradient(ellipse at center, color-mix(in srgb, var(--shx-rad) 10%, transparent), transparent 72%) !important;
+}
+html.wh-theme-necron .application.wh-cog.wh-holo.ship .yd-mark {
+  --yd-c: #00ff66;
+  --yd-bg1: #072916;
+  --yd-bg2: #020805;
+}
+html.wh-theme-necron .application.wh-cog.wh-holo.ship .yd-mark.k-weapon {
+  --yd-c: #ff6b57;
+  --yd-bg1: #3b120e;
+  --yd-bg2: #0c0404;
+}
+html.wh-theme-necron .application.wh-cog.wh-holo.ship .yd-mark.k-supplemental,
+html.wh-theme-necron .application.wh-cog.wh-holo.ship .yd-mark.k-hold,
+html.wh-theme-necron .application.wh-cog.wh-holo.ship .yd-mark.k-other,
+html.wh-theme-necron .application.wh-cog.wh-holo.ship .yd-mark.k-history {
+  --yd-c: #6ee2b8;
+  --yd-bg1: #0a2a24;
+  --yd-bg2: #030a08;
 }
 html .application.wh-cog.wh-holo.ship .shx-bp-grid {
   background-image:

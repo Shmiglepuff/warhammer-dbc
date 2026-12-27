@@ -281,3 +281,62 @@ test("8. planShipAutoRepair links player ships/tokens and symmetrically restores
   assert.equal(enemyPlan.tokenLinks.length, 0, "Enemy ship tokens stay unlinked");
   assert.deepEqual(enemyPlan.weaponUpdates.map(u => u.arc).sort(), ["dorsal", "prow"]);
 });
+
+test("9. buildBlueprint layout: fixed occulum icon, symmetrical pairs, vertical broadsides, zero pin collisions", () => {
+  const ship = {
+    id: "twilight",
+    name: "Первый Полумрак",
+    type: "ship",
+    system: { shipType: "cruiser" },
+    flags: {},
+    items: [
+      { id: "h", name: "Тиран", type: "component", system: { kind: "hull", hull: { weaponCapacity: "Н1, ПБ2, ЛБ2" } } },
+      { id: "br", name: "Мостик", type: "component", system: { kind: "bridge" } },
+      { id: "au", name: "Авгуры", type: "component", system: { kind: "augur" } },
+      { id: "vs", name: "Щиты", type: "component", system: { kind: "voidShield" } },
+      { id: "g1", name: "Геллер 1", type: "component", system: { kind: "gellar" } },
+      { id: "g2", name: "Геллер 2", type: "component", system: { kind: "gellar" } },
+      { id: "ls", name: "Жизнеоб.", type: "component", system: { kind: "lifeSustainer" } },
+      { id: "q1", name: "Отсеки 1", type: "component", system: { kind: "quarters" } },
+      { id: "q2", name: "Отсеки 2", type: "component", system: { kind: "quarters" } },
+      { id: "wp", name: "Варп", type: "component", system: { kind: "warp" } },
+      { id: "dr", name: "Двигатель", type: "component", system: { kind: "drive" } },
+      { id: "w0", name: "Нос", type: "component", system: { kind: "weapon", weapon: { wType: "lance", arc: "prow" } } },
+      { id: "w1", name: "ЛБ 1", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "port" } } },
+      { id: "w2", name: "ЛБ 2", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "port" } } },
+      { id: "w3", name: "ПБ 1", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "star" } } },
+      { id: "w4", name: "ПБ 2", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "star" } } },
+      { id: "hd1", name: "Трюм 1", type: "component", system: { kind: "hold" } },
+      { id: "hd2", name: "Трюм 2", type: "component", system: { kind: "hold" } },
+      { id: "s1", name: "Улучш 1", type: "component", system: { kind: "supplemental" } },
+      { id: "s2", name: "Улучш 2", type: "component", system: { kind: "supplemental" } },
+      { id: "s3", name: "Улучш 3", type: "component", system: { kind: "supplemental" } },
+      { id: "s4", name: "Улучш 4", type: "component", system: { kind: "supplemental" } },
+      { id: "s5", name: "Улучш 5", type: "component", system: { kind: "supplemental" } }
+    ]
+  };
+  const bp = buildBlueprint(ship, KIND_LABELS, null, { prow: { max: 1 }, port: { max: 2 }, star: { max: 2 } });
+
+  // Empty occulum must use valid icon "third-eye" (not missing "eye").
+  const occ = bp.emptyPins.find(e => e.kind === "occulum");
+  assert.equal(occ?.gi, "third-eye");
+
+  // Port weapons stacked vertically (same rail x, distinct y), with SVG leader lines.
+  const pW1 = bp.pins.find(p => p.id === "w1");
+  const pW2 = bp.pins.find(p => p.id === "w2");
+  assert.ok(Math.abs(pW1.x - pW2.x) < 2, "Port broadside guns stay vertically aligned on left rail");
+  assert.ok(Math.abs(pW1.y - pW2.y) >= 8, "Port broadside guns are cleanly vertically spaced");
+  assert.ok(bp.leaders.length >= 9, "Flanking broadsides and supplemental rails generate SVG leader lines");
+
+  // Every pair of rendered pins (22 installed + 2 empty = 24) maintains >= 36 px clearance on 320x530 stage.
+  const all = [...bp.pins, ...bp.emptyPins];
+  let minDist = Infinity;
+  for (let i = 0; i < all.length; i++) {
+    for (let j = i + 1; j < all.length; j++) {
+      const dx = (all[i].x - all[j].x) / 100 * 320;
+      const dy = (all[i].y - all[j].y) / 100 * 530;
+      minDist = Math.min(minDist, Math.hypot(dx, dy));
+    }
+  }
+  assert.ok(minDist >= 36, `All 24 blueprint pins must keep >= 36px clearance (got ${minDist.toFixed(1)}px)`);
+});

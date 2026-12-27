@@ -19,7 +19,7 @@ const COMP_KINDS = [
   ["warp", "Варп-двигатель", "Варп", "vortex"], ["gellar", "Поле Геллера", "Геллер", "magic-shield"],
   ["voidShield", "Пустотные щиты", "Щиты", "energy-shield"], ["bridge", "Мостик", "Мостик", "watchtower"],
   ["lifeSustainer", "Жизнеобеспечение", "Жизнеоб.", "lungs"], ["quarters", "Жилые отсеки", "Отсеки", "night-sleep"],
-  ["occulum", "Оккулум навигатора", "Оккулум", "eye"], ["astropath", "Астропатический узел", "Астропат", "radar-dish"],
+  ["occulum", "Оккулум навигатора", "Оккулум", "third-eye"], ["astropath", "Астропатический узел", "Астропат", "radar-dish"],
   ["augur", "Ауспики", "Ауспики", "radar-dish"], ["weapon", "Орудие", "Орудие", "crosshair"],
   ["hold", "Трюм / отсек", "Трюм", "cargo-crate"], ["supplemental", "Улучшение", "Улучшение", "spanner"],
   ["history", "Странность корабля", "Странность", "cog"], ["other", "Прочее", "Прочее", "cog"]

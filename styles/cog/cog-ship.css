@@ -640,20 +640,93 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 .wh-cog .yd-cand-src.loose { color: var(--warn); }
 .wh-cog .yd-cand-src.in-hold { color: var(--ok); }
 .wh-cog .yd-ship-wrap { display: flex; justify-content: center; min-width: 0; }
-.wh-cog .yd-ship { height: min(760px, calc(100vh - 330px)); min-height: 420px; max-width: 100%; }
+.wh-cog .yd-ship { width: 100%; max-width: 340px; height: min(740px, calc(100vh - 330px)); min-height: 460px; }
+.wh-cog .yd-ship .shx-bp-img { inset: 4% 20%; width: 60%; height: 92%; }
+.wh-cog .yd-leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
+.wh-cog .yd-leader { --yd-lc: var(--cs-rim-hi, var(--c-ffbf52)); }
+.wh-cog .yd-leader.k-weapon { --yd-lc: #ff6b57; }
+.wh-cog .yd-leader.k-supplemental, .wh-cog .yd-leader.k-hold, .wh-cog .yd-leader.k-other, .wh-cog .yd-leader.k-history { --yd-lc: var(--cy, var(--c-74e8ff)); }
+.wh-cog .yd-leader.down { --yd-lc: #ff4545; }
+.wh-cog .yd-leader polyline { fill: none; stroke: var(--yd-lc); stroke-width: 1; stroke-opacity: 0.36; stroke-dasharray: 3 2; transition: stroke-opacity .14s, stroke-width .14s; }
+.wh-cog .yd-leader circle { fill: var(--yd-lc); fill-opacity: 0.65; transition: fill-opacity .14s; }
+.wh-cog .yd-leader.hl polyline, .wh-cog .yd-leader.sel polyline { stroke-opacity: 0.95; stroke-width: 1.6; stroke-dasharray: none; }
+.wh-cog .yd-leader.hl circle, .wh-cog .yd-leader.sel circle { fill-opacity: 1; }
 .wh-cog .yd-pin { position: absolute; transform: translate(-50%, -50%); z-index: 1; }
-.wh-cog .yd-pin:hover, .wh-cog .yd-pin:has(.sel) { z-index: 3; }
-.wh-cog .yd-mark { position: relative; width: 28px; height: 28px; padding: 0; margin: 0; display: grid; place-items: center; cursor: pointer; transform: none !important; border-radius: 50% !important; border: 1.5px solid rgba(var(--cr-ffbf52), 0.9) !important; background: radial-gradient(circle at 40% 35%, var(--c-3a2a0c), var(--c-0a0702) 75%) !important; color: var(--c-ffbf52) !important; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 10px rgba(var(--cr-ffbf52), 0.35) !important; transition: box-shadow .12s, filter .12s; }
-.wh-cog .yd-mark .wh-gi { width: 15px; height: 15px; }
-.wh-cog .yd-mark b { position: absolute; right: -8px; top: -8px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font: 700 calc(9px + var(--wfz, 0px))/15px var(--cog-font-data); background: var(--c-ffbf52); color: var(--c-120c02); }
-.wh-cog .yd-mark.k-weapon { border-color: #ff6a5a !important; color: #ff8a7a !important; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 10px rgba(255, 90, 70, 0.4) !important; }
-.wh-cog .yd-mark.k-weapon b { background: #ff8a7a; }
-.wh-cog .yd-mark.k-supplemental, .wh-cog .yd-mark.k-hold, .wh-cog .yd-mark.k-other { border-color: var(--c-74e8ff) !important; color: var(--c-74e8ff) !important; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 10px rgba(var(--cr-74e8ff), 0.3) !important; }
-.wh-cog .yd-mark.k-supplemental b, .wh-cog .yd-mark.k-hold b, .wh-cog .yd-mark.k-other b { background: var(--c-74e8ff); }
-.wh-cog .yd-mark.down { border-color: #ff3b3b !important; color: #ff3b3b !important; background: repeating-linear-gradient(45deg, #500000 0 4px, #140000 4px 8px) !important; }
-.wh-cog .yd-mark.empty { border-style: dashed !important; border-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 65%, transparent) !important; color: var(--cs-muted, #92a99c) !important; background: rgba(0, 0, 0, 0.6) !important; box-shadow: none !important; }
-.wh-cog .yd-mark:hover, .wh-cog .yd-mark.hl { filter: brightness(1.35); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 0 18px currentColor !important; }
-.wh-cog .yd-mark.sel { box-shadow: 0 0 0 2px #ffffff, 0 0 20px currentColor !important; }
+.wh-cog .yd-pin:hover, .wh-cog .yd-pin:has(.sel), .wh-cog .yd-pin:has(.hl) { z-index: 4; }
+
+/* Тактические октагональные узлы чертежа (без плоских кружков и наезжающих номеров) */
+.wh-cog .yd-mark {
+  --yd-c: var(--cs-rim-hi, var(--c-ffbf52));
+  --yd-bg1: color-mix(in srgb, var(--yd-c) 24%, #090d0b);
+  --yd-bg2: #050807;
+  position: relative; width: 30px; height: 30px; padding: 0; margin: 0;
+  display: grid; place-items: center; cursor: pointer; transform: none !important;
+  border-radius: 0 !important; border: none !important; background: transparent !important;
+  color: var(--yd-c) !important; box-shadow: none !important;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+  transition: filter .14s;
+}
+.wh-cog .yd-mark .yd-hex {
+  position: absolute; inset: 0; pointer-events: none;
+  clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--yd-c) 95%, #ffffff), var(--yd-c) 55%, color-mix(in srgb, var(--yd-c) 45%, #000000));
+  box-shadow: inset 0 0 6px color-mix(in srgb, var(--yd-c) 35%, transparent);
+}
+.wh-cog .yd-mark .yd-hex::after {
+  content: ""; position: absolute; inset: 2px;
+  clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%);
+  background: radial-gradient(circle at 38% 30%, var(--yd-bg1), var(--yd-bg2) 80%);
+}
+.wh-cog .yd-mark .wh-gi { position: relative; z-index: 2; width: 15px; height: 15px; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--yd-c) 55%, transparent)); }
+.wh-cog .yd-mark b {
+  position: absolute; right: -4px; bottom: -4px; z-index: 3;
+  min-width: 14px; height: 13px; padding: 0 3px;
+  display: grid; place-items: center;
+  clip-path: polygon(20% 0, 100% 0, 100% 80%, 80% 100%, 0 100%, 0 20%);
+  font: 700 calc(8.5px + var(--wfz, 0px))/1 var(--cog-font-data); font-variant-numeric: tabular-nums;
+  background: var(--yd-c); color: #050807;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.9);
+}
+.wh-cog .yd-mark.k-weapon {
+  --yd-c: #ff6b57;
+  --yd-bg1: #3b120e;
+  --yd-bg2: #0c0404;
+}
+.wh-cog .yd-mark.k-weapon .yd-hex {
+  clip-path: polygon(50% 0, 88% 12%, 100% 50%, 88% 88%, 50% 100%, 12% 88%, 0 50%, 12% 12%);
+}
+.wh-cog .yd-mark.k-weapon .yd-hex::after {
+  clip-path: polygon(50% 0, 88% 12%, 100% 50%, 88% 88%, 50% 100%, 12% 88%, 0 50%, 12% 12%);
+}
+.wh-cog .yd-mark.k-supplemental, .wh-cog .yd-mark.k-hold, .wh-cog .yd-mark.k-other, .wh-cog .yd-mark.k-history {
+  --yd-c: var(--cy, var(--c-74e8ff));
+  --yd-bg1: color-mix(in srgb, var(--cy, var(--c-74e8ff)) 22%, #071114);
+  --yd-bg2: #04090b;
+}
+.wh-cog .yd-mark.down {
+  --yd-c: #ff4545;
+  --yd-bg1: #4a0c0c;
+  --yd-bg2: #120202;
+}
+.wh-cog .yd-mark.empty {
+  --yd-c: color-mix(in srgb, var(--cs-rim, #c49c4e) 62%, transparent);
+  --yd-bg1: rgba(8, 12, 10, 0.72);
+  --yd-bg2: rgba(3, 5, 4, 0.78);
+  opacity: 0.72;
+}
+.wh-cog .yd-mark.empty .yd-hex { background: color-mix(in srgb, var(--cs-rim, #c49c4e) 42%, transparent); }
+.wh-cog .yd-mark.empty .wh-gi { opacity: 0.85; }
+.wh-cog .yd-mark:hover, .wh-cog .yd-mark.hl {
+  opacity: 1;
+  filter: brightness(1.22) drop-shadow(0 0 8px var(--yd-c));
+}
+.wh-cog .yd-mark.sel {
+  opacity: 1;
+  filter: brightness(1.25) drop-shadow(0 0 10px var(--yd-c)) drop-shadow(0 0 2px #ffffff);
+}
+.wh-cog .yd-mark.sel .yd-hex {
+  background: linear-gradient(145deg, #ffffff, var(--yd-c) 55%, #ffffff);
+}
 .wh-cog .yd-mark:focus, .wh-cog .yd-mark:active { outline: none; transform: none !important; }
 .wh-cog .yd-insp { position: sticky; top: 0; display: flex; flex-direction: column; gap: 9px; padding: 10px; border: 1px solid rgba(var(--cr-ffbf52), 0.25); background: linear-gradient(180deg, rgba(var(--cr-1e1408), 0.6), rgba(var(--cr-06080a), 0.55)); max-height: calc(100vh - 330px); overflow-y: auto; }
 .wh-cog .yd-ih { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(var(--cr-ffbf52), 0.2); }
@@ -855,42 +928,42 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 body.wh-anim-off .wh-cog .yd-pin-fx { animation: none !important; opacity: 0.75; }
 @media (prefers-reduced-motion: reduce) { .wh-cog .yd-pin-fx { animation: none !important; opacity: 0.75; } }
 
-/* Оформление самих кружков пинов по состоянию */
+/* Оформление тактических пинов по аварийному состоянию */
 .wh-cog .yd-mark.is-fire {
-  border-color: #ff6328 !important; color: #ffd48a !important;
-  background: radial-gradient(circle at 40% 35%, #8f220c, #240602 78%) !important;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 0 14px rgba(255, 99, 40, 0.75) !important;
+  --yd-c: #ff6328; --yd-bg1: #8f220c; --yd-bg2: #240602;
+  color: #ffd48a !important;
+  filter: drop-shadow(0 0 9px rgba(255, 99, 40, 0.8));
 }
 .wh-cog .yd-mark.is-depressurized {
-  border-color: #5ce6ff !important; color: #aef4ff !important;
-  background: radial-gradient(circle at 40% 35%, #0e4a5e, #04151e 78%) !important;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 0 12px rgba(92, 230, 255, 0.65) !important;
+  --yd-c: #5ce6ff; --yd-bg1: #0e4a5e; --yd-bg2: #04151e;
+  color: #aef4ff !important;
+  filter: drop-shadow(0 0 9px rgba(92, 230, 255, 0.7));
 }
 .wh-cog .yd-mark.is-damaged {
-  border-color: #f2b84b !important; color: #ffe09a !important;
-  background: repeating-linear-gradient(45deg, #4a3108 0 4px, #191003 4px 8px) !important;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 0 10px rgba(242, 184, 75, 0.55) !important;
+  --yd-c: #f2b84b; --yd-bg1: #4a3108; --yd-bg2: #191003;
+  color: #ffe09a !important;
+  filter: drop-shadow(0 0 8px rgba(242, 184, 75, 0.65));
 }
 .wh-cog .yd-mark.is-unpowered {
-  border-style: dashed !important; border-color: #8395a7 !important; color: #9eb0c2 !important;
-  background: radial-gradient(circle at 40% 35%, #232a32, #0b0e12 78%) !important;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.75) !important; opacity: 0.78;
+  --yd-c: #8395a7; --yd-bg1: #232a32; --yd-bg2: #0b0e12;
+  color: #9eb0c2 !important;
+  opacity: 0.78;
 }
 .wh-cog .yd-mark.is-destroyed {
-  border-color: #d62839 !important; color: #ff7a86 !important;
-  background: radial-gradient(circle at 40% 35%, #3a060b, #100204 80%) !important;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(214, 40, 57, 0.65) !important;
+  --yd-c: #d62839; --yd-bg1: #3a060b; --yd-bg2: #100204;
+  color: #ff7a86 !important;
+  filter: drop-shadow(0 0 8px rgba(214, 40, 57, 0.7));
 }
 .wh-cog .yd-mark.is-destroyed::before,
 .wh-cog .yd-mark.is-destroyed::after {
-  content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px;
-  background: rgba(255, 68, 84, 0.78); pointer-events: none;
+  content: ""; position: absolute; left: 50%; top: 50%; z-index: 4; width: 22px; height: 2px;
+  background: rgba(255, 68, 84, 0.82); pointer-events: none;
 }
 .wh-cog .yd-mark.is-destroyed::before { transform: translate(-50%, -50%) rotate(45deg); }
 .wh-cog .yd-mark.is-destroyed::after { transform: translate(-50%, -50%) rotate(-45deg); }
 
 .wh-cog .yd-mark-st {
-  position: absolute; left: -7px; bottom: -7px; width: 15px; height: 15px; border-radius: 50%;
+  position: absolute; left: -6px; top: -6px; z-index: 4; width: 15px; height: 15px; border-radius: 50%;
   display: grid; place-items: center; font-size: 8.5px; pointer-events: none;
   border: 1px solid rgba(0, 0, 0, 0.85); color: #120804;
 }

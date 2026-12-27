@@ -19,15 +19,28 @@ import {
   readShipDamageLog
 } from "./ship/damage-control.mjs";
 
+// Координаты на тактическом чертеже (320×530): корпус по оси x=0.50,
+// бортовые батареи и улучшения — по фланговым рельсам с выносными линиями.
+const STAGE_W = 320;
+const STAGE_H = 530;
 const SPOT = {
-  occulum: [0.34, 0.25], astropath: [0.66, 0.25],
-  augur: [0.5, 0.07], bridge: [0.5, 0.3], voidShield: [0.5, 0.42], gellar: [0.5, 0.52],
-  lifeSustainer: [0.5, 0.6], quarters: [0.5, 0.67], hold: [0.5, 0.75], warp: [0.5, 0.83], drive: [0.5, 0.93],
-  supplemental: [0.5, 0.5], other: [0.5, 0.5]
+  augur:         [0.50, 0.06],
+  occulum:       [0.34, 0.21],
+  astropath:     [0.66, 0.21],
+  bridge:        [0.50, 0.26],
+  voidShield:    [0.50, 0.42],
+  gellar:        [0.50, 0.51],
+  lifeSustainer: [0.50, 0.60],
+  quarters:      [0.50, 0.69],
+  hold:          [0.50, 0.78],
+  warp:          [0.50, 0.87],
+  drive:         [0.50, 0.94],
+  supplemental:  [0.12, 0.20],
+  other:         [0.12, 0.20]
 };
-const ARC_SPOT = { prow: [0.5, 0.15], dorsal: [0.5, 0.37], port: [0.18, 0.47], star: [0.82, 0.47], keel: [0.5, 0.58], "": [0.5, 0.25] };
+const ARC_SPOT = { prow: [0.50, 0.14], dorsal: [0.50, 0.34], port: [0.13, 0.48], star: [0.87, 0.48], keel: [0.50, 0.74], "": [0.26, 0.34] };
 export const ESSENTIAL = ["bridge", "augur", "voidShield", "gellar", "lifeSustainer", "quarters", "warp", "drive", "occulum", "astropath"];
-const GI = { occulum: "eye", astropath: "radar-dish", drive: "rocket-thruster", warp: "vortex", gellar: "magic-shield", voidShield: "energy-shield", bridge: "watchtower",
+const GI = { occulum: "third-eye", astropath: "radar-dish", drive: "rocket-thruster", warp: "vortex", gellar: "magic-shield", voidShield: "energy-shield", bridge: "watchtower",
   lifeSustainer: "lungs", quarters: "night-sleep", augur: "radar-dish", weapon: "crosshair", hold: "cargo-crate",
   history: "cog", supplemental: "spanner", other: "cog", hull: "space-shuttle" };
 const WT_GI = { macrobattery: "bright-explosion", lance: "lightning-helix", nova: "sun", torpedo: "rocket", bay: "jet-fighter", other: "crosshair" };
@@ -78,27 +91,104 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
     };
   };
 
-  // ── маркеры на корпусе ──
-  const pins = [], used = {};
-  const place = (key, base) => {
-    const n = used[key] = (used[key] || 0) + 1;
-    if (n === 1) return base;
-    const k = Math.ceil((n - 1) / 2) * 0.15 * ((n % 2) ? 1 : -1);
-    return [Math.max(0.08, Math.min(0.92, base[0] + k)), base[1] + 0.015 * (n - 1)];
-  };
-  let num = 0, supIdx = 0;
+  // ── маркеры на корпусе: симметричная ось + вертикальные борта + внешние рельсы ──
+  const pins = [];
+  let num = 0;
   const numOf = new Map();
   const order = [...ESSENTIAL, "weapon", "hold", "supplemental", "other", "history"];
   const sorted = comps.filter(i => i.system.kind !== "hull").sort((a, b) => order.indexOf(a.system.kind) - order.indexOf(b.system.kind));
+
+  // Группируем по зонам заранее, чтобы симметрично расставлять пары/тройки без перекосов.
+  const buckets = new Map();
+  const extraItems = [];
   for (const it of sorted) {
-    const k = it.system.kind;
-    let pos;
-    if (k === "weapon") { const arc = it.system.weapon?.arc || ""; pos = place(`w:${arc}`, ARC_SPOT[arc] || ARC_SPOT[""]); }
-    else if (!SPOT[k] || k === "supplemental" || k === "other") { pos = [(supIdx % 2) ? 0.7 : 0.3, 0.2 + (supIdx % 8) * 0.085]; supIdx++; }
-    else pos = place(k, SPOT[k]);
     numOf.set(it.id, ++num);
-    pins.push({ ...node(it), n: num, x: +(pos[0] * 100).toFixed(1), y: +(pos[1] * 100).toFixed(1) });
+    const k = it.system.kind;
+    if (k === "weapon") {
+      const rawArc = it.system.weapon?.arc || "";
+      const arcKey = (it.system.weapon?.wType === "bay" || !ARC_ABBR[rawArc]) ? "" : rawArc;
+      const bk = `w:${arcKey}`;
+      if (!buckets.has(bk)) buckets.set(bk, []);
+      buckets.get(bk).push(it);
+    } else if (!SPOT[k] || k === "supplemental" || k === "other" || k === "history") {
+      extraItems.push(it);
+    } else {
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(it);
+    }
   }
+
+  const pushPin = (it, pos, anchor = null) => {
+    const p = {
+      ...node(it),
+      n: numOf.get(it.id),
+      x: +(pos[0] * 100).toFixed(1),
+      y: +(pos[1] * 100).toFixed(1),
+      anchor: anchor ? [+(anchor[0] * 100).toFixed(1), +(anchor[1] * 100).toFixed(1)] : null
+    };
+    pins.push(p);
+  };
+
+  // 1) Осевые узлы, носовые/надпалубные/килевые и бортовые батареи.
+  for (const [bk, list] of buckets) {
+    const count = list.length;
+    if (bk === "w:port" || bk === "w:star") {
+      const isPort = bk === "w:port";
+      const x = isPort ? 0.13 : 0.87;
+      const ax = isPort ? 0.40 : 0.60;
+      const stepY = count >= 4 ? 0.088 : 0.105;
+      const startY = 0.485 - ((count - 1) * stepY) / 2;
+      list.forEach((it, idx) => {
+        const y = Math.max(0.24, Math.min(0.76, startY + idx * stepY));
+        pushPin(it, [x, y], [ax, y]);
+      });
+    } else if (bk === "w:") {
+      list.forEach((it, idx) => {
+        const isLeft = idx % 2 === 0;
+        const row = Math.floor(idx / 2);
+        const x = isLeft ? 0.25 : 0.75;
+        const y = Math.min(0.84, 0.34 + row * 0.11);
+        pushPin(it, [x, y], [isLeft ? 0.43 : 0.57, y]);
+      });
+    } else {
+      const isW = bk.startsWith("w:");
+      const base = isW ? (ARC_SPOT[bk.slice(2)] || ARC_SPOT[""]) : (SPOT[bk] || [0.50, 0.50]);
+      const stepX = count === 2 ? 0.165 : (count === 3 ? 0.145 : 0.125);
+      const startX = base[0] - ((count - 1) * stepX) / 2;
+      list.forEach((it, idx) => {
+        const x = Math.max(0.22, Math.min(0.78, startX + idx * stepX));
+        pushPin(it, [x, base[1]], null);
+      });
+    }
+  }
+
+  // 2) Улучшения / доп. отсеки — ровные фланговые рельсы (обходят занятые бортовые батареи).
+  if (extraItems.length) {
+    const hasPortGuns = (buckets.get("w:port")?.length || 0) > 0;
+    const hasStarGuns = (buckets.get("w:star")?.length || 0) > 0;
+    const leftYs = hasPortGuns ? [0.14, 0.26, 0.67, 0.78, 0.89] : [0.16, 0.28, 0.42, 0.56, 0.70, 0.84];
+    const rightYs = hasStarGuns ? [0.14, 0.26, 0.67, 0.78, 0.89] : [0.16, 0.28, 0.42, 0.56, 0.70, 0.84];
+    const railSlots = [];
+    const maxSlots = Math.max(leftYs.length, rightYs.length);
+    for (let i = 0; i < maxSlots; i++) {
+      if (i < leftYs.length) railSlots.push([0.12, leftYs[i], 0.43]);
+      if (i < rightYs.length) railSlots.push([0.88, rightYs[i], 0.57]);
+    }
+    extraItems.forEach((it, idx) => {
+      const slot = railSlots[idx];
+      if (slot) {
+        const [x, y, ax] = slot;
+        const ay = Math.max(0.16, Math.min(0.86, y));
+        pushPin(it, [x, y], [ax, ay]);
+      } else {
+        const overflow = idx - railSlots.length;
+        const isLeft = overflow % 2 === 0;
+        const y = Math.min(0.92, 0.20 + Math.floor(overflow / 2) * 0.11);
+        pushPin(it, [isLeft ? 0.26 : 0.74, y], [isLeft ? 0.44 : 0.56, y]);
+      }
+    });
+  }
+
   const withN = (it, extra) => ({ ...node(it, extra), n: numOf.get(it.id) });
 
   // ── гнёзда ──
@@ -154,15 +244,41 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
       label: sel.arc ? `Орудие · ${ARC_LABEL[sel.arc]}` : (KIND_LABELS[kind] || kind) };
   }
 
-  const emptyPins = essential.filter(e => e.empty).map(e => ({ kind: e.kind, label: e.label, gi: e.gi, x: SPOT[e.kind][0] * 100, y: SPOT[e.kind][1] * 100, sel: e.sel }));
-  spreadPins([...pins, ...emptyPins], model ? model.w / model.h : 1 / 3);
+  const emptyPins = essential.filter(e => e.empty).map(e => ({ kind: e.kind, label: e.label, gi: e.gi, x: +(SPOT[e.kind][0] * 100).toFixed(1), y: +(SPOT[e.kind][1] * 100).toFixed(1), sel: e.sel }));
+  spreadPins([...pins, ...emptyPins]);
+
+  // Выносные линии для фланговых узлов (бортовые батареи и улучшения) — в координатах 320×530 с чистым 45° изломом.
+  const leaders = [];
+  for (const p of pins) {
+    if (!p.anchor) continue;
+    const x1 = +(p.x / 100 * STAGE_W).toFixed(1);
+    const y1 = +(p.y / 100 * STAGE_H).toFixed(1);
+    const ax = +(p.anchor[0] / 100 * STAGE_W).toFixed(1);
+    const ay = +(p.anchor[1] / 100 * STAGE_H).toFixed(1);
+    if (Math.hypot(ax - x1, ay - y1) < 18) continue;
+    const isLeft = x1 < STAGE_W / 2;
+    const dy = ay - y1;
+    const bend = Math.min(Math.abs(ax - x1) * 0.45, Math.abs(dy));
+    const elbowX = +(isLeft ? ax - Math.max(10, bend) : ax + Math.max(10, bend)).toFixed(1);
+    leaders.push({
+      id: p.id,
+      kind: p.kind,
+      sel: p.sel,
+      down: p.down,
+      hazardClass: p.hazardClass,
+      points: `${x1},${y1} ${elbowX},${y1} ${ax},${ay}`,
+      ax,
+      ay
+    });
+  }
+
   const hazards = summarizeShipHazards(actor);
   const recentDamageLog = readShipDamageLog(actor);
 
   return {
     model, hasModel: !!model, aspect: model ? `${model.w} / ${model.h}` : "1 / 3",
     hull: hull ? withN(hull, { sel: sel?.t === "node" && sel.id === hull.id }) : null,
-    pins, essential, weapons, loose, looseGuns, looseBays, looseGunsCount: looseGuns.length, extras, insp, emptyPins,
+    pins, leaders, essential, weapons, loose, looseGuns, looseBays, looseGunsCount: looseGuns.length, extras, insp, emptyPins,
     hazards, recentDamageLog,
     models: Object.entries(SHIP_MODELS).filter(([, m]) => m.cls !== "craft").map(([k, m]) => ({ key: k, label: m.label, faction: m.faction })),
     modelGroups: (() => {
@@ -183,14 +299,14 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
 
 /** Картинка модели в координатах SVG схемы «Мостика» (viewBox −50 −20 220 290, корпус по оси x=60). */
 /**
- * Разводит маркеры, чтобы кружки не наслаивались: итеративное отталкивание в пикселях
- * эталонной схемы (высота 640, ширина по пропорциям модели), координаты остаются в %.
- * Маркер тянется к своему месту пружиной — уходит ровно настолько, насколько нужно.
+ * Разводит маркеры, чтобы узлы и их индексы никогда не наслаивались:
+ * итеративное отталкивание в координатах тактической камеры (320×530),
+ * минимальная дистанция 40 px при размере узла 30 px.
  */
-function spreadPins(list, aspect) {
+function spreadPins(list) {
   if (list.length < 2) return;
-  const H = 640, W = Math.max(160, H * aspect), D = 40, SIDE = Math.max(60, W * 0.4);
-  const P = list.map(p => ({ p, x: p.x / 100 * W, y: p.y / 100 * H, ax: p.x / 100 * W, ay: p.y / 100 * H }));
+  const W = STAGE_W, H = STAGE_H, D = 40, PAD_X = 22, PAD_Y = 20;
+  const P = list.map(p => ({ p, x: (p.x / 100) * W, y: (p.y / 100) * H, ax: (p.x / 100) * W, ay: (p.y / 100) * H }));
   for (let it = 0; it < 120; it++) {
     let moved = false;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
@@ -202,13 +318,13 @@ function spreadPins(list, aspect) {
       a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push; moved = true;
     }
     for (const q of P) {
-      q.x += (q.ax - q.x) * 0.04; q.y += (q.ay - q.y) * 0.04;   // пружина к месту узла
-      q.x = Math.min(W + SIDE, Math.max(-SIDE, q.x));           // узкий корпус — можно уйти на поле по бокам
-      q.y = Math.min(H - 16, Math.max(16, q.y));
+      q.x += (q.ax - q.x) * 0.06; q.y += (q.ay - q.y) * 0.06;
+      q.x = Math.min(W - PAD_X, Math.max(PAD_X, q.x));
+      q.y = Math.min(H - PAD_Y, Math.max(PAD_Y, q.y));
     }
     if (!moved && it > 4) break;
   }
-  for (const q of P) { q.p.x = +(q.x / W * 100).toFixed(1); q.p.y = +(q.y / H * 100).toFixed(1); }
+  for (const q of P) { q.p.x = +((q.x / W) * 100).toFixed(1); q.p.y = +((q.y / H) * 100).toFixed(1); }
 }
 
 export function schemImage(model) {
