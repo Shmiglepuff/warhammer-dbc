@@ -128,27 +128,27 @@ export const NECRON_SUBRACES = [
 
 /** 1d20 Отголоски Времени Плоти (опциональная таблица, заменяет Стремления Корбука, стр. 15). */
 export const NECRON_ECHOES_OF_FLESH = [
-  { id: "none", roll: 0, name: "Без отголоска (базовые характеристики)", stats: {}, skills: [], desc: "Пропустить таблицу ради чистых базовых характеристик." },
-  { id: "echo_1", roll: 1, name: "1. Полководец Династии", stats: { ws: 3, fel: -3 }, altStat: ["ws", "bs"], skills: ["Command +0"], desc: "+3 WS или BS, −3 F, Command +0." },
-  { id: "echo_2", roll: 2, name: "2. Придворный Интриган", stats: { fel: 3, s: -3 }, skills: ["Deceive +0 или Charm +0"], desc: "+3 F, −3 S, Deceive +0 или Charm +0." },
-  { id: "echo_3", roll: 3, name: "3. Магистр-Звездочёт", stats: { int: 3, s: -3 }, skills: ["Scholastic Lore (Astromancy) +0"], desc: "+3 I, −3 S, Scholastic Lore (Astromancy) +0." },
-  { id: "echo_4", roll: 4, name: "4. Зодчий Гробниц", stats: { t: 3, ag: -3 }, skills: ["Trade (Necrodermis) +0"], desc: "+3 T, −3 A, Trade (Necrodermis) +0." },
-  { id: "echo_5", roll: 5, name: "5. Судья Триархии", stats: { int: 3, fel: -3 }, skills: ["Intimidate +0"], desc: "+3 I, −3 F, Intimidate +0, +5 против Дисфорака." },
-  { id: "echo_6", roll: 6, name: "6. Царский Гвардеец", stats: { s: 3, int: -3 }, skills: ["Parry +0"], desc: "+3 S, −3 I, Parry +0." },
-  { id: "echo_7", roll: 7, name: "7. Охотник Смертных Зверей", stats: { per: 3, fel: -3 }, skills: ["Stealth +0 или Survival +0"], desc: "+3 P, −3 F, Stealth +0 или Survival +0." },
-  { id: "echo_8", roll: 8, name: "8. Хранитель Хроник", stats: { int: 3, ws: -3 }, skills: ["Commerce +0 или Scholastic Lore (Legends) +0"], desc: "+3 I, −3 WS, Commerce +0 или Scholastic Lore (Legends) +0." },
-  { id: "echo_9", roll: 9, name: "9. Опальный Изгнанник", stats: { ag: 3, inf: -3 }, skills: ["Dodge +0", "Linguistics (1 чужой язык) +0"], desc: "+3 A, −3 Inf, Dodge +0 и +1 язык чужаков." },
-  { id: "echo_10", roll: 10, name: "10. Навигатор Медленных Ковчегов", stats: { per: 3, s: -3 }, skills: ["Navigation (Stellar) +0"], desc: "+3 P, −3 S, Navigation (Stellar) +0." },
-  { id: "echo_11", roll: 11, name: "11. Хранитель Солнечных Садов", stats: { fel: 3, t: -3 }, skills: ["Scrutiny +0"], desc: "+3 F, −3 T, Scrutiny +0." },
-  { id: "echo_12", roll: 12, name: "12. Смотритель Биопечей", stats: { t: 3, fel: -3 }, skills: ["Tech-Use +0 или Intimidate +0"], desc: "+3 T, −3 F, Tech-Use +0 или Intimidate +0." },
-  { id: "echo_13", roll: 13, name: "13. Мастер Погребальных Масок", stats: { int: 3, ag: -3 }, skills: ["Trade (Armourer) +0"], desc: "+3 I, −3 A, Trade (Armourer) +0." },
-  { id: "echo_14", roll: 14, name: "14. Инженер Дольменных Врат", stats: { int: 3, fel: -3 }, skills: ["Forbidden Lore (Warp) +0 или Security +0"], desc: "+3 I, −3 F, Forbidden Lore (Warp) +0 или Security +0." },
-  { id: "echo_15", roll: 15, name: "15. Командир Боевых Колесниц", stats: { ag: 3, t: -3 }, skills: ["Operate (Surface или Aeronautica) +0"], desc: "+3 A, −3 T, Operate (Surface или Aeronautica) +0." },
-  { id: "echo_16", roll: 16, name: "16. Дуэлянт Кодекса", stats: { ws: 3, bs: -3 }, skills: ["Common Lore (Triarch Code) +0"], desc: "+3 WS, −3 BS, Common Lore (Triarch Code) +0." },
-  { id: "echo_17", roll: 17, name: "17. Кузнец Звёздных Орудий", stats: { bs: 3, fel: -3 }, skills: ["Trade (Weaponsmith) +0"], desc: "+3 BS, −3 F, Trade (Weaponsmith) +0." },
-  { id: "echo_18", roll: 18, name: "18. Посланник Войн Отделения", stats: { fel: 3, ws: -3 }, skills: ["Inquiry +0 или Linguistics (1 чужой язык) +0"], desc: "+3 F, −3 WS, Inquiry +0 или Linguistics (1 чужой язык) +0." },
-  { id: "echo_19", roll: 19, name: "19. Надсмотрщик Склепов", stats: { t: 3, ag: -3 }, skills: ["Awareness +0"], desc: "+3 T, −3 A, Awareness +0." },
-  { id: "echo_20", roll: 20, name: "20. Сбой Биопереноса", stats: { int: 3 }, skills: ["Любой навык +0"], degradation: 10, desc: "+3 к любой хар-ке (кроме W/Inf), +1 навык на выбор; старт с +10 Деградации Энграммы и 1 Причудой." },
+  { id: "none", roll: 0, name: "Без отголоска (базовые характеристики)", stats: {}, skills: [], desc: "Пропустить таблицу ради чистых базовых характеристик.", note: "Пропустить таблицу ради чистых базовых характеристик." },
+  { id: "echo_1", roll: 1, name: "1. Полководец Династии", stats: { ws: 3, fel: -3 }, altStat: ["ws", "bs"], skills: ["Command +0"], desc: "+3 WS или BS, −3 F, Command +0.", note: "Память о маршах Войны в Небесах." },
+  { id: "echo_2", roll: 2, name: "2. Придворный Интриган", stats: { fel: 3, s: -3 }, skills: ["Deceive +0 или Charm +0"], desc: "+3 F, −3 S, Deceive +0 или Charm +0.", note: "Привычка искать яд в каждой чаше." },
+  { id: "echo_3", roll: 3, name: "3. Магистр-Звездочёт", stats: { int: 3, s: -3 }, skills: ["Scholastic Lore (Astromancy) +0"], desc: "+3 I, −3 S, Scholastic Lore (Astromancy) +0.", note: "Читает древние звёздные карты." },
+  { id: "echo_4", roll: 4, name: "4. Зодчий Гробниц", stats: { t: 3, ag: -3 }, skills: ["Trade (Necrodermis) +0"], desc: "+3 T, −3 A, Trade (Necrodermis) +0.", note: "Чувствует геометрию крипт и стен." },
+  { id: "echo_5", roll: 5, name: "5. Судья Триархии", stats: { int: 3, fel: -3 }, skills: ["Intimidate +0"], desc: "+3 I, −3 F, Intimidate +0, +5 против Дисфорака.", note: "+5 против Дисфорака; холодная строгость закона." },
+  { id: "echo_6", roll: 6, name: "6. Царский Гвардеец", stats: { s: 3, int: -3 }, skills: ["Parry +0"], desc: "+3 S, −3 I, Parry +0.", note: "Рефлексы телохранителя сильнее миллионов лет стазиса." },
+  { id: "echo_7", roll: 7, name: "7. Охотник Смертных Зверей", stats: { per: 3, fel: -3 }, skills: ["Stealth +0 или Survival +0"], desc: "+3 P, −3 F, Stealth +0 или Survival +0.", note: "Терпение ночного хищника." },
+  { id: "echo_8", roll: 8, name: "8. Хранитель Хроник", stats: { int: 3, ws: -3 }, skills: ["Commerce +0 или Scholastic Lore (Legends) +0"], desc: "+3 I, −3 WS, Commerce +0 или Scholastic Lore (Legends) +0.", note: "Страсть к древним архивам." },
+  { id: "echo_9", roll: 9, name: "9. Опальный Изгнанник", stats: { ag: 3, inf: -3 }, skills: ["Dodge +0", "Linguistics (1 чужой язык) +0"], desc: "+3 A, −3 Inf, Dodge +0 и +1 язык чужаков.", note: "Привычка полагаться лишь на себя." },
+  { id: "echo_10", roll: 10, name: "10. Навигатор Медленных Ковчегов", stats: { per: 3, s: -3 }, skills: ["Navigation (Stellar) +0"], desc: "+3 P, −3 S, Navigation (Stellar) +0.", note: "Вёл факельные корабли Некронтир сквозь вечную тьму." },
+  { id: "echo_11", roll: 11, name: "11. Хранитель Солнечных Садов", stats: { fel: 3, t: -3 }, skills: ["Scrutiny +0"], desc: "+3 F, −3 T, Scrutiny +0.", note: "Помнит последний цветущий оазис под ядовитым солнцем родного мира." },
+  { id: "echo_12", roll: 12, name: "12. Смотритель Биопечей", stats: { t: 3, fel: -3 }, skills: ["Tech-Use +0 или Intimidate +0"], desc: "+3 T, −3 F, Tech-Use +0 или Intimidate +0.", note: "Видел, как его родной город входил в изумрудный огонь." },
+  { id: "echo_13", roll: 13, name: "13. Мастер Погребальных Масок", stats: { int: 3, ag: -3 }, skills: ["Trade (Armourer) +0"], desc: "+3 I, −3 A, Trade (Armourer) +0.", note: "Ваял золотые лики для усыпальниц умирающих Фаэронов." },
+  { id: "echo_14", roll: 14, name: "14. Инженер Дольменных Врат", stats: { int: 3, fel: -3 }, skills: ["Forbidden Lore (Warp) +0 или Security +0"], desc: "+3 I, −3 F, Forbidden Lore (Warp) +0 или Security +0.", note: "Вскрывал чужие тропы Паутины." },
+  { id: "echo_15", roll: 15, name: "15. Командир Боевых Колесниц", stats: { ag: 3, t: -3 }, skills: ["Operate (Surface или Aeronautica) +0"], desc: "+3 A, −3 T, Operate (Surface или Aeronautica) +0.", note: "Лихой ас Войн Отделения." },
+  { id: "echo_16", roll: 16, name: "16. Дуэлянт Кодекса", stats: { ws: 3, bs: -3 }, skills: ["Common Lore (Triarch Code) +0"], desc: "+3 WS, −3 BS, Common Lore (Triarch Code) +0.", note: "Решал династические споры честной сталью." },
+  { id: "echo_17", roll: 17, name: "17. Кузнец Звёздных Орудий", stats: { bs: 3, fel: -3 }, skills: ["Trade (Weaponsmith) +0"], desc: "+3 BS, −3 F, Trade (Weaponsmith) +0.", note: "Настраивал первые прототипы гаусс-оружия." },
+  { id: "echo_18", roll: 18, name: "18. Посланник Войн Отделения", stats: { fel: 3, ws: -3 }, skills: ["Inquiry +0 или Linguistics (1 чужой язык) +0"], desc: "+3 F, −3 WS, Inquiry +0 или Linguistics (1 чужой язык) +0.", note: "Выкупал мир для обречённых домов." },
+  { id: "echo_19", roll: 19, name: "19. Надсмотрщик Склепов", stats: { t: 3, ag: -3 }, skills: ["Awareness +0"], desc: "+3 T, −3 A, Awareness +0.", note: "Охранял родовые мавзолеи ещё до того, как в них легли сами Некроны." },
+  { id: "echo_20", roll: 20, name: "20. Сбой Биопереноса", stats: { int: 3 }, skills: ["Любой навык +0"], degradation: 10, desc: "+3 к любой хар-ке (кроме W/Inf), +1 навык на выбор; старт с +10 Деградации Энграммы и 1 Причудой.", note: "+3 к любой хар-ке (кроме W/Inf), +1 навык на выбор; старт с +10 Деградации Энграммы и 1 Причудой." },
 ];
 
 // Совместимость со старыми именами экспортов
@@ -157,13 +157,28 @@ export const NECRON_ASPIRATIONS = NECRON_TRIARCH_PRINCIPLES;
 export const NECRON_CHARGEN_DYNASTIES = NECRON_DYNASTIES;
 export const NECRON_QUIRKS = NECRON_DEGRADATION_QUIRKS;
 
-/** 20 безобидных ролевых привычек Бессмертного (стр. 17, без штрафов). */
+/** 20 безобидных ролевых привычек Бессмертного (Liber Aeternum, стр. 17, без штрафов). */
 export const NECRON_BENIGN_QUIRKS = [
-  "Фантомный Вдох", "Преклонение перед Счётом Веков", "Пословицы Времени Плоти", "Любимец-Скарабей",
-  "Педантичный Полировщик", "Ценитель Древних Пьес", "Коллекционер Безделушек Смертных", "Боязнь Неровных Полов",
-  "Задержка Перевода", "Ритуал Бессмысленной Трапезы", "Безукоризненная Осанка", "Хронист Чужих Титулов",
-  "Нелюбовь к Бессмысленному Шуму", "Немой Диалог с Подразумом", "Презрение к Пороху и Маслу", "Точный Отсчёт Долгов",
-  "Странная Сентиментальность к Звёздам", "Профессиональная Вежливость к Равным", "Привычка Щёлкать Суставами", "Тайная Тоска по Плоти",
+  { id: "quirk_1",  roll: 1,  name: "Фантомный Вдох", desc: "Перед важной фразой непроизвольно расширяет рёберные пластины и издаёт тихий шипящий «вдох» через вокс-решётку." },
+  { id: "quirk_2",  roll: 2,  name: "Преклонение перед Счётом Веков", desc: "Постоянно путает масштабы смертных: обещает «вернуться через мгновение» (имея в виду три года) и искренне удивляется, что знакомый человек постарел." },
+  { id: "quirk_3",  roll: 3,  name: "Пословицы Времени Плоти", desc: "Использует телесные идиомы мёртвой эпохи («печень ноет от твоей глупости», «выпью за твою кончину»), не замечая иронии." },
+  { id: "quirk_4",  roll: 4,  name: "Любимец-Скарабей", desc: "Обращается к одному конкретному Каноптеку по имени давно умершей охотничьей гончей Некронтир и сердится, если его называют «машиной»." },
+  { id: "quirk_5",  roll: 5,  name: "Педантичный Полировщик", desc: "После каждой схватки первым делом стирает с панциря чужую кровь и прах, считая нечищеный некродермис признаком варварства." },
+  { id: "quirk_6",  roll: 6,  name: "Ценитель Древних Пьес", desc: "Цитирует десятилетние исторические драмы Войны в Небесах (вроде «Войны при Кантаре») и оценивает вражеских командиров как неудачных актёров." },
+  { id: "quirk_7",  roll: 7,  name: "Коллекционер Безделушек Смертных", desc: "Тайком собирает абсурдные мелочи молодых рас — механические часы, игральные кости, гвардейские кружки — «для изучения примитивной культуры»." },
+  { id: "quirk_8",  roll: 8,  name: "Боязнь Неровных Полов", desc: "Убеждён, что трещины в камне и кривая кладка Империума оскорбляют глаз зодчего, и демонстративно обходит покосившиеся плиты." },
+  { id: "quirk_9",  roll: 9,  name: "Задержка Перевода", desc: "Перед ответом на Готике выдерживает ледяную трёхсекундную паузу, демонстративно подбирая слова «достойные высокого слога»." },
+  { id: "quirk_10", roll: 10, name: "Ритуал Бессмысленной Трапезы", desc: "На переговорах ставит перед собой кубок с лучшим вином хозяина, оценивает аромат сенсорами и ни разу к нему не прикасается." },
+  { id: "quirk_11", roll: 11, name: "Безукоризненная Осанка", desc: "Никогда не садится в присутствии смертных, чтобы не «опускаться на уровень короткоживущих»." },
+  { id: "quirk_12", roll: 12, name: "Хронист Чужих Титулов", desc: "Запоминает полные звания и родословные вражеских офицеров и перед выстрелом торжественно зачитывает их приговор." },
+  { id: "quirk_13", roll: 13, name: "Нелюбовь к Бессмысленному Шуму", desc: "Раздражается от человеческого дыхания, кашля и скрипа сапог, называя это «акустическим мусором биологии»." },
+  { id: "quirk_14", roll: 14, name: "Немой Диалог с Подразумом", desc: "Посреди разговора замирает на пару секунд, споря внутри себя с архивным Подразумом, после чего отвечает с неожиданной переменой интонации." },
+  { id: "quirk_15", roll: 15, name: "Презрение к Пороху и Маслу", desc: "С брезгливым любопытством осматривает болтеры и цепи Астартес, сравнивая их с каменными топорами." },
+  { id: "quirk_16", roll: 16, name: "Точный Отсчёт Долгов", desc: "Ведёт в памяти гроссбух малейших одолжений и оскорблений — вплоть до того, кто первым не уступил дорогу в коридоре два года назад." },
+  { id: "quirk_17", roll: 17, name: "Странная Сентиментальность к Звёздам", desc: "В редкие минуты покоя подолгу смотрит на ночное небо планеты, сверяя, какие созвездия успели погаснуть за время Великого Сна." },
+  { id: "quirk_18", roll: 18, name: "Профессиональная Вежливость к Равным", desc: "Беспощаден к солдатам, но искренне кланяется достойному дуэлянту или мудрому вражескому генералу перед началом боя." },
+  { id: "quirk_19", roll: 19, name: "Привычка Щёлкать Суставами", desc: "В минуты скуки или злости ритмично сжимает фаланги пальцев с сухим металлическим щелчком." },
+  { id: "quirk_20", roll: 20, name: "Тайная Тоска по Плоти", desc: "Бережёт засушенный цветок, обломок янтаря или запись ветра мёртвой планеты — но уничтожит любого, кто узнает об этой слабости." },
 ];
 
 /** 9 Базовых Архетипов Некронов со Ступенями Пробуждения Касты (стр. 21–27). */
@@ -719,7 +734,7 @@ export function computeNecronOriginBundle(state = {}, opts = {}) {
   const originTraits = [
     ...(subraceChassis?.traits || []),
     ...(subrace.traits || []),
-    ...(echo.id !== "none" && echo.note ? [`Отголосок Времени Плоти (${echo.name}): ${echo.note}`] : []),
+    ...(echo.id !== "none" && (echo.note || echo.desc) ? [`Отголосок Времени Плоти (${echo.name}): ${echo.note || echo.desc}`] : []),
     `Кодекс «${dynasty.codeName}»: ${dynasty.code}`,
     ...(quirk ? [`Причуда Энграммы (${quirk.name}): ${quirk.desc}`] : []),
   ];

@@ -126,13 +126,15 @@ export class CharGenNecronOriginMixin {
       const cardsHtml = NECRON_ECHOES_OF_FLESH.map(e => {
         const on = e.id === nb.echo.id;
         const mods = Object.entries(e.stats || {}).map(([k, v]) => `${CHARACTERISTICS[k]?.abbr || k} ${fmtSigned(v)}`).join(", ");
-        return `<a class="cg-ael-card ${on ? "on" : ""}" data-nec-echo="${esc(e.id)}" data-tooltip="${esc(e.note || "")}">
+        const note = e.note || e.desc || "";
+        const label = e.roll && !String(e.name || "").startsWith(`${e.roll}.`) ? `${e.roll}. ${e.name}` : e.name;
+        return `<a class="cg-ael-card ${on ? "on" : ""}" data-nec-echo="${esc(e.id)}" data-tooltip="${esc(note)}">
           <span class="cg-ael-card-head">
-            <b>${e.roll ? `${e.roll}. ` : ""}${esc(e.name)}</b>
+            <b>${esc(label)}</b>
             ${e.degradation ? `<span class="cg-tag warn">+${e.degradation} Дегр.</span>` : ""}
           </span>
           <span class="cg-ael-chars">${esc([mods, ...(e.skills || [])].filter(Boolean).join(" · ") || "Без изменений")}</span>
-          <small>${esc(e.note || "")}</small>
+          <small>${esc(note)}</small>
         </a>`;
       }).join("");
       tabBody = `<div class="cg-ael-bar">
@@ -146,16 +148,16 @@ export class CharGenNecronOriginMixin {
         <small>${esc(pr.dynasties)} · враждебный: ${esc(pr.hostile)}</small>
       </a>`).join("");
       const quirkCards = NECRON_BENIGN_QUIRKS.map(q => `<a class="cg-sub ${S.necronQuirk === q.id ? "on" : ""}" data-nec-quirk="${esc(q.id)}">
-        <span class="cg-subhead"><b>${esc(q.name)}</b>${S.necronQuirk === q.id ? "<em>Выбрано</em>" : ""}</span>
+        <span class="cg-subhead"><b>${q.roll ? `${q.roll}. ` : ""}${esc(q.name)}</b>${S.necronQuirk === q.id ? "<em>Выбрано</em>" : ""}</span>
         <small>${esc(q.desc || "")}</small>
       </a>`).join("");
       tabBody = `<section class="cg-sec">
-          <h4><i class="fa-solid fa-scale-balanced"></i>Принцип Триархии <small>основная философия Бессмертного</small></h4>
+          <h4><span><i class="fa-solid fa-scale-balanced"></i> Принцип Триархии</span> <small>основная философия Бессмертного</small></h4>
           <div class="cg-subs">${prinCards}</div>
         </section>
         <section class="cg-sec">
-          <h4><i class="fa-solid fa-brain"></i>Доброкачественная Причуда Энграммы <small>опциональный ролевой штрих</small>
-            <button type="button" class="cg-raw cg-tool" data-act="nec-roll-quirk"><i class="fa-solid fa-dice-d20"></i><span>Случайная</span></button>
+          <h4><span><i class="fa-solid fa-brain"></i> Доброкачественная Причуда Энграммы</span> <small>опциональный ролевой штрих</small>
+            <span class="cg-sec-tools"><button type="button" class="cg-raw cg-tool" data-act="nec-roll-quirk"><i class="fa-solid fa-dice-d20"></i><span>Случайная</span></button></span>
           </h4>
           <div class="cg-subs">${quirkCards}</div>
         </section>`;
@@ -182,6 +184,7 @@ export class CharGenNecronOriginMixin {
       <dl class="cg-dl">
         <dt>Аномалия</dt><dd>${esc(nb.subrace.name)}${nb.subraceChassis ? ` (${esc(nb.subraceChassis.name)})` : ""}</dd>
         <dt>Отголосок</dt><dd>${esc(nb.echo.name)}</dd>
+        ${nb.quirk ? `<dt>Причуда</dt><dd>${esc(nb.quirk.name)}</dd>` : ""}
         <dt>Склонности</dt><dd>${esc((d.aptitudes || []).join(", ") || "—")}</dd>
         ${modEntries.length ? `<dt>Бонусы хар-к</dt><dd>${esc(modEntries.map(([k, v]) => `${CHARACTERISTICS[k]?.abbr || k} ${fmtSigned(v)}`).join(", "))}</dd>` : ""}
         ${nb.originSkills.length ? `<dt>Навыки</dt><dd>${esc(nb.originSkills.join(", "))}</dd>` : ""}

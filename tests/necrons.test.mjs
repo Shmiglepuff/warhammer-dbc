@@ -37,7 +37,7 @@ import {
 import { NECRON_WEAPONS, NECRON_GRENADES, NECRON_SHIELDS, NECRON_ARTIFACTS } from "../module/constants/necrons/arsenal.mjs";
 import { NECRON_ELITES, NECRO_STAGES } from "../module/constants/necrons/elites.mjs";
 import { NECRON_VOIDSHIPS } from "../module/constants/necrons/ships.mjs";
-import { computeNecronOriginBundle } from "../module/constants/necrons/chargen.mjs";
+import { computeNecronOriginBundle, NECRON_BENIGN_QUIRKS, NECRON_ECHOES_OF_FLESH } from "../module/constants/necrons/chargen.mjs";
 import { buildCryptekTabContext } from "../module/necrons/cryptek-tab.mjs";
 import { renderNecronTabHTML } from "../module/necrons/tab-render.mjs";
 import {
@@ -211,11 +211,18 @@ describe("Liber Aeternum — Реестры, Арсенал, Аугментик�
       subraceId: "destroyer_cultist",
       destroyerChassis: "skorpekh",
       archetypeId: "lychguard",
-      echoId: "echo_1"
+      echoId: "echo_1",
+      quirkId: "quirk_1"
     });
     assert.equal(b.subraceXpCost, 750, "1000 XP − 250 XP скидка Майнарха = 750 XP");
     assert.equal(b.curses.destroyer >= 10, true);
     assert.notEqual(b.statMods.ws, b.charMods.ws, "origin charMods не включает arch.stats (нет двойного счёта)");
+    assert.equal(NECRON_BENIGN_QUIRKS.length, 20);
+    assert.ok(NECRON_BENIGN_QUIRKS.every(q => q && typeof q.id === "string" && q.id && q.name && q.desc), "Все 20 причуд имеют id, name и desc");
+    assert.equal(b.quirk?.id, "quirk_1");
+    assert.ok(b.originTraits.some(t => t.includes("Фантомный Вдох")), "Причуда попадает в originTraits");
+    assert.ok(NECRON_ECHOES_OF_FLESH.every(e => e.id && e.name && (e.note || e.desc)), "Все Отголоски имеют описание");
+    assert.ok(b.originTraits.some(t => t.includes("Войны в Небесах")), "Отголосок попадает в originTraits");
   });
 });
 
