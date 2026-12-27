@@ -846,17 +846,15 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
 
 /* ── 7. Интерактивная карта корабля (.wh-sm — полная адаптация под все темы Реликвария) ── */
 .wh-scene-nexus .wh-sm-view-sw,
-.wh-scene-nexus .wh-sm-seg,
-.wh-scene-nexus .wh-sm-zoom {
+.wh-scene-nexus .wh-sm-seg {
   border-color: color-mix(in srgb, var(--nx-rim) 52%, transparent) !important;
   background: var(--nx-well) !important;
 }
-.wh-scene-nexus .wh-sm-deck-btn,
-.wh-scene-nexus .wh-sm-cbtn,
 .wh-scene-nexus .wh-sm-rbtn,
 .wh-scene-nexus .wh-sm-ebtn,
 .wh-scene-nexus .wh-sm-auto-btn,
-.wh-scene-nexus .wh-sm-ract {
+.wh-scene-nexus .wh-sm-clear-deck,
+.wh-scene-nexus .wh-sm-ship-tel {
   border: 6px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
@@ -868,36 +866,32 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
   transition: filter 0.14s ease, color 0.14s ease;
 }
-.wh-scene-nexus .wh-sm-deck-btn:hover,
-.wh-scene-nexus .wh-sm-cbtn:hover,
 .wh-scene-nexus .wh-sm-rbtn:hover,
 .wh-scene-nexus .wh-sm-ebtn:hover,
 .wh-scene-nexus .wh-sm-auto-btn:hover,
-.wh-scene-nexus .wh-sm-ract:hover {
+.wh-scene-nexus .wh-sm-clear-deck:hover,
+.wh-scene-nexus .wh-sm-ship-tel:hover {
   filter: brightness(1.22) drop-shadow(0 0 6px var(--nx-glow)) !important;
   color: #ffffff !important;
 }
-.wh-scene-nexus .wh-sm-deck-btn.on,
-.wh-scene-nexus .wh-sm-cbtn.on,
 .wh-scene-nexus .wh-sm-auto-btn {
-  filter: brightness(1.18) drop-shadow(0 0 7px color-mix(in srgb, var(--dk, var(--nx-acc)) 62%, transparent)) !important;
+  filter: brightness(1.14) drop-shadow(0 0 6px var(--nx-glow)) !important;
   color: #ffffff !important;
 }
 .wh-scene-nexus .wh-sm-viewport {
-  border: 10px solid transparent !important;
-  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
-  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
-  border-image-width: 10px !important;
-  border-image-repeat: stretch !important;
+  border: 2px solid color-mix(in srgb, var(--nx-rim) 72%, #000000) !important;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--nx-rim-hi) 24%, transparent),
+    inset 0 0 38px rgba(0, 0, 0, 0.8),
+    0 10px 28px rgba(0, 0, 0, 0.82) !important;
   background: #050911 !important;
 }
-.wh-scene-nexus .wh-sm-inspector,
 .wh-scene-nexus .wh-sm-route-bar,
-.wh-scene-nexus .wh-sm-ship-tel {
-  border: 9px solid transparent !important;
+.wh-scene-nexus .wh-sm-cards-head {
+  border: 8px solid transparent !important;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
   border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
-  border-image-width: 9px !important;
+  border-image-width: 8px !important;
   border-image-repeat: stretch !important;
   background: var(--nx-well) !important;
 }
@@ -911,19 +905,8 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
 }
 .wh-scene-nexus .wh-sm-unplaced-chip {
   border-color: color-mix(in srgb, var(--nx-rim) 48%, transparent) !important;
-  background: color-mix(in srgb, var(--nx-shell-1) 88%, #000) !important;
+  background: color-mix(in srgb, var(--nx-shell-1) 88%, #000000) !important;
   color: var(--nx-bone) !important;
-}
-.wh-scene-nexus .wh-sm-room {
-  border-color: color-mix(in srgb, var(--nx-rim) 34%, transparent) !important;
-  background: color-mix(in srgb, var(--nx-shell-1) 76%, #000) !important;
-}
-.wh-scene-nexus .wh-sm-room.is-current {
-  border-color: var(--nx-acc) !important;
-  box-shadow: inset 0 0 12px color-mix(in srgb, var(--nx-acc) 18%, transparent);
-}
-.wh-scene-nexus .wh-sm-insp-body {
-  scrollbar-color: color-mix(in srgb, var(--nx-rim) 55%, transparent) transparent;
 }
 .wh-sm-cfg-win .wh-sm-hcard.on {
   border-color: var(--cs-acc, var(--rt-acc, #5bf0a8)) !important;

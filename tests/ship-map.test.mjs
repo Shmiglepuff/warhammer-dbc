@@ -9,6 +9,7 @@ import {
   resolveShipMapImage,
   inferDeckTier,
   computeShipTransit,
+  resolvePartySpeedProfile,
   autoPlaceShipNodes,
   inferShipLengthFromActor,
   formatTransitMinutes,
@@ -72,8 +73,9 @@ test("computeShipTransit calculates local hub transit, deck-tier lift penalties,
   assert.equal(same.minutes, 2);
 
   // Cross-ship normal vs alert vs emergency
-  const norm = computeShipTransit(sm, subgroups, "s_bridge", "s_shrine", { speed: "astartes", alert: "normal" });
-  const alert = computeShipTransit(sm, subgroups, "s_bridge", "s_shrine", { speed: "astartes", alert: "alert" });
+  const norm = computeShipTransit(sm, subgroups, "s_bridge", "s_shrine", { speed: "walk", alert: "normal" });
+  const alert = computeShipTransit(sm, subgroups, "s_bridge", "s_shrine", { speed: "walk", alert: "alert" });
+  const run = computeShipTransit(sm, subgroups, "s_bridge", "s_shrine", { speed: "run", alert: "normal" });
   const transitNorm = computeShipTransit(sm, subgroups, "s_bridge", "s_shrine", { speed: "transit", alert: "normal" });
   const transitEmerg = computeShipTransit(sm, subgroups, "s_bridge", "s_shrine", { speed: "transit", alert: "emergency" });
 
@@ -81,9 +83,29 @@ test("computeShipTransit calculates local hub transit, deck-tier lift penalties,
   assert.equal(norm.tierDelta, 2);
   assert.ok(norm.distKm > 3.0);
   assert.ok(alert.minutes > norm.minutes);
+  assert.ok(run.minutes < norm.minutes);
   assert.ok(transitNorm.minutes < norm.minutes);
   assert.equal(transitEmerg.transitDisabled, true);
   assert.ok(transitEmerg.minutes > alert.minutes);
+});
+
+test("resolvePartySpeedProfile limits mixed Astartes + Human squad to slowest member on foot, equal speed on maglev", () => {
+  const astartes = { name: "Кесарион", actor: { name: "Кесарион", system: { race: "Астартес", movement: { half: 6 } } } };
+  const human = { name: "Мирена", actor: { name: "Мирена", system: { race: "Человек", movement: { half: 3 } } } };
+
+  const soloAstartes = resolvePartySpeedProfile([astartes], "walk");
+  assert.ok(soloAstartes.kmh >= 7.0);
+  assert.equal(soloAstartes.mixedParty, false);
+
+  const mixedWalk = resolvePartySpeedProfile([astartes, human], "walk");
+  assert.equal(mixedWalk.mixedParty, true);
+  assert.equal(mixedWalk.slowestName, "Мирена");
+  assert.ok(mixedWalk.kmh < 4.5);
+  assert.match(mixedWalk.detail, /по Мирена/);
+
+  const mixedTransit = resolvePartySpeedProfile([astartes, human], "transit");
+  assert.equal(mixedTransit.kmh, 26);
+  assert.equal(mixedTransit.mixedParty, false);
 });
 
 test("autoPlaceShipNodes groups related rooms into Sector Hubs and skips exterior views", () => {

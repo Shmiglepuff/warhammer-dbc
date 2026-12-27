@@ -9,8 +9,8 @@ import {
 import {
   SHIP_MAP_SPEEDS, SHIP_MAP_SPEED_ORDER,
   SHIP_MAP_ALERTS, SHIP_MAP_ALERT_ORDER,
-  normalizeShipMap, resolveShipMapImage,
-  inferDeckTier, deckColorForTier, computeShipTransit
+  normalizeShipMap, normalizeSpeedKey, resolveShipMapImage,
+  inferDeckTier, deckColorForTier, computeShipTransit, resolvePartySpeedProfile
 } from "../../constants/ship-map.mjs";
 import { esc } from "../../helpers/html.mjs";
 
@@ -49,16 +49,21 @@ function buildShipTelemetry(actorId) {
   };
 }
 
-function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matchesFilter }) {
+function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matchesFilter, controlled = [] }) {
   const sm = normalizeShipMap(g.shipMap);
   const subs = Array.isArray(g.subgroups) ? g.subgroups : [];
   const activeDeck = String(st.deckSubId || "");
-  const activeSpeed = SHIP_MAP_SPEEDS[st.speed] ? st.speed : sm.defaultSpeed;
+  const activeSpeed = normalizeSpeedKey(st.speed || sm.defaultSpeed);
   const alertMode = sm.alertMode;
   const showGrid = st.showGrid !== undefined ? Boolean(st.showGrid) : sm.showGrid;
   const showLabels = st.showLabels !== undefined ? Boolean(st.showLabels) : sm.showLabels;
   const panelTab = st.panelTab === "all" ? "all" : "sector";
-  const inspQuery = String(st.inspQuery || "");
+  const party = resolvePartySpeedProfile(controlled, activeSpeed);
+  const partyTooltip = party.mixedParty
+    ? `Смешанный отряд: пеший темп ограничивается самым медленным участником (${party.slowestName}, ${party.kmh} км/ч). На маглеве / турболифте вся группа едет с равной скоростью.`
+    : (party.memberCount > 0
+      ? `Рассчитано автоматически по выбранным токенам (${party.detail}).`
+      : "Выберите один или несколько токенов на сцене — темп подстроится под самый медленный токен отряда (человек, Астартес, эльдар и т.д.).");
 
   const subMetaMap = new Map();
   const decks = subs.map((sb, idx) => {
@@ -81,29 +86,30 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
   const originScene = originSceneId ? game.scenes.get(originSceneId) : null;
   const hasCustomOrigin = Boolean(st.originSceneId && st.originSceneId !== curId);
 
-  const buildRoomObj = (sid, nodeId, nodeName) => {
+  const buildCardObj = (sid, nodeId, subId) => {
     const sc = game.scenes.get(sid);
     if (!sc) return null;
     const nx = sceneNexus(sc);
     if (!isGM && !nx.open) return null;
-    const cardLike = { open: nx.open };
-    if (!matchesFilter(cardLike)) return null;
+    if (!matchesFilter({ open: nx.open })) return null;
     const here = presence[sc.id] || [];
     const label = nx.label || sc.name;
-    const tr = computeShipTransit(sm, subs, originSceneId, sc.id, { speed: activeSpeed, alert: alertMode });
+    const tr = computeShipTransit(sm, subs, originSceneId, sc.id, { speed: activeSpeed, alert: alertMode, party });
     return {
       id: sc.id,
       name: label,
       lower: String(label).toLowerCase(),
-      nodeId,
-      nodeName,
+      groupId: g.id,
+      subId: subId || "",
+      shipNodeId: nodeId,
+      shipTransit: tr ? (tr.sameSector ? `рядом · ${tr.timeText}` : `${tr.distText} · ${tr.timeText}`) : "",
       thumb: sc.thumb || sc.background?.src || "",
       isCurrent: sc.id === curId,
       isActive: sc.id === activeId,
       open: nx.open,
       hasEntry: !!nx.entry,
       players: here,
-      transitText: tr ? (tr.sameSector ? `рядом · ${tr.timeText}` : `${tr.distText} · ${tr.timeText}`) : ""
+      hasPlayers: here.length > 0
     };
   };
 
@@ -113,7 +119,7 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
     const rooms = [];
     for (const sid of rawNode.sceneIds) {
       placedIds.add(sid);
-      const rm = buildRoomObj(sid, rawNode.id, rawNode.name || game.scenes.get(sid)?.name || "Отсек");
+      const rm = buildCardObj(sid, rawNode.id, rawNode.deckSubId || sceneToSub.get(sid) || "");
       if (rm) rooms.push(rm);
     }
     if (!rooms.length) continue;
@@ -146,7 +152,6 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
       isHub,
       isCurrent,
       isOrigin,
-      showPulse: isCurrent || isOrigin,
       allClosed,
       dimmed: Boolean(activeDeck && effSubId !== activeDeck),
       firstSceneId: rooms[0].id,
@@ -155,7 +160,6 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
     });
   }
 
-  // Выбранный сектор для правой панели инспектора
   let selectedNode = builtNodes.find(n => n.id === st.selectedNodeId)
     || builtNodes.find(n => n.isCurrent)
     || builtNodes[0]
@@ -168,18 +172,12 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
     };
   }
 
-  // Каталог всех размещённых комнат по палубам (для вкладки «Все»)
-  const dirBuckets = new Map();
-  for (const dk of decks) dirBuckets.set(dk.id, { id: dk.id, name: dk.name, color: dk.color, rooms: [] });
-  const miscBucket = { id: "", name: "Прочие отсеки", color: "#9eb3c9", rooms: [] };
+  const allPlacedCards = [];
   for (const nd of builtNodes) {
     if (activeDeck && nd.deckSubId !== activeDeck) continue;
-    const bucket = dirBuckets.get(nd.deckSubId) || miscBucket;
-    for (const rm of nd.rooms) bucket.rooms.push(rm);
+    for (const rm of nd.rooms) allPlacedCards.push(rm);
   }
-  const directoryDecks = [...dirBuckets.values(), miscBucket].filter(b => b.rooms.length > 0);
 
-  // Лоток неразмещённых сцен группы (для ГМ в режиме настройки)
   const unplaced = isGM ? (g.sceneIds || []).filter(sid => !placedIds.has(sid)).map(sid => {
     const sc = game.scenes.get(sid);
     if (!sc) return null;
@@ -194,7 +192,6 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
     };
   }).filter(Boolean) : [];
 
-  // Горизонтальные направляющие ярусов (показываем до 3 основных ярусов)
   const guideTops = [21, 41, 59];
   const deckGuides = decks.slice(0, 3).map((dk, i) => ({
     name: dk.name,
@@ -212,24 +209,26 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
     rulerMid: (len * 0.5).toFixed(1),
     rulerQ3: (len * 0.75).toFixed(1),
     activeSpeed,
+    party,
+    partyTooltip,
     alertMode,
     alertLabel: SHIP_MAP_ALERTS[alertMode]?.label || "Штатный режим",
     announceTravel: sm.announceTravel,
     showGrid,
     showLabels,
-    isDeckAll: !activeDeck,
+    activeDeckName: activeDeck ? (subMetaMap.get(activeDeck)?.name || "") : "",
     decks,
     deckGuides,
     nodes: builtNodes,
     selectedNode,
-    directoryDecks,
+    allPlacedCards,
+    visibleCardsCount: allPlacedCards.length,
     unplaced,
     placedSceneCount: builtNodes.reduce((sum, n) => sum + n.count, 0),
     originName: originScene ? (sceneNexus(originScene).label || originScene.name) : "—",
     hasCustomOrigin,
     isTabSector: panelTab === "sector",
     isTabAll: panelTab === "all",
-    inspQuery,
     shipTelemetry: buildShipTelemetry(sm.shipActorId),
     speeds: SHIP_MAP_SPEED_ORDER.map(k => ({ ...SHIP_MAP_SPEEDS[k], active: k === activeSpeed })),
     alerts: SHIP_MAP_ALERT_ORDER.map(k => ({ ...SHIP_MAP_ALERTS[k], active: k === alertMode }))
@@ -375,7 +374,7 @@ export function buildNexusContext({
     const st = shipStates[g.id] || {};
     const showShipMap = isShipMap && !st.viewCards;
     const shipMapCtx = showShipMap
-      ? buildShipMapContext(g, st, { isGM, curId, activeId, presence, matchesFilter })
+      ? buildShipMapContext(g, st, { isGM, curId, activeId, presence, matchesFilter, controlled })
       : null;
 
     allGroups.push({

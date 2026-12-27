@@ -1,49 +1,23 @@
-{{!-- Партиал интерактивной карты корабля внутри группы Нексуса Сцен.
-     Контекст = объект группы g (с полем g.shipMapCtx). --}}
+{{!-- Полноширинная интерактивная карта корабля внутри группы Нексуса Сцен. Контекст = g. --}}
 <div class="wh-sm" data-sm-group="{{id}}" data-sm-hull-len="{{shipMapCtx.lengthKm}}" data-sm-hull-h="{{shipMapCtx.heightKm}}" data-sm-corridor="{{shipMapCtx.corridorFactor}}" data-sm-speed="{{shipMapCtx.activeSpeed}}" data-sm-alert="{{shipMapCtx.alertMode}}" data-sm-announce="{{#if shipMapCtx.announceTravel}}1{{else}}0{{/if}}">
 
-  {{!-- ── Полоса палуб + телеметрия привязанного корабля ── --}}
-  <div class="wh-sm-bar">
-    <div class="wh-sm-decks" role="tablist" aria-label="Ярусы палуб">
-      <button type="button" class="wh-sm-deck-btn {{#if shipMapCtx.isDeckAll}}on{{/if}}" data-sm-deck="" data-tooltip="Показать все ярусы палуб">
-        <span>Все палубы</span>
-        <span class="wh-sm-cnt">{{shipMapCtx.placedSceneCount}}</span>
-      </button>
-      {{#each shipMapCtx.decks as |dk|}}
-      <button type="button" class="wh-sm-deck-btn {{#if dk.active}}on{{/if}}" data-sm-deck="{{dk.id}}" style="--dk:{{dk.color}}" data-tooltip="Изолировать ярус «{{dk.name}}»">
-        <span class="wh-sm-deck-dot"></span>
-        <span>{{dk.name}}</span>
-        <span class="wh-sm-cnt">{{dk.count}}</span>
-      </button>
-      {{/each}}
-    </div>
-
-    {{#if shipMapCtx.shipTelemetry}}
-    <div class="wh-sm-ship-tel" data-sm-open-actor="{{shipMapCtx.shipTelemetry.id}}" data-tooltip="Открыть лист корабля «{{shipMapCtx.shipTelemetry.name}}»">
-      <span class="wh-sm-tel-name"><i class="fa-solid fa-shuttle-space"></i> {{shipMapCtx.shipTelemetry.name}}</span>
-      <span class="wh-sm-tel-stat" data-tooltip="Прочность корпуса"><b>К</b> {{shipMapCtx.shipTelemetry.hull}}</span>
-      <span class="wh-sm-tel-stat" data-tooltip="Пустотные щиты"><b>Щ</b> {{shipMapCtx.shipTelemetry.shields}}</span>
-      <span class="wh-sm-tel-stat" data-tooltip="Экипаж"><b>Э</b> {{shipMapCtx.shipTelemetry.crew}}</span>
-      <span class="wh-sm-tel-stat" data-tooltip="Боевой дух"><b>М</b> {{shipMapCtx.shipTelemetry.morale}}</span>
-    </div>
-    {{/if}}
-  </div>
-
-  {{!-- ── Панель режимов перемещения, тревоги, зума и настроек ── --}}
-  <div class="wh-sm-controls">
-    <div class="wh-sm-ctrl-grp">
-      <span class="wh-sm-ctrl-lbl">Ход</span>
-      <div class="wh-sm-seg" role="group" aria-label="Профиль скорости">
+  {{!-- ── Одна компактная строка управления: темп отряда, тревога, телеметрия корабля ── --}}
+  <div class="wh-sm-toolbar">
+    <div class="wh-sm-tb-grp">
+      <div class="wh-sm-seg" role="group" aria-label="Темп передвижения">
         {{#each shipMapCtx.speeds as |sp|}}
-        <button type="button" class="wh-sm-seg-btn {{#if sp.active}}on{{/if}}" data-sm-speed-btn="{{sp.key}}" data-tooltip="{{sp.label}} ({{sp.kmh}} км/ч)">
+        <button type="button" class="wh-sm-seg-btn {{#if sp.active}}on{{/if}}" data-sm-speed-btn="{{sp.key}}" data-tooltip="{{sp.label}}">
           <i class="fa-solid {{sp.icon}}"></i><span>{{sp.short}}</span>
         </button>
         {{/each}}
       </div>
+      <span class="wh-sm-pace-note {{#if shipMapCtx.party.mixedParty}}is-mixed{{/if}}" data-tooltip="{{shipMapCtx.partyTooltip}}">
+        <i class="fa-solid {{#if shipMapCtx.party.mixedParty}}fa-people-arrows{{else}}fa-gauge-high{{/if}}"></i>
+        <span>{{shipMapCtx.party.detail}}</span>
+      </span>
     </div>
 
-    <div class="wh-sm-ctrl-grp">
-      <span class="wh-sm-ctrl-lbl">Режим</span>
+    <div class="wh-sm-tb-right">
       {{#if @root.isGM}}
       <div class="wh-sm-seg" role="group" aria-label="Режим тревоги корабля">
         {{#each shipMapCtx.alerts as |al|}}
@@ -55,173 +29,197 @@
       {{else}}
       <span class="wh-sm-alert-ro wh-sm-al-{{shipMapCtx.alertMode}}">{{shipMapCtx.alertLabel}}</span>
       {{/if}}
-    </div>
 
-    <div class="wh-sm-ctrl-grp wh-sm-ctrl-right">
-      <button type="button" class="wh-sm-cbtn {{#if shipMapCtx.showGrid}}on{{/if}}" data-sm-grid data-tooltip="Показать / скрыть тактическую сетку и шкалу длины">
-        <i class="fa-solid fa-border-all"></i><span>Сетка</span>
-      </button>
-      <button type="button" class="wh-sm-cbtn {{#if shipMapCtx.showLabels}}on{{/if}}" data-sm-labels data-tooltip="Показывать подписи всех узлов постоянно">
-        <i class="fa-solid fa-tags"></i><span>Подписи</span>
-      </button>
-      <div class="wh-sm-zoom" role="group" aria-label="Масштаб карты">
-        <button type="button" data-sm-zoom="-1" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></button>
-        <button type="button" class="wh-sm-zval" data-sm-zoom="0" data-tooltip="Сбросить масштаб 100%">100%</button>
-        <button type="button" data-sm-zoom="1" data-tooltip="Приблизить (также колёсиком мыши)"><i class="fa-solid fa-plus"></i></button>
-      </div>
-      {{#if @root.isGM}}
-      <button type="button" class="wh-sm-cbtn wh-sm-cfg-btn" data-sm-config="{{id}}" data-tooltip="Выбрать корпус 90°, длину корабля, привязку к актёру и чат-анонсы">
-        <i class="fa-solid fa-compass-drafting"></i><span>Корпус</span>
+      {{#if shipMapCtx.shipTelemetry}}
+      <button type="button" class="wh-sm-ship-tel" data-sm-open-actor="{{shipMapCtx.shipTelemetry.id}}" data-tooltip="Открыть лист корабля «{{shipMapCtx.shipTelemetry.name}}»">
+        <i class="fa-solid fa-shuttle-space"></i>
+        <span><b>К</b> {{shipMapCtx.shipTelemetry.hull}}</span>
+        <span><b>Щ</b> {{shipMapCtx.shipTelemetry.shields}}</span>
+        <span><b>Э</b> {{shipMapCtx.shipTelemetry.crew}}</span>
+        <span><b>М</b> {{shipMapCtx.shipTelemetry.morale}}</span>
       </button>
       {{/if}}
     </div>
   </div>
 
-  {{!-- ── Основная двухколоночная область: 90° корпус + синхронизированная панель отсека ── --}}
-  <div class="wh-sm-workspace">
+  {{!-- ── Полноширинный холст 90° профиля корабля ── --}}
+  <div class="wh-sm-viewport {{#if shipMapCtx.showGrid}}has-grid{{/if}} {{#if shipMapCtx.showLabels}}labels-always{{/if}}" data-sm-viewport>
 
-    <div class="wh-sm-stage-col">
-      <div class="wh-sm-viewport {{#if shipMapCtx.showGrid}}has-grid{{/if}} {{#if shipMapCtx.showLabels}}labels-always{{/if}}" data-sm-viewport>
-        <div class="wh-sm-world" data-sm-world>
-          {{#if shipMapCtx.hullImg}}
-            <img class="wh-sm-hull-img" src="{{shipMapCtx.hullImg}}" alt="{{name}}" draggable="false" loading="lazy" decoding="async"/>
-          {{else}}
-            {{!-- Встроенный векторный тактический ауспекс-срез 90° --}}
-            <svg class="wh-sm-schematic" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <defs>
-                <linearGradient id="whSmHullGrad-{{id}}" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stop-color="currentColor" stop-opacity="0.22"/>
-                  <stop offset="55%" stop-color="currentColor" stop-opacity="0.12"/>
-                  <stop offset="100%" stop-color="currentColor" stop-opacity="0.24"/>
-                </linearGradient>
-              </defs>
-              <path d="M 85,415 L 185,295 L 340,295 L 365,308 L 560,308 L 595,235 L 650,235 L 675,270 L 745,270 L 775,180 L 905,180 L 945,250 L 1110,275 L 1195,305 L 1195,435 L 1090,465 L 985,470 L 970,585 L 915,545 L 905,470 L 350,470 L 235,445 L 110,445 Z" fill="url(#whSmHullGrad-{{id}})" stroke="currentColor" stroke-width="2" stroke-opacity="0.72"/>
-              <rect x="40" y="425" width="165" height="18" rx="3" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.72"/>
-              <line x1="590" y1="265" x2="940" y2="265" stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 4" stroke-opacity="0.45"/>
-              <line x1="210" y1="365" x2="1185" y2="365" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4" stroke-opacity="0.45"/>
-              <line x1="245" y1="425" x2="1150" y2="425" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4" stroke-opacity="0.45"/>
-              <line x1="240" y1="392" x2="1135" y2="392" stroke="#f0b354" stroke-width="2" stroke-dasharray="10 5" stroke-opacity="0.6"/>
-              <line x1="430" y1="308" x2="430" y2="468" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
-              <line x1="622" y1="238" x2="622" y2="468" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
-              <line x1="835" y1="185" x2="835" y2="468" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
-              <line x1="945" y1="252" x2="945" y2="555" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
-            </svg>
-          {{/if}}
-
-          <div class="wh-sm-vignette"></div>
-          <div class="wh-sm-grid"></div>
-
-          {{#if shipMapCtx.deckGuides.length}}
-          <div class="wh-sm-deck-bands">
-            {{#each shipMapCtx.deckGuides as |dg|}}
-            <div class="wh-sm-deck-line" style="top:{{dg.top}}%;--dk:{{dg.color}}">{{dg.name}}</div>
-            {{/each}}
-          </div>
-          {{/if}}
-
-          {{!-- SVG-слой маршрута перехода (коридор + вертикальная шахта лифта) --}}
-          <svg class="wh-sm-route-svg" data-sm-route-svg viewBox="0 0 1000 562.5" preserveAspectRatio="none"></svg>
-          <div class="wh-sm-route-pill hidden" data-sm-route-pill></div>
-
-          {{!-- Компактные 15–20px тактические маркеры Секторов --}}
-          <div class="wh-sm-nodes" data-sm-nodes>
-            {{#each shipMapCtx.nodes as |nd|}}
-            <div class="wh-sm-node {{#if nd.isCurrent}}is-current{{/if}} {{#if nd.isOrigin}}is-origin{{/if}} {{#if nd.isSelected}}selected{{/if}} {{#if nd.dimmed}}dimmed{{/if}} {{#if nd.allClosed}}closed-gm{{/if}}"
-                 data-sm-node="{{nd.id}}"
-                 data-sm-x="{{nd.x}}"
-                 data-sm-y="{{nd.y}}"
-                 data-sm-tier="{{nd.tier}}"
-                 data-sm-deck-sub="{{nd.deckSubId}}"
-                 data-sm-first-scene="{{nd.firstSceneId}}"
-                 data-sm-count="{{nd.count}}"
-                 style="left:{{nd.x}}%;top:{{nd.y}}%;--nd-c:{{nd.color}};">
-              <div class="wh-sm-node-hit">
-                {{#if nd.showPulse}}<span class="wh-sm-pulse"></span>{{/if}}
-                <span class="wh-sm-pip {{#if nd.isHub}}is-hub{{/if}}">
-                  {{#if nd.isHub}}<span>{{nd.count}}</span>{{/if}}
-                </span>
-                {{#if nd.players.length}}
-                <span class="wh-sm-nplayers">
-                  {{#each nd.players as |pl|}}<span class="wh-sm-pdot" style="--pc:{{pl.color}}" data-tooltip="{{pl.name}}">{{pl.initials}}</span>{{/each}}
-                </span>
-                {{/if}}
-                {{#if nd.allClosed}}<span class="wh-sm-nlock" data-tooltip="Все отсеки сектора скрыты от игроков"><i class="fa-solid fa-lock"></i></span>{{/if}}
-                <span class="wh-sm-ntag {{#if nd.labelAbove}}above{{/if}}">{{nd.tagLabel}}</span>
-              </div>
-            </div>
-            {{/each}}
-          </div>
-        </div>
-
-        {{!-- Шкала длины корпуса --}}
-        <div class="wh-sm-ruler" data-sm-ruler>
-          <span>0.0 км (Нос)</span>
-          <span>{{shipMapCtx.rulerQ1}} км</span>
-          <span>{{shipMapCtx.rulerMid}} км (Мидель)</span>
-          <span>{{shipMapCtx.rulerQ3}} км</span>
-          <span>{{shipMapCtx.lengthKm}} км (Корма)</span>
-        </div>
-
-        {{#unless shipMapCtx.nodes.length}}
-        <div class="wh-sm-empty-overlay">
-          <i class="fa-solid fa-compass-drafting"></i>
-          <b>На корпусе пока нет размещённых отсеков</b>
-          {{#if @root.isGM}}
-            <span>Включите «Настройка» и нажмите «Авторасстановка» или перетащите сцены из лотка на корпус.</span>
-            <button type="button" class="wh-sm-auto-btn" data-sm-autoplace="{{id}}"><i class="fa-solid fa-wand-magic-sparkles"></i> Авторасстановка отсеков</button>
-          {{else}}
-            <span>Мастер ещё не открыл отсеки этого корабля.</span>
-          {{/if}}
-        </div>
-        {{/unless}}
-      </div>
-
-      {{!-- Нижняя строка расчёта маршрута --}}
-      <div class="wh-sm-route-bar">
-        <div class="wh-sm-route-info">
-          <span class="wh-sm-origin-lbl">Откуда (A): <b data-sm-origin-name>{{shipMapCtx.originName}}</b></span>
-          <span class="wh-sm-route-readout" data-sm-route-readout>Наведите на маркер на корпусе или отсек справа — покажет маршрут и время пути.</span>
-        </div>
-        <div class="wh-sm-route-acts">
-          <button type="button" class="wh-sm-rbtn {{#unless shipMapCtx.hasCustomOrigin}}hidden{{/unless}}" data-sm-reset-origin data-tooltip="Вернуть точку отсчёта А к текущей сцене">
-            <i class="fa-solid fa-rotate-left"></i><span>Сбросить A</span>
-          </button>
-          <button type="button" class="wh-sm-rbtn" data-sm-post-route data-tooltip="Отправить расчёт последнего маршрута в чат">
-            <i class="fa-solid fa-comment-dots"></i><span>В чат</span>
-          </button>
-        </div>
-      </div>
-
-      {{!-- Лоток ГМ (в режиме «Настройка») --}}
-      {{#if @root.isGM}}{{#if @root.editMode}}
-      <div class="wh-sm-gm-tray">
-        <div class="wh-sm-tray-head">
-          <div class="wh-sm-tray-hint">
-            <b>Настройка карты</b>
-            <span>Тяните маркер для сдвига · Бросьте отсек из лотка на <b>пустое место</b> (новая точка) или <b>на маркер</b> (объединить в Сектор-хаб).</span>
-          </div>
-          <button type="button" class="wh-sm-auto-btn" data-sm-autoplace="{{id}}" data-tooltip="Автоматически сгруппировать и разложить все неразмещённые сцены вдоль корпуса">
-            <i class="fa-solid fa-wand-magic-sparkles"></i><span>Авторасстановка ({{shipMapCtx.unplaced.length}})</span>
-          </button>
-        </div>
-        <div class="wh-sm-tray-list">
-          {{#if shipMapCtx.unplaced.length}}
-            {{#each shipMapCtx.unplaced as |u|}}
-            <div class="wh-sm-unplaced-chip" draggable="true" data-sm-drag-scene="{{u.id}}" data-sm-drag-name="{{u.name}}" data-sm-drag-sub="{{u.subId}}" style="--dk:{{u.color}}" data-tooltip="Перетащите на корпус (или кликните для быстрого размещения)">
-              <span class="wh-sm-deck-dot"></span>
-              <span class="wh-sm-uchip-name">{{u.name}}</span>
-              {{#if u.subName}}<span class="wh-sm-uchip-sub">{{u.subName}}</span>{{/if}}
-            </div>
-            {{/each}}
-          {{else}}
-            <span class="wh-sm-tray-empty">Все сцены группы размещены на корпусе корабля.</span>
-          {{/if}}
-        </div>
-      </div>
-      {{/if}}{{/if}}
+    {{!-- Аккуратные плавающие инструменты в верхнем правом углу холста --}}
+    <div class="wh-sm-corner-tools">
+      <button type="button" class="wh-sm-ovbtn {{#if shipMapCtx.showGrid}}on{{/if}}" data-sm-grid data-tooltip="Сетка палуб и шкала длины">
+        <i class="fa-solid fa-border-all"></i>
+      </button>
+      <button type="button" class="wh-sm-ovbtn {{#if shipMapCtx.showLabels}}on{{/if}}" data-sm-labels data-tooltip="Постоянные подписи узлов">
+        <i class="fa-solid fa-tags"></i>
+      </button>
+      <span class="wh-sm-ovsep"></span>
+      <button type="button" class="wh-sm-ovbtn" data-sm-zoom="-1" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></button>
+      <button type="button" class="wh-sm-ovbtn wh-sm-zval" data-sm-zoom="0" data-tooltip="Сбросить масштаб 100%">100%</button>
+      <button type="button" class="wh-sm-ovbtn" data-sm-zoom="1" data-tooltip="Приблизить (также колёсиком мыши)"><i class="fa-solid fa-plus"></i></button>
+      {{#if @root.isGM}}
+      <span class="wh-sm-ovsep"></span>
+      <button type="button" class="wh-sm-ovbtn wh-sm-ovcfg" data-sm-config="{{id}}" data-tooltip="Выбрать корпус 90°, длину корабля и привязку к актёру">
+        <i class="fa-solid fa-compass-drafting"></i><span>Корпус</span>
+      </button>
+      {{/if}}
     </div>
 
-    {{!-- Правая синхронизированная панель отсека / каталога комнат --}}
-    {{> "systems/warhammer-dbc/templates/apps/nexus-ship-map-inspector.hbs" this}}
+    <div class="wh-sm-world" data-sm-world>
+      {{#if shipMapCtx.hullImg}}
+        <img class="wh-sm-hull-img" src="{{shipMapCtx.hullImg}}" alt="{{name}}" draggable="false" decoding="async"/>
+      {{else}}
+        <svg class="wh-sm-schematic" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <defs>
+            <linearGradient id="whSmHullGrad-{{id}}" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="currentColor" stop-opacity="0.22"/>
+              <stop offset="55%" stop-color="currentColor" stop-opacity="0.12"/>
+              <stop offset="100%" stop-color="currentColor" stop-opacity="0.24"/>
+            </linearGradient>
+          </defs>
+          <path d="M 85,415 L 185,295 L 340,295 L 365,308 L 560,308 L 595,235 L 650,235 L 675,270 L 745,270 L 775,180 L 905,180 L 945,250 L 1110,275 L 1195,305 L 1195,435 L 1090,465 L 985,470 L 970,585 L 915,545 L 905,470 L 350,470 L 235,445 L 110,445 Z" fill="url(#whSmHullGrad-{{id}})" stroke="currentColor" stroke-width="2" stroke-opacity="0.72"/>
+          <rect x="40" y="425" width="165" height="18" rx="3" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.72"/>
+          <line x1="590" y1="265" x2="940" y2="265" stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 4" stroke-opacity="0.45"/>
+          <line x1="210" y1="365" x2="1185" y2="365" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4" stroke-opacity="0.45"/>
+          <line x1="245" y1="425" x2="1150" y2="425" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4" stroke-opacity="0.45"/>
+          <line x1="240" y1="392" x2="1135" y2="392" stroke="#c9a45c" stroke-width="2" stroke-dasharray="10 5" stroke-opacity="0.6"/>
+          <line x1="430" y1="308" x2="430" y2="468" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
+          <line x1="622" y1="238" x2="622" y2="468" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
+          <line x1="835" y1="185" x2="835" y2="468" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
+          <line x1="945" y1="252" x2="945" y2="555" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
+        </svg>
+      {{/if}}
+
+      <div class="wh-sm-vignette"></div>
+      <div class="wh-sm-grid"></div>
+
+      {{#if shipMapCtx.deckGuides.length}}
+      <div class="wh-sm-deck-bands">
+        {{#each shipMapCtx.deckGuides as |dg|}}
+        <div class="wh-sm-deck-line" style="top:{{dg.top}}%;--dk:{{dg.color}}">{{dg.name}}</div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{!-- SVG-слой маршрута перехода --}}
+      <svg class="wh-sm-route-svg" data-sm-route-svg viewBox="0 0 1000 562.5" preserveAspectRatio="none"></svg>
+      <div class="wh-sm-route-pill hidden" data-sm-route-pill></div>
+
+      {{!-- Кованые готические тактические маяки Секторов --}}
+      <div class="wh-sm-nodes" data-sm-nodes>
+        {{#each shipMapCtx.nodes as |nd|}}
+        <div class="wh-sm-node {{#if nd.isCurrent}}is-current{{/if}} {{#if nd.isOrigin}}is-origin{{/if}} {{#if nd.isSelected}}selected{{/if}} {{#if nd.dimmed}}dimmed{{/if}} {{#if nd.allClosed}}closed-gm{{/if}}"
+             data-sm-node="{{nd.id}}"
+             data-sm-x="{{nd.x}}"
+             data-sm-y="{{nd.y}}"
+             data-sm-tier="{{nd.tier}}"
+             data-sm-deck-sub="{{nd.deckSubId}}"
+             data-sm-first-scene="{{nd.firstSceneId}}"
+             data-sm-count="{{nd.count}}"
+             style="left:{{nd.x}}%;top:{{nd.y}}%;--nd-c:{{nd.color}};">
+          <div class="wh-sm-node-hit">
+            {{#if nd.isCurrent}}
+            <svg class="wh-sm-reticle" viewBox="0 0 40 40" aria-hidden="true">
+              <path d="M4,12 L4,4 L12,4 M28,4 L36,4 L36,12 M36,28 L36,36 L28,36 M12,36 L4,36 L4,28" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            </svg>
+            {{/if}}
+
+            {{#if nd.isHub}}
+            <svg class="wh-sm-glyph is-hub" viewBox="0 0 32 32" aria-hidden="true">
+              <polygon points="16,2 30,16 16,30 2,16" class="wh-sm-g-outer"/>
+              <polygon points="16,5.5 26.5,16 16,26.5 5.5,16" class="wh-sm-g-inner"/>
+              <circle cx="16" cy="2" r="1.4" class="wh-sm-g-rivet"/>
+              <circle cx="30" cy="16" r="1.4" class="wh-sm-g-rivet"/>
+              <circle cx="16" cy="30" r="1.4" class="wh-sm-g-rivet"/>
+              <circle cx="2" cy="16" r="1.4" class="wh-sm-g-rivet"/>
+            </svg>
+            <span class="wh-sm-g-num">{{nd.count}}</span>
+            {{else}}
+            <svg class="wh-sm-glyph is-single" viewBox="0 0 26 26" aria-hidden="true">
+              <polygon points="8,2 18,2 24,8 24,18 18,24 8,24 2,18 2,8" class="wh-sm-g-outer"/>
+              <polygon points="13,7 19,13 13,19 7,13" class="wh-sm-g-gem"/>
+            </svg>
+            {{/if}}
+
+            {{#if nd.players.length}}
+            <span class="wh-sm-nplayers">
+              {{#each nd.players as |pl|}}<span class="wh-sm-pdot" style="--pc:{{pl.color}}" data-tooltip="{{pl.name}}">{{pl.initials}}</span>{{/each}}
+            </span>
+            {{/if}}
+            {{#if nd.allClosed}}<span class="wh-sm-nlock" data-tooltip="Все отсеки сектора скрыты от игроков"><i class="fa-solid fa-lock"></i></span>{{/if}}
+            <span class="wh-sm-ntag {{#if nd.labelAbove}}above{{/if}}">{{nd.tagLabel}}</span>
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    </div>
+
+    <div class="wh-sm-ruler" data-sm-ruler>
+      <span>0.0 км (Нос)</span>
+      <span>{{shipMapCtx.rulerQ1}} км</span>
+      <span>{{shipMapCtx.rulerMid}} км (Мидель)</span>
+      <span>{{shipMapCtx.rulerQ3}} км</span>
+      <span>{{shipMapCtx.lengthKm}} км (Корма)</span>
+    </div>
+
+    {{#unless shipMapCtx.nodes.length}}
+    <div class="wh-sm-empty-overlay">
+      <i class="fa-solid fa-compass-drafting"></i>
+      <b>На корпусе пока нет размещённых отсеков</b>
+      {{#if @root.isGM}}
+        <span>Нажмите «Авторасстановка» или перетащите сцены из лотка ниже прямо на корпус.</span>
+        <button type="button" class="wh-sm-auto-btn" data-sm-autoplace="{{id}}"><i class="fa-solid fa-wand-magic-sparkles"></i> Авторасстановка отсеков</button>
+      {{else}}
+        <span>Мастер ещё не открыл отсеки этого корабля.</span>
+      {{/if}}
+    </div>
+    {{/unless}}
   </div>
+
+  {{!-- ── Лаконичная полоса маршрута ── --}}
+  <div class="wh-sm-route-bar">
+    <div class="wh-sm-route-info">
+      <span class="wh-sm-origin-lbl">Точка А: <b data-sm-origin-name>{{shipMapCtx.originName}}</b></span>
+      <span class="wh-sm-route-readout" data-sm-route-readout>Наведите на маяк на корпусе или карточку ниже — покажет дистанцию и время пути.</span>
+    </div>
+    <div class="wh-sm-route-acts">
+      <button type="button" class="wh-sm-rbtn {{#unless shipMapCtx.hasCustomOrigin}}hidden{{/unless}}" data-sm-reset-origin data-tooltip="Вернуть точку А к текущей сцене">
+        <i class="fa-solid fa-rotate-left"></i><span>Сбросить A</span>
+      </button>
+      <button type="button" class="wh-sm-rbtn" data-sm-post-route data-tooltip="Отправить расчёт последнего маршрута в чат">
+        <i class="fa-solid fa-comment-dots"></i><span>В чат</span>
+      </button>
+    </div>
+  </div>
+
+  {{!-- ── Лоток ГМ в режиме настройки ── --}}
+  {{#if @root.isGM}}{{#if @root.editMode}}
+  <div class="wh-sm-gm-tray">
+    <div class="wh-sm-tray-head">
+      <div class="wh-sm-tray-hint">
+        <b>Настройка карты</b>
+        <span>Тяните маяк по корпусу · Бросьте отсек на <b>пустое место</b> (новая точка) или <b>на маяк</b> (объединить в Сектор-хаб).</span>
+      </div>
+      <button type="button" class="wh-sm-auto-btn" data-sm-autoplace="{{id}}">
+        <i class="fa-solid fa-wand-magic-sparkles"></i><span>Авторасстановка ({{shipMapCtx.unplaced.length}})</span>
+      </button>
+    </div>
+    <div class="wh-sm-tray-list">
+      {{#if shipMapCtx.unplaced.length}}
+        {{#each shipMapCtx.unplaced as |u|}}
+        <div class="wh-sm-unplaced-chip" draggable="true" data-sm-drag-scene="{{u.id}}" data-sm-drag-name="{{u.name}}" data-sm-drag-sub="{{u.subId}}" style="--dk:{{u.color}}" data-tooltip="Перетащите на корпус или кликните для размещения">
+          <span class="wh-sm-deck-dot"></span>
+          <span>{{u.name}}</span>
+          {{#if u.subName}}<span class="wh-sm-uchip-sub">{{u.subName}}</span>{{/if}}
+        </div>
+        {{/each}}
+      {{else}}
+        <span class="wh-sm-tray-empty">Все сцены группы размещены на корпусе корабля.</span>
+      {{/if}}
+    </div>
+  </div>
+  {{/if}}{{/if}}
+
+  {{!-- ── Родная галерея карточек Нексуса Сцен прямо под кораблём ── --}}
+  {{> "systems/warhammer-dbc/templates/apps/nexus-ship-map-inspector.hbs" this}}
 </div>

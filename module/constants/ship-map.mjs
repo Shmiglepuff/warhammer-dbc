@@ -84,15 +84,112 @@ export function getShipMapHull(id) {
   return HULL_MAP.get(id) || HULL_MAP.get("tyrant-nl");
 }
 
-/** Профили скорости передвижения по кораблю. */
+/** Режимы темпа перемещения по кораблю (работают для любой расы и смешанных отрядов). */
 export const SHIP_MAP_SPEEDS = Object.freeze({
-  mortal:   Object.freeze({ key: "mortal",   label: "Смертный пешком",    short: "Смертный", kmh: 4.0,  liftMin: 4.0, approachMin: 0, icon: "fa-person-walking" }),
-  astartes: Object.freeze({ key: "astartes", label: "Астартес / марш",    short: "Астартес", kmh: 7.5,  liftMin: 2.5, approachMin: 0, icon: "fa-shield-halved" }),
-  transit:  Object.freeze({ key: "transit",  label: "Маглев / турболифт", short: "Маглев",   kmh: 26.0, liftMin: 1.5, approachMin: 3.0, icon: "fa-train-subway" }),
-  stealth:  Object.freeze({ key: "stealth",  label: "Скрытно / техходами",short: "Скрытно",  kmh: 2.2,  liftMin: 6.0, approachMin: 1.0, icon: "fa-user-secret" })
+  walk:    Object.freeze({ key: "walk",    label: "Шагом (темп отряда)", short: "Шагом",   mult: 1.0,  baseKmh: 4.2, liftMin: 3.5, approachMin: 0,   fixedKmh: 0,    icon: "fa-person-walking" }),
+  run:     Object.freeze({ key: "run",     label: "Бегом / Форс-марш",   short: "Бегом",   mult: 1.75, baseKmh: 4.2, liftMin: 2.0, approachMin: 0,   fixedKmh: 0,    icon: "fa-person-running" }),
+  transit: Object.freeze({ key: "transit", label: "Маглев / турболифт",  short: "Маглев",  mult: 1.0,  baseKmh: 26,  liftMin: 1.5, approachMin: 3.0, fixedKmh: 26.0, icon: "fa-train-subway" }),
+  stealth: Object.freeze({ key: "stealth", label: "Скрытно / техходами", short: "Скрытно", mult: 0.55, baseKmh: 4.2, liftMin: 5.5, approachMin: 1.0, fixedKmh: 0,    icon: "fa-user-secret" })
 });
 
-export const SHIP_MAP_SPEED_ORDER = Object.freeze(["mortal", "astartes", "transit", "stealth"]);
+export const SHIP_MAP_SPEED_ORDER = Object.freeze(["walk", "run", "transit", "stealth"]);
+
+/** Совместимость со старыми значениями скорости (mortal/astartes -> walk). */
+export function normalizeSpeedKey(key) {
+  if (SHIP_MAP_SPEEDS[key]) return key;
+  if (key === "mortal" || key === "astartes") return "walk";
+  return "walk";
+}
+
+/**
+ * Оценивает пешую скорость (км/ч) одного актёра по расе и показателю Half Move.
+ * Человек ~4.0–4.5 км/ч, Аэльдари ~6.5 км/ч, Астартес ~7.5 км/ч.
+ */
+export function actorWalkSpeedKmh(actor) {
+  if (!actor) return 4.2;
+  const sys = actor.system || {};
+  const raceRaw = `${sys.race || ""} ${sys.subrace || ""} ${sys.species || ""} ${actor.name || ""}`.toLowerCase();
+  const isAstartes = /(астартес|космодесант|повелител|astartes|space\s*marine|legion)/i.test(raceRaw);
+  const isAeldari = /(аэльдар|эльдар|друкхар|арлекин|иннар|aeldari|eldar|drukhari|harlequin)/i.test(raceRaw);
+  const isSlow = /(огрин|сервитор|ogryn|servitor)/i.test(raceRaw);
+
+  const half = Number(sys.movement?.half ?? sys.move?.half ?? sys.speed?.half);
+  if (Number.isFinite(half) && half > 0) {
+    let kmh = clamp(half * 1.15, 2.5, 10.5, 4.2);
+    if (isAstartes) kmh = Math.max(7.0, kmh);
+    else if (isAeldari) kmh = Math.max(6.2, kmh);
+    return Math.round(kmh * 10) / 10;
+  }
+  if (isAstartes) return 7.5;
+  if (isAeldari) return 6.5;
+  if (isSlow) return 3.4;
+  return 4.0;
+}
+
+/**
+ * Рассчитывает реальную скорость выбранного отряда токенов:
+ *  • если идут вместе Астартес (7.5 км/ч) и человек (4.0 км/ч) — пеший отряд
+ *    идёт со скоростью самого медленного участника (4.0 км/ч, «по <имя>»);
+ *  • на маглеве / турболифте все едут вместе с равной скоростью (26 км/ч).
+ */
+export function resolvePartySpeedProfile(tokens = [], paceKeyRaw = "walk") {
+  const paceKey = normalizeSpeedKey(paceKeyRaw);
+  const pace = SHIP_MAP_SPEEDS[paceKey];
+  const list = Array.isArray(tokens) ? tokens.filter(Boolean) : [];
+
+  if (pace.fixedKmh > 0) {
+    return {
+      paceKey,
+      kmh: pace.fixedKmh,
+      walkKmh: pace.fixedKmh,
+      slowestName: "",
+      mixedParty: false,
+      memberCount: list.length,
+      label: pace.short,
+      detail: list.length > 1 ? `${pace.short} (единый темп для всей группы)` : pace.label
+    };
+  }
+
+  if (!list.length) {
+    const kmh = Math.round(pace.baseKmh * pace.mult * 10) / 10;
+    return {
+      paceKey,
+      kmh,
+      walkKmh: pace.baseKmh,
+      slowestName: "",
+      mixedParty: false,
+      memberCount: 0,
+      label: pace.short,
+      detail: `${pace.short} (${kmh} км/ч)`
+    };
+  }
+
+  const members = list.map(t => {
+    const act = t?.actor || t;
+    const nm = String(t?.name || act?.name || "Персонаж").trim();
+    return { name: nm, walkKmh: actorWalkSpeedKmh(act) };
+  });
+  members.sort((a, b) => a.walkKmh - b.walkKmh);
+  const slowest = members[0];
+  const fastest = members[members.length - 1];
+  const mixedParty = members.length > 1 && (fastest.walkKmh - slowest.walkKmh) >= 1.5;
+  const kmh = Math.round(slowest.walkKmh * pace.mult * 10) / 10;
+
+  let detail = `${pace.short} (${kmh} км/ч)`;
+  if (mixedParty) detail = `${pace.short} — по ${slowest.name} (${kmh} км/ч)`;
+  else if (members.length === 1) detail = `${pace.short} — ${slowest.name} (${kmh} км/ч)`;
+
+  return {
+    paceKey,
+    kmh,
+    walkKmh: slowest.walkKmh,
+    slowestName: slowest.name,
+    mixedParty,
+    memberCount: members.length,
+    label: mixedParty ? `${pace.short} (по ${slowest.name})` : pace.short,
+    detail
+  };
+}
 
 /** Режимы тревоги корабля (влияют на время прохода через переборки и работу лифтов). */
 export const SHIP_MAP_ALERTS = Object.freeze({
@@ -103,14 +200,14 @@ export const SHIP_MAP_ALERTS = Object.freeze({
 
 export const SHIP_MAP_ALERT_ORDER = Object.freeze(["normal", "alert", "emergency"]);
 
-/** Палитра акцентов ярусов палуб по умолчанию. */
+/** Палитра благородных геральдических акцентов ярусов палуб (без кричащего неона). */
 export const SHIP_MAP_DECK_COLORS = Object.freeze([
-  "#58c7ff", // Ярус 0 — Верхние палубы / надстройка
-  "#5ee39a", // Ярус 1 — Средние палубы / мидель
-  "#ef6c5d", // Ярус 2 — Нижние палубы / киль
-  "#e4b85e", // Ярус 3+
-  "#b78bfa",
-  "#5ce1d6"
+  "#7db4d8", // Ярус 0 — Верхние палубы / надстройка (холодная сталь)
+  "#c9a45c", // Ярус 1 — Средние палубы / мидель (античная латунь)
+  "#c26458", // Ярус 2 — Нижние палубы / киль (окисленная медь/багрянец)
+  "#78b896", // Ярус 3+
+  "#9c84c4",
+  "#6aa9a4"
 ]);
 
 export function deckColorForTier(tier = 1) {
@@ -146,7 +243,7 @@ export function defaultShipMap() {
     heightKm: 0.85,
     corridorFactor: 1.25,
     alertMode: "normal",
-    defaultSpeed: "astartes",
+    defaultSpeed: "walk",
     showGrid: true,
     showLabels: false,
     announceTravel: false,
@@ -209,7 +306,7 @@ export function normalizeShipMap(raw) {
     heightKm: round1(clamp(raw.heightKm, 0.05, 10, hull.heightKm)),
     corridorFactor: Math.round(clamp(raw.corridorFactor, 1.0, 2.5, def.corridorFactor) * 100) / 100,
     alertMode: SHIP_MAP_ALERTS[raw.alertMode] ? raw.alertMode : def.alertMode,
-    defaultSpeed: SHIP_MAP_SPEEDS[raw.defaultSpeed] ? raw.defaultSpeed : def.defaultSpeed,
+    defaultSpeed: normalizeSpeedKey(raw.defaultSpeed || def.defaultSpeed),
     showGrid: raw.showGrid !== false,
     showLabels: Boolean(raw.showLabels),
     announceTravel: Boolean(raw.announceTravel),
@@ -271,9 +368,10 @@ export function computeShipTransit(shipMapRaw, subgroups = [], fromSceneId, toSc
   const nb = sm.nodes.find(n => n.sceneIds.includes(toSceneId));
   if (!na || !nb) return null;
 
-  const speedKey = SHIP_MAP_SPEEDS[opts.speed] ? opts.speed : sm.defaultSpeed;
+  const speedKey = normalizeSpeedKey(opts.speed || sm.defaultSpeed);
   const alertKey = SHIP_MAP_ALERTS[opts.alert] ? opts.alert : sm.alertMode;
   const alert = SHIP_MAP_ALERTS[alertKey];
+  const party = opts.party || resolvePartySpeedProfile(opts.tokens || [], speedKey);
 
   if (na.id === nb.id) {
     const mins = Math.max(1, Math.round(2 * alert.mult));
@@ -288,7 +386,9 @@ export function computeShipTransit(shipMapRaw, subgroups = [], fromSceneId, toSc
       minutes: mins,
       timeText: formatTransitMinutes(mins),
       speedKey,
-      speedLabel: SHIP_MAP_SPEEDS[speedKey].short,
+      speedLabel: party.detail || SHIP_MAP_SPEEDS[speedKey].short,
+      mixedParty: party.mixedParty,
+      slowestName: party.slowestName,
       alertKey,
       alertLabel: alert.label,
       transitDisabled: false
@@ -296,7 +396,9 @@ export function computeShipTransit(shipMapRaw, subgroups = [], fromSceneId, toSc
   }
 
   const transitDisabled = Boolean(alert.disableTransit && speedKey === "transit");
-  const effSpeed = SHIP_MAP_SPEEDS[transitDisabled ? "mortal" : speedKey];
+  const effPace = SHIP_MAP_SPEEDS[transitDisabled ? "walk" : speedKey];
+  const effParty = transitDisabled ? resolvePartySpeedProfile(opts.tokens || [], "walk") : party;
+  const effKmh = Number(opts.kmhOverride) > 0 ? Number(opts.kmhOverride) : effParty.kmh;
   const dxKm = (Math.abs(nb.x - na.x) / 100) * sm.lengthKm * sm.corridorFactor;
   const dyKm = (Math.abs(nb.y - na.y) / 100) * sm.heightKm * 0.45;
   const distKm = Math.max(0.1, Math.round((dxKm + dyKm) * 100) / 100);
@@ -305,7 +407,7 @@ export function computeShipTransit(shipMapRaw, subgroups = [], fromSceneId, toSc
   const tierB = resolveNodeDeckTier(nb, subgroups);
   const tierDelta = tierB - tierA;
 
-  const rawMin = (distKm / effSpeed.kmh) * 60 + Math.abs(tierDelta) * effSpeed.liftMin + effSpeed.approachMin;
+  const rawMin = (distKm / effKmh) * 60 + Math.abs(tierDelta) * effPace.liftMin + effPace.approachMin;
   const minutes = Math.max(1, Math.round(rawMin * alert.mult));
 
   return {
@@ -319,7 +421,10 @@ export function computeShipTransit(shipMapRaw, subgroups = [], fromSceneId, toSc
     minutes,
     timeText: formatTransitMinutes(minutes),
     speedKey,
-    speedLabel: effSpeed.short,
+    speedLabel: effParty.detail || effPace.short,
+    mixedParty: effParty.mixedParty,
+    slowestName: effParty.slowestName,
+    kmh: effKmh,
     alertKey,
     alertLabel: alert.label,
     transitDisabled
