@@ -1,0 +1,136 @@
+{{!-- Правая синхронизированная панель отсека / каталога комнат карты корабля. Контекст = g. --}}
+<aside class="wh-sm-inspector" data-sm-inspector>
+  <div class="wh-sm-insp-head">
+    <div class="wh-sm-seg">
+      <button type="button" class="wh-sm-seg-btn {{#if shipMapCtx.isTabSector}}on{{/if}}" data-sm-tab="sector">Отсек</button>
+      <button type="button" class="wh-sm-seg-btn {{#if shipMapCtx.isTabAll}}on{{/if}}" data-sm-tab="all">Все ({{shipMapCtx.placedSceneCount}})</button>
+    </div>
+    <input type="text" class="wh-sm-insp-q" data-sm-insp-q placeholder="Поиск отсека…" value="{{shipMapCtx.inspQuery}}"/>
+  </div>
+
+  <div class="wh-sm-insp-body" data-sm-insp-body>
+    {{#if shipMapCtx.isTabSector}}
+      {{#if shipMapCtx.selectedNode}}
+        <div class="wh-sm-sec-head" style="--dk:{{shipMapCtx.selectedNode.color}}">
+          <div class="wh-sm-sec-title-row">
+            <b class="wh-sm-sec-title">{{shipMapCtx.selectedNode.name}}</b>
+            {{#if shipMapCtx.selectedNode.deckName}}
+            <span class="wh-sm-sec-deck">{{shipMapCtx.selectedNode.deckName}}</span>
+            {{/if}}
+          </div>
+          <div class="wh-sm-sec-meta">
+            <span>Комнат: <b>{{shipMapCtx.selectedNode.count}}</b></span>
+            {{#if @root.editMode}}
+            <span class="wh-sm-sec-coords">x {{shipMapCtx.selectedNode.x}}% · y {{shipMapCtx.selectedNode.y}}%</span>
+            {{/if}}
+          </div>
+          {{#if @root.isGM}}{{#if @root.editMode}}
+          <div class="wh-sm-sec-edit">
+            <button type="button" class="wh-sm-ebtn" data-sm-rename-node="{{shipMapCtx.selectedNode.id}}" data-tooltip="Переименовать сектор"><i class="fa-solid fa-pen"></i> Имя</button>
+            {{#if shipMapCtx.selectedNode.deckOptions.length}}
+            <select class="wh-sm-edeck" data-sm-node-deck="{{shipMapCtx.selectedNode.id}}" data-tooltip="Ярус / палуба сектора">
+              <option value="">Без палубы</option>
+              {{#each shipMapCtx.selectedNode.deckOptions as |dk|}}
+              <option value="{{dk.id}}" {{#if dk.selected}}selected{{/if}}>{{dk.name}}</option>
+              {{/each}}
+            </select>
+            {{/if}}
+            <button type="button" class="wh-sm-ebtn bad" data-sm-del-node="{{shipMapCtx.selectedNode.id}}" data-tooltip="Убрать весь сектор обратно в лоток"><i class="fa-solid fa-rotate-left"></i> В лоток</button>
+          </div>
+          {{/if}}{{/if}}
+        </div>
+
+        <div class="wh-sm-room-list">
+          {{#each shipMapCtx.selectedNode.rooms as |rm|}}
+          <article class="wh-sm-room {{#if rm.isCurrent}}is-current{{/if}} {{#unless rm.open}}is-closed{{/unless}}"
+                   data-sm-room="{{rm.id}}"
+                   data-sm-room-node="{{../shipMapCtx.selectedNode.id}}"
+                   data-sm-q="{{rm.lower}}">
+            <div class="wh-sm-room-top" data-sm-jump="{{rm.id}}" data-tooltip="{{#if @root.hasSel}}Перенести выбранные токены в «{{rm.name}}»{{else}}Открыть / осмотреть «{{rm.name}}»{{/if}}">
+              <div class="wh-sm-room-thumb" style="{{#if rm.thumb}}background-image:url('{{rm.thumb}}'){{/if}}">
+                {{#unless rm.thumb}}<i class="fa-solid fa-image"></i>{{/unless}}
+              </div>
+              <div class="wh-sm-room-info">
+                <div class="wh-sm-room-name">{{rm.name}}</div>
+                <div class="wh-sm-room-sub">
+                  {{#if rm.isCurrent}}
+                    <span class="wh-sm-here-pill"><i class="fa-solid fa-location-dot"></i> Вы здесь</span>
+                  {{else if rm.transitText}}
+                    <span class="wh-sm-tr-pill">{{rm.transitText}}</span>
+                  {{/if}}
+                  {{#if @root.isGM}}
+                    <span class="wh-sm-vis-pill {{#if rm.open}}open{{else}}shut{{/if}}">{{#if rm.open}}откр.{{else}}скрыта{{/if}}</span>
+                  {{/if}}
+                </div>
+                {{#if rm.players.length}}
+                <div class="wh-sm-room-pls">
+                  {{#each rm.players as |pl|}}<span class="wh-sm-pchip" style="--pc:{{pl.color}}">{{pl.name}}</span>{{/each}}
+                </div>
+                {{/if}}
+              </div>
+            </div>
+            <div class="wh-sm-room-acts">
+              <button type="button" class="wh-sm-ract pri" data-sm-jump="{{rm.id}}" data-tooltip="{{#if @root.hasSel}}Перенести токены{{else}}Открыть сцену{{/if}}">
+                <i class="fa-solid fa-person-walking-arrow-right"></i><span>{{#if @root.hasSel}}Перейти{{else}}Войти{{/if}}</span>
+              </button>
+              <button type="button" class="wh-sm-ract" data-sm-set-origin="{{rm.id}}" data-tooltip="Задать точкой отсчёта маршрута (A)">
+                <i class="fa-solid fa-crosshairs"></i><span>A</span>
+              </button>
+              {{#if @root.isGM}}
+                <button type="button" class="wh-sm-ract" data-view="{{rm.id}}" data-tooltip="Обзор (только на вашем экране)"><i class="fa-solid fa-eye"></i></button>
+                <button type="button" class="wh-sm-ract {{#if rm.open}}on{{/if}}" data-toggleopen="{{rm.id}}" data-tooltip="{{#if rm.open}}Скрыть от игроков{{else}}Открыть игрокам{{/if}}"><i class="fa-solid {{#if rm.open}}fa-lock{{else}}fa-door-open{{/if}}"></i></button>
+                <button type="button" class="wh-sm-ract {{#if rm.isActive}}on{{/if}}" data-activate="{{rm.id}}" data-tooltip="Активировать для всех"><i class="fa-solid fa-bolt"></i></button>
+                {{#if @root.editMode}}
+                <button type="button" class="wh-sm-ract bad" data-sm-unplace-scene="{{rm.id}}" data-tooltip="Вернуть комнату в лоток"><i class="fa-solid fa-arrow-turn-down"></i></button>
+                {{/if}}
+              {{else}}
+                <button type="button" class="wh-sm-ract" data-peek="{{rm.id}}" data-tooltip="Осмотреть сцену без переноса токена"><i class="fa-solid fa-eye"></i></button>
+              {{/if}}
+            </div>
+          </article>
+          {{/each}}
+        </div>
+      {{else}}
+        <div class="wh-sm-insp-empty">Нажмите на любой маркер на корпусе корабля, чтобы открыть его отсеки.</div>
+      {{/if}}
+    {{else}}
+      <div class="wh-sm-dir">
+        {{#each shipMapCtx.directoryDecks as |dd|}}
+        <div class="wh-sm-dir-deck" style="--dk:{{dd.color}}">
+          <div class="wh-sm-dir-head"><span class="wh-sm-deck-dot"></span><span>{{dd.name}}</span><span class="wh-sm-cnt">{{dd.rooms.length}}</span></div>
+          <div class="wh-sm-room-list">
+            {{#each dd.rooms as |rm|}}
+            <article class="wh-sm-room compact {{#if rm.isCurrent}}is-current{{/if}} {{#unless rm.open}}is-closed{{/unless}}"
+                     data-sm-room="{{rm.id}}"
+                     data-sm-room-node="{{rm.nodeId}}"
+                     data-sm-q="{{rm.lower}}">
+              <div class="wh-sm-room-top" data-sm-jump="{{rm.id}}">
+                <div class="wh-sm-room-info">
+                  <div class="wh-sm-room-name">{{rm.name}}</div>
+                  <div class="wh-sm-room-sub">
+                    <span class="wh-sm-node-ref">{{rm.nodeName}}</span>
+                    {{#if rm.isCurrent}}
+                      <span class="wh-sm-here-pill">Вы здесь</span>
+                    {{else if rm.transitText}}
+                      <span class="wh-sm-tr-pill">{{rm.transitText}}</span>
+                    {{/if}}
+                  </div>
+                </div>
+                <div class="wh-sm-dir-mini-acts">
+                  <button type="button" class="wh-sm-ract" data-sm-set-origin="{{rm.id}}" data-tooltip="Точка отсчёта (A)">A</button>
+                  {{#if @root.isGM}}
+                    <button type="button" class="wh-sm-ract {{#if rm.open}}on{{/if}}" data-toggleopen="{{rm.id}}" data-tooltip="{{#if rm.open}}Скрыть{{else}}Открыть{{/if}}"><i class="fa-solid {{#if rm.open}}fa-lock{{else}}fa-door-open{{/if}}"></i></button>
+                  {{else}}
+                    <button type="button" class="wh-sm-ract" data-peek="{{rm.id}}" data-tooltip="Осмотреть"><i class="fa-solid fa-eye"></i></button>
+                  {{/if}}
+                </div>
+              </div>
+            </article>
+            {{/each}}
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    {{/if}}
+  </div>
+</aside>

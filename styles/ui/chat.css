@@ -1296,3 +1296,49 @@
 .wh-rule-enricher.wh-re-damage { border-color: rgba(212, 74, 62, 0.72); }
 .wh-rule-enricher.wh-re-template { border-color: rgba(255, 148, 56, 0.72); }
 .wh-rule-enricher.wh-re-groupsave { border-color: rgba(162, 112, 255, 0.72); }
+
+/* ── Карточка маршрута и времени перехода по кораблю (Нексус Сцен) ── */
+.wh-sm-chat-card {
+  padding: 8px 10px;
+  border: 1px solid var(--cs-rim, var(--rt-rim, #8a7347));
+  border-left: 3px solid var(--cs-acc, var(--rt-acc, #5bf0a8));
+  background: var(--cs-well, var(--rt-well, #070b0a));
+  color: var(--cs-ink, var(--rt-bone, #e2d7be));
+  font-family: var(--cs-f-ui, var(--wf-label, sans-serif));
+  font-size: 12px;
+  line-height: 1.38;
+}
+.wh-sm-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-family: var(--cs-f-title, var(--wf-engrave, Georgia, serif));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi, var(--rt-rim-hi, #f0d48a));
+}
+.wh-sm-chat-route {
+  font-size: 13px;
+  color: var(--cs-ink-hi, var(--rt-title, #f6edd6));
+  margin-bottom: 4px;
+}
+.wh-sm-chat-arr { color: var(--cs-acc, var(--rt-acc, #5bf0a8)); margin: 0 3px; }
+.wh-sm-chat-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 7px;
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #8a7347) 34%, transparent);
+  font-family: var(--cs-f-num, var(--wf-data, sans-serif));
+  font-size: 11.5px;
+}
+.wh-sm-chat-time { color: var(--cs-acc, var(--rt-acc, #5bf0a8)); font-weight: 700; }
+.wh-sm-chat-mode { margin-top: 4px; font-size: 11px; color: var(--cs-muted, var(--rt-muted, #92a99c)); }
+.wh-sm-chat-who { margin-top: 4px; font-size: 11px; color: var(--cs-ink, var(--rt-bone, #e2d7be)); }
+.wh-sm-chat-warn { margin-top: 5px; font-size: 11px; color: #ff9c9c; }
+

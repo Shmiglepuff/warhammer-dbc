@@ -200,8 +200,10 @@ export const ITEM_PART_SUBTEMPLATES = Object.freeze({
   tool:         GEAR_SUBTEMPLATES
 });
 
-export const SURGEON_SLOT_TEMPLATE = `${BASE}/apps/surgeon-slot.hbs`;
-export const NEXUS_CARD_TEMPLATE   = `${BASE}/apps/nexus-card.hbs`;
+export const SURGEON_SLOT_TEMPLATE             = `${BASE}/apps/surgeon-slot.hbs`;
+export const NEXUS_CARD_TEMPLATE               = `${BASE}/apps/nexus-card.hbs`;
+export const NEXUS_SHIP_MAP_TEMPLATE           = `${BASE}/apps/nexus-ship-map.hbs`;
+export const NEXUS_SHIP_MAP_INSPECTOR_TEMPLATE = `${BASE}/apps/nexus-ship-map-inspector.hbs`;
 
 export const VEIL_SUBTEMPLATES = Object.freeze([
   `${BASE}/apps/veil/tab-veil.hbs`,
@@ -241,6 +243,8 @@ export const DEFERRED_TEMPLATES = Object.freeze([
     ...Object.values(ITEM_PART_SUBTEMPLATES).flat(),
     SURGEON_SLOT_TEMPLATE,
     NEXUS_CARD_TEMPLATE,
+    NEXUS_SHIP_MAP_TEMPLATE,
+    NEXUS_SHIP_MAP_INSPECTOR_TEMPLATE,
     ...VEIL_SUBTEMPLATES,
     ...COMMAND_SUBTEMPLATES,
     ...CRAFT_SUBTEMPLATES,

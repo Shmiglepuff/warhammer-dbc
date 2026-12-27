@@ -2,7 +2,7 @@
 // Класс SceneNexus (когитаторное окно «Нексус Сцен») и синглтон-открытие / обновление.
 
 import {
-  NEXUS_SCOPE, SCENE_FLAG, sceneGroups, getGroup, getSubgroup, sceneNexus,
+  NEXUS_SCOPE, SCENE_FLAG, sceneGroups, getGroup, getSubgroup, sceneNexus, isShipMapGroup,
   createGroup, renameGroup, setGroupColor, deleteGroup, moveGroup,
   addSceneToGroup, removeSceneFromGroup,
   createSubgroup, renameSubgroup, deleteSubgroup, assignSceneToSub, unassignScene,
@@ -12,11 +12,12 @@ import { openVeilMystic } from "../veil/boot.mjs";
 import { openEnvironment } from "../environment.mjs";
 import { applyNightToScenes } from "../../nightlords/core.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { NEXUS_CARD_TEMPLATE, ensureTemplates } from "../../helpers/template-loader.mjs";
+import { NEXUS_CARD_TEMPLATE, NEXUS_SHIP_MAP_TEMPLATE, NEXUS_SHIP_MAP_INSPECTOR_TEMPLATE, ensureTemplates } from "../../helpers/template-loader.mjs";
 import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import { requestSceneTeleport } from "./teleport.mjs";
 import { buildNexusContext, buildTokenTipContent } from "./context.mjs";
+import { bindShipMapListeners } from "./ship-map.mjs";
 
 const _dialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
 
@@ -54,6 +55,26 @@ export class SceneNexus extends WhAppBase {
     this._visFilter = "all";
     this._query = "";
     this._pendingScrollSub = "";
+    this._shipStates = {};
+  }
+
+  _shipStateFor(groupId) {
+    if (!this._shipStates[groupId]) {
+      this._shipStates[groupId] = {
+        viewCards: false,
+        deckSubId: "",
+        speed: "",
+        originSceneId: "",
+        selectedNodeId: "",
+        panelTab: "sector",
+        inspQuery: "",
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        lastRoute: null
+      };
+    }
+    return this._shipStates[groupId];
   }
 
   _loadCollapsed() { try { return JSON.parse(localStorage.getItem("wh-nexus-collapsed") || "{}") || {}; } catch { return {}; } }
@@ -69,7 +90,7 @@ export class SceneNexus extends WhAppBase {
   async getData() {
     await Promise.all([
       ensureStyle("scene-nexus"),
-      ensureTemplates([NEXUS_CARD_TEMPLATE])
+      ensureTemplates([NEXUS_CARD_TEMPLATE, NEXUS_SHIP_MAP_TEMPLATE, NEXUS_SHIP_MAP_INSPECTOR_TEMPLATE])
     ]);
     return buildNexusContext({
       collapsed: this._collapsed,
@@ -77,7 +98,8 @@ export class SceneNexus extends WhAppBase {
       query: this._query,
       activeGroup: this._activeGroup,
       visFilter: this._visFilter,
-      editMode: this._editMode
+      editMode: this._editMode,
+      shipStates: this._shipStates
     });
   }
 
@@ -163,17 +185,26 @@ export class SceneNexus extends WhAppBase {
     el.querySelectorAll("[data-nav-sub]").forEach(b => b.addEventListener("click", () => {
       const gid = b.dataset.navSubGroup;
       const key = b.dataset.navSub;
+      const subId = b.dataset.navSubId || "";
+      const g = getGroup(gid);
+      if (isShipMapGroup(g)) {
+        const st = this._shipStateFor(gid);
+        if (!st.viewCards && subId) {
+          st.deckSubId = (this._activeGroup === gid && st.deckSubId === subId) ? "" : subId;
+          this._setActiveGroup(gid);
+          return;
+        }
+      }
       if (this._collapsed[key]) {
         this._collapsed[key] = false;
         this._saveCollapsed();
       }
       this._pendingScrollSub = key;
-      if (this._activeGroup !== gid && this._activeGroup !== "all") {
-        this._setActiveGroup(gid);
-      } else {
-        this._setActiveGroup(gid);
-      }
+      this._setActiveGroup(gid);
     }));
+
+    // Интерактивная карта корабля (доступна и игрокам, и ГМ)
+    bindShipMapListeners(el, this);
 
     // Клик по карточке (превью или названию) — телепорт выбранных токенов.
     el.querySelectorAll("[data-jump]").forEach(c => c.addEventListener("click", ev => {

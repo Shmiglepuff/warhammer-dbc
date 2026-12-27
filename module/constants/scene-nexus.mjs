@@ -12,10 +12,12 @@
 
 import { defaultVeil } from "./veil.mjs";
 import { defaultEnv, normalizeEnv } from "./environment.mjs";
+import { defaultShipMap, normalizeShipMap, autoPlaceShipNodes } from "./ship-map.mjs";
 
 export const NEXUS_SCOPE   = "warhammer-dbc";
 export const GROUPS_KEY    = "sceneGroups";      // мир-настройка (Array)
 export const SCENE_FLAG    = "nexus";            // флаг сцены { open, entry, label }
+export const GROUP_MODES   = new Set(["cards", "shipMap"]);
 const VEIL_FLAG            = "veil";             // легаси-флаг Завесы на сцене
 
 const NIGHT_LIGHTS = new Set(["bright", "normal", "dim", "dark"]);
@@ -118,6 +120,11 @@ export async function removeSceneFromGroup(groupId, sceneId) {
   const list = cloneGroups(); const g = list.find(x => x.id === groupId); if (!g) return;
   g.sceneIds = (g.sceneIds || []).filter(s => s !== sceneId);
   for (const sg of (g.subgroups || [])) sg.sceneIds = (sg.sceneIds || []).filter(s => s !== sceneId);
+  if (g.shipMap && Array.isArray(g.shipMap.nodes)) {
+    g.shipMap.nodes = g.shipMap.nodes
+      .map(n => ({ ...n, sceneIds: (n.sceneIds || []).filter(s => s !== sceneId) }))
+      .filter(n => n.sceneIds.length > 0);
+  }
   await saveGroups(list);
 }
 
@@ -357,4 +364,152 @@ export async function clearSubgroupNight(groupId, subId) {
   if (!sg) return;
   delete sg.night;
   await saveGroups(list);
+}
+
+// ── Режим группы «Карта корабля» (shipMap) ────────────────────────────────
+export function isShipMapGroup(g) {
+  return Boolean(g && g.mode === "shipMap");
+}
+
+export async function setGroupMode(groupId, mode) {
+  const nextMode = GROUP_MODES.has(mode) ? mode : "cards";
+  const list = cloneGroups();
+  const g = list.find(x => x.id === groupId);
+  if (!g) return;
+  g.mode = nextMode;
+  if (nextMode === "shipMap" && !g.shipMap) g.shipMap = defaultShipMap();
+  await saveGroups(list);
+}
+
+export async function updateGroupShipMap(groupId, patch = {}) {
+  const list = cloneGroups();
+  const g = list.find(x => x.id === groupId);
+  if (!g) return;
+  const cur = normalizeShipMap(g.shipMap);
+  g.shipMap = normalizeShipMap({ ...cur, ...(patch || {}) });
+  await saveGroups(list);
+}
+
+export async function setSubgroupDeckMeta(groupId, subId, { deckTier, deckColor } = {}) {
+  const list = cloneGroups();
+  const sg = list.find(x => x.id === groupId)?.subgroups?.find(s => s.id === subId);
+  if (!sg) return;
+  if (deckTier !== undefined) sg.deckTier = Math.max(0, Math.min(5, Math.round(Number(deckTier) || 0)));
+  if (deckColor !== undefined) sg.deckColor = String(deckColor || "").trim();
+  await saveGroups(list);
+}
+
+export async function createShipMapNode(groupId, { name, deckSubId = "", x = 50, y = 50, sceneId } = {}) {
+  if (!sceneId) return null;
+  const list = cloneGroups();
+  const g = list.find(it => it.id === groupId);
+  if (!g) return null;
+  const sm = normalizeShipMap(g.shipMap);
+  // Убираем сцену из любого прежнего узла, если она там была
+  for (const n of sm.nodes) n.sceneIds = n.sceneIds.filter(id => id !== sceneId);
+  sm.nodes = sm.nodes.filter(n => n.sceneIds.length > 0);
+  const sub = deckSubId || (g.subgroups || []).find(sb => (sb.sceneIds || []).includes(sceneId))?.id || "";
+  const id = foundry.utils.randomID();
+  sm.nodes.push({
+    id,
+    name: String(name || "").trim(),
+    deckSubId: sub,
+    x: Number(x) || 50,
+    y: Number(y) || 50,
+    labelAbove: Number(y) < 38,
+    sceneIds: [sceneId]
+  });
+  g.shipMap = normalizeShipMap(sm);
+  await saveGroups(list);
+  return id;
+}
+
+export async function moveShipMapNode(groupId, nodeId, x, y) {
+  const list = cloneGroups();
+  const g = list.find(it => it.id === groupId);
+  if (!g) return;
+  const sm = normalizeShipMap(g.shipMap);
+  const node = sm.nodes.find(n => n.id === nodeId);
+  if (!node) return;
+  node.x = Number(x);
+  node.y = Number(y);
+  node.labelAbove = node.y < 38;
+  g.shipMap = normalizeShipMap(sm);
+  await saveGroups(list);
+}
+
+export async function addSceneToShipMapNode(groupId, nodeId, sceneId) {
+  if (!sceneId) return;
+  const list = cloneGroups();
+  const g = list.find(it => it.id === groupId);
+  if (!g) return;
+  const sm = normalizeShipMap(g.shipMap);
+  const target = sm.nodes.find(n => n.id === nodeId);
+  if (!target) return;
+  for (const n of sm.nodes) {
+    if (n.id !== nodeId) n.sceneIds = n.sceneIds.filter(id => id !== sceneId);
+  }
+  if (!target.sceneIds.includes(sceneId)) target.sceneIds.push(sceneId);
+  sm.nodes = sm.nodes.filter(n => n.sceneIds.length > 0);
+  g.shipMap = normalizeShipMap(sm);
+  await saveGroups(list);
+}
+
+export async function removeSceneFromShipMapNode(groupId, sceneId) {
+  if (!sceneId) return;
+  const list = cloneGroups();
+  const g = list.find(it => it.id === groupId);
+  if (!g) return;
+  const sm = normalizeShipMap(g.shipMap);
+  for (const n of sm.nodes) n.sceneIds = n.sceneIds.filter(id => id !== sceneId);
+  sm.nodes = sm.nodes.filter(n => n.sceneIds.length > 0);
+  g.shipMap = normalizeShipMap(sm);
+  await saveGroups(list);
+}
+
+export async function renameShipMapNode(groupId, nodeId, name) {
+  const list = cloneGroups();
+  const g = list.find(it => it.id === groupId);
+  if (!g) return;
+  const sm = normalizeShipMap(g.shipMap);
+  const node = sm.nodes.find(n => n.id === nodeId);
+  if (!node) return;
+  node.name = String(name || "").trim() || node.name;
+  g.shipMap = normalizeShipMap(sm);
+  await saveGroups(list);
+}
+
+export async function setShipMapNodeDeck(groupId, nodeId, deckSubId) {
+  const list = cloneGroups();
+  const g = list.find(it => it.id === groupId);
+  if (!g) return;
+  const sm = normalizeShipMap(g.shipMap);
+  const node = sm.nodes.find(n => n.id === nodeId);
+  if (!node) return;
+  node.deckSubId = String(deckSubId || "").trim();
+  g.shipMap = normalizeShipMap(sm);
+  await saveGroups(list);
+}
+
+export async function deleteShipMapNode(groupId, nodeId) {
+  const list = cloneGroups();
+  const g = list.find(it => it.id === groupId);
+  if (!g) return;
+  const sm = normalizeShipMap(g.shipMap);
+  sm.nodes = sm.nodes.filter(n => n.id !== nodeId);
+  g.shipMap = normalizeShipMap(sm);
+  await saveGroups(list);
+}
+
+export async function autoPopulateShipMap(groupId, sceneLookup) {
+  const list = cloneGroups();
+  const g = list.find(it => it.id === groupId);
+  if (!g) return 0;
+  const { nodes, placedCount } = autoPlaceShipNodes(g, sceneLookup, () => foundry.utils.randomID());
+  if (!placedCount) return 0;
+  const sm = normalizeShipMap(g.shipMap);
+  sm.nodes = nodes;
+  g.shipMap = normalizeShipMap(sm);
+  await saveGroups(list);
+  return placedCount;
 }

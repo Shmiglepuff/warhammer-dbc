@@ -4,8 +4,14 @@
 import { veilTotal, veilLevelInfo } from "../../constants/veil.mjs";
 import {
   sceneGroups, sceneNexus, normalizeVeil, normalizeNightTerror,
-  isNexusSubgroupControlsOn, isNexusNightTerrorOn
+  isNexusSubgroupControlsOn, isNexusNightTerrorOn, isShipMapGroup
 } from "../../constants/scene-nexus.mjs";
+import {
+  SHIP_MAP_SPEEDS, SHIP_MAP_SPEED_ORDER,
+  SHIP_MAP_ALERTS, SHIP_MAP_ALERT_ORDER,
+  normalizeShipMap, resolveShipMapImage,
+  inferDeckTier, deckColorForTier, computeShipTransit
+} from "../../constants/ship-map.mjs";
 import { esc } from "../../helpers/html.mjs";
 
 const NIGHT_LIGHT_SHORT = { bright: "Яркий", normal: "Свет", dim: "Полутьма", dark: "Тьма" };
@@ -22,13 +28,222 @@ function buildNightSummary(raw) {
   };
 }
 
+function buildShipTelemetry(actorId) {
+  if (!actorId) return null;
+  const act = game.actors?.get?.(actorId);
+  if (!act || act.type !== "ship") return null;
+  const sys = act.system || {};
+  const hullCur = sys.hull?.value ?? sys.hullIntegrity?.value ?? "—";
+  const hullMax = sys.hull?.max ?? sys.hullIntegrity?.max ?? "—";
+  const shCur = sys.voidShields?.value ?? sys.shields?.value ?? sys.chars?.voidShields?.total ?? "—";
+  const shMax = sys.voidShields?.max ?? sys.shields?.max ?? sys.chars?.voidShields?.total ?? shCur;
+  const crew = sys.crew?.value ?? sys.population?.value ?? "—";
+  const morale = sys.morale?.value ?? "—";
+  return {
+    id: act.id,
+    name: act.name,
+    hull: `${hullCur}/${hullMax}`,
+    shields: `${shCur}/${shMax}`,
+    crew: typeof crew === "number" ? `${crew}%` : String(crew),
+    morale: typeof morale === "number" ? `${morale}%` : String(morale)
+  };
+}
+
+function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matchesFilter }) {
+  const sm = normalizeShipMap(g.shipMap);
+  const subs = Array.isArray(g.subgroups) ? g.subgroups : [];
+  const activeDeck = String(st.deckSubId || "");
+  const activeSpeed = SHIP_MAP_SPEEDS[st.speed] ? st.speed : sm.defaultSpeed;
+  const alertMode = sm.alertMode;
+  const showGrid = st.showGrid !== undefined ? Boolean(st.showGrid) : sm.showGrid;
+  const showLabels = st.showLabels !== undefined ? Boolean(st.showLabels) : sm.showLabels;
+  const panelTab = st.panelTab === "all" ? "all" : "sector";
+  const inspQuery = String(st.inspQuery || "");
+
+  const subMetaMap = new Map();
+  const decks = subs.map((sb, idx) => {
+    const tier = Number.isFinite(Number(sb.deckTier)) ? Number(sb.deckTier) : inferDeckTier(sb.name, idx);
+    const color = sb.deckColor || deckColorForTier(tier);
+    const meta = { id: sb.id, name: sb.name, tier, color, count: 0, active: activeDeck === sb.id };
+    subMetaMap.set(sb.id, meta);
+    return meta;
+  });
+
+  const sceneToSub = new Map();
+  for (const sb of subs) {
+    for (const sid of (sb.sceneIds || [])) sceneToSub.set(sid, sb.id);
+  }
+
+  // Точка отсчёта маршрута (A)
+  const originSceneId = (st.originSceneId && sm.nodes.some(n => n.sceneIds.includes(st.originSceneId)))
+    ? st.originSceneId
+    : (curId && sm.nodes.some(n => n.sceneIds.includes(curId)) ? curId : (sm.nodes[0]?.sceneIds?.[0] || ""));
+  const originScene = originSceneId ? game.scenes.get(originSceneId) : null;
+  const hasCustomOrigin = Boolean(st.originSceneId && st.originSceneId !== curId);
+
+  const buildRoomObj = (sid, nodeId, nodeName) => {
+    const sc = game.scenes.get(sid);
+    if (!sc) return null;
+    const nx = sceneNexus(sc);
+    if (!isGM && !nx.open) return null;
+    const cardLike = { open: nx.open };
+    if (!matchesFilter(cardLike)) return null;
+    const here = presence[sc.id] || [];
+    const label = nx.label || sc.name;
+    const tr = computeShipTransit(sm, subs, originSceneId, sc.id, { speed: activeSpeed, alert: alertMode });
+    return {
+      id: sc.id,
+      name: label,
+      lower: String(label).toLowerCase(),
+      nodeId,
+      nodeName,
+      thumb: sc.thumb || sc.background?.src || "",
+      isCurrent: sc.id === curId,
+      isActive: sc.id === activeId,
+      open: nx.open,
+      hasEntry: !!nx.entry,
+      players: here,
+      transitText: tr ? (tr.sameSector ? `рядом · ${tr.timeText}` : `${tr.distText} · ${tr.timeText}`) : ""
+    };
+  };
+
+  const placedIds = new Set();
+  const builtNodes = [];
+  for (const rawNode of sm.nodes) {
+    const rooms = [];
+    for (const sid of rawNode.sceneIds) {
+      placedIds.add(sid);
+      const rm = buildRoomObj(sid, rawNode.id, rawNode.name || game.scenes.get(sid)?.name || "Отсек");
+      if (rm) rooms.push(rm);
+    }
+    if (!rooms.length) continue;
+
+    const effSubId = rawNode.deckSubId || sceneToSub.get(rooms[0].id) || "";
+    const meta = subMetaMap.get(effSubId);
+    const tier = meta ? meta.tier : (rawNode.y < 39 ? 0 : rawNode.y < 57 ? 1 : 2);
+    const color = meta ? meta.color : deckColorForTier(tier);
+    if (meta) meta.count += rooms.length;
+
+    const isCurrent = rooms.some(r => r.isCurrent);
+    const isOrigin = rooms.some(r => r.id === originSceneId);
+    const allClosed = isGM && rooms.every(r => !r.open);
+    const isHub = rooms.length > 1;
+    const displayName = rawNode.name || rooms[0].name;
+    const players = rooms.flatMap(r => r.players);
+
+    builtNodes.push({
+      id: rawNode.id,
+      name: displayName,
+      tagLabel: isHub ? `${displayName} · ${rooms.length}` : rooms[0].name,
+      deckSubId: effSubId,
+      deckName: meta?.name || "",
+      tier,
+      color: isCurrent ? "var(--nx-acc, #5ee39a)" : color,
+      x: rawNode.x,
+      y: rawNode.y,
+      labelAbove: Boolean(rawNode.labelAbove),
+      count: rooms.length,
+      isHub,
+      isCurrent,
+      isOrigin,
+      showPulse: isCurrent || isOrigin,
+      allClosed,
+      dimmed: Boolean(activeDeck && effSubId !== activeDeck),
+      firstSceneId: rooms[0].id,
+      players: players.slice(0, 4),
+      rooms
+    });
+  }
+
+  // Выбранный сектор для правой панели инспектора
+  let selectedNode = builtNodes.find(n => n.id === st.selectedNodeId)
+    || builtNodes.find(n => n.isCurrent)
+    || builtNodes[0]
+    || null;
+  if (selectedNode) {
+    selectedNode.isSelected = true;
+    selectedNode = {
+      ...selectedNode,
+      deckOptions: decks.map(d => ({ id: d.id, name: d.name, selected: d.id === selectedNode.deckSubId }))
+    };
+  }
+
+  // Каталог всех размещённых комнат по палубам (для вкладки «Все»)
+  const dirBuckets = new Map();
+  for (const dk of decks) dirBuckets.set(dk.id, { id: dk.id, name: dk.name, color: dk.color, rooms: [] });
+  const miscBucket = { id: "", name: "Прочие отсеки", color: "#9eb3c9", rooms: [] };
+  for (const nd of builtNodes) {
+    if (activeDeck && nd.deckSubId !== activeDeck) continue;
+    const bucket = dirBuckets.get(nd.deckSubId) || miscBucket;
+    for (const rm of nd.rooms) bucket.rooms.push(rm);
+  }
+  const directoryDecks = [...dirBuckets.values(), miscBucket].filter(b => b.rooms.length > 0);
+
+  // Лоток неразмещённых сцен группы (для ГМ в режиме настройки)
+  const unplaced = isGM ? (g.sceneIds || []).filter(sid => !placedIds.has(sid)).map(sid => {
+    const sc = game.scenes.get(sid);
+    if (!sc) return null;
+    const subId = sceneToSub.get(sid) || "";
+    const meta = subMetaMap.get(subId);
+    return {
+      id: sc.id,
+      name: sceneNexus(sc).label || sc.name,
+      subId,
+      subName: meta?.name || "",
+      color: meta?.color || deckColorForTier(1)
+    };
+  }).filter(Boolean) : [];
+
+  // Горизонтальные направляющие ярусов (показываем до 3 основных ярусов)
+  const guideTops = [21, 41, 59];
+  const deckGuides = decks.slice(0, 3).map((dk, i) => ({
+    name: dk.name,
+    color: dk.color,
+    top: guideTops[i] ?? (21 + i * 19)
+  }));
+
+  const len = sm.lengthKm;
+  return {
+    hullImg: resolveShipMapImage(sm),
+    lengthKm: len.toFixed(1),
+    heightKm: sm.heightKm,
+    corridorFactor: sm.corridorFactor,
+    rulerQ1: (len * 0.25).toFixed(1),
+    rulerMid: (len * 0.5).toFixed(1),
+    rulerQ3: (len * 0.75).toFixed(1),
+    activeSpeed,
+    alertMode,
+    alertLabel: SHIP_MAP_ALERTS[alertMode]?.label || "Штатный режим",
+    announceTravel: sm.announceTravel,
+    showGrid,
+    showLabels,
+    isDeckAll: !activeDeck,
+    decks,
+    deckGuides,
+    nodes: builtNodes,
+    selectedNode,
+    directoryDecks,
+    unplaced,
+    placedSceneCount: builtNodes.reduce((sum, n) => sum + n.count, 0),
+    originName: originScene ? (sceneNexus(originScene).label || originScene.name) : "—",
+    hasCustomOrigin,
+    isTabSector: panelTab === "sector",
+    isTabAll: panelTab === "all",
+    inspQuery,
+    shipTelemetry: buildShipTelemetry(sm.shipActorId),
+    speeds: SHIP_MAP_SPEED_ORDER.map(k => ({ ...SHIP_MAP_SPEEDS[k], active: k === activeSpeed })),
+    alerts: SHIP_MAP_ALERT_ORDER.map(k => ({ ...SHIP_MAP_ALERTS[k], active: k === alertMode }))
+  };
+}
+
 export function buildNexusContext({
   collapsed = {},
   compact = false,
   query = "",
   activeGroup = "all",
   visFilter = "all",
-  editMode = false
+  editMode = false,
+  shipStates = {}
 } = {}) {
   const isGM    = game.user.isGM;
   const curId   = canvas?.scene?.id || game.scenes?.current?.id || "";
@@ -156,8 +371,18 @@ export function buildNexusContext({
 
     const total = veilTotal(normalizeVeil(g.veil));
     const info  = veilLevelInfo(total);
+    const isShipMap = isShipMapGroup(g);
+    const st = shipStates[g.id] || {};
+    const showShipMap = isShipMap && !st.viewCards;
+    const shipMapCtx = showShipMap
+      ? buildShipMapContext(g, st, { isGM, curId, activeId, presence, matchesFilter })
+      : null;
+
     allGroups.push({
       id: g.id, name: g.name, color: g.color || "#4dffa6",
+      isShipMap, showShipMap,
+      shipMapCtx,
+      activeDeckSubId: showShipMap ? (st.deckSubId || "") : "",
       collapsed: !!collapsed[g.id],
       subgroups, hasSubgroups: subgroups.length > 0,
       looseCards, hasLoose: looseCards.length > 0,
@@ -182,12 +407,16 @@ export function buildNexusContext({
     id: g.id,
     name: g.name,
     color: g.color,
+    isShipMap: g.isShipMap,
     count: g.count,
     openCount: g.openCount,
     hasCurrent: g.hasCurrent,
     hasActive: g.hasActive,
     selected: g.id === selectedGroupId,
-    subgroups: g.subgroups.map(s => ({ id: s.id, key: s.key, name: s.name, count: s.totalCount }))
+    subgroups: g.subgroups.map(s => ({
+      id: s.id, key: s.key, name: s.name, count: s.totalCount,
+      activeDeck: g.showShipMap && g.activeDeckSubId === s.id
+    }))
   }));
 
   const groups = selectedGroupId === "all"

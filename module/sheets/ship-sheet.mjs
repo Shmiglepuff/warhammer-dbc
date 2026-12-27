@@ -8,10 +8,8 @@ import { resolveHullShipType } from "../constants/ship-tokens.mjs";
 import { isShipComponentInstalled } from "../constants/ship.mjs";
 
 const SHIP_NATIVE_TYPES = new Set(["component", "cargo", "torpedo", "smallCraft"]);
-
 let _shipRt = null;
 let _shipRtPromise = null;
-
 async function _ensureShipRuntime(SheetClass) {
   if (_shipRt) {
     _shipRt.attachShipMixins(SheetClass);
