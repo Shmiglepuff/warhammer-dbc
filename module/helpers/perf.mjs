@@ -570,6 +570,7 @@ function installGpuWindowDrag() {
           if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
           st.el.style.transform = st.origTransform;
           endDrag();
+          try { window.scrollTo?.(0, 0); } catch { /* ignore */ }
           try {
             origUp.call(this, abortEv || { preventDefault() {}, stopPropagation() {} });
           } catch { /* release Foundry Draggable window listeners */ }
@@ -598,10 +599,14 @@ function installGpuWindowDrag() {
         window.addEventListener("mouseup", onFallbackMouseUp, { passive: true });
         window.addEventListener("keydown", onFallbackKeyDown, { capture: true, passive: true });
       }
-      // Не даём утащить шапку окна за пределы экрана (как в ядре Foundry).
+      // Не даём утащить окно за пределы экрана по обеим осям (предотвращает горизонтальный скролл #interface).
+      const elW = Number(st.el?.offsetWidth) || 360;
+      const minLeft = -Math.max(0, elW - 140);
+      const maxLeft = Math.max(0, window.innerWidth - 140);
       const maxTop = Math.max(0, window.innerHeight - 32);
+      const nextLeft = Math.max(minLeft, Math.min(maxLeft, st.startLeft + rawDx));
       const nextTop = Math.max(0, Math.min(maxTop, st.startTop + rawDy));
-      st.dx = Math.round(rawDx);
+      st.dx = Math.round(nextLeft - st.startLeft);
       st.dy = Math.round(nextTop - st.startTop);
       if (!st.raf) {
         st.raf = requestAnimationFrame(() => {
@@ -622,6 +627,7 @@ function installGpuWindowDrag() {
         if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
         st.el.style.transform = st.origTransform;
         endDrag();
+        try { window.scrollTo?.(0, 0); } catch { /* ignore */ }
         if (st.moved) {
           const finalLeft = st.startLeft + st.dx;
           const finalTop  = st.startTop + st.dy;

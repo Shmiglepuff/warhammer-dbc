@@ -35,12 +35,17 @@ function buildShipTelemetry(actorId) {
   const act = game.actors?.get?.(actorId);
   if (!act || act.type !== "ship") return null;
   const sys = act.system || {};
-  const hullCur = sys.hull?.value ?? sys.hullIntegrity?.value ?? "—";
-  const hullMax = sys.hull?.max ?? sys.hullIntegrity?.max ?? "—";
-  const shCur = sys.voidShields?.value ?? sys.shields?.value ?? sys.chars?.voidShields?.total ?? "—";
-  const shMax = sys.voidShields?.max ?? sys.shields?.max ?? sys.chars?.voidShields?.total ?? shCur;
-  const crew = sys.crew?.value ?? sys.population?.value ?? "—";
-  const morale = sys.morale?.value ?? "—";
+  const d = sys.derived || {};
+  const hullCur = sys.hullIntegrity?.value ?? sys.hull?.value ?? "—";
+  const hullMax = (Number(d.hullIntegrityMax) > 0 ? d.hullIntegrityMax : null)
+    ?? (Number(sys.hullIntegrity?.max) > 0 ? sys.hullIntegrity.max : null)
+    ?? sys.hull?.max ?? "—";
+  const shBase = Number.isFinite(Number(d.voidShieldsBase)) ? Number(d.voidShieldsBase) : null;
+  const shCur = Number.isFinite(Number(d.chars?.voidShields)) ? Number(d.chars.voidShields)
+    : (shBase ?? sys.voidShields?.value ?? sys.shields?.value ?? "—");
+  const shMax = shBase ?? sys.voidShields?.max ?? sys.shields?.max ?? shCur;
+  const crew = sys.crew?.population ?? sys.crew?.value ?? sys.population?.value ?? "—";
+  const morale = sys.crew?.morale ?? sys.morale?.value ?? "—";
   return {
     id: act.id,
     name: act.name,
@@ -51,7 +56,7 @@ function buildShipTelemetry(actorId) {
   };
 }
 
-function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matchesFilter }) {
+function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, activeId, presence, matchesFilter }) {
   const sm = normalizeShipMap(g.shipMap);
   const subs = Array.isArray(g.subgroups) ? g.subgroups : [];
   const activeDeck = String(st.deckSubId || "");
@@ -61,6 +66,7 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
   const showLabels = st.showLabels !== undefined ? Boolean(st.showLabels) : sm.showLabels;
   const panelTab = st.panelTab === "all" ? "all" : "sector";
   const drawerOpen = Boolean(st.drawerOpen);
+  const canEditMap = Boolean(isGM && (editMode || st.localEdit));
   const inspQuery = String(st.inspQuery || "");
 
   const { tokens: activeTokens, auto: autoToken } = resolveTeleportTokens();
@@ -165,7 +171,7 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
       color: isCurrent ? "var(--nx-acc, #5ee39a)" : color,
       x: rawNode.x,
       y: rawNode.y,
-      labelAbove: Boolean(rawNode.labelAbove),
+      labelAbove: rawNode.y > 23 && Boolean(rawNode.labelAbove),
       count: rooms.length,
       isHub,
       isCurrent,
@@ -258,6 +264,7 @@ function buildShipMapContext(g, st = {}, { isGM, curId, activeId, presence, matc
     announceTravel: sm.announceTravel,
     showGrid,
     showLabels,
+    canEditMap,
     activeDeckName: activeDeck ? (subMetaMap.get(activeDeck)?.name || "") : "",
     decks,
     deckGuides,
@@ -421,7 +428,7 @@ export function buildNexusContext({
     const st = shipStates[g.id] || {};
     const showShipMap = isShipMap && !st.viewCards;
     const shipMapCtx = showShipMap
-      ? buildShipMapContext(g, st, { isGM, curId, activeId, presence, matchesFilter })
+      ? buildShipMapContext(g, st, { isGM, editMode: effectiveEdit, curId, activeId, presence, matchesFilter })
       : null;
 
     allGroups.push({

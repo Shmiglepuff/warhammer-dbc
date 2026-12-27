@@ -132,8 +132,7 @@ export function initHUD() {
   if (!el) {
     el = document.createElement("div");
     el.id = EL_ID;
-    (document.getElementById("ui-bottom") ?? document.getElementById("interface") ?? document.body)
-      .appendChild(el);
+    document.body.appendChild(el);
     document.body.classList.add("wh-hud-on");
     refreshHUD();
   }

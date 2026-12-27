@@ -543,6 +543,11 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     }
     if (need("activeBuffsUI")) bindActiveBuffsUI.call(this, html);
     if (need("minionsUI"))     bindMinionsUI.call(this, html);
+    if (need("retinueUI")) {
+      import("./character/retinue-command.mjs")
+        .then(m => m.bindRetinueUI(this, html))
+        .catch(err => console.error("warhammer-dbc | bindRetinueUI:", err));
+    }
     if (!onlyTab || need("relationsUI")) bindRelationsUI.call(this, html);
     if (need("loyalEngine")) {
       wireCoreEngines(html, this.actor);

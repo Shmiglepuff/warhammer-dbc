@@ -6,6 +6,7 @@
       <button type="button" role="tab" aria-selected="{{#if (eq st.tab 'markets')}}true{{else}}false{{/if}}" class="cg-raw tx-tab {{#if (eq st.tab 'markets')}}is-on{{/if}}" data-tx-tab="markets"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async" loading="lazy"/><span>Рынки и Валюты</span></button>
       <button type="button" role="tab" aria-selected="{{#if (eq st.tab 'codex')}}true{{else}}false{{/if}}" class="cg-raw tx-tab {{#if (eq st.tab 'codex')}}is-on{{/if}}" data-tx-tab="codex"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async" loading="lazy"/><span>Кодекс</span></button>
     </nav>
+    <button type="button" class="cg-raw tx-mini-act" data-tx-act="open-loot-stash" data-tooltip="Открыть Сундук Трофеев отряда и Калькулятор Приобретения (Acquisition Test)"><i class="fa-solid fa-treasure-chest"></i> Трофеи</button>
     {{#if isGM}}<button type="button" class="cg-raw tx-mini-act tx-cast-btn" data-tx-act="broadcast" data-tooltip="Открыть эту вкладку Биржи у всех подключённых игроков"><i class="fa-solid fa-tower-broadcast"></i> Всем</button>{{/if}}
     <button type="button" class="cg-raw tx-ico-btn tx-expand-btn" data-tx-act="expand" data-tooltip="{{#if st.isWide}}Вернуть стандартный размер{{else}}Развернуть Биржу на экран{{/if}}"><i class="fa-solid {{#if st.isWide}}fa-compress{{else}}fa-expand{{/if}}"></i></button>
   </header>

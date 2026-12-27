@@ -34,7 +34,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) {
   background: var(--cs-bg-0) !important;
   border: 12px solid transparent !important;
@@ -61,7 +62,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ).minimized {
   border-width: 0 !important;
   border-image: none !important;
@@ -73,7 +75,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .whc-casing :is(.whc-bezel, .whc-gland, .whc-rivet, .whc-seal) {
   display: none !important;
 }
@@ -97,7 +100,8 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .window-header {
   position: relative !important;
   z-index: 65 !important;
@@ -130,7 +134,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ).minimized > .window-header {
   margin: 0 !important;
 }
@@ -152,7 +157,8 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .window-header::before {
   content: "" !important;
   position: absolute !important;
@@ -188,7 +194,8 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .window-header :is(.window-icon) {
   display: none !important;
 }
@@ -210,7 +217,8 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .window-header::after {
   display: none !important;
 }
@@ -232,7 +240,8 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
   font-size: calc(16px + var(--wfz2, 0px)) !important;
@@ -302,7 +311,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .window-content {
   margin: 0 !important;
   border: none !important;
@@ -317,7 +327,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .whc-casing .whc-footer {
   left: 14px;
   right: 28px;
@@ -334,7 +345,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .whc-casing .whc-led {
   background: var(--cs-acc);
   box-shadow: 0 0 6px var(--cs-acc);
@@ -345,7 +357,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .whc-term-bar {
   margin: 0 !important;
   padding: 3px 10px !important;
@@ -366,7 +379,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .whc-term-bar .whc-term-pill,
 html body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
@@ -374,7 +388,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .whc-term-bar .whc-term-xp {
   width: auto !important;
   min-width: max-content !important;
@@ -394,7 +409,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .whc-term-bar .whc-mode-switch {
   border: 1px solid color-mix(in srgb, var(--cs-rim) 44%, #000) !important;
   background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
@@ -406,7 +422,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .whc-term-bar .whc-mode-btn {
   width: auto !important;
   flex: 0 0 auto !important;
@@ -422,7 +439,8 @@ html body .application:is(
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
   .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
   .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
-  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app,
+  .wh-gm-swarm, .wh-combat-telemetry, .wh-group-saves, .wh-squad-cohesion, .wh-loot-app
 ) > .whc-term-bar .whc-mode-btn.is-on {
   background: color-mix(in srgb, var(--cs-acc) 24%, rgba(0, 0, 0, 0.7)) !important;
   color: var(--cs-ink-hi) !important;

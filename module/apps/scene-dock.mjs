@@ -323,6 +323,7 @@ const HIDDEN_STORAGE_KEY = "wh-scene-dock-hidden";
 let _dockEl = null;
 let _callbacks = {};
 let _popoverOpen = false;
+let _popoverTab = "world";
 let _dockHidden = false;
 let _dockHiddenLoaded = false;
 let _globalListenersWired = false;
@@ -398,7 +399,7 @@ function readLiveSceneModel() {
   });
 }
 
-export function renderDockHTML(m, open, hidden = false, style = "full", isFloating = false) {
+export function renderDockHTML(m, open, hidden = false, style = "full", isFloating = false, popTab = "world") {
   if (hidden) {
     const restoreTip = `Показать панель сцены: ${m.sceneName} · Перетащите для перемещения`;
     return `
@@ -481,31 +482,36 @@ export function renderDockHTML(m, open, hidden = false, style = "full", isFloati
         <span class="${m.sceneMeta.combatActive ? "is-cbt" : ""}">${esc(m.sceneMeta.combatText)}</span>
       </div>
 
-      <div class="wh-sd-cmd-title">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
-      <div class="wh-sd-quick" role="group" aria-label="Панель управления системой">
-        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="gmConsole" data-tooltip="Пульт Ведущего 2.0 (Shift+G) — отряд, режимы стола, проверки, таблицы 40k, Хаб кампании"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async"/><span>Пульт Ведущего (Shift+G)</span></div>` : ""}
-        <div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="palette" data-tooltip="Командная палитра (Ctrl+K) — быстрый поиск, навыки, оружие, окна и /команды"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-visor.webp" alt="" decoding="async"/><span>Палитра команд (Ctrl+K)</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="nexus" data-tooltip="Нексус Сцен — галерея локаций, групп и переходов"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Нексус Сцен</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="sector" data-tooltip="Картограф Сектора и обзор звёздных систем"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/><span>Карта Сектора</span></div>
+      <div class="wh-sd-cmd-bar">
+        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn is-pri" data-sd-act="gmConsole" data-tooltip="Пульт Ведущего 2.0 (Shift+G) — отряд, режимы стола, проверки, таблицы 40k, Хаб кампании"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async"/><span>Пульт (Shift+G)</span></div>` : ""}
+        <div role="button" tabindex="0" class="wh-sd-qbtn is-pri ${m.isGM ? "" : "wh-sd-qbtn-wide"}" data-sd-act="palette" data-tooltip="Командная палитра (Ctrl+K) — быстрый поиск, навыки, оружие, окна и /команды"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-visor.webp" alt="" decoding="async"/><span>Палитра (Ctrl+K)</span></div>
+      </div>
+
+      ${m.isGM ? `
+      <div class="wh-sd-ptabs" role="tablist" aria-label="Разделы ауспекса">
+        <div role="tab" tabindex="0" aria-selected="${popTab !== "gm" ? "true" : "false"}" class="wh-sd-ptab ${popTab !== "gm" ? "is-on" : ""}" data-sd-ptab="world"><i class="fa-solid fa-globe" aria-hidden="true"></i><span>Мир и кампания</span></div>
+        <div role="tab" tabindex="0" aria-selected="${popTab === "gm" ? "true" : "false"}" class="wh-sd-ptab ${popTab === "gm" ? "is-on" : ""}" data-sd-ptab="gm"><i class="fa-solid fa-crown" aria-hidden="true"></i><span>Мастер</span></div>
+      </div>` : `<div class="wh-sd-cmd-title">ИНСТРУМЕНТЫ КАМПАНИИ</div>`}
+
+      ${(!m.isGM || popTab !== "gm") ? `
+      <div class="wh-sd-quick" role="group" aria-label="Инструменты мира и кампании">
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="relations" data-tooltip="Паутина Связей — граф отношений, интриг и фракций"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async"/><span>Паутина Связей</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="cog" data-tooltip="Менеджер Когитаторов"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async"/><span>Когитаторы</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="veil" data-tooltip="Завеса и Мистика — Завеса Варпа, феномены, ритуалы и знамения"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-umbra.webp" alt="" decoding="async"/><span>Завеса и Мистика</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="tarot" data-tooltip="Таро Императора — расклады, справочник карт и ритуал гадания"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-divination.webp" alt="" decoding="async"/><span>Таро Императора</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="battles" data-tooltip="Штаб Битв — боевые сводки и тактика"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-chainsword.webp" alt="" decoding="async"/><span>Штаб Битв</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="command" data-tooltip="Командный Пульт"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-vox-bead.webp" alt="" decoding="async"/><span>Командование</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="squad" data-tooltip="Отрядный режим и Когезия — пул Когезии, Solo ↔ Squad и 24 тактические способности отряда"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async"/><span>Отряд и Когезия</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="telemetry" data-tooltip="Разбор сражения — боевая статистика урона, уклонений, критов и экспорт в летопись сессии"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async"/><span>Разбор сражения</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="lootStash" data-tooltip="Сундук Трофеев и Калькулятор Приобретения (Acquisition) — общий арсенал отряда, дележ тронов и покупка по ФП/Бесчестью"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async"/><span>Трофеи и Закуп</span></div>
-        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="warpVoyage" data-tooltip="Симулятор Варп-перехода по маршрутам сектора — Навигатор, Поле Геллера, события Варпа и судовой журнал"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/><span>Варп-переход</span></div>` : ""}
-        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="partyAuspex" data-tooltip="Ауспекс Партии (ГМ) — живая сводка всех ПК и тайные групповые броски в шёпот ГМу"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Ауспекс Партии</span></div>` : ""}
-        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="npcForge" data-tooltip="Кузница NPC (15 сек) — быстрый генератор врагов по Угрозе, Фракции и Роли с высадкой на сцену"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async"/><span>Кузница NPC</span></div>` : ""}
-        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="groupSaves" data-tooltip="Групповые спасброски ГМа (Страх, Подавление, Уклонение от Взрыва, Яд, Огонь) в 1 клик по выделенным токенам"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Групп. спасбросок</span></div>` : ""}
-        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="gmSwarm" data-tooltip="Массовый бой ГМа — единый залп пачки врагов, массовый урон/статус и умная нумерация токенов"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-chainsword.webp" alt="" decoding="async"/><span>Залп отряда (ГМ)</span></div>` : ""}
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="craft" data-tooltip="Мастерская — Крафт, Исследования и Биолаборатория"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async"/><span>Крафт и Мастерская</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="trade" data-tooltip="Биржа, Обмен и Сундук Трофеев — бартер, контракты, рынки и общая добыча"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async"/><span>Биржа и Трофеи</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="battles" data-tooltip="Штаб Битв — боевые сводки, массовые столкновения и тактика"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-chainsword.webp" alt="" decoding="async"/><span>Штаб Битв</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="onboarding" data-tooltip="Краткий интерактивный гид по интерфейсу Warhammer DBC"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-visor.webp" alt="" decoding="async"/><span>Гид по системе</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="craft" data-tooltip="Мастерская — Крафт, Исследования и Биолаборатория (также доступна во вкладке «Снаряжение» чарника)"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async"/><span>Крафт и Мастерская</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="trade" data-tooltip="Биржа и Обмен — бартер грузами, рабами, услугами, репутация рынков и калькулятор реквизиции"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async"/><span>Торговля и Обмен</span></div>
-        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="hack" data-tooltip="Конструктор Взломов ГМа — 18 мини-игр, цепочки, персональная выдача игрокам и живой пульт"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-tool.webp" alt="" decoding="async"/><span>Конструктор Взломов (ГМ)</span></div>` : ""}
-      </div>
+      </div>` : `
+      <div class="wh-sd-quick" role="group" aria-label="Инструменты Мастера">
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="partyAuspex" data-tooltip="Ауспекс Партии (ГМ) — живая сводка всех ПК и тайные групповые броски в шёпот ГМу"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Ауспекс Партии</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="warpVoyage" data-tooltip="Симулятор Варп-перехода по маршрутам сектора — Навигатор, Поле Геллера и судовой журнал"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/><span>Варп-переход</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="npcForge" data-tooltip="Кузница NPC (15 сек) — быстрый генератор врагов по Угрозе, Фракции и Роли"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async"/><span>Кузница NPC</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="hack" data-tooltip="Конструктор Взломов ГМа — 18 мини-игр, цепочки и выдача игрокам"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-tool.webp" alt="" decoding="async"/><span>Взломы (ГМ)</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="lootStash" data-tooltip="Сундук Трофеев и Калькулятор Приобретения (Acquisition) — общая добыча отряда"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async"/><span>Сундук Трофеев</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="servitor" data-tooltip="Конструктор сервиторов — создать и запрограммировать сервитора"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async"/><span>Сервитор</span></div>
+      </div>`}
     </div>` : "";
 
   const thumbHtml = m.thumb
@@ -707,6 +713,13 @@ function wireDockInteractions(el) {
     });
   });
 
+  el.querySelectorAll("[data-sd-ptab]").forEach(tab => {
+    bindActivate(tab, () => {
+      _popoverTab = tab.dataset.sdPtab === "gm" ? "gm" : "world";
+      refreshSceneDock();
+    });
+  });
+
   el.querySelectorAll("[data-sd-act]").forEach(btn => {
     bindActivate(btn, () => {
       const act = btn.dataset.sdAct;
@@ -737,6 +750,7 @@ function wireDockInteractions(el) {
       else if (act === "palette") _callbacks.openCommandPalette?.();
       else if (act === "craft") _callbacks.openCraftWorkshop?.();
       else if (act === "trade") _callbacks.openTradeExchange?.();
+      else if (act === "servitor") globalThis.game?.warhammerDBC?.openServitorCreator?.();
       else if (act === "night") {
         import("../nightlords/widget.mjs").then(m => m.toggleNightWidget()).catch(() => {});
       }
@@ -835,7 +849,7 @@ export function refreshSceneDock() {
     const hidden = isSceneDockHidden();
     const style = getSceneDockStyle();
     const isFloating = Boolean(getSceneDockPos());
-    const html = renderDockHTML(model, _popoverOpen && !hidden, hidden, style, isFloating);
+    const html = renderDockHTML(model, _popoverOpen && !hidden, hidden, style, isFloating, _popoverTab);
     if (_lastDockEl === _dockEl && html === _lastDockHtml && _dockEl.firstElementChild) {
       applyDockPosition(_dockEl);
       return;

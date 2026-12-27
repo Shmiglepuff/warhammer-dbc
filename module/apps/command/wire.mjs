@@ -26,8 +26,9 @@ export function wireCommandListeners(app, el) {
 
   // Создать новый отряд
   el.querySelector("[data-cc-new-squad]")?.addEventListener("click", () => app._runGuarded("new-squad", async () => {
+    const ownerActor = app._ownerActor && app._ownerActor.type !== "horde" && (game.user.isGM || app._ownerActor.isOwner) ? app._ownerActor : null;
     const controlled = canvas?.tokens?.controlled?.[0]?.actor;
-    const usableControlled = controlled && controlled.type !== "horde" && (game.user.isGM || controlled.isOwner) ? controlled : null;
+    const usableControlled = ownerActor || (controlled && controlled.type !== "horde" && (game.user.isGM || controlled.isOwner) ? controlled : null);
     const defaultCmd = usableControlled ? usableControlled.id : (game.user.character?.id || "");
     const squads = loadCommandSquads();
     const sq = createSquadTemplate({

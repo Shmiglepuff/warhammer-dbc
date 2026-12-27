@@ -1273,6 +1273,48 @@ html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-popove
 .wh-sd-meta b { color: var(--sd-title); }
 .wh-sd-meta .is-cbt { color: var(--sd-rim-hi); font-weight: 700; }
 
+.wh-sd-cmd-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.wh-sd-qbtn.is-pri {
+  justify-content: center;
+  min-height: 30px;
+  filter: brightness(1.08);
+}
+.wh-sd-ptabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--sd-rim) 44%, transparent);
+  background: color-mix(in srgb, var(--sd-bg2) 86%, #000000);
+}
+.wh-sd-ptab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 24px;
+  cursor: pointer;
+  font: 700 10.5px/1 var(--cs-f-title, var(--wf-engrave, "WH Spectral SC", Georgia, serif));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sd-muted);
+  border: 1px solid transparent;
+  transition: color 0.13s ease, background 0.13s ease, border-color 0.13s ease;
+}
+.wh-sd-ptab i { font-size: 10px; opacity: 0.8; }
+.wh-sd-ptab:hover { color: var(--sd-title); background: color-mix(in srgb, var(--sd-rim) 14%, transparent); }
+.wh-sd-ptab.is-on {
+  color: var(--sd-title);
+  border-color: color-mix(in srgb, var(--sd-rim-hi) 62%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sd-acc) 22%, var(--sd-bg1)), color-mix(in srgb, var(--sd-acc) 10%, var(--sd-bg2)));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 26%, transparent);
+}
+.wh-sd-ptab.is-on i { color: var(--sd-rim-hi); opacity: 1; }
+
 .wh-sd-cmd-title {
   display: flex; align-items: center; gap: 6px;
   margin-top: 1px;

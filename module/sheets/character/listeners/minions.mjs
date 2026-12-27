@@ -92,8 +92,8 @@ export async function handleSheetActorDrop(sheet, event, data) {
   if (!owner || !sheet?.isEditable || owner.type !== "character") return false;
   const target = event?.target instanceof Element ? event.target : null;
   const onMinionZone = Boolean(
-    target?.closest?.("[data-minion-drop], .mnx-wrap, .cbx-subtab[data-csub='minions']")
-    || (sheet._legacyTabs?.primary === "combat" && sheet._combatSub === "minions")
+    target?.closest?.("[data-minion-drop], .mnx-wrap, .tab-retinue, .sheet-tabs a[data-tab='retinue']")
+    || sheet._legacyTabs?.primary === "retinue"
   );
   const dropped = await resolveDroppedActor(data);
   if (!dropped || dropped.documentName !== "Actor") return false;

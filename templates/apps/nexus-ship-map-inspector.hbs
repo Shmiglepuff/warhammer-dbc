@@ -41,8 +41,8 @@
   </div>
   {{/if}}{{/if}}
 
-  {{!-- ГМ-правка самого сектора в режиме настройки --}}
-  {{#if @root.isGM}}{{#if @root.editMode}}{{#if shipMapCtx.isTabSector}}{{#if shipMapCtx.selectedNode}}
+  {{!-- ГМ-правка самого сектора в режиме редактора карты --}}
+  {{#if shipMapCtx.canEditMap}}{{#if shipMapCtx.isTabSector}}{{#if shipMapCtx.selectedNode}}
   <div class="wh-sm-dr-edit">
     <button type="button" class="wh-sm-ebtn" data-sm-rename-node="{{shipMapCtx.selectedNode.id}}" data-tooltip="Переименовать сектор"><i class="fa-solid fa-pen"></i> Имя</button>
     {{#if shipMapCtx.selectedNode.deckOptions.length}}
@@ -55,7 +55,7 @@
     {{/if}}
     <button type="button" class="wh-sm-ebtn bad" data-sm-del-node="{{shipMapCtx.selectedNode.id}}" data-tooltip="Убрать сектор в лоток"><i class="fa-solid fa-rotate-left"></i></button>
   </div>
-  {{/if}}{{/if}}{{/if}}{{/if}}
+  {{/if}}{{/if}}{{/if}}
 
   {{!-- Поиск в режиме «Все отсеки» --}}
   {{#if shipMapCtx.isTabAll}}
@@ -113,7 +113,7 @@
           {{#if @root.isGM}}
             <button type="button" class="wh-sm-dc-ibtn {{#if rm.open}}on{{/if}}" data-toggleopen="{{rm.id}}" data-tooltip="{{#if rm.open}}Скрыть от игроков{{else}}Открыть игрокам{{/if}}"><i class="fa-solid {{#if rm.open}}fa-lock{{else}}fa-door-open{{/if}}"></i></button>
             <button type="button" class="wh-sm-dc-ibtn {{#if rm.isActive}}on{{/if}}" data-activate="{{rm.id}}" data-tooltip="Сделать активной для всех"><i class="fa-solid fa-bolt"></i></button>
-            {{#if @root.editMode}}
+            {{#if ../shipMapCtx.canEditMap}}
             <button type="button" class="wh-sm-dc-ibtn bad" data-sm-unplace-scene="{{rm.id}}" data-tooltip="Убрать отсек с корпуса обратно в лоток"><i class="fa-solid fa-arrow-turn-down"></i></button>
             {{/if}}
           {{/if}}

@@ -1,12 +1,13 @@
-/* styles/ui/gm-swarm.css — Залп отряда, Массовые действия ГМа и строки Tracker 2.0
-   Эстетика: тёмный обсидиан (#0c1012 / #13191d) + кованая латунь (#b6914c / #e8ca82). */
+/* styles/ui/gm-swarm.css — Залп отряда и Массовые действия ГМа
+   Полностью адаптивный 8-темный стиль Реликвария (--cs-* / --rt-*). */
 
 .wh-gm-swarm .window-content {
   position: relative;
   min-height: 0;
   padding: 0;
   overflow: hidden;
-  background: var(--cs-bg-0, #0c1012);
+  background: var(--cs-bg-0, #0a0c10);
+  color: var(--cs-ink, #e2d7be);
 }
 .wh-gm-swarm .gms-root {
   position: absolute;
@@ -14,82 +15,126 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: linear-gradient(180deg, #13191d 0%, #0c1012 100%);
-  color: var(--cs-ink, #e5dac2);
+  background:
+    radial-gradient(ellipse 85% 42% at 50% 0%, color-mix(in srgb, var(--cs-acc, #b6914c) 14%, transparent), transparent 68%),
+    linear-gradient(180deg, var(--cs-bg-1, #12161e) 0%, var(--cs-bg-0, #0a0c10) 100%);
+  color: var(--cs-ink, #e2d7be);
   font-family: var(--cs-f-ui, "WH Philosopher", sans-serif);
+  font-variant-numeric: tabular-nums;
 }
+
+/* ── Шапка и навигация вкладок ── */
 .wh-gm-swarm .gms-head {
   flex: 0 0 auto;
-  padding: 10px 14px 8px;
-  border-bottom: 1px solid #b6914c;
-  background: linear-gradient(180deg, #161d22 0%, #0c1012 100%);
+  padding: 11px 14px 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #b6914c) 62%, #000);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc, #b6914c) 16%, transparent) 0%, transparent 48%, color-mix(in srgb, var(--cs-rim, #b6914c) 10%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, #141820) 94%, var(--cs-rim, #b6914c) 6%), var(--cs-bg-0, #0a0c10));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cs-rim-hi, #e8ca82) 16%, transparent), 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 .wh-gm-swarm .gms-head-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 8px;
+  margin-bottom: 9px;
 }
 .wh-gm-swarm .gms-title {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
-  font-size: calc(15px + var(--wfz2, 0px));
+  font-size: calc(15.5px + var(--wfz2, 0px));
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: var(--cs-rim-hi, #e8ca82);
+  color: var(--cs-ink-hi, #f6edd6);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
-.wh-gm-swarm .gms-title i { color: #b6914c; }
+.wh-gm-swarm .gms-title i {
+  color: var(--cs-rim-hi, #e8ca82);
+  filter: drop-shadow(0 0 6px var(--cs-glow, transparent));
+}
 .wh-gm-swarm .gms-sel-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border: 1px solid rgba(182, 145, 76, 0.55);
-  background: #0c1012;
-  font-size: 12px;
+  gap: 7px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b6914c) 56%, transparent);
+  border-radius: 2px;
+  background: var(--cs-well, rgba(4, 7, 10, 0.78));
+  font-size: calc(12px + var(--wfz, 0px));
   color: var(--cs-muted, #9fb4a8);
 }
-.wh-gm-swarm .gms-sel-pill b { color: #e8ca82; }
+.wh-gm-swarm .gms-sel-pill b {
+  color: var(--cs-rim-hi, #e8ca82);
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+}
 .wh-gm-swarm .gms-mini-btn {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   min-height: 0;
   padding: 0;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(182, 145, 76, 0.55);
-  background: #13191d;
-  color: #e8ca82;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b6914c) 58%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-bg-1, #13191d) 92%, transparent);
+  color: var(--cs-rim-hi, #e8ca82);
   cursor: pointer;
+  transition: border-color 0.14s, filter 0.14s, color 0.14s;
 }
-.wh-gm-swarm .gms-mini-btn:hover { border-color: #e8ca82; background: #1c2429; }
+.wh-gm-swarm .gms-mini-btn:hover {
+  border-color: var(--cs-rim-hi, #e8ca82);
+  color: #ffffff;
+  filter: brightness(1.18);
+}
 
-.wh-gm-swarm .gms-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.wh-gm-swarm .gms-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .wh-gm-swarm .gms-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
-  border: 1px solid rgba(182, 145, 76, 0.42);
-  border-radius: 2px;
-  background: #13191d;
+  padding: 5px 13px;
+  border: 4px solid transparent;
+  border-radius: 0;
+  border-image-source: var(--rt-chat-well-url, none);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 4px 6px;
+  border-image-repeat: stretch;
+  background: var(--cs-well, rgba(6, 9, 12, 0.8));
   color: var(--cs-muted, #9fb4a8);
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
   font-size: calc(12.5px + var(--wfz, 0px));
-  cursor: pointer;
-  transition: border-color 0.14s, color 0.14s, background-color 0.14s;
-}
-.wh-gm-swarm .gms-tab:hover { border-color: #e8ca82; color: #f5ebd4; }
-.wh-gm-swarm .gms-tab.active {
-  border-color: #e8ca82;
-  background: linear-gradient(180deg, rgba(182, 145, 76, 0.28), #13191d);
-  color: #f5ebd4;
   font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: filter 0.14s, color 0.14s;
+}
+.wh-gm-swarm .gms-tab i {
+  color: var(--cs-rim, #b6914c);
+  font-size: 0.92em;
+}
+.wh-gm-swarm .gms-tab:hover {
+  color: var(--cs-ink-hi, #f6edd6);
+  filter: brightness(1.16);
+}
+.wh-gm-swarm .gms-tab.active {
+  border-image-source: var(--rt-chat-btn-url, none);
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  background: color-mix(in srgb, var(--cs-acc, #b6914c) 24%, var(--cs-bg-1, #141820));
+  color: var(--cs-ink-hi, #ffffff);
+  filter: drop-shadow(0 0 6px var(--cs-glow, transparent));
+}
+.wh-gm-swarm .gms-tab.active i {
+  color: var(--cs-rim-hi, #e8ca82);
 }
 
+/* ── Тело и панели ── */
 .wh-gm-swarm .gms-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -97,139 +142,205 @@
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-rim, #b6914c) 55%, transparent) rgba(0, 0, 0, 0.35);
 }
 .wh-gm-swarm .gms-empty-banner {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px dashed rgba(182, 145, 76, 0.55);
-  background: #13191d;
-  color: #e8ca82;
-  font-size: 12.5px;
+  gap: 9px;
+  padding: 9px 12px;
+  border: 1px dashed color-mix(in srgb, var(--cs-rim-hi, #e8ca82) 55%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-acc, #b6914c) 10%, var(--cs-well, rgba(6, 9, 12, 0.78)));
+  color: var(--cs-rim-hi, #e8ca82);
+  font-size: calc(12.5px + var(--wfz, 0px));
 }
 .wh-gm-swarm .gms-panel {
-  border: 1px solid rgba(182, 145, 76, 0.48);
-  background: #13191d;
-  padding: 12px;
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b6914c) 46%, transparent);
+  border-top: 2px solid color-mix(in srgb, var(--cs-rim-hi, #e8ca82) 70%, transparent);
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, #141921) 88%, transparent), color-mix(in srgb, var(--cs-bg-0, #0a0c10) 94%, transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cs-rim-hi, #e8ca82) 14%, transparent), 0 6px 18px rgba(0, 0, 0, 0.4);
+  padding: 12px 13px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 .wh-gm-swarm .gms-sec-title {
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
-  font-size: 13px;
+  font-size: calc(13px + var(--wfz, 0px));
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #e8ca82;
-  padding-bottom: 4px;
-  border-bottom: 1px solid rgba(182, 145, 76, 0.35);
+  color: var(--cs-rim-hi, #e8ca82);
+  padding: 3px 0 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #b6914c) 38%, transparent);
 }
 .wh-gm-swarm .gms-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 10px;
 }
 .wh-gm-swarm .gms-grid label {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: 12px;
-  color: #c7bba0;
+  gap: 4px;
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--cs-muted, #b4aa96);
 }
 .wh-gm-swarm .gms-grid input[type="text"],
 .wh-gm-swarm .gms-grid input[type="number"],
 .wh-gm-swarm .gms-grid select {
-  background: #0c1012;
-  border: 1px solid rgba(182, 145, 76, 0.5);
-  color: #f2e8d0;
-  padding: 4px 7px;
-  height: 28px;
+  background: var(--cs-well, #070a0f);
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b6914c) 48%, transparent);
+  color: var(--cs-ink-hi, #f6edd6);
+  padding: 4px 8px;
+  height: 30px;
   border-radius: 2px;
+  font-family: inherit;
+  font-size: calc(12.5px + var(--wfz, 0px));
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+.wh-gm-swarm .gms-grid input:focus,
+.wh-gm-swarm .gms-grid select:focus {
+  outline: none;
+  border-color: var(--cs-rim-hi, #e8ca82);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cs-rim-hi, #e8ca82) 35%, transparent);
 }
 .wh-gm-swarm .gms-grid select option {
-  background: #0c1012;
-  color: #f2e8d0;
+  background: var(--cs-bg-1, #12161e);
+  color: var(--cs-ink-hi, #f6edd6);
 }
 .wh-gm-swarm .gms-grid label.gms-cb {
   flex-direction: row;
   align-items: center;
   gap: 7px;
-  padding-top: 16px;
+  padding-top: 18px;
   cursor: pointer;
+  color: var(--cs-ink, #e2d7be);
 }
+
+/* ── Телеметрия залпа (KPI-блок) ── */
 .wh-gm-swarm .gms-summary-box {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid rgba(182, 145, 76, 0.38);
-  background: #0c1012;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b6914c) 40%, transparent);
+  border-radius: 2px;
+  background: var(--cs-well, rgba(4, 7, 10, 0.78));
 }
 .wh-gm-swarm .gms-kpi {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 5px 7px;
-  border-left: 2px solid rgba(182, 145, 76, 0.45);
-  background: #13191d;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--cs-line, rgba(182, 145, 76, 0.3)) 70%, transparent);
+  border-left: 3px solid color-mix(in srgb, var(--cs-rim, #b6914c) 75%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-bg-1, #13191d) 88%, transparent);
 }
-.wh-gm-swarm .gms-kpi span { font-size: 10.5px; color: #9fb4a8; text-transform: uppercase; letter-spacing: 0.04em; }
-.wh-gm-swarm .gms-kpi b { font-size: 13px; color: #f2e8d0; }
-.wh-gm-swarm .gms-kpi.is-hi { border-left-color: #5bf0a8; }
-.wh-gm-swarm .gms-kpi.is-hi b { color: #5bf0a8; font-size: 15px; }
+.wh-gm-swarm .gms-kpi span {
+  font-size: 10px;
+  color: var(--cs-muted, #9fb4a8);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.wh-gm-swarm .gms-kpi b {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: calc(13.5px + var(--wfz, 0px));
+  color: var(--cs-ink-hi, #f6edd6);
+}
+.wh-gm-swarm .gms-kpi.is-hi {
+  border-left-color: var(--wh-ok, #5ee39a);
+  background: color-mix(in srgb, var(--wh-ok, #5ee39a) 10%, var(--cs-bg-1, #13191d));
+}
+.wh-gm-swarm .gms-kpi.is-hi b {
+  color: var(--wh-ok, #5ee39a);
+  font-size: calc(16px + var(--wfz, 0px));
+}
 
+/* ── Таблица токенов и кнопки действий ── */
 .wh-gm-swarm .gms-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
-  background: #0c1012;
-  border: 1px solid rgba(182, 145, 76, 0.35);
+  font-size: calc(12px + var(--wfz, 0px));
+  background: var(--cs-well, rgba(4, 7, 10, 0.78));
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b6914c) 38%, transparent);
 }
 .wh-gm-swarm .gms-table th,
 .wh-gm-swarm .gms-table td {
-  padding: 5px 8px;
+  padding: 6px 9px;
   text-align: left;
-  border-bottom: 1px solid rgba(182, 145, 76, 0.2);
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-line, rgba(182, 145, 76, 0.22)) 75%, transparent);
 }
 .wh-gm-swarm .gms-table th {
-  color: #e8ca82;
-  background: #161d22;
+  color: var(--cs-rim-hi, #e8ca82);
+  background: color-mix(in srgb, var(--cs-bg-1, #161d22) 94%, transparent);
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
   font-weight: 700;
   text-transform: uppercase;
   font-size: 10.5px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
-.wh-gm-swarm .gms-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.wh-gm-swarm .gms-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
 .wh-gm-swarm .gms-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border: 1px solid #b6914c;
-  background: #13191d;
-  color: #f2e8d0;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 16px;
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image-source: var(--rt-chat-well-url, none);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+  background: var(--cs-bg-1, #13191d);
+  color: var(--cs-ink-hi, #f2e8d0);
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
   font-weight: 700;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wfz, 0px));
+  letter-spacing: 0.05em;
   cursor: pointer;
+  transition: filter 0.14s, transform 0.1s;
 }
 .wh-gm-swarm .gms-btn.primary {
-  background: linear-gradient(180deg, rgba(182, 145, 76, 0.35), rgba(182, 145, 76, 0.14));
-  border-color: #e8ca82;
-  color: #fff4d6;
+  border-image-source: var(--rt-chat-btn-url, none);
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  background: color-mix(in srgb, var(--cs-acc, #b6914c) 32%, var(--cs-bg-1, #13191d));
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
-.wh-gm-swarm .gms-btn:hover:not([disabled]) { filter: brightness(1.16); }
-.wh-gm-swarm .gms-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.wh-gm-swarm .gms-btn.primary i {
+  color: var(--cs-rim-hi, #e8ca82);
+}
+.wh-gm-swarm .gms-btn:hover:not([disabled]) {
+  filter: brightness(1.18) drop-shadow(0 0 8px var(--cs-glow, transparent));
+}
+.wh-gm-swarm .gms-btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+
 .wh-gm-swarm .gms-foot {
   flex: 0 0 auto;
   display: flex;
   justify-content: space-between;
   gap: 8px;
   padding: 6px 14px;
-  border-top: 1px solid rgba(182, 145, 76, 0.45);
-  background: #0c1012;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim, #b6914c) 44%, transparent);
+  background: var(--cs-well, rgba(4, 7, 10, 0.84));
   font-size: 11px;
-  color: #8fa399;
+  color: var(--cs-muted, #8fa399);
 }

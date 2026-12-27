@@ -10,7 +10,7 @@ html .application:is(.wh-command-console, .wh-battle-hq) > .window-content {
   color: var(--cs-ink) !important;
   font-family: var(--cs-f-ui) !important;
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-head, .bhq-head) {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-head, .bhq-head) {
   padding: 10px 14px !important;
   border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 68%, #000) !important;
   background:
@@ -18,12 +18,12 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-head, .bhq-head
     var(--cs-header-url) center / 100% 100% no-repeat !important;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.62);
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-title, .bhq-title) {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-title, .bhq-title) {
   font-family: var(--cs-f-title) !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 5px #000;
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-tab, .bhq-tab) {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-tab, .bhq-tab) {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 5px 8px stretch !important;
@@ -33,12 +33,12 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-tab, .bhq-tab) 
   font-weight: 700 !important;
   filter: var(--cs-tab-flt, none);
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-tab, .bhq-tab).active {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-tab, .bhq-tab).active {
   border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   color: #ffffff !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-card, .cc-order, .bhq-builder, .bhq-card, .bhq-clash, .bhq-orders, .bhq-events) {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-card, .cc-order, .bhq-builder, .bhq-card, .bhq-clash, .bhq-orders, .bhq-events) {
   border: 9px solid transparent !important;
   border-radius: 2px !important;
   border-image-source: var(--rt-chat-panel-url) !important;
@@ -48,7 +48,7 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-card, .cc-order
   background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
   box-shadow: none !important;
 }
-html .application.wh-command-console .cc-metric {
+html :is(.application.wh-command-console, .wh-cc-embedded) .cc-metric {
   border: 1px solid color-mix(in srgb, var(--cs-rim) 50%, #000) !important;
   border-radius: 2px !important;
   border-image: none !important;
@@ -56,9 +56,9 @@ html .application.wh-command-console .cc-metric {
   background: color-mix(in srgb, var(--cs-well) 90%, transparent) !important;
   box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.78) !important;
 }
-html .application.wh-command-console .cc-metric span { color: var(--cs-muted) !important; }
-html .application.wh-command-console .cc-metric b { color: var(--cs-acc-hi, var(--cs-acc)) !important; font-family: var(--cs-f-num) !important; }
-html .application.wh-command-console .cc-metric.neg b { color: var(--wh-fail) !important; }
+html :is(.application.wh-command-console, .wh-cc-embedded) .cc-metric span { color: var(--cs-muted) !important; }
+html :is(.application.wh-command-console, .wh-cc-embedded) .cc-metric b { color: var(--cs-acc-hi, var(--cs-acc)) !important; font-family: var(--cs-f-num) !important; }
+html :is(.application.wh-command-console, .wh-cc-embedded) .cc-metric.neg b { color: var(--wh-fail) !important; }
 html .application.wh-battle-hq .bhq-card {
   box-shadow: inset 4px 0 0 var(--cs-acc) !important;
 }
@@ -71,7 +71,7 @@ html .application.wh-battle-hq .bhq-card.side-enemy {
 html .application.wh-battle-hq .bhq-card.warn {
   box-shadow: inset 4px 0 0 var(--wh-warn) !important;
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.bhq-sec-title, .cc-sec-title) {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.bhq-sec-title, .cc-sec-title) {
   padding: 3px 12px !important;
   border: 4px solid transparent !important;
   border-left-width: 12px !important;
@@ -82,12 +82,12 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.bhq-sec-title, .cc
   color: var(--cs-ink-hi) !important;
   filter: var(--cs-sec-flt, none);
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.bhq-foot, .cc-foot) {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.bhq-foot, .cc-foot) {
   border-top: 1px solid color-mix(in srgb, var(--cs-rim) 52%, #000) !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 86%, #000), var(--cs-bg-0)) !important;
   color: var(--cs-muted) !important;
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-pres-item, .cc-cmd-box, .cc-pending-box, .cc-spec-item, .cc-member, .cc-tal-item, .bhq-ref) {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-pres-item, .cc-cmd-box, .cc-pending-box, .cc-spec-item, .cc-member, .cc-tal-item, .bhq-ref) {
   border: 5px solid transparent !important;
   border-radius: 2px !important;
   border-image-source: var(--rt-chat-well-url) !important;
@@ -97,11 +97,11 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-pres-item, .cc-
   background: color-mix(in srgb, var(--cs-bg-0) 84%, transparent) !important;
   color: var(--cs-ink) !important;
 }
-html .application.wh-command-console .cc-pres-item.on {
+html :is(.application.wh-command-console, .wh-cc-embedded) .cc-pres-item.on {
   box-shadow: inset 3px 0 0 var(--cs-acc) !important;
   filter: brightness(1.16) drop-shadow(0 0 7px var(--cs-glow));
 }
-html .application.wh-command-console .cc-active-banner {
+html :is(.application.wh-command-console, .wh-cc-embedded) .cc-active-banner {
   border: 5px solid transparent !important;
   border-radius: 2px !important;
   border-image-source: var(--rt-chat-well-url) !important;
@@ -113,7 +113,7 @@ html .application.wh-command-console .cc-active-banner {
   box-shadow: inset 4px 0 0 var(--cs-acc) !important;
   color: var(--cs-ink-hi) !important;
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn, .cc-risk-btn, .cc-mini, .bhq-mini) {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-btn, .bhq-btn, .cc-risk-btn, .cc-mini, .bhq-mini) {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
@@ -126,33 +126,33 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn, 
   font-weight: 700 !important;
   text-shadow: 0 1px 2px #000 !important;
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn).primary {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-btn, .bhq-btn).primary {
   border-image-source: url("../../assets/rogue-trader/ui/rt-btn-emerald.webp") !important;
   border-image-slice: 30 44 30 44 fill !important;
   color: #ffffff !important;
   box-shadow: none !important;
   filter: brightness(1.12) drop-shadow(0 0 6px var(--cs-glow));
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn).good {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-btn, .bhq-btn).good {
   border-image-source: url("../../assets/rogue-trader/ui/rt-btn-emerald.webp") !important;
   border-image-slice: 30 44 30 44 fill !important;
   color: color-mix(in srgb, var(--wh-ok) 72%, #ffffff) !important;
   box-shadow: none !important;
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--wh-ok) 40%, transparent));
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn, .cc-mini, .bhq-mini).danger {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-btn, .bhq-btn, .cc-mini, .bhq-mini).danger {
   border-image-source: url("../../assets/rogue-trader/ui/rt-btn-crimson.webp") !important;
   border-image-slice: 30 44 30 44 fill !important;
   color: #ffe8e6 !important;
   box-shadow: none !important;
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--wh-fail) 42%, transparent));
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn, .cc-risk-btn, .cc-mini, .bhq-mini):hover,
-html .application.wh-command-console .cc-risk-btn.on {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(.cc-btn, .bhq-btn, .cc-risk-btn, .cc-mini, .bhq-mini):hover,
+html :is(.application.wh-command-console, .wh-cc-embedded) .cc-risk-btn.on {
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow));
 }
-html .application:is(.wh-command-console, .wh-battle-hq) :is(input[type="text"], input[type="number"], textarea) {
+html :is(.application.wh-command-console, .application.wh-battle-hq, .wh-cc-embedded) :is(input[type="text"], input[type="number"], textarea) {
   border: 1px solid transparent !important;
   border-image-source: var(--rt-chat-well-url) !important;
   border-image-slice: 40 50 40 50 fill !important;

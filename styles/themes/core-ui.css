@@ -380,6 +380,12 @@ html.wh-theme-necron #chat .chat-log .chat-message:not(.wh-vx-msg) {
 html {
   scrollbar-width: thin;
   scrollbar-color: var(--cs-rim, var(--u-rim, #c49c4e)) color-mix(in srgb, var(--cs-bg-0, var(--u-bg, #070b0a)) 80%, transparent);
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
 }
 
 /* ── Выделение текста ── */

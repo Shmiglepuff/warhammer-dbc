@@ -81,6 +81,9 @@
       <button type="button" class="wh-sm-ovbtn" data-sm-zoom="1" data-tooltip="Приблизить (также колёсиком мыши)"><i class="fa-solid fa-plus"></i></button>
       {{#if @root.isGM}}
       <span class="wh-sm-ovsep"></span>
+      <button type="button" class="wh-sm-ovbtn wh-sm-ovcfg {{#if shipMapCtx.canEditMap}}on{{/if}}" data-sm-toggle-edit data-tooltip="Режим редактора карты: добавление, перетаскивание и объединение точек на корпусе">
+        <i class="fa-solid fa-pen-ruler"></i><span>Редактор</span>
+      </button>
       <button type="button" class="wh-sm-ovbtn wh-sm-ovcfg" data-sm-config="{{id}}" data-tooltip="Выбрать корпус 90°, длину корабля и привязку к актёру">
         <i class="fa-solid fa-compass-drafting"></i><span>Корпус</span>
       </button>
@@ -199,17 +202,22 @@
     {{/if}}
   </div>
 
-  {{!-- ── Компактный лоток ГМ только в режиме настройки ── --}}
-  {{#if @root.isGM}}{{#if @root.editMode}}
+  {{!-- ── Компактный лоток ГМ в режиме редактора карты ── --}}
+  {{#if shipMapCtx.canEditMap}}
   <div class="wh-sm-gm-tray">
     <div class="wh-sm-tray-head">
       <div class="wh-sm-tray-hint">
         <b>Редактор карты</b>
-        <span>Тяните маяк по корпусу · Бросьте отсек на <b>пустое место</b> (новая точка) или <b>на маяк</b> (объединить в Сектор-хаб).</span>
+        <span>Тяните маяки по корпусу · <b>Двойной клик по корпусу</b> или «+ Точка» добавит новую отметку · Бросьте отсек на маяк, чтобы объединить в Сектор.</span>
       </div>
-      <button type="button" class="wh-sm-auto-btn" data-sm-autoplace="{{id}}">
-        <i class="fa-solid fa-wand-magic-sparkles"></i><span>Авторасстановка ({{shipMapCtx.unplaced.length}})</span>
-      </button>
+      <div class="wh-sm-tb-right">
+        <button type="button" class="wh-sm-auto-btn" data-sm-add-node="{{id}}" data-tooltip="Поставить новую точку на корпусе (выбрать любую сцену мира или отсек группы)">
+          <i class="fa-solid fa-plus"></i><span>Новая точка</span>
+        </button>
+        <button type="button" class="wh-sm-ebtn" data-sm-autoplace="{{id}}">
+          <i class="fa-solid fa-wand-magic-sparkles"></i><span>Авто ({{shipMapCtx.unplaced.length}})</span>
+        </button>
+      </div>
     </div>
     <div class="wh-sm-tray-list">
       {{#if shipMapCtx.unplaced.length}}
@@ -221,9 +229,9 @@
         </div>
         {{/each}}
       {{else}}
-        <span class="wh-sm-tray-empty">Все сцены группы размещены на корпусе корабля.</span>
+        <span class="wh-sm-tray-empty">Все сцены группы размещены. Нажмите «+ Новая точка» или дважды кликните по корпусу, чтобы добавить ещё сцену.</span>
       {{/if}}
     </div>
   </div>
-  {{/if}}{{/if}}
+  {{/if}}
 </div>

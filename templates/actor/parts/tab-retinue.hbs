@@ -1,0 +1,32 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ВКЛАДКА «СВИТА И КОМАНДОВАНИЕ» (единый центр миньонов и приказов)
+     Подвкладка 1: Свита и Миньоны (Drag&Drop, Сервитор, Инициатива, Атака)
+     Подвкладка 2: Командование (встроенный Командный Пульт DoomBC)
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="tab tab-retinue" data-tab="retinue" data-group="primary">
+  <nav class="rtx-subtabs bcx-subtabs" role="tablist" aria-label="Разделы Свиты и Командования">
+    <button type="button" class="rtx-subtab bcx-subtab cg-raw" data-rsub="minions">
+      <i class="fa-solid fa-paw" aria-hidden="true"></i>
+      <span>Свита и Миньоны</span>
+      {{#if minionCount}}<b class="bcx-badge">{{minionCount}}</b>{{/if}}
+    </button>
+    <button type="button" class="rtx-subtab bcx-subtab cg-raw" data-rsub="command">
+      <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+      <span>Командование (Приказы)</span>
+    </button>
+    <span class="rtx-subtabs-spacer"></span>
+    <button type="button" class="mnx-btn mnx-btn-ghost cg-raw" data-rtx-popout-cmd data-tooltip="Открыть Командный Пульт в отдельном плавающем окне">
+      <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Отдельное окно
+    </button>
+  </nav>
+
+  <div class="rtx-pane" data-rsub="minions">
+    {{> "systems/warhammer-dbc/templates/actor/parts/combat-minions.hbs"}}
+  </div>
+
+  <div class="rtx-pane" data-rsub="command">
+    <div class="wh-command-console wh-cc-embedded" data-rtx-cmd-host="1">
+      <div class="rtx-cmd-loading"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Загрузка Командного Пульта…</div>
+    </div>
+  </div>
+</div>

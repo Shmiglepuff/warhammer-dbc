@@ -17,10 +17,16 @@ export const TAB_MANIFEST = Object.freeze({
     draggableItems: false
   }),
   combat: Object.freeze({
-    // «Бой» использует techMiracles (подвкладка Техночудес), psyker (isEldar), body.ecg (полоса ран) и minions (подвкладка Свиты).
-    context: ["combatWeapons", "shields", "psyPowers", "psyker", "tech", "bodyEcg", "combatControls", "minions"],
-    listeners: ["conditionsUI", "minionsUI", "general", "advance", "powers", "items", "conditions", "combat", "minions"],
+    // «Бой» использует techMiracles (подвкладка Техночудес), psyker (isEldar) и body.ecg (полоса ран).
+    context: ["combatWeapons", "shields", "psyPowers", "psyker", "tech", "bodyEcg", "combatControls"],
+    listeners: ["conditionsUI", "general", "advance", "powers", "items", "conditions", "combat"],
     draggableItems: true
+  }),
+  retinue: Object.freeze({
+    // «Свита» объединяет Миньонов и встроенный Командный Пульт.
+    context: ["minions"],
+    listeners: ["conditionsUI", "minionsUI", "minions", "retinueUI"],
+    draggableItems: false
   }),
   effects: Object.freeze({
     context: ["drugs", "bodyEffects", "bodyEcg", "bodyTypes", "bodyVitals", "activeBuffs"],
@@ -106,7 +112,7 @@ export const SAFE_VIEW_SELECTOR = [
   ".paths-toggle-btn",
   ".psy-chat-btn",
   ".tech-chat-btn",
-  ".cbx-subtab", ".bcx-subtab",
+  ".cbx-subtab", ".bcx-subtab", ".rtx-subtab", "[data-rtx-popout-cmd]",
   ".stx-buffs-manage-btn", ".ae-filter-btn", ".ae-edit-btn", ".mech-open-item-btn",
   ".haem-step-head",
   ".mnx-guide-toggle", ".mnx-open-sheet", ".mnx-focus-token", ".mnx-open-window", ".abx-open-minions",

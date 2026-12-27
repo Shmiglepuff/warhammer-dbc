@@ -127,17 +127,11 @@ Hooks.once("ready", () => {
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.
+// (Кнопка «Создать сервитора» перенесена внутрь Кузницы Бестиария, вкладки «Свита» чарника и Ауспекса ГМа.)
 function mountBestiaryButton(element) {
   const root = element instanceof HTMLElement ? element : element?.[0];
   const footer = root?.querySelector(".directory-footer");
-  if (footer && game.user.can?.("ACTOR_CREATE") && !footer.querySelector(".wh-servitor-open")) {
-    const create = document.createElement("button");
-    create.type = "button";
-    create.className = "wh-servitor-open";
-    create.innerHTML = '<i class="fa-solid fa-microchip"></i> Создать сервитора';
-    create.addEventListener("click", () => game.warhammerDBC.openServitorCreator());
-    footer.append(create);
-  }
+  footer?.querySelector(".wh-servitor-open")?.remove();
   if (!game.user.isGM) return;
   if (!footer || footer.querySelector(".wh-bestiary-open")) return;
   const button = document.createElement("button");

@@ -1,7 +1,7 @@
 {{!-- ══════════════════════════════════════════════════════════════════════
-     ПОДВКЛАДКА «СВИТА И МИНЬОНЫ» (внутри вкладки «Бой»)
+     ПОДВКЛАДКА «СВИТА И МИНЬОНЫ» (внутри вкладки «Свита и Командование»)
      Понятное управление привязанными миньонами, кибермастифами и зверями
-     прямо из листа персонажа: Drag-and-Drop, выбор из Актёров, синхронизация боя.
+     прямо из листа персонажа: Drag-and-Drop, выбор из Актёров, синхронизация боя и Командования.
      ══════════════════════════════════════════════════════════════════════ --}}
 <div class="mnx-wrap" data-minion-drop="1">
 
@@ -29,6 +29,9 @@
       </button>
       <button type="button" class="mnx-btn mnx-btn-tac mnx-sync-combat cg-raw" {{#unless minions.hasLinks}}disabled{{/unless}} data-tooltip="Добавить токены свиты в текущий бой и выставить инициативу сразу после хозяина (−0.01)">
         <i class="fa-solid fa-bolt"></i> В бой / Иниц.
+      </button>
+      <button type="button" class="mnx-btn mnx-btn-cmd cg-raw" data-rtx-sync-cmd {{#unless minions.hasLinks}}disabled{{/unless}} data-tooltip="Синхронизировать миньонов Свиты в Командный отряд этого персонажа и открыть Приказы">
+        <i class="fa-solid fa-bullhorn"></i> В Командование
       </button>
       {{/if}}
       <button type="button" class="mnx-btn mnx-btn-ghost mnx-open-window cg-raw" data-tooltip="Открыть расширенное отдельное окно Менеджера Миньонов">

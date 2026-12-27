@@ -347,6 +347,7 @@ export function bindTradeExchangeEvents(app, el) {
     if (act === "toggle-high") { app.tradeState.offerHighOnly = !app.tradeState.offerHighOnly; app.render(); return; }
     if (act === "toggle-rail") { app.tradeState.railCollapsed = !app.tradeState.railCollapsed; app.render(); return; }
     if (act === "expand") { app._toggleExpand(); return; }
+    if (act === "open-loot-stash") { game.warhammerDBC?.openLootAcquisition?.(); return; }
     if (act === "new-deal") { app._createNewDeal(); return; }
     if (act === "broadcast") { app._broadcastCurrentView(); return; }
     if (act === "toggle-deal-hidden") {

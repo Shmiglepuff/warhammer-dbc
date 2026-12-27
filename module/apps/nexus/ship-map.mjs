@@ -10,6 +10,7 @@
 
 import {
   getGroup,
+  addSceneToGroup,
   setGroupMode,
   updateGroupShipMap,
   createShipMapNode,
@@ -595,6 +596,139 @@ export function bindShipMapListeners(el, app) {
     drQ?.addEventListener("input", ev => { st.inspQuery = ev.target.value; applyDrQuery(); });
     applyDrQuery();
 
+    const canEditMap = Boolean(isGM && (app._editMode || st.localEdit));
+
+    const openAddNodeDialog = async (initX = 50, initY = 48) => {
+      const DialogV2 = _dialogV2();
+      if (!DialogV2) return;
+      const curGroup = getGroup(gid);
+      if (!curGroup) return;
+      const curSm = normalizeShipMap(curGroup.shipMap);
+      const placedSet = new Set(curSm.nodes.flatMap(n => n.sceneIds));
+      const groupScenes = (curGroup.sceneIds || []).map(id => game.scenes.get(id)).filter(Boolean);
+      const unplacedInGroup = groupScenes.filter(s => !placedSet.has(s.id));
+      const otherWorldScenes = [...(game.scenes?.values?.() ?? [])]
+        .filter(s => !(curGroup.sceneIds || []).includes(s.id))
+        .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+      const subs = curGroup.subgroups || [];
+
+      const optHtml = [
+        unplacedInGroup.length
+          ? `<optgroup label="Неразмещённые сцены этого корабля">${unplacedInGroup.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</optgroup>`
+          : "",
+        otherWorldScenes.length
+          ? `<optgroup label="Добавить сцену из мира на корабль">${otherWorldScenes.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</optgroup>`
+          : ""
+      ].filter(Boolean).join("");
+
+      if (!optHtml) {
+        ui.notifications?.warn("Все сцены мира уже размещены на корпусе. Создайте новую сцену Foundry, чтобы привязать её к точке.");
+        return;
+      }
+
+      const content = `<div class="wh-sm-cfg-dlg">
+        <div class="wh-sm-cfg-field">
+          <label class="wh-sm-cfg-lbl">Сцена для новой точки</label>
+          <select name="sceneId">${optHtml}</select>
+        </div>
+        <div class="wh-sm-cfg-field">
+          <label class="wh-sm-cfg-lbl">Название точки / сектора (необязательно)</label>
+          <input type="text" name="nodeName" placeholder="Оставьте пустым — возьмётся название сцены"/>
+        </div>
+        <div class="wh-sm-cfg-grid2">
+          <div class="wh-sm-cfg-field">
+            <label class="wh-sm-cfg-lbl">Палуба (ярус)</label>
+            <select name="deckSubId">
+              <option value="">— Авто по высоте —</option>
+              ${subs.map(sb => `<option value="${esc(sb.id)}">${esc(sb.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="wh-sm-cfg-field">
+            <label class="wh-sm-cfg-lbl">Или добавить в существующий сектор</label>
+            <select name="mergeNodeId">
+              <option value="">— Создать отдельную точку —</option>
+              ${curSm.nodes.map(n => `<option value="${esc(n.id)}">${esc(n.name || game.scenes.get(n.sceneIds[0])?.name || n.id)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      </div>`;
+
+      const res = await DialogV2.wait({
+        window: { title: `Новая точка на корпусе — ${curGroup.name}`, icon: "fa-solid fa-location-dot" },
+        classes: ["warhammer-dbc", "wh-sx-dlg"],
+        position: { width: 460 },
+        content,
+        buttons: [
+          {
+            action: "add",
+            label: "Поставить на корпус",
+            icon: "fa-solid fa-check",
+            default: true,
+            callback: (_ev, btn) => {
+              const f = btn.form;
+              return {
+                sceneId: f.elements.sceneId?.value || "",
+                nodeName: (f.elements.nodeName?.value || "").trim(),
+                deckSubId: f.elements.deckSubId?.value || "",
+                mergeNodeId: f.elements.mergeNodeId?.value || ""
+              };
+            }
+          },
+          { action: "cancel", label: "Отмена", icon: "fa-solid fa-xmark", callback: () => null }
+        ],
+        rejectClose: false
+      });
+
+      if (!res?.sceneId) return;
+      const sc = game.scenes.get(res.sceneId);
+      if (!sc) return;
+      if (!(curGroup.sceneIds || []).includes(sc.id)) {
+        await addSceneToGroup(gid, sc.id);
+      }
+      if (res.mergeNodeId) {
+        await addSceneToShipMapNode(gid, res.mergeNodeId, sc.id);
+        st.selectedNodeId = res.mergeNodeId;
+      } else {
+        const nid = await createShipMapNode(gid, {
+          name: res.nodeName || sc.name,
+          deckSubId: res.deckSubId,
+          x: initX,
+          y: initY,
+          sceneId: sc.id
+        });
+        if (nid) st.selectedNodeId = nid;
+      }
+      st.panelTab = "sector";
+      st.drawerOpen = true;
+      ui.notifications?.info(`Точка «${res.nodeName || sc.name}» добавлена на корпус корабля.`);
+      app.render(false);
+    };
+
+    if (isGM) {
+      root.querySelector("[data-sm-toggle-edit]")?.addEventListener("click", ev => {
+        ev.stopPropagation();
+        st.localEdit = !st.localEdit;
+        app.render(false);
+      });
+      root.querySelectorAll("[data-sm-add-node]").forEach(btn => {
+        btn.addEventListener("click", ev => {
+          ev.stopPropagation();
+          openAddNodeDialog(50, 48);
+        });
+      });
+      if (canEditMap && vp && world) {
+        vp.addEventListener("dblclick", ev => {
+          if (ev.target.closest("[data-sm-node]") || ev.target.closest("[data-sm-drawer]") || ev.target.closest(".wh-sm-corner-tools") || ev.target.closest(".wh-sm-corner-left")) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const wRect = world.getBoundingClientRect();
+          const nx = Math.round(Math.max(4, Math.min(96, ((ev.clientX - wRect.left) / wRect.width) * 100)) * 10) / 10;
+          const ny = Math.round(Math.max(8, Math.min(92, ((ev.clientY - wRect.top) / wRect.height) * 100)) * 10) / 10;
+          openAddNodeDialog(nx, ny);
+        });
+      }
+    }
+
     // ── ЕДИНОЕ ИНТУИТИВНОЕ ПОВЕДЕНИЕ МАЯКОВ: ЛКМ всегда открывает/переключает вертикальную панель отсека! ──
     root.querySelectorAll("[data-sm-node]").forEach(nodeEl => {
       const nodeId = nodeEl.dataset.smNode;
@@ -604,7 +738,7 @@ export function bindShipMapListeners(el, app) {
       nodeEl.addEventListener("mouseenter", () => drawRouteTo(firstSceneId, nodeId));
       nodeEl.addEventListener("mouseleave", () => drawSelectedRoute());
 
-      if (isGM && app._editMode) {
+      if (canEditMap) {
         nodeEl.addEventListener("pointerdown", ev => {
           if (ev.button !== 0) return;
           ev.stopPropagation(); ev.preventDefault();
@@ -771,7 +905,7 @@ export function bindShipMapListeners(el, app) {
         });
       });
 
-      if (app._editMode && vp && world) {
+      if (canEditMap && vp && world) {
         vp.addEventListener("dragover", ev => { ev.preventDefault(); vp.classList.add("edit-drop"); });
         vp.addEventListener("dragleave", ev => { if (!vp.contains(ev.relatedTarget)) vp.classList.remove("edit-drop"); });
         vp.addEventListener("drop", async ev => {

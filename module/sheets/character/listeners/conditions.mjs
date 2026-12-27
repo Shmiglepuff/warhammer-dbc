@@ -415,7 +415,7 @@ export function bindConditionsUI(html) {
     }
   }
 
-  // Быстрый переход на «Бой → Свита» с вкладки Способностей (Shift+Клик — отдельное окно).
+  // Быстрый переход на вкладку «Свита» с вкладки Способностей (Shift+Клик — отдельное окно).
   rootEl.querySelectorAll(".abx-open-minions").forEach(btn => {
     if (btn.dataset.whBound) return;
     btn.dataset.whBound = "1";
@@ -425,10 +425,9 @@ export function bindConditionsUI(html) {
         import("../../../automation/apps/minion-manager.mjs").then(m => m.openMinionManager(this.actor));
         return;
       }
-      this._combatSub = "minions";
+      this._retinueSub = "minions";
       const sheetRoot = this.element instanceof HTMLElement ? this.element : rootEl.closest?.(".window-content") || rootEl;
-      sheetRoot?.querySelector?.('.sheet-tabs a.item[data-tab="combat"]')?.click();
-      sheetRoot?.querySelector?.('.cbx-subtab[data-csub="minions"]')?.click();
+      sheetRoot?.querySelector?.('.sheet-tabs a.item[data-tab="retinue"]')?.click();
     });
   });
 

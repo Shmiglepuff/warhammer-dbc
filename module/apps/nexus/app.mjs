@@ -63,6 +63,7 @@ export class SceneNexus extends WhAppBase {
       this._shipStates[groupId] = {
         viewCards: false,
         drawerOpen: false,
+        localEdit: false,
         deckSubId: "",
         speed: "",
         originSceneId: "",

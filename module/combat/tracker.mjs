@@ -535,90 +535,114 @@ export function registerTracker() {
 
   Hooks.on("renderCombatTracker", (app, html) => {
     const root = html instanceof HTMLElement ? html : html?.[0];
+    if (!root) return;
     const combat = app.viewed ?? game.combat;
-    if (!root || !combat) return;
-    for (const li of root.querySelectorAll("li.combatant[data-combatant-id]")) {
-      const cb = combat.combatants.get(li.dataset.combatantId);
-      const actor = cb?.actor;
-      if (cb || actor) li.dataset.disp = dispositionKey(cb, actor);
-      if (cb) mountManualInitiative(li, combat, cb);
-      if (!actor) continue;
-      li.querySelector(".whc-vitals")?.remove();
-      li.querySelector(".whc-v2-row")?.remove();
-      const isActive = combat.started && combat.combatant?.id === cb.id;
-      const showDetails = canSee(actor);
-      const nameEl = li.querySelector(".token-name .name");
-      nameEl?.insertAdjacentHTML("afterend", vitalsHtml(actor, cb, isActive));
-      const rowState = collectCombatantRowState(actor, cb, { isActive, showDetails });
-      const rowExtrasHtml = buildCombatantRowExtrasHtml(rowState, { canAct: showDetails, isActive });
-      if (rowExtrasHtml) {
-        (li.querySelector(".whc-vitals") || nameEl)?.insertAdjacentHTML("afterend", rowExtrasHtml);
+    if (combat) {
+      for (const li of root.querySelectorAll("li.combatant[data-combatant-id]")) {
+        const cb = combat.combatants.get(li.dataset.combatantId);
+        const actor = cb?.actor;
+        if (cb || actor) li.dataset.disp = dispositionKey(cb, actor);
+        if (cb) mountManualInitiative(li, combat, cb);
+        if (!actor) continue;
+        li.querySelector(".whc-vitals")?.remove();
+        li.querySelector(".whc-v2-row")?.remove();
+        const isActive = combat.started && combat.combatant?.id === cb.id;
+        const showDetails = canSee(actor);
+        const nameEl = li.querySelector(".token-name .name");
+        nameEl?.insertAdjacentHTML("afterend", vitalsHtml(actor, cb, isActive));
+        const rowState = collectCombatantRowState(actor, cb, { isActive, showDetails });
+        const rowExtrasHtml = buildCombatantRowExtrasHtml(rowState, { canAct: showDetails, isActive });
+        if (rowExtrasHtml) {
+          (li.querySelector(".whc-vitals") || nameEl)?.insertAdjacentHTML("afterend", rowExtrasHtml);
+        }
+        li.classList.add(`whc-type-${actor.type}`);
       }
-      li.classList.add(`whc-type-${actor.type}`);
+      bindCombatantRowHandlers(root, combat);
     }
-    bindCombatantRowHandlers(root, combat);
+
+    root.querySelector(".whc-tools-deck")?.remove();
     root.querySelector(".whc-gm-bar")?.remove();
-    if (game.user.isGM) {
-      const autoInitOn = isAutoInitiativeOn();
-      const skipDeadOn = isAutoSkipDefeatedOn();
-      const gmBarHtml = `<div class="whc-gm-bar" role="toolbar" aria-label="Быстрые настройки боя ГМа">
-        <button type="button" class="cg-raw whc-gm-btn is-add" data-whc-gm="add-no-init" data-tooltip="Добавить выделенные на сцене токены в бой БЕЗ броска Инициативы (также работает Shift+клик в Token HUD)"><i class="fa-solid fa-user-plus" aria-hidden="true"></i><span>Без броска</span></button>
-        <button type="button" class="cg-raw whc-gm-btn ${autoInitOn ? "on" : ""}" data-whc-gm="toggle-auto-init" data-tooltip="Автоброс Инициативы при добавлении токенов в бой: ${autoInitOn ? "ВКЛ" : "ВЫКЛ"} (клик — переключить)"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i><span>Авто-иниц: ${autoInitOn ? "ВКЛ" : "ВЫКЛ"}</span></button>
-        <button type="button" class="cg-raw whc-gm-btn ${skipDeadOn ? "on" : ""}" data-whc-gm="toggle-skip-dead" data-tooltip="Автоматически пропускать ход мёртвых/побеждённых: ${skipDeadOn ? "ВКЛ" : "ВЫКЛ"}"><i class="fa-solid fa-skull" aria-hidden="true"></i><span>Пропуск: ${skipDeadOn ? "ВКЛ" : "ВЫКЛ"}</span></button>
-        <button type="button" class="cg-raw whc-gm-btn is-swarm" data-whc-gm="swarm" data-tooltip="Залп отряда, массовый урон/статусы и нумерация токенов"><i class="fa-solid fa-users-rays" aria-hidden="true"></i><span>Залп группы</span></button>
-        <button type="button" class="cg-raw whc-gm-btn is-telemetry" data-whc-gm="telemetry" data-tooltip="Разбор сражения — боевая телеметрия и статистика"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Разбор боя</span></button>
-      </div>`;
-      const header = root.querySelector(".combat-tracker-header");
-      const listEl = root.querySelector("ol.combat-tracker");
-      if (header) header.insertAdjacentHTML("afterend", gmBarHtml);
-      else if (listEl) listEl.insertAdjacentHTML("beforebegin", gmBarHtml);
-      const gmBar = root.querySelector(".whc-gm-bar");
-      gmBar?.addEventListener("click", async (ev) => {
-        const b = ev.target.closest("[data-whc-gm]");
-        if (!b) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        const act = b.dataset.whcGm;
-        if (act === "add-no-init") {
-          await addSelectedTokensToCombat({ rollInitiative: false });
-          return;
-        }
-        if (act === "toggle-auto-init") {
-          await game.settings.set(SYS, "autoInitiative", !isAutoInitiativeOn());
-          rerender();
-          return;
-        }
-        if (act === "toggle-skip-dead") {
-          await game.settings.set(SYS, "autoSkipDefeated", !isAutoSkipDefeatedOn());
-          rerender();
-          return;
-        }
-        if (act === "swarm") {
-          game.warhammerDBC?.openGmSwarmDialog?.();
-          return;
-        }
-        if (act === "telemetry") {
-          game.warhammerDBC?.openCombatTelemetry?.();
-        }
-      });
-    }
+    const isGM = Boolean(game.user?.isGM);
+    const autoInitOn = isGM ? isAutoInitiativeOn() : false;
+    const skipDeadOn = isGM ? isAutoSkipDefeatedOn() : false;
+    const toolsRowHtml = isGM
+      ? `<div class="whc-tools-row is-gm" role="toolbar" aria-label="Боевые инструменты">
+          <button type="button" class="cg-raw whc-gm-btn is-tool is-swarm" data-whc-gm="swarm" data-tooltip="Залп отряда, массовый урон/статусы и нумерация токенов"><i class="fa-solid fa-users-rays" aria-hidden="true"></i><span>Залп отряда</span></button>
+          <button type="button" class="cg-raw whc-gm-btn is-tool is-saves" data-whc-gm="group-saves" data-tooltip="Групповые спасброски — Страх, Подавление, Яд, Огонь и произвольные тесты"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span>Спасброски</span></button>
+          <button type="button" class="cg-raw whc-gm-btn is-tool is-telemetry" data-whc-gm="telemetry" data-tooltip="Разбор сражения — боевая телеметрия, MVP и отчёт в летопись"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Разбор боя</span></button>
+          <button type="button" class="cg-raw whc-gm-btn is-tool is-squad" data-whc-gm="squad" data-tooltip="Отряд и Когезия — доктрины, Отрядный/Соло-режим и пул Когезии"><i class="fa-solid fa-people-group" aria-hidden="true"></i><span>Отряд · Когезия</span></button>
+        </div>
+        <div class="whc-gm-bar" role="toolbar" aria-label="Быстрые настройки трекера ГМа">
+          <button type="button" class="cg-raw whc-gm-btn is-add" data-whc-gm="add-no-init" data-tooltip="Добавить выделенные на сцене токены в бой БЕЗ броска Инициативы (также работает Shift+клик в Token HUD)"><i class="fa-solid fa-user-plus" aria-hidden="true"></i><span>Без броска</span></button>
+          <button type="button" class="cg-raw whc-gm-btn ${autoInitOn ? "on" : ""}" data-whc-gm="toggle-auto-init" data-tooltip="Автоброс Инициативы при добавлении токенов в бой: ${autoInitOn ? "ВКЛ" : "ВЫКЛ"} (клик — переключить)"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i><span>Авто-иниц: ${autoInitOn ? "ВКЛ" : "ВЫКЛ"}</span></button>
+          <button type="button" class="cg-raw whc-gm-btn ${skipDeadOn ? "on" : ""}" data-whc-gm="toggle-skip-dead" data-tooltip="Автоматически пропускать ход мёртвых/побеждённых: ${skipDeadOn ? "ВКЛ" : "ВЫКЛ"}"><i class="fa-solid fa-skull" aria-hidden="true"></i><span>Пропуск: ${skipDeadOn ? "ВКЛ" : "ВЫКЛ"}</span></button>
+        </div>`
+      : `<div class="whc-tools-row is-player" role="toolbar" aria-label="Боевые инструменты игрока">
+          <button type="button" class="cg-raw whc-gm-btn is-tool is-squad" data-whc-gm="squad" data-tooltip="Отряд и Когезия — доктрины, Отрядный/Соло-режим и пул Когезии"><i class="fa-solid fa-people-group" aria-hidden="true"></i><span>Отряд · Когезия</span></button>
+          <button type="button" class="cg-raw whc-gm-btn is-tool is-telemetry" data-whc-gm="telemetry" data-tooltip="Разбор сражения — статистика и сводка боя"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Разбор боя</span></button>
+        </div>`;
+    const deckHtml = `<div class="whc-tools-deck">${toolsRowHtml}</div>`;
+    const header = root.querySelector(".combat-tracker-header");
+    const listEl = root.querySelector("ol.combat-tracker");
+    if (header) header.insertAdjacentHTML("afterend", deckHtml);
+    else if (listEl) listEl.insertAdjacentHTML("beforebegin", deckHtml);
+    const deck = root.querySelector(".whc-tools-deck");
+    deck?.addEventListener("click", async (ev) => {
+      const b = ev.target.closest("[data-whc-gm]");
+      if (!b) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const act = b.dataset.whcGm;
+      if (act === "add-no-init" && isGM) {
+        await addSelectedTokensToCombat({ rollInitiative: false });
+        return;
+      }
+      if (act === "toggle-auto-init" && isGM) {
+        await game.settings.set(SYS, "autoInitiative", !isAutoInitiativeOn());
+        rerender();
+        return;
+      }
+      if (act === "toggle-skip-dead" && isGM) {
+        await game.settings.set(SYS, "autoSkipDefeated", !isAutoSkipDefeatedOn());
+        rerender();
+        return;
+      }
+      if (act === "swarm" && isGM) {
+        game.warhammerDBC?.openGmSwarmDialog?.();
+        return;
+      }
+      if (act === "group-saves" && isGM) {
+        game.warhammerDBC?.openGroupSaveDialog?.();
+        return;
+      }
+      if (act === "telemetry") {
+        game.warhammerDBC?.openCombatTelemetry?.();
+        return;
+      }
+      if (act === "squad") {
+        game.warhammerDBC?.openSquadCohesion?.();
+      }
+    });
+
     root.querySelector(".whc-turn")?.remove();
-    const panel = turnPanel(combat);
-    const list = root.querySelector("ol.combat-tracker");
-    if (panel && list) {
-      list.insertAdjacentHTML("beforebegin", panel);
-      const turnEl = root.querySelector(".whc-turn");
-      turnEl.addEventListener("click", ev => onAction(ev, combat));
-      turnEl.addEventListener("contextmenu", async ev => {
-        const aimBtn = ev.target.closest('[data-whc="aim"]');
-        if (!aimBtn || turnEl.dataset.combatantId !== combat.combatant?.id) return;
-        ev.preventDefault(); ev.stopPropagation();
-        const act = combat?.combatant?.actor;
-        if (act && (act.system?.aiming || "none") !== "none") {
-          await act.update({ "system.aiming": "none" });
-          rerender();
-        }
-      });
+    if (combat) {
+      const panel = turnPanel(combat);
+      const list = root.querySelector("ol.combat-tracker");
+      if (panel && list) {
+        list.insertAdjacentHTML("beforebegin", panel);
+        const turnEl = root.querySelector(".whc-turn");
+        turnEl.addEventListener("click", ev => onAction(ev, combat));
+        turnEl.addEventListener("contextmenu", async ev => {
+          const aimBtn = ev.target.closest('[data-whc="aim"]');
+          if (!aimBtn || turnEl.dataset.combatantId !== combat.combatant?.id) return;
+          ev.preventDefault(); ev.stopPropagation();
+          const act = combat?.combatant?.actor;
+          if (act && (act.system?.aiming || "none") !== "none") {
+            await act.update({ "system.aiming": "none" });
+            rerender();
+          }
+        });
+      }
     }
     scheduleTurnDock();
   });
