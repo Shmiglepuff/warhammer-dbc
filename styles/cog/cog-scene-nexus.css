@@ -853,7 +853,6 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
 .wh-scene-nexus .wh-sm-rbtn,
 .wh-scene-nexus .wh-sm-ebtn,
 .wh-scene-nexus .wh-sm-auto-btn,
-.wh-scene-nexus .wh-sm-clear-deck,
 .wh-scene-nexus .wh-sm-ship-tel {
   border: 6px solid transparent !important;
   border-radius: 0 !important;
@@ -869,7 +868,6 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
 .wh-scene-nexus .wh-sm-rbtn:hover,
 .wh-scene-nexus .wh-sm-ebtn:hover,
 .wh-scene-nexus .wh-sm-auto-btn:hover,
-.wh-scene-nexus .wh-sm-clear-deck:hover,
 .wh-scene-nexus .wh-sm-ship-tel:hover {
   filter: brightness(1.22) drop-shadow(0 0 6px var(--nx-glow)) !important;
   color: #ffffff !important;
@@ -886,14 +884,47 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
     0 10px 28px rgba(0, 0, 0, 0.82) !important;
   background: #050911 !important;
 }
-.wh-scene-nexus .wh-sm-route-bar,
-.wh-scene-nexus .wh-sm-cards-head {
-  border: 8px solid transparent !important;
+/* Всплывающая вертикальная панель отсека в 9-slice раме текущей фракции */
+.wh-scene-nexus .wh-sm-drawer {
+  border: 9px solid transparent !important;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
   border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
-  border-image-width: 8px !important;
+  border-image-width: 9px !important;
   border-image-repeat: stretch !important;
-  background: var(--nx-well) !important;
+  background: color-mix(in srgb, var(--nx-shell-0) 94%, transparent) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.94) !important;
+}
+.wh-scene-nexus .wh-sm-dcard {
+  border-color: color-mix(in srgb, var(--nx-rim) 44%, transparent) !important;
+  background: color-mix(in srgb, var(--nx-shell-1) 92%, #000000) !important;
+}
+.wh-scene-nexus .wh-sm-dcard:hover {
+  border-color: var(--nx-rim-hi) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.88), 0 0 10px var(--nx-glow) !important;
+}
+.wh-scene-nexus .wh-sm-dcard.here {
+  border-color: var(--nx-acc) !important;
+  box-shadow: 0 0 0 1px var(--nx-acc), 0 0 14px var(--nx-glow) !important;
+}
+.wh-scene-nexus .wh-sm-dc-go.pri {
+  height: auto !important;
+  min-height: 28px !important;
+  padding: 3px 8px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  color: var(--nx-title) !important;
+  letter-spacing: 0.03em !important;
+  text-transform: none !important;
+}
+.wh-scene-nexus .wh-sm-dc-go.pri i { color: var(--nx-acc) !important; }
+.wh-scene-nexus .wh-sm-dc-go.pri:hover {
+  color: #ffffff !important;
+  filter: brightness(1.26) drop-shadow(0 0 7px var(--nx-glow)) !important;
 }
 .wh-scene-nexus .wh-sm-gm-tray {
   border: 8px solid transparent !important;

@@ -31,10 +31,9 @@ import {
   normalizeSpeedKey,
   computeShipTransit,
   resolvePartySpeedProfile,
-  inferShipLengthFromActor,
-  formatTransitMinutes,
-  formatTierDelta
+  inferShipLengthFromActor
 } from "../../constants/ship-map.mjs";
+import { resolveTeleportTokens } from "./teleport.mjs";
 import { esc } from "../../helpers/html.mjs";
 
 const _dialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
@@ -257,6 +256,33 @@ export async function openShipMapConfigDialog(groupId, onSaved) {
 export function bindShipMapListeners(el, app) {
   const isGM = game.user.isGM;
 
+  // Закрытие открытой вертикальной панели отсека по клавише Esc (без закрытия самого Нексуса)
+  if (app._smEscHandler) {
+    document.removeEventListener("keydown", app._smEscHandler, true);
+    app._smEscHandler = null;
+  }
+  const hasOpenDrawer = Object.values(app._shipStates || {}).some(s => s?.drawerOpen);
+  if (hasOpenDrawer) {
+    app._smEscHandler = (ev) => {
+      if (ev.key !== "Escape") return;
+      if (!app.rendered || !app.element?.isConnected) {
+        document.removeEventListener("keydown", app._smEscHandler, true);
+        app._smEscHandler = null;
+        return;
+      }
+      let closed = false;
+      for (const s of Object.values(app._shipStates || {})) {
+        if (s?.drawerOpen) { s.drawerOpen = false; closed = true; }
+      }
+      if (closed) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        app.render(false);
+      }
+    };
+    document.addEventListener("keydown", app._smEscHandler, true);
+  }
+
   el.querySelectorAll("[data-sm-view]").forEach(btn => {
     btn.addEventListener("click", ev => {
       ev.stopPropagation();
@@ -305,7 +331,6 @@ export function bindShipMapListeners(el, app) {
     const world = root.querySelector("[data-sm-world]");
     const routeSvg = root.querySelector("[data-sm-route-svg]");
     const routePill = root.querySelector("[data-sm-route-pill]");
-    const routeReadout = root.querySelector("[data-sm-route-readout]");
     const zValBtn = root.querySelector(".wh-sm-zval");
 
     const curSceneId = canvas?.scene?.id || game.scenes?.current?.id || "";
@@ -317,7 +342,7 @@ export function bindShipMapListeners(el, app) {
     const getSpeed = () => normalizeSpeedKey(st.speed || sm.defaultSpeed || "walk");
     const getAlert = () => sm.alertMode || "normal";
 
-    // На 100% НЕ ставим CSS transform, чтобы браузер рендерил 2.5K-арт попиксельно резко без размытия GPU-слоя!
+    // На 100% НЕ ставим CSS transform, чтобы браузер рендерил 2.5K-арт попиксельно резко!
     const applyTransform = () => {
       if (!vp || !world) return;
       const z = Math.max(1, Math.min(2.8, Number(st.zoom) || 1));
@@ -360,18 +385,26 @@ export function bindShipMapListeners(el, app) {
     applyTransform();
 
     vp?.addEventListener("wheel", ev => {
+      if (ev.target.closest("[data-sm-drawer]")) return;
       ev.preventDefault();
       zoomAround(ev.deltaY < 0 ? 1.18 : 0.85, ev.clientX, ev.clientY);
     }, { passive: false });
 
+    let panMoved = false;
     vp?.addEventListener("pointerdown", ev => {
-      if (ev.button !== 0 || ev.target.closest("[data-sm-node]") || ev.target.closest(".wh-sm-corner-tools")) return;
+      if (ev.button !== 0 || ev.target.closest("[data-sm-node]") || ev.target.closest(".wh-sm-corner-tools") || ev.target.closest(".wh-sm-corner-left") || ev.target.closest("[data-sm-drawer]")) return;
+      panMoved = false;
       if ((Number(st.zoom) || 1) <= 1.02) return;
       vp.classList.add("panning");
       const sx = ev.clientX, sy = ev.clientY;
       const ox = Number(st.panX) || 0, oy = Number(st.panY) || 0;
       vp.setPointerCapture(ev.pointerId);
-      const onMove = me => { st.panX = ox + (me.clientX - sx); st.panY = oy + (me.clientY - sy); applyTransform(); };
+      const onMove = me => {
+        if (Math.hypot(me.clientX - sx, me.clientY - sy) > 4) panMoved = true;
+        st.panX = ox + (me.clientX - sx);
+        st.panY = oy + (me.clientY - sy);
+        applyTransform();
+      };
       const onUp = () => {
         vp.classList.remove("panning");
         vp.removeEventListener("pointermove", onMove);
@@ -383,6 +416,16 @@ export function bindShipMapListeners(el, app) {
       vp.addEventListener("pointercancel", onUp);
     });
 
+    // Клик по пустому фону корабля закрывает всплывающую панель отсека
+    vp?.addEventListener("click", ev => {
+      if (panMoved) { panMoved = false; return; }
+      if (ev.target.closest("[data-sm-node]") || ev.target.closest("[data-sm-drawer]") || ev.target.closest(".wh-sm-corner-tools") || ev.target.closest(".wh-sm-corner-left") || ev.target.closest(".wh-sm-empty-overlay")) return;
+      if (st.drawerOpen) {
+        st.drawerOpen = false;
+        app.render(false);
+      }
+    });
+
     root.querySelectorAll("[data-sm-zoom]").forEach(btn => {
       btn.addEventListener("click", ev => {
         ev.stopPropagation();
@@ -392,18 +435,15 @@ export function bindShipMapListeners(el, app) {
       });
     });
 
-    // ── Живой SVG-маршрут и расчёт темпа отряда ──
+    // ── Живой SVG-маршрут прямо на корпусе ──
     const drawRouteTo = (targetSceneId, targetNodeId = "") => {
-      if (!routeSvg || !routePill || !routeReadout) return;
+      if (!routeSvg || !routePill) return;
       routeSvg.innerHTML = "";
       routePill.classList.add("hidden");
       root.querySelectorAll(".wh-sm-node.hover-link").forEach(n => n.classList.remove("hover-link"));
 
       const originId = getOriginSceneId();
-      if (!originId || !targetSceneId) {
-        routeReadout.textContent = "Наведите на маяк на корпусе или карточку ниже — покажет дистанцию и время пути.";
-        return;
-      }
+      if (!originId || !targetSceneId) return;
 
       const origNode = sm.nodes.find(n => n.sceneIds.includes(originId));
       const tgtNode = (targetNodeId ? sm.nodes.find(n => n.id === targetNodeId) : null)
@@ -413,70 +453,66 @@ export function bindShipMapListeners(el, app) {
       const nodeEl = root.querySelector(`[data-sm-node="${CSS.escape(tgtNode.id)}"]`);
       nodeEl?.classList.add("hover-link");
 
-      const controlled = canvas?.tokens?.controlled || [];
+      const { tokens: activeTokens } = resolveTeleportTokens();
       const speed = getSpeed();
       const alert = getAlert();
-      const party = resolvePartySpeedProfile(controlled, speed);
+      const party = resolvePartySpeedProfile(activeTokens, speed);
       const tr = computeShipTransit(sm, g.subgroups || [], originId, targetSceneId, { speed, alert, party });
       const origName = game.scenes.get(originId)?.name || origNode.name || "Откуда";
       const tgtName = game.scenes.get(targetSceneId)?.name || tgtNode.name || "Куда";
-
-      if (!tr) {
-        routeReadout.innerHTML = `<b>${esc(tgtName)}</b> — текущая точка отсчёта (A).`;
-        return;
-      }
+      if (!tr) return;
 
       st.lastRoute = { groupName: g.name, fromName: origName, toName: tgtName, transit: tr };
+      if (tr.sameSector) return;
 
-      if (!tr.sameSector) {
-        const origEl = root.querySelector(`[data-sm-node="${CSS.escape(origNode.id)}"]`);
-        const ox = Number(origEl?.dataset.smX) || origNode.x;
-        const oy = Number(origEl?.dataset.smY) || origNode.y;
-        const tx = Number(nodeEl?.dataset.smX) || tgtNode.x;
-        const ty = Number(nodeEl?.dataset.smY) || tgtNode.y;
+      const origEl = root.querySelector(`[data-sm-node="${CSS.escape(origNode.id)}"]`);
+      const ox = Number(origEl?.dataset.smX) || origNode.x;
+      const oy = Number(origEl?.dataset.smY) || origNode.y;
+      const tx = Number(nodeEl?.dataset.smX) || tgtNode.x;
+      const ty = Number(nodeEl?.dataset.smY) || tgtNode.y;
 
-        const x1 = ox * 10, y1 = oy * 5.625;
-        const x2 = tx * 10, y2 = ty * 5.625;
-        const elbowX = x1 + (x2 - x1) * 0.56;
-        const d = Math.abs(y2 - y1) < 20
-          ? `M ${x1} ${y1} L ${x2} ${y2}`
-          : `M ${x1} ${y1} L ${elbowX} ${y1} L ${elbowX} ${y2} L ${x2} ${y2}`;
-        const alCls = alert === "emergency" ? "emerg" : alert === "alert" ? "alert" : "";
-        const shaft = Math.abs(y2 - y1) >= 20
-          ? `<circle cx="${elbowX}" cy="${(y1 + y2) / 2}" r="4.5" class="wh-sm-route-lift"/>`
-          : "";
-        routeSvg.innerHTML = `<path d="${d}" class="wh-sm-route-glow ${alCls}"/><path d="${d}" class="wh-sm-route-line ${alCls}"/>${shaft}`;
+      const x1 = ox * 10, y1 = oy * 5.625;
+      const x2 = tx * 10, y2 = ty * 5.625;
+      const elbowX = x1 + (x2 - x1) * 0.56;
+      const d = Math.abs(y2 - y1) < 20
+        ? `M ${x1} ${y1} L ${x2} ${y2}`
+        : `M ${x1} ${y1} L ${elbowX} ${y1} L ${elbowX} ${y2} L ${x2} ${y2}`;
+      const alCls = alert === "emergency" ? "emerg" : alert === "alert" ? "alert" : "";
+      const shaft = Math.abs(y2 - y1) >= 20
+        ? `<circle cx="${elbowX}" cy="${(y1 + y2) / 2}" r="4.5" class="wh-sm-route-lift"/>`
+        : "";
+      routeSvg.innerHTML = `<path d="${d}" class="wh-sm-route-glow ${alCls}"/><path d="${d}" class="wh-sm-route-line ${alCls}"/>${shaft}`;
 
-        const mx = Math.max(12, Math.min(88, (ox + tx) / 2));
-        const my = Math.max(10, Math.min(86, (oy + ty) / 2));
-        routePill.style.left = `${mx}%`;
-        routePill.style.top = `${my}%`;
-        routePill.textContent = `${tr.distText} · ${tr.timeText}`;
-        routePill.classList.remove("hidden");
-      }
-
-      if (tr.sameSector) {
-        routeReadout.innerHTML = `<b>${esc(origName)} → ${esc(tgtName)}</b> · соседний отсек · <b class="wh-sm-hi">${esc(tr.timeText)}</b>`;
-      } else if (controlled.length > 0) {
-        const trT = computeShipTransit(sm, g.subgroups || [], originId, targetSceneId, { speed: "transit", alert });
-        const maglevStr = trT?.transitDisabled ? "откл." : formatTransitMinutes(trT?.minutes || 1);
-        routeReadout.innerHTML = `<b>${esc(origName)} → ${esc(tgtName)}</b> · ${esc(tr.distText)} (${esc(formatTierDelta(tr.tierDelta))}) · ${esc(tr.speedLabel)}: <b class="wh-sm-hi">${esc(tr.timeText)}</b> · Маглев: ${esc(maglevStr)}`;
-      } else {
-        const trHuman = computeShipTransit(sm, g.subgroups || [], originId, targetSceneId, { speed: "walk", alert, kmhOverride: 4.0 });
-        const trAst = computeShipTransit(sm, g.subgroups || [], originId, targetSceneId, { speed: "walk", alert, kmhOverride: 7.5 });
-        const trT = computeShipTransit(sm, g.subgroups || [], originId, targetSceneId, { speed: "transit", alert });
-        const maglevStr = trT?.transitDisabled ? "откл." : formatTransitMinutes(trT?.minutes || 1);
-        routeReadout.innerHTML = `<b>${esc(origName)} → ${esc(tgtName)}</b> · ${esc(tr.distText)} (${esc(formatTierDelta(tr.tierDelta))}) · Пешком: <b class="wh-sm-hi">${esc(formatTransitMinutes(trHuman?.minutes || 1))}</b> · Астартес: ${esc(formatTransitMinutes(trAst?.minutes || 1))} · Маглев: ${esc(maglevStr)}`;
-      }
+      const mx = Math.max(12, Math.min(88, (ox + tx) / 2));
+      const my = Math.max(10, Math.min(86, (oy + ty) / 2));
+      routePill.style.left = `${mx}%`;
+      routePill.style.top = `${my}%`;
+      routePill.textContent = `${tr.distText} · ${tr.timeText}`;
+      routePill.classList.remove("hidden");
     };
+
+    // Если панель отсека открыта — держим маршрут к выбранному сектору мягко подсвеченным!
+    const drawSelectedRoute = () => {
+      if (st.drawerOpen && st.panelTab !== "all" && st.selectedNodeId) {
+        const sel = sm.nodes.find(n => n.id === st.selectedNodeId);
+        if (sel) {
+          const orig = getOriginSceneId();
+          const targetId = sel.sceneIds.find(id => id !== orig) || sel.sceneIds[0];
+          drawRouteTo(targetId, sel.id);
+          return;
+        }
+      }
+      drawRouteTo("");
+    };
+    drawSelectedRoute();
 
     const announceIfNeeded = async (sceneId) => {
       if (!sm.announceTravel) return;
-      const controlled = canvas?.tokens?.controlled || [];
-      if (!controlled.length) return;
+      const { tokens: activeTokens } = resolveTeleportTokens();
+      if (!activeTokens.length) return;
       const originId = getOriginSceneId();
       const tr = computeShipTransit(sm, g.subgroups || [], originId, sceneId, {
-        speed: getSpeed(), alert: getAlert(), tokens: controlled
+        speed: getSpeed(), alert: getAlert(), tokens: activeTokens
       });
       if (!tr) return;
       await postShipRouteToChat({
@@ -484,11 +520,11 @@ export function bindShipMapListeners(el, app) {
         fromName: game.scenes.get(originId)?.name || "",
         toName: game.scenes.get(sceneId)?.name || "",
         transit: tr,
-        travelers: controlled.map(t => t.name).join(", ")
+        travelers: activeTokens.map(t => t.name).join(", ")
       });
     };
 
-    // ── Переключатели темпа, тревоги, сетки, подписей, вкладок карточек ──
+    // ── Управление панелью, темпом, тревогой, поиском ──
     root.querySelectorAll("[data-sm-deck]").forEach(btn => {
       btn.addEventListener("click", () => { st.deckSubId = btn.dataset.smDeck || ""; app.render(false); });
     });
@@ -522,34 +558,51 @@ export function bindShipMapListeners(el, app) {
       st.originSceneId = "";
       app.render(false);
     });
-    root.querySelector("[data-sm-post-route]")?.addEventListener("click", async () => {
-      if (!st.lastRoute?.transit) {
-        ui.notifications?.info("Наведите на любой маяк или карточку отсека, чтобы сначала рассчитать маршрут.");
-        return;
-      }
-      const controlled = canvas?.tokens?.controlled || [];
-      await postShipRouteToChat({ ...st.lastRoute, travelers: controlled.map(t => t.name).join(", ") });
+    root.querySelector("[data-sm-open-list]")?.addEventListener("click", ev => {
+      ev.stopPropagation();
+      if (st.drawerOpen && st.panelTab === "all") st.drawerOpen = false;
+      else { st.drawerOpen = true; st.panelTab = "all"; }
+      app.render(false);
+    });
+    root.querySelector("[data-sm-close-drawer]")?.addEventListener("click", ev => {
+      ev.stopPropagation();
+      st.drawerOpen = false;
+      app.render(false);
     });
     root.querySelectorAll("[data-sm-tab]").forEach(btn => {
-      btn.addEventListener("click", () => { st.panelTab = btn.dataset.smTab; app.render(false); });
+      btn.addEventListener("click", ev => {
+        ev.stopPropagation();
+        st.panelTab = btn.dataset.smTab;
+        st.drawerOpen = true;
+        app.render(false);
+      });
+    });
+    root.querySelector("[data-sm-post-route]")?.addEventListener("click", async ev => {
+      ev.stopPropagation();
+      if (!st.lastRoute?.transit) return;
+      const { tokens: activeTokens } = resolveTeleportTokens();
+      await postShipRouteToChat({ ...st.lastRoute, travelers: activeTokens.map(t => t.name).join(", ") });
     });
 
-    // ── События маяков на корпусе ──
+    // Поиск внутри вертикального списка «Все отсеки»
+    const drQ = root.querySelector("[data-sm-dr-q]");
+    const applyDrQuery = () => {
+      const q = (st.inspQuery || "").trim().toLowerCase();
+      root.querySelectorAll(".wh-sm-dcard[data-sm-q]").forEach(c => {
+        c.style.display = !q || (c.dataset.smQ || "").includes(q) ? "" : "none";
+      });
+    };
+    drQ?.addEventListener("input", ev => { st.inspQuery = ev.target.value; applyDrQuery(); });
+    applyDrQuery();
+
+    // ── ЕДИНОЕ ИНТУИТИВНОЕ ПОВЕДЕНИЕ МАЯКОВ: ЛКМ всегда открывает/переключает вертикальную панель отсека! ──
     root.querySelectorAll("[data-sm-node]").forEach(nodeEl => {
       const nodeId = nodeEl.dataset.smNode;
       const firstSceneId = nodeEl.dataset.smFirstScene;
-      const count = Number(nodeEl.dataset.smCount) || 1;
       let dragMoved = false;
 
       nodeEl.addEventListener("mouseenter", () => drawRouteTo(firstSceneId, nodeId));
-      nodeEl.addEventListener("mouseleave", () => drawRouteTo(""));
-      nodeEl.addEventListener("contextmenu", ev => {
-        ev.preventDefault(); ev.stopPropagation();
-        if (!firstSceneId) return;
-        st.originSceneId = firstSceneId;
-        ui.notifications?.info(`Точка отсчёта маршрута (A): «${game.scenes.get(firstSceneId)?.name || ""}».`);
-        app.render(false);
-      });
+      nodeEl.addEventListener("mouseleave", () => drawSelectedRoute());
 
       if (isGM && app._editMode) {
         nodeEl.addEventListener("pointerdown", ev => {
@@ -599,36 +652,80 @@ export function bindShipMapListeners(el, app) {
           if (!sid || !game.scenes.get(sid)) return;
           st.selectedNodeId = nodeId;
           st.panelTab = "sector";
+          st.drawerOpen = true;
           await addSceneToShipMapNode(gid, nodeId, sid);
           ui.notifications?.info(`Сцена «${game.scenes.get(sid).name}» объединена в сектор.`);
           app.render(false);
         });
       }
 
-      nodeEl.addEventListener("click", async ev => {
+      nodeEl.addEventListener("click", ev => {
         ev.stopPropagation();
         if (dragMoved) return;
-        st.selectedNodeId = nodeId;
-        st.panelTab = "sector";
-        if (!app._editMode && count === 1 && firstSceneId && (canvas?.tokens?.controlled?.length || 0) > 0) {
-          await announceIfNeeded(firstSceneId);
-          await app.requestTeleport(firstSceneId);
+        if (st.drawerOpen && st.panelTab === "sector" && st.selectedNodeId === nodeId) {
+          st.drawerOpen = false;
         } else {
-          app.render(false);
+          st.selectedNodeId = nodeId;
+          st.panelTab = "sector";
+          st.drawerOpen = true;
         }
+        app.render(false);
       });
     });
 
-    // ── Связь родных карточек .wh-nx-card под кораблём с маршрутами на корпусе ──
-    root.querySelectorAll(".wh-nx-card[data-sm-room]").forEach(card => {
+    // ── Карточки внутри вертикальной панели: явные понятные кнопки без скрытых механик ──
+    root.querySelectorAll(".wh-sm-dcard[data-sm-room]").forEach(card => {
       const sid = card.dataset.smRoom;
       const nid = card.dataset.smRoomNode;
       card.addEventListener("mouseenter", () => drawRouteTo(sid, nid));
-      card.addEventListener("mouseleave", () => drawRouteTo(""));
-      // Чат-анонс при телепорте по клику на карточку (сам телепорт уже обработает app.mjs!)
-      card.addEventListener("click", ev => {
-        if (ev.target.closest("[data-card-tool]")) return;
-        announceIfNeeded(sid);
+      card.addEventListener("mouseleave", () => drawSelectedRoute());
+      if (isGM) {
+        const thumb = card.querySelector(".wh-sm-dc-thumb");
+        const sc = game.scenes.get(sid);
+        if (thumb && sc) {
+          thumb.addEventListener("mouseenter", () => {
+            try { game.tooltip.activate(thumb, { content: app._tokenTipContent(sc), cssClass: "wh-nx-tip-tt" }); } catch { /* ignore */ }
+          });
+          thumb.addEventListener("mouseleave", () => {
+            try { game.tooltip.deactivate(); } catch { /* ignore */ }
+          });
+        }
+      }
+    });
+
+    root.querySelectorAll("[data-sm-teleport]").forEach(btn => {
+      btn.addEventListener("click", async ev => {
+        ev.stopPropagation();
+        const sid = btn.dataset.smTeleport;
+        await announceIfNeeded(sid);
+        st.drawerOpen = false;
+        await app.requestTeleport(sid);
+      });
+    });
+
+    root.querySelectorAll("[data-sm-view-only]").forEach(btn => {
+      btn.addEventListener("click", ev => {
+        ev.stopPropagation();
+        const sid = btn.dataset.smViewOnly;
+        if (isGM) game.scenes.get(sid)?.view();
+        else app.peekScene(sid);
+      });
+    });
+
+    root.querySelectorAll("[data-sm-enter]").forEach(thumb => {
+      thumb.addEventListener("click", async ev => {
+        ev.stopPropagation();
+        const sid = thumb.dataset.smEnter;
+        const { tokens } = resolveTeleportTokens();
+        if (tokens.length && sid !== curSceneId) {
+          await announceIfNeeded(sid);
+          st.drawerOpen = false;
+          await app.requestTeleport(sid);
+        } else if (isGM) {
+          game.scenes.get(sid)?.view();
+        } else {
+          app.peekScene(sid);
+        }
       });
     });
 
@@ -636,8 +733,7 @@ export function bindShipMapListeners(el, app) {
       btn.addEventListener("click", ev => {
         ev.stopPropagation();
         const sid = btn.dataset.smSetOrigin;
-        st.originSceneId = sid;
-        ui.notifications?.info(`Точка отсчёта (A): «${game.scenes.get(sid)?.name || ""}».`);
+        st.originSceneId = (st.originSceneId === sid) ? "" : sid;
         app.render(false);
       });
     });
@@ -670,7 +766,7 @@ export function bindShipMapListeners(el, app) {
             name: chip.dataset.smDragName || game.scenes.get(sid)?.name || "",
             deckSubId: subId, x, y, sceneId: sid
           });
-          if (nid) { st.selectedNodeId = nid; st.panelTab = "sector"; }
+          if (nid) { st.selectedNodeId = nid; st.panelTab = "sector"; st.drawerOpen = true; }
           app.render(false);
         });
       });
@@ -688,13 +784,14 @@ export function bindShipMapListeners(el, app) {
           const nx = Math.round(Math.max(2, Math.min(98, ((ev.clientX - wRect.left) / wRect.width) * 100)) * 10) / 10;
           const ny = Math.round(Math.max(4, Math.min(96, ((ev.clientY - wRect.top) / wRect.height) * 100)) * 10) / 10;
           const nid = await createShipMapNode(gid, { name: sc.name, x: nx, y: ny, sceneId: sid });
-          if (nid) { st.selectedNodeId = nid; st.panelTab = "sector"; }
+          if (nid) { st.selectedNodeId = nid; st.panelTab = "sector"; st.drawerOpen = true; }
           app.render(false);
         });
       }
 
       root.querySelectorAll("[data-sm-rename-node]").forEach(btn => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", ev => {
+          ev.stopPropagation();
           const nid = btn.dataset.smRenameNode;
           const cur = sm.nodes.find(n => n.id === nid);
           if (!cur) return;
@@ -713,9 +810,10 @@ export function bindShipMapListeners(el, app) {
       });
 
       root.querySelectorAll("[data-sm-del-node]").forEach(btn => {
-        btn.addEventListener("click", async () => {
+        btn.addEventListener("click", async ev => {
+          ev.stopPropagation();
           await deleteShipMapNode(gid, btn.dataset.smDelNode);
-          if (st.selectedNodeId === btn.dataset.smDelNode) st.selectedNodeId = "";
+          if (st.selectedNodeId === btn.dataset.smDelNode) { st.selectedNodeId = ""; st.drawerOpen = false; }
           app.render(false);
         });
       });

@@ -1,6 +1,6 @@
 {{!-- Карточка сцены Нексуса. Контекст = объект карточки (id, name, thumb, open,
      isCurrent, isActive, hasEntry, hasPlayers, players, groupId, subId). --}}
-<article class="wh-nx-card {{#if isCurrent}}here{{/if}} {{#if isActive}}active{{/if}} {{#unless open}}locked{{/unless}}" data-jump="{{id}}" data-q="{{lower}}" {{#if shipNodeId}}data-sm-room="{{id}}" data-sm-room-node="{{shipNodeId}}"{{/if}}>
+<article class="wh-nx-card {{#if isCurrent}}here{{/if}} {{#if isActive}}active{{/if}} {{#unless open}}locked{{/unless}}" data-jump="{{id}}" data-q="{{lower}}">
   <div class="wh-nx-thumb" style="background-image:url('{{thumb}}')">
     {{#unless thumb}}<span class="wh-nx-noimg"><i class="fa-solid fa-image"></i></span>{{/unless}}
     <div class="wh-nx-badges">
@@ -15,9 +15,6 @@
       {{/if}}
       {{#if hasEntry}}<span class="wh-nx-b entry" data-tooltip="Задана точка входа для телепорта токенов"><i class="fa-solid fa-flag"></i>вход</span>{{/if}}
     </div>
-    {{#if shipTransit}}
-    <div class="wh-sm-card-tr" data-tooltip="Примерное время пути от точки А">{{shipTransit}}</div>
-    {{/if}}
     {{#if hasPlayers}}
     <div class="wh-nx-players" data-tooltip="Игроки на этой сцене">
       {{#each players as |p|}}<span class="wh-nx-pc" style="--pc:{{p.color}}" data-tooltip="{{p.name}}">{{p.initials}}</span>{{/each}}
@@ -49,11 +46,6 @@
           <button type="button" class="{{#if hasEntry}}on{{/if}}" data-setentry="{{id}}" data-tooltip="Точка входа = позиция выбранного токена на этой сцене">
             <i class="fa-solid fa-flag"></i><span>{{#if hasEntry}}Обновить точку входа{{else}}Задать точку входа{{/if}}</span>
           </button>
-          {{#if shipNodeId}}
-          <button type="button" data-sm-set-origin="{{id}}" data-tooltip="Задать эту сцену точкой отсчёта маршрута (A)">
-            <i class="fa-solid fa-crosshairs"></i><span>Точка А (отсюда)</span>
-          </button>
-          {{/if}}
           {{#if subId}}
           <button type="button" data-unassign="{{id}}" data-group="{{groupId}}" data-tooltip="Убрать сцену из подгруппы обратно в корень группы">
             <i class="fa-solid fa-arrow-turn-up"></i><span>Из подгруппы</span>
@@ -70,11 +62,6 @@
         <i class="fa-solid fa-eye"></i>
         <span>Посмотреть сцену</span>
       </button>
-      {{#if shipNodeId}}
-      <button type="button" class="wh-nx-act" data-sm-set-origin="{{id}}" data-tooltip="Задать точкой отсчёта маршрута (A)" aria-label="Точка А">
-        <i class="fa-solid fa-crosshairs"></i><span>А</span>
-      </button>
-      {{/if}}
     {{/if}}
   </footer>
 
@@ -83,11 +70,7 @@
     <button type="button" class="wh-nx-act {{#if hasEntry}}on{{/if}}" data-setentry="{{id}}" data-tooltip="Задать точку входа по выбранному токену" aria-label="Точка входа">
       <i class="fa-solid fa-flag"></i><span>Точка входа</span>
     </button>
-    {{#if shipNodeId}}
-    <button type="button" class="wh-nx-act" data-sm-unplace-scene="{{id}}" data-tooltip="Убрать отсек с корпуса обратно в лоток" aria-label="В лоток">
-      <i class="fa-solid fa-arrow-turn-down"></i><span>В лоток</span>
-    </button>
-    {{else if subId}}
+    {{#if subId}}
     <button type="button" class="wh-nx-act" data-unassign="{{id}}" data-group="{{groupId}}" data-tooltip="Вынуть из подгруппы" aria-label="Вынуть из подгруппы">
       <i class="fa-solid fa-arrow-turn-up"></i><span>Вверх</span>
     </button>

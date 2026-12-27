@@ -208,8 +208,30 @@ export async function execSceneTeleport(data, requester) {
   }
 }
 
-export async function requestSceneTeleport(sceneId) {
+/**
+ * Возвращает токены для переноса: сначала явно выделенные на канве, а для игрока (не-ГМ)
+ * при пустом выделении — его собственный токен персонажа на текущей сцене (если он один).
+ */
+export function resolveTeleportTokens() {
   const controlled = canvas?.tokens?.controlled || [];
+  if (controlled.length) return { tokens: controlled, auto: false };
+  if (game.user.isGM) return { tokens: [], auto: false };
+  const placeables = canvas?.tokens?.placeables || [];
+  const mine = placeables.filter(t => !t.document?.hidden && (
+    t.actor?.testUserPermission?.(game.user, "OWNER")
+    || t.document?.testUserPermission?.(game.user, "OWNER")
+  ));
+  if (mine.length === 1) return { tokens: mine, auto: true };
+  const charId = game.user.character?.id;
+  if (charId) {
+    const byChar = mine.filter(t => t.actor?.id === charId);
+    if (byChar.length === 1) return { tokens: byChar, auto: true };
+  }
+  return { tokens: [], auto: false };
+}
+
+export async function requestSceneTeleport(sceneId) {
+  const { tokens: controlled } = resolveTeleportTokens();
   const from = canvas?.scene;
   const to   = game.scenes.get(sceneId);
   if (!to || !from) return;

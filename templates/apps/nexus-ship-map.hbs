@@ -1,7 +1,7 @@
-{{!-- Полноширинная интерактивная карта корабля внутри группы Нексуса Сцен. Контекст = g. --}}
-<div class="wh-sm" data-sm-group="{{id}}" data-sm-hull-len="{{shipMapCtx.lengthKm}}" data-sm-hull-h="{{shipMapCtx.heightKm}}" data-sm-corridor="{{shipMapCtx.corridorFactor}}" data-sm-speed="{{shipMapCtx.activeSpeed}}" data-sm-alert="{{shipMapCtx.alertMode}}" data-sm-announce="{{#if shipMapCtx.announceTravel}}1{{else}}0{{/if}}">
+{{!-- Полноэкранная (без скролла) интерактивная карта корабля со всплывающей вертикальной панелью отсека. Контекст = g. --}}
+<div class="wh-sm {{#if shipMapCtx.drawerOpen}}drawer-open{{/if}}" data-sm-group="{{id}}" data-sm-hull-len="{{shipMapCtx.lengthKm}}" data-sm-hull-h="{{shipMapCtx.heightKm}}" data-sm-corridor="{{shipMapCtx.corridorFactor}}" data-sm-speed="{{shipMapCtx.activeSpeed}}" data-sm-alert="{{shipMapCtx.alertMode}}" data-sm-announce="{{#if shipMapCtx.announceTravel}}1{{else}}0{{/if}}">
 
-  {{!-- ── Одна компактная строка управления: темп отряда, тревога, телеметрия корабля ── --}}
+  {{!-- ── Одна компактная верхняя строка: темп, тревога, фильтр палубы/замера, телеметрия ── --}}
   <div class="wh-sm-toolbar">
     <div class="wh-sm-tb-grp">
       <div class="wh-sm-seg" role="group" aria-label="Темп передвижения">
@@ -11,10 +11,22 @@
         </button>
         {{/each}}
       </div>
+      {{#if shipMapCtx.showPaceBadge}}
       <span class="wh-sm-pace-note {{#if shipMapCtx.party.mixedParty}}is-mixed{{/if}}" data-tooltip="{{shipMapCtx.partyTooltip}}">
         <i class="fa-solid {{#if shipMapCtx.party.mixedParty}}fa-people-arrows{{else}}fa-gauge-high{{/if}}"></i>
         <span>{{shipMapCtx.party.detail}}</span>
       </span>
+      {{/if}}
+      {{#if shipMapCtx.activeDeckName}}
+      <button type="button" class="wh-sm-chip-btn" data-sm-deck="" data-tooltip="Сбросить фильтр палубы и показать весь корабль">
+        <span>{{shipMapCtx.activeDeckName}}</span><i class="fa-solid fa-xmark"></i>
+      </button>
+      {{/if}}
+      {{#if shipMapCtx.hasCustomOrigin}}
+      <button type="button" class="wh-sm-chip-btn is-ruler" data-sm-reset-origin data-tooltip="Вернуть расчёт пути от вашего текущего положения">
+        <i class="fa-solid fa-ruler"></i><span>От «{{shipMapCtx.originName}}»</span><i class="fa-solid fa-xmark"></i>
+      </button>
+      {{/if}}
     </div>
 
     <div class="wh-sm-tb-right">
@@ -26,8 +38,8 @@
         </button>
         {{/each}}
       </div>
-      {{else}}
-      <span class="wh-sm-alert-ro wh-sm-al-{{shipMapCtx.alertMode}}">{{shipMapCtx.alertLabel}}</span>
+      {{else if shipMapCtx.isAlertActive}}
+      <span class="wh-sm-alert-ro wh-sm-al-{{shipMapCtx.alertMode}}"><i class="fa-solid fa-triangle-exclamation"></i> {{shipMapCtx.alertLabel}}</span>
       {{/if}}
 
       {{#if shipMapCtx.shipTelemetry}}
@@ -42,10 +54,20 @@
     </div>
   </div>
 
-  {{!-- ── Полноширинный холст 90° профиля корабля ── --}}
+  {{!-- ── Полноширинный холст 90° профиля корабля + всплывающее вертикальное окно отсека ── --}}
   <div class="wh-sm-viewport {{#if shipMapCtx.showGrid}}has-grid{{/if}} {{#if shipMapCtx.showLabels}}labels-always{{/if}}" data-sm-viewport>
 
-    {{!-- Аккуратные плавающие инструменты в верхнем правом углу холста --}}
+    {{!-- Левый верхний угол: быстрая кнопка «Все отсеки» + ненавязчивая подсказка --}}
+    <div class="wh-sm-corner-left">
+      <button type="button" class="wh-sm-ovbtn wh-sm-ovlist {{#if shipMapCtx.isDrawerAll}}on{{/if}}" data-sm-open-list data-tooltip="Открыть вертикальный список всех отсеков корабля">
+        <i class="fa-solid fa-list-ul"></i><span>Все отсеки ({{shipMapCtx.placedSceneCount}})</span>
+      </button>
+      {{#unless shipMapCtx.drawerOpen}}
+      <span class="wh-sm-hint-pill">Нажмите на маяк на корабле, чтобы открыть отсек</span>
+      {{/unless}}
+    </div>
+
+    {{!-- Правый верхний угол: сетка, подписи, масштаб, настройка корпуса --}}
     <div class="wh-sm-corner-tools">
       <button type="button" class="wh-sm-ovbtn {{#if shipMapCtx.showGrid}}on{{/if}}" data-sm-grid data-tooltip="Сетка палуб и шкала длины">
         <i class="fa-solid fa-border-all"></i>
@@ -83,10 +105,6 @@
           <line x1="210" y1="365" x2="1185" y2="365" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4" stroke-opacity="0.45"/>
           <line x1="245" y1="425" x2="1150" y2="425" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4" stroke-opacity="0.45"/>
           <line x1="240" y1="392" x2="1135" y2="392" stroke="#c9a45c" stroke-width="2" stroke-dasharray="10 5" stroke-opacity="0.6"/>
-          <line x1="430" y1="308" x2="430" y2="468" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
-          <line x1="622" y1="238" x2="622" y2="468" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
-          <line x1="835" y1="185" x2="835" y2="468" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
-          <line x1="945" y1="252" x2="945" y2="555" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.38"/>
         </svg>
       {{/if}}
 
@@ -105,7 +123,7 @@
       <svg class="wh-sm-route-svg" data-sm-route-svg viewBox="0 0 1000 562.5" preserveAspectRatio="none"></svg>
       <div class="wh-sm-route-pill hidden" data-sm-route-pill></div>
 
-      {{!-- Кованые готические тактические маяки Секторов --}}
+      {{!-- Кованые готические маяки Секторов --}}
       <div class="wh-sm-nodes" data-sm-nodes>
         {{#each shipMapCtx.nodes as |nd|}}
         <div class="wh-sm-node {{#if nd.isCurrent}}is-current{{/if}} {{#if nd.isOrigin}}is-origin{{/if}} {{#if nd.isSelected}}selected{{/if}} {{#if nd.dimmed}}dimmed{{/if}} {{#if nd.allClosed}}closed-gm{{/if}}"
@@ -174,30 +192,19 @@
       {{/if}}
     </div>
     {{/unless}}
+
+    {{!-- ── Вертикальная всплывающая панель отсека прямо поверх карты (авто-сторона: справа или слева от кликнутой точки!) ── --}}
+    {{#if shipMapCtx.drawerOpen}}
+      {{> "systems/warhammer-dbc/templates/apps/nexus-ship-map-inspector.hbs" this}}
+    {{/if}}
   </div>
 
-  {{!-- ── Лаконичная полоса маршрута ── --}}
-  <div class="wh-sm-route-bar">
-    <div class="wh-sm-route-info">
-      <span class="wh-sm-origin-lbl">Точка А: <b data-sm-origin-name>{{shipMapCtx.originName}}</b></span>
-      <span class="wh-sm-route-readout" data-sm-route-readout>Наведите на маяк на корпусе или карточку ниже — покажет дистанцию и время пути.</span>
-    </div>
-    <div class="wh-sm-route-acts">
-      <button type="button" class="wh-sm-rbtn {{#unless shipMapCtx.hasCustomOrigin}}hidden{{/unless}}" data-sm-reset-origin data-tooltip="Вернуть точку А к текущей сцене">
-        <i class="fa-solid fa-rotate-left"></i><span>Сбросить A</span>
-      </button>
-      <button type="button" class="wh-sm-rbtn" data-sm-post-route data-tooltip="Отправить расчёт последнего маршрута в чат">
-        <i class="fa-solid fa-comment-dots"></i><span>В чат</span>
-      </button>
-    </div>
-  </div>
-
-  {{!-- ── Лоток ГМ в режиме настройки ── --}}
+  {{!-- ── Компактный лоток ГМ только в режиме настройки ── --}}
   {{#if @root.isGM}}{{#if @root.editMode}}
   <div class="wh-sm-gm-tray">
     <div class="wh-sm-tray-head">
       <div class="wh-sm-tray-hint">
-        <b>Настройка карты</b>
+        <b>Редактор карты</b>
         <span>Тяните маяк по корпусу · Бросьте отсек на <b>пустое место</b> (новая точка) или <b>на маяк</b> (объединить в Сектор-хаб).</span>
       </div>
       <button type="button" class="wh-sm-auto-btn" data-sm-autoplace="{{id}}">
@@ -219,7 +226,4 @@
     </div>
   </div>
   {{/if}}{{/if}}
-
-  {{!-- ── Родная галерея карточек Нексуса Сцен прямо под кораблём ── --}}
-  {{> "systems/warhammer-dbc/templates/apps/nexus-ship-map-inspector.hbs" this}}
 </div>

@@ -62,6 +62,7 @@ export class SceneNexus extends WhAppBase {
     if (!this._shipStates[groupId]) {
       this._shipStates[groupId] = {
         viewCards: false,
+        drawerOpen: false,
         deckSubId: "",
         speed: "",
         originSceneId: "",
@@ -601,6 +602,10 @@ export class SceneNexus extends WhAppBase {
   }
 
   async close(options) {
+    if (this._smEscHandler) {
+      document.removeEventListener("keydown", this._smEscHandler, true);
+      this._smEscHandler = null;
+    }
     if (_instance === this && _snRaf) {
       cancelAnimationFrame(_snRaf);
       _snRaf = 0;
