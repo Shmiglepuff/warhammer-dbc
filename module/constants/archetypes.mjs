@@ -574,3 +574,7 @@ Object.assign(ARCHETYPES, NL_ARCHETYPES);
 // «Ассасин и Культ Смерти»: базовый архетип «Ассасин» (Человек, Ратлинг, Гарпия, Нага, Сплайс, Йигори).
 import { DEATH_CULT_ARCHETYPE } from "./death-cult.mjs";
 ARCHETYPES.assassin = DEATH_CULT_ARCHETYPE;
+
+// «Liber Aeternum»: 9 базовых архетипов Пробуждённых Некронов.
+import { NECRON_ARCHETYPES_MAP } from "./necrons/chargen.mjs";
+Object.assign(ARCHETYPES, NECRON_ARCHETYPES_MAP);

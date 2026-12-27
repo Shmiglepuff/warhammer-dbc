@@ -28,13 +28,16 @@ export const ELITE_ICON_FILES = Object.freeze({
   guard:         "elite-guard.webp",
   roguetrader:   "elite-roguetrader.webp",
   psyker:        "elite-psyker.webp",
-  gladiator:     "elite-gladiator.webp"
+  gladiator:     "elite-gladiator.webp",
+  necron:        "elite-necron.webp"
 });
 
 const NAME_RULES = [
+  [/Некрокузнец|Расхититель Гробниц|Хранитель Гробниц|Криптек|Владыка|Фаэрон|Немезор|Техномант|Хрономант|Плазмант|Психомант|Геомант|Астромант|Верховный Страж|Варгард|Судья Триархии|Гексмарк|Архивариус|Король Костей|Хранитель Тессеракта|Ксено-Убийца|Номарх|Архитектор Роя|Сингулярный|Пария/i, "necron"],
+  [/Магос Ксенарит/i, "mechanicus"],
   [/Загонщик|Проводник Кибермастифов/i, "houndmaster"],
   [/Паладин Серых|Обет Крестоносца|Чемпион Императора/i, "greyknight"],
-  [/Атраментар|Контекар|Повелитель Когтя|Крылатый Ужас|Свежеватель|Колдун Нострамо|Отряд Ужаса|Некрокузнец/i, "nightlords"],
+  [/Атраментар|Контекар|Повелитель Когтя|Крылатый Ужас|Свежеватель|Колдун Нострамо|Отряд Ужаса/i, "nightlords"],
   [/Кустод|Щит-Капитан|Аллари/i, "custodes"],
   [/Виндикар|Каллидус|Эверсор|Кулексус|Ванус|Вененум|Ассасин Культа Смерти|Культ[а-яё]* Смерти/i, "assassin"],
   [/Инквизитор|Дознаватель|Сигиллит/i, "inquisition"],
@@ -77,6 +80,14 @@ const GROUP_RULES = {
   "Кустодии": "custodes",
   "Обеты": "greyknight",
   "Повелители Ночи": "nightlords",
+  "Liber Aeternum": "necron",
+  "Книга Некронтир": "necron",
+  "Некронтир": "necron",
+  "Некроны · Правящий Класс": "necron",
+  "Некроны · Конклавы Криптеков": "necron",
+  "Некроны · Воинская Знать и Триархия": "necron",
+  "Некроны · Проклятые и Изгои": "necron",
+  "Кросс-Фракционные · Похитители Гробниц": "necron",
   "Аэльдари": "aeldari",
   "Иннари": "aeldari",
   "Арлекины": "harlequin",
@@ -104,6 +115,7 @@ export function eliteEmblemKey(entry) {
   if (/Друкхари|Сслит/i.test(race)) return "drukhari";
   if (/Арлекин/i.test(race)) return "harlequin";
   if (/Эльдар|Аэльдари|Экзодит|Иннари/i.test(race)) return "aeldari";
+  if (/Некрон/i.test(race)) return "necron";
   if (/Астартес|Космодесант/i.test(race)) return "astartes";
   return "chaos";
 }

@@ -54,6 +54,11 @@ export const TAB_MANIFEST = Object.freeze({
     listeners: ["conditionsUI", "general", "powers", "items"],
     draggableItems: true
   }),
+  cryptek: Object.freeze({
+    context: ["cryptek"],
+    listeners: ["conditionsUI", "cryptekUI", "items"],
+    draggableItems: true
+  }),
   nav: Object.freeze({
     context: ["navPowers"],
     listeners: ["navEye", "conditionsUI", "general", "powers", "items"],
@@ -94,6 +99,11 @@ export const TAB_MANIFEST = Object.freeze({
     context: [],
     listeners: [],
     draggableItems: false
+  }),
+  necron: Object.freeze({
+    context: [],
+    listeners: [],
+    draggableItems: false
   })
 });
 
@@ -117,7 +127,8 @@ export const SAFE_VIEW_SELECTOR = [
   ".haem-step-head",
   ".mnx-guide-toggle", ".mnx-open-sheet", ".mnx-focus-token", ".mnx-open-window", ".abx-open-minions",
   ".rel-flt", ".rel-card-open", ".rel-open-graph",
-  "[data-ce-tab]", "[data-ce-view-all]", "[data-ce-open-hub]"
+  "[data-ce-tab]", "[data-ce-view-all]", "[data-ce-open-hub]",
+  "[data-crp-disc]", "[data-crp='open-codex']", "[data-crp='power-chat']"
 ].join(", ");
 
 /**

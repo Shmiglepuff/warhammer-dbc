@@ -525,13 +525,37 @@ export async function rollActiveShield(actor, {
       }
     }
   }
+  // Врождённый Квантовый Щит Корпуса (Оболочка 5 ур. Liber Aeternum) и Дефлектор Династии Сарехан (без перегрузки).
+  const necFlags = (typeof actor.getFlag === "function" ? actor.getFlag("warhammer-dbc", "necron") : actor.flags?.["warhammer-dbc"]?.necron) || {};
+  const necDyn = String(necFlags.dynasty || "").toLowerCase();
+  const necShellId = String(necFlags.shellId || "");
+  if (actor.system?.race === "necron" && (necShellId === "sovereign" || necDyn === "szarekhan")) {
+    const qRating = necShellId === "sovereign" ? 40 : 20;
+    const qName = necShellId === "sovereign" ? "Квантовый Щит Корпуса (1–40/—)" : "Врождённый Дефлектор · Сарехан (1–20/—)";
+    const szDist = evaluateDistortionShield(
+      { name: qName, shieldType: "deflector", quality: "common", rating: qRating },
+      distortionRating
+    );
+    if (szDist.exempt && szDist.effectiveRating > 0 && (!picked || (picked.effRating ?? 0) < szDist.effectiveRating)) {
+      picked = {
+        item: { name: qName, update: async () => {} },
+        s: { currentRating: qRating, overloadThreshold: 0, shieldType: "deflector", shieldNature: "technological", book: "necrons" },
+        p: "", qual: "common", isSynthetic: true, effRating: szDist.effectiveRating, distPenalty: szDist.penalty
+      };
+    }
+  }
+
   if (!picked) return pureFaithFailed ? { blocked: false, overloaded: false, pureFaithFailed: true } : null;
 
   const { item: shieldItem, s, p, qual, effRating, distPenalty = 0 } = picked;
   const rawBaseRating = effRating ?? (s.currentRating ?? 0);
   const penAbs        = Math.abs(Number(shieldRatingPenalty) || 0);
   const rating        = Math.max(0, rawBaseRating - penAbs);
-  const baseThreshold = applyShieldOverloadQuality(s.overloadThreshold ?? 0, qual, shieldItem);
+  const necronNoOverload = Boolean(
+    (s.book === "necrons" || Number(s.overloadThreshold) === 0)
+    && (actor.system?.race === "necron" || (Number(actor.getFlag?.("warhammer-dbc", "necrosmithStage")) || 0) >= 5)
+  );
+  const baseThreshold = necronNoOverload ? 0 : applyShieldOverloadQuality(s.overloadThreshold ?? 0, qual, shieldItem);
   const ovBonus       = Math.max(0, Number(shieldOverloadBonus) || 0);
   const threshold     = baseThreshold > 0 ? Math.min(100, baseThreshold + ovBonus) : 0;
   const shieldType    = s.shieldType || "dome";

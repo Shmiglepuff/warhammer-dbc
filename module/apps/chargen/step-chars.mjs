@@ -2,6 +2,7 @@
 // Этап VII мастера создания: Характеристики (2d10-броски, Сборка/point-buy, смещения, расовые особые выборы).
 
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { isNecronRace } from "../../constants/necrons/chargen.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   CH, POINT_BUY_MIN, POINT_BUY_MAX, pointBuyCost, pointBuyStepCost, pointBuyTotalCost,
@@ -90,6 +91,12 @@ export class CharGenCharsMixin {
         for (const [k, v] of Object.entries(src || {})) {
           if (v) b[k] = (b[k] || 0) + v;
         }
+      }
+    }
+    const necBundle = this._necronBundle?.();
+    if (necBundle?.charMods) {
+      for (const [k, v] of Object.entries(necBundle.charMods)) {
+        if (v) b[k] = (b[k] || 0) + v;
       }
     }
     return b;
@@ -197,6 +204,12 @@ export class CharGenCharsMixin {
         <p class="cg-hint">Раса определяет Судьбу по таблице, а не от Бонуса Влияния (Inf.b)${esc(rollNote)}.</p>
       </section>`);
     }
+    if (isNecronRace(S.raceKey)) {
+      parts.push(`<section class="cg-sec cg-fate-box">
+        <h4><i class="fa-solid fa-ankh"></i>Очки Вечности Некрона <small>Liber Aeternum, Гл. I</small></h4>
+        <p class="cg-hint">Базовый запас равен <b>Inf.b</b> (плоский бонус ограничен +1 на Тире I–II и +2 на Тире III–IV). Очки восстанавливаются каждую сессию, <b>никогда не сжигаются</b> и открывают 11 действий Вечности по порогам Inf 0+ / 40+ / 65+.</p>
+      </section>`);
+    }
     if (S.raceKey === "halfEldar" && S.subKey !== "grayman") {
       const mode = S.halfEldarUnnaturalMode === "one4" ? "one4" : "two2";
       const st0 = S.halfEldarUnnaturalStats?.[0] || "";
@@ -235,6 +248,8 @@ export class CharGenCharsMixin {
     const hwFx = this._homeworldFx?.() || null;
     const hwCharMods = hwFx?.chars || {};
     const bundle = this._aeldariBundle?.() || null;
+    const necBundle = this._necronBundle?.() || null;
+    const necCharMods = necBundle?.charMods || {};
 
     const modeBar = `<div class="cg-char-mode-bar">
       <button type="button" class="cg-raw cg-char-mode-btn ${!isPB ? "on" : ""}" data-char-mode="roll"><i class="fa-solid fa-dice"></i><span>Генерация (2d10)</span></button>
@@ -246,7 +261,7 @@ export class CharGenCharsMixin {
 
     const buildSlotMeta = k => {
       const up = (this.arch?.charBonus || {})[k] || (bundle?.resolvedArchMods?.[k] || 0);
-      const origM = bundle?.resolvedMods?.[k] || 0;
+      const origM = (bundle?.resolvedMods?.[k] || 0) + (necCharMods[k] || 0);
       const archM = bundle?.resolvedArchMods?.[k] || 0;
       const subM = bundle?.resolvedSubMods?.[k] || 0;
       const loyalM = loyalOrigMods[k] || 0;
@@ -343,6 +358,7 @@ export class CharGenCharsMixin {
 
     const baseNotes = [
       ...(bundle?.summaryLines || []),
+      ...(necBundle ? [`${necBundle.dynasty.name} · ${necBundle.subrace.name}${necBundle.echo.id !== "none" ? ` · ${necBundle.echo.name}` : ""}`] : []),
       ...(hwFx?.entry ? [`Родной мир «${hwFx.entry.name}» (${hwFx.entry.modsText}): ${hwFx.entry.featureName}`] : [])
     ];
     const origSummary = baseNotes.length

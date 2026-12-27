@@ -25,7 +25,8 @@ export class CharGenTrainingMixin {
       S.aelWorld, S.aelBand, S.aelBandNoStats, S.solarFlareBrother,
       S.drukhariDistrict, S.drukhariFaction, S.drukhariFactionNoStats, S.drukhariDropImmortality,
       S.harlequinMasque, S.harlequinRoleMask, S.exoditeWorld,
-      S.ynnariRevenant, S.psyAwakening]);
+      S.ynnariRevenant, S.psyAwakening,
+      S.necronDynasty, S.necronSubrace, S.necronEcho, S.necronDiscipline]);
   }
 
   _isAzurianeSkills() {
@@ -103,6 +104,7 @@ export class CharGenTrainingMixin {
       : null;
     const house = this.navigatorHouse;
     const bundle = this._aeldariBundle?.();
+    const necBundle = this._necronBundle?.();
     const nls = this._nlState();
     const nlx = nlCreationExtras({ ...nls, origin: nls.any ? nlOrigin(S.nlOrigin) : null });
     const loyalOriginObj = (this._loyalOriginAllowed?.() && S.loyOrigin && !this._regimentSelected?.())
@@ -111,7 +113,7 @@ export class CharGenTrainingMixin {
     const talRaw = [].concat(
       race?.talents || [], past?.talents || [], sub?.talents || [],
       arch?.talents ? [arch.talents] : [], cultFx?.grantTalents || [], house?.talents || [],
-      bundle?.grantTalents || [], loyalOriginObj?.talents || [], nlx.talents
+      bundle?.grantTalents || [], necBundle?.originTalents || [], loyalOriginObj?.talents || [], nlx.talents
     );
     const removedTalents = [...this._removedTalentSet()];
     const talFiltered = removedTalents.length
@@ -127,6 +129,7 @@ export class CharGenTrainingMixin {
         ...(cultFx?.grantSkills || []),
         ...(house?.skills || []),
         ...(bundle?.grantSkills || []),
+        ...(necBundle?.originSkills || []),
         ...(loyalOriginObj?.skills || []),
         ...nlx.skills
       ]

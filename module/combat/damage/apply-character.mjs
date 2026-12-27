@@ -165,8 +165,20 @@ async function applyCharacterHit(actor, damageData) {
   }
   // Владелец атакующего выбрал один кубик. Проверяем щит по возможному урону,
   // но не меняем Раны, штрафы и экстремальный урон до разрешения защиты.
-  const estimate = boost ? { ...effDamageForCalc, rawDamage: effDamageForCalc.rawDamage + boost.spent,
+  const estimateBase = boost ? { ...effDamageForCalc, rawDamage: effDamageForCalc.rawDamage + boost.spent,
     extreme: effDamageForCalc.extreme || boost.extreme } : effDamageForCalc;
+  let estimate = estimateBase;
+  // Гаусс (X) + Экстремальный урон при полном поглощении: 1d5+X E урона вместо 1 (Liber Aeternum).
+  if ((Number(estimate.gaussRating) || 0) > 0 && estimate.extreme && estimate.gaussExtremeRoll === undefined) {
+    let gRoll;
+    if (typeof globalThis.Roll === "function") {
+      const r = await new Roll("1d5").evaluate();
+      gRoll = r.total;
+    } else {
+      gRoll = Math.floor(Math.random() * 5) + 1;
+    }
+    estimate = { ...estimate, gaussExtremeRoll: gRoll };
+  }
   const calcOpts = { rearAttack: Boolean(rearAttack) };
   let calc = calculateDamageAbsorption(actor, estimate, calcOpts);
   const { distRating, hasDistortion, armorKey, isRearAttack } = calc;
@@ -507,6 +519,20 @@ async function applyCharacterHit(actor, damageData) {
     actorUpdate["system.wounds.value"] = newWounds;
     actorUpdate["system.wounds.critical"] = newCritical;
     actorUpdate["system.wounds.firstAidUsed"] = false;
+
+    // Антиреген Живого Металла (Liber Aeternum): Melta / Corrosive / Distortion / Крит 5+ блокируют Живой Металл на следующий ход.
+    if (actor.system?.race === "necron" && netDamage > 0) {
+      const wpList = String(damageData.weaponProps || "").toLowerCase();
+      const blocksLivingMetal = Boolean(
+        damageData.melta || damageData.corrosive || hasDistortion
+        || /\b(melta|corrosive|entropic|distortion)\b/.test(wpList)
+        || (gotCritical && newCritical >= 5)
+      );
+      if (blocksLivingMetal) {
+        actorUpdate["flags.warhammer-dbc.necron.antiRegenLocked"] = true;
+        armorNotes.push("Живой Металл заблокирован на следующий ход (Melta/Corrosive/Distortion/Крит 5+)");
+      }
+    }
 
     // Робы Мучения (Слаанеш): каждый полученный удар с уроном даёт +5 к WS/BS/S/A до конца боя (макс. 6 стеков = +30).
     if (absorption.chaosTorment) {

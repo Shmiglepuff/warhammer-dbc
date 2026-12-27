@@ -615,7 +615,7 @@ export async function burnStandardFate(actor) {
   const nextVal = Math.min(nextMax, Math.max(0, curVal - 1));
   const curBurned = Math.max(0, Number(s.fate?.burned) || 0);
   const upd = { "system.fate.value": nextVal, "system.fate.burned": curBurned + 1 };
-  if (!s.fateMaxAuto && !["azuriane", "drukhari", "harlequin", "exodite", "ynnari", "corsair", "sslyth"].includes(s.race)) {
+  if (!s.fateMaxAuto && !["azuriane", "drukhari", "harlequin", "exodite", "ynnari", "corsair", "sslyth", "necron"].includes(s.race)) {
     upd["system.fate.max"] = nextMax;
   }
   const undoRec = await recordActionUndoSnapshot(actor, {

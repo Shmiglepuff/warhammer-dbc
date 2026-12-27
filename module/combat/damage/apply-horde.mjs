@@ -50,7 +50,8 @@ export function hordeHit(actor, d = {}) {
     soak = effAP + tb;
   }
   const raw = Math.max(0, Number(d.rawDamage) || 0) * (d.helpless ? 2 : 1);
-  const pierced = d.unsoakable ? (raw > 0 || !!d.extreme) : (raw > soak || !!d.extreme);
+  const gaussPierce = (Number(d.gaussRating) || 0) > 0 && raw > 0;
+  const pierced = d.unsoakable ? (raw > 0 || !!d.extreme) : (raw > soak || !!d.extreme || gaussPierce);
   const bigVsSmall = Number.isFinite(Number(d.meleeSize)) && Number(d.meleeSize) >= 1 && (Number(sys.sizeMod) || 0) <= 0;
   const hits  = 1 + Math.max(0, Number(d.hordeHits) || 0) + (bigVsSmall ? 1 : 0);
   return { raw, soak, pierced, hits, bigVsSmall, magLoss: pierced ? hits + Math.max(0, Number(d.devastating) || 0) : 0 };

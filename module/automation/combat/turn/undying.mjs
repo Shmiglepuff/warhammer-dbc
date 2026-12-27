@@ -54,7 +54,7 @@ export async function clearStaleUndyingFlags(actor, { force = false } = {}) {
 export function actorHasUndying(actor) {
   return hasItemBySlugOrPattern(actor, {
     slug: "undying",
-    pattern: /\bUndying\b|Неумирающ/i,
+    pattern: /\bUndying\b|Неумирающ|Reanimation\s*Protocol|Реанимационн[а-яё]*\s+Протокол/i,
     types: ["trait", "ability"]
   });
 }

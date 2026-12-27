@@ -271,7 +271,7 @@ test("Все карточки достижимы, элементы управл�
       }
     }
   }
-  assert.deepEqual([traits, talents, typed], [443, 870, 80]);
+  assert.deepEqual([traits, talents, typed], [491, 1105, 80]);
 });
 
 test("Ранги считают повторную цену, сохраняют три покупки и блокируют четвёртую", async t => {

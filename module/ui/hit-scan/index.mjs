@@ -92,6 +92,7 @@ function resolveProfileKey(actor, equippedArmors) {
   if (race === "naga")      return "naga";
   if (race === "splice")    return "splice";
   if (race === "sslyth")    return "sslyth";
+  if (race === "necron")    return "necron";
 
   if (race === "beastman") {
     const subSig = findSubraceSignature(sub);

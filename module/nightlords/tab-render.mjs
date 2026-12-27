@@ -4,9 +4,8 @@
 
 import {
   LIGHT, nlFlags, openSentences, trophyStats, hasTalent, nlBlood, nlCulture,
-  isCloaked, isServant, isNecrosmith, nlPath, sceneState, esc, eliteResList, resValue
+  isCloaked, isServant, nlPath, sceneState, esc, eliteResList, resValue
 } from "./core.mjs";
-import { hackSection } from "./necro-hack.mjs";
 import { clawSection } from "./claw-lord.mjs";
 import { eliteConsole } from "./elite-consoles.mjs";
 import { nlOrigin } from "./chargen.mjs";
@@ -51,8 +50,7 @@ function head(actor, f) {
     kpi("terror", "fa-skull", "Ужас сцены", st.terror, esc(light.label), st.terror >= 5),
     kpi("sent", "fa-gavel", "Приговоры", `${openSentences(actor).length}/${sMax}`),
     kpi("trophy", "fa-bone", "Трофеи", `${tr.worn}/${tr.limit}`, `Intimidate +${tr.intimidate}`),
-    seesVisions(actor) ? kpi("vision", "fa-eye", "Видение", f.vision ? (f.vision.spent ? "✓" : f.vision.roll) : "—", f.vision ? (f.vision.spent ? "сбылось" : "ждёт") : "не брошено") : "",
-    isNecrosmith(actor) ? kpi("necro", "fa-microchip", "Стадия", `${Number(f.necroStage) || 0}/5`) : ""
+    seesVisions(actor) ? kpi("vision", "fa-eye", "Видение", f.vision ? (f.vision.spent ? "✓" : f.vision.roll) : "—", f.vision ? (f.vision.spent ? "сбылось" : "ждёт") : "не брошено") : ""
   ].join("");
   return `<div class="nlt-head">
     <a class="nlt-mark" data-guide="heritage" data-tooltip="Кодекс Ночи — правила и справка Liber Noctis"><img src="systems/warhammer-dbc/assets/elite-icons/elite-nightlords.webp" alt=""/></a>
@@ -173,40 +171,13 @@ function visionCard(actor, f, NL) {
     help("visions"));
 }
 
-function necroCard(actor, f, NL) {
-  const cur = Number(f.necroStage) || 0;
-  const infT = Number(actor.system?.characteristics?.inf?.total) || 0;
-  const stages = NL.necroStages;
-  const prog = (cur / (stages.length - 1)).toFixed(3);
-  const nodes = stages.map(s => {
-    const lock = s.inf && infT < s.inf && s.stage > cur;
-    const cls = s.stage <= cur ? "on" : s.stage === cur + 1 ? "next" : "";
-    return `<div class="nlt-node ${cls} ${lock ? "lock" : ""}" data-tooltip="${esc(`Требования: ${s.req}. Образец: ${s.sample}. Даёт: ${s.gain}`)}">
-      <span class="dot">${s.stage <= cur ? `<i class="fa-solid fa-check"></i>` : s.stage}</span>
-      <b>${esc(s.name.replace(/^Идеал /, ""))}</b><em>${s.xp} xp${s.inf ? ` · Inf ${s.inf}` : ""}${lock ? ` <i class="fa-solid fa-lock"></i>` : ""}</em></div>`;
-  }).join("");
-  const next = stages[cur + 1], now = stages[cur];
-  const nextBox = next ? `<div class="nlt-next">
-      <div class="nlt-next-t"><small>Следующая — Стадия ${next.stage}</small><b>${esc(next.name)}</b>
-        <span><i class="fa-solid fa-flask"></i>${esc(next.sample)}</span>
-        <span><i class="fa-solid fa-lock${next.inf && infT < next.inf ? "" : "-open"}"></i>${esc(next.req)}${next.inf && infT < next.inf ? ` (у персонажа Inf ${infT})` : ""}</span>
-        <span class="gain"><i class="fa-solid fa-gift"></i>${esc(next.gain)}</span></div>
-      <button type="button" data-nl="necro" data-d="1"><i class="fa-solid fa-arrow-up"></i>Пройти · ${next.xp} xp</button></div>`
-    : `<div class="nlt-next done"><div class="nlt-next-t"><small>Путь пройден</small><b>Идеал Вечности достигнут</b><span>${esc(now?.gain || "")}</span></div></div>`;
-  return card("necro", "fa-microchip", `Стадии Некрокузнеца <small>${cur}/5</small>`,
-    `<div class="nlt-track" style="--pf:${prog}">${nodes}</div>${nextBox}${hackSection(actor)}`,
-    `<a class="nlt-tool" data-nl="necro" data-d="-1" ${cur <= 0 ? "disabled" : ""} data-tooltip="Откатить Стадию"><i class="fa-solid fa-rotate-left"></i></a>${help("necro")}`, true);
-}
-
-/** Собирает вкладку «Ночь» или один пульт для панели на вкладке способностей. */
+/** Собирает вкладку «Ночь» или один пульт для панели на вкладке способностей (Некрокузнец вынесен в «НЕКРОКУЗНЯ»). */
 export function renderNightTabHTML(actor, NL, selectedElite = null) {
-  if (selectedElite === "Некрокузнец") return isNecrosmith(actor) ? necroCard(actor, nlFlags(actor), NL) : "";
   if (selectedElite) return eliteCard(actor, selectedElite);
   const f = nlFlags(actor);
   return `${head(actor, f)}
     <div class="nlt-board">
       <div class="nlt-col">${eliteCard(actor)}${terrorCard(actor, f)}${seesVisions(actor) ? visionCard(actor, f, NL) : ""}</div>
       <div class="nlt-col">${sentenceCard(actor, f)}${trophyCard(actor, f)}</div>
-    </div>
-    ${isNecrosmith(actor) ? necroCard(actor, f, NL) : ""}`;
+    </div>`;
 }

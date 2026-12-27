@@ -3,6 +3,7 @@
 // Тип предмета — vehicleGear. Редкость (R) хранится в system.availability.
 
 import { HR_DAEMON_SHELL_EQUIPMENT } from "./houserule-daemon-shells.mjs";
+import { NECRON_VEHICLE_EQUIPMENT } from "./necrons/vehicles.mjs";
 
 const IMG = "systems/warhammer-dbc/assets/actor-icons/vehicle.svg";
 
@@ -5419,5 +5420,6 @@ const _AELDARI_VEHICLE_EQUIPMENT = [
 export const VEHICLE_EQUIPMENT = [
   ..._VEHICLE_EQUIPMENT,
   ..._AELDARI_VEHICLE_EQUIPMENT,
-  ...HR_DAEMON_SHELL_EQUIPMENT
+  ...HR_DAEMON_SHELL_EQUIPMENT,
+  ...NECRON_VEHICLE_EQUIPMENT
 ];

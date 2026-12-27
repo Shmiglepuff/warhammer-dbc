@@ -15,7 +15,7 @@ let _coreLayer = null;
 export const PRE_CORE_BUNDLES = new Set([
   "shx", "chargen", "veil", "vehicle", "bestiary", "battle-hq", "ship-hud", "vehicle-hud",
   "action-wheel", "elite-dialogs",
-  "actor-nav", "actor-tech", "actor-psy", "actor-faith", "actor-possession", "actor-haemonculus"
+  "actor-nav", "actor-tech", "actor-psy", "actor-faith", "actor-possession", "actor-haemonculus", "actor-necron"
 ]);
 
 /** Соответствие редких вкладок листа персонажа ленивым CSS-бандлам. */
@@ -26,6 +26,8 @@ export const ACTOR_TAB_CSS_BUNDLE = Object.freeze({
   faith: "actor-faith",
   possession: "actor-possession",
   haemonculus: "actor-haemonculus",
+  necron: "actor-necron",
+  cryptek: "actor-necron",
   relations: "relations"
 });
 

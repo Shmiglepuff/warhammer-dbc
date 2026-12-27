@@ -196,7 +196,7 @@ export function generateSquad(catalog, { faction = "", origin = "", threat = 0, 
   // Одна подфракция на весь отряд: катачанец не стоит в строю с мордианцем.
   // Для Тиранидов и Культа Генокрадов подфракции — это слои одной армии (рой/ударные/лидеры),
   // а родство задаётся variantLabel (один Флот-Улей или одно Кредо Культа).
-  const MIXED_ARMY = new Set(["Тираниды", "Культ Генокрадов"]);
+  const MIXED_ARMY = new Set(["Тираниды", "Культ Генокрадов", "Некроны"]);
   if (origin) {
     const bySub = pool.filter(e => e.subfaction === origin);
     if (!bySub.length) return [];
@@ -275,6 +275,7 @@ export async function createBestiaryActor(record, { folder = null, placeToken = 
       texture: { ...(baseToken.texture || {}), src: tokImg }
     },
     flags: { [NS]: {
+      ...(record.flags?.[NS] ? clone(record.flags[NS]) : {}),
       setupDone: true,
       bestiary: {
         id: record.id, faction: record.faction, origin: record.subfaction,

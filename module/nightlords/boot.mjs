@@ -16,7 +16,7 @@ import { isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
 import { getShelterStatusForActor } from "../constants/weather-fx.mjs";
 import {
   SYS, LIGHT, sceneState, terrorTier, applyNightOp, nightOp, nlFlags, openSentences, trophyStats,
-  isNightLord, isCloaked, isServant, isNecrosmith, nlBlood, hasDarkSight, fearless, hasTalent, esc, eliteRes, eliteResList, resValue, setRes
+  isNightLord, isCloaked, isServant, nlBlood, hasDarkSight, fearless, hasTalent, esc, eliteRes, eliteResList, resValue, setRes
 } from "./core.mjs";
 
 /** Пир Страха (Feast of Fear): при Ужасе сцены 6+ игнорирует штрафы Усталости. */
@@ -129,23 +129,6 @@ TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
   const godPatron = String(actor.system?.patronGod || actor.system?.chaosGod || actor.system?.patron || "").toLowerCase();
   if (isNightLord(actor) && actor.system?.alignment === "heretic" && ["khorne", "nurgle", "tzeentch", "slaanesh"].includes(godPatron) && (skillKey === "charm" || skillKey === "command"))
     out.push({ key: "nl#pride-god", talent: "Гордыня Ночного Призрака", label: "Гордыня Ночного Призрака (слуга одного из Богов): с другими Повелителями Ночи", mod: -10, auto: false });
-  // Некрокузнец: Фрейм, базовые трейты и бонусы Стадий II–V (Liber Noctis Revised, гл. VI)
-  if (isNecrosmith(actor)) {
-    const stg = Number(f.necroStage) || 0;
-    const ib = Number(actor.system?.characteristics?.int?.bonus) || 0;
-    if (["charm", "deceive", "commerce", "inquiry"].includes(skillKey))
-      out.push({ key: "nl#necro-core-soc", talent: "Запечатанное Ядро", label: "Запечатанное Ядро: попытка сойти за человека/Астартес/Механикум", mod: 0, note: "Помехи на социальные тесты (кроме Запугивания), когда пытается скрыть природу некродермиса." });
-    if (skillKey === "stealth")
-      out.push({ key: "nl#necro-res", talent: "Сломанный Резонанс", label: `Сломанный Резонанс: ноосферное обнаружение некронами (${ib * 10} м)`, mod: 0, note: "Помехи на Stealth против Ноосферного обнаружения активных гробничных систем в I.b × 10 м (снимается Маскировкой сигнала Стадии 2)." });
-    if (stg === 2 && (skillKey === "techUse" || skillKey === "forbiddenLore"))
-      out.push({ key: "nl#necro-s2", talent: "Стадия II", label: "Идеал Энграммы (ст. 2): некронские системы (+1 Успех на длительных исследованиях)", mod: 10, auto: false });
-    if (stg >= 3 && (skillKey === "trade" || skillKey === "techUse" || skillKey === "forbiddenLore"))
-      out.push({ key: "nl#necro-s3", talent: "Стадия III", label: `Идеал Реконструкции (ст. ${stg}): крафт/исследования некронтеха (+2 Успеха, время ½; заменяет Стадию 2)`, mod: 20, auto: false });
-    if (stg >= 4 && skillKey === "awareness")
-      out.push({ key: "nl#necro-s4", talent: "Фазовое Зрение", label: "Фазовое Зрение (ст. IV): следы фазирования и пространственные аномалии", mod: 20, auto: false });
-    if (stg >= 5 && (skillKey === "techUse" || skillKey === "trade"))
-      out.push({ key: "nl#necro-s5", talent: "Наследие Династий", label: "Наследие Мёртвых Династий (ст. V): некронтех (не складывается со Стадией 3)", mod: 20, auto: false });
-  }
   if (skillKey === "stealth") {
     if (hasMod(actor, /Силовая Броня Нострамо/i) && ["dim", "dark"].includes(light.key) && !hasStructuredBonusFor(actor, /Силовая Броня Нострамо/i, "stealth"))
       out.push({ key: "nl#armor", talent: "Броня Нострамо", label: `Силовая Броня Нострамо: ${light.label}`, mod: 10, auto: true });
@@ -423,7 +406,6 @@ export function registerNightLordsHooks() {
         scene,
         actors: actorCandidates,
         isNightUserFn: (a) => a?.type === "character" && (isNightLord(a)
-          || isNecrosmith(a)
           || a.items?.some(i => i.type === "trait" && /Отмеченн(ый|ая) Ночью|^Вестник Ночи/i.test(i.name)))
       });
       if (!check.ok) {

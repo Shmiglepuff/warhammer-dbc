@@ -12,6 +12,7 @@ import { isDivinationsEnabled, isHomeworldsEnabled } from "../../helpers/houseru
 import { esc } from "../../helpers/html.mjs";
 import { spliceResolvedTraits } from "../../constants/splice-adaptations.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
+import { isNecronRace, computeNecronOriginBundle } from "../../constants/necrons/chargen.mjs";
 import {
   CH, APT_MAX, STEPS, ALIGNS,
   isNoAlignRace, archetypesFor, walksPaths, startingPathStepsForXp
@@ -35,6 +36,11 @@ export class CharGenStateDraftMixin {
     return computeAeldariBundleForState(this.S, this.resolved);
   }
 
+  /** Единый расчёт 4 слоёв Некрона (Liber Aeternum). */
+  _necronBundle() {
+    return isNecronRace(this.S.raceKey) ? computeNecronOriginBundle(this.S, { arch: this.arch }) : null;
+  }
+
   /** Заголовок этапа: динамический заголовок и иконка этапа II для всех 5 ветвей Аэльдари. */
   _stepMeta(i) {
     const key = STEPS[i]?.key;
@@ -51,6 +57,9 @@ export class CharGenStateDraftMixin {
         const m = AEL_META[eff] || { title: "Происхождение", label: "Происхождение", icon: "fa-ghost", sub: "Происхождение Иннари" };
         return { ...STEPS[i], ...m };
       }
+      if (isNecronRace(S.raceKey)) {
+        return { ...STEPS[i], title: "Династия", label: "Династия", icon: "fa-ankh", sub: "Династия (15), Аномалия оболочки и Отголосок плоти (Liber Aeternum)" };
+      }
       if (walksPaths(S)) return { ...STEPS[i], title: "Пути", label: "Пути", icon: "fa-route", sub: "С каких Путей начинается жизнь" };
       if (this._noAlign()) {
         if (this._homeworldAllowed()) {
@@ -64,10 +73,11 @@ export class CharGenStateDraftMixin {
     }
     if (key === "aspirations") {
       const divOn = isDivinationsEnabled();
-      if (isAeldariBranch(this.S.raceKey)) {
+      if (isAeldariBranch(this.S.raceKey) || isNecronRace(this.S.raceKey)) {
+        const who = isNecronRace(this.S.raceKey) ? "Некронов (принципы заданы на этапе «Династия»)" : "Аэльдари";
         const sub = this.S.aelAspirationsEnabled
           ? (divOn ? "Опциональные Стремления (Корбук) и Предсказание" : "Опциональные Стремления (нейтральные таблицы Корбука)")
-          : (divOn ? "Опционально для Аэльдари · Предсказание d100" : "Опционально для Аэльдари (по решению ГМа)");
+          : (divOn ? `Опционально для ${who} · Предсказание d100` : `Опционально для ${who}`);
         return { ...STEPS[i], sub };
       }
       if (!this._aspirationsAllowed()) {
@@ -102,7 +112,7 @@ export class CharGenStateDraftMixin {
   _noAlign() { return isNoAlignRace(this.S.raceKey); }
 
   _homeworldAllowed() {
-    return isHomeworldsEnabled() && !isAeldariBranch(this.S.raceKey);
+    return isHomeworldsEnabled() && !isAeldariBranch(this.S.raceKey) && !isNecronRace(this.S.raceKey);
   }
 
   _homeworldSelected() {
@@ -164,7 +174,7 @@ export class CharGenStateDraftMixin {
     for (let i = 0; i < STEPS.length; i++) {
       const k = STEPS[i].key;
       if (k === "faith" && !this._faithEligible()) continue;
-      if (k === "align" && !isAeldariBranch(this.S.raceKey) && this._noAlign() && !walksPaths(this.S) && !this._homeworldAllowed()) continue;
+      if (k === "align" && !isAeldariBranch(this.S.raceKey) && !isNecronRace(this.S.raceKey) && this._noAlign() && !walksPaths(this.S) && !this._homeworldAllowed()) continue;
       if (k === "arch" && !this._archList().length && this.S.raceKey !== "astartes") continue;
       vis.push(i);
     }
@@ -223,6 +233,7 @@ export class CharGenStateDraftMixin {
   _telemetryPanel() {
     const S = this.S, { race, arch, sub, past } = this.resolved;
     const bundle = this._aeldariBundle();
+    const necBundle = this._necronBundle();
     const base = this._base(), tot = this._totals(), assigned = this._assignedCount();
     const removedSet = new Set((bundle?.removesTraits || []).map(x => String(x || "").toLowerCase()));
     const stripImmort = Boolean(S.drukhariDropImmortality);
@@ -242,16 +253,18 @@ export class CharGenStateDraftMixin {
       : pastTraitsRaw;
     const pastTraitsCount = pastTraitsFiltered.filter(keepTrait).length;
     const hwFx = this._homeworldFx();
-    const traitsCount = raceTraitsCount + pastTraitsCount + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0) + (bundle?.originTraits?.length || 0) + (hwFx?.traits?.length || 0);
+    const traitsCount = raceTraitsCount + pastTraitsCount + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0) + (bundle?.originTraits?.length || 0) + (necBundle?.originTraits?.length || 0) + (hwFx?.traits?.length || 0);
     const skillCount = this._trainingPlan
       ? this._trainingPlan.skillPlan.fixed.length + this._trainingPlan.skillPlan.choices.length
-      : [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(",").split(",").filter(x => x.trim()).length;
+      : [race?.skills, past?.skills, sub?.skills, arch?.skills, ...(necBundle?.originSkills || [])].filter(Boolean).join(",").split(",").filter(x => x.trim()).length;
     const gpBudget = this._gpBudget(), gpSpent = this._gpSpent(), gpLeft = gpBudget - gpSpent;
     const inf = this._infValue();
     const AEL_PILL = { azuriane: "Азуриане", drukhari: "Комморра", ynnari: "Иннари", harlequin: "Труппа Цегораха", exodite: "Девичий Мир" };
-    const alignName = isAeldariBranch(S.raceKey)
-      ? (AEL_PILL[S.raceKey] || "Аэльдари")
-      : (this._noAlign() ? "Вне Империума" : (ALIGNS.find(a => a.key === S.align)?.name || "Лоялист"));
+    const alignName = isNecronRace(S.raceKey)
+      ? (necBundle?.dynasty?.name || "Некрон")
+      : isAeldariBranch(S.raceKey)
+        ? (AEL_PILL[S.raceKey] || "Аэльдари")
+        : (this._noAlign() ? "Вне Империума" : (ALIGNS.find(a => a.key === S.align)?.name || "Лоялист"));
     const tarot = S.tarot;
     const pastKey = this._pastKey();
     const scan = resolveHitScan({

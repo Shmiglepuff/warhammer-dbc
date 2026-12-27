@@ -10,6 +10,7 @@ import { DIVINATIONS, divinationById, resolveDivinationEffects } from "../../con
 import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { ruTalentEntry } from "../../sheets/character/shared.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
+import { isNecronRace } from "../../constants/necrons/chargen.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { CH } from "./constants.mjs";
 
@@ -35,13 +36,13 @@ export class CharGenAspirationsMixin {
    * только нейтральные таблицы Корбука (Гордость / Мотивация / Позор).
    */
   _aspirAlign() {
-    return isAeldariBranch(this.S.raceKey) ? "renegade" : this.S.align;
+    return (isAeldariBranch(this.S.raceKey) || isNecronRace(this.S.raceKey)) ? "renegade" : this.S.align;
   }
 
-  /** Кустодии не выбирают Стремления (Книга Трона, гл. II, стр. 17); для Аэльдари — строго опционально по тумблеру ГМа. */
+  /** Кустодии не выбирают Стремления (Книга Трона, гл. II, стр. 17); для Аэльдари и Некронов — опционально по тумблеру ГМа. */
   _aspirationsAllowed() {
     if (this.S.raceKey === "custodes") return false;
-    if (isAeldariBranch(this.S.raceKey)) return Boolean(this.S.aelAspirationsEnabled);
+    if (isAeldariBranch(this.S.raceKey) || isNecronRace(this.S.raceKey)) return Boolean(this.S.aelAspirationsEnabled);
     return true;
   }
 
@@ -289,7 +290,7 @@ export class CharGenAspirationsMixin {
       ${extraR4 ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-gem"></i>Богатство</h5><p>+${extraR4} доп. снаряжение с редкостью до R4 (согласуется с ГМом на этапе «Снаряжение»).</p></div>` : ""}
       ${talents.length ? `<h5>Таланты</h5><div class="cg-traits">${talents.map(t => `<span class="cg-trait">${esc(ruTalentEntry(t))}</span>`).join("")}</div>` : ""}
       ${notes.length ? `<h5>Особые эффекты</h5><ul class="cg-aspir-notes">${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-      ${!hasAny && !unresolved.length ? `<div class="cg-empty"><i class="fa-solid fa-feather"></i>${isAeldariBranch(S.raceKey) && !S.aelAspirationsEnabled ? "Стремления для Аэльдари отключены — можно сразу переходить дальше." : `Выберите Стремления${divEnabled ? " или бросьте Предсказание" : ""} слева — здесь отобразятся суммарные модификаторы.`}</div>` : ""}
+      ${!hasAny && !unresolved.length ? `<div class="cg-empty"><i class="fa-solid fa-feather"></i>${(isAeldariBranch(S.raceKey) || isNecronRace(S.raceKey)) && !S.aelAspirationsEnabled ? (isNecronRace(S.raceKey) ? "Стремления Корбука для Некронов отключены — можно переходить дальше." : "Стремления для Аэльдари отключены — можно сразу переходить дальше.") : `Выберите Стремления${divEnabled ? " или бросьте Предсказание" : ""} слева — здесь отобразятся суммарные модификаторы.`}</div>` : ""}
       <p class="cg-hint">Модификаторы характеристик учитываются сразу на этапе «Характеристики», Влияние и ОС — в «Снаряжении», Раны и Порча — при записи в реестр.</p>
     </aside>`;
   }
@@ -298,6 +299,7 @@ export class CharGenAspirationsMixin {
   _aspirationsStep() {
     const S = this.S;
     const isAel = isAeldariBranch(S.raceKey);
+    const isNec = isNecronRace(S.raceKey);
     const allowed = this._aspirationsAllowed();
     let aspirHtml;
     if (S.raceKey === "custodes") {
@@ -308,12 +310,14 @@ export class CharGenAspirationsMixin {
           <p>Согласно «Книге Трона» (гл. II, стр. 17), воины Адептус Кустодес созданы волей Императора и не имеют личных Гордости, Мотивации или Слабостей.</p>
         </div>
       </div>`;
-    } else if (isAel) {
+    } else if (isAel || isNec) {
       const aelBanner = `<div class="cg-gear-intro cg-ael-aspir-banner">
-        <i class="fa-solid fa-sparkles"></i>
+        <i class="fa-solid ${isNec ? "fa-ankh" : "fa-sparkles"}"></i>
         <div>
-          <b>Стремления Аэльдари <small>(опционально)</small></b>
-          <p>В книгах Аэльдари таблиц Стремлений нет — характер персонажа задают Мир-Корабль, Путь, Кабал, Маска или Иннеад. Вы можете пропустить этот шаг или включить Стремления (нейтральные таблицы Корбука) по желанию ГМа.</p>
+          <b>${isNec ? "Стремления Некронов" : "Стремления Аэльдари"} <small>(опционально)</small></b>
+          <p>${isNec
+            ? "Мотивацию Некрона задают Династия, Принцип Триархии и Отголосок Времени Плоти (Liber Aeternum). Вы можете пропустить этот шаг или включить таблицы Корбука по желанию ГМа."
+            : "В книгах Аэльдари таблиц Стремлений нет — характер персонажа задают Мир-Корабль, Путь, Кабал, Маска или Иннеад. Вы можете пропустить этот шаг или включить Стремления (нейтральные таблицы Корбука) по желанию ГМа."}</p>
         </div>
         <div class="cg-apt-actions">
           <label class="cg-toggle" data-tooltip="Включить нейтральные таблицы Стремлений Корбука (Гордость / Мотивация / Позор) по желанию ГМа">

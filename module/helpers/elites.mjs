@@ -37,7 +37,8 @@ export const ELITE_RACE_MAP = Object.freeze({
   "Эльдар": ["azuriane", "eldanar", "drukhari", "truebornDrukhari", "trueborn", "mandrake", "wrack", "exodite", "ynnari", "harlequin"],
   "Экзодит": ["exodite"],
   "Арлекин": ["harlequin"],
-  "Иннари": ["ynnari"]
+  "Иннари": ["ynnari"],
+  "Некрон": ["necron"]
 });
 
 /** Ветви эльдар, к элитным архетипам которых Иннари имеют кросс-ветвевой доступ (Ответвления, The Reborn). */

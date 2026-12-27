@@ -4,6 +4,7 @@
 import { watchRegistration } from "./rollback.mjs";
 import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
+import { isNecronRace } from "../../constants/necrons/chargen.mjs";
 import { walksPaths } from "./constants.mjs";
 
 export class CharGenCommitMixin {
@@ -35,7 +36,7 @@ export class CharGenCommitMixin {
           return refs.length ? [req.index, { refs, qty: effQty, quality: req.quality, qualities: req.qualities, tierQualities: req.tierQualities }] : null;
         })
         .filter(Boolean));
-      const aspirAllowed = isAeldariBranch(S.raceKey)
+      const aspirAllowed = (isAeldariBranch(S.raceKey) || isNecronRace(S.raceKey))
         ? Boolean(S.aelAspirationsEnabled)
         : Boolean(this._aspirationsAllowed?.());
       const aspirList = aspirAllowed
@@ -68,6 +69,18 @@ export class CharGenCommitMixin {
         subCharPicks: { ...(S.subCharPicks || {}) },
         wrackTraitUpgrade: S.subKey === "wrack" ? (S.wrackTraitUpgrade || "") : ""
       } : null;
+      const necronOrigin = isNecronRace(S.raceKey) ? {
+        dynasty: S.necronDynasty || "sautekh",
+        subraceId: S.necronSubrace || "standard",
+        destroyerChassis: S.necronDestroyerChassis || "lokhust",
+        echoId: S.necronEcho || "none",
+        necronMaynarkhCurse: S.necronMaynarkhCurse || "destroyer",
+        quirkId: S.necronQuirk || "",
+        principleId: S.necronPrinciple || "",
+        cryptekDiscipline: S.necronDiscipline || "technomancy",
+        startingXp: Math.max(0, Number(S.xpStart) || 3000),
+        pointBuyMode: S.charMode === "pointbuy"
+      } : null;
       const divSel = isDivinationsEnabled() && S.divination?.id ? this._divinationSelected?.() : null;
       const divPayload = divSel?.entry ? {
         id: S.divination.id,
@@ -87,13 +100,14 @@ export class CharGenCommitMixin {
       } : null;
       await this.sheet._applyCreation({
         raceKey: S.raceKey, subraceKey: S.subKey,
-        alignment: isAeldariBranch(S.raceKey) ? "" : (this._noAlign() ? (S.raceKey === "sslyth" ? "renegade" : "") : S.align),
+        alignment: (isAeldariBranch(S.raceKey) || isNecronRace(S.raceKey)) ? "" : (this._noAlign() ? (S.raceKey === "sslyth" ? "renegade" : "") : S.align),
         startingXp: Math.max(0, Number(S.xpStart) || 0),
         paths: walksPaths(S)
           ? S.paths.map(p => ({ ...p, active: Boolean(S.activePathKey && S.activePathKey === p.key) }))
           : null,
         activePathKey: walksPaths(S) ? (S.activePathKey || "") : undefined,
         aeldariOrigin,
+        necronOrigin,
         archCharPicks: { ...(S.archCharPicks || {}) },
         subCharPicks: { ...(S.subCharPicks || {}) },
         archKey: S.archKey, ynnariPast: S.ynnariPast, harlequinPast: S.harlequinPast,

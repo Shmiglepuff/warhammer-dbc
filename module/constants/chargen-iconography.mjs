@@ -85,6 +85,7 @@ const PAINTERLY_MAP = {
   naga: `${RT}rt-xenos-serpent.webp`,
   wings: `${RT}rt-xenos-serpent.webp`,
   helix: `${RT}rt-xenos-serpent.webp`,
+  necron: `${ELITE}elite-necron.webp`,
 
   // Аэльдари, Арлекины, Друкхари
   eldar: `${ELITE}elite-aeldari-seer.webp`,
@@ -149,7 +150,7 @@ export const CHARGEN_RACE_ICONS = {
   azuriane: "eldar", drukhari: "drukhari", ynnari: "ynnari", halfEldar: "halfEldar",
   harlequin: "mask", exodite: "dragon", sslyth: "serpent", ogryn: "fist",
   ratling: "crosshair", squat: "hammer", beastman: "horns", harpy: "wings",
-  naga: "naga", splice: "helix", replicant: "cyber", yigori: "eye"
+  naga: "naga", splice: "helix", replicant: "cyber", yigori: "eye", necron: "necron"
 };
 
 export const CHARGEN_SUBRACE_ICONS = {
@@ -181,7 +182,8 @@ export const CHARGEN_RACE_PORTRAITS = Object.freeze({
   naga:      `${RACE_PORTRAITS_BASE}race-naga.webp`,
   splice:    `${RACE_PORTRAITS_BASE}race-splice.webp`,
   replicant: `${RACE_PORTRAITS_BASE}race-replicant.webp`,
-  yigori:    `${RACE_PORTRAITS_BASE}race-yigori.webp`
+  yigori:    `${RACE_PORTRAITS_BASE}race-yigori.webp`,
+  necron:    `${RACE_PORTRAITS_BASE}race-necron.webp`
 });
 
 /** Индивидуальные живописные портреты-бюсты (.webp) для всех 19 субрас. */
@@ -234,7 +236,12 @@ export const CHARGEN_ARCHETYPE_ICONS = {
   // Повелители Ночи (Liber Noctis)
   nl01: "nightLords", nl02: "nlRaptor", nl03: "nlHunter", nl04: "nlFlayer",
   nl05: "nlNecrosmith", nl06: "nlProphet", nl07: "nlHunter", nl08: "nlProphet",
-  nl09: "arbites", nl10: "cog"
+  nl09: "arbites", nl10: "cog",
+  // Некроны (Liber Aeternum)
+  necRoyalWarden: "necron", necCryptekApprentice: "necron", nec_cryptek_apprentice: "necron",
+  necLychguard: "necron", necDeathmark: "necron", necImmortal: "necron", nec_immortal_veteran: "necron",
+  necPraetorian: "necron", nec_triarch_praetorian: "necron", necCanoptekOverseer: "necron",
+  necExile: "necron", nec_court_envoy: "necron", necFlayedNoble: "necron"
 };
 
 /** Индивидуальные скульптурные эмблемы-символы (.webp с прозрачностью) для всех 87 архетипов всех рас. */
@@ -249,8 +256,15 @@ export const CHARGEN_ARCHETYPE_EMBLEMS = Object.freeze(Object.fromEntries([
   "loyal25", "aelEshairr", "aelAnherit", "aelAnrathe", "aelBrathai", "aelManuidra", "aelDhan", "aelRiossaibha",
   "aelAethLira", "aelEsdainn", "aelIdainn", "aelTainn", "aelIrikiar", "aelVeavarath", "aelAeldarii", "drFreebooter",
   "drAssassin", "drOutcast", "drCourtier", "drDuelist", "drPitFighter", "drAlchemist", "drKabalite", "hqMime",
-  "exBeastmaster", "exArtisan", "exDragonWarrior", "exHunter", "exDragonPrince", "exWorldsinger", "exExile"
-].map(k => [k, `${ARCH_EMBLEMS_BASE}arch-${k}.webp`])));
+  "exBeastmaster", "exArtisan", "exDragonWarrior", "exHunter", "exDragonPrince", "exWorldsinger", "exExile",
+  "necRoyalWarden", "necCryptekApprentice", "necLychguard", "necDeathmark", "necImmortal",
+  "necPraetorian", "necCanoptekOverseer", "necExile", "necDestroyer", "necFlayedNoble"
+].map(k => [k, `${ARCH_EMBLEMS_BASE}arch-${k}.webp`]).concat([
+  ["nec_cryptek_apprentice", `${ARCH_EMBLEMS_BASE}arch-necCryptekApprentice.webp`],
+  ["nec_immortal_veteran", `${ARCH_EMBLEMS_BASE}arch-necImmortal.webp`],
+  ["nec_triarch_praetorian", `${ARCH_EMBLEMS_BASE}arch-necPraetorian.webp`],
+  ["nec_court_envoy", `${ARCH_EMBLEMS_BASE}arch-necExile.webp`]
+])));
 
 export function chargenIconUrl(key) {
   const rel = PAINTERLY_MAP[key] || PAINTERLY_MAP.aquila;

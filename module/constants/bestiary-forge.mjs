@@ -13,6 +13,7 @@ import { tyranidEntries } from "./bestiary-tyranids.mjs";
 import { gscEntries } from "./bestiary-gsc.mjs";
 import { expandedXenosEntries } from "./bestiary-expanded-xenos.mjs";
 import { expandedGalaxyEntries } from "./bestiary-expanded-galaxy.mjs";
+import { necronBestiaryEntries } from "./necrons/bestiary.mjs";
 import { resolveBestiaryArt, bestiaryTokenDim } from "./bestiary-portraits.mjs";
 import { esc } from "../helpers/html.mjs";
 
@@ -482,10 +483,6 @@ function otherEntries() {
        ability("Двойной Контур (Зверь / Машина)", "В начале Хода Загонщик переключает 1 пса за свободное действие (или всю свору за Полудействие). Повторно чаще раза в 2 Раунда — перегрев (1 Усталость или 1d5 E в голову).", 3)]],
     ["urghul", "Ур-Гул", "Комморраг", "Твари Комморрага", 3, "Скрытный хищник", "Охотится стаей, нападает из темноты и ранит уязвимые конечности.", "human", { ws: 44, bs: 10, s: 39, t: 39, ag: 48, int: 20, per: 46, wp: 32, fel: 10 }, 18, [nat(2), melee("Мономолекулярный Клинок"), tal("Frenzy"), tal("Swift Attack"), tal("Hard Target")]],
     ["exodite", "Драконий Рыцарь", "Экзодиты", "Дома Драконьих Лордов", 4, "Кавалерия и штурм", "Использует скорость зверя, копьё и защиту Мирового Духа; не воюет в тесноте без нужды.", "exodite", { ws: 51, bs: 42, s: 38, t: 39, ag: 50, int: 34, per: 47, wp: 43, fel: 40 }, 25, [...ELDAR_CORE, gun("Лазбластер"), melee("Психокостяное Копьё"), armor("Эльдарская Рейдерская Броня"), tal("Swift Attack"), tal("Combat Master"), ability("Драконья Связь", "Управляет боевым зверем Экзодитов; бонусы всадника и зверя применяются по правилам верхового боя.", 3)]],
-    ["necron", "Некрон-Воин", "Некроны", "Династии", 3, "Бессмертная пехота", "Медленно наступает строем и разлагает цель гаусс-орудием; восстанавливается после тяжёлых ран.", "", { ws: 35, bs: 40, s: 40, t: 45, ag: 25, int: 25, per: 35, wp: 40, fel: 10 }, 20, [unnat("t", 2, "Стойкость"), nat(4), gun(["Гаусс Расщепитель", "Gauss Flayer"]), ability("Реанимационные Протоколы", "После уничтожения может вернуться в строй по правилам Некронов.", 3)]],
-    ["immortal", "Некрон-Бессмертный", "Некроны", "Династии", 4, "Тяжёлая пехота", "Удерживает позицию и концентрирует гаусс-огонь на бронированной пехоте.", "", { ws: 40, bs: 46, s: 45, t: 50, ag: 28, int: 28, per: 38, wp: 44, fel: 10 }, 26, [unnat("t", 4, "Стойкость"), nat(5), gun(["Гаусс Бластер", "Gauss Blaster"]), tal("True Grit"), ability("Реанимационные Протоколы", "После уничтожения может вернуться в строй по правилам Некронов.", 3)]],
-    ["lychguard", "Личгвард", "Некроны", "Династии", 5, "Элитный страж", "Принимает атаки на щит дисперсии и разрубает тяжёлую пехоту гиперфазовым мечом.", "", { ws: 53, bs: 38, s: 50, t: 55, ag: 32, int: 30, per: 40, wp: 49, fel: 10 }, 32, [unnat("s", 4, "Сила"), unnat("t", 4, "Стойкость"), nat(6), melee(["Гиперфазовый Меч", "Hyperphase Sword"]), melee(["Щит Дисперсии", "Dispersion Shield"]), tal("Swift Attack"), tal("Combat Master")]],
-    ["destroyer", "Некрон-Разрушитель", "Некроны", "Культ Разрушителей", 5, "Тяжёлая огневая платформа", "Выбирает самую дорогую цель и уничтожает её тяжёлым гаусс-орудием, не считаясь с потерями.", "", { ws: 35, bs: 55, s: 50, t: 55, ag: 35, int: 25, per: 45, wp: 45, fel: 5 }, 32, [unnat("t", 4, "Стойкость"), nat(6), gun(["Тяжёлый Гаусс Разрушитель", "Heavy Gauss Cannon"]), tal("Mighty Shot"), tal("Crack Shot"), fear(1)]],
     ["orkboy", "Орк-Боец", "Орки", "Кланы", 2, "Толпа и ближний бой", "Идёт вперёд под крики ВАААГХ, стреляет на ходу и полагается на число.", "", { ws: 40, bs: 25, s: 43, t: 44, ag: 29, int: 20, per: 28, wp: 33, fel: 25 }, 18, [unnat("t", 2, "Стойкость"), gun(["Шута", "Shoota"]), melee(["Чоппа", "Choppa"]), nat(2), tal("Frenzy")]],
     ["orknob", "Орк-Ноб", "Орки", "Кланы", 4, "Командир и громила", "Проламывает строй силовой клешнёй и гонит мальчиков вперёд личным примером.", "", { ws: 50, bs: 29, s: 55, t: 53, ag: 31, int: 23, per: 31, wp: 40, fel: 34 }, 31, [unnat("s", 4, "Сила"), unnat("t", 4, "Стойкость"), size(1), gun(["Большая Шута", "Big Shoota"]), melee("Силовой Кулак"), nat(3), tal("Swift Attack"), tal("Frenzy"), fear(1)]],
     ["weirdboy", "Орк-Вырдбой", "Орки", "Кланы", 5, "Нестабильный псайкер", "Накапливает энергию ВАААГХ и высвобождает её большой разрушительной силой, рискуя собственной головой.", "", { ws: 43, bs: 25, s: 46, t: 47, ag: 29, int: 20, per: 29, wp: 48, fel: 25 }, 24, [unnat("t", 2, "Стойкость"), melee(["Большая Дубина", "Big Choppa"]), psy(["Zzap", "Варп Взрыв"]), tal("Psy Rating"), ability("Энергия ВАААГХ", "Усиливается рядом с орками; перегрузка опасна и для него, и для окружающих.", 4)]],
@@ -756,6 +753,7 @@ export function forgeCatalog() {
   if (!CACHE) CACHE = [
     ...BESTIARY_LIBRARY.filter(e => e.folderParent !== "Демоны Хаоса").map(classicRecord),
     ...daemonEntries(), ...nurgleEntries(), ...tyranidEntries(), ...gscEntries(),
+    ...necronBestiaryEntries(),
     ...expandedXenosEntries(), ...expandedGalaxyEntries(),
     ...marineEntries(), ...marineUniques(), ...aeldariEntries(), ...drukhariEntries(),
     ...imperialEntries(), ...otherEntries(), ...nightLordEntries(), ...commonEntries()

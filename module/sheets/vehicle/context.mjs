@@ -43,12 +43,14 @@ export const FACTION_LABELS = Object.freeze({
   asuryani: "Аэльдари · Азуриане",
   drukhari: "Друкхари",
   harlequins: "Арлекины",
-  exodites: "Экзодиты"
+  exodites: "Экзодиты",
+  necrons: "Некроны"
 });
 
 export const BOOK_LABELS = Object.freeze({
   machines: "DoomBC Machines",
   "aeldari-tech": "Книга Техники Аэльдари",
+  necrons: "Liber Aeternum",
   houserules: "Хоумрул",
   throne: "Книга Трона",
   core: "Корбук"
@@ -94,6 +96,7 @@ export const GEAR_CATEGORY_LABELS = Object.freeze({
   drukhari: "Друкхари",
   harlequin: "Арлекины",
   exodite: "Экзодиты",
+  necrons: "Некроны",
   daemonShell: "Дем. оболочка"
 });
 

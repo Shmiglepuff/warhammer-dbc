@@ -11,6 +11,8 @@ import {
   DRUKHARI_DISTRICTS, DRUKHARI_KABALS, DRUKHARI_WYCH_CULTS, DRUKHARI_COVENS
 } from "../../constants/drukhari-factions.mjs";
 import { HARLEQUIN_MASQUES } from "../../constants/harlequin-masques.mjs";
+import { NECRON_DYNASTIES } from "../../constants/necrons/core.mjs";
+import { isNecronRace, NECRON_ECHOES_OF_FLESH, NECRON_BENIGN_QUIRKS } from "../../constants/necrons/chargen.mjs";
 import {
   CH, TAROT_CIPHERS, APT_MAX, APT_PRESETS,
   POINT_BUY_MIN, POINT_BUY_MAX, pointBuyStepCost,
@@ -113,22 +115,26 @@ export async function handleBuildClick(app, t, d, ev) {
     return true;
   }
   if (d.aptPreset) {
-    const isPariah = S.subKey === "pariah" || S.subKey === "stunted";
+    const noPsy = S.subKey === "pariah" || S.subKey === "stunted" || isNecronRace(S.raceKey);
     const p = APT_PRESETS.find(x => x.key === d.aptPreset);
     if (p) {
-      if (isPariah && p.key === "psyker") {
-        ui.notifications?.warn("Пария / Урезанный не может выбрать склонность «Псайкер».");
+      if (noPsy && p.key === "psyker") {
+        ui.notifications?.warn(isNecronRace(S.raceKey)
+          ? "Некрон («Бездушная Оболочка») не может выбрать склонность «Псайкер»."
+          : "Пария / Урезанный не может выбрать склонность «Псайкер».");
         return true;
       }
-      S.aptitudes = isPariah ? p.apts.filter(k => k !== "psyker") : [...p.apts];
+      S.aptitudes = noPsy ? p.apts.filter(k => k !== "psyker") : [...p.apts];
       S.aptSwapSlot = null;
     }
     app.render();
     return true;
   }
   if (d.apt) {
-    if (d.apt === "psyker" && (S.subKey === "pariah" || S.subKey === "stunted")) {
-      ui.notifications?.warn("Пария / Урезанный не может выбрать склонность «Псайкер».");
+    if (d.apt === "psyker" && (S.subKey === "pariah" || S.subKey === "stunted" || isNecronRace(S.raceKey))) {
+      ui.notifications?.warn(isNecronRace(S.raceKey)
+        ? "Некрон («Бездушная Оболочка») не может выбрать склонность «Псайкер»."
+        : "Пария / Урезанный не может выбрать склонность «Псайкер».");
       return true;
     }
     S.aptitudes ||= [];
@@ -359,6 +365,28 @@ export async function handleActClick(app, d) {
     }
     case "apt-auto": app._autoAptitudes(); return app.render();
     case "apt-clear": S.aptitudes = []; S.aptSwapSlot = null; return app.render();
+    case "nec-roll-dynasty": {
+      const picked = NECRON_DYNASTIES[Math.floor((CONFIG.Dice.randomUniform?.() ?? Math.random()) * NECRON_DYNASTIES.length)];
+      if (picked) {
+        S.necronDynasty = picked.id; S.necronPrinciple = "";
+        app._invalidateGear(); app._invalidateTraining();
+        ui.notifications?.info(`Династия: ${picked.name}`);
+      }
+      return app.render();
+    }
+    case "nec-roll-echo": {
+      const r = (await new Roll("1d20").evaluate()).total;
+      const picked = NECRON_ECHOES_OF_FLESH.find(e => e.roll === r) || NECRON_ECHOES_OF_FLESH[1];
+      S.necronEcho = picked.id;
+      app._invalidateTraining();
+      ui.notifications?.info(`Отголосок Времени Плоти (1d20 = ${r}): ${picked.name}`);
+      return app.render();
+    }
+    case "nec-roll-quirk": {
+      const picked = NECRON_BENIGN_QUIRKS[Math.floor((CONFIG.Dice.randomUniform?.() ?? Math.random()) * NECRON_BENIGN_QUIRKS.length)];
+      if (picked) { S.necronQuirk = picked.id; ui.notifications?.info(`Причуда Энграммы: ${picked.name}`); }
+      return app.render();
+    }
     case "ael-roll-origin": {
       const rnd = list => list[Math.floor((CONFIG.Dice.randomUniform?.() ?? Math.random()) * list.length)];
       const kind = d.originKind || S.aelOriginTab;

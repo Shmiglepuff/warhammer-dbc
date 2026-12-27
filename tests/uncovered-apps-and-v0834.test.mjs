@@ -551,9 +551,9 @@ test("Новые темы (Аэльдари/Друкхари/Гемункулы/
   assert.match(stepGearSrc, /_resolveGearIcon\(doc\)/);
   assert.match(gearGrantSrc, /resolveSheetItemIcon\(doc/);
 
-  // 5. Все 19 рас имеют собственные портреты-бюсты (.webp) и в рейке шагов убрана вертикальная полоска .cg-steps-line
+  // 5. Все 20 рас (включая Некрона из Liber Aeternum) имеют собственные портреты-бюсты (.webp) и в рейке шагов убрана вертикальная полоска .cg-steps-line
   const raceKeys = Object.keys(RACES);
-  assert.equal(raceKeys.length, 19);
+  assert.equal(raceKeys.length, 20);
   for (const rk of raceKeys) {
     assert.ok(CHARGEN_RACE_PORTRAITS[rk], `Отсутствует портрет расы: ${rk}`);
     const rel = racePortraitUrl(rk).replace(/^systems\/warhammer-dbc\//, "");
@@ -577,9 +577,9 @@ test("Новые темы (Аэльдари/Друкхари/Гемункулы/
     assert.ok(fs.existsSync(abs) && fs.statSync(abs).size > 8000, `Отсутствует или слишком мал баннер расы: banner-${rk}.webp`);
   }
 
-  // 7. Все 87 архетипов всех рас имеют собственные скульптурные эмблемы-символы (.webp)
+  // 7. Все 96 архетипов всех рас (вкл. 9 Некронов Liber Aeternum) имеют собственные скульптурные эмблемы-символы (.webp)
   const archKeys = Object.keys(ARCHETYPES);
-  assert.equal(archKeys.length, 87);
+  assert.equal(archKeys.length, 96);
   for (const ak of archKeys) {
     assert.ok(CHARGEN_ARCHETYPE_EMBLEMS[ak], `Отсутствует иконка архетипа: ${ak}`);
     const rel = archetypeEmblemUrl(ak).replace(/^systems\/warhammer-dbc\//, "");

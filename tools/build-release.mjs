@@ -81,6 +81,7 @@ export const LAZY_CSS_BUNDLES = {
   "actor-faith": ["cog/cog-faith.css"],
   "actor-possession": ["sheets/possession.css"],
   "actor-haemonculus": ["sheets/haemonculus.css"],
+  "actor-necron": ["sheets/necron-forge.css"],
   downtime: ["ui/downtime-hub.css"],
   homebrew: ["ui/homebrew-studio.css"],
   "quick-ref": ["ui/quick-reference.css"],

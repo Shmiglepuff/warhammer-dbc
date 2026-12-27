@@ -5,6 +5,8 @@
 // расовые Черты (создаются как предметы с авто-эффектами). talents/skills/gear —
 // пока строки/имена (заглушки; таланты и снаряжение прописываем позже).
 
+import { NECRON_RACE_DEF } from "./necrons/chargen.mjs";
+
 export const RACES = {
   human: {
     label: "Человек",
@@ -453,7 +455,9 @@ export const RACES = {
     ],
     archetypes: ["Отступник","Ересиарх","Ренегат","Пират","Дикарь","Благородный","Ведьма","Ассасин"],
     desc: "Новый человек апотекария Фабия Байла: универсал с дополнительными органами и сознанием стаи."
-  }
+  },
+
+  necron: NECRON_RACE_DEF
 };
 
 // Группировка рас для выпадающего списка (optgroup)
@@ -465,7 +469,7 @@ export const RACE_GROUPS = [
   { label: "Люди",           races: ["human","astartes","custodes","ogryn","ratling","beastman","replicant","yigori"] },
   { label: "Отродия",        races: ["harpy","naga","splice"] },
   { label: "Аэльдари",       races: ["azuriane","drukhari","ynnari","halfEldar","harlequin","exodite"] },
-  { label: "Другие Ксеносы", races: ["squat","sslyth"] }
+  { label: "Другие Ксеносы", races: ["squat","sslyth","necron"] }
 ];
 
 // Ключи рас аэльдари (для поля «Происхождение» и пр.)
@@ -476,7 +480,7 @@ export const ANCIENT_MASTERY_RACES = ["azuriane", "ynnari", "harlequin", "exodit
 
 // Ксеносы вне Империума (ветви Аэльдари + Сслит): никогда не считаются имперскими Лоялистами Книги Трона,
 // даже если в actor.system.alignment технически записано "loyalist" (не-Хаос / Очки Судьбы).
-export const NON_IMPERIAL_RACES = Object.freeze(["azuriane", "drukhari", "ynnari", "harlequin", "exodite", "corsair", "sslyth"]);
+export const NON_IMPERIAL_RACES = Object.freeze(["azuriane", "drukhari", "ynnari", "harlequin", "exodite", "corsair", "sslyth", "necron"]);
 
 /** Является ли раса неимперской ксено-расой (вне Империума). */
 export function isNonImperialRace(raceKey) {

@@ -76,11 +76,16 @@ export function aggregateAuto(props) {
     eldarAccurate: false, eldarPrecise: false, eldarRazorSharp: false,
     duelingWeapon: false, impulse: false, monofilamentRating: 0,
     prismaRating: 0, stepByStep: false, throughShot: false,
-    vibroRating: 0, distortionRating: 0, aspect: false, witchsEdge: false
+    vibroRating: 0, distortionRating: 0, aspect: false, witchsEdge: false,
+    // 11 Свойств Некронов (Liber Aeternum) + Вечность
+    gaussRating: 0, hyperphase: false, enmiticRating: 0, synaptic: false,
+    transdimensional: false, noctilithRating: 0, entropicRating: 0,
+    antiArmourRating: 0, quantumLock: false, solarFlare: false,
+    voidSever: false, eternity: false
   };
 
   for (const p of props) {
-    const au = p.def.auto;
+    const au = (p.def || WEAPON_PROPERTIES[p.key])?.auto;
     if (!au) continue;
     const r = Number.isFinite(Number(p.rating)) ? Number(p.rating) : 0;
     const r2 = Number.isFinite(Number(p.rating2)) ? Number(p.rating2) : 0;
@@ -208,6 +213,19 @@ export function aggregateAuto(props) {
     if (au.distortion)      { a.distortionRating = Math.max(a.distortionRating, r); a.ignoreShield = true; }
     if (au.aspect)          a.aspect = true;
     if (au.witchsEdge)      a.witchsEdge = true;
+    // ── Свойства Некронов (Liber Aeternum) ──
+    if (au.gauss)            a.gaussRating = Math.max(a.gaussRating, r);
+    if (au.hyperphase)       a.hyperphase = true;
+    if (au.enmitic)          a.enmiticRating = Math.max(a.enmiticRating, r);
+    if (au.synaptic)         a.synaptic = true;
+    if (au.transdimensional) { a.transdimensional = true; a.ignoreShield = true; }
+    if (au.noctilith)        a.noctilithRating = Math.max(a.noctilithRating, r);
+    if (au.entropic)         a.entropicRating = Math.max(a.entropicRating, r);
+    if (au.antiArmour)       a.antiArmourRating = Math.max(a.antiArmourRating, r);
+    if (au.quantumLock)      a.quantumLock = true;
+    if (au.solarFlare)       a.solarFlare = true;
+    if (au.voidSever)        { a.voidSever = true; a.ignoreShield = true; }
+    if (au.eternity)         { a.eternity = true; a.ignoreShield = true; }
   }
   // Hefty/Ogrynized снимают Primitive независимо от порядка перечисления свойств.
   if (a.hefty) a.primitive = false;

@@ -17,6 +17,7 @@
 import { EXARCH_TALENTS_EXT } from "./aeldari-paths-ext.mjs";
 import { AELDARI_TALENTS_EXT } from "./aeldari-talents-ext.mjs";
 import { TOAD_MIRACLES } from "./toad-extra.mjs";
+import { NECRON_TALENT_ITEMS } from "./necrons/talents.mjs";
 
 const IMG = "icons/svg/upgrade.svg";
 
@@ -1870,6 +1871,9 @@ export const TALENT_LIBRARY = [].concat(
       "При получении непоглощённого урона в начале следующего хода Хелбрут может бесплатно совершить Свободную атаку ближайшей цели (выстрел или удар)."),
     T("Eternal Vigil / Вечное Бдение", 3, "Неделимый", "W, T", "Дредноут, Ironclad Will",
       "Снижает потерю Рассудка вдвое (окр.▼) и позволяет бодрствовать в 2 раза дольше без необходимости гибернации.")
-  ])
+  ]),
+
+  // ── 40 Талантов Некронов (Liber Aeternum, Гл. II + IX) ────────────────────
+  NECRON_TALENT_ITEMS
 
 );

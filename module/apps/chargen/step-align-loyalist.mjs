@@ -9,6 +9,7 @@ import { ruTalentString, ruTraitEntry, ruGearString } from "../../sheets/charact
 import { LOYAL_VIRTUES } from "../../constants/imperial-faith.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
+import { isNecronRace } from "../../constants/necrons/chargen.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { CH, STEPS, RACE_LOOK, ALIGNS, ARCH_GROUP_ORDER, archGroupOf, archSubgroupLabel, walksPaths, requiredPathKeys } from "./constants.mjs";
 import { sysPath, archIcon, medal } from "./visuals.mjs";
@@ -19,6 +20,7 @@ export class CharGenAlignLoyalistMixin {
   // ── II. Мировоззрение / Происхождение Аэльдари ───────────────────────────
   _align() {
     const S = this.S;
+    if (isNecronRace(S.raceKey)) return this._necronOriginStep();
     if (isAeldariBranch(S.raceKey)) return this._aeldariOriginStep();
     if (walksPaths(S)) return this._pathsStep();
     if (this._noAlign()) {
@@ -163,10 +165,11 @@ export class CharGenAlignLoyalistMixin {
           <div><h3>${esc(a.name)}</h3><p>${esc(a.desc || "")}</p></div></div>
         <div class="cg-kpis">
           <span><small>Раны</small><b>${esc(a.wounds || "—")}</b></span>
-          ${a.infRoll ? `<span><small>Влияние</small><b>${esc(a.infRoll)}</b></span>` : ""}
+          ${a.infRoll ? `<span><small>Влияние</small><b>${esc(a.infRoll)}</b></span>` : (a.infBase != null ? `<span><small>Влияние</small><b>${esc(String(a.infBase))}</b></span>` : "")}
           ${a.startCor ? `<span class="warn" data-tooltip="Стартовая Порча архетипа"><small>Порча</small><b>+${esc(String(a.startCor))}</b></span>` : ""}
           ${a.isPsyker ? `<span class="psy"><small>Дар</small><b>Псайкер</b></span>` : ""}
           ${a.isTechpriest ? `<span class="tech"><small>Культ</small><b>Механикус</b></span>` : ""}
+          ${a.isCryptek ? `<span class="tech"><small>Конклав</small><b>Криптек CR ${a.cryptekRank || 1}</b></span>` : ""}
         </div>
         <dl class="cg-dl">
           ${Object.keys(a.charBonus || {}).length ? `<dt>Бонус</dt><dd>${Object.entries(a.charBonus).map(([c, v]) => `${CHARACTERISTICS[c]?.label || c} ${v > 0 ? "+" : ""}${v}`).join(", ")}</dd>` : ""}
@@ -179,6 +182,7 @@ export class CharGenAlignLoyalistMixin {
           ${a.gear ? `<dt>Снаряжение</dt><dd>${esc(ruGearString(a.gear))}</dd>` : ""}
         </dl>
         ${archChoiceHtml}
+        ${this._necronCryptekDisciplineBlockHtml?.() || ""}
         ${a.startCor && typeof a.startCor === "string" && /[dк]/i.test(a.startCor) && S.raceKey !== "harlequin" && S.subKey !== "eldanar" ? (() => {
           const corVal = Math.max(0, Math.floor(Number(S.archCorRollVal) || 0));
           const diceNote = Array.isArray(S.archCorRollDice) && S.archCorRollDice.length

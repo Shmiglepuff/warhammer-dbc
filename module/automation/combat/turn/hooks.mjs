@@ -15,7 +15,8 @@ import {
   getRegenerationRating,
   suppressRegeneration,
   detectRegenSuppressingDamage,
-  resolveRegenerationTick
+  resolveRegenerationTick,
+  resolveVehicleNecrodermisTick
 } from "./regeneration.mjs";
 import {
   sanitizeStuffOfNightmaresChanges,
@@ -88,10 +89,24 @@ function resolveDamageTargetActor(message, content) {
   return resolveActorByName(targetName);
 }
 
-/** Автоматизация начала хода актора (Stuff of Nightmares → Frenzy stun clear → Regeneration). */
+/** Автоматизация начала хода актора (Stuff of Nightmares → Frenzy stun clear → Regeneration; для техники — Живой Металл). */
 export async function handleTurnStartAutomation(actor, opts = {}) {
-  if (!actor || ["vehicle", "ship", "horde"].includes(actor.type)) {
+  if (!actor || ["ship", "horde"].includes(actor.type)) {
     return { stuffOfNightmares: null, regeneration: null, lines: [] };
+  }
+  if (actor.type === "vehicle") {
+    const vRegen = await resolveVehicleNecrodermisTick(actor, opts);
+    const vLines = vRegen.triggered && vRegen.note ? [esc(vRegen.note)] : [];
+    if (vLines.length > 0 && !opts.silent) {
+      await postChatCard({
+        actor,
+        title: `☥ Начало хода (Живой Металл) — ${actor.name || "Техника"}`,
+        lines: vLines,
+        rolls: vRegen.rollObj ? [vRegen.rollObj] : [],
+        cls: "wda-turn-start-card"
+      });
+    }
+    return { stuffOfNightmares: null, regeneration: vRegen, lines: vLines };
   }
 
   const stuff = await resolveStuffOfNightmares(actor, opts);

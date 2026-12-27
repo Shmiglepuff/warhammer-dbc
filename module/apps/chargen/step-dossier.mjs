@@ -8,6 +8,7 @@ import { godOwner } from "../../loyalists/throne.mjs";
 import { getLegion } from "../../constants/legions.mjs";
 import { AZURIANE_PATHS, PATH_GRADES } from "../../constants/aeldari-paths.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, getSolarFlareBrother } from "../../constants/aeldari-chargen.mjs";
+import { isNecronRace } from "../../constants/necrons/chargen.mjs";
 import { ruTalentEntry, ruGearString } from "../../sheets/character/shared.mjs";
 import { imperialFaithByKey, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
 import { NAVIGATOR_MUTATION_BY_KEY } from "../../constants/navigator-houses.mjs";
@@ -41,7 +42,9 @@ export function renderTodoList(app) {
 export function renderDossier(app) {
   const S = app.S, { race, arch, sub, past } = app.resolved, tot = app._totals(), base = app._base();
   const bundle = app._aeldariBundle?.();
+  const necBundle = app._necronBundle?.();
   const isAel = isAeldariBranch(S.raceKey);
+  const isNec = isNecronRace(S.raceKey);
   const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
   const lg = getLegion(S.legion), ch = lg?.chapters?.find(c => c.id === S.chapter);
   const spliceSum = S.raceKey === "splice" ? computeSpliceSummary(S.spliceBase, S.spliceExtras) : null;
@@ -68,7 +71,7 @@ export function renderDossier(app) {
   const divSel = app._divinationSelected?.() || {};
   const aspList = app._aspirationSelectedList?.() || [];
   const traits = [...raceTraits, ...pastTraits, ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
-  const originTraits = [...(bundle?.originTraits || []), ...(hwFx.traits || [])];
+  const originTraits = [...(bundle?.originTraits || []), ...(necBundle?.originTraits || []), ...(hwFx.traits || [])];
   const row = (k, v) => v ? `<div class="dr"><span>${k}</span><b>${esc(v)}</b></div>` : "";
   const blocked = app._firstBlocked();
   const raceXpCost = Math.max(0, Number(race?.cost) || 0);
@@ -99,7 +102,7 @@ export function renderDossier(app) {
     return `${startXpVal} XP${flPart}${origPart}${eqPart}`;
   })();
   const startCorDisp = (() => {
-    if (S.raceKey === "harlequin" || S.subKey === "eldanar") return "";
+    if (S.raceKey === "harlequin" || S.subKey === "eldanar" || isNec) return "";
     const parts = [];
     if (race?.startCor) parts.push(`раса +${race.startCor}`);
     if (sub?.startCor) parts.push(`субраса +${sub.startCor}`);
@@ -177,6 +180,14 @@ export function renderDossier(app) {
     S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality ? row("Цена Бессмертия", `Отказ (+${S.infDropRoll || "3d5"} Влияния)`) : "",
     bundle?.corExprs?.length ? row("Порча (происх.)", `+${bundle.corExprs.join(" + ")} Порчи`) : ""
   ].filter(Boolean).join("") : "";
+  const necOriginRows = isNec && necBundle ? [
+    row("Династия", necBundle.dynasty.name),
+    row("Аномалия Оболочки", `${necBundle.subrace.name}${necBundle.subraceChassis ? ` (${necBundle.subraceChassis.name})` : ""}${necBundle.subraceXpCost ? ` (−${necBundle.subraceXpCost} XP)` : ""}`),
+    row("Отголосок Плоти", necBundle.echo.name),
+    row("Принцип Триархии", necBundle.principle.name),
+    arch?.isCryptek ? row("Криптекология", `${necBundle.discipline.name} (CR ${arch.cryptekRank || 1})`) : "",
+    row("Очки Вечности", `Inf.b${necBundle.dynasty?.id === "ithakas" ? " + 1 (Итакас)" : ""} · не сжигаются (пороги действий Inf 0+ / 40+ / 65+)`)
+  ].filter(Boolean).join("") : "";
   const hasFaithTrad = app._hasFaithTradition?.() !== false;
   const dossierReqIdx = new Set((app._gearPlan?.requests || []).map(r => r.index));
   const dossierExMap = S.gearExchanges || {};
@@ -217,9 +228,10 @@ export function renderDossier(app) {
             ].filter(Boolean).join(" · ")) : ""}
             ${spliceSum ? row("Адаптации", [...spliceSum.baseKeys, ...spliceSum.extraKeys].map(k => SPLICE_ADAPTATION_BY_KEY[k]?.name).filter(Boolean).join(", ")) : ""}
             ${aelOriginRows}
+            ${necOriginRows}
             ${hwSel.entry ? row("Родной мир", `${hwSel.entry.name} (${hwSel.entry.modsText})`) : ""}
             ${walksPaths(S) ? row("Пути", pathsSummary)
-              : (!isAel ? row("Мировоззрение", app._noAlign() ? "Вне Империума" : ALIGNS.find(a => a.key === S.align)?.name) : "")}
+              : (!isAel && !isNec ? row("Мировоззрение", app._noAlign() ? "Вне Империума" : ALIGNS.find(a => a.key === S.align)?.name) : "")}
             ${app._needsVirtue() ? row("Добродетель", loyalVirtueByKey(S.virtue) ? `${loyalVirtueByKey(S.virtue).label} (отражение: ${loyalVirtueByKey(S.virtue).mirror})` : "—") : ""}
             ${row("Архетип", arch?.name)}${row("Легион", lg && S.raceKey === "astartes" ? `${lg.num} ${lg.name}${ch ? ` · ${ch.name}` : ""}` : "")}
             ${app._faithEligible() && hasFaithTrad ? row("Традиция Веры", `${imperialFaithByKey(S.faith)?.name || "—"}${S.patronSaint ? ` · ${S.patronSaint}` : ""}`) : ""}

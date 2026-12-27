@@ -222,6 +222,10 @@ export const SCAN_PROFILES = {
   sslyth: {
     key: "sslyth", label: "Сслит", code: "XENO // SSLYTH",
     src: p("scan-sslyth.webp"), bareSrc: p("scan-sslyth.webp")
+  },
+  necron: {
+    key: "necron", label: "Некрон", code: "NECRONTYR // ENGRAM",
+    src: p("scan-necron.webp"), bareSrc: p("scan-necron.webp")
   }
 };
 

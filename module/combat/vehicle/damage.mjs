@@ -201,7 +201,8 @@ export async function applyDamageToVehicle(actor, damageData = {}) {
     side = "side", subtype = "",
     attackerName = "", weaponName = "",
     lance = false, melta = false, warpSoak = false, blastHit = false,
-    pointBlank = false, changeRating = 0, baneRating = 0,
+    pointBlank = false, extreme = false, changeRating = 0, baneRating = 0,
+    gaussRating = 0, gaussExtremeRoll = undefined, antiArmourRating = 0, quantumShieldRoll = undefined,
     distortion = false, distortionRating = 0
   } = damageData;
 
@@ -354,10 +355,52 @@ export async function applyDamageToVehicle(actor, damageData = {}) {
   else if (damageData.unsoakable) { ap = 0; extraNotes.push("Непоглощаемый урон: игнорирует броню."); }
   else if (damageData.ignoreArmor) { ap = 0; extraNotes.push("Игнорирует броню."); }
 
-  const effPen = Math.max(0, penBase + (Number(changeRating) || 0));
+  const aaPen = Math.max(0, Number(antiArmourRating) || 0);
+  const effPen = Math.max(0, penBase + (Number(changeRating) || 0) + aaPen);
   if (changeRating > 0) extraNotes.push(`Перемены (Тзинч): +${changeRating} Pen против техники.`);
+  if (aaPen > 0) extraNotes.push(`Бронебойное (Anti-Armour): +${aaPen} Pen против техники.`);
   const effAP = Math.max(0, ap - effPen);
   let net = (vsAbsorbed || deflected) ? 0 : Math.max(0, rawDamage - effAP);
+
+  // Квантовое Экранирование техники Некронов (Liber Aeternum, Гл. VIII): 1d10 < U → 0 урона (9–10 всегда пробивают!).
+  const hasQuantumShield = Boolean(
+    tf.quantumShielding || der.traitFlags?.quantumShielding
+    || actor.items?.some?.(i => /Квантовое\s+Экранирование|Quantum\s+Shield/i.test(String(i.name || "")))
+  );
+  if (hasQuantumShield && !vsAbsorbed && !deflected && net > 0 && !damageData.ignoreShield && !hasDistortion) {
+    let qRoll = Number.isFinite(Number(quantumShieldRoll)) ? Math.trunc(Number(quantumShieldRoll)) : 0;
+    if (!qRoll) {
+      const qr = await new Roll("1d10").evaluate();
+      rolls.push(qr);
+      qRoll = qr.total;
+    }
+    if (qRoll <= 8 && qRoll < net) {
+      extraNotes.push(`Квантовое Экранирование (1d10 = ${qRoll} < урон ${net}): удар полностью погашен (0 урона)!`);
+      net = 0;
+    } else {
+      extraNotes.push(`Квантовое Экранирование (1d10 = ${qRoll}${qRoll >= 9 ? " — 9–10 всегда пробивают" : ` ≥ ${net}`}): поле пробито.`);
+    }
+  }
+
+  // Гаусс (X): при полном поглощении — X E (или 1d5+X E при Экстр. уроне) в Структуру.
+  const gRating = Math.max(0, Number(gaussRating) || 0);
+  if (!vsAbsorbed && !deflected && gRating > 0 && rawDamage > 0 && net === 0) {
+    if (extreme) {
+      let gRoll = Number.isFinite(Number(gaussExtremeRoll))
+        ? Math.max(1, Math.min(5, Math.trunc(Number(gaussExtremeRoll))))
+        : 0;
+      if (!gRoll) {
+        const gr = await new Roll("1d5").evaluate();
+        rolls.push(gr);
+        gRoll = gr.total;
+      }
+      net = gRoll + gRating;
+      extraNotes.push(`Гаусс (${gRating}) + Экстр. урон: 1d5 (${gRoll}) + ${gRating} = ${net} E в Структуру.`);
+    } else {
+      net = gRating;
+      extraNotes.push(`Гаусс (${gRating}): весь урон поглощён → ${gRating} E в Структуру.`);
+    }
+  }
   if (!vsAbsorbed && !deflected && baneRating > 0) {
     net += Number(baneRating) || 0;
     extraNotes.push(`Погибель (Нургл): +${baneRating} непоглощаемого урона технике.`);

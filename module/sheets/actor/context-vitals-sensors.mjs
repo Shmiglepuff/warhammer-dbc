@@ -183,7 +183,7 @@ export function applyVitalsSensorsContext(sheet, context, tabNeed) {
   try { context.headMin = localStorage.getItem("wh-cog-head-min") === "1"; } catch (e) { context.headMin = false; }
   {
     const id = String(actor.id || "0000000000000000").toUpperCase();
-    const align = context.isAeldari ? "xenos" : (system.alignment || "loyalist");
+    const align = (context.isAeldari || context.isNecron) ? "xenos" : (system.alignment || "loyalist");
     const stamp = DOSSIER_STAMP[align] || ["ЧИСТ", ""];
     const bars = [];
     for (let i = 0; i < 34; i++) bars.push(1 + (id.charCodeAt(i % id.length) * (i + 3)) % 3);

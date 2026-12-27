@@ -18,6 +18,7 @@ import { TOAD_ELITES } from "./toad-extra.mjs";
 import { AELDARI_TALENTS_EXT } from "./aeldari-talents-ext.mjs";
 import { LOYALIST_ELITES } from "./loyalists.mjs";
 import { NL_ELITES } from "./nightlords-elites.mjs";
+import { NECRON_ELITES } from "./necrons/elites.mjs";
 import { CUSTOM_ELITES } from "./elites/zagonshchik.mjs";
 import { eliteEmblemPath } from "./elite-icons.mjs";
 import { inferMechanicalTraitEffects } from "./trait-effects.mjs";
@@ -1768,8 +1769,10 @@ export const ELITE_ARCHETYPES = [
 
 // Элитные архетипы «Книги Трона» — до построения библиотек талантов и трейтов.
 ELITE_ARCHETYPES.push(...LOYALIST_ELITES);
-// «Liber Noctis»: элита Повелителей Ночи (Атраментар … Некрокузнец).
+// «Liber Noctis»: элита Повелителей Ночи (Атраментар … Отряд Ужаса).
 ELITE_ARCHETYPES.push(...NL_ELITES);
+// «Liber Aeternum»: 24 Элитных Архетипа (23 Некронских + Некрокузнец).
+ELITE_ARCHETYPES.push(...NECRON_ELITES);
 // Элитные архетипы Аэльдари / Иннари / Арлекинов / Экзодитов — отдельным файлом.
 ELITE_ARCHETYPES.push(...AELDARI_ELITES);
 // Элитки «Жабьей Книги Псайкеров» (автор — Жаба): Орден Сигиллитов, Шаман Зверолюдей.

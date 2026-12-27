@@ -746,7 +746,6 @@
   height: 26px !important;
   background: rgba(6, 9, 14, 0.86) !important;
   border: 1px solid color-mix(in srgb, var(--nx-rim, var(--c-a8843f)) 56%, transparent) !important;
-  backdrop-filter: blur(4px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.78);
 }
 .wh-sm-ovlist i { color: var(--nx-rim-hi, var(--brass-hi)); }
@@ -761,7 +760,6 @@
   color: color-mix(in srgb, var(--nx-bone, #e2d7be) 86%, transparent);
   background: rgba(6, 9, 14, 0.72);
   border: 1px solid color-mix(in srgb, var(--nx-rim, var(--c-a8843f)) 30%, transparent);
-  backdrop-filter: blur(4px);
   pointer-events: none;
   white-space: nowrap;
   overflow: hidden;
@@ -780,7 +778,6 @@
   padding: 2px 3px;
   background: rgba(6, 9, 14, 0.84);
   border: 1px solid color-mix(in srgb, var(--nx-rim, var(--c-a8843f)) 52%, transparent);
-  backdrop-filter: blur(4px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.78);
 }
 .wh-sm-ovbtn {
@@ -1108,7 +1105,6 @@
   box-shadow:
     0 12px 32px rgba(0, 0, 0, 0.92),
     inset 0 0 0 1px rgba(255, 240, 200, 0.08);
-  backdrop-filter: blur(8px);
   user-select: text;
 }
 .wh-sm-drawer.side-right { right: 10px; animation: whSmSlideR 0.16s cubic-bezier(0.2, 0.85, 0.3, 1); }

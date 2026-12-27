@@ -3,6 +3,7 @@
  */
 
 export { SHIELD_NATURES, SHIELD_TYPES, SHIELD_STATUS } from "./shield-enums.mjs";
+import { NECRON_SHIELDS } from "./necrons/arsenal.mjs";
 
 // ── Библиотека щитов ──────────────────────────────────────────────────────────
 const _SHIELD_COMPENDIUM = [
@@ -201,7 +202,23 @@ const _SHIELD_COMPENDIUM = [
   }
 ];
 
-export const SHIELD_COMPENDIUM = _SHIELD_COMPENDIUM.map(s => (s.book ? s : { ...s, book: "core" }));
+export const SHIELD_COMPENDIUM = [
+  ..._SHIELD_COMPENDIUM.map(s => (s.book ? s : { ...s, book: "core" })),
+  ...NECRON_SHIELDS.map((s, i) => ({
+    key: `necron_shield_${i + 1}`,
+    name: s.name,
+    shieldNature: "technological",
+    shieldType: "deflector",
+    ratingMin: 1,
+    ratingMax: Number(s.rating) || 40,
+    overloadThreshold: Number(s.overload) || 0,
+    isSpecialRating: false,
+    weight: 1,
+    availability: Number(String(s.rarity || "").match(/R(\d+)/i)?.[1]) || 3,
+    description: s.desc || "",
+    book: "necrons"
+  }))
+];
 
 // ── Силовые щиты Эльдар (Азуриане) ──────────────────────────────────────────
 const _ELDAR_SHIELDS = [

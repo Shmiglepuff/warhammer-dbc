@@ -79,9 +79,9 @@ function makeActor(items = [], charOverrides = {}) {
 // ============================================================================
 // 1. NECRODERMIS IMPLANTS (16/16 ENRICHED) + REACTIVE 1⚙ ACTIONS
 // ============================================================================
-test("Necrodermis Implants: all 16 implants exist, preserve FX0 schema, and carry structured specs", () => {
-  assert.equal(NECRO_IMPLANTS.length, 16, "Expected 16 Necrodermis implants");
-  assert.equal(NECRO_IMPLANT_SPECS.length, 16, "Expected 16 structured Necrodermis implant specs");
+test("Necrodermis Implants: all 68 Liber Aeternum augments exist, preserve FX0 schema, and all 16 Tier I nodes carry structured specs", () => {
+  assert.equal(NECRO_IMPLANTS.length, 68, "Expected 68 Necrodermis augments (Liber Aeternum Ch. VI)");
+  assert.equal(NECRO_IMPLANT_SPECS.length, 16, "Expected 16 structured Tier I Necrodermis implant specs");
 
   const expectedUnderAutomated = [
     "phase_residue_spectrometer",
@@ -100,7 +100,7 @@ test("Necrodermis Implants: all 16 implants exist, preserve FX0 schema, and carr
   for (const imp of NECRO_IMPLANTS) {
     assert.equal(imp.type, "implant");
     assert.equal(imp.system.category, "necrodermal");
-    assert.equal(imp.system.book, "noctis");
+    assert.equal(imp.system.book, "necrons");
     const fx = imp.system.effects;
     assert.ok(Array.isArray(fx.charBonuses), `${imp.name} must keep charBonuses array`);
     assert.ok(Array.isArray(fx.charValueBonuses), `${imp.name} must keep charValueBonuses array`);
@@ -108,13 +108,14 @@ test("Necrodermis Implants: all 16 implants exist, preserve FX0 schema, and carr
     assert.equal(typeof fx.apAll, "number", `${imp.name} must keep apAll number`);
 
     const spec = matchNecroImplantSpec(imp);
-    assert.ok(spec, `Expected structured spec match for ${imp.name}`);
-    matchedKeys.add(spec.key);
-
-    const hasStructured = Boolean(
-      fx.testMods?.length || fx.reactiveActionKey || fx.passiveSpec || fx.actionSpec || fx.storageSpec || fx.reactiveSpec
-    );
-    assert.ok(hasStructured, `${imp.name} must expose structured mechanical data in system.effects`);
+    if (imp.folder === "Гробничные узлы (Тир I)") {
+      assert.ok(spec, `Expected structured spec match for Tier I ${imp.name}`);
+      matchedKeys.add(spec.key);
+      const hasStructured = Boolean(
+        fx.testMods?.length || fx.reactiveActionKey || fx.passiveSpec || fx.actionSpec || fx.storageSpec || fx.reactiveSpec
+      );
+      assert.ok(hasStructured, `${imp.name} must expose structured mechanical data in system.effects`);
+    }
   }
 
   for (const k of expectedUnderAutomated) {

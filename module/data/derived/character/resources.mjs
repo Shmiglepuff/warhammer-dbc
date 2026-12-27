@@ -4,6 +4,7 @@
 // Очки Веры, Очки Судьбы / Бесчестья / Боли, Когниция и Энергия.
 
 import { isAeldariBranch } from "../../../constants/aeldari-branches.mjs";
+import { computeMaxEternityPoints } from "../../../constants/necrons/core.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { hasElite } from "../../../helpers/elites.mjs";
 import { computeTechUpkeepSummary } from "../../../helpers/tech-preview.mjs";
@@ -145,7 +146,7 @@ export function prepareResources(ctx) {
   // ── Очки Судьбы / Очки Веры / Бесчестья / Боли ───────────────────────────
   system.painActive   = false;
   system.fateMaxAuto  = false;
-  const isBlessedElite = !isAeldariBranch(system.race) && system.alignment !== "heretic" && hasElite(actor, /Благословл[её]нный/i);
+  const isBlessedElite = !isAeldariBranch(system.race) && system.race !== "necron" && system.alignment !== "heretic" && hasElite(actor, /Благословл[её]нный/i);
   system.hasTrueFaith = items.some(i => itemHasMech(i, "true-faith")) || isBlessedElite;
   // Книга Трона Revised (гл. I, VI, Приложение): 3 Очка Веры от True Faith — ОТДЕЛЬНАЯ шкала!
   if (!system.faithPoints || typeof system.faithPoints !== "object") system.faithPoints = { value: 0, max: 0 };
@@ -187,6 +188,10 @@ export function prepareResources(ctx) {
       const indepCap = Math.min(2, goldBlood + saintBlood + blessed);
       computedMax = Math.max(base, (chars.inf?.bonus ?? 0) + touched + indepCap);
       if (corNow >= 40) computedMax = Math.max(1, computedMax - 1);
+    } else if (system.race === "necron") {
+      // Liber Aeternum (Гл. I, стр. 13): Очки Вечности = Inf.b + плоский бонус (кап +1 на Тире I–II, +2 на Тире III–IV); не сжигаются.
+      const infTot = Number(chars.inf?.total ?? chars.inf?.value) || 20;
+      computedMax = computeMaxEternityPoints(actor, infTot);
     } else if (system.race === "sslyth") {
       const ssBase = Math.max(0, Number(actor?._source?.system?.fate?.base ?? system.fate?.base) || Number(_getFlag(actor, "warhammer-dbc", "fateRollValue")) || base || 1);
       const blessed = items.some(i => itemHasMech(i, "blessed")) ? 1 : 0;
@@ -206,7 +211,7 @@ export function prepareResources(ctx) {
       const modFloor = (finalMax > 0 && fateMaxMod < 0) ? 1 : 0;
       finalMax = Math.max(modFloor, finalMax + fateMaxMod);
     }
-    if (burned > 0) {
+    if (burned > 0 && system.race !== "necron") {
       finalMax = Math.max(0, finalMax - burned);
     }
     system.fate.max = Math.max(0, finalMax);

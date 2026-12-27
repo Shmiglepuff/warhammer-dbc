@@ -115,7 +115,7 @@ export class CharGenGearDossierMixin {
     const S = this.S;
     const hasAW = this._gearTalentNames().some(t => /ancient\s+warrior|древний\s+воин/i.test(String(t)));
     const pathsKey = (S.paths || []).map(p => p?.key).filter(Boolean).join(",");
-    return JSON.stringify([S.raceKey, S.subKey, S.align, S.god, S.faith, S.legion, S.chapter, S.cultLegion, S.cultChapter, S.ynnariPast, S.harlequinPast, S.harlequinMasque, S.aelWorld, S.aelBand, S.drukhariDistrict, S.drukhariFaction, S.archKey, pathsKey, hasAW]);
+    return JSON.stringify([S.raceKey, S.subKey, S.align, S.god, S.faith, S.legion, S.chapter, S.cultLegion, S.cultChapter, S.ynnariPast, S.harlequinPast, S.harlequinMasque, S.aelWorld, S.aelBand, S.drukhariDistrict, S.drukhariFaction, S.necronDynasty, S.necronSubrace, S.necronEcho, S.archKey, pathsKey, hasAW]);
   }
   _invalidateGear() {
     this._preserveGearOnFirstPrepare = false;
@@ -217,6 +217,10 @@ export class CharGenGearDossierMixin {
       if (S.infArch == null) return null;
       const subInf = Number(SUBRACE_DATA[S.subKey]?.charMods?.inf) || 0;
       return Math.min(loyalInfCap, Math.max(0, Number(S.infArch) + subInf + originInf + dropImmInf + aspInf + hwInf));
+    }
+    if (this.arch?.infBase != null) {
+      const necInfMod = Number(this._necronBundle?.()?.infMod) || 0;
+      return Math.min(loyalInfCap, Math.max(0, Number(this.arch.infBase) + necInfMod + originInf + dropImmInf + aspInf + hwInf));
     }
     return Math.min(loyalInfCap, Math.max(0, (Number(this._base().inf) || 0) + (Number(S.infBonus) || 0) + originInf + dropImmInf + aspInf + hwInf));
   }

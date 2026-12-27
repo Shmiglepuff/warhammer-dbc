@@ -17,4 +17,5 @@ import "./module/seed/runner.mjs";
 import "./module/boot/weapon-twins.mjs";
 import "./module/boot/talent-hooks.mjs";
 import "./module/nightlords/boot.mjs";
+import "./module/necrons/boot.mjs";
 import "./module/automation/init.mjs";

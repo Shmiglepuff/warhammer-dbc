@@ -2,6 +2,8 @@
 // Библиотека «Черты техники» (компендиум vehicle-traits, тип предмета vehicleTrait).
 // effects — только автоматизируемые флаги; полные правила — в description.
 
+import { NECRON_VEHICLE_TRAITS } from "./necrons/vehicles.mjs";
+
 const IMG = "systems/warhammer-dbc/assets/actor-icons/vehicle.svg";
 
 const DEF_FX = {
@@ -49,6 +51,9 @@ const DEF_FX = {
   fearRating: 0,
   // Иммунитет к крит-эффектам, действующим на экипаж (демоническая машина).
   ignoreCrewCrits: false,
+  // Техника Некронов (Liber Aeternum): Живой Металл (1 / 1d5 Стр./ход) и Квантовое Экранирование (1d10 < U).
+  necrodermis: false,
+  quantumShielding: false,
   // Автоматизированные флаги остальных каноничных черт техники (P3.13).
   advancedControls: false,
   advancedTargeting: false,
@@ -330,5 +335,6 @@ export const VEHICLE_TRAITS = [
   T("Ограждённая / Warded",
     "Анти-Варповая защита (Книга Трона Revised, стр. 181).",
     "Броня техники (AP) работает против Warp Weapon и прямых атакующих психосил. Все психосилы, направленные на технику, её экипаж или пассажиров, получают штраф −20 на психотест, а экипаж получает +20 на встречные тесты сопротивления им. Экипаж внутри закрытого корпуса иммунен к Демоническому Присутствию и Страху демонов.",
-    { book: "throne", source: "Книга Трона Revised, стр. 181", fx: { warded: true } })
+    { book: "throne", source: "Книга Трона Revised, стр. 181", fx: { warded: true } }),
+  ...NECRON_VEHICLE_TRAITS
 ];

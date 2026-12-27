@@ -259,10 +259,22 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       .catch(e => { delete nlRoot.dataset.nlMounted; console.error("warhammer-dbc | вкладка НОЧЬ", e); });
   }
 
+  _mountNecronTab(root) {
+    const host = root instanceof HTMLElement ? root : root?.[0];
+    const ncrRoot = host?.querySelector?.('.tab[data-tab="necron"] > .ncr-root, .ncr-tab > .ncr-root');
+    if (!ncrRoot || ncrRoot.dataset.ncrMounted) return;
+    ncrRoot.dataset.ncrMounted = "1";
+    this._necronTabRendered = true;
+    Promise.all([ensureActorTabStyle("necron"), import("../necrons/tab.mjs")])
+      .then(([, m]) => { if (ncrRoot.isConnected) return m.mountNecronTab(this, ncrRoot); })
+      .catch(e => { delete ncrRoot.dataset.ncrMounted; console.error("warhammer-dbc | вкладка ГРОБНИЦА/НЕКРОКУЗНЯ", e); });
+  }
+
   _onLegacyTabChange(tab, group) {
     if (group === "primary") {
       ensureActorTabStyle(tab).catch?.(() => {});
       if (tab === "night") this._mountNightTab(this.element);
+      if (tab === "necron") this._mountNecronTab(this.element);
     }
   }
 
@@ -273,6 +285,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     super.activateListeners(html);
 
     if (this._legacyTabs?.primary === "night") this._mountNightTab(html);
+    if (this._legacyTabs?.primary === "necron") this._mountNecronTab(html);
 
     this._bindFatePopover(html);
     if (this.isEditable) {
@@ -547,6 +560,11 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       import("./character/retinue-command.mjs")
         .then(m => m.bindRetinueUI(this, html))
         .catch(err => console.error("warhammer-dbc | bindRetinueUI:", err));
+    }
+    if (need("cryptekUI")) {
+      import("../necrons/cryptek-tab.mjs")
+        .then(m => m.bindCryptekTabListeners(this, html))
+        .catch(err => console.error("warhammer-dbc | bindCryptekTabListeners:", err));
     }
     if (!onlyTab || need("relationsUI")) bindRelationsUI.call(this, html);
     if (need("loyalEngine")) {

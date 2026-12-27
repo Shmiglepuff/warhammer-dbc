@@ -19,9 +19,9 @@ const DISEASE_GOD_LABELS = { nurgle: "Нургл", tzeentch: "Тзинч", slaan
 const VEH_GEAR_CAT_LABELS = {
   general: "Общее", dreadnought: "Дредноут", throne: "Книга Трона",
   aeldari: "Аэльдари", drukhari: "Друкхари", harlequin: "Арлекины",
-  exodite: "Экзодиты", daemonShell: "Дем. оболочка"
+  exodite: "Экзодиты", daemonShell: "Дем. оболочка", necron: "Некроны"
 };
-const BOOK_SHORT_LABELS = { machines: "Техника", "aeldari-tech": "Аэльдари", throne: "Книга Трона", houserules: "Хоумрул" };
+const BOOK_SHORT_LABELS = { machines: "Техника", "aeldari-tech": "Аэльдари", throne: "Книга Трона", necrons: "Liber Aeternum", houserules: "Хоумрул" };
 const COMP_KIND_LABELS = {
   hull: "Корпус", drive: "Двигатель", warp: "Варп-двигатель", gellar: "Поле Геллера",
   voidShield: "Пустотный щит", bridge: "Мостик", lifeSustainer: "Жизнеобеспечение", quarters: "Отсеки",

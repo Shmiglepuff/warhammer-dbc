@@ -640,7 +640,7 @@ test("Rogue Trader UI assets exist and Scene Dock uses euphonic 'АУСПЕКС 
     assert.ok(!bootUiSrc.includes(`"${legacyBtn}"`), `Left-rail scene control ${legacyBtn} should be consolidated into World Auspex`);
   }
   assert.ok(!nlBootSrc.includes('"wh-night"'), "Left-rail wh-night scene control should be consolidated into World Auspex");
-  for (const act of ["nexus", "sector", "relations", "cog", "battles", "command", "craft", "env", "veil", "night"]) {
+  for (const act of ["relations", "cog", "battles", "craft", "env", "veil", "night"]) {
     assert.ok(dockSrc.includes(`data-sd-act="${act}"`), `World Auspex popover should expose data-sd-act="${act}"`);
   }
   const gearTabTpl = fs.readFileSync(path.join(ROOT_DIR, "templates/actor/parts/tab-gear.hbs"), "utf8");

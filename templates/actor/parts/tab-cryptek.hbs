@@ -1,0 +1,187 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ВКЛАДКА «КРИПТЕК» — КОНКЛАВ КРИПТЕКОЛОГИИ (Liber Aeternum, Гл. IV & VII)
+     Заменяет вкладку Механикус «ТЕХ» для Некронов-Криптеков.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="tab crp-tab" data-tab="cryptek" data-group="primary">
+  {{#if cryptek}}
+  <header class="crp-hero">
+    <div class="crp-crest">
+      <img src="systems/warhammer-dbc/assets/necron-icons/ic-arcana.webp" alt="" decoding="async"/>
+    </div>
+    <div class="crp-hero-text">
+      <h2>КОНКЛАВ КРИПТЕКОЛОГИИ · CR {{cryptek.cr}}</h2>
+      <p>{{cryptek.crTitle}} · Порог активации: <b>{{cryptek.castThreshold}}</b> ({{cryptek.skillLabel}} +{{cryptek.crBonus}} CR {{#if cryptek.focusModStr}}{{cryptek.focusModStr}} Фокус{{/if}})</p>
+    </div>
+    <div class="crp-hero-acts">
+      <div class="ncr-stage-ctrls" data-tooltip="Cryptek Rating (CR 1–6)">
+        <button type="button" class="ncr-mini-btn" data-crp="cr-delta" data-d="-1" {{#if (lte cryptek.cr 1)}}disabled{{/if}}><i class="fa-solid fa-minus"></i></button>
+        <span class="ncr-stage-pill">CR {{cryptek.cr}}/6</span>
+        <button type="button" class="ncr-mini-btn" data-crp="cr-delta" data-d="1" {{#if (gte cryptek.cr 6)}}disabled{{/if}}><i class="fa-solid fa-plus"></i></button>
+      </div>
+      <button type="button" class="ncr-btn ncr-btn-sm" data-crp="open-codex"><i class="fa-solid fa-book"></i> Кодекс</button>
+    </div>
+  </header>
+
+  {{!-- ── Три ключевых пула Гл. IV ── --}}
+  <section class="crp-gauges">
+    <article class="crp-gauge">
+      <div class="crp-g-head">
+        <span><i class="fa-solid fa-bolt"></i> НОДАЛЬНЫЕ ЗАРЯДЫ</span>
+        <div class="ncr-stage-ctrls">
+          <button type="button" class="ncr-mini-btn" data-crp="nodal-delta" data-d="-1" data-tooltip="Потратить 1 Заряд"><i class="fa-solid fa-minus"></i></button>
+          <button type="button" class="ncr-mini-btn" data-crp="nodal-delta" data-d="1" data-tooltip="Восстановить 1 Заряд"><i class="fa-solid fa-plus"></i></button>
+          <button type="button" class="ncr-btn ncr-btn-sm" data-crp="nodal-regen" data-tooltip="Регенерация Зарядов (+{{cryptek.nodalRegen}} / в Гробнице — полностью)">↻ +{{cryptek.nodalRegen}}</button>
+        </div>
+      </div>
+      <div class="crp-g-num">{{cryptek.nodalAvail}} / {{cryptek.nodalMax}} <small>(резерв Проц.: {{cryptek.procUsed}}, расход: {{cryptek.nodalSpent}})</small></div>
+      <div class="crp-pips">
+        {{#each cryptek.nodalPips as |p|}}<i class="crp-pip is-{{p.state}}" data-tooltip="{{p.tip}}"></i>{{/each}}
+      </div>
+    </article>
+
+    <article class="crp-gauge">
+      <div class="crp-g-head">
+        <span><i class="fa-solid fa-infinity"></i> БУФЕР ПРОЦЕССОВ</span>
+        <span class="ncr-meta">{{cryptek.procUsed}} / {{cryptek.procMax}}</span>
+      </div>
+      <div class="crp-g-num">{{cryptek.procUsed}} / {{cryptek.procMax}} <small>резервируют Нодальные Заряды</small></div>
+      {{#if cryptek.activeProcesses.length}}
+      <div class="ncr-chips">
+        {{#each cryptek.activeProcesses as |pr|}}
+        <span class="ncr-chip is-tapped"><span>{{pr.name}}</span><small>({{pr.cost}})</small>
+          <button type="button" class="ncr-chip-act" data-crp="proc-stop" data-item-id="{{pr.id}}" data-tooltip="Закрыть Процесс (Заряды вернутся мгновенно)"><i class="fa-solid fa-xmark"></i></button>
+        </span>
+        {{/each}}
+      </div>
+      {{else}}<p class="ncr-hint">Нет активных поддерживаемых Процессов.</p>{{/if}}
+    </article>
+
+    <article class="crp-gauge">
+      <div class="crp-g-head">
+        <span><i class="fa-solid fa-microchip"></i> ИМПУЛЬСЫ ВЫЧИСЛЕНИЯ</span>
+        <div class="ncr-stage-ctrls">
+          <button type="button" class="ncr-mini-btn" data-crp="pulse-delta" data-d="-1" {{#unless cryptek.pulsesAvail}}disabled{{/unless}} data-tooltip="Потратить Импульс (ускорение до Полудействия или +10 / +1 СУ)"><i class="fa-solid fa-minus"></i></button>
+          <button type="button" class="ncr-mini-btn" data-crp="pulse-reset" data-tooltip="Восстановить на сцену"><i class="fa-solid fa-rotate-right"></i></button>
+        </div>
+      </div>
+      <div class="crp-g-num">{{cryptek.pulsesAvail}} / {{cryptek.pulsesMax}} <small>{{#if cryptek.pulsesMax}}за сцену (CR 2+){{else}}открываются с CR 2{{/if}}</small></div>
+      <div class="crp-pips">
+        {{#each cryptek.pulsePips as |p|}}<i class="crp-pip is-{{p.state}}"></i>{{/each}}
+      </div>
+    </article>
+  </section>
+
+  {{!-- ── Узел-Фокус, Кафедра, Флаги условий и Быстрые действия ── --}}
+  <section class="crp-strip">
+    <span class="crp-ctrl"><span>Фокус:</span>
+      <select class="ncr-select" data-crp-sel="focus">
+        {{#each cryptek.focusOptions as |f|}}<option value="{{f.id}}" {{#if f.selected}}selected{{/if}}>{{f.name}}</option>{{/each}}
+      </select>
+    </span>
+    <span class="crp-ctrl"><span>Кафедра:</span>
+      <select class="ncr-select" data-crp-sel="chair" {{#if (lt cryptek.cr 2)}}disabled{{/if}}>
+        {{#each cryptek.chairOptions as |c|}}<option value="{{c.id}}" {{#if c.selected}}selected{{/if}}>{{c.name}}</option>{{/each}}
+      </select>
+    </span>
+    <span class="crp-ctrl" data-tooltip="Надзор Триархии (0–3): запретные протоколы и Антитетика привлекают Преторианцев"><span>Надзор:</span>
+      <select class="ncr-select" data-crp-sel="oversight">
+        {{#each cryptek.oversightOptions as |o|}}<option value="{{o.level}}" {{#if o.selected}}selected{{/if}}>{{o.level}} · {{o.name}}</option>{{/each}}
+      </select>
+    </span>
+    <span class="crp-ctrl"><label data-tooltip="Мир-Гробница / Монолит: мгновенный реген Зарядов и стабильная сеть"><input type="checkbox" data-crp-chk="inTomb" {{#if cryptek.inTomb}}checked{{/if}}/> В Гробнице</label></span>
+    <span class="crp-ctrl"><label data-tooltip="Форсирование: +10 к активации, но любой дубль (или 91–00) запускает Перегрузку Матрицы"><input type="checkbox" data-crp-chk="forcing" {{#if cryptek.forcing}}checked{{/if}}/> Форсирование (+10)</label></span>
+    <span class="crp-ctrl"><label data-tooltip="Синхронизация Конклава (2+ Криптека в 15 м): +10 к активации"><input type="checkbox" data-crp-chk="conclaveSync" {{#if cryptek.conclaveSync}}checked{{/if}}/> Синхр. (+10)</label></span>
+    <span class="crp-ctrl"><label data-tooltip="Титул Инженера / Архи-Архитектора Парий (+10 с Ноктилитом, доступ к Пилонам)"><input type="checkbox" data-crp-chk="pariahTitle" {{#if cryptek.pariahTitle}}checked{{/if}}/> Титул Парии</label></span>
+    <button type="button" class="ncr-btn ncr-btn-sm" data-crp="overload-roll" data-tooltip="Бросить 1d10 по 3-колоночной таблице Перегрузки Матрицы / Парадокса Реальности"><i class="fa-solid fa-radiation"></i> Перегрузка (1d10)</button>
+  </section>
+
+  {{#if cryptek.activeChair}}
+  <div class="ncr-dyn-info">
+    <div class="ncr-dyn-title">Кафедра «{{cryptek.activeChair.name}}» · <small>{{cryptek.activeChair.conclaves}}</small></div>
+    <div><b>Бой:</b> {{cryptek.activeChair.combat}} · <b>Стратегия:</b> {{cryptek.activeChair.strategic}}</div>
+  </div>
+  {{/if}}
+
+  {{!-- ── Банк Техночар Криптекологии (186 + 12 Антитетики) ── --}}
+  <article class="crp-card">
+    <header class="crp-card-head">
+      <h3><i class="fa-solid fa-atom"></i> ТЕХНОЧАРЫ КРИПТЕКОЛОГИИ ({{cryptek.powers.length}})</h3>
+      <div class="crp-filter-bar">
+        <div class="crp-disc-tabs">
+          <button type="button" class="crp-disc-btn is-active" data-crp-disc="all">Все</button>
+          {{#each cryptek.discFilters as |d|}}
+          <button type="button" class="crp-disc-btn" data-crp-disc="{{d.id}}">{{d.short}} ({{d.count}})</button>
+          {{/each}}
+        </div>
+        <button type="button" class="ncr-btn ncr-btn-sm" data-crp="add-power"><i class="fa-solid fa-plus"></i> Добавить техночару</button>
+      </div>
+    </header>
+
+    {{#if cryptek.powers.length}}
+    <div class="crp-power-list">
+      {{#each cryptek.powers as |p|}}
+      <div class="crp-power-row item-row {{#if p.sustained}}is-sustained{{/if}} {{#if p.isAntithetic}}is-antithetic{{/if}}" data-item-id="{{p.id}}" data-crp-disc-item="{{p.discipline}}">
+        <div class="crp-power-top">
+          <div class="crp-power-title">
+            <b>{{p.name}}</b>
+            <span class="crp-badge">CR {{p.cr}}</span>
+            <span class="crp-badge">◈ {{p.cost}}</span>
+            {{#if p.process}}<span class="crp-badge is-proc">Проц. {{p.process}}</span>{{/if}}
+            {{#if p.isAntithetic}}<span class="crp-badge is-anti">Антитетика</span>{{/if}}
+          </div>
+          <div class="crp-power-acts">
+            {{#if p.process}}
+            <button type="button" class="ncr-btn ncr-btn-sm {{#if p.sustained}}is-active{{/if}}" data-crp="proc-toggle" data-item-id="{{p.id}}" data-tooltip="Поддерживать Процесс (резервирует {{p.process}} Нод. Заряд.)"><i class="fa-solid fa-infinity"></i></button>
+            {{/if}}
+            <button type="button" class="ncr-mini-btn fb-tool abx-open" data-item-id="{{p.id}}" data-tooltip="Редактировать"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button type="button" class="ncr-mini-btn" data-crp="power-chat" data-item-id="{{p.id}}" data-tooltip="В чат"><i class="fa-solid fa-comment-dots"></i></button>
+            <button type="button" class="ncr-btn ncr-btn-sm" data-crp="power-cast" data-item-id="{{p.id}}"><i class="fa-solid fa-bolt"></i> Активировать</button>
+          </div>
+        </div>
+        <div class="crp-power-meta">{{p.discName}}{{#if p.branch}} · {{p.branch}}{{/if}} · {{p.action}} · {{p.range}} · {{p.test}}</div>
+        <p class="crp-power-desc">{{p.description}}</p>
+      </div>
+      {{/each}}
+    </div>
+    {{else}}
+    <p class="ncr-hint">Банк техночар пуст. Нажмите «+ Добавить техночару», чтобы выбрать силы из 186 техночар 7 Дисциплин и 12 Антитетических Протоколов Liber Aeternum.</p>
+    {{/if}}
+  </article>
+
+  {{!-- ── Нижняя панель: Иеротек-Круг, Война Кодов, Крипта-Мастерская (Гл. VII) ── --}}
+  <section class="crp-subgrid">
+    <article class="crp-card">
+      <header class="crp-card-head">
+        <h3><i class="fa-solid fa-network-wired"></i> ИЕРОТЕК-КРУГ И ВОЙНА КОДОВ</h3>
+        <label class="crp-ctrl"><input type="checkbox" data-crp-chk="hierotekRelay" {{#if cryptek.hierotekRelay}}checked{{/if}}/> Аппрентек/Плазмоцит (+30 м)</label>
+      </header>
+      <div class="ncr-btn-grid">
+        {{#each cryptek.warOfCodes as |w|}}
+        <button type="button" class="ncr-btn ncr-btn-sm" data-crp="woc-roll" data-id="{{w.id}}" data-tooltip="{{w.attacker}} vs {{w.defender}} → {{w.outcome}}"><i class="fa-solid fa-code-compare"></i> {{w.name}}</button>
+        {{/each}}
+      </div>
+    </article>
+
+    <article class="crp-card">
+      <header class="crp-card-head">
+        <h3><i class="fa-solid fa-flask"></i> КРИПТА-МАСТЕРСКАЯ (ГЛ. VII)</h3>
+        <select class="ncr-select" data-crp-sel="workshopRank">
+          {{#each cryptek.workshopRanks as |r|}}<option value="{{r.rank}}" {{#if r.selected}}selected{{/if}}>Ранг {{r.rank}}: {{r.name}} ({{r.toolBonus}})</option>{{/each}}
+        </select>
+      </header>
+      <div class="ncr-lm-bar">
+        <span class="ncr-lm-val">Живой Металл (ЖМ): <b>{{cryptek.livingMetal}}</b> <small>Доктрин Сераса: {{cryptek.szerasCount}}/{{cryptek.szerasMax}}</small></span>
+        <div class="ncr-lm-acts">
+          <button type="button" class="ncr-mini-btn" data-crp="lm-delta" data-d="-1"><i class="fa-solid fa-minus"></i></button>
+          <button type="button" class="ncr-mini-btn" data-crp="lm-delta" data-d="1"><i class="fa-solid fa-plus"></i></button>
+        </div>
+      </div>
+      <div class="ncr-btn-grid">
+        {{#each cryptek.szerasList as |s|}}
+        <button type="button" class="ncr-btn ncr-btn-sm {{#if s.active}}is-active{{/if}}" data-crp="szeras-toggle" data-id="{{s.id}}" data-tooltip="{{s.desc}}">{{s.name}}</button>
+        {{/each}}
+      </div>
+    </article>
+  </section>
+  {{/if}}
+</div>

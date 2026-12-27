@@ -14,10 +14,10 @@
 //   • listActorNecroReactions(actor), resolveNecroReactionSpec(key),
 //     evaluateNecroReaction(key, ctx), matchNecroImplantSpec(itemOrName).
 // ════════════════════════════════════════════════════════════════════════
-import { NL } from "./nightlords-data.mjs";
+import { NECRON_ALL_AUGMENTS } from "./necrons/augments.mjs";
 
 const NS = "warhammer-dbc";
-const IMG = "icons/svg/item-bag.svg";
+const IMG = "systems/warhammer-dbc/assets/necron-icons/ic-adjuster.webp";
 
 const FX0 = {
   charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [],
@@ -828,23 +828,73 @@ export function listActorNecroReactions(actor, { includeUninstalled = false } = 
   return out;
 }
 
+const ZONE_SLOT = {
+  "Голова": "лобная кора, черепной узел",
+  "Лобная доля": "лобная кора, черепной узел",
+  "Лобная доля / Ядро": "лобная кора, черепной узел",
+  "Горло / Голова": "гортань, респираторный узел",
+  "Оптика": "окулярная система (глаз)",
+  "Окуляры": "окулярная система (глаз)",
+  "Торс": "внутренняя полость грудной клетки (торс)",
+  "Грудина": "внутренняя полость грудной клетки (торс)",
+  "Корпус": "внутренняя полость грудной клетки (торс)",
+  "Ядро": "энергоканалы у сердца-реактора",
+  "Сердце / Ядро": "энергоканалы у сердца-реактора",
+  "Кровоток": "энергоканалы у сердца-реактора",
+  "Кровоток / Кожа": "подкожно, под слоем некродермиса",
+  "Кожа": "подкожно, под слоем некродермиса",
+  "Кожа / Голова": "подкожно, под слоем некродермиса",
+  "Оболочка": "подкожно, под слоем некродермиса",
+  "Покрытие корпуса": "подкожно, панцирь торса",
+  "Покрытие ног": "ноги (сервоприводы опоры)",
+  "Покрытие рук": "рука (предплечье, кисть)",
+  "Покрытие конечностей": "рука (предплечье, кисть)",
+  "Скелет": "скелет (позвоночник, таз)",
+  "Позвоночник": "скелет (позвоночник, таз)",
+  "Плечи / Спина": "скелет (позвоночник, таз)",
+  "Спина": "скелет (позвоночник, таз)",
+  "Скелет / Ноги": "ноги (скелет, сервоприводы)",
+  "Ноги / Скелет": "ноги (скелет, сервоприводы)",
+  "Руки": "рука (предплечье, кисть)",
+  "Манипулятор": "основание механодендрита",
+  "Ноги": "ноги (сервоприводы опоры)",
+  "Силуэт": "всё тело",
+  "Всё тело": "всё тело"
+};
+
+function _parseAugRarity(r) {
+  const m = String(r || "").match(/R\s*(\d+)/i);
+  return m ? Number(m[1]) : 2;
+}
+
 // ════════════════════════════════════════════════════════════════════════
-//  КАТАЛОГ 16 ИМПЛАНТОВ ГРОБНИЧНЫХ МИРОВ (обогащённый структурированными эффектами)
+//  КАТАЛОГ 68 АУГМЕНТИК НЕКРОДЕРМИСА (Liber Aeternum, Гл. VI, стр. 170–188),
+//  обогащённый структурированными пассивными и 1⚙ реактивными эффектами
 // ════════════════════════════════════════════════════════════════════════
-export const NECRO_IMPLANTS = (NL.necroImplants || []).map(i => {
-  const spec = matchNecroImplantSpec(i.name);
+export const NECRO_IMPLANTS = NECRON_ALL_AUGMENTS.map(a => {
+  const spec = matchNecroImplantSpec(a.name);
+  const rNum = _parseAugRarity(a.rarity);
+  const slot = ZONE_SLOT[a.zone] || SLOT[a.zone] || String(a.zone || "всё тело");
   return {
-    name: i.name,
+    name: a.name,
     type: "implant",
     img: IMG,
+    folder: a.tier === 1
+      ? "Гробничные узлы (Тир I)"
+      : a.tier === 2
+        ? (a.school === "VI" ? "Покрытия оболочки (Тир II)" : "Узлы Конклавов (Тир II)")
+        : a.tier === 3
+          ? "Шедевры Некродермиса (Тир III)"
+          : "Текучесть Формы (Тир IV)",
     system: {
       category: "necrodermal",
       quality: "common",
-      availability: Number(i.r) || 0,
-      installed: SLOT[i.slot] || i.slot,
-      book: "noctis",
-      description: `R:${i.r}. Кибернетика Гробничных Миров (Liber Noctis, гл. VI). Только для носителей Симбиоза с Некродермисом; установка — Medicae−30 и Tech-Use+0 на синхронизацию. Уязвима к Haywire.`,
-      effect: fmt(i.text),
+      availability: rNum,
+      installed: slot,
+      book: "necrons",
+      source: a.source || "Liber Aeternum · Гл. VI",
+      description: `Тир ${a.tier} (${a.rarity}, слотов: ${a.slots ?? 1}, Банк: ${a.bank ?? "—"}, ЖМ: ${a.lm ?? "—"}). ${a.description}`,
+      effect: fmt(a.description),
       linkedWeapon: "",
       effects: _cloneSpecEffects(spec?.effects || {})
     }

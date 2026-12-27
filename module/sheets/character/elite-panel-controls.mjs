@@ -66,8 +66,17 @@ export function wireElitePanel(html, sheet) {
     const name = panel.closest(".elq-card").dataset.name;
     panel.textContent = "Загрузка…";
     try {
-      const { renderNightTab } = await import("../../nightlords/tab.mjs");
-      await renderNightTab(sheet, panel, name);
+      if (name === "Некрокузнец") {
+        const [{ ensureActorTabStyle }, { mountNecronTab }] = await Promise.all([
+          import("../../helpers/lazy-css.mjs"),
+          import("../../necrons/tab.mjs")
+        ]);
+        await ensureActorTabStyle("necron");
+        await mountNecronTab(sheet, panel);
+      } else {
+        const { renderNightTab } = await import("../../nightlords/tab.mjs");
+        await renderNightTab(sheet, panel, name);
+      }
       panel.scrollTop = view.cards?.get(name)?.consoleScroll || 0;
       panel.addEventListener("scroll", () => {
         const card = view.cards?.get(name);

@@ -19,6 +19,8 @@ import {
 import { AELDARI_WORLDS } from "../../constants/aeldari-origins.mjs";
 import { DRUKHARI_DISTRICTS, DRUKHARI_KABALS, DRUKHARI_WYCH_CULTS } from "../../constants/drukhari-factions.mjs";
 import { HARLEQUIN_MASQUES, HARLEQUIN_ROLE_MASKS } from "../../constants/harlequin-masques.mjs";
+import { NECRON_DYNASTIES } from "../../constants/necrons/core.mjs";
+import { isNecronRace, NECRON_ECHOES_OF_FLESH, NECRON_CRYPTEK_DISCIPLINES, NECRON_BENIGN_QUIRKS } from "../../constants/necrons/chargen.mjs";
 import {
   CH, STEPS, walksPaths, POINT_BUY_MIN, parseFateRollTable, evaluateFateRoll, requiredPathKeys
 } from "./constants.mjs";
@@ -79,6 +81,16 @@ export class CharGenRandomizerMixin {
     }
     if (S.raceKey === "ynnari") S.ynnariPast = rnd(["azuriane", "drukhari", "harlequin", "exodite"]);
     if (S.raceKey === "harlequin") S.harlequinPast = rnd(["azuriane", "drukhari", "exodite"]);
+    if (isNecronRace(S.raceKey)) {
+      S.align = "";
+      S.aelAspirationsEnabled = false;
+      S.necronDynasty = rnd(NECRON_DYNASTIES).id;
+      S.necronSubrace = "standard";
+      S.necronEcho = rnd(NECRON_ECHOES_OF_FLESH).id;
+      S.necronPrinciple = "";
+      S.necronQuirk = rnd(NECRON_BENIGN_QUIRKS).id;
+      S.necronDiscipline = rnd(NECRON_CRYPTEK_DISCIPLINES).id;
+    }
     if (isAeldariBranch(S.raceKey)) {
       S.align = "";
       S.aelAspirationsEnabled = false;
@@ -172,7 +184,7 @@ export class CharGenRandomizerMixin {
       S.divination = { id: "", roll: 0, up: "", down: "", talent: "", customSpec: "", autoApply: true };
     }
 
-    if (isHomeworldsEnabled() && !isAeldariBranch(S.raceKey)) {
+    if (isHomeworldsEnabled() && !isAeldariBranch(S.raceKey) && !isNecronRace(S.raceKey)) {
       const hw = rnd(HOMEWORLDS);
       const fx = hw?.fx || {};
       S.homeworld = {

@@ -14,6 +14,7 @@ const FILTER_BUCKETS = [
   { key: "asuryani", label: "Аэльдари" },
   { key: "drukhari", label: "Друкхари" },
   { key: "harlequins", label: "Арлекины / Экзодиты" },
+  { key: "necrons", label: "Некроны" },
   { key: "dreadnought", label: "Дредноуты" },
   { key: "daemonShells", label: "Дем. оболочки" }
 ];
@@ -24,6 +25,7 @@ function bucketOf(actorDoc) {
   if (s.faction === "asuryani") return "asuryani";
   if (s.faction === "drukhari") return "drukhari";
   if (s.faction === "harlequins" || s.faction === "exodites") return "harlequins";
+  if (s.faction === "necrons") return "necrons";
   if (s.faction === "dreadnought" || s.dreadnought?.enabled) return "dreadnought";
   return "imperium";
 }

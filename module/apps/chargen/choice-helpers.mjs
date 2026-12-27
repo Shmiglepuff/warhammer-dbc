@@ -9,6 +9,7 @@ import { SPLICE_ADAPTATION_BY_KEY, SPLICE_UNNATURAL_STATS, computeSpliceSummary 
 import {
   isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle, resolveChoicePicks
 } from "../../constants/aeldari-chargen.mjs";
+import { isNecronRace } from "../../constants/necrons/chargen.mjs";
 import { DRUKHARI_KABALS, DRUKHARI_WYCH_CULTS, DRUKHARI_COVENS } from "../../constants/drukhari-factions.mjs";
 import { HARLEQUIN_ROLE_MASKS } from "../../constants/harlequin-masques.mjs";
 import { CH, APT_MAX, STEPS, ALIGNS, isAeldari, walksPaths, pathStepsUsed } from "./constants.mjs";
@@ -213,6 +214,10 @@ export function computeStepBlocker(app, step) {
     }
   }
   if (key === "align") {
+    if (isNecronRace(S.raceKey)) {
+      const nb = app._necronBundle?.();
+      return nb ? [nb.dynasty.name, nb.subrace.id !== "standard" ? nb.subrace.name : "", nb.echo.id !== "none" ? nb.echo.name : ""].filter(Boolean).join(" · ") : "Династия";
+    }
     if (!app._noAlign() && !["loyalist", "renegade", "heretic"].includes(S.align)) {
       return "Выберите мировоззрение";
     }
@@ -291,7 +296,7 @@ export function computeStepBlocker(app, step) {
     if (app._startingMiracle() && !S.miracle) return "Выберите стартовое Чудо Веры";
   }
   if (key === "aspirations") {
-    if (!isAeldariBranch(S.raceKey) || S.aelAspirationsEnabled) {
+    if ((!isAeldariBranch(S.raceKey) && !isNecronRace(S.raceKey)) || S.aelAspirationsEnabled) {
       const aspUn = app._aspirationFx?.().unresolved || [];
       if (aspUn.length) return `Стремление «${aspUn[0].name}»: ${aspUn[0].reason}`;
     }
@@ -344,6 +349,10 @@ export function computeStepSummary(app, step) {
     return [r?.label, S.subKey && (SUBRACES[S.subKey] || S.subKey), app.navigatorHouse?.name, spliceNote, (S.ynnariPast || S.harlequinPast) && RACES[S.ynnariPast || S.harlequinPast]?.label].filter(Boolean).join(" · ");
   }
   if (key === "align") {
+    if (isNecronRace(S.raceKey)) {
+      const nb = app._necronBundle?.();
+      return nb ? [nb.dynasty.name, nb.subrace.id !== "standard" ? nb.subrace.name : "", nb.echo.id !== "none" ? nb.echo.name : ""].filter(Boolean).join(" · ") : "Династия";
+    }
     if (isAeldariBranch(S.raceKey)) {
       const b = app._aeldariBundle();
       const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
@@ -383,6 +392,7 @@ export function computeStepSummary(app, step) {
   }
   if (key === "aspirations") {
     const div = app._divinationSelected?.().entry;
+    if (isNecronRace(S.raceKey) && !S.aelAspirationsEnabled) return div ? `Предск.: ${div.name}` : "Пропущено (опционально)";
     if (isAeldariBranch(S.raceKey) && !S.aelAspirationsEnabled) return div ? `Предск.: ${div.name}` : "Пропущено (опционально)";
     if (!app._aspirationsAllowed()) return div ? div.name : "Не выбираются";
     const list = app._aspirationSelectedList?.() || [];

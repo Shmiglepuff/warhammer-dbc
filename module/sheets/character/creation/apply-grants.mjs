@@ -16,7 +16,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     race, past, sub, arch, geneSeed, house, houseMutationKey,
     tradition, faith, divination, divFx, homeworld, hwFx,
     talentPicks, freeTalentPicks, psychicPicks, techPicks, skillPicks,
-    psyAwakeningOn, aeldariOrigin, aelBundle, gearPicks, gearLibraryPicks, gearPointPicks,
+    psyAwakeningOn, aeldariOrigin, aelBundle, necronBundle, gearPicks, gearLibraryPicks, gearPointPicks,
     gearUpgrades, gearExchanges, scopedGp
   } = ctx;
 
@@ -40,6 +40,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     cultFx?.grantTalents || [],
     house?.talents || [],
     aelBundle?.grantTalents || [],
+    necronBundle?.originTalents || [],
     nlx.talents
   );
   const removedTalents = [
@@ -181,7 +182,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
   const hwSkills = Array.isArray(hwFx?.skills) ? hwFx.skills : [];
   const loyalOriginSkills = loyalOriginObj?.skills ? [loyalOriginObj.skills] : [];
   let grantedSkills = await sheet._grantCreationSkills(
-    { race, past, sub, arch }, skillPicks, [...loyalOriginSkills, ...(cultFx?.grantSkills || []), ...houseSkills, ...(aelBundle?.grantSkills || []), ...nlx.skills, ...hwSkills]
+    { race, past, sub, arch }, skillPicks, [...loyalOriginSkills, ...(cultFx?.grantSkills || []), ...houseSkills, ...(aelBundle?.grantSkills || []), ...(necronBundle?.originSkills || []), ...nlx.skills, ...hwSkills]
   );
 
   if (appliedPaths.length) {

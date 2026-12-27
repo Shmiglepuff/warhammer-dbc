@@ -135,7 +135,7 @@ export const WEAPON_PROPERTIES = {
   },
 
   corrosive: {
-    key: "corrosive", label: "Разъедающее", en: "Corrosive", rating: true, cat: "both",
+    key: "corrosive", label: "Разъедающее", en: "Corrosive", rating: true, ratingDice: true, cat: "both",
     desc: "Разъедает броню кислотой. При попадании цель теряет X AP в этой части тела (после расчёта урона); избыток при AP 0 наносится как непоглощаемый C Dmg.",
     reminder: "🧪 Разъедающее (X): цель теряет X AP брони (избыток → непоглощ. C Dmg)",
     auto: { targetEffect: { kind: "corrosive" } }
@@ -698,6 +698,80 @@ export const WEAPON_PROPERTIES = {
     desc: "Разноцветное пламя Тзинча хаотично трансмутирует материю (Тзинч). +X Pen против бездушных существ и техники; уменьшает AP Укрытий на X до поглощения. ГМ может менять Критические Эффекты на сравнимые (трансмутации плоти/снаряжения).",
     reminder: "🔀 Перемены (X): +X Pen против бездушных/техники; −X AP Укрытий",
     auto: { change: true }
+  },
+
+  // ── 11 Свойств Оружия Некронов (Liber Aeternum, Гл. V) + Вечность ────────
+  gauss: {
+    key: "gauss", label: "Гаусс", en: "Gauss (X)", rating: true, cat: "both",
+    desc: "Послойно срывает материю на молекулярном уровне. При полном поглощении урона цель всё равно получает X E урона вместо 0 (при Экстремальном уроне — 1d5+X E вместо 1).",
+    reminder: "⚡ Гаусс (X): при полном поглощении — X E урона (при Экстр. — 1d5+X E)",
+    auto: { gauss: true }
+  },
+  hyperphase: {
+    key: "hyperphase", label: "Гиперфазное", en: "Hyperphase", rating: false, cat: "melee",
+    desc: "Лезвие вибрирует сквозь измерения (Фазовый Разрез): прорезает плотную броню и (с талантом Гиперфазное Рассечение) игнорирует силовые поля ниже 1–50.",
+    reminder: "☥ Гиперфазное: фазовый разрез сквозь броню и щиты",
+    auto: { hyperphase: true }
+  },
+  enmitic: {
+    key: "enmitic", label: "Энмитическое", en: "Enmitic (X)", rating: true, cat: "both",
+    desc: "Разрушает молекулярные связи цели: наносит +X дополнительного урона по органике и плотной броне (или переброс 1 на костях урона).",
+    reminder: "☣ Энмитическое (X): молекулярная дестабилизация (+X по органике)",
+    auto: { enmitic: true }
+  },
+  synaptic: {
+    key: "synaptic", label: "Синаптическое", en: "Synaptic", rating: false, cat: "ranged",
+    desc: "Выжигает нервные синапсы (Смертоуказатели): игнорирует негерметичную броню по органике; при 2+ СУ цель проходит тест T или Оглушена на 1 раунд.",
+    reminder: "🧠 Синаптическое: удар по нервной системе (Оглушение при 2+ СУ)",
+    auto: { synaptic: true }
+  },
+  transdimensional: {
+    key: "transdimensional", label: "Транспространственное", en: "Transdimensional", rating: false, cat: "both",
+    desc: "Изгоняет куски материи в карманное измерение: игнорирует обычные укрытия и не-фазовые силовые поля.",
+    reminder: "🌀 Транспространственное: игнорирует укрытия и обычные щиты",
+    auto: { transdimensional: true, ignoreShield: true }
+  },
+  noctilith: {
+    key: "noctilith", label: "Ноктилитовое", en: "Noctilith (X)", rating: true, cat: "both",
+    desc: "Подавляет Имматериум: снижает Пси-Рейтинг в зоне (до −X), игнорирует Daemonic AP и наносит +X урона демонам и псайкерам.",
+    reminder: "◼ Ноктилитовое (X): гасит Варп (−X ПР, +X по демонам/псайкерам)",
+    auto: { noctilith: true }
+  },
+  entropic: {
+    key: "entropic", label: "Энтропийное", en: "Entropic (X)", rating: true, cat: "both",
+    desc: "Вызывает стремительный распад неорганики и брони: при попадании снимает X AP с поражённой зоны и блокирует ремонт/Живой Металл.",
+    reminder: "🧪 Энтропийное (X): −X AP брони цели",
+    auto: { entropic: true, targetEffect: { kind: "corrosive" } }
+  },
+  antiArmour: {
+    key: "antiArmour", label: "Бронебойное", en: "Anti-Armour (X)", rating: true, cat: "both",
+    desc: "Усиленное пробитие тяжёлых корпусов: +X Pen против техники, Machine и Сверхброни.",
+    reminder: "🛡 Бронебойное (X): +X Pen по технике, Machine и Сверхброне",
+    auto: { antiArmour: true }
+  },
+  quantumLock: {
+    key: "quantumLock", label: "Квантовый Захват", en: "Quantum Lock", rating: false, cat: "both",
+    desc: "При попадании фиксирует цель в фазовой решётке: запрещает фазирование, телепортацию и снижает Dodge на −20 до конца следующего раунда.",
+    reminder: "🔒 Квантовый Захват: блок фазирования/телепорта, −20 Dodge",
+    auto: { quantumLock: true }
+  },
+  solarFlare: {
+    key: "solarFlare", label: "Солнечная Вспышка", en: "Solar Flare", rating: false, cat: "ranged",
+    desc: "Ослепляющий выброс звёздной плазмы: игнорирует дым/тьму и накладывает Blinding (1) на цель (P −10).",
+    reminder: "☀ Солнечная Вспышка: игнор тьмы/дыма + Blinding (1)",
+    auto: { solarFlare: true }
+  },
+  voidSever: {
+    key: "voidSever", label: "Разрыв Пустоты", en: "Void-Sever", rating: false, cat: "both",
+    desc: "Рассекает пространственно-силовые барьеры: полностью игнорирует силовые поля и пустотные щиты.",
+    reminder: "✦ Разрыв Пустоты: игнорирует силовые и пустотные щиты",
+    auto: { voidSever: true, ignoreShield: true }
+  },
+  eternity: {
+    key: "eternity", label: "Вечность", en: "Eternity", rating: false, cat: "both",
+    desc: "Древняя фазовая матрица оружия Некронов: полностью игнорирует любые силовые поля.",
+    reminder: "☥ Вечность: игнорирует Силовые Поля",
+    auto: { ignoreShield: true, eternity: true }
   }
 };
 

@@ -36,6 +36,7 @@ const BOOK_ROOTS = {
   machines:           /^DoomBC Machines$/i,
   mechanicum:         /^(?:Механикум и Сервиторы|Арсенал Механикум|Механикум)$/i,
   deathcult:          /^(?:Ассасин и Культ Смерти|Культ[ы]? Смерти)$/i,
+  necrons:            /^(?:Liber Aeternum|Книга Некронтир|Книга Некрон|Некронтир|Некроны)$/i,
   houserules:         /^Хоумрулы$/i
 };
 const AELDARI_ROOT = /Азуриан|Аэльдари|Эльдар|Арлекин|Иннари|Экзодит|Корсар|Курноус|Друкхари|Drukhari|Гемункул|Кабал|Культ Ведьм/i;
@@ -85,6 +86,10 @@ export async function nameSets() {
   const NLL = await import("../constants/nightlords-library.mjs");
   const LOY = await import("../constants/loyalists.mjs");
   const IMP = await import("../constants/imperial-arsenal.mjs");
+  const NCR_CORE = await import("../constants/necrons/core.mjs");
+  const NCR_EL   = await import("../constants/necrons/elites.mjs");
+  const NCR_ARS  = await import("../constants/necrons/arsenal.mjs");
+  const NCR_ARC  = await import("../constants/necrons/arcana.mjs");
   _sets = {
     noctis: new Set([
       ...typed(NLL.NL_TALENTS_LIBRARY, "talent"),
@@ -96,6 +101,15 @@ export async function nameSets() {
       ...typed(NLL.NL_CRYPTEK_RITES, "techPower"),
       ...typed(NLL.NL_BESTIARY, "character"),
       ...nested(NLL.NL_ELITES)
+    ]),
+    necrons: new Set([
+      ...typed(NCR_CORE.NECRON_CORE_TRAITS_LIBRARY, "trait"),
+      ...typed([NCR_EL.NECRO_FRAME_TRAIT, NCR_EL.NECRO_CARAPACE_TRAIT, ...NCR_EL.NECRO_STAGE_TRAITS], "trait"),
+      ...typed([...NCR_ARS.NECRON_WEAPONS, ...NCR_ARS.NECRON_GRENADES], "weapon"),
+      ...typed(NCR_ARS.NECRON_ARTIFACTS, "gear"),
+      ...typed(NCR_ARS.NECRON_SHIELDS, "forcefield"),
+      ...typed(NCR_ARC.NECRON_ARCANA_LIBRARY, "techPower"),
+      ...nested(NCR_EL.NECRON_ELITES)
     ]),
     throne: new Set([
       ...typed(LOY.LOYALIST_TALENTS_LIBRARY, "talent"),
@@ -135,6 +149,7 @@ export function bookOf(doc, packName, rootName, sets) {
   const t = sourceText(doc);
 
   if (s.houserule || /^Хоумрул/i.test(src) || BOOK_ROOTS.houserules.test(root)) return "houserules";
+  if (/Liber Aeternum|Книга Некронтир|Книга Некрон/i.test(t) || BOOK_ROOTS.necrons.test(root) || inSet(sets?.necrons, doc, packName)) return "necrons";
   if (/Liber Noctis/i.test(t) || BOOK_ROOTS.noctis.test(root) || inSet(sets?.noctis, doc, packName)) return "noctis";
   if (/Жаб(ья|ьей) Книг/i.test(t) || BOOK_ROOTS.toad.test(root)) return "toad";
   if (/Книг[аиуе] Трона/i.test(t) || BOOK_ROOTS.throne.test(root) || inSet(sets?.throne, doc, packName)) return "throne";

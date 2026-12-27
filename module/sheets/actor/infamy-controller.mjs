@@ -20,7 +20,7 @@ export class InfamyControllerMixin {
   /** Лоялист-персонаж (кроме Аэльдари без Добродетели): Очки Судьбы Книги Трона. */
   get _infamyLoyal() {
     const s = this.actor.system;
-    return this.actor.type === "character" && s.alignment === "loyalist" && !AELDARI_NO_VIRTUE.has(s.race);
+    return this.actor.type === "character" && s.alignment === "loyalist" && !AELDARI_NO_VIRTUE.has(s.race) && s.race !== "necron";
   }
 
   get _infamyKey() {
@@ -80,7 +80,7 @@ export class InfamyControllerMixin {
       return spendDeadMight(this.actor, abilityKey);
     }
     const s = this.actor.system;
-    const isStandard = this.actor.type === "character" && !this._infamyLoyal && (AELDARI_NO_VIRTUE.has(s.race) || s.alignment !== "heretic");
+    const isStandard = this.actor.type === "character" && !this._infamyLoyal && (AELDARI_NO_VIRTUE.has(s.race) || s.race === "necron" || s.alignment !== "heretic");
     if (isStandard) return spendStandardFate(this.actor, abilityKey);
     return spendInfamy(this.actor, abilityKey, {
       godKey: this._infamyKey,

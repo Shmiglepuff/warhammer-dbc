@@ -97,6 +97,17 @@ function detectFromStructuredDamage(data) {
   return null;
 }
 
+/** Проверить наличие черты Reanimation Protocols / Живой Металл (Liber Aeternum). */
+export function actorHasReanimationProtocols(actor) {
+  if (!actor) return false;
+  if (actor.system?.race === "necron") return true;
+  return findItemsBySlugOrPattern(actor, {
+    slug: "reanimationProtocols",
+    pattern: /Reanimation\s*Protocol|Реанимационн[а-яё]*\s+Протокол|Живой\s+Металл|Living\s+Metal/i,
+    types: ["trait", "ability"]
+  }).length > 0;
+}
+
 /** Получить рейтинг Регенерации: Math.max(черта Regeneration (X), haemActive.regen, implantRegen). */
 export function getRegenerationRating(actor) {
   if (!actor) return 0;
@@ -201,9 +212,42 @@ export async function resolveRegenerationTick(actor, opts = {}) {
   const prevWounds = Number(actor?.system?.wounds?.value) || 0;
   const maxWounds = Number(actor?.system?.wounds?.max) || 0;
   const prevCritical = Number(actor?.system?.wounds?.critical) || 0;
-  const rating = getRegenerationRating(actor);
+  const baseRating = getRegenerationRating(actor);
+  const hasReanimation = actorHasReanimationProtocols(actor);
+  const isNecron = actor?.system?.race === "necron";
+  const rating = baseRating;
 
-  if (rating <= 0) {
+  // Авто-Живой Металл для Некронов (Liber Aeternum, Гл. I: 1d5 / 1d5+2 / 1d10 без теста, кап +4, блок антирегена).
+  if (isNecron && prevWounds > 0 && prevWounds < maxWounds) {
+    const nf = (typeof actor.getFlag === "function" ? actor.getFlag("warhammer-dbc", "necron") : actor.flags?.["warhammer-dbc"]?.necron) || {};
+    if (nf.antiRegenLocked) {
+      if (!opts.dryRun) await applyActorUpdates(actor, { "flags.warhammer-dbc.necron.antiRegenLocked": false }, { dryRun: false });
+      return {
+        triggered: true, suppressed: true, success: false, healed: 0, critHealed: 0,
+        prevWounds, nextWounds: prevWounds, prevCritical, nextCritical: prevCritical,
+        roll: null, threshold: 0, updates: { "flags.warhammer-dbc.necron.antiRegenLocked": false },
+        note: "Живой Металл заблокирован в этом ходу (антиреген Melta/Corrosive/Distortion/Крит 5+/Haywire 5+)."
+      };
+    }
+    const shellId = String(nf.shellId || "awakened");
+    const formula = (shellId === "throne" || shellId === "sovereign")
+      ? "1d10"
+      : ((shellId === "guard" || shellId === "royal" || shellId === "overlord") ? "1d5+2" : "1d5");
+    const protoExtra = nf.activeProtocol?.id === "eternal_legion" ? (nf.activeProtocol.dir === "dir2" ? 2 : 1) : 0;
+    const dice = await evaluateDice(formula, { rollFn: opts.rollFn });
+    const healAmt = Math.min(maxWounds - prevWounds, dice.total + Math.min(4, protoExtra));
+    const nextW = prevWounds + healAmt;
+    const updates = { "system.wounds.value": nextW };
+    await applyActorUpdates(actor, updates, { dryRun: opts.dryRun });
+    return {
+      triggered: true, suppressed: false, success: true, healed: healAmt, critHealed: 0,
+      prevWounds, nextWounds: nextW, prevCritical, nextCritical: prevCritical,
+      roll: dice.total, rollObj: dice.roll, threshold: 0, updates,
+      note: `Живой Металл (${formula}${protoExtra ? ` +${protoExtra}` : ""}): восстановлено +${healAmt} Ран (${prevWounds} → ${nextW}/${maxWounds}).`
+    };
+  }
+
+  if (rating <= 0 && !hasReanimation) {
     return {
       triggered: false,
       suppressed: false,
@@ -371,5 +415,56 @@ export async function resolveRegenerationTick(actor, opts = {}) {
     test,
     updates,
     note
+  };
+}
+
+/**
+ * Тик Живого Металла некронской техники (Liber Aeternum, Гл. VIII):
+ * обычная техника — 1 Стр./ход (или 1d5 у тяжёлых/титанических: Size >= 4 / Монолит / Тессеракт).
+ */
+export async function resolveVehicleNecrodermisTick(actor, opts = {}) {
+  const empty = {
+    triggered: false, success: false, healed: 0, critHealed: 0,
+    prevStructure: Number(actor?.system?.structure?.value) || 0,
+    nextStructure: Number(actor?.system?.structure?.value) || 0,
+    prevCritical: Number(actor?.system?.structure?.critical) || 0,
+    nextCritical: Number(actor?.system?.structure?.critical) || 0,
+    roll: null, threshold: 0, updates: {}, note: ""
+  };
+  if (!actor || actor.type !== "vehicle") return empty;
+  const der = actor.system?.derived || {};
+  const trait = findItemsBySlugOrPattern(actor, {
+    slug: "necrodermisVehicle",
+    pattern: /Живой\s+Металл|Техника\s+из\s+некродермиса|Living\s+Metal|Necrodermis/i,
+    types: ["vehicleTrait", "trait", "ability"]
+  })[0];
+  if (!trait && !der.traitFlags?.necrodermis) return empty;
+
+  const prevStructure = Number(actor.system?.structure?.value) || 0;
+  const maxStructure = Number(der.structureMax ?? actor.system?.structure?.max) || 0;
+  const prevCritical = Number(actor.system?.structure?.critical) || 0;
+  const missing = Math.max(0, maxStructure - prevStructure);
+  if (missing <= 0) return empty;
+
+  const size = Number(actor.system?.size) || 0;
+  const isHeavy = size >= 4 || /монолит|тессеракт|обелиск|seraptek|monolith|vault/i.test(String(actor.name || ""));
+  let healAmt = 1;
+  let roll = null;
+  let rollObj = null;
+  if (isHeavy) {
+    const dice = await evaluateDice("1d5", { rollFn: opts.rollFn });
+    healAmt = dice.total;
+    roll = dice.total;
+    rollObj = dice.roll;
+  }
+  const healed = Math.min(missing, healAmt);
+  const nextStructure = prevStructure + healed;
+  const updates = { "system.structure.value": nextStructure };
+  await applyActorUpdates(actor, updates, { dryRun: opts.dryRun });
+  return {
+    triggered: true, success: true, healed, critHealed: 0,
+    prevStructure, nextStructure, prevCritical, nextCritical: prevCritical,
+    roll, rollObj, threshold: 0, updates,
+    note: `Живой Металл техники (${isHeavy ? "1d5" : "1"}): Структура +${healed} (${prevStructure} → ${nextStructure}/${maxStructure}).`
   };
 }

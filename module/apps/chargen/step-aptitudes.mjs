@@ -4,6 +4,7 @@
 import { CHARACTERISTICS, APTITUDES } from "../../constants/characteristics.mjs";
 import { CHAR_APTITUDES, CHAR_COST, SKILL_COST, aptitudeCat, virtueXpModeEnabled } from "../../constants/advancement.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF, groupSkillKeyOf } from "../../constants/skills.mjs";
+import { isNecronRace } from "../../constants/necrons/chargen.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { CH, APT_MAX, APT_CHAR_KEYS, APT_SPEC_META, APT_CHAR_ICON, APT_PRESETS } from "./constants.mjs";
 
@@ -82,8 +83,9 @@ export class CharGenAptitudesMixin {
       if (v) bon[k] = (bon[k] || 0) + v;
     }
     const isPariah = ["pariah", "stunted"].includes(S.subKey);
+    const isNec = isNecronRace(S.raceKey);
     const pastKey = this._pastKey();
-    const isPsyker = !isPariah && Boolean(
+    const isPsyker = !isPariah && !isNec && Boolean(
       arch?.isPsyker || S.subKey === "grayman"
       || (S.raceKey === "halfEldar" && S.subKey !== "grayman" && S.halfEldarPsyker && S.halfEldarPsyker !== "none")
       || S.ynnariRevenant || S.psyAwakening
@@ -92,14 +94,20 @@ export class CharGenAptitudesMixin {
       || (S.psyPicks?.length > 0)
     );
     const isTech = Boolean(
-      arch?.isTechpriest || arch?.race === "mechanicus" || arch?.grantsWarPlate || arch?.grantsImplants || (S.techPicks?.length > 0)
+      arch?.isTechpriest || arch?.isCryptek || arch?.race === "mechanicus" || arch?.grantsWarPlate || arch?.grantsImplants || (S.techPicks?.length > 0)
     );
     const blocked = new Set(["general"]);
-    if (!isPsyker) blocked.add("psyker");
+    if (!isPsyker || isNec) blocked.add("psyker");
 
     const eligible = Object.keys(APTITUDES).filter(k => !blocked.has(k));
     const score = Object.fromEntries(eligible.map(k => [k, 0]));
     const bump = (k, pts) => { if (k && k in score) score[k] += pts; };
+
+    if (isNec) {
+      const necBundle = this._necronBundle?.();
+      for (const a of (arch?.recommendedAptitudes || [])) bump(a, 120);
+      for (const a of (necBundle?.aptitudes || [])) bump(String(a).toLowerCase(), 110);
+    }
 
     if (isPsyker) { bump("psyker", 50); bump("wp", 28); }
     if (isTech) { bump("tech", 45); bump("int", 25); bump("knowledge", 20); }
@@ -278,12 +286,15 @@ export class CharGenAptitudesMixin {
       if (v) bon[k] = (bon[k] || 0) + v;
     }
     const isPariah = S.subKey === "pariah" || S.subKey === "stunted";
+    const isNec = isNecronRace(S.raceKey);
+    const noPsy = isPariah || isNec;
+    const noPsyTip = isNec ? "Недоступно для Некронов (Бездушная Оболочка)" : "Недоступно для Парии / Урезанного";
 
     const presetsHtml = APT_PRESETS.map(p => {
-      const blockedPreset = isPariah && p.key === "psyker";
+      const blockedPreset = noPsy && p.key === "psyker";
       const active = !blockedPreset && picks.size === p.apts.length && p.apts.every(a => picks.has(a));
       const tip = blockedPreset
-        ? "Недоступно для Парии / Урезанного"
+        ? noPsyTip
         : `${p.label}: ${p.apts.map(a => APTITUDES[a] || a).join(", ")}`;
       return `<button type="button" class="cg-raw cg-apt-preset ${active ? "on" : ""} ${blockedPreset ? "is-disabled" : ""}" data-apt-preset="${esc(p.key)}"${blockedPreset ? " disabled" : ""} data-tooltip="${esc(tip)}">
         <i class="fa-solid ${p.icon}"></i><span>${esc(p.label)}</span></button>`;
@@ -308,17 +319,17 @@ export class CharGenAptitudesMixin {
     }).join("");
 
     const specCards = APT_SPEC_META.map(m => {
-      const locked = isPariah && m.key === "psyker";
+      const locked = noPsy && m.key === "psyker";
       const on = !locked && picks.has(m.key);
       const syns = (on || locked) ? "" : this._aptSynergyHtml(m.key, picksArr, swapTarget, previewSkills);
       const tip = locked
-        ? "Недоступно для Парии / Урезанного"
+        ? noPsyTip
         : (!on && full && swapTarget ? `Клик заменит «${APTITUDES[swapTarget] || swapTarget}»` : "");
       return `<a class="cg-apt-card ${on ? "on" : ""} ${!on && !locked && full ? "swap-ready" : ""} ${locked ? "is-disabled" : ""}" data-apt="${m.key}"${locked ? ` aria-disabled="true" style="opacity:.45;cursor:not-allowed;"` : ""} ${tip ? `data-tooltip="${esc(tip)}"` : ""}>
         <span class="cg-apt-ico"><i class="fa-solid ${locked ? "fa-lock" : m.icon}"></i></span>
         <span class="cg-apt-tx">
           <b>${esc(APTITUDES[m.key])}</b>
-          <small>${esc(locked ? "Заблокировано субрасой" : m.hint)}</small>
+          <small>${esc(locked ? (isNec ? "Заблокировано (Бездушная Оболочка)" : "Заблокировано субрасой") : m.hint)}</small>
           ${syns}
         </span>
         <span class="cg-apt-chk"><i class="fa-solid ${locked ? "fa-ban" : on ? "fa-check" : (full ? "fa-arrows-rotate" : "fa-check")}"></i></span>

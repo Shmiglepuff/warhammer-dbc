@@ -90,6 +90,7 @@ const SEED_CODE_FILES = [
   "seed/libraries/nightlords-implants.mjs",
   "seed/libraries/arsenal-equipment.mjs",
   "seed/libraries/arsenal-powers.mjs",
+  "seed/libraries/necrons.mjs",
   "constants/void-adversaries-data.mjs", "seed/void-squadron.mjs",
   "seed/libraries/void-adversaries.mjs",
   "seed/libraries/void-beasts.mjs",

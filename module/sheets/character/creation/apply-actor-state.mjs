@@ -7,6 +7,7 @@ import { CREATION_ROLL_CHARS } from "../shared.mjs";
 import { imperialFaithByKey } from "../../../constants/imperial-faith.mjs";
 import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle } from "../../../constants/aeldari-chargen.mjs";
+import { isNecronRace, computeNecronOriginBundle } from "../../../constants/necrons/chargen.mjs";
 import { resolveHomeworldEffects } from "../../../constants/homeworlds.mjs";
 import { applyCharShifts, charShiftBudget, parseFateRollTable, evaluateFateRoll, SEER_PATH_KEYS } from "../../../apps/chargen/constants.mjs";
 import { fastLearnerPctFromCreation, applyFastLearnerXp } from "../../../constants/fast-learner.mjs";
@@ -26,7 +27,7 @@ export function prepareCreationContext(sheet, params) {
     gearPicks = null, gearLibraryPicks = null, skillPicks = null, talentPicks = null,
     freeTalentPicks = null, psychicPicks = null, techPicks = null,
     navigatorHouse = null, spliceAdaptations = null,
-    infValue = null, gearPointPicks = null, loyal = null, aeldariOrigin = null,
+    infValue = null, gearPointPicks = null, loyal = null, aeldariOrigin = null, necronOrigin = null,
     archCharPicks = null, subCharPicks = null,
     fateRollValue = null, archCorRollValue = null, halfEldarChoices = null,
     eldanarFriendlyChars = null, eldanarFriendlySkills = null,
@@ -36,6 +37,8 @@ export function prepareCreationContext(sheet, params) {
   const { race, arch, sub, past, pastKey } =
     sheet._resolveCreation({ raceKey, subraceKey, archKey, ynnariPast, harlequinPast });
   const isAelBranch = isAeldariBranch(raceKey);
+  const isNec = isNecronRace(raceKey);
+  const necronBundle = isNec ? computeNecronOriginBundle(necronOrigin || {}, { arch }) : null;
   const aelEffBranch = isAelBranch
     ? effectiveAeldariBranch(raceKey, raceKey === "ynnari" ? ynnariPast : harlequinPast)
     : "";
@@ -77,12 +80,12 @@ export function prepareCreationContext(sheet, params) {
     startingXp, charMode, charRolls, charShifts, aptitudes, aspirations, divination, homeworld,
     faith, geneSeed, paths, activePathKey,
     gearPicks, gearLibraryPicks, skillPicks, talentPicks, freeTalentPicks, psychicPicks, techPicks,
-    navigatorHouse, spliceAdaptations, infValue, gearPointPicks, loyal, aeldariOrigin,
+    navigatorHouse, spliceAdaptations, infValue, gearPointPicks, loyal, aeldariOrigin, necronOrigin,
     fateRollValue, archCorRollValue, halfEldarChoices,
     eldanarFriendlyChars, eldanarFriendlySkills,
     gearUpgrades, gearExchanges, scopedGp,
     race, arch, sub, past, pastKey,
-    isAelBranch, aelEffBranch, aelBundle, psyAwakeningOn, ynnariRevenantOn, aelPrBonus, drukhariDropImm,
+    isAelBranch, isNec, necronBundle, aelEffBranch, aelBundle, psyAwakeningOn, ynnariRevenantOn, aelPrBonus, drukhariDropImm,
     aspirList, aspFx, divFx, hwResolved, hwFx, house, houseMutationKey, tradition, hePsyClass
   };
 }
@@ -93,8 +96,8 @@ export async function applyCreationActorState(sheet, ctx) {
   const {
     raceKey, subraceKey, alignment, ynnariPast, harlequinPast, startingXp,
     charRolls, charShifts, aptitudes, divination, homeworld, faith, geneSeed,
-    paths, activePathKey, infValue, loyal, aeldariOrigin, fateRollValue, archCorRollValue, spliceAdaptations,
-    race, arch, sub, past, pastKey, isAelBranch, aelBundle, psyAwakeningOn,
+    paths, activePathKey, infValue, loyal, aeldariOrigin, necronOrigin, fateRollValue, archCorRollValue, spliceAdaptations,
+    race, arch, sub, past, pastKey, isAelBranch, isNec, necronBundle, aelBundle, psyAwakeningOn,
     ynnariRevenantOn, aelPrBonus, drukhariDropImm, aspirList, aspFx, divFx,
     hwResolved, hwFx, house, tradition, hePsyClass
   } = ctx;
@@ -102,7 +105,7 @@ export async function applyCreationActorState(sheet, ctx) {
   const updates = {
     "system.race":           raceKey,
     "system.subrace":        subraceKey || "",
-    "system.alignment":      isAelBranch ? "" : (alignment || "loyalist"),
+    "system.alignment":      (isAelBranch || isNec) ? "" : (alignment || "loyalist"),
     "system.archetype":      arch?.name || "",
     "system.navigatorHouse": house?.name || "",
     "system.ynnariPast":     raceKey === "ynnari" ? (ynnariPast || "") : "",
@@ -139,6 +142,43 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["system.possessed"] = false;
     updates["flags.warhammer-dbc.ynnariRevenant"] = Boolean(ynnariRevenantOn);
     updates["flags.warhammer-dbc.psyAwakening"]   = Boolean(psyAwakeningOn);
+  }
+  if (isNec && necronBundle) {
+    updates["system.virtue"]    = "";
+    updates["system.patronGod"] = "";
+    updates["system.possessed"] = false;
+    updates["system.isPsyker"]  = false;
+    const prevNec = getFlagSafe(actor, "warhammer-dbc", "necron") || {};
+    const crStart = arch?.isCryptek ? (Number(arch.cryptekRank) || 1) : 0;
+    updates["flags.warhammer-dbc.necron"] = {
+      ...prevNec,
+      isNecron: true,
+      dynasty: necronBundle.dynasty.id,
+      subraceId: necronBundle.subrace.id,
+      destroyerChassis: necronBundle.subraceChassis?.id || "",
+      echoId: necronBundle.echo.id,
+      shellId: necronBundle.shell?.id || "awakened",
+      discipline: arch?.isCryptek ? (necronBundle.discipline?.id || "technomancy") : "",
+      cr: crStart,
+      principle: necronBundle.principle.id,
+      quirk: necronBundle.quirk?.id || "",
+      livingMetal: Number(necronBundle.startingLm) || 0,
+      flayer: Number(necronBundle.curses?.flayer) || 0,
+      destroyer: Number(necronBundle.curses?.destroyer) || 0,
+      degradation: Number(necronBundle.curses?.degradation) || 0
+    };
+    if (arch?.isCryptek) {
+      updates["flags.warhammer-dbc.cryptek"] = {
+        cr: crStart,
+        focus: "comm",
+        chair: "none",
+        pariahTitle: Boolean(necronBundle.pariahMandate),
+        nodalSpent: 0,
+        pulsesSpent: 0,
+        workshopRank: 1,
+        livingMetal: Number(necronBundle.startingLm) || 0
+      };
+    }
   }
   updates["system.eldanarFriendlyChars"] = (subraceKey === "eldanar" && Array.isArray(ctx.eldanarFriendlyChars))
     ? [...new Set(ctx.eldanarFriendlyChars)].slice(0, 3) : [];
@@ -233,7 +273,7 @@ export async function applyCreationActorState(sheet, ctx) {
 
   let rolledStartCor = 0;
   const extraCorMod = (Number(aspFx?.cor) || 0) + (Number(divFx?.cor) || 0);
-  if (raceKey === "harlequin") {
+  if (raceKey === "harlequin" || isNec) {
     updates["system.corruption.value"] = 0;
   } else if (!(actor.system.corruption?.value > 0)) {
     const isEldanar = subraceKey === "eldanar";
@@ -272,7 +312,7 @@ export async function applyCreationActorState(sheet, ctx) {
     }
   }
 
-  if (raceKey === "drukhari") {
+  if (raceKey === "drukhari" || isNec) {
     updates["system.insanity.value"] = 0;
   } else if ((["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey))
       && !getFlagSafe(actor, "warhammer-dbc", "crystalMindHalved")) {
@@ -346,7 +386,18 @@ export async function applyCreationActorState(sheet, ctx) {
   }
 
   let rolledRaceFate = null;
-  if (race?.fateRoll && raceKey !== "drukhari") {
+  if (isNec) {
+    const rawFateMax = Number(actor._source?.system?.fate?.max ?? actor.system.fate?.max) || 0;
+    const rawFateBase = Number(actor._source?.system?.fate?.base ?? actor.system.fate?.base) || 0;
+    if (rawFateMax === 0 && rawFateBase === 0) {
+      const infInit = Math.max(10, Number(infValue) || 20);
+      const epInit = Math.max(1, Math.floor(infInit / 10)) + (necronBundle?.dynasty?.id === "ithakas" ? 1 : 0);
+      rolledRaceFate = epInit;
+      updates["system.fate.base"] = epInit;
+      updates["system.fate.max"] = epInit;
+      updates["system.fate.value"] = epInit;
+    }
+  } else if (race?.fateRoll && raceKey !== "drukhari") {
     const rawFateMax = Number(actor._source?.system?.fate?.max ?? actor.system.fate?.max) || 0;
     const rawFateBase = Number(actor._source?.system?.fate?.base ?? actor.system.fate?.base) || 0;
     if (rawFateMax === 0 && rawFateBase === 0) {
@@ -395,6 +446,11 @@ export async function applyCreationActorState(sheet, ctx) {
       }
     }
   }
+  if (necronBundle?.charMods) {
+    for (const [k, v] of Object.entries(necronBundle.charMods)) {
+      if (rawBaseAccum[k] != null && v) rawBaseAccum[k] += Number(v) || 0;
+    }
+  }
   for (const src of [aspFx?.chars, divFx?.chars, hwFx?.chars]) {
     for (const [k, v] of Object.entries(src || {})) {
       if (rawBaseAccum[k] != null && v) rawBaseAccum[k] += Number(v) || 0;
@@ -431,11 +487,14 @@ export async function applyCreationActorState(sheet, ctx) {
     baseStartXp != null ? applyFastLearnerXp(baseStartXp, flPct).total : 0,
     Number(actor.system.experience?.total) || 0
   );
-  const loyalInfCap = (alignment === "loyalist" && !isAelBranch && raceKey !== "sslyth")
+  const loyalInfCap = (alignment === "loyalist" && !isAelBranch && !isNec && raceKey !== "sslyth")
     ? (effTotalXp >= 20000 ? 65 : 60)
-    : Infinity;
+    : (isNec ? 60 : Infinity);
   if (infValue != null && (chars.inf?.base || 0) === 0) {
     updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, Number(infValue) || 0);
+  } else if (arch?.infBase != null && (chars.inf?.base || 0) === 0) {
+    const infTotal = Math.max(0, Number(arch.infBase) + (Number(necronBundle?.infMod) || 0) + (Number(hwFx?.infBonus) || 0) + (Number(aspFx?.inf) || 0));
+    updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, infTotal);
   } else if (arch?.infRoll && (chars.inf?.base || 0) === 0) {
     const bestOf = Math.max(1, Number(sub?.infBestOf) || 1);
     let infv = 0;
@@ -453,7 +512,7 @@ export async function applyCreationActorState(sheet, ctx) {
   }
 
   if (Array.isArray(aptitudes) && aptitudes.length) {
-    const cleanApts = [...new Set(aptitudes.map(x => aptitudeKey(x)).filter(k => k && k !== "general"))].slice(0, 8);
+    const cleanApts = [...new Set(aptitudes.map(x => aptitudeKey(x)).filter(k => k && k !== "general" && (!isNec || k !== "psyker")))].slice(0, 8);
     if (cleanApts.length) updates["system.aptitudes"] = cleanApts;
   }
 

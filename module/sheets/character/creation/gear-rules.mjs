@@ -99,6 +99,8 @@ const BOOK_FOLDER_PREFIXES = new Set([
   "doombc machines",
   "механикум и сервиторы",
   "ассасин и культ смерти",
+  "liber aeternum",
+  "книга некронтир",
   "хоумрулы"
 ]);
 
@@ -341,14 +343,15 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const harlequin = isHarlequin || isYnnari || (!isHalfEldar && has(/harlequin|арлекин/));
   const aeldari = isAzuriane || isExodite || isHarlequin || isYnnari || halfEldarAeldariArch
     || (!isHalfEldar && !isDrukhari && has(/aeldari|eldar|эльдар|азуриан|ynnari|иннари|exodite|экзодит/));
+  const isNecron = raceKey === "necron" || /necron|некрон/.test(raceLabel);
   const anyEldar = drukhari || harlequin || aeldari;
   const align = String(context.align || "").toLowerCase();
   const heretic = align === "heretic" || has(/хаос|еретик|варп-кузнец|темн[а-я]*\s+механик/);
   const renegade = align === "renegade" || has(/ренегат|еретех/);
   const chaos = heretic || renegade || has(/chaos/);
-  // Общечеловеческий базовый арсенал корбука (root === "имперское") доступен всем не-Аэльдари (вкл. Еретиков),
+  // Общечеловеческий базовый арсенал корбука (root === "имперское") доступен всем не-Аэльдари и не-Некронам (вкл. Еретиков),
   // а чисто лоялистские ордены (Сороритас, Кустодес, Сёстры Безмолвия, Серые Рыцари) отсекаются отдельными замками ниже.
-  const humanCore = !anyEldar || isHalfEldar;
+  const humanCore = (!anyEldar && !isNecron) || isHalfEldar || String(context.archKey || "") === "necExile";
   const imperial = humanCore && !heretic;
   const nightLords = context.legion === "VIII" || context.cultLegion === "VIII"
     || /^nl\d+/i.test(String(context.archKey || ""))
@@ -380,7 +383,7 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const itemNightLords = rawBookFolder === "liber noctis" || sys.book === "noctis"
     || /повелител[а-яё]*\s+ночи|нострам/i.test(pathJoined);
   const itemGreyKnights = path.includes("арсенал серых рыцарей") || /эгида|немезис/.test(itemName);
-  const itemNecron = /гробнич|некрокузнец|некрон/.test(pathJoined) || cat === "necrodermal";
+  const itemNecron = sys.book === "necrons" || rawBookFolder === "liber aeternum" || rawBookFolder === "книга некронтир" || /гробнич|некрокузнец|некрон/.test(pathJoined) || cat === "necrodermal";
   const itemCustodes = !!sys.auramite || /адептус кустодес|кустодес|аурамит/.test(`${pathJoined} ${itemName}`);
   const itemLegionP = isLegionPrimarisWeapon(doc);
   const itemAstartes = itemLegionP || root === "астартес" || /астартес|\(легион\)|\bl\.\s|легиона(?![а-яё])/.test(`${pathJoined} ${itemName}`);
@@ -441,9 +444,14 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
     addReason("Примарис: Legion (P) −1");
   }
 
+  if (isNecron && itemNecron && base >= 4) {
+    shift -= 3;
+    addReason("Арсенал Гробницы −3");
+  }
+
   return {
     base, rarity: Math.max(-2, base + shift), shift, foreign: shift > 0, reason,
-    actor: { custodes, astartes, primaris, drukhari, harlequin, aeldari, anyEldar, chaos, heretic, renegade, humanCore, imperial, nightLords, greyKnight, mechanicus, skitarii, necrosmith, psyker, has },
+    actor: { custodes, astartes, primaris, drukhari, harlequin, aeldari, anyEldar, necron: isNecron, chaos, heretic, renegade, humanCore, imperial, nightLords, greyKnight, mechanicus, skitarii, necrosmith, psyker, has },
     item: { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemExodite, itemAeldari, itemAnyEldar, itemNightLords, itemGreyKnights, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos }
   };
 }
@@ -458,7 +466,7 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (req.rarity != null && eff.rarity > req.rarity) return false;
   if (req.kind === "melee" && sys.weaponClass !== "melee") return false;
   if (req.kind === "ranged" && sys.weaponClass === "melee") return false;
-  const { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, chaos, heretic, humanCore, nightLords, greyKnight, mechanicus, skitarii, necrosmith, psyker, has } = eff.actor;
+  const { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, necron, chaos, heretic, humanCore, nightLords, greyKnight, mechanicus, skitarii, necrosmith, psyker, has } = eff.actor;
   const { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemAnyEldar, itemNightLords, itemGreyKnights, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
 
   if (req.primitiveOnly) {
@@ -514,7 +522,7 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (itemGreyKnights && !greyKnight) return false;
   if (itemNightLords && !nightLords) return false;
   if (itemAstartes && !astartes) return false;
-  if (itemNecron && !necrosmith) return false;
+  if (itemNecron && !necrosmith && !necron) return false;
   if (itemSkitarii && !skitarii) return false;
   if (itemMechanicus && !mechanicus && !skitarii) return false;
   if (itemDrukhari && !drukhari && !reqAllowDrukhari) return false;

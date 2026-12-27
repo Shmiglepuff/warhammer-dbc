@@ -17,7 +17,7 @@ export function registerActorSeeders() {
   // орудия привязываются к первому месту своей роли.
   registerSeeder("vehicles", [
     "vehicle-library.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
-    "vehicle-equipment.mjs",
+    "vehicle-equipment.mjs", "necrons/vehicles.mjs",
     "aeldari-vehicles-book.mjs", "data/libraries/aeldari-vehicles-book.json", "houserule-daemon-shells.mjs", "mechanicum-arsenal.mjs",
     ...CATALOG_WATCH_FILES
   ], async () => {

@@ -8,6 +8,7 @@
 
 import { esc } from "../helpers/html.mjs";
 import { hasElite, actorEliteList } from "../helpers/elites.mjs";
+import { isNecrosmith } from "../constants/necrons/core.mjs";
 import { sendGmRequest } from "../helpers/socket-auth.mjs";
 import { hasDarkSightUniversal } from "../helpers/vision.mjs";
 export { esc };
@@ -42,11 +43,11 @@ export function nlPath(actor) {
 }
 /** Смертный слуга Легиона — Черта «Отмеченный Ночью». */
 export function isServant(actor) { return hasItem(actor, "trait", /Отмеченн(ый|ая) Ночью/i); }
-/** Некрокузнец — путь Пяти Стадий (Элитный Архетип). */
-export function isNecrosmith(actor) { return hasElite(actor, /некрокузнец/i); }
-/** Кто видит вкладку НОЧЬ. */
+/** Некрокузнец перенесён в Liber Aeternum (отдельная вкладка «НЕКРОКУЗНЯ»). Реэкспорт для совместимости. */
+export { isNecrosmith };
+/** Кто видит вкладку НОЧЬ (только Повелители Ночи и их смертные слуги; Некрокузнец — во вкладке «НЕКРОКУЗНЯ»). */
 export function nightTabFor(actor) {
-  return actor?.type === "character" && (isNightLord(actor) || isServant(actor) || isNecrosmith(actor));
+  return actor?.type === "character" && (isNightLord(actor) || isServant(actor));
 }
 /** Dark Sight: делегировано единому универсальному детектору module/helpers/vision.mjs. */
 export function hasDarkSight(actor) {

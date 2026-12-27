@@ -9,13 +9,12 @@ import {
   sceneState, nightOp, esc, eliteRes, eliteResList, resValue, setRes
 } from "./core.mjs";
 import { nightCard } from "./boot.mjs";
-import { wireNecroConsole } from "./necro-hack.mjs";
 import { isClawLord, wireClaw, resetClaw } from "./claw-lord.mjs";
 import { wireEliteConsole } from "./elite-consoles.mjs";
 import { renderNightTabHTML, sceneKey, combatKey, battleKey, foreseenKey } from "./tab-render.mjs";
 import {
   sayNight, infName, infDelta, pickOrigin, baptize, warpBlink,
-  killTheLight, rollVision, newSentence, closeSentence, necroStep
+  killTheLight, rollVision, newSentence, closeSentence
 } from "./tab-actions.mjs";
 
 export { newSentence, killTheLight };
@@ -68,7 +67,6 @@ function wireNightTab(app, root, actor, NL) {
     on('[data-nl="blink"]', () => warpBlink(actor));
   }
   on('[data-nl="baptism"]', () => baptize(actor));
-  wireNecroConsole(on, actor);
   root.querySelector(".nlt-title input")?.addEventListener("change", ev => setNl(actor, { title: ev.target.value.trim() }));
   on('[data-nl="widget"]', () => import("./widget.mjs").then(m => m.toggleNightWidget(true)));
   on('[data-nl="terror"]', () => import("./widget.mjs").then(m => m.openCreateTerror(actor)));
@@ -167,7 +165,6 @@ function wireNightTab(app, root, actor, NL) {
     sayNight(actor, "Жить по Видению", `Сцена из видения «${esc(v?.name)}» наступила: <b>Преимущество на все тесты</b> до конца сцены.`);
     return setNl(actor, { vision: { ...cur, spent: true } });
   });
-  on('[data-nl="necro"]', d => necroStep(actor, NL, Number(d.d)));
 }
 
 /** Точка входа: лист → контейнер вкладки. */

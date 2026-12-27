@@ -12,6 +12,7 @@
 import { AELDARI_BOOK_WEAPONS } from "./aeldari-vehicles-book.mjs";
 import { HR_DAEMON_SHELL_WEAPONS } from "./houserule-daemon-shells.mjs";
 import { MECHANICUM_VEHICLE_WEAPONS } from "./mechanicum-arsenal.mjs";
+import { NECRON_VEHICLE_WEAPONS } from "./necrons/vehicles.mjs";
 
 const IMG = "systems/warhammer-dbc/assets/actor-icons/vehicle.svg";
 
@@ -45,12 +46,24 @@ const PKEY = {
   "Eldar Accurate": "eldarAccurate",
   "Eldar Precise": "eldarPrecise",
   "Eldar Razor Sharp": "eldarRazorSharp",
+  "Eternity": "eternity",
   "Extreme": "extreme",
   "Felling": "felling",
   "Flame": "flame",
   "Flexible": "flexible",
   "Flush": "flush",
   "Force": "force",
+  "Gauss": "gauss",
+  "Hyperphase": "hyperphase",
+  "Enmitic": "enmitic",
+  "Synaptic": "synaptic",
+  "Transdimensional": "transdimensional",
+  "Noctilith": "noctilith",
+  "Entropic": "entropic",
+  "Anti-Armour": "antiArmour",
+  "Quantum Lock": "quantumLock",
+  "Solar Flare": "solarFlare",
+  "Void-Sever": "voidSever",
   "Grav": "grav",
   "Graviton": "graviton",
   "Gyro-Stabilized": "gyroStabilized", "Gyro–Stabilized": "gyroStabilized",
@@ -2180,5 +2193,6 @@ export const VEHICLE_WEAPONS = [
   ..._VEHICLE_WEAPONS,
   ..._EXTRA_VEHICLE_WEAPONS,
   ...HR_DAEMON_SHELL_WEAPONS,
-  ...MECHANICUM_VEHICLE_WEAPONS
+  ...MECHANICUM_VEHICLE_WEAPONS,
+  ...NECRON_VEHICLE_WEAPONS
 ];

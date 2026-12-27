@@ -24,7 +24,6 @@ const {
   defaultArmorType: "carapace"
 });
 const DARK_SIGHT = tr("Dark Sight / Тёмное Зрение", "Видит в темноте без штрафов.");
-const REANIM = ab("Реанимационные Протоколы", "В начале хода живой металл восстанавливает 1d5 Ран; при гибели на 5+ (1d10) восстаёт с 1d10 Ранами, если тело не уничтожено полностью.", 3);
 const MACHINE = n => tr(`Machine (${n}) / Машина (${n})`, `Механизм: иммунитет к ядам, болезням, удушью, вакууму и Страху; броня ${n} AP (не складывается с Natural Armour).`, { armourAll: n }, n);
 const ELDAR_CORE = [
   DARK_SIGHT,
@@ -245,90 +244,7 @@ function tauEntries() {
   ];
 }
 
-// ── 3. НЕКРОНЫ (+8) ──────────────────────────────────────────────────────────
-function necronEntries() {
-  const f = "Некроны";
-  return [
-    makeRec("xenos:necron:scarab", "Рой Каноптековых Скарабеев", f, "Каноптек", "Рой-диверсант", 2, "",
-      { ws: 34, bs: 5, s: 24, t: 36, ag: 46, int: 10, per: 38, wp: 40, fel: 5, inf: 0 }, 18,
-      { stealth: "trained", dodge: "trained" }, { size: 0 },
-      [MACHINE(3), tr("Hoverer (8) / Парение (8)", "Левитирует над преградами.", {}, 8),
-       tr("Swarm / Рой", "Уязвим к Blast/Spray, игнорирует одиночные критические эффекты."),
-       wp("Энтропийные Жвалы", { dmg: "1d10+3", type: "energy", pen: 4, props: [{ key: "corrosive", rating: 2 }, "tearing"], special: "Разъедает броню (снижает AP зоны на 1 за каждое пробитие)." }),
-       tal("Double Team"), tal("Fearless")],
-      "Захлёстывает технику и пехоту волной, сжирая броню до голого каркаса и взрываясь по приказу Криптека."),
-
-    makeRec("xenos:necron:flayed", "Свежеватель (Flayed One)", f, "Династии", "Кошмарный убийца", 3, "",
-      { ws: 48, bs: 10, s: 44, t: 46, ag: 44, int: 18, per: 42, wp: 46, fel: 5, inf: 0 }, 22,
-      { stealth: "expert", intimidate: "expert", awareness: "trained", dodge: "trained" }, {},
-      [MACHINE(5), unnat("s", 2, "Сила"), unnat("t", 2, "Стойкость"), fear(2), REANIM,
-       ab("Проклятие Свежевателя", "Выходит из карманного измерения прямо в тыл врага; при убийстве восстанавливает 1d5 Ран.", 3),
-       wp("Когти Свежевателя", { dmg: "1d10+5", type: "rending", pen: 4, props: ["tearing", "razorSharp"] }),
-       tal("Swift Attack"), tal("Frenzy"), tal("Assassin Strike")],
-      "Материализуется из ниоткуда в лохмотьях содранной кожи и вырезает тыловые расчёты."),
-
-    makeRec("xenos:necron:deathmark", "Смертознак (Deathmark)", f, "Династии", "Межпространственный снайпер", 4, "",
-      { ws: 38, bs: 58, s: 44, t: 48, ag: 38, int: 36, per: 58, wp: 48, fel: 10, inf: 15 }, 24,
-      { stealth: "master", awareness: "master", dodge: "trained" }, {},
-      [MACHINE(6), unnat("t", 4, "Стойкость"), unnat("per", 3, "Восприятие"), REANIM,
-       ab("Охотник из Гиперпространства", "Может появиться на поле боя Реакцией на высадку врага и немедленно выстрелить по отмеченной цели (+20 BS).", 4),
-       wp("Синаптический Дезинтегратор", { cls: "basic", wtype: "exotic", rng: 220, rof: [1, 0, 0], dmg: "1d10+9", type: "energy", pen: 7, clip: 20, props: ["accurate", "razorSharp", "felling"] }),
-       tal("Marksman"), tal("Deadeye Shot"), tal("Mighty Shot"), tal("Sharpshooter")],
-      "Выжидает в гиперпространстве, помечает командира или псайкера и выжигает нервную систему одним выстрелом."),
-
-    makeRec("xenos:necron:wraith", "Каноптековый Призрак (Wraith)", f, "Каноптек", "Фазовый охотник", 4, "",
-      { ws: 54, bs: 34, s: 52, t: 54, ag: 52, int: 20, per: 48, wp: 46, fel: 5, inf: 0 }, 34,
-      { acrobatics: "expert", dodge: "expert", awareness: "trained", stealth: "trained" }, { size: 1 },
-      [MACHINE(6), unnat("s", 4, "Сила"), unnat("t", 4, "Стойкость"), unnat("ag", 3, "Ловкость"), sizeTr(1), fear(1), REANIM,
-       ff("Фазовый Сдвиг Призрака (1-50)", 50, "tech", "dome", "Проходит сквозь стены и игнорирует физические препятствия."),
-       wp("Порочные Когти Призрака", { dmg: "1d10+8", type: "rending", pen: 6, props: ["tearing", "razorSharp"] }),
-       wp("Плети-Щупальца (Whip Coils)", { rng: 3, dmg: "1d10+5", type: "rending", pen: 3, props: ["flexible", "snare"], equipped: false }),
-       tal("Lightning Attack"), tal("Step Aside"), tal("Hard Target")],
-      "Проходит сквозь стены бункера в фазовом сдвиге и перерубает защитников порочными когтями."),
-
-    makeRec("xenos:necron:praetorian", "Преторианец Триархии", f, "Триархия", "Крылатый элитный палач", 5, "",
-      { ws: 56, bs: 48, s: 52, t: 54, ag: 46, int: 42, per: 48, wp: 54, fel: 28, inf: 38 }, 34,
-      { awareness: "expert", parry: "expert", dodge: "trained", intimidate: "expert" }, { size: 1, fate: 1 },
-      [MACHINE(7), unnat("s", 4, "Сила"), unnat("t", 4, "Стойкость"), sizeTr(1), fear(1), REANIM,
-       tr("Flyer (10) / Гравитационный Ранец (10)", "Полёт 10 м над полем боя.", {}, 10),
-       wp("Жезл Завета (Ближний бой)", { dmg: "1d10+9", type: "energy", pen: 7, props: ["powerField", "balanced"] }),
-       wp("Жезл Завета (Солнечный Импульс)", { cls: "basic", wtype: "exotic", rng: 45, rof: [1, 0, 0], dmg: "1d10+9", type: "energy", pen: 7, clip: 24, equipped: false }),
-       tal("Swift Attack"), tal("Blademaster"), tal("Combat Master"), tal("Fearless")],
-      "Несёт древний закон Триархии, обрушивается с воздуха и карает еретических командиров Жезлом Завета."),
-
-    makeRec("xenos:necron:skorpekh", "Скорпех-Разрушитель", f, "Культ Разрушителей", "Трёхногий берсерк-мясорубка", 5, "",
-      { ws: 58, bs: 25, s: 58, t: 56, ag: 44, int: 24, per: 44, wp: 50, fel: 5, inf: 10 }, 38,
-      { athletics: "expert", parry: "trained", intimidate: "expert" }, { size: 1 },
-      [MACHINE(7), unnat("s", 5, "Сила"), unnat("t", 4, "Стойкость"), sizeTr(1), fear(2), REANIM,
-       wp("Гиперфазовые Молотильные Клинки", { dmg: "1d10+9", type: "energy", pen: 7, props: ["powerField", "tearing", "razorSharp"] }),
-       wp("Гиперфазовый Жнец (Двуручный)", { dmg: "2d10+10", type: "energy", pen: 9, props: ["powerField", "felling", "wrecker"], equipped: false }),
-       tal("Lightning Attack"), tal("Whirlwind of Death"), tal("Crushing Blow"), tal("Fearless")],
-      "Несётся на трёх лезвийных ногах в гущу врага, превращая пехоту в фарш вихрем гиперфазовых клинков."),
-
-    makeRec("xenos:necron:cryptek", "Криптек-Хрономант", f, "Династии", "Техномаг времени и пространства", 5, "",
-      { ws: 40, bs: 48, s: 44, t: 48, ag: 38, int: 68, per: 54, wp: 58, fel: 24, inf: 45 }, 28,
-      { techUse: "master", logic: "master", awareness: "expert", dodge: "trained" }, { fate: 1 },
-      [MACHINE(6), unnat("int", 5, "Интеллект"), unnat("t", 4, "Стойкость"), REANIM,
-       ff("Хронометрон (1-55)", 55, "tech", "dome", "Замедляет летящие снаряды вокруг Криптека и его отряда."),
-       ab("Хроно-Сдвиг", "За Полудействие (Tech-Use) даёт союзнику Некрону переброс уклонения/Реанимации или накладывает −20 Ag на врага в 25 м.", 4),
-       wp("Эонный Посох (Aeonstave)", { cls: "basic", wtype: "exotic", rng: 60, rof: [1, 0, 0], dmg: "2d10+7", type: "energy", pen: 7, props: [{ key: "blast", rating: 3 }, { key: "concussive", rating: 2 }], special: "Замораживает время в точке попадания." }),
-       wp("Посох Криптека (Ближний бой)", { dmg: "1d10+6", type: "energy", pen: 5, props: ["powerField"], equipped: false }),
-       tal("Weapon-Tech"), tal("Strong Minded"), tal("Fearless")],
-      "Управляет потоком времени на поле боя, усиливает Реанимацию и держит врагов в темпоральном стазисе."),
-
-    makeRec("xenos:necron:overlord", "Владыка Некронов (Оверлорд)", f, "Династии", "Повелитель Династии (босс)", 6, "",
-      { ws: 62, bs: 54, s: 58, t: 62, ag: 40, int: 56, per: 52, wp: 64, fel: 46, inf: 65 }, 54,
-      { command: "master", intimidate: "master", parry: "master", awareness: "expert", techUse: "expert" }, { size: 1, fate: 2 },
-      [MACHINE(9), unnat("s", 6, "Сила"), unnat("t", 6, "Стойкость"), sizeTr(1), fear(2), REANIM,
-       ff("Фазовый Сместитель Оверлорда (1-55)", 55),
-       ab("Сфера Воскрешения", "Раз за бой активирует Сферу: все павшие Некроны в 20 м немедленно проходят Реанимацию с +3 к броску.", 4),
-       ab("Моя Воля Свершится", "За Полудействие даёт одному отряду Некронов +15 к WS/BS до следующего хода.", 4),
-       wp("Боевая Коса (Warscythe)", { dmg: "2d10+11", type: "energy", pen: 10, props: ["powerField", "felling", "wrecker"] }),
-       wp("Стрела Тахиона (Однозарядная)", { cls: "basic", wtype: "exotic", rng: 500, rof: [1, 0, 0], dmg: "4d10+12", type: "energy", pen: 16, clip: 1, props: ["accurate", "wrecker"], equipped: false }),
-       tal("Lightning Attack"), tal("Blademaster"), tal("Combat Master"), tal("Iron Discipline"), tal("Fearless")],
-      "Несокрушимый владыка гробницы: воскрешает легион Сферой, пробивает броню тахионовой стрелой и рубит Боевой Косой.")
-  ];
-}
+// ── 3. НЕКРОНЫ перенесены в module/constants/necrons/bestiary.mjs (45 каноничных профилей Liber Aeternum) ──
 
 // ── 4. ЛИГИ ВОТАННА (+6) ─────────────────────────────────────────────────────
 function votannEntries() {
@@ -506,7 +422,6 @@ export function expandedXenosEntries() {
   return [
     ...orkEntries(),
     ...tauEntries(),
-    ...necronEntries(),
     ...votannEntries(),
     ...aeldariExpandedEntries()
   ];

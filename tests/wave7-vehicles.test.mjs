@@ -293,8 +293,8 @@ test("2. Интеграция талантов экипажа и Дредноу�
   assert.ok(defMods.notes.some(n => /Ярость Древних/i.test(n)));
 });
 
-test("3. Все 50 черт в VEHICLE_TRAITS имеют автоматизированные флаги; Legion, Indestructible Chassis и Multi-Targeter работают", async () => {
-  assert.equal(VEHICLE_TRAITS.length, 50);
+test("3. Все 60 черт в VEHICLE_TRAITS (вкл. 10 Liber Aeternum) имеют автоматизированные флаги; Legion, Indestructible Chassis и Multi-Targeter работают", async () => {
+  assert.equal(VEHICLE_TRAITS.length, 60);
   const noFx = VEHICLE_TRAITS.filter(t => {
     const fx = t.system?.effects || {};
     return !Object.values(fx).some(v => v !== false && v !== 0 && v !== "" && v != null);

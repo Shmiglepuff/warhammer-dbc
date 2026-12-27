@@ -14,6 +14,7 @@ import { LOYAL_VIRTUES, loyalVirtueByKey } from "../../constants/imperial-faith.
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { isHaemonculus } from "../../constants/haemonculus-stages.mjs";
 import { nightTabFor } from "../../nightlords/core.mjs";
+import { necronTabMeta, isNecronActor, isNecronCryptek } from "../../constants/necrons/core.mjs";
 import { POSSESSION_TALENTS, TWIN_SPIRIT_DEMONS, manifestProfile, twinSpiritMeta } from "../../constants/possession.mjs";
 import { AELDARI_RACES, RACES, RACE_GROUPS, SUBRACES } from "../../constants/races.mjs";
 import { sheetEliteNames } from "../character/elite-panel-controls.mjs";
@@ -268,8 +269,15 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   }
   context.canRedeem = actor.type === "character" && system.alignment !== "loyalist" && !context.isAeldariBranch && !AELDARI_NO_VIRTUE.has(system.race);
 
-  // ── Liber Noctis (вкладка НОЧЬ) и Гемункул ──────────────────────────────
+  // ── Liber Noctis (вкладка НОЧЬ), Liber Aeternum (ГРОБНИЦА/НЕКРОКУЗНЯ/КРИПТЕК) и Гемункул ──
   context.nightTab = nightTabFor(actor);
+  context.necronTab = necronTabMeta(actor);
+  context.isNecron = isNecronActor(actor);
+  context.isNecronCryptek = isNecronCryptek(actor);
+  if (context.isNecronCryptek && needBlock("cryptek")) {
+    const crpMod = await import("../../necrons/cryptek-tab.mjs");
+    context.cryptek = crpMod.buildCryptekTabContext(actor);
+  }
   context.isHaemonculus = isHaemonculus(actor);
   if (context.isHaemonculus && needBlock("haemonculus")) {
     if (typeof sheet._ensureEliteMixin === "function") await sheet._ensureEliteMixin();

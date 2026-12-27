@@ -10,6 +10,11 @@ import { aspirationTablesFor } from "../../constants/aspirations.mjs";
 import { homeworldByKey } from "../../constants/homeworlds.mjs";
 import { sanitizeSpliceState } from "../../constants/splice-adaptations.mjs";
 import { isAeldariBranch, EXODITE_MAIDEN_WORLDS } from "../../constants/aeldari-chargen.mjs";
+import { NECRON_DYNASTIES } from "../../constants/necrons/core.mjs";
+import {
+  isNecronRace, NECRON_SUBRACES, NECRON_ECHOES_OF_FLESH,
+  NECRON_TRIARCH_PRINCIPLES, NECRON_CRYPTEK_DISCIPLINES, NECRON_BENIGN_QUIRKS
+} from "../../constants/necrons/chargen.mjs";
 import { AELDARI_WORLDS, AELDARI_CORSAIR_BANDS } from "../../constants/aeldari-origins.mjs";
 import { DRUKHARI_DISTRICTS, DRUKHARI_WYCH_CULTS, DRUKHARI_COVENS } from "../../constants/drukhari-factions.mjs";
 import { HARLEQUIN_MASQUES, HARLEQUIN_ROLE_MASKS } from "../../constants/harlequin-masques.mjs";
@@ -25,13 +30,13 @@ export class CharGenDraftStorageMixin {
     const sys = this.actor.system;
     const rk = RACES[sys.race] ? sys.race : "human";
     const rawAlign = ["loyalist", "renegade", "heretic"].includes(sys.alignment) ? sys.alignment : "loyalist";
-    const initAlign = isAeldariBranch(rk) ? ""
+    const initAlign = (isAeldariBranch(rk) || isNecronRace(rk)) ? ""
       : rk === "sslyth" ? "renegade"
       : rk === "custodes" ? "loyalist"
       : (rk === "naga" && rawAlign === "loyalist") ? "renegade"
       : rawAlign;
     const savedAsp = Array.isArray(sys.aspirations) ? sys.aspirations : [];
-    const aspAlign = (isAeldariBranch(rk) || rk === "sslyth") ? "renegade" : initAlign;
+    const aspAlign = (isAeldariBranch(rk) || isNecronRace(rk) || rk === "sslyth") ? "renegade" : initAlign;
     const aspirations = aspirationTablesFor(aspAlign).map(t => {
       const hit = savedAsp.find(a => String(a?.id || a || "").startsWith(`${t.key}:`));
       if (!hit) return { id: "", choice: "", up: "", down: ["", ""] };
@@ -59,6 +64,13 @@ export class CharGenDraftStorageMixin {
     const validExW = EXODITE_MAIDEN_WORLDS.some(w => w.id === rawExW) ? rawExW : "standard";
     const initFacCat = DRUKHARI_WYCH_CULTS.some(f => f.id === validFac) ? "cults"
       : DRUKHARI_COVENS.some(f => f.id === validFac) ? "covens" : "kabals";
+    const savedNec = this.actor.getFlag?.("warhammer-dbc", "necron") || {};
+    const validNecDyn = NECRON_DYNASTIES.some(d => d.id === savedNec.dynasty) ? savedNec.dynasty : "sautekh";
+    const validNecSub = NECRON_SUBRACES.some(s => s.id === savedNec.subraceId) ? savedNec.subraceId : "standard";
+    const validNecEcho = NECRON_ECHOES_OF_FLESH.some(e => e.id === savedNec.echoId) ? savedNec.echoId : "none";
+    const validNecPrin = NECRON_TRIARCH_PRINCIPLES.some(p => p.id === savedNec.principle) ? savedNec.principle : "";
+    const validNecDisc = NECRON_CRYPTEK_DISCIPLINES.some(d => d.id === savedNec.discipline) ? savedNec.discipline : "technomancy";
+    const validNecQuirk = NECRON_BENIGN_QUIRKS.some(q => q.id === savedNec.quirk) ? savedNec.quirk : "";
     this.S = {
       step: 0, raceKey: rk,
       group: RACE_GROUPS.find(g => g.races.includes(rk))?.label || RACE_GROUPS[0].label,
@@ -72,7 +84,16 @@ export class CharGenDraftStorageMixin {
       psyAwakening: Boolean(this.actor.getFlag?.("warhammer-dbc", "psyAwakening") ?? sys.psyker?.psyAwakening),
       aelOriginPicks: {}, archCharPicks: {}, subCharPicks: {},
       aelOriginTab: "", aelOriginQuery: "", drukhariFactionCat: initFacCat,
-      aelAspirationsEnabled: isAeldariBranch(rk) ? savedAsp.length > 0 : false,
+      aelAspirationsEnabled: (isAeldariBranch(rk) || isNecronRace(rk)) ? savedAsp.length > 0 : false,
+      necronDynasty: validNecDyn,
+      necronSubrace: validNecSub,
+      necronDestroyerChassis: savedNec.destroyerChassis || "lokhust",
+      necronEcho: validNecEcho,
+      necronMaynarkhCurse: savedNec.maynarkhCurse === "flayer" ? "flayer" : "destroyer",
+      necronQuirk: validNecQuirk,
+      necronPrinciple: validNecPrin,
+      necronDiscipline: validNecDisc,
+      necronOriginTab: "dynasty",
       navigatorHouse: Object.values(NAVIGATOR_HOUSES).find(h => h.name === sys.navigatorHouse || h.title === sys.navigatorHouse)?.key || "",
       navigatorMutation: String(this.actor.items?.find?.(it => it.type === "mutation" && it.getFlag?.("warhammer-dbc", "navigatorMutation.key"))?.getFlag?.("warhammer-dbc", "navigatorMutation.key") || ""),
       spliceBase: { sensory: "", defensive: "", offensive: "" },
@@ -166,6 +187,9 @@ export class CharGenDraftStorageMixin {
       return ARCH_ART.find(([re]) => re.test(name))?.[1] || null;
     };
     const race = RACE_ART[S.raceKey] || "race-xenos";
+    if (isNecronRace(S.raceKey)) {
+      return key === "chars" ? "step-chars" : key === "gear" ? "step-gear" : race;
+    }
     const byStep = {
       origin: race, align: this._noAlign() ? race : ALIGN_ART[S.align] || race, arch: archArt() || race,
       training: archArt() || "step-training", faith: "step-faith",
@@ -307,6 +331,16 @@ export class CharGenDraftStorageMixin {
         S.aelOriginQuery = typeof S.aelOriginQuery === "string" ? S.aelOriginQuery : "";
         S.drukhariFactionCat = ["kabals", "cults", "covens"].includes(S.drukhariFactionCat) ? S.drukhariFactionCat : "kabals";
         S.aelAspirationsEnabled = Boolean(S.aelAspirationsEnabled);
+        S.necronDynasty = NECRON_DYNASTIES.some(d => d.id === S.necronDynasty) ? S.necronDynasty : "sautekh";
+        S.necronSubrace = NECRON_SUBRACES.some(s => s.id === S.necronSubrace) ? S.necronSubrace : "standard";
+        S.necronDestroyerChassis = String(S.necronDestroyerChassis || "lokhust");
+        S.necronEcho = NECRON_ECHOES_OF_FLESH.some(e => e.id === S.necronEcho) ? S.necronEcho : "none";
+        S.necronMaynarkhCurse = S.necronMaynarkhCurse === "flayer" ? "flayer" : "destroyer";
+        S.necronQuirk = NECRON_BENIGN_QUIRKS.some(q => q.id === S.necronQuirk) ? S.necronQuirk : "";
+        S.necronPrinciple = NECRON_TRIARCH_PRINCIPLES.some(p => p.id === S.necronPrinciple) ? S.necronPrinciple : "";
+        S.necronDiscipline = NECRON_CRYPTEK_DISCIPLINES.some(d => d.id === S.necronDiscipline) ? S.necronDiscipline : "technomancy";
+        S.necronOriginTab = ["dynasty", "subrace", "echo", "principle"].includes(S.necronOriginTab) ? S.necronOriginTab : "dynasty";
+        if (isNecronRace(S.raceKey)) S.aptitudes = S.aptitudes.filter(k => k !== "psyker");
         if (S.subKey && !inheritedSubracesOf(S.raceKey, S.ynnariPast, S.harlequinPast).includes(S.subKey)) {
           S.subKey = "";
         }
@@ -329,7 +363,7 @@ export class CharGenDraftStorageMixin {
         S.eldanarFriendlyChars = [...new Set(rawEldChars.filter(c => CH.includes(c)))].slice(0, 3);
         const rawEldSkills = Array.isArray(S.eldanarFriendlySkills) ? S.eldanarFriendlySkills : [];
         S.eldanarFriendlySkills = [...new Set(rawEldSkills.map(v => String(v || "").trim()).filter(Boolean))].slice(0, 6);
-        if (isAeldariBranch(S.raceKey)) S.align = "";
+        if (isAeldariBranch(S.raceKey) || isNecronRace(S.raceKey)) S.align = "";
         else if (S.raceKey === "sslyth") S.align = "renegade";
         else if (S.raceKey === "custodes") S.align = "loyalist";
         else if (S.raceKey === "naga" && S.align === "loyalist") S.align = "renegade";

@@ -1,5 +1,6 @@
 import { servitorSoak } from "../../mechanicum/servitor-passives.mjs";
 import { chaosNetDamage } from "../../elite/chaos-passives.mjs";
+import { actorSuperArmour, isNecronActor } from "../../constants/necrons/core.mjs";
 // module/combat/damage/absorption.mjs
 // Чистый (без БД и UI) расчёт поглощения урона: AP, Pen, Melta/Ceramite, Lance,
 // Primitive, Flak, Cover, Hand-Shield, Power-Armour, Warp-Soak, Felling, T.b.
@@ -94,7 +95,10 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     soakWithWp = false,
     ignoreOrganicTb = false,
     bypassMeltaPen = 0,
-    unarmedAttack = false
+    unarmedAttack = false,
+    gaussRating = 0,
+    gaussExtremeRoll = undefined,
+    antiArmourRating = 0
   } = damageData;
 
   const distRating = Math.max(0, Number(distortionRating) || (typeof distortion === "number" ? distortion : (distortion ? 1 : 0)));
@@ -518,30 +522,35 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       }
       if (lance && armorAP > 20) armorAP = 20;
 
-      // Иммунитет к Мельте (Керамит): отменяет удвоение Pen ТОЛЬКО когда удвоение действительно применялось (meltaDoubled === true).
-      // Драконий Топор / Магма-Резаки (bypassMeltaPen): против иммунных к Melta Pen снижается до указанного порога (15).
+      // Иммунитет к Мельте (Керамит или Династия Нигилах): отменяет удвоение Pen ТОЛЬКО когда удвоение действительно применялось (meltaDoubled === true).
+      const necronDynasty = String(
+        (typeof actor.getFlag === "function" ? actor.getFlag("warhammer-dbc", "necron")?.dynasty : actor.flags?.["warhammer-dbc"]?.necron?.dynasty) || ""
+      ).toLowerCase();
+      const isNihilakh = necronDynasty === "nihilakh";
+      const meltaImmune = Boolean(absorption.immuneMelta || isNihilakh);
+      const meltaImmSrc = (!absorption.immuneMelta && isNihilakh) ? "Династия Нигилах" : "Керамит";
       let penBase = Math.max(0, Number(penetration) || 0);
-      if (bypassMeltaPen > 0 && absorption.immuneMelta && !damageData.ignoreMeltaImmunity && penBase > bypassMeltaPen) {
-        armorNotes.push(`Иммунитет к Мельте: Pen ${penBase} → ${bypassMeltaPen}`);
+      if (bypassMeltaPen > 0 && meltaImmune && !damageData.ignoreMeltaImmunity && penBase > bypassMeltaPen) {
+        armorNotes.push(`Иммунитет к Мельте (${meltaImmSrc}): Pen ${penBase} → ${bypassMeltaPen}`);
         penBase = bypassMeltaPen;
       }
-      const meltaNegated = Boolean(melta && absorption.immuneMelta && !damageData.ignoreMeltaImmunity);
-      if (melta && absorption.immuneMelta && damageData.ignoreMeltaImmunity) {
+      const meltaNegated = Boolean(melta && meltaImmune && !damageData.ignoreMeltaImmunity);
+      if (melta && meltaImmune && damageData.ignoreMeltaImmunity) {
         armorNotes.push("Иммунитет цели к Мельте проигнорирован");
       }
       if (meltaNegated) {
         if (damageData.meltaDoubled === true) {
           if (damageData.basePenetration !== undefined && Number.isFinite(Number(damageData.basePenetration))) {
             const bp = Math.max(0, Number(damageData.basePenetration));
-            armorNotes.push(`Керамит: иммунитет к Мельте (Pen ${penBase} → ${bp})`);
+            armorNotes.push(`${meltaImmSrc}: иммунитет к Мельте (Pen ${penBase} → ${bp})`);
             penBase = bp;
           } else if (penBase > 0) {
             const halved = Math.floor(penBase / 2);
-            armorNotes.push(`Керамит: иммунитет к Мельте (удвоение Pen отменено: ${penBase} → ${halved})`);
+            armorNotes.push(`${meltaImmSrc}: иммунитет к Мельте (удвоение Pen отменено: ${penBase} → ${halved})`);
             penBase = halved;
           }
         } else {
-          armorNotes.push("Керамит: иммунитет к Мельте (на дальней дистанции Pen не удваивался)");
+          armorNotes.push(`${meltaImmSrc}: иммунитет к Мельте (на дальней дистанции Pen не удваивался)`);
         }
       }
 
@@ -553,12 +562,18 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       const changePenAdd = (changeRating > 0 && isSoulless) ? changeRating : 0;
       if (changePenAdd > 0) armorNotes.push(`Перемены (+${changePenAdd} Pen против бездушного)`);
 
-      effectivePenetration = Math.max(0, penBase + changePenAdd - auramite);
+      const necSuper = actorSuperArmour(actor);
+      const rawSuperT = (isJoint || isEye) ? 0 : Math.min(7, Math.max(absorption.superAP?.[armorKey] ?? 0, necSuper));
+      const aaBonusPen = (Number(antiArmourRating) > 0 && (isSoulless || rawSuperT > 0 || isNecronActor(actor)))
+        ? Number(antiArmourRating) : 0;
+      if (aaBonusPen > 0) armorNotes.push(`Бронебойное (Anti-Armour): +${aaBonusPen} Pen`);
+
+      effectivePenetration = Math.max(0, penBase + changePenAdd + aaBonusPen - auramite);
       if (auramite && effectivePenetration !== penBase) {
         armorNotes.push(`Аурамит: Pen ${penBase} → ${effectivePenetration}`);
       }
 
-      const superT = (isJoint || isEye) ? 0 : (absorption.superAP?.[armorKey] ?? 0);
+      const superT = rawSuperT;
       if (superT > 0 && effectivePenetration <= superT) {
         const before = rawDamage;
         rawDamage = Math.ceil(rawDamage / 2);
@@ -655,7 +670,19 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       armorNotes.push(`${srcIn?.notes?.[0] || "Элитный архетип"}: −${beforeW5 - netDamage} урона (${beforeW5} → ${netDamage})`);
     }
   }
-  if (extreme && netDamage === 0) {
+  const gRating = Math.max(0, Number(gaussRating) || 0);
+  if (gRating > 0 && rawDamage > 0 && netDamage === 0) {
+    if (extreme) {
+      const gRoll = Number.isFinite(Number(gaussExtremeRoll))
+        ? Math.max(1, Math.min(5, Math.trunc(Number(gaussExtremeRoll))))
+        : 1;
+      netDamage = gRoll + gRating;
+      armorNotes.push(`Гаусс (${gRating}) + Экстремальный урон: 1d5 (${gRoll}) + ${gRating} = ${netDamage} E урона сквозь поглощение`);
+    } else {
+      netDamage = gRating;
+      armorNotes.push(`Гаусс (${gRating}): весь урон поглощён → ${gRating} E урона`);
+    }
+  } else if (extreme && netDamage === 0) {
     netDamage = 1;
     armorNotes.push("Экстремальный урон: минимум 1");
   }

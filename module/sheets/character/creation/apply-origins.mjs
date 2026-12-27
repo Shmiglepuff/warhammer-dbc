@@ -12,7 +12,7 @@ export async function applyCreationOrigins(sheet, ctx) {
   const actor = sheet.actor;
   const {
     raceKey, subraceKey, race, past, pastKey, sub, arch,
-    spliceAdaptations, drukhariDropImm, aelBundle, ynnariRevenantOn,
+    spliceAdaptations, drukhariDropImm, aelBundle, isNec, necronBundle, ynnariRevenantOn,
     psyAwakeningOn, halfEldarChoices, hePsyClass, geneSeed,
     tradition, divination, divFx, homeworld, hwFx
   } = ctx;
@@ -228,6 +228,15 @@ export async function applyCreationOrigins(sheet, ctx) {
   // Черты архетипа (включая extraTraits) — создаём ровно ОДИН раз.
   const archTraits = [...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
   if (archTraits.length) traits += await sheet._createTraitsFromList(archTraits, `Архетип: ${arch.name}`);
+
+  // Черты происхождения Некронов (Династия, Субраса, Отголосок Времени Плоти, Причуда).
+  if (isNec && necronBundle?.originTraits?.length) {
+    const staleNecOrigin = actor.items
+      .filter(i => i.type === "trait" && /Liber Aeternum|Liber Necrontyr/i.test(String(i.system?.source || "")))
+      .map(i => i.id);
+    if (staleNecOrigin.length) await actor.deleteEmbeddedDocuments("Item", staleNecOrigin);
+    traits += await sheet._createTraitsFromList(necronBundle.originTraits, "Liber Aeternum");
+  }
 
   const nlCloaked = Boolean(raceKey === "astartes" && geneSeed && geneSeed.cultureLegion === "VIII" && geneSeed.legion !== "VIII");
   const isNightLord = Boolean(raceKey === "astartes" && geneSeed && ((geneSeed.cultureLegion || geneSeed.legion) === "VIII" || geneSeed.legion === "VIII"));

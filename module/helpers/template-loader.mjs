@@ -61,6 +61,7 @@ export const RARE_ACTOR_TABS = Object.freeze({
   cogitator:   `${BASE}/actor/parts/tab-cogitator.hbs`,
   faith:       `${BASE}/actor/parts/tab-faith.hbs`,
   tech:        `${BASE}/actor/parts/tab-tech.hbs`,
+  cryptek:     `${BASE}/actor/parts/tab-cryptek.hbs`,
   nav:         `${BASE}/actor/parts/tab-nav.hbs`,
   possession:  `${BASE}/actor/parts/tab-possession.hbs`,
   haemonculus: `${BASE}/actor/parts/tab-haemonculus.hbs`,

@@ -13,13 +13,14 @@ export const BOOKS = {
   machines:           "DoomBC Machines",
   mechanicum:         "Механикум и Сервиторы",
   deathcult:          "Ассасин и Культ Смерти",
+  necrons:            "Liber Aeternum",
   houserules:         "Хоумрулы"
 };
 
 export const BOOK_ORDER = [
   "core", "throne", "noctis", "void",
   "aeldari", "aeldari-branches", "aeldari-tech",
-  "toad", "machines", "mechanicum", "deathcult", "houserules"
+  "toad", "machines", "mechanicum", "deathcult", "necrons", "houserules"
 ];
 
 export const BOOK_KEY_ALIASES = {
@@ -49,6 +50,14 @@ export const BOOK_KEY_ALIASES = {
   "культ смерти":     "deathcult",
   "культы смерти":    "deathcult",
   "ассасин":          "deathcult",
+  necrons:            "necrons",
+  necron:             "necrons",
+  necrontyr:          "necrons",
+  "liber aeternum":   "necrons",
+  "книга некрон":     "necrons",
+  "книга некронтир":  "necrons",
+  "некроны":          "necrons",
+  "некронтир":        "necrons",
   houserules:         "houserules",
   houserule:          "houserules",
   hr:                 "houserules",

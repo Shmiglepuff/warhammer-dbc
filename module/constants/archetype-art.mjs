@@ -26,7 +26,7 @@ const FOCUS = {
   "banners/banner-naga":[65,50,0.25], "banners/banner-splice":[65,50,0.25], "banners/banner-azuriane":[65,50,0.25],
   "banners/banner-drukhari":[65,50,0.25], "banners/banner-ynnari":[65,50,0.25], "banners/banner-halfEldar":[65,50,0.25],
   "banners/banner-harlequin":[65,50,0.25], "banners/banner-exodite":[65,50,0.25], "banners/banner-squat":[65,50,0.25],
-  "banners/banner-sslyth":[65,50,0.25],
+  "banners/banner-sslyth":[65,50,0.25], "banners/banner-necron":[65,50,0.25],
   "step-chars":[50,40,1.415], "step-dossier":[50,30,1.415], "step-faith":[55,32,1.415], "step-gear":[50,25,1.415],
   "step-psy":[50,12,1.415], "step-training":[55,22,1.415]
 };
@@ -78,6 +78,7 @@ export function archetypeArtKey({ name = "", group = "", race = "", legion = "" 
   const hit = IMP.find(([re]) => re.test(text));
   if (hit) return hit[1];
   if (/космодесант|астартес/i.test(race)) return "arch-astartes-battle";
+  if (/некрон|necron|некронтир|криптек|фаэрон|владыка|гексмарк|король костей|тессеракт|номарх|триарх/i.test(`${race} ${group} ${name}`)) return "banners/banner-necron";
   if (/эльдар|аэльдари|друкхари|арлекин|иннари|экзодит/i.test(`${race} ${group}`)) return "race-aeldari";
   return "";
 }

@@ -8,6 +8,11 @@ import {
 } from "../../constants/splice-adaptations.mjs";
 import { RACES, SUBRACE_DATA } from "../../constants/races.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
+import { NECRON_DYNASTIES } from "../../constants/necrons/core.mjs";
+import {
+  isNecronRace, NECRON_SUBRACES, NECRON_ECHOES_OF_FLESH,
+  NECRON_TRIARCH_PRINCIPLES, NECRON_CRYPTEK_DISCIPLINES, NECRON_BENIGN_QUIRKS
+} from "../../constants/necrons/chargen.mjs";
 import { PATH_STEP_COST, pathStepsUsed } from "./constants.mjs";
 import { clearPrefixedPicks, ensureHomeworldState } from "./pick-helpers.mjs";
 import { EMPTY_HOMEWORLD_STATE } from "./choice-helpers.mjs";
@@ -36,6 +41,19 @@ export async function handleOriginClick(app, _t, d) {
       S.aelAspirationsEnabled = false;
       S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
       S.homeworld = EMPTY_HOMEWORLD_STATE();
+    } else if (isNecronRace(S.raceKey)) {
+      S.align = "";
+      S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
+      S.aelAspirationsEnabled = false;
+      S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
+      S.homeworld = EMPTY_HOMEWORLD_STATE();
+      S.aptitudes = (S.aptitudes || []).filter(k => k !== "psyker");
+      S.necronDynasty ||= "sautekh";
+      S.necronSubrace ||= "standard";
+      S.necronDestroyerChassis ||= "lokhust";
+      S.necronEcho ||= "none";
+      S.necronDiscipline ||= "technomancy";
+      S.necronOriginTab = "dynasty";
     } else if (S.raceKey === "custodes") {
       S.align = "loyalist";
       S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
@@ -165,6 +183,32 @@ export async function handleOriginClick(app, _t, d) {
   }
 
   if (d.aelTab != null) { S.aelOriginTab = d.aelTab; S.aelOriginQuery = ""; app.render(); return true; }
+  if (d.necTab != null) { S.necronOriginTab = d.necTab; S.aelOriginQuery = ""; app.render(); return true; }
+  if (d.necDynasty && NECRON_DYNASTIES.some(x => x.id === d.necDynasty)) {
+    S.necronDynasty = d.necDynasty;
+    S.necronPrinciple = "";
+    app._invalidateGear(); app._invalidateTraining(); app.render(); return true;
+  }
+  if (d.necSubrace && NECRON_SUBRACES.some(x => x.id === d.necSubrace)) {
+    S.necronSubrace = d.necSubrace;
+    app._invalidateGear(); app._invalidateTraining(); app.render(); return true;
+  }
+  if (d.necChassis) { S.necronDestroyerChassis = d.necChassis; app.render(); return true; }
+  if (d.necEcho && NECRON_ECHOES_OF_FLESH.some(x => x.id === d.necEcho)) {
+    S.necronEcho = d.necEcho;
+    app._invalidateTraining(); app.render(); return true;
+  }
+  if (d.necMaynarkh) { S.necronMaynarkhCurse = d.necMaynarkh === "flayer" ? "flayer" : "destroyer"; app.render(); return true; }
+  if (d.necQuirk && NECRON_BENIGN_QUIRKS.some(x => x.id === d.necQuirk)) {
+    S.necronQuirk = S.necronQuirk === d.necQuirk ? "" : d.necQuirk;
+    app.render(); return true;
+  }
+  if (d.necPrinciple && NECRON_TRIARCH_PRINCIPLES.some(x => x.id === d.necPrinciple)) {
+    S.necronPrinciple = d.necPrinciple; app.render(); return true;
+  }
+  if (d.necDisc && NECRON_CRYPTEK_DISCIPLINES.some(x => x.id === d.necDisc)) {
+    S.necronDiscipline = d.necDisc; app._invalidateTraining(); app.render(); return true;
+  }
   if (d.drFcat) { S.drukhariFactionCat = d.drFcat; S.aelOriginQuery = ""; app.render(); return true; }
   if (d.aelWorld != null) {
     S.aelWorld = S.aelWorld === d.aelWorld ? "" : d.aelWorld;

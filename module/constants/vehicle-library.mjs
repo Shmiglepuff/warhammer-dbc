@@ -16,6 +16,7 @@
 import { AELDARI_BOOK_VEHICLES } from "./aeldari-vehicles-book.mjs";
 import { HR_DAEMON_SHELL_VEHICLES } from "./houserule-daemon-shells.mjs";
 import { MECHANICUM_VEHICLES } from "./mechanicum-arsenal.mjs";
+import { NECRON_VEHICLES } from "./necrons/vehicles.mjs";
 
 const FOLDER_FACTION = {
   "Гражданские": "civilian",
@@ -29,7 +30,9 @@ const FOLDER_FACTION = {
   "Азуриане": "asuryani",
   "Друкхари": "drukhari",
   "Арлекины": "harlequins",
-  "Экзодиты": "exodites"
+  "Экзодиты": "exodites",
+  "Некронтир": "necrons",
+  "Некроны": "necrons"
 };
 
 // Строитель записи машины.
@@ -961,5 +964,6 @@ for (const v of AELDARI_BOOK_VEHICLES) {
 export const VEHICLE_LIBRARY = [
   ..._VEHICLE_LIBRARY,
   ...HR_DAEMON_SHELL_VEHICLES,
-  ...MECHANICUM_VEHICLES
+  ...MECHANICUM_VEHICLES,
+  ...NECRON_VEHICLES
 ];

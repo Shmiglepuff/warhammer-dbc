@@ -260,7 +260,8 @@ export const RACE_ART = {
   harlequin: "banners/banner-harlequin",
   exodite:   "banners/banner-exodite",
   squat:     "banners/banner-squat",
-  sslyth:    "banners/banner-sslyth"
+  sslyth:    "banners/banner-sslyth",
+  necron:    "banners/banner-necron"
 };
 
 export const ARCH_ART = [
@@ -303,7 +304,8 @@ export const RACE_LOOK = {
   harlequin: { fa: "fa-masks-theater",       c: "#ff5f9e" },
   exodite:   { fa: "fa-dragon",              c: "#8fd36a" },
   squat:     { fa: "fa-hammer",              c: "#d0a050" },
-  sslyth:    { fa: "fa-worm",                c: "#86c06a" }
+  sslyth:    { fa: "fa-worm",                c: "#86c06a" },
+  necron:    { fa: "fa-ankh",                c: "#2ce67a" }
 };
 
 export const ALIGNS = [
@@ -324,11 +326,11 @@ export const GEAR_QUALITY_LABEL = {
 };
 
 export const isAeldari = rk => AELDARI_RACES.includes(rk);
-/** Расы вне тройки Лоялист/Ренегат/Еретик (Аэльдари кроме Полуэльдаров + Сслиты). */
-export const isNoAlignRace = rk => (isAeldari(rk) && rk !== "halfEldar") || rk === "sslyth";
+/** Расы вне тройки Лоялист/Ренегат/Еретик (Аэльдари кроме Полуэльдаров + Сслиты + Некроны). */
+export const isNoAlignRace = rk => (isAeldari(rk) && rk !== "halfEldar") || rk === "sslyth" || rk === "necron";
 
 const ELDAR_ARCH_RACES = ["azuriane", "drukhari", "harlequin", "exodite"];
-const OWN_ARCH_RACES = ["astartes", "custodes", ...ELDAR_ARCH_RACES];
+const OWN_ARCH_RACES = ["astartes", "custodes", "necron", ...ELDAR_ARCH_RACES];
 const archByRace = r => r === "human"
   ? Object.entries(ARCHETYPES).filter(([, a]) => !OWN_ARCH_RACES.includes(a.race))
   : Object.entries(ARCHETYPES).filter(([, a]) => a.race === r);
@@ -396,7 +398,7 @@ export function archetypesFor(rk, subKey = "") {
   return list;
 }
 
-const RACE_GROUP_LABEL = { azuriane: "Азуриане", drukhari: "Друкхари", harlequin: "Арлекины", exodite: "Экзодиты", astartes: "Легионеры" };
+const RACE_GROUP_LABEL = { azuriane: "Азуриане", drukhari: "Друкхари", harlequin: "Арлекины", exodite: "Экзодиты", astartes: "Легионеры", necron: "Некроны" };
 const LOYAL_HUMAN_GROUP_RULES = [
   [/милитарум|темпестус|префектус|флот/i, "Военные силы и Флот"],
   [/ордос|арбитрес|инквизиц/i,             "Ордосы и Закон"],
@@ -415,7 +417,8 @@ export const ARCH_GROUP_ORDER = [
   "Боевые Роты", "Специалисты Ордена", "Серые Рыцари",
   "Люди", "Легионеры", "Механикус", "Псайкеры", "Администратум и Знать",
   "Повелители Ночи — Архетипы Легиона", "Повелители Ночи — Слуги Легиона",
-  "Жители Мира-Корабля", "Отступники", "Друкхари", "Арлекины", "Экзодиты"
+  "Жители Мира-Корабля", "Отступники", "Друкхари", "Арлекины", "Экзодиты",
+  "Знать и Гвардия", "Наука и Конструкты", "Специалисты и Разведка"
 ];
 export const archGroupOf = (a, align = "") => {
   const raw = String(a?.group || "").trim();
@@ -488,7 +491,8 @@ const BRANCH_RESTRICTED_FOLDERS = {
   "Азуриани": rk => rk === "azuriane" || rk === "exodite" || rk === "ynnari",
   "Певцы Кости": rk => rk === "azuriane" || rk === "ynnari",
   "Иннари": rk => rk === "ynnari",
-  "Арлекины": rk => rk === "harlequin" || rk === "ynnari"
+  "Арлекины": rk => rk === "harlequin" || rk === "ynnari",
+  "Таланты Некронов": rk => rk === "necron"
 };
 
 /** Проверка принадлежности таланта к ветке «Смелость» (Bold). */
