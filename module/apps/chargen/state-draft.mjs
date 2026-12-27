@@ -291,7 +291,7 @@ export class CharGenStateDraftMixin {
         <small>${esc([race?.label, arch?.name].filter(Boolean).join(" · ") || "Ожидание сборки")}</small>
         <span class="cgt-align-pill">${esc(alignName)}</span>
       </div>
-      <div class="cgt-scan" data-tooltip="Живой голографический био-скан: ${esc(scan.label)}">
+      <div class="cgt-scan" data-scan-race="${esc(S.raceKey)}" data-tooltip="Живой голографический био-скан: ${esc(scan.label)}">
         <img class="cgt-scan-wire" src="${foundry.utils.getRoute(scan.src)}" alt="${esc(scan.label)}" loading="lazy"/>
         <span class="cgt-scan-code">${esc(scan.code)}</span>
       </div>

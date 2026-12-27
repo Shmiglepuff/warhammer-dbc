@@ -1,0 +1,261 @@
+<section class="wh-ql">
+  {{!-- Верхняя полоса вкладок статуса + кнопка создания (ГМ) --}}
+  <header class="wh-ql-top">
+    <nav class="wh-ql-tabs" role="tablist" aria-label="Статусы заданий">
+      {{#each statusTabs as |tab|}}
+      <button type="button" class="wh-ql-tab {{#if tab.active}}is-on{{/if}}" role="tab" aria-selected="{{#if tab.active}}true{{else}}false{{/if}}" data-ql-status="{{tab.key}}">
+        <i class="fa-solid {{tab.icon}}"></i>
+        <span>{{tab.label}}</span>
+        <em>{{tab.count}}</em>
+      </button>
+      {{/each}}
+    </nav>
+    {{#if isGM}}
+    <button type="button" class="wh-ql-new" data-ql-new data-tooltip="Добавить новое задание в Журнал Квестов">
+      <i class="fa-solid fa-plus"></i><span>Новое задание</span>
+    </button>
+    {{/if}}
+  </header>
+
+  {{!-- Главный сплит: слева реестр заданий, справа полное досье --}}
+  <div class="wh-ql-split">
+    <aside class="wh-ql-rail">
+      <div class="wh-ql-search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" data-ql-search value="{{query}}" placeholder="Поиск поручений, заказчиков…" autocomplete="off"/>
+      </div>
+      <div class="wh-ql-cats" role="group" aria-label="Категории">
+        {{#each catChips as |cat|}}
+        <button type="button" class="wh-ql-cat {{#if cat.active}}is-on{{/if}}" {{#if cat.color}}style="--qc:{{cat.color}}"{{/if}} data-ql-cat="{{cat.key}}">
+          <span>{{cat.label}}</span><em>{{cat.count}}</em>
+        </button>
+        {{/each}}
+      </div>
+
+      <div class="wh-ql-list">
+        {{#if hasRows}}
+          {{#each rows as |q|}}
+          <article class="wh-ql-item {{#if q.selected}}is-sel{{/if}} {{#if q.pinned}}is-pin{{/if}} {{#if q.hidden}}is-hid{{/if}}" style="--qc:{{q.catColor}}" data-ql-select="{{q.id}}">
+            <div class="wh-ql-item-head">
+              <i class="wh-ql-ico fa-solid {{q.catIcon}}" title="{{q.catLabel}}"></i>
+              <b class="wh-ql-ititle">{{q.title}}</b>
+              {{#if q.pinned}}<i class="wh-ql-pin fa-solid fa-thumbtack" data-tooltip="Закреплено"></i>{{/if}}
+              {{#if q.hidden}}<i class="wh-ql-hid fa-solid fa-eye-slash" data-tooltip="Скрыто от игроков"></i>{{/if}}
+            </div>
+            <div class="wh-ql-item-meta">
+              <span class="wh-ql-icat">{{q.catLabel}}</span>
+              {{#if q.patronLabel}}<span class="wh-ql-isub">· {{q.patronLabel}}</span>{{/if}}
+              {{#if q.hasObjectives}}
+              <span class="wh-ql-iprog">{{q.doneObjs}}/{{q.totalObjs}}</span>
+              {{/if}}
+            </div>
+          </article>
+          {{/each}}
+        {{else}}
+          <div class="wh-ql-empty-rail">
+            <i class="fa-solid fa-scroll"></i>
+            <b>Заданий нет</b>
+            <small>{{#if isGM}}Нажмите «Новое задание», чтобы занести первую запись кампании.{{else}}Ведущий ещё не открыл заданий в этом разделе.{{/if}}</small>
+          </div>
+        {{/if}}
+      </div>
+    </aside>
+
+    <main class="wh-ql-detail">
+      {{#if selected}}
+      {{#with selected as |q|}}
+      <div class="wh-ql-dos" style="--qc:{{q.catColor}}">
+        <header class="wh-ql-dos-head">
+          <div class="wh-ql-dos-titlewrap">
+            <div class="wh-ql-dos-badges">
+              <span class="wh-ql-badge is-cat"><i class="fa-solid {{q.catIcon}}"></i> {{q.catLabel}}</span>
+              <span class="wh-ql-badge is-st-{{q.status}}"><i class="fa-solid {{q.statusIcon}}"></i> {{q.statusLabel}}</span>
+              {{#if q.hidden}}<span class="wh-ql-badge is-hid"><i class="fa-solid fa-eye-slash"></i> Скрыто от игроков</span>{{/if}}
+            </div>
+            <h2>{{q.title}}</h2>
+          </div>
+
+          {{#if ../isGM}}
+          <div class="wh-ql-gm-acts">
+            <button type="button" class="wh-ql-ibtn {{#if q.pinned}}is-on{{/if}}" data-ql-pin="{{q.id}}" data-tooltip="{{#if q.pinned}}Открепить{{else}}Закрепить сверху{{/if}}"><i class="fa-solid fa-thumbtack"></i></button>
+            <button type="button" class="wh-ql-ibtn {{#if q.hidden}}is-warn{{/if}}" data-ql-toggle-hidden="{{q.id}}" data-tooltip="{{#if q.hidden}}Показать игрокам{{else}}Скрыть от игроков{{/if}}"><i class="fa-solid {{#if q.hidden}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>
+            <button type="button" class="wh-ql-ibtn" data-ql-chat="{{q.id}}" data-tooltip="Отправить сводку задания в чат"><i class="fa-solid fa-comment-dots"></i></button>
+            <button type="button" class="wh-ql-ibtn" data-ql-edit="{{q.id}}" data-tooltip="Редактировать задание"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="wh-ql-ibtn is-bad" data-ql-delete="{{q.id}}" data-tooltip="Удалить задание"><i class="fa-solid fa-trash"></i></button>
+          </div>
+          {{/if}}
+        </header>
+
+        {{!-- Панель связей: Заказчик · Локация · Награда --}}
+        {{#if q.patronLabel}}
+        <div class="wh-ql-links">
+          <div class="wh-ql-link-box">
+            <small>Заказчик</small>
+            {{#if q.canOpenPatron}}
+            <button type="button" class="wh-ql-link-btn" data-ql-open-actor="{{q.patronActorId}}" data-tooltip="Открыть лист заказчика">
+              {{#if q.patronImg}}<img src="{{q.patronImg}}" alt=""/>{{/if}}
+              <span>{{q.patronLabel}}</span>
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            </button>
+            {{else}}
+            <span class="wh-ql-link-val"><i class="fa-solid fa-user-tie"></i> {{q.patronLabel}}</span>
+            {{/if}}
+          </div>
+          {{#if q.hasLocation}}
+          <div class="wh-ql-link-box">
+            <small>Локация</small>
+            {{#if q.canOpenScene}}
+            <button type="button" class="wh-ql-link-btn" data-ql-open-scene="{{q.sceneId}}" data-tooltip="Открыть сцену «{{q.sceneLabel}}»">
+              <i class="fa-solid fa-location-dot"></i>
+              <span>{{#if q.locationText}}{{q.locationText}} ({{q.sceneLabel}}){{else}}{{q.sceneLabel}}{{/if}}</span>
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            </button>
+            {{else}}
+            <span class="wh-ql-link-val"><i class="fa-solid fa-location-dot"></i> {{#if q.locationText}}{{q.locationText}}{{else}}{{q.sceneLabel}}{{/if}}</span>
+            {{/if}}
+          </div>
+          {{/if}}
+          {{#if q.reward}}
+          <div class="wh-ql-link-box is-reward">
+            <small>Награда / Ставка</small>
+            <span class="wh-ql-link-val"><i class="fa-solid fa-coins"></i> {{q.reward}}</span>
+          </div>
+          {{/if}}
+        </div>
+        {{else if q.hasLocation}}
+        <div class="wh-ql-links">
+          <div class="wh-ql-link-box">
+            <small>Локация</small>
+            {{#if q.canOpenScene}}
+            <button type="button" class="wh-ql-link-btn" data-ql-open-scene="{{q.sceneId}}" data-tooltip="Открыть сцену «{{q.sceneLabel}}»">
+              <i class="fa-solid fa-location-dot"></i>
+              <span>{{#if q.locationText}}{{q.locationText}} ({{q.sceneLabel}}){{else}}{{q.sceneLabel}}{{/if}}</span>
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            </button>
+            {{else}}
+            <span class="wh-ql-link-val"><i class="fa-solid fa-location-dot"></i> {{#if q.locationText}}{{q.locationText}}{{else}}{{q.sceneLabel}}{{/if}}</span>
+            {{/if}}
+          </div>
+          {{#if q.reward}}
+          <div class="wh-ql-link-box is-reward">
+            <small>Награда / Ставка</small>
+            <span class="wh-ql-link-val"><i class="fa-solid fa-coins"></i> {{q.reward}}</span>
+          </div>
+          {{/if}}
+        </div>
+        {{else if q.reward}}
+        <div class="wh-ql-links">
+          <div class="wh-ql-link-box is-reward">
+            <small>Награда / Ставка</small>
+            <span class="wh-ql-link-val"><i class="fa-solid fa-coins"></i> {{q.reward}}</span>
+          </div>
+        </div>
+        {{/if}}
+
+        {{!-- ГМ-быстрые статусы --}}
+        {{#if ../isGM}}
+        <div class="wh-ql-status-bar">
+          <span>Статус:</span>
+          <button type="button" class="wh-ql-stbtn {{#if q.isActive}}is-on{{/if}}" data-ql-quest="{{q.id}}" data-ql-set-status="active"><i class="fa-solid fa-compass"></i> Активно</button>
+          <button type="button" class="wh-ql-stbtn is-ok {{#if q.isCompleted}}is-on{{/if}}" data-ql-quest="{{q.id}}" data-ql-set-status="completed"><i class="fa-solid fa-check"></i> Выполнено</button>
+          <button type="button" class="wh-ql-stbtn is-bad {{#if q.isFailed}}is-on{{/if}}" data-ql-quest="{{q.id}}" data-ql-set-status="failed"><i class="fa-solid fa-xmark"></i> Провалено</button>
+        </div>
+        {{/if}}
+
+        {{!-- Описание --}}
+        {{#if q.summary}}
+        <section class="wh-ql-sec">
+          <h4><i class="fa-solid fa-feather-pointed"></i> Вводная и обстоятельства</h4>
+          <div class="wh-ql-summary">{{q.summary}}</div>
+        </section>
+        {{/if}}
+
+        {{!-- Цели задания с прогрессом --}}
+        <section class="wh-ql-sec">
+          <div class="wh-ql-sec-head">
+            <h4><i class="fa-solid fa-list-check"></i> Цели и этапы</h4>
+            {{#if q.hasObjectives}}
+            <span class="wh-ql-prog-meta">{{q.doneObjs}} / {{q.totalObjs}} ({{q.progressPct}}%)</span>
+            {{/if}}
+          </div>
+          {{#if q.hasObjectives}}
+          <div class="wh-ql-bar"><span style="width:{{q.progressPct}}%"></span></div>
+          <ul class="wh-ql-objs">
+            {{#each q.objectives as |obj|}}
+            <li class="wh-ql-obj {{#if obj.done}}is-done{{/if}} {{#if obj.failed}}is-fail{{/if}} {{#if obj.hidden}}is-hid{{/if}}">
+              {{#if ../../isGM}}
+              <button type="button" class="wh-ql-obj-chk" data-ql-quest="{{q.id}}" data-ql-obj-toggle="{{obj.id}}" data-tooltip="Отметить выполненной / вернуть">
+                <i class="fa-solid {{#if obj.done}}fa-square-check{{else if obj.failed}}fa-square-xmark{{else}}fa-square{{/if}}"></i>
+              </button>
+              {{else}}
+              <span class="wh-ql-obj-ico"><i class="fa-solid {{#if obj.done}}fa-square-check{{else if obj.failed}}fa-square-xmark{{else}}fa-square{{/if}}"></i></span>
+              {{/if}}
+              <span class="wh-ql-obj-tx">
+                {{obj.text}}
+                {{#if obj.hidden}}<em class="wh-ql-gm-tag">ГМ</em>{{/if}}
+              </span>
+              {{#if ../../isGM}}
+              <span class="wh-ql-obj-acts">
+                <button type="button" class="wh-ql-obj-btn {{#if obj.failed}}is-bad{{/if}}" data-ql-quest="{{q.id}}" data-ql-obj-fail="{{obj.id}}" data-tooltip="Пометить проваленной"><i class="fa-solid fa-ban"></i></button>
+                <button type="button" class="wh-ql-obj-btn {{#if obj.hidden}}is-warn{{/if}}" data-ql-quest="{{q.id}}" data-ql-obj-hide="{{obj.id}}" data-tooltip="{{#if obj.hidden}}Открыть игрокам{{else}}Скрыть от игроков{{/if}}"><i class="fa-solid {{#if obj.hidden}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>
+                <button type="button" class="wh-ql-obj-btn is-bad" data-ql-quest="{{q.id}}" data-ql-obj-del="{{obj.id}}" data-tooltip="Удалить цель"><i class="fa-solid fa-xmark"></i></button>
+              </span>
+              {{/if}}
+            </li>
+            {{/each}}
+          </ul>
+          {{else}}
+          <p class="wh-ql-muted">Этапы не заданы.</p>
+          {{/if}}
+
+          {{#if ../isGM}}
+          <form class="wh-ql-add-row" data-ql-obj-form="{{q.id}}">
+            <input type="text" name="objText" placeholder="Добавить новую цель этапа…" maxlength="300"/>
+            <label class="wh-ql-chk sm" data-tooltip="Скрытая цель (видит только ГМ)"><input type="checkbox" name="objHidden"/><span>ГМ</span></label>
+            <button type="submit" class="wh-ql-add-btn"><i class="fa-solid fa-plus"></i> Добавить</button>
+          </form>
+          {{/if}}
+        </section>
+
+        {{!-- Заметки отряда и улики --}}
+        <section class="wh-ql-sec">
+          <h4><i class="fa-solid fa-book-bookmark"></i> Заметки отряда и улики</h4>
+          {{#if q.hasNotes}}
+          <div class="wh-ql-notes">
+            {{#each q.notes as |note|}}
+            <div class="wh-ql-note">
+              <div class="wh-ql-note-head">
+                <b>{{note.author}}</b>
+                <small>{{note.dateText}}</small>
+                {{#if note.canDelete}}
+                <button type="button" class="wh-ql-obj-btn is-bad" data-ql-quest="{{q.id}}" data-ql-del-note="{{note.id}}" data-tooltip="Удалить заметку"><i class="fa-solid fa-xmark"></i></button>
+                {{/if}}
+              </div>
+              <p>{{note.text}}</p>
+            </div>
+            {{/each}}
+          </div>
+          {{else}}
+          <p class="wh-ql-muted">Улик и заметок пока нет — игроки и ГМ могут фиксировать здесь зацепки.</p>
+          {{/if}}
+
+          <form class="wh-ql-add-row" data-ql-note-form="{{q.id}}">
+            <input type="text" name="noteText" placeholder="Записать улику, имя, догадку отряда…" maxlength="1200"/>
+            <button type="submit" class="wh-ql-add-btn"><i class="fa-solid fa-feather"></i> Записать</button>
+          </form>
+        </section>
+      </div>
+      {{/with}}
+      {{else}}
+      <div class="wh-ql-empty-main">
+        <i class="fa-solid fa-scroll"></i>
+        <h3>Журнал Квестов кампании</h3>
+        <p>Здесь собираются сюжетные арки, поручения фракций, личные цели и задачи экипажа корабля.</p>
+        {{#if isGM}}
+        <button type="button" class="wh-ql-new" data-ql-new><i class="fa-solid fa-plus"></i><span>Создать первое задание</span></button>
+        {{/if}}
+      </div>
+      {{/if}}
+    </main>
+  </div>
+</section>

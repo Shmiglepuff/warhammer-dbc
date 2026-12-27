@@ -22,6 +22,17 @@ const GROUP_LABEL = {
   nondynastic: "Вне Династий"
 };
 
+const DYNASTY_CREST_IDS = new Set([
+  "sautekh", "szarekhan", "mephrit", "nihilakh", "nephrekh", "novokh",
+  "maynarkh", "ogdobekh", "oruscar", "ithakas", "thokt"
+]);
+
+function dynastyCrestUrl(dynastyId) {
+  const key = DYNASTY_CREST_IDS.has(dynastyId) ? dynastyId : "outsider";
+  const rel = `systems/warhammer-dbc/assets/necrons/dynasties/${key}.webp`;
+  return globalThis.foundry?.utils?.getRoute ? globalThis.foundry.utils.getRoute(rel) : rel;
+}
+
 export class CharGenNecronOriginMixin {
   _necronOriginStep() {
     const S = this.S;
@@ -29,20 +40,20 @@ export class CharGenNecronOriginMixin {
     const activeTab = ["dynasty", "subrace", "echo", "principle"].includes(S.necronOriginTab) ? S.necronOriginTab : "dynasty";
 
     const tabs = [
-      { key: "dynasty",   label: "Династия (15)",      count: NECRON_DYNASTIES.length,      has: Boolean(nb.dynasty) },
-      { key: "subrace",   label: "Аномалия Оболочки",  count: NECRON_SUBRACES.length,       has: Boolean(nb.subrace) },
-      { key: "echo",      label: "Отголосок Плоти",    count: NECRON_ECHOES_OF_FLESH.length, has: Boolean(nb.echo) },
-      { key: "principle", label: "Принцип и Причуда",  count: NECRON_TRIARCH_PRINCIPLES.length, has: Boolean(nb.principle) }
+      { key: "dynasty",   label: "Династия",          count: NECRON_DYNASTIES.length,      has: Boolean(nb.dynasty) },
+      { key: "subrace",   label: "Оболочка",          count: NECRON_SUBRACES.length,       has: Boolean(nb.subrace) },
+      { key: "echo",      label: "Отголосок плоти",   count: NECRON_ECHOES_OF_FLESH.length, has: Boolean(nb.echo) },
+      { key: "principle", label: "Принцип и причуда", count: NECRON_TRIARCH_PRINCIPLES.length, has: Boolean(nb.principle) }
     ];
     const tabChips = tabs.map(t => `<a class="cg-chip ${t.key === activeTab ? "on" : ""}" data-nec-tab="${esc(t.key)}">
       ${esc(t.label)}<em>${esc(String(t.count))}</em>${t.has ? `<i class="fa-solid fa-check cg-ael-tab-ok"></i>` : ""}
     </a>`).join("");
 
-    const banner = `<div class="cg-gear-intro cg-ael-ynnari-banner">
-      <i class="fa-solid fa-ankh"></i>
-      <div>
+    const banner = `<div class="cg-gear-intro cg-nec-banner">
+      <span class="cg-nec-banner-ico"><img src="${esc(dynastyCrestUrl(nb.dynasty?.id))}" alt="" decoding="async"/></span>
+      <div class="cg-nec-banner-tx">
         <b>Бесконечная Империя · Liber Aeternum</b>
-        <p>Создание Некрона строится на 4 слоях: <b>Отголосок Времени Плоти</b> (1d20) → <b>Аномалия Оболочки</b> (субраса за XP) → <b>9 Архетипов</b> → <b>15 Династий/Путей</b>. Вместо Очков Судьбы действуют <b>Очки Вечности</b> (запас = Inf.b, не сжигаются; 11 действий по порогам Inf 0+ / 40+ / 65+).</p>
+        <p>4 слоя сборки: <b>Отголосок Плоти</b> (1d20) → <b>Аномалия Оболочки</b> (субраса) → <b>9 Архетипов</b> → <b>15 Династий/Путей</b>. Вместо Очков Судьбы действуют <b>Очки Вечности</b> (запас = Inf.b, не сжигаются).</p>
       </div>
     </div>`;
 
@@ -56,13 +67,17 @@ export class CharGenNecronOriginMixin {
         if (!hidden) visible++;
         const on = d.id === nb.dynasty.id;
         const statTxt = Object.entries(d.stats || {}).map(([k, v]) => `${CHARACTERISTICS[k]?.abbr || k} ${fmtSigned(v)}`).join(", ");
-        return `<a class="cg-ael-card ${on ? "on" : ""}" data-nec-dynasty="${esc(d.id)}" data-search="${esc(searchStr)}"${hidden ? " hidden" : ""} data-tooltip="${esc(d.code || "")}">
-          <span class="cg-ael-card-head">
-            <b>${esc(d.name)}</b>
-            <span class="cg-tag">${esc(GROUP_LABEL[d.group] || d.group)}</span>
+        const crest = dynastyCrestUrl(d.id);
+        return `<a class="cg-ael-card cg-nec-card ${on ? "on" : ""}" style="--dc:${esc(d.accent || "#2ce67a")}" data-nec-dynasty="${esc(d.id)}" data-search="${esc(searchStr)}"${hidden ? " hidden" : ""} data-tooltip="${esc(d.code || "")}">
+          <span class="cg-nec-crest"><img src="${esc(crest)}" alt="${esc(d.name)}" loading="lazy" decoding="async"/></span>
+          <span class="cg-nec-card-body">
+            <span class="cg-ael-card-head">
+              <b>${esc(d.name)}</b>
+              <span class="cg-tag">${esc(GROUP_LABEL[d.group] || d.group)}</span>
+            </span>
+            <span class="cg-ael-chars">${esc([statTxt, (d.aptitudes || []).join(" + ")].filter(Boolean).join(" · "))}</span>
+            <small>${esc(shortSnippet(`${d.codeName}: ${d.code}`, 115))}</small>
           </span>
-          <span class="cg-ael-chars">${esc([statTxt, (d.aptitudes || []).join(" + ")].filter(Boolean).join(" · "))}</span>
-          <small>${esc(shortSnippet(`${d.codeName}: ${d.code}`, 120))}</small>
         </a>`;
       }).join("");
 
@@ -154,9 +169,9 @@ export class CharGenNecronOriginMixin {
       nb.curses.degradation > 0 ? `Деградация +${nb.curses.degradation}` : ""
     ].filter(Boolean);
 
-    const detailHtml = `<aside class="cg-detail" data-scroll-key="nec-origin-detail">
-      <div class="cg-hero" style="--mc:${esc(d.accent || "#2ce67a")}">
-        <span class="cg-medal lg" style="--mc:${esc(d.accent || "#2ce67a")}"><span class="ring"></span><i class="fa-solid fa-ankh"></i></span>
+    const detailHtml = `<aside class="cg-detail cg-ael-detail cg-nec-detail" data-scroll-key="nec-origin-detail">
+      <div class="cg-hero cg-nec-hero" style="--mc:${esc(d.accent || "#2ce67a")}">
+        <span class="cg-nec-hero-crest"><img src="${esc(dynastyCrestUrl(d.id))}" alt="${esc(d.name)}" decoding="async"/></span>
         <div><h3>${esc(d.name)}</h3><p>${esc(d.capital || "")}${d.phaeron ? ` · ${esc(d.phaeron)}` : ""}</p></div>
       </div>
       <div class="cg-kpis">

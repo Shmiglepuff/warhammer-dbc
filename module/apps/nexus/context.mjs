@@ -99,7 +99,7 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
   const originScene = originSceneId ? game.scenes.get(originSceneId) : null;
   const hasCustomOrigin = Boolean(st.originSceneId && st.originSceneId !== curId);
 
-  const buildCardObj = (sid, nodeId, subId) => {
+  const buildCardObj = (sid, nodeId, subId, nodeName = "") => {
     const sc = game.scenes.get(sid);
     if (!sc) return null;
     const nx = sceneNexus(sc);
@@ -112,23 +112,29 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
     const whoNames = activeTokens.slice(0, 3).map(t => t.name).join(", ");
     const timeSuffix = tr ? ` (${tr.timeText})` : "";
     const teleportBtnLabel = canTeleport ? `Перейти сюда${timeSuffix}` : "Открыть сцену";
+    const teleportShortLabel = canTeleport ? "Перейти" : (isGM ? "Открыть" : "Осмотр");
     const teleportTooltip = canTeleport
       ? `Переместить ${whoNames}${activeTokens.length > 3 ? ` и ещё ${activeTokens.length - 3}` : ""} в «${label}»${timeSuffix}`
       : "";
+    const dkMeta = subMetaMap.get(subId || "");
     return {
       id: sc.id,
       name: label,
-      lower: String(label).toLowerCase(),
+      lower: `${String(label).toLowerCase()} ${String(dkMeta?.name || "").toLowerCase()} ${String(nodeName || "").toLowerCase()}`.trim(),
       groupId: g.id,
       subId: subId || "",
+      deckName: dkMeta?.name || "",
+      deckColor: dkMeta?.color || deckColorForTier(1),
       shipNodeId: nodeId,
       shipTransit: tr ? (tr.sameSector ? `рядом · ${tr.timeText}` : `${tr.distText} · ${tr.timeText}`) : "",
+      shipTimeShort: tr ? tr.timeText : "",
       thumb: sc.thumb || sc.background?.src || "",
       isCurrent: sc.id === curId,
       isActive: sc.id === activeId,
       isOrigin: sc.id === originSceneId && hasCustomOrigin,
       canTeleport,
       teleportBtnLabel,
+      teleportShortLabel,
       teleportTooltip,
       open: nx.open,
       hasEntry: !!nx.entry,
@@ -143,7 +149,7 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
     const rooms = [];
     for (const sid of rawNode.sceneIds) {
       placedIds.add(sid);
-      const rm = buildCardObj(sid, rawNode.id, rawNode.deckSubId || sceneToSub.get(sid) || "");
+      const rm = buildCardObj(sid, rawNode.id, rawNode.deckSubId || sceneToSub.get(sid) || "", rawNode.name || "");
       if (rm) rooms.push(rm);
     }
     if (!rooms.length) continue;
@@ -223,6 +229,11 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
   // Авто-сторона всплывающего окна: если кликнули правую половину (корму/мостик), открываем СЛЕВА чтобы не закрыть маяк!
   const drawerSide = (panelTab === "sector" && selectedNode && selectedNode.x > 56) ? "left" : "right";
   const drawerCards = panelTab === "all" ? allPlacedCards : (selectedNode?.rooms || []);
+  const drawerViewPref = st.drawerView === "compact" || st.drawerView === "cards" ? st.drawerView : "auto";
+  const drawerCompact = drawerViewPref === "compact"
+    ? true
+    : (drawerViewPref === "cards" ? false : (panelTab === "all" || drawerCards.length >= 3));
+  const drawerWide = panelTab === "all" && drawerCompact && drawerCards.length >= 4;
 
   const unplaced = isGM ? (g.sceneIds || []).filter(sid => !placedIds.has(sid)).map(sid => {
     const sc = game.scenes.get(sid);
@@ -273,8 +284,11 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
     drawerOpen: drawerOpen && (panelTab === "all" || Boolean(selectedNode)),
     drawerSide,
     drawerCards,
+    drawerCompact,
+    drawerWide,
     drawerRoute,
     isDrawerAll: drawerOpen && panelTab === "all",
+    activeDeckId: activeDeck,
     visibleCardsCount: allPlacedCards.length,
     unplaced,
     placedSceneCount: builtNodes.reduce((sum, n) => sum + n.count, 0),

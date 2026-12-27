@@ -83,6 +83,7 @@ function buildGmTools() {
     { id: "gm:veil",       group: "Пустота",   icon: "fa-solid fa-hand-sparkles",   title: "Завеса Варпа и Мистика", sub: "Истончение Завесы, феномены и ритуалы", priority: 82, run: () => api.openVeilMystic?.() },
     { id: "gm:tarot",      group: "Пустота",   icon: "fa-solid fa-wand-sparkles",   title: "Таро Императора и «Глас Таро»", sub: "Расклады, толкователь карт и заметки ГМа", priority: 78, run: () => api.openTarotReader?.() },
     { id: "gm:nexus",      group: "Сцены",     icon: "fa-solid fa-diagram-project", title: "Нексус Сцен", sub: "Группы сцен, доступы и телепортация отряда", priority: 84, run: () => api.openSceneNexus?.() },
+    { id: "gm:quests",     group: "Улей",      icon: "fa-solid fa-scroll",          title: "Журнал Квестов", sub: "Сюжетные арки, поручения, цели и заметки отряда", priority: 86, run: () => api.openQuestLog?.() },
     { id: "gm:trade",      group: "Улей",      icon: "fa-solid fa-scale-balanced",  title: "Биржа и Обмен (Торговля)", sub: "Бартер, торг, реквизиция, контрабанда и площадки мира", priority: 85, run: () => api.openTradeExchange?.() },
     { id: "gm:marketEd",   group: "Улей",      icon: "fa-solid fa-store",           title: "Редактор торговых площадок (ГМ)", sub: "Создать локальный рынок, настроить спрос, запреты и маржу", priority: 81, run: () => import("../trade-market-editor.mjs").then(m => m.openMarketEditorDialog?.()) },
     { id: "gm:relations",  group: "Улей",      icon: "fa-solid fa-share-nodes",     title: "Паутина Связей (Досье, Личные и Фракции)", sub: "Официальные и личные связи, фракции, выделение рамкой", priority: 82, run: () => api.openRelationsGraph?.() },
@@ -105,6 +106,7 @@ function buildPlayerTools(actor) {
   }
   list.push(
     { id: "pl:quickRef",  group: "Окна", icon: "fa-solid fa-book-open",      title: "Шпаргалка правил 40k", sub: "Действия, модификаторы, укрытия и калькулятор броска", priority: 82, run: () => api.openQuickReference?.() },
+    { id: "pl:quests",    group: "Окна", icon: "fa-solid fa-scroll",         title: "Журнал Квестов", sub: "Активные поручения, цели и заметки отряда", priority: 83, run: () => api.openQuestLog?.() },
     { id: "pl:downtime",  group: "Окна", icon: "fa-solid fa-hourglass-half", title: "Межсессионка и Варп-перелёт", sub: "Выбор занятия отряда между сессиями и в перелёте", priority: 79, run: () => api.openDowntimeHub?.() },
     { id: "pl:homebrew",  group: "Окна", icon: "fa-solid fa-wand-magic",     title: "Хоумрулы кампании", sub: "Просмотр пользовательских правил и предметов мира", priority: 71, run: () => api.openHomebrewStudio?.() },
     { id: "pl:trade",     group: "Окна", icon: "fa-solid fa-scale-balanced", title: "Биржа и Обмен", sub: "Бартер, реквизиция и торговые площадки", priority: 76, run: () => api.openTradeExchange?.() },

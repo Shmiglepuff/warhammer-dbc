@@ -107,7 +107,8 @@ export function buildSceneDockModel({
   night = null,
   combat = null,
   isGM = false,
-  sectorName = ""
+  sectorName = "",
+  activeQuests = 0
 } = {}) {
   const sceneId = scene?.id || "";
   const sceneName = String(scene?.name || "").trim() || "Неизвестное место";
@@ -256,6 +257,7 @@ export function buildSceneDockModel({
     thumb,
     alertTone,
     isGM: Boolean(isGM),
+    activeQuests: Math.max(0, Number(activeQuests) || 0),
     sectorName: String(sectorName || "").trim() || "Картограф",
     summaryPills: summaryPills.slice(0, 2),
     hazardBadge,
@@ -384,6 +386,14 @@ function readLiveSceneModel() {
   }
   const users = g?.users ? [...g.users] : [];
   const scenes = g?.scenes ? [...g.scenes] : [];
+  const isGM = Boolean(g?.user?.isGM);
+  let activeQuests = 0;
+  try {
+    const ql = g?.settings?.get?.("warhammer-dbc", "questLog");
+    if (Array.isArray(ql?.quests)) {
+      activeQuests = ql.quests.filter(q => q && q.status === "active" && (isGM || !q.hidden)).length;
+    }
+  } catch { /* ignore */ }
   return buildSceneDockModel({
     scene,
     users,
@@ -394,8 +404,9 @@ function readLiveSceneModel() {
     env,
     night,
     combat: g?.combat || null,
-    isGM: Boolean(g?.user?.isGM),
-    sectorName: resolveActiveSectorName()
+    isGM,
+    sectorName: resolveActiveSectorName(),
+    activeQuests
   });
 }
 
@@ -495,6 +506,7 @@ export function renderDockHTML(m, open, hidden = false, style = "full", isFloati
 
       ${(!m.isGM || popTab !== "gm") ? `
       <div class="wh-sd-quick" role="group" aria-label="Инструменты мира и кампании">
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="quests" data-tooltip="Журнал Квестов — сюжетные арки, поручения, цели и заметки отряда"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async"/><span>Журнал Квестов${m.activeQuests > 0 ? ` (${m.activeQuests})` : ""}</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="relations" data-tooltip="Паутина Связей — граф отношений, интриг и фракций"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async"/><span>Паутина Связей</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="cog" data-tooltip="Менеджер Когитаторов"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async"/><span>Когитаторы</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="veil" data-tooltip="Завеса и Мистика — Завеса Варпа, феномены, ритуалы и знамения"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-umbra.webp" alt="" decoding="async"/><span>Завеса и Мистика</span></div>
@@ -520,6 +532,12 @@ export function renderDockHTML(m, open, hidden = false, style = "full", isFloati
 
   const auspexAction = m.isGM ? "env" : "veil";
   const auspexTip = m.isGM ? "Открыть настройки Окружающей Среды (ГМ)" : "Открыть окно «Завеса и Мистика»";
+  const questsTip = m.activeQuests > 0
+    ? `Журнал Квестов — активных заданий: ${m.activeQuests}`
+    : "Журнал Квестов — поручения, цели и заметки отряда";
+  const questBadgeHtml = m.activeQuests > 0
+    ? `<em class="wh-sd-qcnt" aria-hidden="true">${esc(m.activeQuests > 99 ? "99+" : String(m.activeQuests))}</em>`
+    : "";
   const realmLabel = m.scopeLabel || "Локация";
   const titleLen = m.sceneName.length;
   const titleSizeCls = titleLen <= 13 ? "is-t-xl" : titleLen <= 20 ? "is-t-lg" : titleLen <= 30 ? "is-t-md" : "is-t-sm";
@@ -557,6 +575,10 @@ export function renderDockHTML(m, open, hidden = false, style = "full", isFloati
                   <span class="wh-sd-aus-sep" aria-hidden="true"></span>
                   <small class="wh-sd-csub">${esc(m.auspex.sub)}</small>
                   <span class="wh-sd-cpill"><i class="fa-solid fa-compass" aria-hidden="true"></i><i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i></span>
+                </div>
+                <div role="button" tabindex="0" class="wh-sd-cquest${m.activeQuests > 0 ? " has-cnt" : ""}" data-sd-act="quests" data-tooltip="${esc(questsTip)}" aria-label="${esc(questsTip)}">
+                  <i class="fa-solid fa-scroll" aria-hidden="true"></i>
+                  ${questBadgeHtml}
                 </div>
                 <div role="button" tabindex="0" class="wh-sd-cgear" data-sd-act="${auspexAction}" data-tooltip="${esc(auspexTip)}" aria-label="${esc(auspexTip)}">
                   <i class="fa-solid fa-gear" aria-hidden="true"></i>
@@ -630,6 +652,11 @@ export function renderDockHTML(m, open, hidden = false, style = "full", isFloati
             <img class="wh-sd-tech-ico" src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp" alt="" aria-hidden="true" decoding="async"/>
             <span class="wh-sd-tech-lbl">АУСПЕКС МИРА</span>
             <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
+          </div>
+          <div role="button" tabindex="0" class="wh-sd-quests${m.activeQuests > 0 ? " has-cnt" : ""}" data-sd-act="quests" data-tooltip="${esc(questsTip)}" data-tooltip-direction="DOWN" aria-label="${esc(questsTip)}">
+            <i class="fa-solid fa-scroll" aria-hidden="true"></i>
+            <span class="wh-sd-qlbl">КВЕСТЫ</span>
+            ${questBadgeHtml}
           </div>
           ${playersHtml ? `<div class="wh-sd-players" aria-label="Игроки в сети">${playersHtml}</div>` : ""}
         </div>
@@ -750,6 +777,7 @@ function wireDockInteractions(el) {
       else if (act === "palette") _callbacks.openCommandPalette?.();
       else if (act === "craft") _callbacks.openCraftWorkshop?.();
       else if (act === "trade") _callbacks.openTradeExchange?.();
+      else if (act === "quests") _callbacks.openQuestLog?.();
       else if (act === "servitor") globalThis.game?.warhammerDBC?.openServitorCreator?.();
       else if (act === "night") {
         import("../nightlords/widget.mjs").then(m => m.toggleNightWidget()).catch(() => {});

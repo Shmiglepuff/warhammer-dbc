@@ -559,20 +559,33 @@ export function bindShipMapListeners(el, app) {
       st.originSceneId = "";
       app.render(false);
     });
+    const hideTip = () => { try { game.tooltip?.deactivate?.(); } catch { /* ignore */ } };
+    root.querySelector("[data-sm-dr-body]")?.addEventListener("scroll", hideTip, { passive: true });
     root.querySelector("[data-sm-open-list]")?.addEventListener("click", ev => {
       ev.stopPropagation();
+      hideTip();
       if (st.drawerOpen && st.panelTab === "all") st.drawerOpen = false;
       else { st.drawerOpen = true; st.panelTab = "all"; }
       app.render(false);
     });
     root.querySelector("[data-sm-close-drawer]")?.addEventListener("click", ev => {
       ev.stopPropagation();
+      hideTip();
       st.drawerOpen = false;
       app.render(false);
+    });
+    root.querySelectorAll("[data-sm-drawer-view]").forEach(btn => {
+      btn.addEventListener("click", ev => {
+        ev.stopPropagation();
+        hideTip();
+        st.drawerView = btn.dataset.smDrawerView === "cards" ? "cards" : "compact";
+        app.render(false);
+      });
     });
     root.querySelectorAll("[data-sm-tab]").forEach(btn => {
       btn.addEventListener("click", ev => {
         ev.stopPropagation();
+        hideTip();
         st.panelTab = btn.dataset.smTab;
         st.drawerOpen = true;
         app.render(false);
@@ -585,11 +598,11 @@ export function bindShipMapListeners(el, app) {
       await postShipRouteToChat({ ...st.lastRoute, travelers: activeTokens.map(t => t.name).join(", ") });
     });
 
-    // Поиск внутри вертикального списка «Все отсеки»
+    // Поиск внутри вертикального списка «Все отсеки» (работает и в компактных строках, и в карточках)
     const drQ = root.querySelector("[data-sm-dr-q]");
     const applyDrQuery = () => {
       const q = (st.inspQuery || "").trim().toLowerCase();
-      root.querySelectorAll(".wh-sm-dcard[data-sm-q]").forEach(c => {
+      root.querySelectorAll("[data-sm-room][data-sm-q]").forEach(c => {
         c.style.display = !q || (c.dataset.smQ || "").includes(q) ? "" : "none";
       });
     };
@@ -807,22 +820,20 @@ export function bindShipMapListeners(el, app) {
       });
     });
 
-    // ── Карточки внутри вертикальной панели: явные понятные кнопки без скрытых механик ──
-    root.querySelectorAll(".wh-sm-dcard[data-sm-room]").forEach(card => {
+    // ── Карточки и компактные строки внутри вертикальной панели: живой маршрут и чистые тултипы ──
+    root.querySelectorAll("[data-sm-room]").forEach(card => {
       const sid = card.dataset.smRoom;
       const nid = card.dataset.smRoomNode;
       card.addEventListener("mouseenter", () => drawRouteTo(sid, nid));
       card.addEventListener("mouseleave", () => drawSelectedRoute());
       if (isGM) {
-        const thumb = card.querySelector(".wh-sm-dc-thumb");
+        const thumb = card.querySelector(".wh-sm-dc-thumb, .wh-sm-dr-thumb");
         const sc = game.scenes.get(sid);
-        if (thumb && sc) {
+        if (thumb && sc && (sc.tokens?.size || 0) > 0) {
           thumb.addEventListener("mouseenter", () => {
             try { game.tooltip.activate(thumb, { content: app._tokenTipContent(sc), cssClass: "wh-nx-tip-tt" }); } catch { /* ignore */ }
           });
-          thumb.addEventListener("mouseleave", () => {
-            try { game.tooltip.deactivate(); } catch { /* ignore */ }
-          });
+          thumb.addEventListener("mouseleave", hideTip);
         }
       }
     });
@@ -830,6 +841,7 @@ export function bindShipMapListeners(el, app) {
     root.querySelectorAll("[data-sm-teleport]").forEach(btn => {
       btn.addEventListener("click", async ev => {
         ev.stopPropagation();
+        hideTip();
         const sid = btn.dataset.smTeleport;
         await announceIfNeeded(sid);
         st.drawerOpen = false;
@@ -840,6 +852,7 @@ export function bindShipMapListeners(el, app) {
     root.querySelectorAll("[data-sm-view-only]").forEach(btn => {
       btn.addEventListener("click", ev => {
         ev.stopPropagation();
+        hideTip();
         const sid = btn.dataset.smViewOnly;
         if (isGM) game.scenes.get(sid)?.view();
         else app.peekScene(sid);
@@ -849,6 +862,7 @@ export function bindShipMapListeners(el, app) {
     root.querySelectorAll("[data-sm-enter]").forEach(thumb => {
       thumb.addEventListener("click", async ev => {
         ev.stopPropagation();
+        hideTip();
         const sid = thumb.dataset.smEnter;
         const { tokens } = resolveTeleportTokens();
         if (tokens.length && sid !== curSceneId) {

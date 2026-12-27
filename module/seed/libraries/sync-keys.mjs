@@ -23,6 +23,7 @@ export const BOOK_ROOT_STRIP_BY_NAME = new Map([
   [BOOKS.machines,            /^DoomBC Machines$/i],
   [BOOKS.mechanicum,          /^(?:Механикум и Сервиторы|Арсенал Механикум|Механикум)$/i],
   [BOOKS.deathcult,           /^(?:Ассасин и Культ Смерти|Культ[ы]? Смерти)$/i],
+  [BOOKS.necrons,             /^(?:Liber Aeternum|Книга Некронтир|Книга Некрон|Некронтир|Некроны)$/i],
   [BOOKS.houserules,          /^Хоумрулы$/i]
 ]);
 

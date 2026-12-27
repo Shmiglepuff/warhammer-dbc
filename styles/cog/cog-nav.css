@@ -642,7 +642,9 @@ html.wh-theme-necron #wh-scene-dock .wh-sd-medallion:hover { transform: scale(1.
 .wh-sd-stack.is-open .wh-sd-cpill .wh-sd-chev {
   transform: rotate(90deg);
 }
-.wh-sd-cgear {
+.wh-sd-cgear,
+.wh-sd-cquest {
+  position: relative;
   width: 20px;
   height: 20px;
   flex: 0 0 20px;
@@ -660,7 +662,8 @@ html.wh-theme-necron #wh-scene-dock .wh-sd-medallion:hover { transform: scale(1.
   line-height: 1;
   transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
 }
-.wh-sd-cgear > i {
+.wh-sd-cgear > i,
+.wh-sd-cquest > i {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -670,10 +673,27 @@ html.wh-theme-necron #wh-scene-dock .wh-sd-medallion:hover { transform: scale(1.
   margin: 0;
   padding: 0;
 }
-.wh-sd-cgear:hover {
+.wh-sd-cgear:hover,
+.wh-sd-cquest:hover {
   color: #ffffff;
   border-color: var(--sd-rim-hi);
   background: color-mix(in oklab, var(--sd-bg1) 92%, var(--sd-rim) 16%);
+}
+.wh-sd-cquest .wh-sd-qcnt {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--sd-acc);
+  color: #05080b;
+  border: 1px solid #05080b;
+  font: 800 8.5px/11px var(--cs-f-num, var(--wf-data, sans-serif));
+  font-style: normal;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 /* Скрываем боковое крыло-навершие в компактном HUD (DOM сохранён для обратной совместимости) */
 .wh-sd-cwing {
@@ -895,12 +915,73 @@ html.wh-theme-chaos:not(.wh-accent-tzeentch) .wh-sd-aus-tx small {
   transform: translateY(-50%);
   z-index: 4;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-start;
-  gap: 22px;
+  gap: 8px;
   width: calc(100% - var(--sd-foot-l, 28.4%));
+  overflow: visible;
   pointer-events: none;
 }
+
+/* Кованая кнопка «КВЕСТЫ» на нижней консоли — гармонирует со всеми 8 темами Реликвария */
+.wh-sd-quests {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-left: 10px;
+  height: auto;
+  min-height: 24px;
+  padding: 1px 7px 1px 6px;
+  box-sizing: border-box;
+  border: 4px solid transparent;
+  border-radius: 0;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 4px 6px;
+  border-image-repeat: stretch;
+  background: transparent;
+  color: var(--sd-title);
+  cursor: pointer;
+  pointer-events: auto;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.92));
+  transition: filter 0.15s ease, color 0.15s ease, transform 0.14s ease;
+}
+.wh-sd-quests > i {
+  font-size: 11px;
+  color: var(--sd-rim-hi);
+  text-shadow: 0 1px 2px #000000;
+}
+.wh-sd-qlbl {
+  font: 700 10.2px/1 var(--cs-f-title, var(--wf-engrave, "WH Spectral SC", Georgia, serif));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000000;
+}
+.wh-sd-quests .wh-sd-qcnt {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--sd-acc) 26%, rgba(5, 8, 12, 0.92));
+  border: 1px solid color-mix(in srgb, var(--sd-acc) 72%, var(--sd-rim-hi));
+  color: var(--sd-title);
+  font: 700 9.5px/13px var(--cs-f-num, var(--wf-data, "WH Jura", sans-serif));
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+}
+.wh-sd-quests:hover {
+  color: #ffffff;
+  transform: translateY(-1px);
+  filter: brightness(1.22) drop-shadow(0 0 8px var(--sd-glow)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.92));
+}
+.wh-sd-quests:focus-visible { outline: 1px solid var(--sd-rim-hi); outline-offset: 2px; }
 
 .wh-sd-techbar {
   box-sizing: border-box;
@@ -970,11 +1051,19 @@ html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-foot {
   left: auto;
   top: auto;
   height: auto;
-  gap: 10px;
+  gap: 8px;
   transform: none;
   margin: var(--sd-foot-mt, -22px) 0 0 var(--sd-foot-ml, 26%);
-  width: min(350px, calc(100% - 140px));
+  width: auto;
+  max-width: calc(100% - 80px);
   pointer-events: auto;
+}
+html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-quests {
+  margin-left: 0;
+  min-height: 30px;
+  padding: 2px 10px 2px 9px;
+  border-width: 5px;
+  border-image-width: 5px 7px;
 }
 html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-techbar {
   width: auto;
@@ -1029,10 +1118,11 @@ html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-stack.
 /* Круглые геральдические медальоны игроков онлайн — в резной оправе циферблата */
 .wh-sd-players {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-start;
   gap: 5px;
+  flex: 0 0 auto;
   min-width: 0;
   pointer-events: auto;
 }

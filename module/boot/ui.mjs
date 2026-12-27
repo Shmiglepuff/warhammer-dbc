@@ -66,6 +66,7 @@ const openNpcForge        = (...a) => import("../apps/npc-forge.mjs").then(m => 
 const createWarhammerQuickMacro = (...a) => import("../apps/hotbar-macros-v2.mjs").then(m => m.createWarhammerQuickMacro(...a));
 const exportShipOrVehiclePdf = (...a) => import("../apps/ship-vehicle-pdf-export.mjs").then(m => m.exportShipOrVehiclePdf(...a));
 const openTradeExchange  = (...a) => import("../apps/trade-exchange.mjs").then(m => m.openTradeExchange(...a));
+const openQuestLog       = (...a) => import("../apps/quest-log.mjs").then(m => m.openQuestLog(...a));
 let _downtimeLoaded = false;
 const openDowntimeHub    = (...a) => {
   _downtimeLoaded = true;
@@ -106,6 +107,33 @@ function registerDowntimeSync() {
     }
   });
 }
+function registerQuestSyncBoot() {
+  const g = globalThis.game;
+  if (g?.settings?.register && !g.settings.settings?.has?.("warhammer-dbc.questLog")) {
+    g.settings.register("warhammer-dbc", "questLog", {
+      name: "Журнал Квестов кампании",
+      hint: "Нативные задания, цели, заказчики и заметки отряда Warhammer DBC.",
+      scope: "world",
+      config: false,
+      type: Object,
+      default: { version: 1, quests: [] },
+      onChange: () => {
+        try { scheduleSceneDock(); } catch { /* ignore */ }
+        const app = foundry?.applications?.instances?.get?.("wh-quest-log");
+        if (app?.rendered) app.render({ force: false });
+      }
+    });
+  }
+  installGmRelay();
+  registerGmRequestHandler("whQuestOp", async (req, user) => {
+    try {
+      const m = await import("../apps/quest-log.mjs");
+      await m.applyQuestOpAsGM(req, user);
+    } catch (err) {
+      console.error("Warhammer DBC | QuestLog whQuestOp:", err);
+    }
+  });
+}
 const openHomebrewStudio = (...a) => import("../apps/homebrew-studio.mjs").then(m => m.openHomebrewStudio(...a));
 const openQuickReference = (...a) => import("../apps/quick-reference.mjs").then(m => m.openQuickReference(...a));
 const exportCharacterPdf = (...a) => import("../apps/character-pdf-export.mjs").then(m => m.exportCharacterPdf(...a));
@@ -122,7 +150,7 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openGearModExchange, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openSquadCohesion, openGroupSaveDialog, placeSmartTemplate, toggleVoidTacticalGrid, openGmSwarmDialog, openCombatTelemetry, openXpAdvisor, openBodyPaperdoll, startOnboardingTour, closeOnboardingTour, openWarpVoyage, openLootAcquisition, openPartyAuspex, openNpcForge, createWarhammerQuickMacro, exportShipOrVehiclePdf, openTradeExchange, openDowntimeHub, openEncounterBuilder: openEncounterBuilderLazy, openHomebrewStudio, openQuickReference, exportCharacterPdf, openStatblockImporter, undoLastCombatAction, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, openSessionRecap: openSessionRecapDialog, openWorldSetupWizard, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openGearModExchange, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openSquadCohesion, openGroupSaveDialog, placeSmartTemplate, toggleVoidTacticalGrid, openGmSwarmDialog, openCombatTelemetry, openXpAdvisor, openBodyPaperdoll, startOnboardingTour, closeOnboardingTour, openWarpVoyage, openLootAcquisition, openPartyAuspex, openNpcForge, createWarhammerQuickMacro, exportShipOrVehiclePdf, openTradeExchange, openQuestLog, openDowntimeHub, openEncounterBuilder: openEncounterBuilderLazy, openHomebrewStudio, openQuickReference, exportCharacterPdf, openStatblockImporter, undoLastCombatAction, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, openSessionRecap: openSessionRecapDialog, openWorldSetupWizard, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
   import("../apps/hotbar-macros-v2.mjs").then(m => m.initHotbarMacrosV2()).catch(err => console.warn("warhammer-dbc | hotbar-macros-v2:", err));
 });
 
@@ -227,6 +255,7 @@ Hooks.once("init", () => registerCogitatorAudioSettings());
 Hooks.once("init", () => registerCraftSync());
 Hooks.once("init", () => registerTradeSync());
 Hooks.once("init", () => registerDowntimeSync());
+Hooks.once("init", () => registerQuestSyncBoot());
 Hooks.once("init", () => registerRelationsSync());
 Hooks.once("init", () => {
   if (!game.settings?.register) return;
@@ -511,6 +540,7 @@ const dockCallbacks = {
   openHackHub,
   openCraftWorkshop,
   openTradeExchange,
+  openQuestLog,
   openGmScreen: openGmScreenLazy,
   openCommandPalette: openCommandPaletteLazy
 };

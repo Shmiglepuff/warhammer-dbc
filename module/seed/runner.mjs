@@ -238,6 +238,7 @@ class SeedMenu extends ApplicationV2 {
       "traits+mutations": "Черты рас, мутации и Дары", diseases: "Болезни", "armour-systems": "Системы силовой брони",
       "armor-mods+weapon-mods": "Модификации брони и оружия", talents: "Таланты", implants: "Импланты",
       "void-edition": "Книга Пустоты · справочник, таблицы и эскадры",
+      necrons: "Некроны (Liber Aeternum)",
       arsenal: "Оружие, броня, щиты, боеприпасы, психосилы, техночудеса, корабли", vehicles: "Техника", bestiary: "Бестиарий", nightlords: "Повелители Ночи (Liber Noctis)",
       "navigator-powers": "Силы Навигатора"
     };
@@ -335,11 +336,18 @@ export async function runStartupSync() {
     }
   } else {
     // На штатном логине при неизменной версии системы пропускаем 74 HTTP HEAD-запроса и загрузку libraries.mjs.
+    // В релизной сборке (__WH_BUNDLED__) дополнительно сверяем __WH_SEED_HASH__ и наличие новых сидеров (necrons/void-edition) — без сетевых запросов!
     const seedVer = String(game.settings.get(NS, "seedSystemVersion") || "").trim();
     const savedSigs = game.settings.get(NS, "seedSignatures") || {};
     let debugOn = false;
     try { debugOn = Boolean(game.settings.get(NS, "debugLogging")); } catch { /* настройка может отсутствовать */ }
-    const seedAlreadyUpToDate = Boolean(curVer) && seedVer === curVer && Boolean(savedSigs["void-edition"]) && !debugOn;
+    const isBundled = typeof __WH_BUNDLED__ !== "undefined" && Boolean(__WH_BUNDLED__);
+    const bundleHash = typeof __WH_SEED_HASH__ !== "undefined" ? String(__WH_SEED_HASH__) : "";
+    const expectedBundleSig = isBundled ? (bundleHash ? `bundle:${curVer}:${bundleHash}` : `bundle:${curVer}`) : "";
+    const coreSeedersFresh = isBundled
+      ? ["void-edition", "necrons", "arsenal", "implants", "vehicles", "armor-mods+weapon-mods"].every(id => savedSigs[id] === expectedBundleSig)
+      : Boolean(savedSigs["void-edition"]) && Boolean(savedSigs["necrons"]);
+    const seedAlreadyUpToDate = Boolean(curVer) && seedVer === curVer && coreSeedersFresh && !debugOn;
     if (!seedAlreadyUpToDate) {
       await runSeeding();
     }

@@ -94,7 +94,8 @@ export const LAZY_CSS_BUNDLES = {
   "warp-voyage": ["ui/warp-voyage.css"],
   "loot-acquisition": ["ui/loot-acquisition.css"],
   "party-auspex": ["ui/party-auspex.css"],
-  "npc-forge": ["ui/npc-forge.css"]
+  "npc-forge": ["ui/npc-forge.css"],
+  "quest-log": ["ui/quest-log.css"]
 };
 
 /** Недефолтные темы, выносимые из eager warhammer-dbc.css в lazy-theme-<id>.css. */

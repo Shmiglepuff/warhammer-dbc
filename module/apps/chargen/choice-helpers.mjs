@@ -216,7 +216,8 @@ export function computeStepBlocker(app, step) {
   if (key === "align") {
     if (isNecronRace(S.raceKey)) {
       const nb = app._necronBundle?.();
-      return nb ? [nb.dynasty.name, nb.subrace.id !== "standard" ? nb.subrace.name : "", nb.echo.id !== "none" ? nb.echo.name : ""].filter(Boolean).join(" · ") : "Династия";
+      if (!nb?.dynasty) return "Выберите Династию или Путь";
+      return "";
     }
     if (!app._noAlign() && !["loyalist", "renegade", "heretic"].includes(S.align)) {
       return "Выберите мировоззрение";

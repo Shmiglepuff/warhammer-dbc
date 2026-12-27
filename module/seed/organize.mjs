@@ -90,6 +90,9 @@ export async function nameSets() {
   const NCR_EL   = await import("../constants/necrons/elites.mjs");
   const NCR_ARS  = await import("../constants/necrons/arsenal.mjs");
   const NCR_ARC  = await import("../constants/necrons/arcana.mjs");
+  const NCR_TAL  = await import("../constants/necrons/talents.mjs");
+  const NCR_AUG  = await import("../constants/necrons/augments.mjs");
+  const NCR_SHP  = await import("../constants/necrons/ships.mjs");
   _sets = {
     noctis: new Set([
       ...typed(NLL.NL_TALENTS_LIBRARY, "talent"),
@@ -105,9 +108,13 @@ export async function nameSets() {
     necrons: new Set([
       ...typed(NCR_CORE.NECRON_CORE_TRAITS_LIBRARY, "trait"),
       ...typed([NCR_EL.NECRO_FRAME_TRAIT, NCR_EL.NECRO_CARAPACE_TRAIT, ...NCR_EL.NECRO_STAGE_TRAITS], "trait"),
+      ...typed(NCR_TAL.NECRON_TALENT_ITEMS, "talent"),
       ...typed([...NCR_ARS.NECRON_WEAPONS, ...NCR_ARS.NECRON_GRENADES], "weapon"),
+      ...typed(NCR_ARS.NECRON_WEAPON_MODS, "weaponMod"),
       ...typed(NCR_ARS.NECRON_ARTIFACTS, "gear"),
       ...typed(NCR_ARS.NECRON_SHIELDS, "forcefield"),
+      ...typed(NCR_AUG.NECRON_ALL_AUGMENTS, "implant"),
+      ...typed([...NCR_SHP.NECRON_VOIDSHIPS, ...NCR_SHP.NECRON_SHIP_COMPONENTS], "component"),
       ...typed(NCR_ARC.NECRON_ARCANA_LIBRARY, "techPower"),
       ...nested(NCR_EL.NECRON_ELITES)
     ]),

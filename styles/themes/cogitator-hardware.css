@@ -1351,41 +1351,106 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   align-items: center;
   justify-content: center;
   flex: none;
-  height: 112px;
-  padding: 5px 6px 19px;
+  height: 146px;
+  padding: 8px 8px 24px;
+  isolation: isolate;
   border: 1px solid color-mix(in srgb, var(--hw-crt) 45%, var(--rt-rim));
   border-radius: 3px;
   background:
-    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--hw-crt) 14%, transparent), rgba(3, 8, 6, 0.94) 72%),
-    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px),
-    #030806;
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85), inset 0 0 8px var(--hw-crt-glow);
+    radial-gradient(ellipse 68% 58% at 50% 44%, color-mix(in srgb, var(--hw-crt) 15%, transparent), rgba(3, 7, 10, 0.96) 74%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(0deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 18px 18px,
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.024) 0 1px, transparent 1px 4px),
+    #03060a;
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.92), inset 0 0 10px color-mix(in srgb, var(--hw-crt) 18%, transparent);
   overflow: hidden;
+}
+.wh-cgn .cgt-scan::before,
+.wh-cgn .cgt-scan::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  z-index: 2;
+}
+.wh-cgn .cgt-scan::before {
+  background:
+    linear-gradient(to right, var(--hw-crt) 0 10px, transparent 10px) 0 0 / 100% 1px no-repeat,
+    linear-gradient(to bottom, var(--hw-crt) 0 10px, transparent 10px) 0 0 / 1px 100% no-repeat,
+    linear-gradient(to left, var(--hw-crt) 0 10px, transparent 10px) 100% 0 / 100% 1px no-repeat,
+    linear-gradient(to bottom, var(--hw-crt) 0 10px, transparent 10px) 100% 0 / 1px 100% no-repeat;
+  opacity: 0.45;
+}
+.wh-cgn .cgt-scan::after {
+  background:
+    linear-gradient(to right, var(--hw-crt) 0 10px, transparent 10px) 0 100% / 100% 1px no-repeat,
+    linear-gradient(to top, var(--hw-crt) 0 10px, transparent 10px) 0 100% / 1px 100% no-repeat,
+    linear-gradient(to left, var(--hw-crt) 0 10px, transparent 10px) 100% 100% / 100% 1px no-repeat,
+    linear-gradient(to top, var(--hw-crt) 0 10px, transparent 10px) 100% 100% / 1px 100% no-repeat;
+  opacity: 0.45;
+}
+.wh-cgn .cgt-scan[data-scan-race="necron"] {
+  border-color: color-mix(in srgb, #2ce67a 52%, var(--rt-rim));
+  background:
+    radial-gradient(ellipse 68% 60% at 50% 44%, rgba(44, 230, 122, 0.16), rgba(3, 8, 6, 0.96) 74%),
+    linear-gradient(90deg, rgba(44, 230, 122, 0.045) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(0deg, rgba(44, 230, 122, 0.04) 1px, transparent 1px) 0 0 / 18px 18px,
+    repeating-linear-gradient(180deg, rgba(44, 230, 122, 0.03) 0 1px, transparent 1px 4px),
+    #030806;
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.92), inset 0 0 12px rgba(44, 230, 122, 0.16);
+}
+.wh-cgn .cgt-scan[data-scan-race="necron"]::before {
+  background:
+    linear-gradient(to right, #2ce67a 0 10px, transparent 10px) 0 0 / 100% 1px no-repeat,
+    linear-gradient(to bottom, #2ce67a 0 10px, transparent 10px) 0 0 / 1px 100% no-repeat,
+    linear-gradient(to left, #2ce67a 0 10px, transparent 10px) 100% 0 / 100% 1px no-repeat,
+    linear-gradient(to bottom, #2ce67a 0 10px, transparent 10px) 100% 0 / 1px 100% no-repeat;
+  opacity: 0.62;
+}
+.wh-cgn .cgt-scan[data-scan-race="necron"]::after {
+  background:
+    linear-gradient(to right, #2ce67a 0 10px, transparent 10px) 0 100% / 100% 1px no-repeat,
+    linear-gradient(to top, #2ce67a 0 10px, transparent 10px) 0 100% / 1px 100% no-repeat,
+    linear-gradient(to left, #2ce67a 0 10px, transparent 10px) 100% 100% / 100% 1px no-repeat,
+    linear-gradient(to top, #2ce67a 0 10px, transparent 10px) 100% 100% / 1px 100% no-repeat;
+  opacity: 0.62;
 }
 .wh-cgn .cgt-scan-wire {
   display: block;
-  height: 86px;
+  position: relative;
+  z-index: 1;
+  height: 114px;
   max-height: 100%;
   width: auto;
   max-width: 92%;
   object-fit: contain;
   border: 0;
+  background: transparent !important;
   mix-blend-mode: screen;
-  filter: var(--hw-wire-flt) drop-shadow(0 0 6px var(--hw-crt-glow));
+  filter: var(--hw-wire-flt) contrast(1.12);
+}
+.wh-cgn .cgt-scan[data-scan-race="necron"] .cgt-scan-wire {
+  mix-blend-mode: normal;
+  filter: saturate(1.16) brightness(1.06) drop-shadow(0 0 8px rgba(44, 230, 122, 0.48));
 }
 .wh-cgn .cgt-scan-code {
   position: absolute;
   left: 50%;
-  bottom: 3px;
+  bottom: 4px;
+  z-index: 3;
   transform: translateX(-50%);
-  padding: 1px 6px;
+  padding: 1px 7px;
   border: 1px solid color-mix(in srgb, var(--hw-crt) 48%, transparent);
-  background: rgba(3, 8, 6, 0.88);
-  font: 700 8px/1.1 var(--wf-data, monospace);
+  background: rgba(3, 8, 6, 0.9);
+  font: 700 8px/1.15 var(--wf-data, monospace);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--hw-crt-hi);
+}
+.wh-cgn .cgt-scan[data-scan-race="necron"] .cgt-scan-code {
+  border-color: rgba(44, 230, 122, 0.52);
+  color: #a4ffcb;
 }
 
 /* Правая закреплённая панель живой телеметрии субъекта */

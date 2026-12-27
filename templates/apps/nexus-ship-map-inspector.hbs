@@ -1,5 +1,5 @@
 {{!-- Всплывающая вертикальная панель отсека / списка локаций внутри холста карты корабля. Контекст = g. --}}
-<aside class="wh-sm-drawer side-{{shipMapCtx.drawerSide}}" data-sm-drawer>
+<aside class="wh-sm-drawer side-{{shipMapCtx.drawerSide}} {{#if shipMapCtx.drawerCompact}}is-compact{{/if}} {{#if shipMapCtx.drawerWide}}is-wide{{/if}}" data-sm-drawer>
   <header class="wh-sm-dr-head">
     <div class="wh-sm-dr-title-wrap">
       {{#if shipMapCtx.isTabSector}}
@@ -16,8 +16,11 @@
       {{/if}}
     </div>
     <div class="wh-sm-dr-hbtns">
+      <button type="button" class="wh-sm-dr-icon {{#if shipMapCtx.drawerCompact}}on{{/if}}" data-sm-drawer-view="{{#if shipMapCtx.drawerCompact}}cards{{else}}compact{{/if}}" data-tooltip="{{#if shipMapCtx.drawerCompact}}Крупные карточки отсеков{{else}}Компактный список (больше локаций без прокрутки){{/if}}">
+        <i class="fa-solid {{#if shipMapCtx.drawerCompact}}fa-grip{{else}}fa-bars{{/if}}"></i>
+      </button>
       {{#if shipMapCtx.isTabSector}}
-      <button type="button" class="wh-sm-dr-icon" data-sm-tab="all" data-tooltip="Показать все отсеки списком"><i class="fa-solid fa-list-ul"></i></button>
+      <button type="button" class="wh-sm-dr-icon" data-sm-tab="all" data-tooltip="Показать все отсеки корабля"><i class="fa-solid fa-list-ul"></i></button>
       {{else if shipMapCtx.selectedNode}}
       <button type="button" class="wh-sm-dr-icon" data-sm-tab="sector" data-tooltip="Вернуться к выбранному сектору"><i class="fa-solid fa-location-dot"></i></button>
       {{/if}}
@@ -25,17 +28,17 @@
     </div>
   </header>
 
-  {{!-- Блок маршрута и времени пути от текущего положения до открытого сектора --}}
+  {{!-- Компактная полоса маршрута и времени пути до открытого сектора --}}
   {{#if shipMapCtx.isTabSector}}{{#if shipMapCtx.drawerRoute}}
   <div class="wh-sm-dr-route">
     <div class="wh-sm-dr-rtop">
-      <span><i class="fa-solid fa-route"></i> От <b>{{shipMapCtx.originName}}</b> · {{shipMapCtx.drawerRoute.distLine}}</span>
+      <span class="wh-sm-dr-rline"><i class="fa-solid fa-route"></i> <b>{{shipMapCtx.originName}}</b> · {{shipMapCtx.drawerRoute.distLine}}</span>
       <button type="button" class="wh-sm-dr-chat" data-sm-post-route data-tooltip="Отправить расчёт времени пути в чат"><i class="fa-solid fa-comment-dots"></i></button>
     </div>
     <div class="wh-sm-dr-rtimes">
       <span class="wh-sm-dr-tmain"><i class="fa-regular fa-clock"></i> {{shipMapCtx.drawerRoute.primaryLabel}}: <b>{{shipMapCtx.drawerRoute.primaryTime}}</b></span>
       {{#if shipMapCtx.drawerRoute.altTime}}
-      <span class="wh-sm-dr-talt">{{shipMapCtx.drawerRoute.altLabel}}: <b>{{shipMapCtx.drawerRoute.altTime}}</b></span>
+      <span class="wh-sm-dr-talt">· {{shipMapCtx.drawerRoute.altLabel}}: <b>{{shipMapCtx.drawerRoute.altTime}}</b></span>
       {{/if}}
     </div>
   </div>
@@ -57,69 +60,142 @@
   </div>
   {{/if}}{{/if}}{{/if}}
 
-  {{!-- Поиск в режиме «Все отсеки» --}}
+  {{!-- Поиск и фильтр палуб в режиме «Все отсеки» --}}
   {{#if shipMapCtx.isTabAll}}
-  <div class="wh-sm-dr-search">
-    <i class="fa-solid fa-magnifying-glass"></i>
-    <input type="text" data-sm-dr-q placeholder="Найти отсек по названию…" value="{{shipMapCtx.inspQuery}}"/>
+  <div class="wh-sm-dr-tools">
+    <div class="wh-sm-dr-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" data-sm-dr-q placeholder="Быстрый поиск отсека…" value="{{shipMapCtx.inspQuery}}"/>
+    </div>
+    {{#if shipMapCtx.decks.length}}
+    <div class="wh-sm-dr-decks" role="group" aria-label="Фильтр палуб">
+      <button type="button" class="wh-sm-dkchip {{#unless shipMapCtx.activeDeckId}}on{{/unless}}" data-sm-deck="">Все <em>{{shipMapCtx.placedSceneCount}}</em></button>
+      {{#each shipMapCtx.decks as |dk|}}
+      <button type="button" class="wh-sm-dkchip {{#if dk.active}}on{{/if}}" style="--dk:{{dk.color}}" data-sm-deck="{{dk.id}}">
+        <span class="wh-sm-deck-dot" style="--dk:{{dk.color}}"></span><span>{{dk.name}}</span><em>{{dk.count}}</em>
+      </button>
+      {{/each}}
+    </div>
+    {{/if}}
   </div>
   {{/if}}
 
-  {{!-- Список визуальных карточек сцен с понятными явными кнопками --}}
-  <div class="wh-sm-dr-body">
-    {{#each shipMapCtx.drawerCards as |rm|}}
-    <article class="wh-sm-dcard {{#if rm.isCurrent}}here{{/if}} {{#unless rm.open}}closed{{/unless}}"
-             data-sm-room="{{rm.id}}"
-             data-sm-room-node="{{rm.shipNodeId}}"
-             data-sm-q="{{rm.lower}}">
-      <div class="wh-sm-dc-thumb" style="{{#if rm.thumb}}background-image:url('{{rm.thumb}}'){{/if}}" data-sm-enter="{{rm.id}}">
-        {{#unless rm.thumb}}<span class="wh-sm-dc-noimg"><i class="fa-solid fa-image"></i></span>{{/unless}}
-        <div class="wh-sm-dc-badges">
-          {{#if rm.isCurrent}}<span class="wh-sm-dcb cur"><i class="fa-solid fa-location-dot"></i> Вы здесь</span>{{/if}}
-          {{#if @root.isGM}}
-            <span class="wh-sm-dcb {{#if rm.open}}open{{else}}shut{{/if}}">{{#if rm.open}}Открыта{{else}}Скрыта{{/if}}</span>
+  {{!-- Список локаций: компактные строки (по умолчанию для ≥3 комнат / Все отсеки) или карточки --}}
+  <div class="wh-sm-dr-body {{#if shipMapCtx.drawerWide}}is-grid{{/if}}" data-sm-dr-body>
+    {{#if shipMapCtx.drawerCompact}}
+      {{#each shipMapCtx.drawerCards as |rm|}}
+      <article class="wh-sm-drow {{#if rm.isCurrent}}here{{/if}} {{#unless rm.open}}closed{{/unless}}"
+               style="--dk:{{rm.deckColor}}"
+               data-sm-room="{{rm.id}}"
+               data-sm-room-node="{{rm.shipNodeId}}"
+               data-sm-q="{{rm.lower}}">
+        <div class="wh-sm-dr-thumb" style="{{#if rm.thumb}}background-image:url('{{rm.thumb}}'){{/if}}" data-sm-enter="{{rm.id}}" data-tooltip="{{rm.name}}">
+          {{#unless rm.thumb}}<i class="fa-solid fa-image"></i>{{/unless}}
+          {{#if rm.isCurrent}}<span class="wh-sm-dr-here-dot" data-tooltip="Вы здесь"></span>{{/if}}
+          {{#if rm.hasPlayers}}
+          <span class="wh-sm-dr-plcnt">{{rm.players.length}}</span>
           {{/if}}
         </div>
-        {{#if rm.shipTransit}}
-        <span class="wh-sm-dc-tr">{{rm.shipTransit}}</span>
-        {{/if}}
-        {{#if rm.hasPlayers}}
-        <div class="wh-sm-dc-pls">
-          {{#each rm.players as |pl|}}<span class="wh-sm-pdot" style="--pc:{{pl.color}}" data-tooltip="{{pl.name}}">{{pl.initials}}</span>{{/each}}
+
+        <div class="wh-sm-dr-info" data-sm-enter="{{rm.id}}">
+          <div class="wh-sm-dr-rname" title="{{rm.name}}">
+            <span>{{rm.name}}</span>
+            {{#if @root.isGM}}
+              <span class="wh-sm-dr-st {{#if rm.open}}open{{else}}shut{{/if}}" data-tooltip="{{#if rm.open}}Открыта игрокам{{else}}Скрыта от игроков{{/if}}"></span>
+            {{/if}}
+          </div>
+          <div class="wh-sm-dr-rmeta">
+            {{#if rm.isCurrent}}
+              <span class="wh-sm-dr-tag cur"><i class="fa-solid fa-location-dot"></i> Вы здесь</span>
+            {{else if rm.shipTransit}}
+              <span class="wh-sm-dr-tag">{{rm.shipTransit}}</span>
+            {{/if}}
+            {{#if ../shipMapCtx.isTabAll}}{{#if rm.deckName}}
+              <span class="wh-sm-dr-tag dk">{{rm.deckName}}</span>
+            {{/if}}{{/if}}
+            {{#if rm.hasPlayers}}
+              <span class="wh-sm-dr-pls-inline">
+                {{#each rm.players as |pl|}}<span class="wh-sm-pdot xs" style="--pc:{{pl.color}}" data-tooltip="{{pl.name}}">{{pl.initials}}</span>{{/each}}
+              </span>
+            {{/if}}
+          </div>
         </div>
-        {{/if}}
-      </div>
 
-      <div class="wh-sm-dc-name">{{rm.name}}</div>
-
-      <div class="wh-sm-dc-acts">
-        {{#if rm.isCurrent}}
-          <span class="wh-sm-dc-here-note"><i class="fa-solid fa-check"></i> Вы находитесь здесь</span>
-        {{else if rm.canTeleport}}
-          <button type="button" class="wh-sm-dc-go pri" data-sm-teleport="{{rm.id}}" data-tooltip="{{rm.teleportTooltip}}">
-            <i class="fa-solid fa-person-walking-arrow-right"></i><span>{{rm.teleportBtnLabel}}</span>
-          </button>
-        {{else}}
-          <button type="button" class="wh-sm-dc-go" data-sm-view-only="{{rm.id}}" data-tooltip="{{#if @root.isGM}}Открыть сцену на вашем экране (чтобы перенести токены — выделите их на карте){{else}}Осмотреть сцену (чтобы переместить персонажа, он должен быть на текущей сцене){{/if}}">
-            <i class="fa-solid fa-eye"></i><span>{{#if @root.isGM}}Открыть сцену{{else}}Осмотреть{{/if}}</span>
-          </button>
-        {{/if}}
-
-        <div class="wh-sm-dc-subacts">
-          {{#unless rm.isCurrent}}{{#if rm.canTeleport}}
-          <button type="button" class="wh-sm-dc-ibtn" data-sm-view-only="{{rm.id}}" data-tooltip="Просто осмотреть сцену без перемещения токена"><i class="fa-solid fa-eye"></i></button>
-          {{/if}}{{/unless}}
-          <button type="button" class="wh-sm-dc-ibtn {{#if rm.isOrigin}}on{{/if}}" data-sm-set-origin="{{rm.id}}" data-tooltip="Измерить время пути от этого отсека"><i class="fa-solid fa-ruler"></i></button>
+        <div class="wh-sm-dr-racts">
+          {{#unless rm.isCurrent}}
+            {{#if rm.canTeleport}}
+              <button type="button" class="wh-sm-dr-go pri" data-sm-teleport="{{rm.id}}" data-tooltip="{{rm.teleportTooltip}}"><i class="fa-solid fa-person-walking-arrow-right"></i></button>
+              <button type="button" class="wh-sm-dc-ibtn xs" data-sm-view-only="{{rm.id}}" data-tooltip="Осмотреть без переноса"><i class="fa-solid fa-eye"></i></button>
+            {{else}}
+              <button type="button" class="wh-sm-dr-go" data-sm-view-only="{{rm.id}}" data-tooltip="{{#if @root.isGM}}Открыть сцену{{else}}Осмотреть сцену{{/if}}"><i class="fa-solid fa-eye"></i></button>
+            {{/if}}
+          {{/unless}}
+          <button type="button" class="wh-sm-dc-ibtn xs {{#if rm.isOrigin}}on{{/if}}" data-sm-set-origin="{{rm.id}}" data-tooltip="Измерить путь отсюда"><i class="fa-solid fa-ruler"></i></button>
           {{#if @root.isGM}}
-            <button type="button" class="wh-sm-dc-ibtn {{#if rm.open}}on{{/if}}" data-toggleopen="{{rm.id}}" data-tooltip="{{#if rm.open}}Скрыть от игроков{{else}}Открыть игрокам{{/if}}"><i class="fa-solid {{#if rm.open}}fa-lock{{else}}fa-door-open{{/if}}"></i></button>
-            <button type="button" class="wh-sm-dc-ibtn {{#if rm.isActive}}on{{/if}}" data-activate="{{rm.id}}" data-tooltip="Сделать активной для всех"><i class="fa-solid fa-bolt"></i></button>
+            <button type="button" class="wh-sm-dc-ibtn xs {{#if rm.open}}on{{/if}}" data-toggleopen="{{rm.id}}" data-tooltip="{{#if rm.open}}Скрыть от игроков{{else}}Открыть игрокам{{/if}}"><i class="fa-solid {{#if rm.open}}fa-lock{{else}}fa-door-open{{/if}}"></i></button>
+            <button type="button" class="wh-sm-dc-ibtn xs {{#if rm.isActive}}on{{/if}}" data-activate="{{rm.id}}" data-tooltip="Активная для всех"><i class="fa-solid fa-bolt"></i></button>
             {{#if ../shipMapCtx.canEditMap}}
-            <button type="button" class="wh-sm-dc-ibtn bad" data-sm-unplace-scene="{{rm.id}}" data-tooltip="Убрать отсек с корпуса обратно в лоток"><i class="fa-solid fa-arrow-turn-down"></i></button>
+            <button type="button" class="wh-sm-dc-ibtn xs bad" data-sm-unplace-scene="{{rm.id}}" data-tooltip="Убрать в лоток"><i class="fa-solid fa-arrow-turn-down"></i></button>
             {{/if}}
           {{/if}}
         </div>
-      </div>
-    </article>
-    {{/each}}
+      </article>
+      {{/each}}
+    {{else}}
+      {{#each shipMapCtx.drawerCards as |rm|}}
+      <article class="wh-sm-dcard {{#if rm.isCurrent}}here{{/if}} {{#unless rm.open}}closed{{/unless}}"
+               data-sm-room="{{rm.id}}"
+               data-sm-room-node="{{rm.shipNodeId}}"
+               data-sm-q="{{rm.lower}}">
+        <div class="wh-sm-dc-thumb" style="{{#if rm.thumb}}background-image:url('{{rm.thumb}}'){{/if}}" data-sm-enter="{{rm.id}}">
+          {{#unless rm.thumb}}<span class="wh-sm-dc-noimg"><i class="fa-solid fa-image"></i></span>{{/unless}}
+          <div class="wh-sm-dc-badges">
+            {{#if rm.isCurrent}}<span class="wh-sm-dcb cur"><i class="fa-solid fa-location-dot"></i> Вы здесь</span>{{/if}}
+            {{#if @root.isGM}}
+              <span class="wh-sm-dcb {{#if rm.open}}open{{else}}shut{{/if}}">{{#if rm.open}}Открыта{{else}}Скрыта{{/if}}</span>
+            {{/if}}
+          </div>
+          {{#if rm.shipTransit}}
+          <span class="wh-sm-dc-tr">{{rm.shipTransit}}</span>
+          {{/if}}
+          {{#if rm.hasPlayers}}
+          <div class="wh-sm-dc-pls">
+            {{#each rm.players as |pl|}}<span class="wh-sm-pdot" style="--pc:{{pl.color}}" data-tooltip="{{pl.name}}">{{pl.initials}}</span>{{/each}}
+          </div>
+          {{/if}}
+        </div>
+
+        <div class="wh-sm-dc-name">{{rm.name}}</div>
+
+        <div class="wh-sm-dc-acts">
+          {{#if rm.isCurrent}}
+            <span class="wh-sm-dc-here-note"><i class="fa-solid fa-check"></i> Вы находитесь здесь</span>
+          {{else if rm.canTeleport}}
+            <button type="button" class="wh-sm-dc-go pri" data-sm-teleport="{{rm.id}}" data-tooltip="{{rm.teleportTooltip}}">
+              <i class="fa-solid fa-person-walking-arrow-right"></i><span>{{rm.teleportBtnLabel}}</span>
+            </button>
+          {{else}}
+            <button type="button" class="wh-sm-dc-go" data-sm-view-only="{{rm.id}}" data-tooltip="{{#if @root.isGM}}Открыть сцену на вашем экране{{else}}Осмотреть сцену{{/if}}">
+              <i class="fa-solid fa-eye"></i><span>{{#if @root.isGM}}Открыть сцену{{else}}Осмотреть{{/if}}</span>
+            </button>
+          {{/if}}
+
+          <div class="wh-sm-dc-subacts">
+            {{#unless rm.isCurrent}}{{#if rm.canTeleport}}
+            <button type="button" class="wh-sm-dc-ibtn" data-sm-view-only="{{rm.id}}" data-tooltip="Просто осмотреть сцену без перемещения токена"><i class="fa-solid fa-eye"></i></button>
+            {{/if}}{{/unless}}
+            <button type="button" class="wh-sm-dc-ibtn {{#if rm.isOrigin}}on{{/if}}" data-sm-set-origin="{{rm.id}}" data-tooltip="Измерить время пути от этого отсека"><i class="fa-solid fa-ruler"></i></button>
+            {{#if @root.isGM}}
+              <button type="button" class="wh-sm-dc-ibtn {{#if rm.open}}on{{/if}}" data-toggleopen="{{rm.id}}" data-tooltip="{{#if rm.open}}Скрыть от игроков{{else}}Открыть игрокам{{/if}}"><i class="fa-solid {{#if rm.open}}fa-lock{{else}}fa-door-open{{/if}}"></i></button>
+              <button type="button" class="wh-sm-dc-ibtn {{#if rm.isActive}}on{{/if}}" data-activate="{{rm.id}}" data-tooltip="Сделать активной для всех"><i class="fa-solid fa-bolt"></i></button>
+              {{#if ../shipMapCtx.canEditMap}}
+              <button type="button" class="wh-sm-dc-ibtn bad" data-sm-unplace-scene="{{rm.id}}" data-tooltip="Убрать отсек с корпуса обратно в лоток"><i class="fa-solid fa-arrow-turn-down"></i></button>
+              {{/if}}
+            {{/if}}
+          </div>
+        </div>
+      </article>
+      {{/each}}
+    {{/if}}
   </div>
 </aside>

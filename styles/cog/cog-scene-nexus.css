@@ -894,17 +894,23 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
   background: color-mix(in srgb, var(--nx-shell-0) 94%, transparent) !important;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.94) !important;
 }
-.wh-scene-nexus .wh-sm-dcard {
+.wh-scene-nexus .wh-sm-dcard,
+.wh-scene-nexus .wh-sm-drow {
   border-color: color-mix(in srgb, var(--nx-rim) 44%, transparent) !important;
   background: color-mix(in srgb, var(--nx-shell-1) 92%, #000000) !important;
 }
-.wh-scene-nexus .wh-sm-dcard:hover {
-  border-color: var(--nx-rim-hi) !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.88), 0 0 10px var(--nx-glow) !important;
+.wh-scene-nexus .wh-sm-drow {
+  border-left-color: color-mix(in srgb, var(--dk, var(--nx-rim)) 80%, transparent) !important;
 }
-.wh-scene-nexus .wh-sm-dcard.here {
+.wh-scene-nexus .wh-sm-dcard:hover,
+.wh-scene-nexus .wh-sm-drow:hover {
+  border-color: var(--nx-rim-hi) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.86), 0 0 8px var(--nx-glow) !important;
+}
+.wh-scene-nexus .wh-sm-dcard.here,
+.wh-scene-nexus .wh-sm-drow.here {
   border-color: var(--nx-acc) !important;
-  box-shadow: 0 0 0 1px var(--nx-acc), 0 0 14px var(--nx-glow) !important;
+  box-shadow: 0 0 0 1px var(--nx-acc), 0 0 12px var(--nx-glow) !important;
 }
 .wh-scene-nexus .wh-sm-dc-go.pri {
   height: auto !important;

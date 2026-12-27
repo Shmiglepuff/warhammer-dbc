@@ -1534,6 +1534,94 @@
   font: 600 calc(12.5px + var(--wfz, 0px)) var(--fl);
 }
 .wh-cgn.wh-cog.wh-holo .cg-ael-detail { max-height: calc(100vh - 245px); overflow-y: auto; scrollbar-color: var(--br) transparent; }
+
+/* ── Некроны (Liber Aeternum): компактный баннер, гербы-щиты династий и прокручиваемое досье ── */
+.wh-cgn.wh-cog.wh-holo .cg-nec-banner {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 13px;
+  margin-bottom: 10px;
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-banner-ico {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 6px rgba(44, 230, 122, 0.32));
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-banner-ico img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 0;
+  display: block;
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-banner-tx { flex: 1 1 auto; min-width: 0; }
+.wh-cgn.wh-cog.wh-holo .cg-nec-banner-tx b { font-size: calc(14px + var(--wfz2, 0px)); line-height: 1.2; }
+.wh-cgn.wh-cog.wh-holo .cg-nec-banner-tx p { margin: 2px 0 0; font-size: calc(11.5px + var(--wfz, 0px)); line-height: 1.38; }
+
+.wh-cgn.wh-cog.wh-holo .cg-nec-card {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-crest {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 52px;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-card:hover .cg-nec-crest,
+.wh-cgn.wh-cog.wh-holo .cg-nec-card.on .cg-nec-crest {
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--dc, #2ce67a) 68%, transparent)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 0;
+  display: block;
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-hero {
+  align-items: center;
+  gap: 12px;
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-hero-crest {
+  flex: 0 0 54px;
+  width: 54px;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--mc, #2ce67a) 55%, transparent)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-hero-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 0;
+  display: block;
+}
+.wh-cgn.wh-cog.wh-holo .cg-nec-detail {
+  max-height: min(460px, calc(100vh - 295px));
+}
 .wh-cgn.wh-cog.wh-holo .cg-ael-detail-list { display: flex; flex-direction: column; gap: 9px; }
 .wh-cgn.wh-cog.wh-holo .cg-ael-detail-item {
   display: flex; flex-direction: column; gap: 5px; padding: 9px 10px; border-radius: 2px;
