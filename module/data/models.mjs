@@ -43,12 +43,19 @@ function _isForcedDeletion(v) {
   return v.constructor?.name === "ForcedDeletion";
 }
 
+function _isKnownDotPath(key, known) {
+  if (!key.includes(".")) return false;
+  const root = key.split(".")[0];
+  return Boolean(root && (root in known));
+}
+
 function _needsUnknownKeyPass(raw, knownFields) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
   const known = knownFields || {};
   for (const k in raw) {
     if (!Object.prototype.hasOwnProperty.call(raw, k)) continue;
     if (k.startsWith("-=") || k.startsWith("==")) return true;
+    if (_isKnownDotPath(k, known)) continue;
     if (!(k in known)) return true;
     const v = raw[k];
     if (v && typeof v === "object" && _isDataOperator(v)) return true;
@@ -65,14 +72,14 @@ function _preserveUnknownKeys(raw, cleaned, knownFields, partial = false) {
       const target = k.slice(2);
       if (target && !_UNSAFE_KEYS.has(target)) {
         deletedKeys.add(target);
-        if (!(target in known)) {
+        if (!(target in known) && !_isKnownDotPath(target, known)) {
           if (target in cleaned) delete cleaned[target];
           if (partial) cleaned[k] = v;
         }
       }
     } else if (_isForcedDeletion(v)) {
       deletedKeys.add(k);
-      if (!(k in known)) {
+      if (!(k in known) && !_isKnownDotPath(k, known)) {
         if (partial) cleaned[k] = v;
         else if (k in cleaned) delete cleaned[k];
       }
@@ -81,6 +88,7 @@ function _preserveUnknownKeys(raw, cleaned, knownFields, partial = false) {
   for (const [k, v] of Object.entries(raw)) {
     if (k.startsWith("-=") || k.startsWith("==") || _UNSAFE_KEYS.has(k)) continue;
     if (deletedKeys.has(k) || _isDataOperator(v)) continue;
+    if (_isKnownDotPath(k, known)) continue;
     if (!(k in known) && !(k in cleaned) && v !== undefined) {
       cleaned[k] = v;
     }

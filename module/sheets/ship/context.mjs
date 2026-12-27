@@ -74,6 +74,13 @@ export function buildShipContext(sheet, context) {
   }
   context.system        = sys;
   context.derived       = sys.derived || {};
+  const isUnlinkedToken = Boolean(actor.isToken && !actor.token?.actorLink);
+  const baseWorldActor = isUnlinkedToken ? (globalThis.game?.actors?.get?.(actor.id) ?? null) : null;
+  context.unlinkedToken = isUnlinkedToken ? {
+    sceneName: actor.token?.parent?.name || "",
+    hasBaseActor: Boolean(baseWorldActor),
+    canLink: Boolean(globalThis.game?.user?.isGM && actor.token && baseWorldActor)
+  } : null;
   context.shipImg       = (actor.img && !/mystery-man\.svg|actor-icons\/ship\.svg|icons\/svg\/anchor\.svg/i.test(actor.img))
     ? actor.img
     : "systems/warhammer-dbc/assets/rogue-trader/icons/rt-ship-imperial.webp";

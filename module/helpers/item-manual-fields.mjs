@@ -55,7 +55,7 @@ export const TRACKED_SHIELD_SUBKEYS = Object.freeze(new Set([
   "enabled", "shieldNature", "shieldType", "ratingMin", "ratingMax", "overloadThreshold", "isSpecialRating"
 ]));
 export const TRACKED_WEAPON_SUBKEYS = Object.freeze(new Set([
-  "wType", "strength", "damage", "crit", "range"
+  "wType", "strength", "damage", "crit", "range", "minRange", "magazine", "strengthFormula", "strengthRollTwice"
 ]));
 export const TRACKED_ADDICTION_SUBKEYS = Object.freeze(new Set([
   "hasAddiction", "minDose", "testChar", "testMod", "frequency", "penalty"

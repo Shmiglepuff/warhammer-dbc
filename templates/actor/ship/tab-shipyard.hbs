@@ -66,6 +66,12 @@
 
           <div class="yd-g">
             <div class="yd-gh"><i class="wh-gi gi-crosshair"></i>Орудия <em>по дугам корпуса</em></div>
+            {{#if bp.looseGunsCount}}
+            <div class="yd-loose-warn" data-tooltip="Орудия установлены на корабле, но не назначены на дугу корпуса — выберите их ниже и нажмите позицию (Н / НП / ЛБ / ПБ / К).">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span>Без позиции: <b>{{bp.looseGunsCount}}</b> — назначьте дугу ниже</span>
+            </div>
+            {{/if}}
             {{#each bp.weapons as |g|}}
             <div class="yd-arc {{#if g.over}}over{{/if}}"><span class="yd-arc-h"><b>{{g.abbr}}</b>{{g.label}}<em>{{g.items.length}}/{{g.max}}</em></span>
               {{#each g.items as |n|}}
@@ -76,9 +82,22 @@
               {{/each}}
             </div>
             {{else}}<div class="yd-none">У корпуса нет орудийных мест.</div>{{/each}}
-            {{#each bp.loose as |n|}}
-            <a class="yd-slot {{#if n.down}}down{{/if}} {{n.hazardClass}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.looseLabel}}</small><b>{{n.name}}</b></span>{{#if n.hasHazard}}<i class="fa-solid {{n.hazardIcon}} yd-warn {{n.hazardClass}}" data-tooltip="{{n.hazardLabel}}"></i>{{/if}}</a>
-            {{/each}}
+            {{#if bp.looseGuns.length}}
+            <div class="yd-arc over yd-loose-guns">
+              <span class="yd-arc-h"><b>!</b>Без позиции<em>{{bp.looseGuns.length}}</em></span>
+              {{#each bp.looseGuns as |n|}}
+              <a class="yd-slot {{#if n.down}}down{{/if}} {{n.hazardClass}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.looseLabel}}</small><b>{{n.name}}</b></span>{{#if n.hasHazard}}<i class="fa-solid {{n.hazardIcon}} yd-warn {{n.hazardClass}}" data-tooltip="{{n.hazardLabel}}"></i>{{/if}}</a>
+              {{/each}}
+            </div>
+            {{/if}}
+            {{#if bp.looseBays.length}}
+            <div class="yd-arc yd-loose-bays">
+              <span class="yd-arc-h"><b>А</b>Ангары<em>{{bp.looseBays.length}}</em></span>
+              {{#each bp.looseBays as |n|}}
+              <a class="yd-slot {{#if n.down}}down{{/if}} {{n.hazardClass}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.looseLabel}}</small><b>{{n.name}}</b></span>{{#if n.hasHazard}}<i class="fa-solid {{n.hazardIcon}} yd-warn {{n.hazardClass}}" data-tooltip="{{n.hazardLabel}}"></i>{{/if}}</a>
+              {{/each}}
+            </div>
+            {{/if}}
           </div>
 
           <div class="yd-g">

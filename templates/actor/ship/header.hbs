@@ -41,9 +41,21 @@
     </div>
   </header>
 
-  {{#if shx.alerts.length}}
-  <div class="shx-alerts">
-    {{#each shx.alerts as |a|}}<span class="shx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</span>{{/each}}
+  {{#if (or shx.alerts.length unlinkedToken)}}
+  <div class="shx-extra-strip">
+    {{#if shx.alerts.length}}
+    <div class="shx-alerts">
+      {{#each shx.alerts as |a|}}<span class="shx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</span>{{/each}}
+    </div>
+    {{/if}}
+    {{#if unlinkedToken}}
+    <div class="shx-unlinked-banner" role="status">
+      <i class="fa-solid fa-link-slash" aria-hidden="true"></i>
+      <span><b>Копия токена на сцене</b> — правки узлов, дуг орудий и грузов сохранятся только на этой сцене.</span>
+      {{#if unlinkedToken.hasBaseActor}}<button type="button" class="ship-open-base-actor shx-hbtn" data-tooltip="Открыть основной лист корабля из списка «Актёры»"><i class="fa-solid fa-up-right-from-square"></i>Оригинал</button>{{/if}}
+      {{#if unlinkedToken.canLink}}<button type="button" class="ship-link-token shx-hbtn warn" data-tooltip="Связать этот токен и прототип с основным актёром корабля"><i class="fa-solid fa-link"></i>Связать</button>{{/if}}
+    </div>
+    {{/if}}
   </div>
   {{/if}}
 

@@ -613,6 +613,18 @@ html .application.wh-cog.wh-holo.ship .shx-alert.crit {
   color: #ffb8b0 !important;
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--bad) 65%, transparent));
 }
+html .application.wh-cog.wh-holo.ship .shx-unlinked-banner {
+  padding: 5px 12px !important;
+  gap: 7px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--warn) 55%, #000) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--warn) 16%, transparent), transparent 65%),
+    var(--cs-bg-0) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+}
+html .application.wh-cog.wh-holo.ship .shx-unlinked-banner > i,
+html .application.wh-cog.wh-holo.ship .shx-unlinked-banner > span b { color: var(--warn) !important; }
 
 /* ── 4. ЛЕВАЯ РЕЙКА ВКЛАДОК: ЖИВОПИСНЫЕ КОВАНЫЕ ПЛАСТИНЫ (cs-tab-idle / cs-tab-active) ── */
 html .application.wh-cog.wh-holo.ship .window-content > div:has(> nav.sheet-tabs + .sheet-body) {

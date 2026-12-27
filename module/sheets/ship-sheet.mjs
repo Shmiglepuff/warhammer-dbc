@@ -5,6 +5,7 @@ import { closeContextMenu } from "./v2/dom-compat.mjs";
 import { ensureShipTemplates } from "../helpers/template-loader.mjs";
 import { ensureStyles } from "../helpers/lazy-css.mjs";
 import { resolveHullShipType } from "../constants/ship-tokens.mjs";
+import { pickDefaultWeaponArc } from "../constants/ship.mjs";
 
 const SHIP_NATIVE_TYPES = new Set(["component", "cargo", "torpedo", "smallCraft"]);
 
@@ -39,6 +40,7 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     "[data-yd-slot]",
     "[data-yd-goto]",
     "[data-yd-act='edit']",
+    ".ship-open-base-actor",
     ".cargo-group-head",
     "[data-apo-subtab]",
     ".apo-filter",
@@ -105,6 +107,9 @@ export class WarhammerShipSheet extends WhActorSheetBase {
           }
         }
         if (Object.keys(hullPatch).length) await this.actor.update(hullPatch);
+      } else if (first.type === "component" && first.system?.kind === "weapon" && !first.system?.weapon?.arc) {
+        const autoArc = pickDefaultWeaponArc(this.actor, first);
+        if (autoArc) await first.update({ "system.weapon.arc": autoArc });
       } else if (!SHIP_NATIVE_TYPES.has(first.type)) {
         ui.notifications?.info(`«${first.name}» помещён на бортовой склад (вкладка «Трюм»).`);
       } else if (first.type === "smallCraft" && !this.actor.items.some(i => i.type === "component" && i.system.kind === "weapon" && i.system.weapon?.wType === "bay")) {

@@ -114,13 +114,16 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
     return { arc, abbr: ARC_ABBR[arc], label: ARC_LABEL[arc], max, items: list, free: Array.from({ length: free }, () => ({})),
       over: list.length > max, show: max > 0 || list.length > 0, sel: sel?.t === "slot" && sel.arc === arc };
   }).filter(g => g.show);
-  const loose = comps
-    .filter(i => i.system.kind === "weapon" && (!ARC_ABBR[i.system.weapon?.arc] || i.system.weapon?.wType === "bay"))
+  const looseGuns = comps
+    .filter(i => i.system.kind === "weapon" && i.system.weapon?.wType !== "bay" && !ARC_ABBR[i.system.weapon?.arc])
+    .map(i => withN(i, { looseLabel: "без позиции", isLooseGun: true }));
+  const looseBays = comps
+    .filter(i => i.system.kind === "weapon" && i.system.weapon?.wType === "bay")
     .map(i => withN(i, {
-      looseLabel: i.system.weapon?.wType === "bay"
-        ? (ARC_ABBR[i.system.weapon?.arc] ? `ангар · ${ARC_ABBR[i.system.weapon.arc]}` : "ангар")
-        : "без позиции"
+      looseLabel: ARC_ABBR[i.system.weapon?.arc] ? `ангар · ${ARC_ABBR[i.system.weapon.arc]}` : "ангар",
+      isLooseGun: false
     }));
+  const loose = [...looseGuns, ...looseBays];
   const extras = comps.filter(i => ["supplemental", "hold", "other", "history"].includes(i.system.kind)).map(i => withN(i));
 
   // ── инспектор ──
@@ -159,7 +162,7 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
   return {
     model, hasModel: !!model, aspect: model ? `${model.w} / ${model.h}` : "1 / 3",
     hull: hull ? withN(hull, { sel: sel?.t === "node" && sel.id === hull.id }) : null,
-    pins, essential, weapons, loose, extras, insp, emptyPins,
+    pins, essential, weapons, loose, looseGuns, looseBays, looseGunsCount: looseGuns.length, extras, insp, emptyPins,
     hazards, recentDamageLog,
     models: Object.entries(SHIP_MODELS).filter(([, m]) => m.cls !== "craft").map(([k, m]) => ({ key: k, label: m.label, faction: m.faction })),
     modelGroups: (() => {

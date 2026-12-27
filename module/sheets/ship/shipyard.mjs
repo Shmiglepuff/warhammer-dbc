@@ -1,5 +1,6 @@
 // module/sheets/ship/shipyard.mjs — «Верфь» (установка/замена/снятие узлов), библиотека и таблица узлов.
 import { shipHullCategory, resolveHullShipType, SHIPTYPE_CATEGORY } from "../../constants/ship-tokens.mjs";
+import { pickDefaultWeaponArc } from "../../constants/ship.mjs";
 const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { hullWithBuiltIns } from "../../helpers/void-builtins.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
@@ -32,6 +33,10 @@ async function addToShip(actor, doc) {
   delete data.sort;
   if (data.system.kind === "hull" && actor.items.some(i => i.type === "component" && i.system.kind === "hull")) {
     return ui.notifications.warn("На корабле уже есть корпус. Для замены используйте верфь.");
+  }
+  if (data.system.kind === "weapon" && !data.system.weapon?.arc) {
+    const autoArc = pickDefaultWeaponArc(actor, data);
+    if (autoArc) data.system.weapon = { ...(data.system.weapon || {}), arc: autoArc };
   }
   await actor.createEmbeddedDocuments("Item", await hullWithBuiltIns(data));
   if (data.system.kind === "hull") {
@@ -210,6 +215,13 @@ export function bindShipyardPublicListeners(sheet, html) {
 
   // Левый клик по названию — открыть лист узла / груза / торпеды.
   html.find(".ship-comp-open, .ship-cargo-open, .ship-torpedo-open").click(ev => sheet.actor.items.get(idOf(ev))?.sheet.render(true));
+
+  // Открыть базовый актёр корабля из баннера непривязанного токена.
+  html.find(".ship-open-base-actor").on("click", ev => {
+    ev.preventDefault();
+    const baseActor = game.actors?.get?.(sheet.actor.id);
+    if (baseActor) baseActor.sheet?.render(true);
+  });
 }
 
 /** Редактируемые слушатели верфи, библиотеки узлов и контекстного меню строк. */
@@ -246,6 +258,28 @@ export function bindShipyardListeners(sheet, html) {
       { name: "Новый узел", type: "component", system: { kind: "supplemental" } }
     ]);
     it?.sheet.render(true);
+  });
+
+  // Связать непривязанный токен корабля (и его прототип) с базовым актёром мира.
+  html.find(".ship-link-token").on("click", async ev => {
+    ev.preventDefault();
+    if (!game.user?.isGM) return;
+    const tok = sheet.actor.token;
+    const baseActor = game.actors?.get?.(sheet.actor.id);
+    if (!tok || !baseActor) return;
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      window: { title: `Связать токен «${baseActor.name}»` },
+      classes: ["warhammer-dbc", "wh-holo"],
+      rejectClose: false,
+      content: `<p>Связать этот токен и прототип корабля <b>${esc(baseActor.name)}</b> с основным актёром в списке «Актёры»?</p>
+        <p style="opacity:.85;font-size:12px">После привязки узлы, дуги орудий, груз и экипаж будут едиными на всех сценах. Локальные правки только этой копии токена (если были) заменятся данными основного корабля.</p>`
+    });
+    if (!ok) return;
+    await baseActor.update({ "prototypeToken.actorLink": true });
+    await tok.update({ actorLink: true });
+    sheet.close();
+    baseActor.sheet?.render(true);
+    ui.notifications?.info(`Корабль «${baseActor.name}» связан с основным актёром (прототип и токен на сцене).`);
   });
 
   // Назначение позиции орудия (Оснащённость).

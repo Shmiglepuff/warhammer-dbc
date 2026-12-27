@@ -53,6 +53,59 @@ export function parseWeaponCapacity(str) {
   return out;
 }
 
+const LOC_REQ_ARC_TOKENS = Object.freeze({
+  "н": "prow", "нп": "dorsal", "лб": "port", "пб": "star", "к": "keel",
+  prow: "prow", dorsal: "dorsal", port: "port", star: "star", keel: "keel"
+});
+
+/** Разбирает Location Requirements орудия (из shipProps или aspects) в список ключей дуг. */
+export function parseWeaponLocationArcs(sys = {}) {
+  const out = [];
+  const pushTokens = (raw) => {
+    for (const tok of String(raw || "").split(/[,;/\s]+/)) {
+      const k = LOC_REQ_ARC_TOKENS[tok.trim().toLowerCase()];
+      if (k && !out.includes(k)) out.push(k);
+    }
+  };
+  for (const p of (Array.isArray(sys?.shipProps) ? sys.shipProps : [])) {
+    if (p?.key === "locationReq" && p.value) pushTokens(p.value);
+  }
+  if (!out.length && sys?.aspects) {
+    const m = String(sys.aspects).match(/Location\s+Requirements\s*(?:\(\d+\))?\s*[:;]\s*([^.]+)/i);
+    if (m) pushTokens(m[1]);
+  }
+  return out;
+}
+
+/**
+ * Подбирает свободную дугу при установке орудия на корабль (из библиотеки или drag-and-drop),
+ * если дуга ещё не задана: сначала по Location Requirements, иначе — только если
+ * у корпуса осталась ровно одна дуга со свободным местом.
+ */
+export function pickDefaultWeaponArc(actor, itemData) {
+  const sys = itemData?.system || {};
+  if ((itemData?.type || "component") !== "component" || sys.kind !== "weapon") return "";
+  if (sys.weapon?.wType === "bay") return "";
+  if (sys.weapon?.arc && WC_ORDER.includes(sys.weapon.arc)) return sys.weapon.arc;
+  const items = Array.isArray(actor?.items) ? actor.items : [...(actor?.items?.values?.() ?? actor?.items ?? [])];
+  const hull = items.find(i => i?.type === "component" && i.system?.kind === "hull");
+  if (!hull) return "";
+  const cap = parseWeaponCapacity(hull.system?.hull?.weaponCapacity || "");
+  const used = { prow: 0, dorsal: 0, port: 0, star: 0, keel: 0 };
+  for (const it of items) {
+    if (it?.type !== "component" || it.system?.kind !== "weapon" || it.system?.weapon?.wType === "bay") continue;
+    const a = it.system.weapon?.arc;
+    if (a && used[a] !== undefined) used[a]++;
+  }
+  const freeArcs = WC_ORDER.filter(k => (cap[k] || 0) > used[k]);
+  if (!freeArcs.length) return "";
+  const allowed = parseWeaponLocationArcs(sys);
+  if (allowed.length) {
+    return allowed.find(k => (cap[k] || 0) > used[k]) || "";
+  }
+  return freeArcs.length === 1 ? freeArcs[0] : "";
+}
+
 // Категории узлов (Components / Узлы).
 export const SHIP_COMPONENT_CATEGORIES = {
   occulum:      "Оккулум навигатора",
