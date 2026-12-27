@@ -118,6 +118,43 @@
       </section>
 
       <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-gears"></i><span>Узлы в трюме</span>
+          <em>{{storedComponents.length}} шт. · запасные и не установленные на верфи</em>
+          <button type="button" class="ship-library-component shx-hbtn" data-tooltip="Выбрать корабельный узел из библиотеки и положить в трюм"><i class="fa-solid fa-book-open"></i>библиотека узлов</button>
+          <button type="button" class="ship-create-component shx-hbtn" data-tooltip="Создать собственный корабельный узел в трюме"><i class="fa-solid fa-plus"></i>свой узел</button>
+        </header>
+        {{#if storedComponents.length}}
+        <div class="shx-stash-list">
+          {{#each storedComponents as |sc|}}
+          <div class="stored-comp-row shx-cargo shx-stash" data-item-id="{{sc.id}}" draggable="true">
+            <img class="cargo-img" src="{{sc.img}}" alt="" loading="lazy" decoding="async"/>
+            <div class="cargo-main">
+              <a class="ship-comp-open cargo-row-name">{{sc.name}}</a>
+              <div class="cargo-row-tags">
+                <span class="shx-stash-type">{{sc.kindLabel}}</span>
+                {{#if sc.qualityLabel}}<span>{{sc.qualityLabel}}</span>{{/if}}
+                {{#if sc.weaponMeta}}<span>{{sc.weaponMeta}}</span>{{/if}}
+                <span data-tooltip="Энергия">Эн. {{sc.power}}</span>
+                <span data-tooltip="Пространство">SPC {{sc.space}}</span>
+                <span data-tooltip="Очки корабля">SP {{sc.sp}}</span>
+                {{#if sc.hulls}}<span data-tooltip="Подходящие корпуса">{{sc.hulls}}</span>{{/if}}
+              </div>
+              {{#if sc.aspects}}<div class="cargo-row-desc">{{sc.aspects}}</div>{{/if}}
+            </div>
+            <div class="cargo-acts">
+              <button type="button" class="stored-comp-install" data-tooltip="Установить узел на корабль (через Верфь)"><i class="fa-solid fa-wrench"></i></button>
+              <button type="button" class="stash-transfer" data-tooltip="Передать на другой корабль или персонажу"><i class="fa-solid fa-hand-holding-hand"></i></button>
+              <button type="button" class="stored-comp-delete" data-tooltip="Удалить узел из трюма"><i class="fas fa-times"></i></button>
+            </div>
+          </div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="shx-empty">Запасных корабельных узлов в трюме нет. Добавьте узел через «библиотеку узлов», перетащите из компендиума или снимите с «Верфи» в трюм.</div>
+        {{/if}}
+      </section>
+
+      <section class="shx-panel">
         <header class="shx-ph"><i class="fa-solid fa-suitcase-rolling"></i><span>Бортовой склад</span>
           <em>{{onboardStash.count}} предм.{{#if onboardStash.weight}} · {{onboardStash.weight}} кг{{/if}} · личное снаряжение на борту</em>
           <button type="button" class="ship-create-stash shx-hbtn" data-tooltip="Создать личный предмет или снаряжение в бортовом складе"><i class="fa-solid fa-plus"></i>предмет</button>

@@ -53,7 +53,7 @@ export function blueprintModel(actor) { return shipModelFor(actor); }
 export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
   const model = shipModelFor(actor);
   const itemsArr = Array.isArray(actor.items) ? actor.items : [...(actor.items?.values?.() ?? actor.items ?? [])];
-  const comps = itemsArr.filter(i => i?.type === "component");
+  const comps = itemsArr.filter(i => i?.type === "component" && !i.system?.stored);
   const hull = comps.find(i => i.system.kind === "hull") || null;
   const node = (it, extra = {}) => {
     const status = normalizeCompartmentStatus(it.system);

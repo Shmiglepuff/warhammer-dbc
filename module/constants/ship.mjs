@@ -77,6 +77,11 @@ export function parseWeaponLocationArcs(sys = {}) {
   return out;
 }
 
+/** Возвращает true, если корабельный узел установлен на корабле (не лежит в трюме). */
+export function isShipComponentInstalled(item) {
+  return item?.type === "component" && !item.system?.stored;
+}
+
 /**
  * Подбирает свободную дугу при установке орудия на корабль (из библиотеки или drag-and-drop),
  * если дуга ещё не задана: сначала по Location Requirements, иначе — только если
@@ -88,12 +93,12 @@ export function pickDefaultWeaponArc(actor, itemData) {
   if (sys.weapon?.wType === "bay") return "";
   if (sys.weapon?.arc && WC_ORDER.includes(sys.weapon.arc)) return sys.weapon.arc;
   const items = Array.isArray(actor?.items) ? actor.items : [...(actor?.items?.values?.() ?? actor?.items ?? [])];
-  const hull = items.find(i => i?.type === "component" && i.system?.kind === "hull");
+  const hull = items.find(i => isShipComponentInstalled(i) && i.system?.kind === "hull");
   if (!hull) return "";
   const cap = parseWeaponCapacity(hull.system?.hull?.weaponCapacity || "");
   const used = { prow: 0, dorsal: 0, port: 0, star: 0, keel: 0 };
   for (const it of items) {
-    if (it?.type !== "component" || it.system?.kind !== "weapon" || it.system?.weapon?.wType === "bay") continue;
+    if (!isShipComponentInstalled(it) || it.system?.kind !== "weapon" || it.system?.weapon?.wType === "bay") continue;
     const a = it.system.weapon?.arc;
     if (a && used[a] !== undefined) used[a]++;
   }

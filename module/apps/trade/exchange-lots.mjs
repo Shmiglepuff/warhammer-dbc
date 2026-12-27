@@ -382,6 +382,12 @@ export async function quickBuyArsenal(app, uuid) {
     stampQualityOriginFlags(doc, baseObj);
     if (baseObj.system && "quality" in baseObj.system && qual) baseObj.system.quality = qual;
     if (chosenSpec?.selected?.length) applyQualityChoiceSelection(baseObj, chosenSpec, chosenSpec.selected);
+    if (doc.type === "component") {
+      baseObj.system = { ...(baseObj.system || {}), stored: true };
+      if (baseObj.system.weapon && typeof baseObj.system.weapon === "object") {
+        baseObj.system.weapon = { ...baseObj.system.weapon, arc: "" };
+      }
+    }
     await targetActor.createEmbeddedDocuments("Item", [baseObj]);
 
     const itemName = gearNameRu(doc.name) || doc.name;

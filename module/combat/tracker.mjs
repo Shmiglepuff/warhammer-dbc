@@ -256,7 +256,7 @@ function conditionChips(actor) {
 /** Оружие для быстрой атаки. */
 function quickWeapons(actor) {
   if (actor.type === "ship") {
-    return actor.items.filter(i => i.type === "component" && i.system?.kind === "weapon" && !isShipNodeDown(i.system));
+    return actor.items.filter(i => i.type === "component" && !i.system?.stored && i.system?.kind === "weapon" && !isShipNodeDown(i.system));
   }
   const ws = actor.items.filter(i => i.type === "weapon");
   if (actor.type === "character" || actor.type === "daemon" || actor.type === "demonPrince") return ws.filter(i => i.system.equipped);
@@ -347,7 +347,7 @@ function turnPanel(combat) {
       }
     }
     if (actor.type === "ship") {
-      const readyMacros = actor.items.filter(i => i.type === "component" && i.system?.kind === "weapon" && i.system?.weapon?.wType === "macrobattery" && !isShipNodeDown(i.system));
+      const readyMacros = actor.items.filter(i => i.type === "component" && !i.system?.stored && i.system?.kind === "weapon" && i.system?.weapon?.wType === "macrobattery" && !isShipNodeDown(i.system));
       if (readyMacros.length >= 2) {
         acts.push(`<button type="button" class="whc-act" data-whc="ship-salvo" data-tooltip="Объединённый залп макробатарей">${gi("bright-explosion", { cls: "gi-sm" })}Залп</button>`);
       }

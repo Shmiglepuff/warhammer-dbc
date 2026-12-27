@@ -149,7 +149,7 @@ function _readSlowReloadMap(actor) {
  */
 export function prepareShipData(actor, system = actor.system) {
   const items = [...(actor?.items || [])];
-  const comps = items.filter(i => i.type === "component");
+  const comps = items.filter(i => i.type === "component" && !i.system?.stored);
   let powerUsed = 0, powerExtra = 0, spaceUsed = 0, spSpent = 0;
   let moraleMaxBonus = 0, crewMaxBonus = 0, shipAimer = 0;
   let lcBonus = 0, pcBonus = 0;

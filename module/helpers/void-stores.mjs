@@ -13,7 +13,7 @@ const working = i => !isShipNodeDown(i.system);
 
 export function storesFor(actor) {
   const s = actor.system, d = s.derived || {}, saved = s.voidStores || {};
-  const active = all(actor).filter(i => i.type === "component" && working(i));
+  const active = all(actor).filter(i => i.type === "component" && !i.system?.stored && working(i));
   const engine = active.find(i => i.system.kind === "drive");
   const heavy = ["battlecruiser", "grandCruiser", "battleship"].includes(d.shipType ?? s.shipType);
   const fuelMax = (heavy ? 6000 : 3000) + n(d.fuelReserve);

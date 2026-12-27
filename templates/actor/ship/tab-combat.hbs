@@ -63,8 +63,8 @@
       <section class="shx-panel">
         <header class="shx-ph"><i class="fa-solid fa-crosshairs"></i><span>Орудия</span>
           <em>{{#if derived.aimer}}целеуказатель +{{derived.aimer}} к BS{{else}}по позициям оснащённости{{/if}}</em>
-          <button type="button" class="ship-library-component shx-hbtn"><i class="fa-solid fa-book-open"></i>библиотека</button>
-          <button type="button" class="ship-create-component shx-hbtn" data-tooltip="Создать пустой узел"><i class="fa-solid fa-plus"></i>свой узел</button>
+          <button type="button" class="ship-goto-shipyard shx-hbtn" data-tooltip="Открыть верфь и расстановку узлов"><i class="wh-gi gi-microchip"></i>верфь</button>
+          <button type="button" class="ship-goto-cargo-comps shx-hbtn" data-tooltip="Добавить или посмотреть запасные узлы в трюме"><i class="fa-solid fa-boxes-stacked"></i>трюм{{#if storedComponentsCount}} ({{storedComponentsCount}}){{/if}}</button>
         </header>
         {{#if wc.unassigned}}<div class="shx-warn sm">Орудий без позиции: <b>{{wc.unassigned}}</b> — выберите позицию в строке орудия.</div>{{/if}}
         {{#if wc.over}}<div class="shx-warn sm">Превышена оснащённость по некоторым позициям — корпус не вмещает столько орудий.</div>{{/if}}

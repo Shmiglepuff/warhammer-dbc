@@ -283,7 +283,7 @@ export async function persistBridgeOrderEffect(actor, key, result = {}, opts = {
       break;
     }
     case "emergencyRep": {
-      const comps = _itemsArray(actor).filter(i => i?.type === "component" && i.system?.kind !== "hull");
+      const comps = _itemsArray(actor).filter(i => i?.type === "component" && !i.system?.stored && i.system?.kind !== "hull");
       const targetComp = (choice ? comps.find(c => c.id === choice) : null)
         || comps.find(c => {
           const st = normalizeCompartmentStatus(c.system);
@@ -306,7 +306,7 @@ export async function persistBridgeOrderEffect(actor, key, result = {}, opts = {
       break;
     }
     case "firefighting": {
-      const comps = _itemsArray(actor).filter(i => i?.type === "component" && i.system?.kind !== "hull");
+      const comps = _itemsArray(actor).filter(i => i?.type === "component" && !i.system?.stored && i.system?.kind !== "hull");
       const burning = (choice ? comps.find(c => c.id === choice && normalizeCompartmentStatus(c.system) === "fire") : null)
         || comps.find(c => normalizeCompartmentStatus(c.system) === "fire");
       let nextStatus = "intact";

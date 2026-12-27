@@ -162,7 +162,7 @@ export function shipModelFor(actor, category = null) {
   const own = actor?.system?.shipModel;
   if (own && own !== "auto" && SHIP_MODELS[own]) return { key: own, ...SHIP_MODELS[own] };
   if (own === "none") return null;
-  const hull = actor?.items?.find(i => i.type === "component" && i.system?.kind === "hull");
+  const hull = actor?.items?.find(i => i.type === "component" && !i.system?.stored && i.system?.kind === "hull");
   const name = hull?.name || "";
   let key = HULL_MODEL[name];
   if (!key) {
@@ -185,7 +185,7 @@ export const shipArtMode = () => { try { return game.settings.get("warhammer-dbc
  *   { icon, tint, disposition, width, height } либо null (нет корпуса и типа).
  */
 export function computeShipIdentity(actor) {
-  const hull = actor.items.find(i => i.type === "component" && i.system?.kind === "hull");
+  const hull = actor.items.find(i => i.type === "component" && !i.system?.stored && i.system?.kind === "hull");
   const shipType = actor.system?.shipType || "";
   const hullName = hull?.name || "";
   const category = shipHullCategory(hullName, shipType, hull);

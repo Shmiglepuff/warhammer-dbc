@@ -223,7 +223,7 @@ export function isStatusDamagedFlag(status) {
  */
 export function summarizeShipHazards(actor) {
   const out = { total: 0, fires: 0, breaches: 0, damaged: 0, unpowered: 0, destroyed: 0, alerts: [] };
-  const comps = _itemsArray(actor).filter(i => i?.type === "component" && i.system?.kind !== "hull");
+  const comps = _itemsArray(actor).filter(i => i?.type === "component" && !i.system?.stored && i.system?.kind !== "hull");
   for (const it of comps) {
     const status = normalizeCompartmentStatus(it.system);
     if (status === "intact") continue;
@@ -360,7 +360,7 @@ export function pickCritCompartment(shipActor, critRoll, rng = Math.random, { ex
   const hazardMeta = COMPARTMENT_HAZARDS[nextStatus] || COMPARTMENT_HAZARDS.damaged;
 
   const excluded = excludeIds instanceof Set ? excludeIds : (Array.isArray(excludeIds) ? new Set(excludeIds) : null);
-  const comps = _itemsArray(shipActor).filter(i => i?.type === "component" && i.system?.kind !== "hull");
+  const comps = _itemsArray(shipActor).filter(i => i?.type === "component" && !i.system?.stored && i.system?.kind !== "hull");
   const alive = comps.filter(i =>
     normalizeCompartmentStatus(i.system) !== "destroyed"
     && !isIntegralComponent(i)

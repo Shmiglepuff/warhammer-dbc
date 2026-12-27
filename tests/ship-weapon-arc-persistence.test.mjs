@@ -14,7 +14,10 @@ import { loadCanonicalCatalog, planActorSync } from "../module/seed/world-sync.m
 import { ITEM_MODELS } from "../module/data/models.mjs";
 import { collectManualFieldsFromUpdate, TRACKED_WEAPON_SUBKEYS } from "../module/helpers/item-manual-fields.mjs";
 import { parseWeaponLocationArcs, pickDefaultWeaponArc } from "../module/constants/ship.mjs";
+import { prepareShipData } from "../module/data/derived/ship.mjs";
 import { buildBlueprint } from "../module/sheets/ship-blueprint.mjs";
+import { collectShipyardCandidates } from "../module/sheets/ship/shipyard.mjs";
+import { planShipAutoRepair } from "../module/boot/ship-repair.mjs";
 import { KIND_LABELS } from "../module/sheets/ship/constants.mjs";
 
 test("1. world-sync invariants: component sync never overwrites whole weapon object or weapon.arc", async () => {
@@ -153,4 +156,128 @@ test("5. buildBlueprint exposes looseGuns / looseGunsCount separately from hanga
   assert.equal(bp.looseBays.length, 1);
   assert.equal(bp.looseBays[0].id, "b1");
   assert.equal(bp.loose.length, 2, "Legacy bp.loose remains union of unassigned guns and bays");
+});
+
+test("6. Stored components (system.stored=true) are ignored by prepareShipData and buildBlueprint", () => {
+  const ship = {
+    id: "ship-hold",
+    name: "Тестовый крейсер",
+    type: "ship",
+    system: {
+      shipType: "cruiser",
+      spMax: 50,
+      hullIntegrity: { value: 60 },
+      crew: { population: 100, morale: 100, rating: "Компетентный" }
+    },
+    flags: {},
+    items: [
+      { id: "h1", name: "Тиран", type: "component", system: { kind: "hull", sp: 30, hull: { spaceMax: 40, powerGen: 50, hullIntegrity: 60, weaponCapacity: "Н1, ПБ2, ЛБ2" }, chars: { speed: 5, manoeuvrability: 10, detection: 10, voidShields: 1, armour: 18, turretRating: 2 } } },
+      { id: "w-on", name: "Носовой лэнс", type: "component", system: { kind: "weapon", power: 10, space: 5, sp: 4, weapon: { wType: "lance", arc: "prow", strength: 2, damage: "1d10+4", crit: 3, range: 6 } } },
+      { id: "w-stored", name: "Запасная макробатарея", type: "component", system: { kind: "weapon", stored: true, power: 15, space: 10, sp: 8, weapon: { wType: "macrobattery", arc: "", strength: 4, damage: "1d10+3", crit: 4, range: 6 } } },
+      { id: "sh-stored", name: "Запасной щит", type: "component", system: { kind: "voidShield", stored: true, power: 12, space: 4, sp: 6, modChar: "voidShields", modValue: 2 } }
+    ]
+  };
+  prepareShipData(ship, ship.system);
+  assert.equal(ship.system.derived.power.used, 10, "Stored components consume 0 power");
+  assert.equal(ship.system.derived.space.used, 5, "Stored components consume 0 space");
+  assert.equal(ship.system.derived.sp.spent, 34, "Stored components consume 0 SP");
+  assert.equal(ship.system.derived.chars.voidShields, 1, "Stored shields add 0 VS");
+  assert.equal(ship.system.derived.wc.unassigned, 0, "Stored weapons do not count as unassigned active weapons");
+
+  const bp = buildBlueprint(ship, KIND_LABELS, null, { prow: { max: 1 }, port: { max: 2 }, star: { max: 2 } });
+  assert.equal(bp.looseGunsCount, 0, "Stored weapon does not appear in blueprint looseGuns");
+  assert.equal(bp.pins.some(p => p.id === "w-stored" || p.id === "sh-stored"), false, "Stored components have no blueprint pins");
+});
+
+test("7. collectShipyardCandidates lists ONLY existing onboard/Hold components matching kind & arc rules", () => {
+  const ship = {
+    id: "ship-yd",
+    name: "Первый Полумрак",
+    type: "ship",
+    system: { shipType: "cruiser" },
+    items: [
+      { id: "h1", name: "Тиран", type: "component", system: { kind: "hull", hull: { shipType: "cruiser", spaceMax: 60 } } },
+      { id: "w-assigned", name: "Уже на носу", type: "component", system: { kind: "weapon", weapon: { wType: "lance", arc: "prow" } } },
+      { id: "w-loose-prow", name: "Дыхание дракона", type: "component", system: { kind: "weapon", hulls: "Крейсеры", shipProps: [{ key: "locationReq", value: "Н" }], weapon: { wType: "lance", arc: "" } } },
+      { id: "w-stored-broad", name: "Молот Черепов", type: "component", system: { kind: "weapon", stored: true, hulls: "Крейсеры", weapon: { wType: "macrobattery", arc: "" } } },
+      { id: "w-stored-bay", name: "Ангарный отсек", type: "component", system: { kind: "weapon", stored: true, weapon: { wType: "bay", arc: "" } } },
+      { id: "dr-stored", name: "Плазменный двигатель", type: "component", system: { kind: "drive", stored: true, hulls: "Крейсеры" } },
+      { id: "dr-installed", name: "Текущий двигатель", type: "component", system: { kind: "drive", stored: false } }
+    ]
+  };
+
+  const prowCands = collectShipyardCandidates(ship, { kind: "weapon", arc: "prow" });
+  assert.deepEqual(prowCands.map(c => c.id), ["w-loose-prow", "w-stored-broad"], "Only unassigned + stored non-bay weapons appear; already-assigned and bays excluded");
+  assert.equal(prowCands[0].fit, true);
+  assert.equal(prowCands[0].sourceLabel, "без позиции");
+  assert.equal(prowCands[1].sourceLabel, "в трюме");
+
+  const portCands = collectShipyardCandidates(ship, { kind: "weapon", arc: "port" });
+  assert.equal(portCands[0].id, "w-stored-broad", "Compatible broadside sorts before prow-only lance on port slot");
+  assert.equal(portCands[1].id, "w-loose-prow");
+  assert.equal(portCands[1].fit, false, "Prow-only weapon marked nofit on port arc");
+  assert.ok(portCands[1].arcWarn.includes("Нос"));
+
+  const driveCands = collectShipyardCandidates(ship, { kind: "drive" });
+  assert.deepEqual(driveCands.map(c => c.id), ["dr-stored"], "Only stored drives appear for drive slot");
+
+  const emptyWarp = collectShipyardCandidates(ship, { kind: "warp" });
+  assert.equal(emptyWarp.length, 0, "Empty Hold for kind returns 0 items (never spawns Compendium)");
+});
+
+test("8. planShipAutoRepair links player ships/tokens and symmetrically restores unassigned weapon arcs", () => {
+  const twilight = {
+    id: "FMXYAr5Kw5e1qSqW",
+    name: "Первый Полумрак",
+    type: "ship",
+    ownership: { default: 3 },
+    prototypeToken: { actorLink: false },
+    system: { shipRelation: "player", shipType: "cruiser" },
+    items: [
+      { id: "hull", name: "Тиран", type: "component", system: { kind: "hull", hull: { weaponCapacity: "Н1, ПБ2, ЛБ2" } } },
+      { id: "lance", name: "Лэнс-батарея «Дыхание дракона»", type: "component", system: { kind: "weapon", shipProps: [{ key: "locationReq", value: "Н" }], weapon: { wType: "lance", arc: "" } } },
+      { id: "m1", name: "Бомбардировочное орудие «Молот Черепов»", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "" } } },
+      { id: "m2", name: "Бомбардировочное орудие «Молот Черепов»", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "" } } },
+      { id: "g1", name: "Гарпунные орудия", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "" } } },
+      { id: "g2", name: "Гарпунные орудия", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "" } } },
+      { id: "spare", name: "Запасная пушка в трюме", type: "component", system: { kind: "weapon", stored: true, weapon: { wType: "macrobattery", arc: "" } } }
+    ]
+  };
+  const tokens = [
+    { sceneId: "sc1", sceneName: "Сумеречный Крюк", id: "t1", actorId: "FMXYAr5Kw5e1qSqW", actorLink: false },
+    { sceneId: "sc2", sceneName: "Улей Зайрокс", id: "t2", actorId: "FMXYAr5Kw5e1qSqW", actorLink: false }
+  ];
+
+  const plan = planShipAutoRepair(twilight, tokens);
+  assert.equal(plan.linkPrototype, true);
+  assert.equal(plan.tokenLinks.length, 2);
+  assert.equal(plan.weaponUpdates.length, 5, "All 5 installed weapons assigned; spare stored weapon untouched");
+  const byId = Object.fromEntries(plan.weaponUpdates.map(u => [u._id, u.arc]));
+  assert.equal(byId.lance, "prow", "Location Requirements: Н goes to prow");
+  assert.notEqual(byId.m1, byId.m2, "Duplicate Skullhammer cannons split symmetrically across port & star");
+  assert.notEqual(byId.g1, byId.g2, "Duplicate Grapple cannons split symmetrically across port & star");
+  assert.equal("spare" in byId, false, "Stored weapon in Hold must NOT be auto-mounted");
+
+  // Enemy ship with 4 broadside weapons already mounted and 2 unassigned lances → only prow & dorsal assigned, actorLink untouched.
+  const enemy = {
+    id: "v7qj7eAjSO6sUrAu",
+    name: "Глас Откровения",
+    type: "ship",
+    ownership: { default: 0 },
+    prototypeToken: { actorLink: false },
+    system: { shipRelation: "enemy", shipType: "battlecruiser" },
+    items: [
+      { id: "hull", name: "Кардинал", type: "component", system: { kind: "hull", hull: { weaponCapacity: "Н1, НП1, ПБ2, ЛБ2" } } },
+      { id: "p1", name: "Марс (ЛБ)", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "port" } } },
+      { id: "p2", name: "Хеллус (ЛБ)", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "port" } } },
+      { id: "s1", name: "Марс (ПБ)", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "star" } } },
+      { id: "s2", name: "Хеллус (ПБ)", type: "component", system: { kind: "weapon", weapon: { wType: "macrobattery", arc: "star" } } },
+      { id: "l1", name: "Проклятый огонь", type: "component", system: { kind: "weapon", weapon: { wType: "lance", arc: "" } } },
+      { id: "l2", name: "Кузница Титана", type: "component", system: { kind: "weapon", weapon: { wType: "lance", arc: "" } } }
+    ]
+  };
+  const enemyPlan = planShipAutoRepair(enemy, [{ sceneId: "sc1", id: "te1", actorId: enemy.id, actorLink: false }]);
+  assert.equal(enemyPlan.linkPrototype, false, "Enemy ship prototype stays unlinked");
+  assert.equal(enemyPlan.tokenLinks.length, 0, "Enemy ship tokens stay unlinked");
+  assert.deepEqual(enemyPlan.weaponUpdates.map(u => u.arc).sort(), ["dorsal", "prow"]);
 });

@@ -36,7 +36,7 @@ function _hasShipProp(item, key) {
 
 function _isShipDreadnought(actor) {
   if (actor?.system?.derived?.combat?.isDreadnought) return true;
-  return _itemsArray(actor).some(i => i?.type === "component" && i.system?.kind === "hull" && _hasShipProp(i, "dreadnought"));
+  return _itemsArray(actor).some(i => i?.type === "component" && !i.system?.stored && i.system?.kind === "hull" && _hasShipProp(i, "dreadnought"));
 }
 
 /**
@@ -144,6 +144,7 @@ export async function applyIonDestabilizerUnpower(shipActor, count, {
   for (let i = 0; i < n; i++) {
     const pool = _itemsArray(shipActor).filter(c =>
       c?.type === "component"
+      && !c.system?.stored
       && c.system?.kind !== "hull"
       && !isIntegralComponent(c)
       && !isShipNodeDown(c.system)

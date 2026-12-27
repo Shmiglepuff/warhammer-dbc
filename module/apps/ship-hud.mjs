@@ -65,8 +65,8 @@ export function shipHudData(actor) {
   // Пипсы щитов раскладываются дугой под/над силуэтом.
   const shields = Array.from({ length: vsBase }, (_, i) => ({ on: i < vsNow, a: vsBase > 1 ? Math.round(-60 + 120 * i / (vsBase - 1)) : 0 }));
 
-  // Орудия по дугам (ангары — не орудия огня).
-  const weapons = actor.items.filter(i => i.type === "component" && i.system.kind === "weapon" && i.system.weapon?.wType !== "bay");
+  // Орудия по дугам (ангары и запасные узлы в трюме — не орудия огня).
+  const weapons = actor.items.filter(i => i.type === "component" && !i.system?.stored && i.system.kind === "weapon" && i.system.weapon?.wType !== "bay");
   const gunView = (w, arcKey) => {
     const wp = effectiveWeapon(w.system);
     return {
@@ -95,8 +95,8 @@ export function shipHudData(actor) {
   const penalties  = [...popRows.map(r => ({ t: `CP ≤${r.t}`, fx: r.fx, mutiny: r.mutiny })),
                       ...moraleRows.map(r => ({ t: `CM ≤${r.t}`, fx: r.fx, mutiny: r.mutiny }))];
 
-  // Узлы для панели «Узлы»: повреждённые первыми.
-  const nodes = actor.items.filter(i => i.type === "component" && i.system.kind !== "hull")
+  // Узлы для панели «Узлы»: повреждённые первыми (только установленные, без трюма).
+  const nodes = actor.items.filter(i => i.type === "component" && !i.system?.stored && i.system.kind !== "hull")
     .map(i => ({ id: i.id, name: i.name, icon: KIND_ICON[i.system.kind] || "fa-gear", down: isDown(i.system) }))
     .sort((a, b) => (b.down - a.down) || a.name.localeCompare(b.name, "ru"));
 

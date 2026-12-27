@@ -360,7 +360,7 @@ export function bindCargoPublicListeners(sheet, html) {
   html.find(".ship-stash-open").click(ev => itemOf(ev)?.sheet.render(true));
 
   // Перетаскивание грузов и предметов бортового склада с листа корабля на другой лист.
-  html.find(".cargo-row[data-item-id], .stash-row[data-item-id], .torpedo-row[data-item-id], .ship-craft-row[data-item-id]").each((_, el) => {
+  html.find(".cargo-row[data-item-id], .stored-comp-row[data-item-id], .stash-row[data-item-id], .torpedo-row[data-item-id], .ship-craft-row[data-item-id]").each((_, el) => {
     const item = sheet.actor.items.get(el.dataset.itemId);
     if (!item) return;
     el.setAttribute("draggable", "true");

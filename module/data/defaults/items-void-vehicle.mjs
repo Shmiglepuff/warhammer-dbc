@@ -367,6 +367,7 @@ export const VOID_VEHICLE_ITEM_DEFAULTS = {
     "notes": "",
     "essential": false,
     "external": false,
+    "stored": false,
     "damaged": false,
     "status": "intact",
     "lcBonus": 0,

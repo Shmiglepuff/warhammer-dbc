@@ -32,6 +32,7 @@ export function buildShipContext(sheet, context) {
 
   // Один проход по actor.items вместо 8+ повторных .filter() на каждый рендер листа корабля.
   const compItems = [];
+  const storedCompItems = [];
   const weaponCompItems = [];
   const bayItems = [];
   const downCompItems = [];
@@ -42,6 +43,10 @@ export function buildShipContext(sheet, context) {
   let hasHullItem = false;
   for (const i of actor.items) {
     if (i.type === "component") {
+      if (i.system?.stored) {
+        storedCompItems.push(i);
+        continue;
+      }
       compItems.push(i);
       const kind = i.system.kind;
       if (kind === "hull") hasHullItem = true;
@@ -104,6 +109,40 @@ export function buildShipContext(sheet, context) {
       aspects:  (i.system.shipProps || []).map(propLabel).filter(Boolean).join(", ")
                 || i.system.aspects || ""
     }));
+
+  // Запасные узлы корабля в трюме (не установлены на верфи: system.stored === true).
+  context.storedComponents = storedCompItems
+    .slice()
+    .sort((a, b) => (a.system.kind || "").localeCompare(b.system.kind || "") || a.name.localeCompare(b.name, "ru"))
+    .map(i => {
+      const s = i.system || {};
+      const isW = s.kind === "weapon";
+      const ew = isW ? effectiveWeapon(s) : null;
+      const wLbl = isW ? (WTYPE_LABELS[ew?.wType] || ew?.wType || "") : "";
+      const weaponMeta = isW
+        ? (ew?.wType === "bay"
+          ? `Ангар · S ${ew.strength || 0}`
+          : `${wLbl} · S ${ew?.strength ?? 0} · ${ew?.wType === "torpedo" ? "боеголовка" : (ew?.damage || "—")} · ${ew?.range ?? 0} ПЕ`)
+        : "";
+      return {
+        id: i.id,
+        name: i.name,
+        img: isW ? resolveShipWeaponIcon(i) : resolveSheetItemIcon(i),
+        kind: s.kind || "supplemental",
+        kindLabel: KIND_LABELS[s.kind] || s.kind || "Узел",
+        kindIcon: KIND_ICONS[s.kind] || "fa-gear",
+        isHull: s.kind === "hull",
+        isWeapon: isW,
+        power: s.kind === "hull" ? (s.hull?.powerGen ?? 0) : (s.power ?? 0),
+        space: s.kind === "hull" ? (s.hull?.spaceMax ?? 0) : (s.space ?? 0),
+        sp: s.sp ?? 0,
+        hulls: s.hulls || "",
+        qualityLabel: s.quality && s.quality !== "common" ? (QUALITY_LABELS[s.quality] || s.quality) : "",
+        weaponMeta,
+        aspects: (s.shipProps || []).map(propLabel).filter(Boolean).join(", ") || s.aspects || ""
+      };
+    });
+  context.storedComponentsCount = context.storedComponents.length;
 
   // Орудия для вкладки «Бой».
   const shipAimer = context.derived.aimer || 0;
@@ -401,7 +440,10 @@ export function buildShipContext(sheet, context) {
   };
 
   // Чертёж корабля (вид модели сверху) — «Узлы» и схема «Мостика».
-  if (sheet._bpSel?.t === "node" && !actor.items.get(sheet._bpSel.id)) sheet._bpSel = null;
+  if (sheet._bpSel?.t === "node") {
+    const selNode = actor.items.get(sheet._bpSel.id);
+    if (!selNode || selNode.system?.stored) sheet._bpSel = null;
+  }
   const bp = buildBlueprint(actor, KIND_LABELS, sheet._bpSel, context.shx.arcs);
   // Мостик: батареи по дугам и готовность.
   const ARC_ORD = ["prow", "dorsal", "port", "star", "keel", ""];

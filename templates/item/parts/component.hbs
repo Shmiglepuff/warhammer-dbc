@@ -3,6 +3,7 @@
      shipprop-*, comp-quality-pick — см. module/sheets/item-sheet.mjs.
      ══════════════════════════════════════════════════════════════════════ --}}
 <div class="cmx kind-{{system.kind}}">
+  {{#if system.stored}}<p class="cmx-hint"><b>В трюме корабля</b> — запасной узел, не установлен на верфи (не расходует энергию, пространство и SP).</p>{{/if}}
   {{#if system.voidName}}<p class="cmx-hint">{{system.voidName}} · Книга Пустоты, с. {{system.voidPage}}{{#if system.voidBuiltIn}} · Встроен в корпус{{/if}}</p>{{/if}}
 
   {{!-- ── Вид узла: плитки ── --}}

@@ -633,6 +633,12 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 .wh-cog .yd-loose-warn i { color: var(--warn); flex: none; }
 .wh-cog .yd-loose-warn b { color: #ff8a7a; }
 .wh-cog .yd-none { padding: 6px; font-size: calc(11px + var(--wfz, 0px)); color: var(--c-7f8a90); font-style: italic; }
+.wh-cog .yd-empty-hold { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-style: normal; padding: 8px; border: 1px dashed rgba(var(--cr-ffbf52), 0.25); background: rgba(0, 0, 0, 0.25); }
+.wh-cog .yd-empty-hold span { color: var(--c-e6eef0); font-size: calc(11.5px + var(--wfz, 0px)); }
+.wh-cog .yd-empty-hold small { color: var(--c-7f9690); font-size: calc(10.5px + var(--wfz, 0px)); line-height: 1.3; }
+.wh-cog .yd-cand-src { font-style: normal; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.wh-cog .yd-cand-src.loose { color: var(--warn); }
+.wh-cog .yd-cand-src.in-hold { color: var(--ok); }
 .wh-cog .yd-ship-wrap { display: flex; justify-content: center; min-width: 0; }
 .wh-cog .yd-ship { height: min(760px, calc(100vh - 330px)); min-height: 420px; max-width: 100%; }
 .wh-cog .yd-pin { position: absolute; transform: translate(-50%, -50%); z-index: 1; }

@@ -372,6 +372,10 @@ export async function executeDealCommit({
           const q = Math.max(1, Number(lot.qty) || 1);
           const clone = (o) => globalThis.foundry?.utils?.deepClone ? globalThis.foundry.utils.deepClone(o) : structuredClone(o);
           if (srcDoc.type === "component") {
+            baseObj.system = { ...(baseObj.system || {}), stored: true };
+            if (baseObj.system.weapon && typeof baseObj.system.weapon === "object") {
+              baseObj.system.weapon = { ...baseObj.system.weapon, arc: "" };
+            }
             for (let i = 0; i < Math.min(999, Math.floor(q)); i++) shipCreate.push(clone(baseObj));
           } else if (srcDoc.type === "cargo") {
             baseObj.system = { ...(baseObj.system || {}), quantity: q, origin: `Обмен · ${computedDeal.market.short}` };
@@ -535,6 +539,10 @@ export async function executeContractFulfill({
         }
         const q = Math.max(1, Number(lot.qty) || 1);
         if (srcDoc.type === "component") {
+          baseObj.system = { ...(baseObj.system || {}), stored: true };
+          if (baseObj.system.weapon && typeof baseObj.system.weapon === "object") {
+            baseObj.system.weapon = { ...baseObj.system.weapon, arc: "" };
+          }
           for (let i = 0; i < Math.min(999, Math.floor(q)); i++) shipCreate.push(clone(baseObj));
         } else if (srcDoc.type === "cargo") {
           baseObj.system = { ...(baseObj.system || {}), quantity: q, origin: `Контракт · ${contract.counterparty || contract.title}` };

@@ -42,7 +42,7 @@ function _findPrimaryWeapon(actor) {
   if (!actor) return { id: "", name: "" };
   const items = actorItemsArray(actor);
   if (actor.type === "ship") {
-    const w = items.find(i => i?.type === "component" && i.system?.kind === "weapon" && !i.system?.damaged && !i.system?.unpowered && !i.system?.destroyed);
+    const w = items.find(i => i?.type === "component" && !i.system?.stored && i.system?.kind === "weapon" && !i.system?.damaged && !i.system?.unpowered && !i.system?.destroyed);
     return w ? { id: String(w.id || w._id || ""), name: String(w.name || "") } : { id: "", name: "" };
   }
   const weapons = items.filter(i => i?.type === "weapon");

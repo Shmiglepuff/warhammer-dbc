@@ -5,7 +5,7 @@ import { closeContextMenu } from "./v2/dom-compat.mjs";
 import { ensureShipTemplates } from "../helpers/template-loader.mjs";
 import { ensureStyles } from "../helpers/lazy-css.mjs";
 import { resolveHullShipType } from "../constants/ship-tokens.mjs";
-import { pickDefaultWeaponArc } from "../constants/ship.mjs";
+import { isShipComponentInstalled } from "../constants/ship.mjs";
 
 const SHIP_NATIVE_TYPES = new Set(["component", "cargo", "torpedo", "smallCraft"]);
 
@@ -41,6 +41,9 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     "[data-yd-goto]",
     "[data-yd-act='edit']",
     ".ship-open-base-actor",
+    ".ship-goto-cargo-comps",
+    ".ship-goto-shipyard",
+    ".yd-open-cargo",
     ".cargo-group-head",
     "[data-apo-subtab]",
     ".apo-filter",
@@ -90,29 +93,30 @@ export class WarhammerShipSheet extends WhActorSheetBase {
       ui.notifications.warn("Добавлять узлы и грузы на корабль может только его владелец или ГМ.");
       return false;
     }
-    const hadHull = this.actor.items.some(i => i.type === "component" && i.system.kind === "hull");
+    const hadHull = this.actor.items.some(i => isShipComponentInstalled(i) && i.system.kind === "hull");
     const created = await super._onDropItem(event, data);
     const first = Array.isArray(created) ? created[0] : created;
     if (first) {
-      if (first.type === "component" && first.system?.kind === "hull") {
+      if (first.type === "component" && first.system?.kind === "hull" && !hadHull) {
         const hullPatch = {};
         const resolvedType = resolveHullShipType(first, this.actor.system?.shipType || "");
         if (resolvedType && resolvedType !== this.actor.system?.shipType) {
           hullPatch["system.shipType"] = resolvedType;
         }
-        if (!hadHull) {
-          const hiMax = Number(first.system?.hull?.hullIntegrity) || 0;
-          if (hiMax > 0 && (Number(this.actor.system?.hullIntegrity?.value) || 0) <= 0) {
-            hullPatch["system.hullIntegrity.value"] = hiMax;
-          }
+        const hiMax = Number(first.system?.hull?.hullIntegrity) || 0;
+        if (hiMax > 0 && (Number(this.actor.system?.hullIntegrity?.value) || 0) <= 0) {
+          hullPatch["system.hullIntegrity.value"] = hiMax;
         }
         if (Object.keys(hullPatch).length) await this.actor.update(hullPatch);
-      } else if (first.type === "component" && first.system?.kind === "weapon" && !first.system?.weapon?.arc) {
-        const autoArc = pickDefaultWeaponArc(this.actor, first);
-        if (autoArc) await first.update({ "system.weapon.arc": autoArc });
+      } else if (first.type === "component") {
+        // Новые корабельные узлы поступают в трюм (на склад) и устанавливаются на вкладке «Узлы» (Верфь).
+        const patch = { "system.stored": true };
+        if (first.system?.kind === "weapon") patch["system.weapon.arc"] = "";
+        await first.update(patch);
+        ui.notifications?.info(`Узел «${first.name}» помещён в «Узлы в трюме» — установите его на вкладке «Узлы».`);
       } else if (!SHIP_NATIVE_TYPES.has(first.type)) {
         ui.notifications?.info(`«${first.name}» помещён на бортовой склад (вкладка «Трюм»).`);
-      } else if (first.type === "smallCraft" && !this.actor.items.some(i => i.type === "component" && i.system.kind === "weapon" && i.system.weapon?.wType === "bay")) {
+      } else if (first.type === "smallCraft" && !this.actor.items.some(i => isShipComponentInstalled(i) && i.system.kind === "weapon" && i.system.weapon?.wType === "bay")) {
         ui.notifications?.info(`«${first.name}» помещено на бортовой склад (вкладка «Трюм») — установите ангарный отсек для запуска.`);
       }
     }

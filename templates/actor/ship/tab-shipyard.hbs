@@ -11,8 +11,7 @@
       </div>
 
       <div class="yd-head-acts">
-        <button type="button" class="ship-library-component shx-hbtn" data-tooltip="Открыть полный каталог корабельных узлов"><i class="fa-solid fa-book-open"></i>Библиотека узлов</button>
-        <button type="button" class="ship-create-component shx-hbtn" data-tooltip="Создать собственный узел вручную"><i class="fa-solid fa-plus"></i>Свой узел</button>
+        <button type="button" class="ship-goto-cargo-comps shx-hbtn" data-tooltip="Новые узлы добавляются в Трюме и затем устанавливаются на Верфи"><i class="fa-solid fa-boxes-stacked"></i>Узлы в трюме{{#if @root.storedComponentsCount}} ({{@root.storedComponentsCount}}){{/if}}</button>
       </div>
 
       {{#if bp.hazards.total}}
@@ -200,20 +199,20 @@
           </div>
           {{/unless}}
           <div class="yd-acts">
-            <button type="button" class="pri" data-yd-act="replace" data-tooltip="Подобрать другой узел из библиотеки"><i class="wh-gi gi-cycle"></i>Заменить</button>
+            <button type="button" class="pri" data-yd-act="replace" data-tooltip="Заменить на другой имеющийся узел из трюма"><i class="wh-gi gi-cycle"></i>Заменить</button>
             <button type="button" data-yd-act="edit" data-tooltip="Открыть паспорт узла"><i class="wh-gi gi-settings-knobs"></i>Паспорт</button>
-            {{#unless i.isHull}}<button type="button" class="bad" data-yd-act="remove" data-tooltip="Снять узел с корабля"><i class="wh-gi gi-trash-can"></i>Снять</button>{{/unless}}
+            {{#unless i.isHull}}<button type="button" class="bad" data-yd-act="remove" data-tooltip="Снять узел в трюм или удалить"><i class="wh-gi gi-trash-can"></i>Снять</button>{{/unless}}
           </div>
           {{else}}
           <header class="yd-ih"><i class="wh-gi gi-{{i.gi}}"></i><div><small>{{#if (eq i.kind "hull")}}корпус{{else}}пустое гнездо{{/if}}</small><b>{{i.label}}</b></div></header>
           {{/if}}
           {{/with}}
           <div class="yd-cands" data-kind="{{#if (eq bp.insp.t 'node')}}{{bp.insp.replaceKind}}{{else}}{{bp.insp.kind}}{{/if}}" data-arc="{{#if (eq bp.insp.t 'node')}}{{bp.insp.replaceArc}}{{else}}{{bp.insp.arc}}{{/if}}" data-replace="{{#if (eq bp.insp.t 'node')}}{{bp.insp.id}}{{/if}}" {{#if (eq bp.insp.t "node")}}hidden{{/if}}>
-            <input type="search" class="yd-cand-q" placeholder="Поиск по библиотеке…"/>
-            <div class="yd-cand-list"><div class="yd-none">Загрузка библиотеки…</div></div>
+            <input type="search" class="yd-cand-q" placeholder="Поиск по узлам на борту…"/>
+            <div class="yd-cand-list"><div class="yd-none">Поиск узлов на борту…</div></div>
           </div>
           {{else}}
-          <div class="yd-hello"><i class="wh-gi gi-space-shuttle"></i><b>Верфь</b><span>Выберите узел на корабле или гнездо слева. Пустое гнездо — подобрать узел из библиотеки, установленный — осмотреть, починить, заменить или снять.</span></div>
+          <div class="yd-hello"><i class="wh-gi gi-space-shuttle"></i><b>Верфь</b><span>Выберите узел на корабле или гнездо слева. Пустое гнездо — установить имеющийся узел из трюма или без позиции; новые узлы добавляются на вкладке «Трюм».</span></div>
           {{/if}}
           {{#if bp.recentDamageLog.length}}
           <details class="yd-dlog">

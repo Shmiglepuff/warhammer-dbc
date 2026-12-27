@@ -1,8 +1,10 @@
 // module/boot/tokens.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { isGenericImg, itemIconFor } from "../constants/item-icons.mjs";
 import { applyShipIdentity } from "../helpers/ship-identity.mjs";
+import { registerShipAutoRepair } from "./ship-repair.mjs";
 
 export { applyShipIdentity };
+registerShipAutoRepair();
 
 // ── Токен корабля: по умолчанию вписывание текстуры = «Покрытие» (cover) ──────
 // Тематическая иконка для нового предмета (если стоит дефолтная Foundry).
@@ -58,7 +60,9 @@ Hooks.on("preCreateActor", (doc, data) => {
   const shipPt = {};
   if (data?.prototypeToken?.texture?.fit === undefined) shipPt.texture = { fit: "cover" };
   if (data?.prototypeToken?.sight?.enabled === undefined) shipPt.sight = { enabled: false };
-  if (data?.prototypeToken?.actorLink === undefined) shipPt.actorLink = false; // корабли — непривязанные токены по умолчанию
+  if (data?.prototypeToken?.actorLink === undefined) {
+    shipPt.actorLink = data?.system?.shipRelation === "player"; // корабли игроков связаны по умолчанию, вражеские — копии
+  }
   if (Object.keys(shipPt).length) doc.updateSource({ prototypeToken: shipPt });
 });
 
@@ -103,11 +107,14 @@ Hooks.once("ready", async () => {
 const _MYSTERY_MAN_RE = /mystery-man\.svg$/i;
 const _TOKENS_PATH_RE = /\/tokens\//;
 const _isHullComp = (item) => item?.type === "component" && item.system?.kind === "hull";
-Hooks.on("createItem", (item) => { if (item.parent?.type === "ship" && _isHullComp(item)) applyShipIdentity(item.parent); });
+Hooks.on("createItem", (item) => { if (item.parent?.type === "ship" && _isHullComp(item) && !item.system?.stored) applyShipIdentity(item.parent); });
 Hooks.on("deleteItem", (item) => { if (item.parent?.type === "ship" && _isHullComp(item)) applyShipIdentity(item.parent); });
-Hooks.on("updateItem", (item, ch) => { if (item.parent?.type === "ship" && _isHullComp(item) && ch.name !== undefined) applyShipIdentity(item.parent); });
+Hooks.on("updateItem", (item, ch) => { if (item.parent?.type === "ship" && _isHullComp(item) && (ch.name !== undefined || ch.system?.stored !== undefined)) applyShipIdentity(item.parent); });
 Hooks.on("updateActor", (doc, ch) => {
   if (doc.type !== "ship") return;
+  if (!doc.isToken && ch.system?.shipRelation === "player" && !doc.prototypeToken?.actorLink && game.users?.activeGM === game.user) {
+    void doc.update({ "prototypeToken.actorLink": true });
+  }
   const modelChanged = ch.system?.shipModel !== undefined;
   if (modelChanged || ch.system?.shipRelation !== undefined || ch.system?.shipType !== undefined) {
     applyShipIdentity(doc, { forceArt: modelChanged });

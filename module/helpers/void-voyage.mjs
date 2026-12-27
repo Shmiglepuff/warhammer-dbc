@@ -57,7 +57,7 @@ export function serviceMod(actor, yard) {
   const shipType = derived?.shipType ?? actor.system.shipType;
   const spc = derived?.space?.max ?? hull?.spaceMax ?? 0;
   const hullMod = { transport: spc < 40 ? 30 : 20, raider: 10, frigate: 0, lightCruiser: -10, cruiser: -10, battlecruiser: -20, grandCruiser: -30, battleship: -30 }[shipType] || 0;
-  const keys = actor.items.filter(i => i.type === "component").flatMap(i => (i.system.shipProps || []).map(p => p.key));
+  const keys = actor.items.filter(i => i.type === "component" && !i.system?.stored).flatMap(i => (i.system.shipProps || []).map(p => p.key));
   return hullMod + yard - (keys.includes("xenotech") ? 20 : keys.includes("archeotech") ? 10 : 0);
 }
 
@@ -118,7 +118,7 @@ export function warpQuantity(base,prop,interval=false) {
 }
 
 export function shipWarpProfile(ship) {
-  const parts = Array.from(ship?.items?.contents ?? ship?.items ?? []).filter(i=>i.type==="component");
+  const parts = Array.from(ship?.items?.contents ?? ship?.items ?? []).filter(i=>i.type==="component" && !i.system?.stored);
   const byKind = k => parts.filter(i=>i.system.kind===k);
   const state = (k,off) => {
     const list = byKind(k);
