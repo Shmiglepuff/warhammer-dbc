@@ -32,7 +32,7 @@ const VALID_AE_TYPES = new Set(Object.keys(DEFAULT_CHANGE_PRIORITIES));
 
 export function getEffectModes() {
   const types = globalThis.CONST?.ACTIVE_EFFECT_CHANGE_TYPES ?? null;
-  const legacy = globalThis.CONST?.ACTIVE_EFFECT_MODES ?? null;
+  const legacy = types ? null : globalThis.CONST?.ACTIVE_EFFECT_MODES ?? null;
   const legacyByNum = {
     [legacy?.CUSTOM    ?? DEFAULT_AE_MODES.CUSTOM]:    "custom",
     [legacy?.MULTIPLY  ?? DEFAULT_AE_MODES.MULTIPLY]:  "multiply",

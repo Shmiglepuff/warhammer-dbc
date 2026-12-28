@@ -1,3 +1,4 @@
+import { SIPHON,siphonContext,checkSiphon,confirmSiphon,refundSiphon } from "./field-siphon.mjs";
 import { beforeUtility,useUtility } from "./utilities.mjs";
 import { fieldIds,geometry,registerField,refreshFields,placeWall } from "./fields.mjs";
 import { SKILL_RANKS } from "../constants/characteristics.mjs";
@@ -8,7 +9,7 @@ import { num,add,remove,restore,charge,harm,has,flags,arm,jam,test,dice,people,t
 import { esc } from "../helpers/html.mjs";
 import { reconstruct } from "./reconstruction.mjs";
 import { makeMinion,salvage } from "./forge.mjs";
-import { beginDraft,hasRecord,pendingDraft,rewind } from "./chronicle.mjs";
+import { beginDraft,hasRecord,prepareDraft,rewind } from "./chronicle.mjs";
 export { remember,rewind } from "./chronicle.mjs";
 const ib=a=>Math.max(1,num(a.system.characteristics?.int?.bonus));
 const major=a=>a.hasPlayerOwner || threat(a)>=8;
@@ -91,21 +92,26 @@ export async function preparePower(a,item,c) {
     const w=arm(a),r=num(w?.system.availability);
     requireRule(w && r>= (s.upgrade==="overload"?2:3) && r<=4 && !flags(w).forbidden,"Нужно подходящее оружие R2–R4 без этой доработки.");
   }
-  if(s.snapshot) requireRule(game.user.isGM&&game.combat?.started&&!pendingDraft(),"Сохранить раунд может ведущий во время боя.");
+  const draft=s.snapshot?await prepareDraft():null;
   if(s.rewind)requireRule(hasRecord(eligible[0]) && game.combat?.started,"Нет записи хода в текущем бою.");
   if (s.reroll)requireRule(num(choices.originalRoll)>0,"В Кодексе укажите исходный бросок и порог.");
+  let siphon;
+  if(p.id===SIPHON) {
+    siphon=siphonContext(a,eligible[0]);
+    if(game.user.isGM)siphon=await confirmSiphon(a,eligible[0],siphon);
+  }
   const marker="use."+p.id;
   const once=/1\/оп\./i.test(p.action)?"operation":s.once||(/1\/(сцен|сц\.)/i.test(p.action)?"scene":p.tag==="great"?"scene":null);
   if(once && once!=="target")requireRule(!effectsOf(a).some(x=>x.key===marker),"Действие уже использовано.");
   if(once==="target")requireRule(!eligible.some(t=>effectsOf(t).some(x=>x.key===marker)),"Цель уже получила этот эффект в сцене.");
-  if(s.area || s.line || eligible.some(t=>!t.isOwner)) {
+  if(s.area || s.line || (siphon && !game.user.isGM) || eligible.some(t=>!t.isOwner)) {
     const names=eligible.map(t=>esc(t.name)+(t.isOwner?"":" · применяет ГМ"));
     const agreed=await foundry.applications.api.DialogV2.confirm({window:{title:p.name},rejectClose:false,
       content:'<p>Затронутые цели · '+eligible.length+'</p><div style="max-height:225px;overflow:auto">'+names.join("<br>")+'</div>'});
     if(!agreed)throw Error("Активация отменена. Заряды сохранены.");
   }
   const center=selected[0]||tokenOf(a);
-  return {p,choices,alt,c,eligible,marker,once,allowEmpty:!!s.zone||fieldIds.has(p.id),center};
+  return {p,choices,alt,c,eligible,marker,once,siphon,draft,allowEmpty:!!s.zone||fieldIds.has(p.id),center};
 }
 async function oppose(a,p,c,i,deg,target,opts,log) {
   const op=opposition(p,c,i);
@@ -152,6 +158,7 @@ async function affect(a,t,ctx,s,deg,log,ix,item) {
   const {p,c,choices}=ctx;
   const i=ib(a);
   const label=p.name;
+  if(p.id===SIPHON)checkSiphon(a,t,ctx.siphon);
   if (!await oppose(a,p,c,i,deg,t,choices,log)) {log.push(t.name+" · сопротивление");return;}
   if(p.id==="noctilith_14")await backlash(a,t,c);
   if(s.saveOnce) {
@@ -256,7 +263,12 @@ async function affect(a,t,ctx,s,deg,log,ix,item) {
     if(s.ray)info.ray=s.dmg;
     if (s.key==="dysphoria" && modifier(t,"calm")) return;
     if (s.mods?.superAP && t.system.absorption?.superAP?.body>=5) s.mods.superAP=Math.min(7,t.system.absorption.superAP.body+1);
-    await add(t,s.key||p.id,label,s.mods||{},rounds,info);
+    if(p.id===SIPHON)checkSiphon(a,t,ctx.siphon);
+    const applied=await add(t,s.key||p.id,label,s.mods||{},rounds,info);
+    if(p.id===SIPHON&&applied) {
+      const gain=await refundSiphon(a,t,ctx.siphon);
+      log.push(gain?"Заряды +"+gain:"Повторного возврата в этом раунде нет.");
+    }
     log.push(t.name+" · "+label+(rounds?" · "+rounds+" р.":""));
   }
   if(s.reactNow && t.combatant) {
@@ -265,7 +277,7 @@ async function affect(a,t,ctx,s,deg,log,ix,item) {
   }
 }
 async function requestGM(a,item,ctx,t,deg) {
-  const rows={source:a.uuid,item:item.uuid,id:ctx.p.id,target:t.uuid,c:ctx.c,deg,alt:ctx.alt};
+  const rows={source:a.uuid,item:item.uuid,id:ctx.p.id,target:t.uuid,c:ctx.c,deg,alt:ctx.alt,...(ctx.siphon?{siphon:ctx.siphon}:{})};
   await ChatMessage.create({whisper:game.users.filter(u=>u.isGM).map(u=>u.id),content:'<p>'+esc(a.name)+" · "+esc(ctx.p.name)+" → "+esc(t.name)+" · CR "+ctx.c+" · "+deg+' ст.</p><button type="button" data-necron-resolve>Применить к цели</button>',flags:{[NS]:{requestedPower:rows}}});
 }
 const applying=new Set();
@@ -285,11 +297,16 @@ export function installRequests() {
         const c=Math.min(6,Math.max(1,num(data.c))),deg=Math.min(100,Math.max(1,num(data.deg))),log=[];
         const s=plan(p.id,c,ib(a),deg,!!data.alt);
         if(s.self||s.move||s.snapshot||s.rewind||s.upgrade||s.summon)return;
-        if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Применение заявки"},content:esc(a.name+" → "+t.name+" · "+p.name+" · CR "+c+" · "+deg+" ст.")+"<p>"+esc(p.description)+"</p>",rejectClose:false}))return;
+        let siphon;
+        if(p.id===SIPHON) {
+          collect(a,p,c,s,[tokenOf(t)],false);
+          siphon=await confirmSiphon(a,t,data.siphon);
+        } else if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Применение заявки"},content:esc(a.name+" → "+t.name+" · "+p.name+" · CR "+c+" · "+deg+" ст.")+"<p>"+esc(p.description)+"</p>",rejectClose:false}))return;
+        if(flags(msg).requestedPower.done)return;
         await msg.update({[f+"requestedPower.done"]:true});
-        await affect(a,t,{p,c,eligible:[t],choices:{},marker:"use."+p.id},s,deg,log,0,item);
+        await affect(a,t,{p,c,siphon,eligible:[t],choices:{},marker:"use."+p.id},s,deg,log,0,item);
         await story(t,p.name,log);
-      } finally {applying.delete(msg.id);}
+      } catch(e) {ui.notifications.warn(e.message);} finally {applying.delete(msg.id);}
     };
   });
 }
@@ -325,7 +342,7 @@ export async function executePower(a,item,ctx,deg) {
     await add(a,p.id,p.name,{},0,{process:item.uuid});
   }
   if(s.snapshot) {
-    beginDraft(a);
+    await beginDraft(a,ctx.draft);
     log.push("Начат черновой раунд. В Кодексе доступны фиксация и откат.");
   }
   if(s.phantom){
@@ -362,7 +379,7 @@ export async function executePower(a,item,ctx,deg) {
   if(s.zone)log.push(s.zone+" · радиус "+s.area+" м");
   if(s.recharge)log.push("Заряды +"+await charge(a,Math.min(s.cap||100,await dice(s.recharge))));
   for (const [ix,t] of eligible.slice(0,s.limit||eligible.length).entries()) {
-    if(!t.isOwner) {
+    if(!t.isOwner || (p.id===SIPHON && !game.user.isGM)) {
       await requestGM(a,item,ctx,t,deg);log.push(t.name+" · ожидает ведущего");
       continue;
     }

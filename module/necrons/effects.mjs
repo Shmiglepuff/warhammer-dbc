@@ -188,13 +188,14 @@ export function installEffects({rememberRound,forgetCombat,finishReplay,installF
   };
   Hooks.on("createCombatant",syncOwner);
   Hooks.on("updateCombatant",(v,d,options)=>{if(!options?.aeternumInitiative&&"initiative" in d)syncOwner(v);});
-  Hooks.on("updateItem",(item,d)=>{
+  Hooks.on("updateItem",(item,d,options)=>{
+    if(options?.aeternumUndo)return;
     if (item.type==="techPower" && d.system?.sustained===false && GM()) run(async()=>{
       if(flags(item).excess)await item.unsetFlag(NS,"excess");
       await release(item);
     });
   });
-  Hooks.on("deleteItem",item=>{if(item.type==="techPower" && GM())run(()=>release(item));});
+  Hooks.on("deleteItem",(item,options)=>{if(!options?.aeternumUndo&&item.type==="techPower" && GM())run(()=>release(item));});
   Hooks.on("updateCombat",(c,d,options)=>{
     if(options?.aeternumUndo)return;
     if(!GM() || !c.started || !("turn" in d || "round" in d)) return;
@@ -207,7 +208,7 @@ export function installEffects({rememberRound,forgetCombat,finishReplay,installF
     });
   });
   Hooks.on("deleteCombat",c=>{
-    forgetCombat(c);
+    run(()=>forgetCombat(c));
     if(!GM())return;
     const actors=[...new Set([...people().filter(a=>effectsOf(a).some(e=>e.combat===c.id)),...Array.from(c.combatants||[],v=>v.actor).filter(a=>a?.isOwner)])];
     run(async()=>{

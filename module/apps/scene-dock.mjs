@@ -116,7 +116,8 @@ export function buildSceneDockModel({
   const subName = String(subgroup?.name || "").trim();
   const scopeLabel = groupName ? (subName ? `${groupName} · ${subName}` : groupName) : "";
   const eyebrow = scopeLabel ? `ВЫ ЗДЕСЬ · ${scopeLabel}` : "ВЫ ЗДЕСЬ";
-  const bgSrc = String(scene?.background?.src || "").trim();
+  const background = scene?.levels ? scene.firstLevel?.background : scene?.background;
+  const bgSrc = String(background?.src || "").trim();
   const isVideoBg = /\.(webm|mp4|m4v|ogv)(\?.*)?$/i.test(bgSrc);
   const thumb = (!isVideoBg && bgSrc) || String(scene?.thumb || "").trim();
 

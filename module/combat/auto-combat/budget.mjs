@@ -39,9 +39,9 @@ export function eldarAgilityRanks(actor) {
 /** Максимум полудействий (ОД) на начало хода (стр. 31, 36, 43; Арлекин; Эльдарская Ловкость). */
 export function calcMaxAP(actor) {
   if (aet(actor,"stasis")) return 0;
-  if (aet(actor,"half")) return 1;
   const c = actor?.system?.conditions || {};
   if (c.unconscious || c.stunned || c.stupor || c.helpless) return 0;
+  if (aet(actor,"half")) return 1;
   const turn = globalThis.game?.combat;
   if (turn?.started && actor?.flags?.["warhammer-dbc"]?.necron?.halfTurn === turn.id + ":" + turn.round) return 1;
   if (c.pinned) return 1;

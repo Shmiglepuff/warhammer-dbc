@@ -125,7 +125,7 @@ async function tickAeternum(combat, end = false) {
     if (Object.keys(patch).length) await a.update({"flags.warhammer-dbc.necron":patch});
   }
 }
-Hooks.on("updateCombat",(combat,delta) => { if ("round" in delta) void tickAeternum(combat); });
+Hooks.on("updateCombat",(combat,delta,options) => { if (!options?.aeternumUndo && "round" in delta) void tickAeternum(combat); });
 Hooks.on("deleteCombat",combat => { void tickAeternum(combat,true); });
 
 Hooks.once("ready", () => {

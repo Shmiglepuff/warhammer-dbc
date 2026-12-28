@@ -77,7 +77,7 @@ export function plan(id,c,i,d,alt=false) {
     case "technomancy_19":return F({mark:10,markPen:2},{key:"scan"});
     case "technomancy_20":return S(K("security",25));
     case "technomancy_21":return F({hacked:1});
-    case "technomancy_22":return F(alt?{ward:20}:{fieldOff:1},{recharge:2,rollDuration:alt?null:"1d5",rounds:1,channels:["Обычное поле","Неперегружаемое"]});
+    case "technomancy_22":return F(alt?{ward:20}:{fieldOff:1},{rollDuration:alt?null:"1d5",rounds:1,channels:["Обычное поле","Неперегружаемое"]});
     case "technomancy_23":return F({ag:-25,slow:1},{status:["blinded"]});
     case "technomancy_24":return F({hacked:1},{size:3,save:["TU/W",-15]});
     case "technomancy_25":return Z(35,{friend:true,mods:{apotheosis:1}});

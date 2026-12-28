@@ -119,7 +119,9 @@ function localizeCryptekTest(test = "") {
 
 function actualCost(item) {
   const s=item?.system || {};
-  if (s.book==="necrons" && Number(s.cost)===1 && !item.flags?.[SYS]?.lockSync && !item.flags?.[SYS]?.manualFields &&
+  const flags=item.flags?.[SYS];
+  const manual=Array.isArray(flags?.manualFields) ? flags.manualFields.some(k=>["cost","cognitionCost"].includes(k)) : flags?.manualFields;
+  if (s.book==="necrons" && Number(s.cost)===1 && !flags?.lockSync && !manual &&
     [...ALL_CRYPTEK_POWERS,...CRYPTEK_ANTITHETICS].some(p=>p.cost===0 && (p.fullName||p.name)===item.name)) return 0;
   return Math.max(0,Number(s.cost ?? s.cognitionCost ?? 1));
 }
@@ -768,7 +770,7 @@ export function bindCryptekTabListeners(sheet, html) {
     if (!item) return;
     const s = item.system || {};
     await post(actor, `Техночара: ${esc(item.name)}`,
-      `<div class="roll-damage-meta">CR ${s.cryptekCR || 1} · ◈ ${s.cost ?? 1}${s.process ? ` · Проц. ${s.process}` : ""} · ${esc(s.action || "")} · ${esc(s.range || "")}</div>
+      `<div class="roll-damage-meta">CR ${s.cryptekCR || 1} · ◈ ${actualCost(item)}${s.process ? ` · Проц. ${s.process}` : ""} · ${esc(s.action || "")} · ${esc(s.range || "")}</div>
        <div>${esc(s.description || s.effect || "")}</div>`);
   }));
 

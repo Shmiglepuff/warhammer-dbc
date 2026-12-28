@@ -166,6 +166,7 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
     "profiles", "variants", "book", "source"
   ]),
   techPower: Object.freeze([
+    "cryptekCR", "cryptekTag", "process", "branch", "test", "prereq",
     "miracleType", "rating", "requirement", "iron", "ironOptional", "extraTypes",
     "variableX", "xLabel", "xMin", "xMax",
     "cognitionCost", "cognitionCostFormula", "energyCost", "energyCostFormula",
