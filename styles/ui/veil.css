@@ -441,7 +441,7 @@
    Центр поля боя всегда идеально чист; клики проходят сквозь (pointer-events:none).
 ═══════════════════════════════════════════════════════ */
 .wh-veil-fx {
-  --vf-vig: rgba(18, 4, 28, 0.62);
+  --vf-vig: rgba(20, 4, 30, 0.40);
   --vf-pri: rgba(176, 114, 245, 0.85);
   --vf-sec: rgba(204, 52, 92, 0.85);
   --vf-rift-op: 0;
@@ -450,7 +450,6 @@
   pointer-events: none;
   z-index: 48;
   overflow: hidden;
-  contain: layout paint style;
 }
 .wh-veil-canvas {
   position: absolute;
@@ -465,22 +464,21 @@
   overflow: hidden;
 }
 
-/* Живописные 2K-полотна краевых разломов и дымки (два слоя параллакса в screen-режиме) */
+/* Живописные 2K-полотна краевых разломов и дымки (настоящий прозрачный RGBA — центр экрана 100% чист) */
 .wh-veil-rift {
   position: absolute;
   inset: -4%;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  mix-blend-mode: screen;
   opacity: 0;
   will-change: opacity, transform;
   transition: opacity 1.6s ease, filter 0.35s ease;
 }
-.wh-veil-fx.tier-thin     { --vf-rift-op: 0.24; }
-.wh-veil-fx.tier-torn     { --vf-rift-op: 0.58; }
-.wh-veil-fx.tier-infernal { --vf-rift-op: 0.88; }
-.wh-veil-fx.tier-burst    { --vf-rift-op: 0.65; }
+.wh-veil-fx.tier-thin     { --vf-rift-op: 0.28; }
+.wh-veil-fx.tier-torn     { --vf-rift-op: 0.62; }
+.wh-veil-fx.tier-infernal { --vf-rift-op: 0.90; }
+.wh-veil-fx.tier-burst    { --vf-rift-op: 0.72; }
 
 .wh-veil-fx.tier-thin .wh-veil-rift-a,
 .wh-veil-fx.tier-torn .wh-veil-rift-a,
@@ -518,52 +516,51 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  mix-blend-mode: screen;
   background: radial-gradient(circle at var(--sx, 18%) var(--sy, 24%),
     var(--vf-pri) 0%,
     var(--vf-sec) 18%,
-    transparent 52%);
+    transparent 50%);
 }
 .wh-veil-fx.is-burst .wh-veil-shockwave {
   animation: vfxShockBloom 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 @keyframes vfxShockBloom {
-  0%   { opacity: 0.65; transform: scale(0.35); filter: blur(18px); }
-  35%  { opacity: 0.42; transform: scale(1.05); filter: blur(28px); }
+  0%   { opacity: 0.42; transform: scale(0.35); filter: blur(18px); }
+  35%  { opacity: 0.26; transform: scale(1.05); filter: blur(28px); }
   100% { opacity: 0; transform: scale(1.65); filter: blur(42px); }
 }
 
-/* Периферийная виньетка: центр прозрачный, по краям — «дыхание» Завесы */
+/* Периферийная виньетка: центр полностью прозрачный, лишь мягкое «дыхание» по самым краям */
 .wh-veil-vignette {
   position: absolute;
   inset: -4%;
   opacity: 0;
   transition: opacity 1.4s ease;
-  background: radial-gradient(ellipse 68% 66% at 50% 50%, transparent 46%, var(--vf-vig) 96%);
+  background: radial-gradient(ellipse 74% 72% at 50% 50%, transparent 58%, var(--vf-vig) 98%);
 }
 .wh-veil-fx.tier-sacred .wh-veil-vignette {
   opacity: 0.42;
-  background: radial-gradient(ellipse 72% 70% at 50% 50%, transparent 56%, rgba(212, 178, 98, 0.14) 98%);
+  background: radial-gradient(ellipse 74% 72% at 50% 50%, transparent 60%, rgba(212, 178, 98, 0.16) 98%);
 }
 .wh-veil-fx.tier-dense .wh-veil-vignette {
   opacity: 0.25;
-  background: radial-gradient(ellipse 72% 70% at 50% 50%, transparent 58%, rgba(212, 178, 98, 0.1) 98%);
+  background: radial-gradient(ellipse 74% 72% at 50% 50%, transparent 62%, rgba(212, 178, 98, 0.1) 98%);
 }
-.wh-veil-fx.tier-thin .wh-veil-vignette { opacity: 0.34; }
-.wh-veil-fx.tier-torn .wh-veil-vignette { opacity: 0.62; animation: vfxBreathe 9s ease-in-out infinite; }
-.wh-veil-fx.tier-infernal .wh-veil-vignette { opacity: 0.9; animation: vfxBreathe 6.2s ease-in-out infinite; }
+.wh-veil-fx.tier-thin .wh-veil-vignette { opacity: 0.26; }
+.wh-veil-fx.tier-torn .wh-veil-vignette { opacity: 0.46; animation: vfxBreathe 9s ease-in-out infinite; }
+.wh-veil-fx.tier-infernal .wh-veil-vignette { opacity: 0.68; animation: vfxBreathe 6.2s ease-in-out infinite; }
 .wh-veil-fx.has-heartbeat .wh-veil-vignette { animation: vfxHeartbeat 3.4s ease-in-out infinite; }
 
 @keyframes vfxBreathe {
-  0%, 100% { transform: scale(1); opacity: 0.72; }
-  50%      { transform: scale(1.03); opacity: 0.94; }
+  0%, 100% { transform: scale(1); opacity: 0.48; }
+  50%      { transform: scale(1.025); opacity: 0.72; }
 }
 @keyframes vfxHeartbeat {
-  0%, 100% { transform: scale(1); opacity: 0.62; }
-  12%      { transform: scale(1.028); opacity: 0.96; }
-  22%      { transform: scale(1.005); opacity: 0.7; }
-  32%      { transform: scale(1.035); opacity: 1; }
-  54%      { transform: scale(1); opacity: 0.62; }
+  0%, 100% { transform: scale(1); opacity: 0.44; }
+  12%      { transform: scale(1.025); opacity: 0.78; }
+  22%      { transform: scale(1.005); opacity: 0.52; }
+  32%      { transform: scale(1.03); opacity: 0.84; }
+  54%      { transform: scale(1); opacity: 0.44; }
 }
 
 /* Короткий 250ms микро-глитч краёв (моргание Поля Геллера / ударная волна) */
@@ -581,11 +578,10 @@
   100% { transform: translateX(0); }
 }
 
-/* Живописные призрачные образы из дымки (WebP-арт в режиме screen, без каких-либо рамок) */
+/* Живописные призрачные образы из дымки (настоящий прозрачный RGBA WebP, без каких-либо рамок) */
 .wh-veil-apparition {
   position: absolute;
   transform: translate(-50%, -50%);
-  mix-blend-mode: screen;
   opacity: 0;
   will-change: opacity, transform, filter;
   animation: vfxApparitionDrift 7s ease-in-out forwards;
