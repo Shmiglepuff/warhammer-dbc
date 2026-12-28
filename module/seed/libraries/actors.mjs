@@ -174,11 +174,45 @@ export function registerActorSeeders() {
       "houserule", "category", "compatible"
     ];
 
+    // В 0.9.21 числовые параметры попали в имя заглушки. Исправляем только
+    // известные пустые экземпляры, сохраняя их ID и все остальные документы.
+    const legacyName = s => s.effects?.autonomous ? `Autonomous (${s.rating}/${s.rating2}/${s.rating3})`
+      : s.effects?.multiLegged ? `Multi-Legged (${s.rating})` : null;
+    const locked = d => {
+      const flags = d?.flags?.["warhammer-dbc"];
+      return flags?.lockSync || flags?.manualFields?.length;
+    };
+    const repairTraits = async index => {
+      for (const v of VEHICLE_LIBRARY.filter(d => d.system?.book === "necrons" &&
+        d._traits?.some(t => ["Autonomous","Multi-Legged"].includes(t.name)))) {
+        const ref = index.find(i => i.name === v.name);
+        if (!ref) continue;
+        const actor = await pack.getDocument(ref._id ?? ref.id);
+        if (!actor || locked(actor) || actor.system?.book !== "necrons") continue;
+        const changes = [];
+        for (const wt of buildTraits(v)) {
+          const key = legacyName(wt.system);
+          if (!key || actor.items.some(i => i.type === "vehicleTrait" && i.name === wt.name)) continue;
+          const old = actor.items.find(i => i.type === "vehicleTrait" && i.name === key);
+          if (!old || locked(old) || old.system.hasRating || old.system.rating || old.system.description ||
+            old.system.effects?.autonomous || old.system.effects?.multiLegged) continue;
+          const update = {_id:old.id, name:wt.name};
+          _diffSystemFields(old.system, wt.system, VEH_EMB_TRAIT_KEYS, update);
+          _applyEffectsPatch(old.system.effects, wt.system.effects, update, "vehicleTrait");
+          changes.push(update);
+        }
+        if (!changes.length) continue;
+        await _unlockPack(pack);
+        await actor.updateEmbeddedDocuments("Item", changes);
+        seedMode.changed += changes.length;
+      }
+    };
     try {
       const folderCache = {};
       if (!seedMode.sync) {
         const index = await pack.getIndex();
         const existing = new Set(index.map(e => e.name));
+        await repairTraits(index);
         const missing = VEHICLE_LIBRARY.filter(v => !existing.has(v.name));
         if (!missing.length) return;
         await _unlockPack(pack);
@@ -286,9 +320,15 @@ export function registerActorSeeders() {
           const curTraitByName = new Map(curTraits.map(t => [t.name, t]));
           const addTraits = [], updTraits = [];
           for (const wt of wantTraits) {
-            const exT = curTraitByName.get(wt.name);
+            let exT = curTraitByName.get(wt.name);
+            // При полной синхронизации обновляем старый документ по его ID.
+            if (!exT && v.system?.book === "necrons") {
+              exT = curTraitByName.get(legacyName(wt.system));
+            }
             if (!exT) { addTraits.push(wt); continue; }
+            if (locked(exT) || locked(actor)) continue;
             const u = { _id: exT.id };
+            if (exT.name !== wt.name) u.name = wt.name;
             _diffSystemFields(exT.system, wt.system, VEH_EMB_TRAIT_KEYS, u);
             _applyEffectsPatch(exT.system?.effects, wt.system?.effects, u, "vehicleTrait");
             if (Object.keys(u).length > 1) updTraits.push(u);

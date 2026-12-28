@@ -650,6 +650,9 @@ export async function rollActiveShield(actor, {
 
   const messageData = applyChatMode({
     speaker: { alias: "Система" },
+    ...(blocked && globalThis.game?.combat?.started && actor.uuid ? {flags:{"warhammer-dbc":{
+      shieldBlock:{combat:game.combat.id,round:game.combat.round,target:actor.uuid}
+    }}} : {}),
     content: `
       <div class="wh-roll-result wh-shield-roll">
         <div class="roll-header">

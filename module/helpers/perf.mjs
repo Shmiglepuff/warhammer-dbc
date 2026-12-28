@@ -500,7 +500,7 @@ function installGpuWindowDrag() {
   const ctors = new Set();
   if (foundry.applications?.ux?.Draggable?.implementation) ctors.add(foundry.applications.ux.Draggable.implementation);
   if (typeof foundry.applications?.ux?.Draggable === "function") ctors.add(foundry.applications.ux.Draggable);
-  if (typeof globalThis.Draggable === "function") ctors.add(globalThis.Draggable);
+  if (!ctors.size && typeof globalThis.Draggable === "function") ctors.add(globalThis.Draggable);
   for (const Ctor of ctors) {
     const proto = Ctor?.prototype;
     if (!proto || proto._whGpuDrag) continue;

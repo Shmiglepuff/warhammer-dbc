@@ -41,6 +41,7 @@ export const TRACKED_STATIC_KEYS = Object.freeze(new Set([
   "sustainable", "sustainCost", "sustainAction", "discipline", "subtype", "penFormula",
   "opposed", "shootSubtype", "cycle", "charDamageStat", "charDamageFormula", "variants",
   "miracleType", "iron", "ironOptional", "variableX", "xLabel", "xMin", "xMax",
+  "cryptekCR", "cryptekTag", "process", "branch", "test", "prereq",
   "cognitionCost", "cognitionCostFormula", "energyCost", "energyCostFormula",
   "sustainHalf", "sustainEnergyCost", "sustainFormula", "sustainConditional",
   "requiresTest", "testSkill", "powerKind", "rating",

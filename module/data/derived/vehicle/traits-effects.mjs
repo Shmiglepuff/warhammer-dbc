@@ -347,6 +347,16 @@ export function collectVehicleTraitFlags(actor, system) {
     const nm = String(it.name || "");
     applyEffectsBlock(tf, e, it);
 
+    // Ранние карточки 0.9.21 хранят параметры двух черт только в названии.
+    // При повторном входе ведущего существующие машины остаются в библиотеке.
+    if ((system?.book === "necrons" || system?.faction === "necrons")
+        && ![it,actor].some(d=>d?.flags?.["warhammer-dbc"]?.lockSync || d?.flags?.["warhammer-dbc"]?.manualFields?.length)
+        && !it.system?.hasRating && !Number(it.system?.rating)
+        && !it.system?.description && !e.autonomous && !e.multiLegged
+        && /^(?:Autonomous \((?:50\/50\/50|45\/45\/45)\)|Multi-Legged \(2\))$/.test(nm)) {
+      applyGrantedTraits(tf, [nm]);
+    }
+
     if (/Ceramite|Керамит/i.test(nm)) tf.ceramite = true;
     if (/Conductive|Проводящ/i.test(nm)) tf.conductive = true;
     if (/Warded|Огражд[её]н|Оберегаем|Заговор/i.test(nm)) tf.warded = true;

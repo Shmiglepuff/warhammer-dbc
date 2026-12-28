@@ -28,6 +28,9 @@ function isVehicleMounted(vm) {
 }
 
 export function pickBestCandidate(item, candidates, { actorType = "" } = {}) {
+  if (item.type === "techPower" && item.system?.book !== "necrons") {
+    candidates = candidates?.filter(d => d.system?.book !== "necrons");
+  }
   if (!candidates?.length) return null;
 
   const sys = item.system || {};
@@ -125,6 +128,11 @@ export function resolveCanonicalItem(item, catalog, { actorType = "" } = {}) {
   }
 
   const nk = normSyncName(item.name);
+  // Старая карточка Криптека и одноимённая авторская техносила — разные документы.
+  if (rawType === "techPower" && item.system?.book === "necrons") {
+    const matches = (bucket.exact.get(nk) || []).filter(d => d.system?.book === "necrons");
+    return matches.length === 1 ? {canonical:matches[0],renamed:false} : null;
+  }
   // Защита старой корбучной кибернетики «Voidskin / Пустотная Кожа» от перезаписи друкхарским биоимплантом.
   if (
     rawType === "implant"
@@ -230,7 +238,21 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   if (!keys) return null;
 
   const manualFields = getManualFieldSet(item);
+  if (typeKey === "techPower" && want.book === "necrons") {
+    if (cur.book !== "necrons" || getFlagSafe(item, "lockSync")) return null;
+    if (manualFields.has("cost") || manualFields.has("cognitionCost") ||
+        (cur.cost !== undefined && cur.cost !== want.cost && !(cur.cost === 1 && want.cost === 0))) {
+      manualFields.add("cost");
+      manualFields.add("cognitionCost");
+    }
+  }
   const upd = { _id: item.id ?? item._id };
+  // cost у обычных техносил является состоянием экземпляра. Исправляем
+  // только известную подстановку 1 вместо 0 у старых карточек Криптека.
+  if (typeKey === "techPower" && want.book === "necrons" && want.cost === 0 &&
+      cur.cost === 1 && cur.cryptekTag === want.cryptekTag && !manualFields.has("cost")) {
+    upd["system.cost"] = 0;
+  }
   let renamed = false;
 
   if (renameName && !manualFields.has("name") && canonical.name && canonical.name !== item.name) {
@@ -248,6 +270,8 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
 
   for (const k of keys) {
     if (manualFields.has(k)) continue;
+    if (typeKey === "techPower" && want.book !== "necrons" &&
+      ["cryptekCR","cryptekTag","process","branch","test","prereq"].includes(k)) continue;
     // Встроенное оснащение уже учтено в профиле корпуса.
     if (typeKey === "component" && cur.voidFreeNode && k === "sp") continue;
     if (typeKey === "component" && cur.voidBuiltIn && ["power", "space", "sp"].includes(k)) continue;
@@ -357,7 +381,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   // Эффекты (system.effects): для типов, у которых effects не входит в ACTOR_SYNC_KEYS
   // (пропускаем на параметрических чертах — Unnatural/Fear/Daemonic/Natural Armour).
   // Сравниваем канонически (включая очистку удалённых эффектов), а не поверхностным merge.
-  if (!("system.effects" in upd) && !keys.includes("effects") && !manualFields.has("effects") && !isParametricTrait(item) && !isDynamicAptTalent) {
+  if (!(typeKey === "techPower" && want.book === "necrons") && !("system.effects" in upd) && !keys.includes("effects") && !manualFields.has("effects") && !isParametricTrait(item) && !isDynamicAptTalent) {
     const shouldSyncEffects = (want.effects && typeof want.effects === "object")
       || (EFFECTS_OWNER_TYPES.has(typeKey) && Boolean(SYSTEM_DEFAULTS.Item?.[typeKey]?.effects));
     if (shouldSyncEffects) {

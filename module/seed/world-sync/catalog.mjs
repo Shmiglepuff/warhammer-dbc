@@ -193,7 +193,7 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     eliteMod,
     nlMod,
     dcMod,
-    mechMod
+    mechMod, arcana, powerDocs
   ] = await Promise.all([
     import("../../constants/aeldari-weapons.mjs"),
     import("../../constants/aeldari-armor.mjs"),
@@ -224,7 +224,9 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     import("../../constants/elite-archetypes.mjs"),
     import("../../constants/nightlords-library.mjs"),
     import("../../constants/death-cult.mjs"),
-    import("../../constants/mechanicum-arsenal.mjs")
+    import("../../constants/mechanicum-arsenal.mjs"),
+    import("../../constants/necrons/arcana-powers.mjs"),
+    import("../../constants/necrons/power-doc.mjs")
   ]);
 
   const obsoleteElites = [
@@ -275,7 +277,8 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     mutations: [...(mutMod.MUTATION_LIBRARY || []), ...(mutMod.GOD_GIFT_LIBRARY || [])],
     diseases: disMod.DISEASE_LIBRARY || [],
     psychicPowers: psyMod.PSYCHIC_POWERS_LIBRARY || [],
-    techPowers: [...(techMod.TECH_POWERS_LIBRARY || []), ...(nlMod.NL_CRYPTEK_RITES || [])],
+    techPowers: [...(techMod.TECH_POWERS_LIBRARY || []), ...(nlMod.NL_CRYPTEK_RITES || []),
+      ...[...arcana.ALL_CRYPTEK_POWERS, ...arcana.CRYPTEK_ANTITHETICS].map(powerDocs.toTechPowerDoc)],
     navigatorPowers: navMod.NAVIGATOR_POWER_LIBRARY || [],
     shipComponents: [...(shipMod.SHIP_COMPONENTS || []), ...(nlMod.NL_SHIP_COMPONENTS || [])],
     shipEquipment: shipMod.SHIP_EQUIPMENT || [],

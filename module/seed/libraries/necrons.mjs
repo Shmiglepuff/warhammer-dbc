@@ -1,3 +1,4 @@
+import { toTechPowerDoc } from "../../constants/necrons/power-doc.mjs";
 // module/seed/libraries/necrons.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  Сидер «Liber Aeternum» (`book: "necrons"`):
@@ -107,33 +108,6 @@ function toGearDoc(a) {
       quality: "common",
       description: fullDesc,
       effect: fullDesc
-    }
-  };
-}
-
-function toTechPowerDoc(p) {
-  return {
-    name: p.fullName || p.name,
-    type: "techPower",
-    img: "systems/warhammer-dbc/assets/necron-icons/ic-arcana.webp",
-    folder: p.discipline === "antithetic" ? "Криптекология · Антитетика" : `Криптекология · ${p.branch || p.discipline}`,
-    system: {
-      book: "necrons",
-      source: "Liber Aeternum · Гл. IV",
-      discipline: p.discipline,
-      branch: p.branch || "",
-      action: p.action || "Полудействие",
-      range: p.range || "—",
-      cost: Number(p.cost ?? 1),
-      cognitionCost: Number(p.cost ?? 1),
-      process: Number(p.process) || 0,
-      cryptekCR: Number(p.cr) || 1,
-      cryptekTag: p.tag || "theorem",
-      test: p.test || "Tech-Use +0",
-      xp: Number(p.xp) || 100,
-      prereq: p.prereq || "—",
-      description: p.description || "",
-      effect: p.description || ""
     }
   };
 }
@@ -280,12 +254,15 @@ function toVoidshipHullDoc(v) {
 // Идемпотентное обновление поставляемых компендиумов. Мировые предметы и копии игроков не затрагиваются.
 export function patch920(doc,want,original,core=false) {
   const f=doc.flags?.["warhammer-dbc"];
-  if (f?.lockSync || f?.manualFields || doc.name!==want.name || (want.type && doc.type!==want.type)) return {};
+  const manual=Array.isArray(f?.manualFields) && doc.type==="techPower"
+    ? f.manualFields.some(k=>["cost","cognitionCost"].includes(k))
+    : Array.isArray(f?.manualFields) ? f.manualFields.length : f?.manualFields;
+  if (f?.lockSync || manual || doc.name!==want.name || (want.type && doc.type!==want.type)) return {};
   const old=doc.toObject?.().system || doc.system || {};
   const s=want.system, patch={};
   if (!s || s.book!=="necrons") return patch;
   const eq=(v,b)=>JSON.stringify(v)===JSON.stringify(b);
-  const set=(k,v)=>{ if (v!==undefined && !eq(old[k],v)) patch["system."+k]=v; };
+  const set=(k,v)=>{ if (!f?.manualFields?.includes?.(k) && v!==undefined && !eq(old[k],v)) patch["system."+k]=v; };
   if (old.book!=="necrons") {
     const elite=((s.source || "").startsWith("Элитный архетип") && old.source===s.source) ||
       ((s.specialization||"").startsWith("Элитный архетип") && old.specialization===s.specialization && !old.book);
@@ -340,7 +317,7 @@ export function registerNecronsSeeder() {
   registerSeeder("necrons", [
     "necrons/core.mjs", "necrons/chargen.mjs", "necrons/talents.mjs",
     "necrons/elites.mjs", "necrons/elites-necrosmith.mjs", "necrons/arsenal.mjs",
-    "necrons/arcana.mjs", "necrons/arcana-powers.mjs", "necrons/augments.mjs",
+    "necrons/arcana.mjs", "necrons/arcana-powers.mjs", "necrons/power-doc.mjs", "necrons/augments.mjs",
     "necrons/weapon-docs.mjs", "necrons/v920.mjs", "necrons/bestiary.mjs", "necrons/ships.mjs", "elite-archetypes.mjs",
     ...CATALOG_WATCH_FILES
   ], async () => {

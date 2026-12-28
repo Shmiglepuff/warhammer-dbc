@@ -231,7 +231,8 @@ export function showArtSpotlight({ img = "", title = "", subtitle = "" } = {}) {
 export async function openSpotlightDialog() {
   if (!globalThis.game?.user?.isGM) return refuse("Только для ГМа.");
   const tok = globalThis.canvas?.tokens?.controlled?.[0];
-  const defImg = tok?.actor?.img || tok?.document?.texture?.src || globalThis.canvas?.scene?.background?.src || "";
+  const scene = globalThis.canvas?.scene;
+  const defImg = tok?.actor?.img || tok?.document?.texture?.src || (scene?.levels ? scene.firstLevel?.background : scene?.background)?.src || "";
   const defTitle = tok?.name || globalThis.canvas?.scene?.name || "";
   const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
   const data = await DialogV2.prompt({

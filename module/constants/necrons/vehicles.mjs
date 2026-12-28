@@ -244,7 +244,7 @@ export const NECRON_VEHICLES = [
     r: 4, cls: "Артиллерийский скиммер", vtype: "skimmer", ap: [28, 26, 22], struct: 30, man: 0, size: 3,
     chassis: { type: "skimmer", spd: 14 },
     crew: ["driver"],
-    traits: ["Живой Металл (Техника)", "Квантовое Экранирование", "Autonomous (50/50/50)"],
+    traits: ["Живой Металл (Техника)", "Квантовое Экранирование", { name: "Autonomous", rating: 50, rating2: 50, rating3: 50 }],
     weapons: [
       { w: "Doomsday Cannon (Stationary)", role: "driver", mount: "Нос (фикс.)", hArc: "Перед" },
       { w: "Gauss Flayer Array", role: "driver", mount: "Левый спонсон", hArc: "Лево" },
@@ -275,7 +275,7 @@ export const NECRON_VEHICLES = [
     r: 3, cls: "Боевой шагоход", vtype: "walker", ap: [32, 28, 24], struct: 34, man: 5, size: 3,
     chassis: { type: "walker", spd: 12, strength: 60, unnaturalS: 4 },
     crew: ["driver"],
-    traits: ["Живой Металл (Техника)", "Квантовое Экранирование", "Multi-Legged (2)", "Onslaught", "Open Topped", "Прицельное Реле"],
+    traits: ["Живой Металл (Техника)", "Квантовое Экранирование", { name: "Multi-Legged", rating: 2 }, "Onslaught", "Open Topped", "Прицельное Реле"],
     weapons: [
       { w: "Heat Ray (Focused)", role: "driver", mount: "Нос 180°", hArc: "Перед", alt: ["Heat Ray (Dispersed)", "Twin Heavy Gauss Cannon"] },
       { w: "Stalker Forelimbs", role: "driver", mount: "Конечности", hArc: "Перед" },
@@ -304,7 +304,7 @@ export const NECRON_VEHICLES = [
     r: 5, cls: "Сверхтяжёлый летающий бастион", vtype: "superheavy", ap: [48, 48, 48], struct: 110, man: -15, size: 5,
     chassis: { type: "skimmer", spd: 10 },
     crew: ["commander"],
-    traits: ["Живой Металл (Техника)", "Super-Heavy", "Управление и Контроль", "Autonomous (50/50/50)", "Multi-Targeter", "Врата Вечности"],
+    traits: ["Живой Металл (Техника)", "Super-Heavy", "Управление и Контроль", { name: "Autonomous", rating: 50, rating2: 50, rating3: 50 }, "Multi-Targeter", "Врата Вечности"],
     weapons: [
       { w: "Particle Whip", role: "commander", mount: "Верхняя башня 360°", hArc: "360°" },
       { w: "Gauss Flux Arc", role: "commander", mount: "4 угловых спонсона", hArc: "360°", alt: ["Death Ray (Minor)"] },
@@ -315,7 +315,7 @@ export const NECRON_VEHICLES = [
     r: 5, cls: "Сверхтяжёлый зенитный бастион", vtype: "superheavy", ap: [46, 46, 46], struct: 95, man: -15, size: 5,
     chassis: { type: "skimmer", spd: 10 },
     crew: ["commander"],
-    traits: ["Живой Металл (Техника)", "Super-Heavy", "Autonomous (45/45/45)", "Multi-Targeter", "Гравитационный Импульс"],
+    traits: ["Живой Металл (Техника)", "Super-Heavy", { name: "Autonomous", rating: 45, rating2: 45, rating3: 45 }, "Multi-Targeter", "Гравитационный Импульс"],
     weapons: [{ w: "Tesla Cannon", role: "commander", mount: "4 угловых спонсона", hArc: "360°" }],
     specialRules: ["Живой Металл (Сверхтяжёлый): 1d5 Структуры/ход.", "Гравитационный Импульс: 200 м ПВО."],
   }),
@@ -323,7 +323,7 @@ export const NECRON_VEHICLES = [
     r: 5, cls: "Сверхтяжёлая темница Звёздного Бога", vtype: "superheavy", ap: [45, 45, 45], struct: 105, man: -10, size: 5,
     chassis: { type: "skimmer", spd: 12 },
     crew: ["commander"],
-    traits: ["Живой Металл (Техника)", "Super-Heavy", "Autonomous (45/45/45)", "Multi-Targeter", "Open Topped", "Пленный К'Тан"],
+    traits: ["Живой Металл (Техника)", "Super-Heavy", { name: "Autonomous", rating: 45, rating2: 45, rating3: 45 }, "Multi-Targeter", "Open Topped", "Пленный К'Тан"],
     weapons: [{ w: "Tesla Cannon", role: "commander", mount: "4 спонсона", hArc: "360°" }],
     specialRules: ["Живой Металл (Сверхтяжёлый): 1d5 Структуры/ход.", "Применяет 1 Великую или 2 Полных силы К'Тан/ход; уничтожение освобождает дикий Осколок Тира III–IV."],
   }),
@@ -331,7 +331,7 @@ export const NECRON_VEHICLES = [
     r: 5, cls: "Сверхтяжёлый конструкт Огдобиха", vtype: "superheavy", ap: [44, 42, 38], struct: 90, man: 5, size: 4,
     chassis: { type: "walker", spd: 16, strength: 80, unnaturalS: 6 },
     crew: ["commander"],
-    traits: ["Живой Металл (Техника)", "Super-Heavy", "Autonomous (50/50/50)", "Multi-Legged (2)", "Onslaught", "Multi-Targeter", "Атомантический Щит"],
+    traits: ["Живой Металл (Техника)", "Super-Heavy", { name: "Autonomous", rating: 50, rating2: 50, rating3: 50 }, { name: "Multi-Legged", rating: 2 }, "Onslaught", "Multi-Targeter", "Атомантический Щит"],
     weapons: [
       { w: "Singularity Generator", role: "commander", mount: "Две башни-руки 180°", hArc: "Перед", alt: ["Synaptic Obliterator"] },
       { w: "Seraptek Titanic Legs", role: "commander", mount: "Ноги", hArc: "Перед" },
