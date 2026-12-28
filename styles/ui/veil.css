@@ -503,7 +503,7 @@ body.wh-veil-shake #board {
   bottom: -2%;
   height: 52vh;
   background-repeat: repeat-x;
-  background-size: auto 100%;
+  background-size: 1600px 100%;
   background-position: 0 100%;
   filter: var(--vf-fog-filter, none);
   opacity: 0;
@@ -523,6 +523,7 @@ body.wh-veil-shake #board {
 }
 .wh-veil-fx .wh-veil-fog-b {
   height: 40vh;
+  background-size: 1920px 100%;
   opacity: calc(var(--vf-fog-op) * 0.62);
   transform: scaleX(-1);
   animation: vfxFogScrollB 62s linear infinite;
@@ -534,11 +535,11 @@ body.wh-veil-shake #board {
 
 @keyframes vfxFogScrollA {
   from { background-position: 0 100%; }
-  to   { background-position: -2048px 100%; }
+  to   { background-position: -1600px 100%; }
 }
 @keyframes vfxFogScrollB {
   from { background-position: 0 100%; }
-  to   { background-position: 2048px 100%; }
+  to   { background-position: 1920px 100%; }
 }
 
 /* Живописные 2K-полотна краевых разломов (настоящий прозрачный RGBA — центр 100% чист) */
