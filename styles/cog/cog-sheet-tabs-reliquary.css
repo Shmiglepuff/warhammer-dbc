@@ -2511,10 +2511,10 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-tic
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-hero {
   display: grid;
-  grid-template-columns: 98px minmax(0, 1fr) minmax(0, 1.35fr) 124px;
-  gap: 10px;
+  grid-template-columns: 88px minmax(0, 1fr) minmax(0, 1.35fr) 114px;
+  gap: 8px;
   align-items: stretch;
-  padding: 10px;
+  padding: 9px;
   border: 9px solid transparent !important;
   border-radius: 2px !important;
   border-image: var(--cs-panel-url) 76 fill / 9px stretch !important;
@@ -2523,9 +2523,9 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-her
     var(--cs-header-url) center / 100% 100% no-repeat !important;
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.68) !important;
 }
-@container (max-width: 780px) {
+@container (max-width: 640px) {
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-hero {
-    grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr);
   }
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi {
     grid-column: 1 / -1;

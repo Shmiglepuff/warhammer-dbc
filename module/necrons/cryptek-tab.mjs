@@ -65,11 +65,24 @@ const ARCHIVE_SORT_MODES = Object.freeze([
   ["name-asc","По алфавиту (А → Я)"]
 ]);
 
+const BRANCH_ORDER = (() => {
+  const m = new Map();
+  let idx = 0;
+  for (const p of [...ALL_CRYPTEK_POWERS, ...CRYPTEK_ANTITHETICS]) {
+    const k = `${p.discipline}|${p.branch || ""}`;
+    if (!m.has(k)) m.set(k, idx++);
+  }
+  return m;
+})();
+
 /** Сортирует массив техночар Архива Криптекологии по выбранному режиму. */
 export function sortCryptekArchivePowers(list, sortMode = "disc-cr") {
   const arr = [...(list || [])];
   const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ru");
   const byDisc = (a, b) => (DISC_ORDER[a.discipline] ?? 99) - (DISC_ORDER[b.discipline] ?? 99);
+  const byBranch = (a, b) =>
+    (BRANCH_ORDER.get(`${a.discipline}|${a.branch || ""}`) ?? 999) -
+    (BRANCH_ORDER.get(`${b.discipline}|${b.branch || ""}`) ?? 999);
   if (sortMode === "cr-asc") {
     return arr.sort((a, b) => (a.cr - b.cr) || (a.xp - b.xp) || (a.cost - b.cost) || byName(a, b));
   }
@@ -85,7 +98,7 @@ export function sortCryptekArchivePowers(list, sortMode = "disc-cr") {
   if (sortMode === "name-asc") {
     return arr.sort((a, b) => byName(a, b) || (a.cr - b.cr));
   }
-  return arr.sort((a, b) => byDisc(a, b) || (a.cr - b.cr) || (a.xp - b.xp) || byName(a, b));
+  return arr.sort((a, b) => byDisc(a, b) || byBranch(a, b) || (a.cr - b.cr) || (a.xp - b.xp) || byName(a, b));
 }
 
 function splitPowerName(raw) {

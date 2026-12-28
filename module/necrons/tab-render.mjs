@@ -39,6 +39,7 @@ function renderNecrosmithHero(actor) {
   const isS5 = stg >= 5;
   const slotsMax = isS5 ? 6 : (stg >= 1 ? 4 : 0);
   const carrierShort = carrier === "astartes" ? "Панцирный Контур" : "Фрейм Гробниц";
+  const carrierDial = carrier === "astartes" ? "Контур" : "Фрейм";
   const stagePips = NECRO_STAGES.map(s => {
     const cls = s.stage < stg ? "is-reserved" : s.stage === stg ? "is-avail" : "is-spent";
     return `<i class="crp-pip ${cls}" data-tooltip="Стадия ${s.stage}: ${esc(s.name)}"></i>`;
@@ -51,7 +52,7 @@ function renderNecrosmithHero(actor) {
         <div class="crp-dial" data-tooltip="Некрокузнец · Расхититель Гробниц (${esc(carrierShort)})">
           <img src="${NICO}/ic-canoptek.webp" alt="" decoding="async" onerror="this.src='systems/warhammer-dbc/assets/elite-icons/elite-necron.webp'"/>
         </div>
-        <span class="ncr-dial-tag">${esc(carrierShort)}</span>
+        <span class="ncr-dial-tag" data-tooltip="${esc(carrierShort)}">${esc(carrierDial)}</span>
       </div>
 
       <div class="crp-gauge crp-g-nodal">

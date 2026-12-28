@@ -39,10 +39,10 @@
 .crp-hero,
 .ncr-hero {
   display: grid;
-  grid-template-columns: 102px minmax(0, 1fr) minmax(0, 1fr) 132px;
-  gap: 10px;
+  grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr) 118px;
+  gap: 8px;
   align-items: stretch;
-  padding: 10px;
+  padding: 9px;
   border: 9px solid transparent !important;
   border-radius: 2px !important;
   border-image: var(--cs-panel-url, url("../../assets/rogue-trader/sheet/cs-panel-necron.webp")) 76 fill / 9px stretch !important;
@@ -51,13 +51,15 @@
     var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-necron.webp")) center / 100% 100% no-repeat !important;
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.68) !important;
 }
-@container (max-width: 780px) {
-  .crp-hero, .ncr-hero { grid-template-columns: 94px minmax(0, 1fr) minmax(0, 1fr); }
+@container (max-width: 640px) {
+  .crp-hero, .ncr-hero { grid-template-columns: 86px minmax(0, 1fr) minmax(0, 1fr); }
   .crp-kpi { grid-column: 1 / -1; flex-direction: row !important; justify-content: space-between; padding: 6px 12px !important; }
+  .crp-kpi > em { max-width: none; }
 }
-@media (max-width: 780px) {
-  .crp-hero, .ncr-hero { grid-template-columns: 94px minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 640px) {
+  .crp-hero, .ncr-hero { grid-template-columns: 86px minmax(0, 1fr) minmax(0, 1fr); }
   .crp-kpi { grid-column: 1 / -1; flex-direction: row !important; justify-content: space-between; padding: 6px 12px !important; }
+  .crp-kpi > em { max-width: none; }
 }
 
 /* Хроно-медальон (без уродливого квадрата вокруг глифа — как сигил Механикус и орб Псайкера!) */
@@ -69,8 +71,8 @@
   gap: 4px;
 }
 .crp-dial {
-  width: 88px;
-  height: 88px;
+  width: 82px;
+  height: 82px;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
@@ -321,7 +323,7 @@
   display: flex !important;
   align-items: center !important;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
   min-height: 34px !important;
   margin: 0 0 2px 0 !important;
@@ -337,13 +339,14 @@
 }
 .ncr-sec-bar h3 {
   margin: 0;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-family: var(--cs-f-title, "WH Spectral SC", Georgia, serif) !important;
-  font-size: calc(12px + var(--wfz2, 0px)) !important;
+  font-size: calc(11.5px + var(--wfz2, 0px)) !important;
   font-weight: 700 !important;
-  letter-spacing: 0.11em !important;
+  letter-spacing: 0.08em !important;
   text-transform: uppercase;
   color: var(--cs-ink-hi, #f0f4ea) !important;
   text-shadow: 0 1px 4px #000 !important;
@@ -635,7 +638,8 @@
 .ncr-stage-next p { margin: 0; font-size: 11.2px; line-height: 1.42; color: var(--cs-ink, #cad8cf); }
 
 /* ── Тактические плитки и кнопки (Реликварий) ── */
-.ncr-tile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 6px; }
+.ncr-tile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; }
+.ncr-tile-grid.is-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ncr-act-tile,
 .crp-woc-tile {
   display: flex !important;
