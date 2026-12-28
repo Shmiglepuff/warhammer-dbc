@@ -5,7 +5,7 @@ import { isVeilBootWired } from "./boot.mjs";
 import { VEIL_FACTORS, VEIL_EVENTS, WARP_GODS, warpGod, defaultVeil, veilTotal, veilLevelInfo, veilNavMod } from "../../constants/veil.mjs";
 import { resolveVeilContainer } from "../../constants/scene-nexus.mjs";
 import { readVeil, writeVeil } from "../../helpers/veil-state.mjs";
-import { refreshVeilOverlay, stopVeilOverlay } from "../veil-overlay.mjs";
+import { refreshVeilOverlay, stopVeilOverlay, getVeilFxMode, triggerVeilBurst } from "../veil-overlay.mjs";
 import { chatMode, applyChatMode, clamp } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
@@ -129,6 +129,7 @@ export class VeilMystic extends WhAppBase {
     const godMeta = warpGod(v.god);
     const godColor = godMeta?.color || "";
     const gods = WARP_GODS.map(g => ({ key: g.key, label: g.label, color: g.color, selected: g.key === v.god }));
+    const veilFxMode = getVeilFxMode();
 
     return {
       isGM,
@@ -147,6 +148,10 @@ export class VeilMystic extends WhAppBase {
       total, totalSigned: (total > 0 ? "+" : "") + total,
       tier: info.tier, levelLabel: info.label, consequence: info.consequence,
       gauge,
+      veilFxMode,
+      fxIsFull: veilFxMode === "full",
+      fxIsAtmo: veilFxMode === "atmosphere",
+      fxIsOff: veilFxMode === "off",
       god: v.god, godMeta, godColor, gods, godPickerOpen: this._uiState.godPicker,
       ritual: this._uiState.tab === "rituals" ? this._ritualData() : null,
       journey: journeyData,
@@ -225,6 +230,15 @@ export class VeilMystic extends WhAppBase {
     wireJourneyListeners(this, el, rr);
     wireRitualListeners(this, el, rr);
 
+    // Личный режим визуальных эффектов Завесы (доступен всем игрокам и ГМу)
+    el.querySelectorAll("[data-fx-mode]").forEach(btn => btn.addEventListener("click", async () => {
+      const m = btn.dataset.fxMode;
+      if (!m) return;
+      try { await game.settings.set("warhammer-dbc", "veilFxMode", m); } catch { /* ignore */ }
+      refreshVeilOverlay();
+      rr();
+    }));
+
     if (!isGM) return;
 
     const scene = currentScene();
@@ -288,6 +302,12 @@ export class VeilMystic extends WhAppBase {
       await _write(defaultVeil());
     });
     el.querySelector("[data-act=announce]")?.addEventListener("click", () => this._announce());
+    el.querySelector("[data-act=burst]")?.addEventListener("click", async () => {
+      const v = _read();
+      v.lastBurst = { at: Date.now(), intensity: 1.25, god: v.god || "", label: "ТРЕВОГА // ПРОРЫВ ЗАВЕСЫ" };
+      await _write(v);
+      refreshVeilOverlay();
+    });
 
     el.querySelector("[data-act=ritualAdd]")?.addEventListener("click", async () => {
       const v = _read();

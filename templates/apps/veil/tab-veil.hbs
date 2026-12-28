@@ -36,7 +36,20 @@
     </div>
     <div class="vx-poles"><span>Материум</span><i></i><span>Варп</span></div>
     <div class="vx-consequence">{{consequence}}</div>
-    {{#if isGM}}<button type="button" class="cg-raw vx-announce" data-act="announce">{{{veilIcon "announce"}}}Огласить Завесу в чат</button>{{/if}}
+    <div class="vx-fx-bar">
+      <span class="vx-fx-lbl" data-tooltip="Личный режим визуальных эффектов Завесы на вашем экране">Визуал:</span>
+      <div class="vx-fx-seg" role="group" aria-label="Режим эффектов Завесы">
+        <button type="button" class="cg-raw vx-fx-opt {{#if fxIsFull}}on{{/if}}" data-fx-mode="full" data-tooltip="Полный хоррор: разломы, частицы Богов, убегающий шёпот и сбои Когитатора">Хоррор</button>
+        <button type="button" class="cg-raw vx-fx-opt {{#if fxIsAtmo}}on{{/if}}" data-fx-mode="atmosphere" data-tooltip="Только атмосфера: трещины, дымка и частицы, без текста">Атмосфера</button>
+        <button type="button" class="cg-raw vx-fx-opt {{#if fxIsOff}}on{{/if}}" data-fx-mode="off" data-tooltip="Отключить экранные эффекты Завесы">Выкл</button>
+      </div>
+    </div>
+    {{#if isGM}}
+    <div class="vx-hero-acts">
+      <button type="button" class="cg-raw vx-announce" data-act="announce">{{{veilIcon "announce"}}}Огласить в чат</button>
+      <button type="button" class="cg-raw vx-burst-btn" data-act="burst" data-tooltip="Пустить разовую ударную волну прорыва по экранам всех игроков"><i class="fa-solid fa-bolt"></i>Волна прорыва</button>
+    </div>
+    {{/if}}
   </section>
 
   <div class="vx-cols">

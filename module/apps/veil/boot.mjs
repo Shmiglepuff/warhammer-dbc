@@ -3,7 +3,7 @@
 // включая колоду Таро 74 КБ): держит живыми оверлей Завесы на канвасе и клик по картам
 // Таро в чате, а само окно VeilMystic подгружает лениво при первом открытии.
 
-import { refreshVeilOverlay, stopVeilOverlay } from "../veil-overlay.mjs";
+import { refreshVeilOverlay, stopVeilOverlay, triggerVeilBurst } from "../veil-overlay.mjs";
 import { ensureStyles } from "../../helpers/lazy-css.mjs";
 
 let _mod = null;
@@ -77,6 +77,15 @@ export function initVeilBoot() {
     });
     Hooks.on("canvasTearDown", () => {
       stopVeilOverlay();
+    });
+    Hooks.on("createChatMessage", (msg) => {
+      const html = String(msg?.content || "");
+      if (!html) return;
+      if (html.includes("psy-peril")) {
+        triggerVeilBurst({ intensity: 1.35, label: "КРИТИЧЕСКИЙ ВАРП-ПРОРЫВ // ЗАВЕСА РАССЛОЕНА" });
+      } else if (html.includes("psy-phenomena")) {
+        triggerVeilBurst({ intensity: 0.95, label: "АНОМАЛИЯ // ПСИХИЧЕСКИЙ ФЕНОМЕН" });
+      }
     });
   }
 }

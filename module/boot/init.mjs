@@ -470,6 +470,21 @@ Hooks.once("init", () => {
       import("../nightlords/widget.mjs").then(m => m.refreshFearHud()).catch(() => {});
     }
   });
+  game.settings.register("warhammer-dbc", "veilFxMode", {
+    name: "Визуальные эффекты Завесы на сцене",
+    hint: "Личный режим атмосферных эффектов Завесы (трещины реальности, частицы Богов, убегающий шёпот и сбои Когитатора).",
+    scope: "client", config: true, type: String,
+    choices: {
+      full: "Полный хоррор (разломы, частицы, шёпот, сбои когитатора)",
+      atmosphere: "Только атмосфера (разломы и частицы, без текста)",
+      off: "Выключено"
+    },
+    default: "full",
+    onChange: () => {
+      try { refreshVeilOverlay(); } catch (e) {}
+      try { refreshVeilWindow(); } catch (e) {}
+    }
+  });
   registerSidebarRailSettings();
   try { applySidebarRail(); } catch { /* до готовности DOM */ }
 

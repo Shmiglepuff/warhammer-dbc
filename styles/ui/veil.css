@@ -435,79 +435,176 @@
 .wv-chat-cons { font-size: 0.82em; line-height: 1.45; padding: 8px 12px; border-top: 1px solid var(--cs-line, color-mix(in srgb, var(--cs-rim, #8a7347) 35%, transparent)); margin-top: 6px; text-align: left; color: var(--cs-ink, #d8d1c2); background: color-mix(in srgb, var(--cs-well, #080a0f) 55%, transparent); }
 
 /* ═══════════════════════════════════════════════════════
-   ВАРП-ХОРРОР ОВЕРЛЕЙ СЦЕНЫ (истончённая завеса +3…)
-   Оверлей поверх доски; клики проходят сквозь (pointer-events:none).
+   АТМОСФЕРНЫЙ ОВЕРЛЕЙ ЗАВЕСЫ (Warhammer 40,000)
+   Единый периферийный <canvas> + виньетка + убегающий шёпот + сбой Когитатора.
+   Центр карты всегда остаётся чистым; клики проходят сквозь (pointer-events:none).
 ═══════════════════════════════════════════════════════ */
 .wh-veil-fx {
-  position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden;
+  --vf-vig: rgba(22, 4, 34, 0.56);
+  --vf-pri: rgba(176, 114, 245, 0.85);
+  --vf-sec: rgba(194, 46, 86, 0.85);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 48;
+  overflow: hidden;
   contain: layout paint style;
 }
-.wh-veil-fx.lvl-inf { animation: vfxFlicker 6.5s steps(1) infinite; }
-@keyframes vfxFlicker { 0%,96%,100% { opacity: 1; } 97% { opacity: 0.82; } 98% { opacity: 1; } 98.6% { opacity: 0.9; } }
-
-/* Тёмная варп-дымка (виньетка) — только Инфернальная */
-.wh-veil-haze {
-  position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease;
-  background: radial-gradient(120% 95% at 50% 50%, transparent 38%, rgba(40, 0, 22, 0.34) 76%, rgba(var(--cr-12001c), 0.62) 100%);
+.wh-veil-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
-.wh-veil-fx.lvl-4 .wh-veil-haze { opacity: 0.35; }
-.wh-veil-fx.lvl-inf .wh-veil-haze { opacity: 1; animation: vfxHaze 9s ease-in-out infinite; }
-@keyframes vfxHaze { 0%,100% { filter: hue-rotate(0deg); opacity: 0.85; } 50% { filter: hue-rotate(-22deg); opacity: 1; } }
-/* Клубящийся туман инферно */
-.wh-veil-fx.lvl-inf::before {
-  content: ""; position: absolute; inset: -25%; pointer-events: none; mix-blend-mode: screen;
-  background:
-    radial-gradient(40% 30% at 30% 40%, rgba(var(--cr-9628c8), 0.18), transparent 60%),
-    radial-gradient(35% 26% at 70% 60%, rgba(var(--cr-dc1e3c), 0.16), transparent 60%),
-    radial-gradient(30% 40% at 55% 25%, rgba(var(--cr-7814a0), 0.15), transparent 60%);
-  animation: vfxFog 16s ease-in-out infinite alternate;
-}
-@keyframes vfxFog { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(-5%,4%) scale(1.18); } }
-/* Едва заметные «сканлайны» дрожащей реальности (инферно) */
-.wh-veil-scanlines { position: absolute; inset: 0; opacity: 0; }
-.wh-veil-fx.lvl-inf .wh-veil-scanlines {
-  opacity: 0.06;
-  background: repeating-linear-gradient(0deg, rgba(255, 0, 40, 0.6) 0 1px, transparent 1px 4px);
-  animation: vfxScan 5s linear infinite;
-}
-@keyframes vfxScan { 0% { background-position-y: 0; } 100% { background-position-y: 8px; } }
-
-/* Проступающие жуткие слова/шёпоты — цвет и свечение задаёт бог (инлайн) */
-.wh-veil-word {
-  position: absolute; transform: translate(-50%,-50%) rotate(var(--rot,0deg));
-  color: var(--c-b477ff); font-family: var(--cs-f-body, "WH PT Serif", Georgia, serif); font-weight: 700;
-  letter-spacing: 0.04em; white-space: nowrap; opacity: 0; will-change: opacity, transform;
-  text-shadow: 0 0 8px var(--glow, rgba(var(--cr-b477ff), 0.85)), 0 0 20px var(--glow, rgba(120, 0, 40, 0.6));
-  animation: vfxWord 3s ease-in-out forwards;
-}
-.wh-veil-word.shout {
-  font-weight: 800; letter-spacing: 0.12em;
-  text-shadow: 0 0 14px var(--glow, rgba(255, 50, 70, 0.9)), 0 0 34px var(--glow, rgba(160, 0, 30, 0.85));
-}
-@keyframes vfxWord {
-  0%   { opacity: 0; filter: blur(4px); }
-  10%  { opacity: 0.92; filter: blur(0); }
-  14%  { opacity: 0.18; }               /* мерцание */
-  18%  { opacity: 0.85; }
-  30%  { opacity: 0.35; }
-  36%  { opacity: 0.8; }
-  70%  { opacity: 0.72; }
-  100% { opacity: 0; filter: blur(3px); transform: translate(-50%,-60%) rotate(var(--rot,0deg)); }
+.wh-veil-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
-/* Символы Тёмных богов — PNG как маска, залитая цветом бога (силуэт) */
-.wh-veil-sigil {
-  position: absolute; transform: translate(-50%,-50%); opacity: 0; will-change: opacity, transform;
-  -webkit-mask: var(--sig) center / contain no-repeat;
-          mask: var(--sig) center / contain no-repeat;
-  filter: drop-shadow(0 0 16px var(--glow, rgba(var(--cr-b477ff), 0.85)));
-  animation: vfxSigil 4s ease-in-out forwards;
+/* Периферийная виньетка: центр прозрачный, по краям — «дыхание» Завесы */
+.wh-veil-vignette {
+  position: absolute;
+  inset: -4%;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+  background: radial-gradient(ellipse 68% 66% at 50% 50%, transparent 46%, var(--vf-vig) 96%);
 }
-@keyframes vfxSigil {
-  0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.8) rotate(0deg); }
-  16%  { opacity: 0.4; }
-  22%  { opacity: 0.08; }               /* мерцание */
-  30%  { opacity: 0.38; }
-  55%  { opacity: 0.26; }
-  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.12) rotate(14deg); }
+.wh-veil-fx.tier-sacred .wh-veil-vignette {
+  opacity: 0.42;
+  background: radial-gradient(ellipse 72% 70% at 50% 50%, transparent 56%, rgba(212, 178, 98, 0.14) 98%);
+}
+.wh-veil-fx.tier-dense .wh-veil-vignette {
+  opacity: 0.25;
+  background: radial-gradient(ellipse 72% 70% at 50% 50%, transparent 58%, rgba(212, 178, 98, 0.1) 98%);
+}
+.wh-veil-fx.tier-thin .wh-veil-vignette { opacity: 0.32; }
+.wh-veil-fx.tier-torn .wh-veil-vignette { opacity: 0.62; animation: vfxBreathe 9s ease-in-out infinite; }
+.wh-veil-fx.tier-infernal .wh-veil-vignette { opacity: 0.92; animation: vfxBreathe 6.2s ease-in-out infinite; }
+.wh-veil-fx.has-heartbeat .wh-veil-vignette { animation: vfxHeartbeat 3.4s ease-in-out infinite; }
+
+@keyframes vfxBreathe {
+  0%, 100% { transform: scale(1); opacity: 0.72; }
+  50%      { transform: scale(1.03); opacity: 0.96; }
+}
+@keyframes vfxHeartbeat {
+  0%, 100% { transform: scale(1); opacity: 0.62; }
+  12%      { transform: scale(1.028); opacity: 0.96; }
+  22%      { transform: scale(1.005); opacity: 0.7; }
+  32%      { transform: scale(1.035); opacity: 1; }
+  54%      { transform: scale(1); opacity: 0.62; }
+}
+
+/* Короткий 250ms микро-глитч краёв (моргание Поля Геллера / ударная волна) */
+.wh-veil-fx.is-glitch .wh-veil-vignette {
+  box-shadow: inset 6px 0 28px var(--vf-pri), inset -6px 0 28px var(--vf-sec);
+  animation: vfxEdgeShear 0.25s steps(3) both;
+}
+.wh-veil-fx.is-glitch .wh-veil-canvas {
+  filter: drop-shadow(2px 0 0 var(--vf-pri)) drop-shadow(-2px 0 0 var(--vf-sec));
+}
+@keyframes vfxEdgeShear {
+  0%   { transform: translateX(0); }
+  33%  { transform: translateX(-3px) skewX(-0.5deg); }
+  66%  { transform: translateX(3px) skewX(0.4deg); }
+  100% { transform: translateX(0); }
+}
+
+/* Выцветший выгравированный шёпот у края зрения (рассыпается при приближении курсора) */
+.wh-veil-whisper {
+  position: absolute;
+  max-width: min(320px, 28vw);
+  font-family: var(--cs-f-title, "WH Spectral SC", "WH Cormorant SC", Georgia, serif);
+  font-style: italic;
+  font-size: calc(13.5px + var(--wfz, 0px));
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  color: var(--vw-col, rgba(215, 185, 240, 0.76));
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95), 0 0 12px var(--vw-glow, rgba(160, 96, 220, 0.42));
+  opacity: 0;
+  will-change: opacity, transform, filter;
+  animation: vfxWhisperEtch 6s ease-in-out forwards;
+}
+.wh-veil-whisper.align-right { text-align: right; transform: translateX(-100%); }
+.wh-veil-whisper.align-left  { text-align: left; }
+
+@keyframes vfxWhisperEtch {
+  0%   { opacity: 0; filter: blur(5px); letter-spacing: 0.16em; }
+  18%  { opacity: 0.72; filter: blur(0.2px); letter-spacing: 0.08em; }
+  74%  { opacity: 0.64; filter: blur(0.4px); }
+  100% { opacity: 0; filter: blur(4px); transform: translateY(-10px); }
+}
+.wh-veil-whisper.align-right { animation-name: vfxWhisperEtchRight; }
+@keyframes vfxWhisperEtchRight {
+  0%   { opacity: 0; filter: blur(5px); letter-spacing: 0.16em; transform: translateX(-100%); }
+  18%  { opacity: 0.72; filter: blur(0.2px); letter-spacing: 0.08em; transform: translateX(-100%); }
+  74%  { opacity: 0.64; filter: blur(0.4px); transform: translateX(-100%); }
+  100% { opacity: 0; filter: blur(4px); transform: translate(-100%, -10px); }
+}
+.wh-veil-whisper.is-shatter {
+  animation: vfxWhisperShatter 0.34s ease-out forwards !important;
+}
+@keyframes vfxWhisperShatter {
+  0%   { opacity: 0.8; filter: blur(0); letter-spacing: 0.08em; }
+  45%  { opacity: 0.45; filter: blur(2px); letter-spacing: 0.24em; }
+  100% { opacity: 0; filter: blur(8px); letter-spacing: 0.42em; }
+}
+
+/* Сбой телеметрии Когитатора / Ауспекса (+4 / +5 и при прорывах) */
+.wh-veil-cog {
+  position: absolute;
+  left: 16px;
+  bottom: 138px;
+  max-width: min(410px, 44vw);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border: 1px solid rgba(120, 210, 165, 0.36);
+  border-left: 3px solid rgba(110, 224, 164, 0.85);
+  background: rgba(6, 12, 10, 0.86);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.78), inset 0 0 12px rgba(40, 140, 90, 0.12);
+  font-family: var(--cs-f-num, "WH Jura", Consolas, monospace);
+  font-size: calc(11px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #a9e6c6;
+  animation: vfxCogIn 0.24s ease-out both;
+}
+.wh-vc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: #6ee7a8;
+  box-shadow: 0 0 7px #6ee7a8;
+}
+.wh-veil-cog.is-corrupt {
+  border-color: var(--vc-col, rgba(224, 54, 72, 0.78));
+  border-left-color: var(--vc-col, #ff4d5a);
+  background: rgba(20, 4, 12, 0.92);
+  color: #ffe4eb;
+  text-shadow: 1.5px 0 0 var(--vc-col, #ff4d5a), -1.5px 0 0 rgba(86, 227, 255, 0.75);
+  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.88), 0 0 16px -4px var(--vc-col, rgba(224, 54, 72, 0.65));
+  animation: vfxCogJitter 0.16s steps(2) 2;
+}
+.wh-veil-cog.is-corrupt .wh-vc-dot {
+  background: var(--vc-col, #ff4d5a);
+  box-shadow: 0 0 9px var(--vc-col, #ff4d5a);
+}
+.wh-veil-cog.is-recover {
+  opacity: 0;
+  transition: opacity 0.95s ease 0.25s;
+}
+@keyframes vfxCogIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes vfxCogJitter {
+  0%   { transform: translateX(0); }
+  50%  { transform: translateX(3px); }
+  100% { transform: translateX(-2px); }
 }
