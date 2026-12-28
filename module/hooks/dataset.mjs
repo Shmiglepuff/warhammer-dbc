@@ -1,3 +1,4 @@
+import { readNecronHit } from "../necrons/hit.mjs";
 // module/hooks/dataset.mjs
 // Извлечение целей, защищающегося актора и параметров урона из карточки чата.
 
@@ -151,5 +152,6 @@ export function dmgFromDataset(ds = {}) {
   if (basePenetration !== undefined) out.basePenetration = basePenetration;
   if (ds.arenaHit) out.arenaHit = ds.arenaHit;
   if (weaponProps !== undefined) out.weaponProps = weaponProps;
+  Object.assign(out,readNecronHit(ds));
   return out;
 }

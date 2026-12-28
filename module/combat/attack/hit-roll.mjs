@@ -1,3 +1,7 @@
+import { modifier as fieldMod } from "../../constants/necrons/runtime.mjs";
+import { nextModifier } from "../../necrons/reactions.mjs";
+import { remove as clearTimed } from "../../necrons/effects.mjs";
+import { effectsOf } from "../../constants/necrons/runtime.mjs";
 import { activeWychTalent, superagilityHits } from "../../elite/wych.mjs";
 import { xenosMinHits, mantleActive, xenosTarget, xenosAfterAttack } from "../../elite/xenos-passives.mjs";
 // module/combat/attack/hit-roll.mjs
@@ -32,12 +36,24 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     sys, chars, isThrown, isMelee, tfx, wProps, wp,
     effMagMax, effRofSemi, effRofFull, hasMag, pointBlank, maximalOn, ammoSys, loadedAmmo
   } = profile;
-  const isInfiniteClip = Boolean(ammoSys?.clipInfinite ?? loadedAmmo?.system?.clipInfinite);
+  const isInfiniteClip = Boolean(ammoSys?.clipInfinite ?? loadedAmmo?.system?.clipInfinite)||!!(fieldMod(actor,"infiniteEnergy")&&sys.damageType==="energy");
 
   // Тест по правилам стр. 25: 1–5 / 96+ — крит, Предел ≤0 — авто-провал,
   // Unnatural WS/BS — +½X Успеха к успешной атаке.
   // critFailMod (Открытый Механизм −5, Дополнительная Голова −2 и др.) сдвигает порог крит. провала.
+  const echo=opts.forcedRoll==null && actor?.flags?.["warhammer-dbc"]?.aeternumEffects?.some(e=>e.key==="echo") &&
+    await (await import("../../necrons/passives.mjs")).consumeEcho(actor,attackTargets??[...(game.user?.targets||[])]);
+  if(echo)threshold+=15;
+  if(opts.forcedRoll==null){
+    threshold+=await nextModifier(actor);
+    if(actor?.flags?.["warhammer-dbc"]?.aeternumEffects?.some(e=>e.breakAttack&&!e.mods?.blindSpot))await clearTimed(actor,e=>e.breakAttack&&!e.mods?.blindSpot);
+    for(const t of attackTargets||globalThis.game?.user?.targets||[]) {
+      const victim=t.actor||t.document?.actor;
+      if(victim?.isOwner && victim.flags?.["warhammer-dbc"]?.aeternumEffects?.some(e=>e.mods?.blindSpot&&e.origin===actor.uuid))await clearTimed(victim,e=>e.mods?.blindSpot&&e.origin===actor.uuid);
+    }
+  }
   const tOpts = testOpts(actor, charKey);
+  if(item?.flags?.["warhammer-dbc"]?.unstable)tOpts.critFailAt=Math.min(tOpts.critFailAt||96,91);
   if (Number(profile?.critFailMod)) {
     const baseCf = Number(tOpts.critFailAt) || 96;
     tOpts.critFailAt = Math.max(50, Math.min(100, baseCf + Number(profile.critFailMod)));
@@ -75,6 +91,7 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     test.critFail = false;
     test.autoFail = false;
   }
+  if(test.success&&echo)test.deg++;
   if (test.success && tfx.deg) test.deg += tfx.deg;   // Bolter Drill, Savage …
 
   const hit      = test.success;
@@ -97,6 +114,10 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
   // Очень надёжное — никогда. Спрей клинит по кубу урона, а не по d100.
   // Перегрев: вместо Клина бьёт по стрелку (патроны клином не портятся).
   const jamAt  = wp.spray ? null : jamThreshold(wp);
+  if (item && ((!isMelee && item.flags?.["warhammer-dbc"]?.seized) || effectsOf(actor).some(e=>e.seized===item.id))) {
+    ui.notifications.warn("Контур заблокирован. Расклиньте оружие в Кодексе Некронов.");
+    return {jammed:true};
+  }
   const jammed = !isMelee && !isThrown && jamAt !== null && rv >= jamAt;
   if (jammed) {
     const overheat = wProps.some(p => p.key === "overheats");

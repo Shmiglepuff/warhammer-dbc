@@ -3,8 +3,8 @@
 Полноценная русскоязычная система для **Foundry VTT (v13 – v14)** по вселенной **Warhammer 40,000: Doom Black Crusade (DoomBC)**, объединяющая правила Хаоса, Лоялистов Империума, Повелителей Ночи, Аэльдари, Некронов (*Liber Aeternum*), пустотных перелётов, техники и масштабных битв.
 
 ![Foundry VTT](https://img.shields.io/badge/Foundry%20VTT-v13%20%E2%80%94%20v14-orange)
-![Version](https://img.shields.io/badge/version-0.9.20-emerald)
-![Tests](https://img.shields.io/badge/tests-1971%20passing-brightgreen)
+![Version](https://img.shields.io/badge/version-0.9.21-emerald)
+![Tests](https://img.shields.io/badge/tests-2240%20passing-brightgreen)
 ![Compendiums](https://img.shields.io/badge/compendiums-28%20packs-blue)
 
 ---

@@ -213,6 +213,10 @@ export class CharGenGearDossierMixin {
     const loyalInfCap = S.align === "loyalist" && !this._noAlign()
       ? (xpEff >= 20000 ? 65 : 60)
       : Infinity;
+    if (S.raceKey === "necron") {
+      const n = this._necronBundle?.();
+      if (n) return Math.min(60, Math.max(10, n.startInf + aspInf + hwInf + (S.charMode === "pointbuy" ? 0 : Number(S.infArch || 0))));
+    }
     if (this.arch?.infRoll) {
       if (S.infArch == null) return null;
       const subInf = Number(SUBRACE_DATA[S.subKey]?.charMods?.inf) || 0;
@@ -226,6 +230,9 @@ export class CharGenGearDossierMixin {
   }
   async _ensureInf() {
     const S = this.S;
+    if (S.raceKey === "necron" && S.charMode !== "pointbuy" && S.infArch == null) {
+      S.infArch = (await new Roll("1d5").evaluate()).total;
+    }
     if (this.arch?.infRoll && S.infArch == null) {
       const bestOf = Math.max(1, Number(SUBRACE_DATA[S.subKey]?.infBestOf) || 1);
       const rolls = [];

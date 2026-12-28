@@ -1,3 +1,4 @@
+import {modifier as aet} from "../constants/necrons/runtime.mjs";
 // module/combat/void-combat-crits.mjs
 // Применение урона корпусу, ионного обесточивания и критических попаданий к узлам корабля.
 
@@ -123,6 +124,7 @@ function _getComponentRobustRating(comp, shipActor) {
     }
     if (ext > 0) best = best > 0 ? Math.min(best, ext) : ext;
   }
+  if (best && comp.system?.kind==="voidShield" && aet(shipActor,"rd")) best=Math.max(4,best+aet(shipActor,"rd"));
   return best;
 }
 

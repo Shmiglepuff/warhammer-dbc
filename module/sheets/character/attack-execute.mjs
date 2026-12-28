@@ -3,7 +3,7 @@
 
 import { _executeAttackRoll } from "../../combat/attack.mjs";
 import { wireSuppressiveChatActions } from "../../combat/tactical-geometry.mjs";
-import { computeAimBonus, computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
+import { computeAimBonus, computeTargetAttackModifiers, lockPenalty } from "../../combat/target-modifiers.mjs";
 
 wireSuppressiveChatActions();
 import { MELEE_STANCES, MELEE_TECHNIQUES } from "../../constants/combat.mjs";
@@ -69,7 +69,7 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
   let modSum = 0;
   const thrownMeleeNow = isThrown && (rofMode === "melee" || rofMode === "charge");
   qAll(".atk-mod-cb:not([data-autofail]):checked").forEach(cb => {
-    modSum += parseInt(cb.dataset.value, 10) || 0;
+    modSum += lockPenalty(wp, vehDef.blockAim && !pointBlank ? "none" : newAiming, cb.dataset);
   });
   if (thrownMeleeNow) {
     qAll(".atk-mod-cb[data-autofail='true']:checked").forEach(() => { modSum -= 30; });

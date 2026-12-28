@@ -96,6 +96,7 @@ export const SHIP_COMPONENT_SYNC_KEYS = [
 ];
 
 export const TECH_POWER_SYNC_KEYS = [
+  "cryptekCR", "cryptekTag", "process", "test", "xp", "prereq", "branch",
   "miracleType", "rating", "cost", "requirement", "iron", "ironOptional", "extraTypes",
   "variableX", "xLabel", "xMin", "xMax",
   "cognitionCost", "cognitionCostFormula", "energyCost", "energyCostFormula",

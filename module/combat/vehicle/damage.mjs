@@ -1,3 +1,4 @@
+import { gauss, erosion, extraDice, scar, fieldRating } from "../../necrons/hit.mjs";
 // module/combat/vehicle/damage.mjs
 // Применение урона по Структуре техники (Пустотные щиты, дефлектор, Щит Волнореза,
 // броня по стороне, таланты экипажа, авто-запись критов в system.damageStates).
@@ -196,13 +197,14 @@ function _mergeDamageStates(existingList, newEntries) {
 }
 
 export async function applyDamageToVehicle(actor, damageData = {}) {
+  damageData = await extraDice(actor,damageData);
   const {
     penetration = 0, damageType = "impact",
     side = "side", subtype = "",
     attackerName = "", weaponName = "",
     lance = false, melta = false, warpSoak = false, blastHit = false,
     pointBlank = false, extreme = false, changeRating = 0, baneRating = 0,
-    gaussRating = 0, gaussExtremeRoll = undefined, antiArmourRating = 0, quantumShieldRoll = undefined,
+    quantumShieldRoll = undefined,
     distortion = false, distortionRating = 0
   } = damageData;
 
@@ -276,6 +278,7 @@ export async function applyDamageToVehicle(actor, damageData = {}) {
     }
   }
 
+  deflector = fieldRating(deflector,"Дефлектор",damageData);
   const ignoreDefl = !!(hasDistortion || damageData.ignoreShield || (damageData.ignoreDeflector && tf.deflectorDaemonic));
   let deflectRoll = null, deflected = false;
   if (!vsAbsorbed && deflector > 0 && !ignoreDefl) {
@@ -355,19 +358,24 @@ export async function applyDamageToVehicle(actor, damageData = {}) {
   else if (damageData.unsoakable) { ap = 0; extraNotes.push("Непоглощаемый урон: игнорирует броню."); }
   else if (damageData.ignoreArmor) { ap = 0; extraNotes.push("Игнорирует броню."); }
 
-  const aaPen = Math.max(0, Number(antiArmourRating) || 0);
-  const effPen = Math.max(0, penBase + (Number(changeRating) || 0) + aaPen);
+  ap = Math.max(0,ap-erosion(actor,side));
+  const g = gauss(damageData);
+  const effPen = Math.max(0, penBase + (Number(changeRating) || 0) + g.pen);
+  if (g.pen) extraNotes.push("Гаусс: +"+g.pen+" Pen");
   if (changeRating > 0) extraNotes.push(`Перемены (Тзинч): +${changeRating} Pen против техники.`);
-  if (aaPen > 0) extraNotes.push(`Бронебойное (Anti-Armour): +${aaPen} Pen против техники.`);
   const effAP = Math.max(0, ap - effPen);
   let net = (vsAbsorbed || deflected) ? 0 : Math.max(0, rawDamage - effAP);
-
+  if (!vsAbsorbed && !deflected && rawDamage > 0 && g.min) {
+    if (net > 0 && extreme) extremeLevel += g.min;
+    net = Math.max(net,g.min);
+  }
+  let quantumBlocked = false;
   // Квантовое Экранирование техники Некронов (Liber Aeternum, Гл. VIII): 1d10 < U → 0 урона (9–10 всегда пробивают!).
   const hasQuantumShield = Boolean(
     tf.quantumShielding || der.traitFlags?.quantumShielding
     || actor.items?.some?.(i => /Квантовое\s+Экранирование|Quantum\s+Shield/i.test(String(i.name || "")))
   );
-  if (hasQuantumShield && !vsAbsorbed && !deflected && net > 0 && !damageData.ignoreShield && !hasDistortion) {
+  if (hasQuantumShield && Number(damageData.penetration) < 99 && !damageData.destroyer && !vsAbsorbed && !deflected && net > 0 && !damageData.ignoreShield && !hasDistortion) {
     let qRoll = Number.isFinite(Number(quantumShieldRoll)) ? Math.trunc(Number(quantumShieldRoll)) : 0;
     if (!qRoll) {
       const qr = await new Roll("1d10").evaluate();
@@ -377,30 +385,13 @@ export async function applyDamageToVehicle(actor, damageData = {}) {
     if (qRoll <= 8 && qRoll < net) {
       extraNotes.push(`Квантовое Экранирование (1d10 = ${qRoll} < урон ${net}): удар полностью погашен (0 урона)!`);
       net = 0;
+      quantumBlocked = true;
     } else {
       extraNotes.push(`Квантовое Экранирование (1d10 = ${qRoll}${qRoll >= 9 ? " — 9–10 всегда пробивают" : ` ≥ ${net}`}): поле пробито.`);
     }
   }
 
-  // Гаусс (X): при полном поглощении — X E (или 1d5+X E при Экстр. уроне) в Структуру.
-  const gRating = Math.max(0, Number(gaussRating) || 0);
-  if (!vsAbsorbed && !deflected && gRating > 0 && rawDamage > 0 && net === 0) {
-    if (extreme) {
-      let gRoll = Number.isFinite(Number(gaussExtremeRoll))
-        ? Math.max(1, Math.min(5, Math.trunc(Number(gaussExtremeRoll))))
-        : 0;
-      if (!gRoll) {
-        const gr = await new Roll("1d5").evaluate();
-        rolls.push(gr);
-        gRoll = gr.total;
-      }
-      net = gRoll + gRating;
-      extraNotes.push(`Гаусс (${gRating}) + Экстр. урон: 1d5 (${gRoll}) + ${gRating} = ${net} E в Структуру.`);
-    } else {
-      net = gRating;
-      extraNotes.push(`Гаусс (${gRating}): весь урон поглощён → ${gRating} E в Структуру.`);
-    }
-  }
+  if (!vsAbsorbed && !deflected && !quantumBlocked) await scar(actor,damageData,side,extraNotes);
   if (!vsAbsorbed && !deflected && baneRating > 0) {
     net += Number(baneRating) || 0;
     extraNotes.push(`Погибель (Нургл): +${baneRating} непоглощаемого урона технике.`);
@@ -433,6 +424,9 @@ export async function applyDamageToVehicle(actor, damageData = {}) {
         extraNotes.push(`Колёсная Ходовая пробита: −${sr.total} SPD, −10 Маневрирование.`);
       }
     }
+    if ((tf.necrodermis || actor.system?.faction === "necrons") &&
+        (melta || damageData.corrosive || damageData.corrosiveRating > 0 || hasDistortion || Number(damageData.haywireStrength ?? damageData.haywireRating) >= 7))
+      upd["flags.warhammer-dbc.necron.antiRegenLocked"] = true;
     await actor.update(upd);
   }
 

@@ -297,6 +297,13 @@ export const ABILITY_ITEM_DEFAULTS = {
     }
   },
   "techPower": {
+    "cryptekCR": 0,
+    "cryptekTag": "",
+    "process": 0,
+    "test": "",
+    "xp": 0,
+    "prereq": "",
+    "branch": "",
     "book": "",
     "source": "",
     "description": "",

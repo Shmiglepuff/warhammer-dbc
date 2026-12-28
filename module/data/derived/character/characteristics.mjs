@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../../constants/necrons/runtime.mjs";
 // module/data/derived/character/characteristics.mjs
 // Stage 4: расчёт характеристик, интоксикация ДО капов armorMaxAg и 100
 // (чтобы ограниченная бронёй Ловкость не штрафовалась дважды), явный сброс
@@ -81,7 +82,9 @@ export function computeCharacteristics(ctx) {
       ? Math.max(traitCharBonus.s || 0, armorUnS)
       : (traitCharBonus[key] || 0);
     const pathMod = pathPassives.charBonus[key] || 0;
-    let total = (rawTotals[key] || 0) + intoxCharMod;
+    let total = (rawTotals[key] || 0) + intoxCharMod + aet(actor,key) + (key==="inf"?0:aet(actor,"all"))
+      + (["int","per","wp","fel"].includes(key)?aet(actor,"mental"):0)
+      + (["ws","bs"].includes(key)?aet(actor,"attack"):0);
     char.uncapped = total;
     if (total < 0) total = 0;
     if (key !== "inf" && total > 100) total = 100;

@@ -127,7 +127,7 @@ export async function executeQuickAttack(actor, item, targetToken = null, distri
   const vehDef = tgtActor?.type === "vehicle"
     ? vehicleTargetAttackMods(tgtActor, { isMelee, isPointBlank: pointBlank, isLaser: isLaserAttack })
     : null;
-  const tgtMods = computeTargetAttackModifiers(tgtActor, { isMelee, pointBlank, wp, vehDef });
+  const tgtMods = computeTargetAttackModifiers(tgtActor, { isMelee, pointBlank, wp, vehDef, aiming:curAim });
   const tgtMod = tgtMods.totalMod;
   const helpless = tgtMods.helpless;
 
@@ -153,7 +153,7 @@ export async function executeQuickAttack(actor, item, targetToken = null, distri
     : rofMode === "full" ? (-10 + (modFx.fullMod || 0) + (Number(loadedAmmo?.system?.fullMod) || 0))
     : 0;
   const aimBlocked = Boolean(wp.noAim || (vehDef?.blockAim && !pointBlank));
-  const aimBonus = computeAimBonus(curAim, wp, rofMode, { blocked: aimBlocked, extraAimMod: aimExtra });
+  const aimBonus = computeAimBonus(curAim, wp, rofMode, { blocked: aimBlocked, extraAimMod: tgtMods.prism ? (loadedAmmo?.system?.aimMod || 0) : aimExtra });
   const talentHitMod = (tCtx.hit || [])
     .filter(h => h.auto && (!h.rof || h.rof.includes(rofMode)))
     .reduce((sum, h) => sum + (Number(h.mod) || 0), 0);

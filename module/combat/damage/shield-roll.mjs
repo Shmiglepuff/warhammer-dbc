@@ -1,3 +1,6 @@
+import {modifier as aet} from "../../constants/necrons/runtime.mjs";
+import { isShard, shardFor } from "../../necrons/shard.mjs";
+import { fieldRating } from "../../necrons/hit.mjs";
 // module/combat/damage/shield-roll.mjs
 // Бросок активного силового щита при получении непоглощённого урона (DoomBC, стр. 240).
 
@@ -107,7 +110,40 @@ function _findActorItemById(actor, id) {
  *   { blocked: false, overloaded: false }  — щит не сработал
  *   null                                   — нет активного щита
  */
+// Квантовый щит корпуса проверяется до поглощения, независимо от обычного поля.
+export async function rollQuantumShell(actor, d) {
+  if (actor.system?.race !== "necron" || d.rawDamage < 20 || !d.diceCount || d.ignoreShield || d.unsoakable || d.quantumDeflectorUsed) return null;
+  const nf = actor.getFlag?.("warhammer-dbc","necron") || actor.flags?.["warhammer-dbc"]?.necron || {};
+  const royal = nf.shellId === "royal";
+  if (!royal && nf.shellId !== "throne") return null;
+  const c = globalThis.game?.combat;
+  const stamp = c?.started ? c.id+":"+c.round : "";
+  if (stamp && nf.hullShieldRound === stamp) return null;
+  if (royal && stamp) {
+    const {getTurnBudget,getCombatantForActor,spendReaction} = await import("../auto-combat/budget.mjs");
+    const cb = getCombatantForActor(actor);
+    if (!cb || !(getTurnBudget(cb).react > 0)) return null;
+    const ok = await foundry.applications.api.DialogV2.confirm({window:{title:"Царская оболочка"},
+      content:"Потратить реакцию на Квантовый щит корпуса против "+Number(d.rawDamage)+" урона?",rejectClose:false});
+    if (!ok) return null;
+    const before = getTurnBudget(cb).react;
+    const changed = await spendReaction(actor,1);
+    if (!changed || getTurnBudget(cb).react >= before) return null;
+  }
+  if (stamp) await actor.update({"flags.warhammer-dbc.necron.hullShieldRound":stamp});
+  const roll = await new Roll("1d10").evaluate();
+  const threshold = Number(d.diceCount)+2;
+  const success = roll.total < threshold;
+  const result = success ? {...d, rawDamage: Math.ceil(d.rawDamage/2),
+    penetration:d.meltaDoubled ? (d.basePenetration ?? Math.floor(d.penetration/2)) : d.penetration,
+    meltaDoubled:false,melta:false,lance:false,extreme:false,extremeLevel:0} : d;
+  const note = "Квантовый щит корпуса ("+roll.total+" < "+threshold+"): "+(success ? "урон "+d.rawDamage+" → "+result.rawDamage+", без Melta, Lance и Extreme" : "пробит");
+  if (roll.toMessage) await roll.toMessage({flavor:note});
+  return {blocked:false,success,damage:result,note};
+}
+
 export async function rollActiveShield(actor, {
+  rawDamage = 0, diceCount = 0, necHit = {},
   skipWarp = false,
   warpWeapon = false,
   ignoreDome = false,
@@ -120,6 +156,19 @@ export async function rollActiveShield(actor, {
   isHereticOrDaemon = undefined,
   autoRollPureFaith = false
 } = {}) {
+  if (rawDamage && diceCount) {
+    const shell = await rollQuantumShell(actor,{...necHit,rawDamage,diceCount});
+    if (shell) return shell;
+  }
+  if (isShard(actor)) {
+    const st=shardFor(actor);
+    if (st.collapse || st.sealed || necHit.destroyer || Number(necHit.penetration)>=99) return null;
+    const toxic=warpWeapon || distortionRating>0 || necHit.force || necHit.antiCtan || (necHit.fromPsy && necHit.psyRating>=4);
+    const barrier=[0,40,45,45,50][st.tier]-(toxic?20:0);
+    const test=await new Roll("1d100").evaluate();
+    if (test.toMessage) await test.toMessage({flavor:"Барьер Некродермиса • 1–"+barrier+(test.total<=barrier?" • отражено":" • пробит")});
+    return {blocked:test.total<=barrier,overloaded:false,nature:"barrier"};
+  }
   // Ищем самый мощный активный щит (по эффективному рейтингу), включая встроенные щиты имплантов/кибернетики (стр. 240).
   const isDaemonActor = actor.type === "daemon" || actor.type === "demonPrince";
   const sorcerousOff = Boolean(
@@ -525,13 +574,12 @@ export async function rollActiveShield(actor, {
       }
     }
   }
-  // Врождённый Квантовый Щит Корпуса (Оболочка 5 ур. Liber Aeternum) и Дефлектор Династии Сарехан (без перегрузки).
+  // Отдельное поле династии.
   const necFlags = (typeof actor.getFlag === "function" ? actor.getFlag("warhammer-dbc", "necron") : actor.flags?.["warhammer-dbc"]?.necron) || {};
   const necDyn = String(necFlags.dynasty || "").toLowerCase();
-  const necShellId = String(necFlags.shellId || "");
-  if (actor.system?.race === "necron" && (necShellId === "sovereign" || necDyn === "szarekhan")) {
-    const qRating = necShellId === "sovereign" ? 40 : 20;
-    const qName = necShellId === "sovereign" ? "Квантовый Щит Корпуса (1–40/—)" : "Врождённый Дефлектор · Сарехан (1–20/—)";
+  if (actor.system?.race === "necron" && necDyn === "szarekhan") {
+    const qRating = 20;
+    const qName = "Врождённый Дефлектор · Сарехан (1–20/—)";
     const szDist = evaluateDistortionShield(
       { name: qName, shieldType: "deflector", quality: "common", rating: qRating },
       distortionRating
@@ -550,12 +598,13 @@ export async function rollActiveShield(actor, {
   const { item: shieldItem, s, p, qual, effRating, distPenalty = 0 } = picked;
   const rawBaseRating = effRating ?? (s.currentRating ?? 0);
   const penAbs        = Math.abs(Number(shieldRatingPenalty) || 0);
-  const rating        = Math.max(0, rawBaseRating - penAbs);
+  const rating = rawBaseRating<=Number(necHit?.cutShield||0)?0:Math.min(aet(actor,"fieldCap")||100,fieldRating(rawBaseRating-penAbs, shieldItem.name, {...necHit,necronField:s.book==="necrons"}));
+  if (rating <= 0 && (necHit.hyperphase || necHit.voidSever || necHit.transdimensional)) return null;
   const necronNoOverload = Boolean(
     (s.book === "necrons" || Number(s.overloadThreshold) === 0)
     && (actor.system?.race === "necron" || (Number(actor.getFlag?.("warhammer-dbc", "necrosmithStage")) || 0) >= 5)
   );
-  const baseThreshold = necronNoOverload ? 0 : applyShieldOverloadQuality(s.overloadThreshold ?? 0, qual, shieldItem);
+  const baseThreshold = (necronNoOverload ? 0 : applyShieldOverloadQuality(s.overloadThreshold ?? 0, qual, shieldItem)) + (shieldItem?.flags?.["warhammer-dbc"]?.unstable?5:0);
   const ovBonus       = Math.max(0, Number(shieldOverloadBonus) || 0);
   const threshold     = baseThreshold > 0 ? Math.min(100, baseThreshold + ovBonus) : 0;
   const shieldType    = s.shieldType || "dome";
@@ -626,5 +675,5 @@ export async function rollActiveShield(actor, {
 
   await ChatMessage.create(messageData);
 
-  return { blocked, overloaded };
+  return { blocked, overloaded, ...(String(shieldItem.name).startsWith("Хронометрический щит")?{chrono:true}:{}) };
 }

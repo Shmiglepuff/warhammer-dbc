@@ -506,6 +506,9 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
 
   const wProps = resolveWeaponPropsList(mergedEntries);
   const wp     = aggregateAuto(wProps);
+  if (isMelee && opts.unarmedAttack && actor.flags?.["warhammer-dbc"]?.necron?.flowingMode==="blade") {
+    effDamage="1d10+5"; effDmgType="rending"; effPen0=5; wp.razorSharp=true; wp.phaseMod=true;
+  }
   const toxicProp = wProps.find(p => p.key === "toxic");
   if (toxicProp) {
     wp.toxic = true;

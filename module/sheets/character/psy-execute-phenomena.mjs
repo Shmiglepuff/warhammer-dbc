@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../constants/necrons/runtime.mjs";
 // module/sheets/character/psy-execute-phenomena.mjs
 // Лоялистские/астральные побочные эффекты, Феномены Варпа, Прорывы Варпа и Варп-Шок.
 
@@ -158,6 +159,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
     toadNotes.push(`Феномен при провале (k=${failK}): 1d100 = ${fr.total}, нужно ${need}+ → ${phenomena ? "<b>Феномен</b>" : "нет"}`);
   }
 
+  if(aet(actor,"phenomena")){phenomena=true;phenMod+=35;}
   let phenSection;
   let perilTriggered = false;
   let lastPhenVal = 0;

@@ -1,3 +1,4 @@
+import { modifier as fleetMod } from "../../constants/necrons/runtime.mjs";
 // module/sheets/ship/weapons-fire.mjs — прицеливание, геометрия дуг, стрельба и залпы макробатарей.
 import { effectiveWeapon } from "../../constants/ship-quality.mjs";
 import { getShipCrit, torpedoProfile } from "../../constants/ship-combat.mjs";
@@ -29,6 +30,11 @@ import {
 
 export { targetUuidMatches, readTargetFirePenalty, readMyBridgeForTarget };
 
+async function fleetVolley(actor,target,face,hit) {
+  if(!hit||!fleetMod(actor,"strip")||!target||target===actor)return {strip:0,loss:0};
+  const {volley}=await import("../../necrons/realm.mjs");
+  return volley(actor,target,face);
+}
 export const ShipWeaponsFireMixin = {
   ...ShipWeaponsFireDialogMixin,
 
@@ -96,7 +102,7 @@ export const ShipWeaponsFireMixin = {
     if (dmgF && props.devastatingBonus > 0) dmgF = `${dmgF}+${props.devastatingBonus}`;
     const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
     const novaPenalty = wt === "nova" ? -20 : 0;
-    const threshold = o.bs + o.aim + o.range + o.mod + novaPenalty + navTR + penBS + (o.spread ? -20 : 0);
+    const threshold = (wt==="torpedo"?Math.min(0,Math.max(-15,fleetMod(o.tgt,"torpedo"))):0) + o.bs + o.aim + o.range + o.mod + novaPenalty + navTR + penBS + (o.spread ? -20 : 0);
     await consumeVoidPsychicEffect(this.actor, "takingTheShot");
     const warpFire = inWarp ? await rollWarpCombatTable(this.actor, "fire", { postChat: false }) : null;
     const roll = await (new Roll("1d100")).evaluate();
@@ -136,7 +142,8 @@ export const ShipWeaponsFireMixin = {
     }
     const effectiveTarget = warpFire?.selfHit ? this.actor : o.tgt;
     const selfDef = warpFire?.selfHit ? targetDefence(this.actor, o.face || "side") : null;
-    const effArmour = Math.max(0, selfDef ? selfDef.armour : o.armour);
+    const equation=await fleetVolley(this.actor,effectiveTarget,o.face,hit&&hitsRaw>0&&shieldsApply);
+    const effArmour = Math.max(0, selfDef ? selfDef.armour : o.armour+equation.loss);
     const baseShields = selfDef ? selfDef.blocks : Math.max(0, o.shields);
     const effShields = warpFire?.doubleShields ? (baseShields * 2) : baseShields;
     const targetFlickering = Boolean(effectiveTarget?.system?.derived?.combat?.flickeringShield);
@@ -280,7 +287,7 @@ export const ShipWeaponsFireMixin = {
         }
       }
 
-      const vsNote = vsButton(tgtAttr, shieldsUsed + flickerFailed, o.face);
+      const vsNote = vsButton(tgtAttr, Math.min(effShields,shieldsUsed + flickerFailed + equation.strip), o.face);
       const flickerNote = flickerRolls.length
         ? `<div class="roll-threshold" style="font-size:0.82em;">Мерцающие щиты цели (1d10: ${flickerRolls.join(", ")})${flickerFailed ? ` — <b>${flickerFailed}</b> лок. перегруз.!` : " — устояли."}</div>`
         : "";
@@ -397,7 +404,8 @@ export const ShipWeaponsFireMixin = {
     }
     const effectiveTarget = warpFire?.selfHit ? this.actor : o.tgt;
     const selfDef = warpFire?.selfHit ? targetDefence(this.actor, o.face || "side") : null;
-    const effArmour = Math.max(0, selfDef ? selfDef.armour : (o.armour || 0));
+    const equation=await fleetVolley(this.actor,effectiveTarget,o.face,hits.length>0&&!warpFire?.ignoreShields);
+    const effArmour = Math.max(0, selfDef ? selfDef.armour : (o.armour || 0)+equation.loss);
     const baseShields = selfDef ? selfDef.blocks : Math.max(0, o.shields || 0);
     const effShields = warpFire?.ignoreShields ? 0 : (warpFire?.doubleShields ? baseShields * 2 : baseShields);
     const targetFlickering = Boolean(effectiveTarget?.system?.derived?.combat?.flickeringShield);
@@ -475,7 +483,7 @@ export const ShipWeaponsFireMixin = {
       const countAttr = critCount > 1 ? ` data-crit-count="${critCount}"` : "";
       critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 (${cr.total})${maxHavoc ? ` + ${maxHavoc} (Havoc)` : ""} = <b>${critVal}</b> — ${esc(ce?.name || "")}${critCount > 1 ? ` · <b>${critCount} узла</b>` : ""}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div><button class="wh-ship-crit-apply-btn" type="button" data-crit-roll="${critVal}"${countAttr}${tgtAttr}>⚡ Применить крит${critCount > 1 ? ` (×${critCount})` : ""} к узлу → ${esc(tgtLabel)}</button></div>`;
     }
-    const vsNote = vsButton(tgtAttr, shieldsUsed + salvoRes.flickerFailed, o.face);
+    const vsNote = vsButton(tgtAttr, Math.min(effShields,shieldsUsed + salvoRes.flickerFailed + equation.strip), o.face);
     const ionBlock = ion.length
       ? `<div class="roll-damage-section">
           <div class="roll-damage-label">⚡ Ионный взрыв: обесточено узлов — <b>${ionUnpoweredCount}</b> (0 HI)</div>

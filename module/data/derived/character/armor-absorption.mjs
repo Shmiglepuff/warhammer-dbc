@@ -1,3 +1,5 @@
+import { modifier as aet } from "../../../constants/necrons/runtime.mjs";
+import { actorMachineRating } from "../../../constants/necrons/core.mjs";
 // module/data/derived/character/armor-absorption.mjs
 // Stage 7: расчёт брони по зонам (раздельное накопление nonStackMax + stackSum
 // независимо от порядка предметов; корректный расчёт armorRear через ap2[zone]
@@ -182,6 +184,7 @@ export function prepareArmorAbsorption(ctx) {
   }
 
   for (const item of buckets.equippedArmor) {
+    if (system.race==="necron" && !/Вечная Ткань|Eternity Weave/i.test(item.name)) continue;
     const s = item.system;
     const itemHelmetOff = isHelmetOffEffective(item, { enabled: helmetlessEnabled });
     const hist = paHistoriesByArmor.get(item) || null;
@@ -486,6 +489,14 @@ export function prepareArmorAbsorption(ctx) {
     leftLeg:  effTraitArmourAll + traitArmorLoc.leftLeg,
     rightLeg: effTraitArmourAll + traitArmorLoc.rightLeg
   };
+  if (system.race==="necron") {
+    const nf=actor.flags?.["warhammer-dbc"]?.necron;
+    const shell=actorMachineRating(actor);
+    const guard=nf?.activeProtocol?.id==="undying_guardian" ? 2 : 0;
+    for (const zone of HIT_LOCATIONS) natural[zone]=Math.min(shell+4,Math.max(shell,natural[zone])+guard);
+  }
+  const extraAP = Math.min(4,aet(actor,"armor"));
+  if (extraAP) for (const zone of HIT_LOCATIONS) natural[zone]+=extraAP;
   const armorAP = {
     head:     Math.max(0, wornAP("head")     + (shieldAP.head     || 0) + natural.head     - apPen),
     body:     Math.max(0, wornAP("body")     + (shieldAP.body     || 0) + natural.body     - apPen),

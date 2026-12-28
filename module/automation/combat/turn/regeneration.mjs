@@ -1,3 +1,7 @@
+import { modifier as aet } from "../../../constants/necrons/runtime.mjs";
+import { isShard, shardFor } from "../../../necrons/shard.mjs";
+import { suppressed as weaponSuppressed } from "../../../necrons/hit.mjs";
+import { reconstruct, combatKey, necronData } from "../../../necrons/reconstruction.mjs";
 import { bloodPenalty } from "../../../helpers/elite-blood.mjs";
 // module/automation/combat/turn/regeneration.mjs
 // Автоматизация черты Regeneration (X) / Haemonculus regen:
@@ -216,12 +220,25 @@ export async function resolveRegenerationTick(actor, opts = {}) {
   const hasReanimation = actorHasReanimationProtocols(actor);
   const isNecron = actor?.system?.race === "necron";
   const rating = baseRating;
-
+  if (isShard(actor)) {
+    const state = shardFor(actor);
+    const combat = globalThis.game?.combat;
+    if (!prevWounds || prevWounds>=maxWounds || state.collapse || state.sealed || state.blocked ||
+        (combat?.started && combat.id===state.pauseId && combat.round<=state.pauseEnd)) return {triggered:false,updates:{},healed:0};
+    const amount = await evaluateDice(["","1d5+2","1d10","1d10+4","1d10+6"][state.tier],opts);
+    const healed = Math.min(maxWounds-prevWounds,amount.total);
+    const updates = {"system.wounds.value":prevWounds+healed};
+    await applyActorUpdates(actor,updates,opts);
+    return {triggered:true,success:true,prevWounds,nextWounds:prevWounds+healed,healed,updates,rollObj:amount.roll,note:"Регенерация К’Тан +"+healed};
+  }
+  if (isNecron && prevWounds <= 0 && maxWounds > 0) return reconstruct(actor,opts);
+  if (aet(actor,"noRegen") || weaponSuppressed(actor,"void") || weaponSuppressed(actor,"bio")) return {triggered:false,healed:0,updates:{},note:"Восстановление подавлено оружием."};
+  if (isNecron && (necronData(actor).evacuated || (combatKey() && necronData(actor).lastMetal === combatKey()))) return {triggered:false,healed:0,updates:{}};
   // Авто-Живой Металл для Некронов (Liber Aeternum, Гл. I: 1d5 / 1d5+2 / 1d10 без теста, кап +4, блок антирегена).
   if (isNecron && prevWounds > 0 && prevWounds < maxWounds) {
     const nf = (typeof actor.getFlag === "function" ? actor.getFlag("warhammer-dbc", "necron") : actor.flags?.["warhammer-dbc"]?.necron) || {};
     if (nf.antiRegenLocked) {
-      if (!opts.dryRun) await applyActorUpdates(actor, { "flags.warhammer-dbc.necron.antiRegenLocked": false }, { dryRun: false });
+      if (!opts.dryRun) await applyActorUpdates(actor, { "flags.warhammer-dbc.necron.antiRegenLocked": false, "flags.warhammer-dbc.necron.lastMetal":combatKey() });
       return {
         triggered: true, suppressed: true, success: false, healed: 0, critHealed: 0,
         prevWounds, nextWounds: prevWounds, prevCritical, nextCritical: prevCritical,
@@ -235,9 +252,9 @@ export async function resolveRegenerationTick(actor, opts = {}) {
       : ((shellId === "guard" || shellId === "royal" || shellId === "overlord") ? "1d5+2" : "1d5");
     const protoExtra = nf.activeProtocol?.id === "eternal_legion" ? (nf.activeProtocol.dir === "dir2" ? 2 : 1) : 0;
     const dice = await evaluateDice(formula, { rollFn: opts.rollFn });
-    const healAmt = Math.min(maxWounds - prevWounds, dice.total + Math.min(4, protoExtra));
+    const healAmt = Math.min(maxWounds - prevWounds, dice.total + Math.min(4, protoExtra+aet(actor,"living")));
     const nextW = prevWounds + healAmt;
-    const updates = { "system.wounds.value": nextW };
+    const updates = { "system.wounds.value": nextW, "flags.warhammer-dbc.necron.lastMetal":combatKey() };
     await applyActorUpdates(actor, updates, { dryRun: opts.dryRun });
     return {
       triggered: true, suppressed: false, success: true, healed: healAmt, critHealed: 0,
@@ -440,6 +457,11 @@ export async function resolveVehicleNecrodermisTick(actor, opts = {}) {
   })[0];
   if (!trait && !der.traitFlags?.necrodermis) return empty;
 
+  if (necronData(actor).antiRegenLocked) {
+    const updates = {"flags.warhammer-dbc.necron.antiRegenLocked":false};
+    await applyActorUpdates(actor,updates,opts);
+    return {...empty, triggered:true, suppressed:true, healed:0, updates,note:"Ремонт живого металла приостановлен на раунд."};
+  }
   const prevStructure = Number(actor.system?.structure?.value) || 0;
   const maxStructure = Number(der.structureMax ?? actor.system?.structure?.max) || 0;
   const prevCritical = Number(actor.system?.structure?.critical) || 0;

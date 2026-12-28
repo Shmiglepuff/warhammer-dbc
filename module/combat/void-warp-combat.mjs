@@ -1,3 +1,4 @@
+import { modifier as fleetModifier } from "../constants/necrons/runtime.mjs";
 // module/combat/void-warp-combat.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  Варп-бой (WARP_COMBAT_TABLES: Поворот / Ход / Огонь), авто-распространение
@@ -355,7 +356,7 @@ export function boardingCommandModifier(ship, isDefender, bridge = null) {
   // Штраф за малочисленный экипаж при этом остаётся.
   const common = (Number(der.penalties?.command) || 0) + (Number(talents.boardingBonus) || 0)
     + (Number(talents.commandBonus) || 0);
-  if (!isDefender) return common + (Number(psy?.unseenStandard?.data?.boardingBonus) || 0);
+  if (!isDefender) return common + Math.min(30,fleetModifier(ship,"boarding")) + (Number(psy?.unseenStandard?.data?.boardingBonus) || 0);
 
   // boardingDef на листе — сумма. При расчёте берём отдельно корпус и текущие эффекты.
   const hull = Number(der.crewMods?.hullBoardingDef ?? der.crewMods?.boardingDef) || 0;

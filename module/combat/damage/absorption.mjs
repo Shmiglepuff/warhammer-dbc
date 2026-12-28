@@ -1,6 +1,10 @@
+import { modifier as aet } from "../../constants/necrons/runtime.mjs";
+import { isShard, shardFor } from "../../necrons/shard.mjs";
+import { combatKey } from "../../necrons/reconstruction.mjs";
 import { servitorSoak } from "../../mechanicum/servitor-passives.mjs";
 import { chaosNetDamage } from "../../elite/chaos-passives.mjs";
-import { actorSuperArmour, isNecronActor } from "../../constants/necrons/core.mjs";
+import { actorSuperArmour, actorMachineRating } from "../../constants/necrons/core.mjs";
+import { gauss, erosion, hitTraits } from "../../necrons/hit.mjs";
 // module/combat/damage/absorption.mjs
 // Чистый (без БД и UI) расчёт поглощения урона: AP, Pen, Melta/Ceramite, Lance,
 // Primitive, Flak, Cover, Hand-Shield, Power-Armour, Warp-Soak, Felling, T.b.
@@ -95,10 +99,7 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
     soakWithWp = false,
     ignoreOrganicTb = false,
     bypassMeltaPen = 0,
-    unarmedAttack = false,
-    gaussRating = 0,
-    gaussExtremeRoll = undefined,
-    antiArmourRating = 0
+    unarmedAttack = false
   } = damageData;
 
   const distRating = Math.max(0, Number(distortionRating) || (typeof distortion === "number" ? distortion : (distortion ? 1 : 0)));
@@ -125,6 +126,12 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       : [];
   const hasWeaponProp = (k) => weaponPropsList.includes(k);
 
+  if (isShard(actor) && ["pistol","basic","thrown"].includes(damageData.weaponClass) &&
+      !unsoakable && !force && !warpSoak && !hasDistortion && !melta && !lance && felling<4 &&
+      !damageData.antiArmourRating && !damageData.antiCtan && !damageData.destroyer && penetration<99 && !(damageData.fromPsy && damageData.psyRating>=4)) {
+    rawDamage=Math.max(0,rawDamage-5);
+    armorNotes.push("Фрагментация Материи: −5");
+  }
   // Робы Мучения (Слаанеш): +1 входящий урон в тело и конечности (любые попадания кроме головы).
   if (absorption.chaosTorment && !unsoakable && armorKey !== "head" && rawDamage > 0) {
     rawDamage += 1;
@@ -504,15 +511,34 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       }
 
       const hasRunesProp = (absorption.armorProps || []).includes("runesOfProtection") || (Number(absorption.runesOfProtection) || 0) > 0;
-      if (hasRunesProp && !isEye) {
+      const syn = damageData.synapticRating && hitTraits(actor,damageData).organic ? 2*damageData.synapticRating : 0;
+      const shellData=actor.flags?.["warhammer-dbc"]?.necron || {};
+      const guard=shellData.activeProtocol?.id==="undying_guardian";
+      if (actor.system?.race==="necron" && !isJoint && !isEye && !damageData.ignoreNaturalArmour) {
+        const shift=shellData.flowingMode==="bastion" ? (isRearAttack ? -2 : damageData.overhead ? 0 : 2) : 0;
+        const shellBonus=Number((shellData.shellId==="guard" && (damageData.blastHit || damageData.spray)) ||
+          (shellData.shellId==="reinforced" && ["impact","rending"].includes(damageType)));
+        if (shift || shellBonus) {
+          const cap=actorMachineRating(actor)+4+(absorption.shieldAP?.[armorKey] || 0);
+          armorAP=Math.max(0,Math.min(cap,armorAP+shift+shellBonus));
+          armorNotes.push("Оболочка и Текучесть: AP "+armorAP);
+        }
+      }
+      const lost = erosion(actor,armorKey);
+      if (lost || syn) {
+        armorAP = Math.max(0, armorAP - lost - syn);
+        armorNotes.push("Износ −"+lost+" AP, синаптическое −"+syn+" AP");
+      }
+      if (hasRunesProp && !isEye && !damageData.noctilithRating) {
         const runesPR = (Number(system.psyker?.rating) || 0) + (Number(absorption.runesOfProtection) || 0);
         if (runesPR > 0) {
           armorNotes.push(`Защитные Руны (бPR ${runesPR}): тест W+${runesPR * 5} → +(${runesPR}+Усп.+4) AP, при провале +${runesPR} AP`);
         }
       }
 
-      const effCover = damageData.ignoreCover ? 0 : Math.max(0, (Number(cover) || 0) - (Number(changeRating) || 0));
-      if (cover > 0 && damageData.ignoreCover) {
+      const bypassCover = damageData.ignoreCover || (damageData.transdimensional && Number(damageData.coverMeters ?? 2) <= 2);
+      const effCover = bypassCover ? 0 : Math.max(0, (Number(cover) || 0) - (Number(changeRating) || 0));
+      if (cover > 0 && bypassCover) {
         armorNotes.push(`Укрытие (${cover} AP) проигнорировано`);
       } else if (cover > 0 && !ignoreHandShield) {
         let mult = 1;
@@ -562,18 +588,25 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       const changePenAdd = (changeRating > 0 && isSoulless) ? changeRating : 0;
       if (changePenAdd > 0) armorNotes.push(`Перемены (+${changePenAdd} Pen против бездушного)`);
 
-      const necSuper = actorSuperArmour(actor);
-      const rawSuperT = (isJoint || isEye) ? 0 : Math.min(7, Math.max(absorption.superAP?.[armorKey] ?? 0, necSuper));
-      const aaBonusPen = (Number(antiArmourRating) > 0 && (isSoulless || rawSuperT > 0 || isNecronActor(actor)))
-        ? Number(antiArmourRating) : 0;
-      if (aaBonusPen > 0) armorNotes.push(`Бронебойное (Anti-Armour): +${aaBonusPen} Pen`);
-
-      effectivePenetration = Math.max(0, penBase + changePenAdd + aaBonusPen - auramite);
+      let necSuper = actorSuperArmour(actor);
+      if (guard && cover>0) necSuper = Math.min(actorMachineRating(actor)<=7 ? 4 : 7,Math.max(3,necSuper+1));
+      let rawSuperT = (isJoint || isEye) ? 0 : Math.max(Math.min(7,absorption.superAP?.[armorKey] ?? 0),necSuper);
+      if (isShard(actor)) {
+        const shard = shardFor(actor);
+        if (shard.phase>=2 && shard.tier>=3) rawSuperT=Math.max(0,rawSuperT-2);
+        if (damageData.attackSuccesses>=2 && (warpSoak || hasDistortion || damageData.force || damageData.destroyer || penetration>=99)) rawSuperT=0;
+      }
+      if (!isJoint && !isEye) rawSuperT=Math.max(0,Math.max(rawSuperT,aet(actor,"superAP"))-aet(actor,"superLoss"));
+      const gp = gauss(damageData).pen;
+      const aa = damageData.antiArmourRating ? hitTraits(actor,damageData).aa : 0;
+      if (gp) armorNotes.push("Гаусс: +"+gp+" Pen");
+      if (aa) armorNotes.push("Противоброневое: −"+aa+" Сверхброни");
+      effectivePenetration = Math.max(0, penBase + changePenAdd + gp + aet(actor,"markPen") - auramite);
       if (auramite && effectivePenetration !== penBase) {
         armorNotes.push(`Аурамит: Pen ${penBase} → ${effectivePenetration}`);
       }
 
-      const superT = rawSuperT;
+      const superT = rawSuperT<=Number(damageData.superCut||0)?0:Math.max(0,rawSuperT - aa);
       if (superT > 0 && effectivePenetration <= superT) {
         const before = rawDamage;
         rawDamage = Math.ceil(rawDamage / 2);
@@ -581,6 +614,10 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
         armorNotes.push(`Сверхброня (Pen ${effectivePenetration} ≤ ${superT}): урон ½ ${before} → ${rawDamage}, без Экстремального`);
       }
 
+      if (guard && shellData.activeProtocol.dir==="dir2" && combatKey() && shellData.guardRound!==combatKey() && !hasDistortion && effectivePenetration<99) {
+        effectivePenetration=Math.max(0,effectivePenetration-2);
+        armorNotes.push("Страж: −2 Pen после проверки Сверхброни");
+      }
       effArmorAP = Math.max(0, armorAP - effectivePenetration);
       const fieldProt = Number(system.fieldProtective) || 0;
       const envProt = damageData.environmental ? (Number(absorption.envProtective) || 0) : 0;
@@ -670,18 +707,10 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       armorNotes.push(`${srcIn?.notes?.[0] || "Элитный архетип"}: −${beforeW5 - netDamage} урона (${beforeW5} → ${netDamage})`);
     }
   }
-  const gRating = Math.max(0, Number(gaussRating) || 0);
-  if (gRating > 0 && rawDamage > 0 && netDamage === 0) {
-    if (extreme) {
-      const gRoll = Number.isFinite(Number(gaussExtremeRoll))
-        ? Math.max(1, Math.min(5, Math.trunc(Number(gaussExtremeRoll))))
-        : 1;
-      netDamage = gRoll + gRating;
-      armorNotes.push(`Гаусс (${gRating}) + Экстремальный урон: 1d5 (${gRoll}) + ${gRating} = ${netDamage} E урона сквозь поглощение`);
-    } else {
-      netDamage = gRating;
-      armorNotes.push(`Гаусс (${gRating}): весь урон поглощён → ${gRating} E урона`);
-    }
+  const minGauss = gauss(damageData).min;
+  if (minGauss && rawDamage > 0 && netDamage < minGauss) {
+    netDamage = minGauss;
+    armorNotes.push("Гаусс, 10 на кубе: минимум "+minGauss);
   } else if (extreme && netDamage === 0) {
     netDamage = 1;
     armorNotes.push("Экстремальный урон: минимум 1");

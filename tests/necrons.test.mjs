@@ -175,7 +175,8 @@ describe("Liber Aeternum — Криптекология (Гл. IV & VII)", () =>
 
     const ctx = buildCryptekTabContext(cryptek);
     assert.equal(ctx.nodalMax, 15);
-    assert.equal(ctx.procUsed, 2);
+    assert.equal(ctx.procUsed, 1);
+    assert.equal(ctx.reserved, 2);
     assert.equal(ctx.nodalAvail, 11); // 15 - 2 reserved - 2 spent
     assert.equal(ctx.pulsesAvail, 1);
     assert.equal(ctx.castThreshold, 70 + 9 + 10); // TU 70 + 3*3 CR + 10 master focus
@@ -241,7 +242,7 @@ describe("Liber Aeternum — Боевая автоматика и Очки Ве�
     assert.equal(agg.gaussRating, 2);
     assert.equal(agg.antiArmourRating, 3);
     assert.equal(agg.voidSever, true);
-    assert.equal(agg.ignoreShield, true);
+    assert.equal(agg.ignoreShield, false);
   });
 
   it("Гаусс (X) пробивает полное поглощение; Сверхброня половинит урон и гасит Экстремальный", () => {
@@ -259,7 +260,9 @@ describe("Liber Aeternum — Боевая автоматика и Очки Ве�
     const gaussHit = calculateDamageAbsorption(target, {
       rawDamage: 12, penetration: 2, damageType: "energy", hitLocation: "Торс", gaussRating: 2
     });
-    assert.equal(gaussHit.netDamage, 2, "Гаусс (2) наносит 2 E урона при полном поглощении");
+    assert.equal(gaussHit.netDamage, 0, "Без условия Гаусс не пробивает");
+    assert.equal(calculateDamageAbsorption(target, {rawDamage:12,penetration:2,damageType:"energy",
+      hitLocation:"Торс",gaussRating:2,maxDie:10}).netDamage,2);
 
     const superHit = calculateDamageAbsorption(target, {
       rawDamage: 30, penetration: 4, damageType: "impact", hitLocation: "Торс", extreme: true

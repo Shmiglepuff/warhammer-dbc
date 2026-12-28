@@ -137,8 +137,8 @@ test("Оснащение, орочьи улучшения и кланы · до�
   }
 });
 
-test("Эскадрильи · 17 профилей с. 118–119, редкость замены, альтернативная роль", () => {
-  assert.equal(SMALL_CRAFT.length,17);
+test("Эскадрильи · 17 профилей с. 118–119 и 4 некронских, редкость замены, альтернативная роль", () => {
+  assert.equal(SMALL_CRAFT.length,21);
   const get = part => SMALL_CRAFT.find(c=>c.name.includes(part)).system;
   assert.ok(SMALL_CRAFT.every(c=>c.system.rarity===(c.name.includes("Пургио")?3:2)));
   assert.equal(get("Клешня Страха").squadronSize,15);

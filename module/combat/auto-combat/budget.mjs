@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../constants/necrons/runtime.mjs";
 // module/combat/auto-combat/budget.mjs
 // Боевой бюджет ОД (Полудействий) и типизированных Реакций в Combatant.
 
@@ -37,15 +38,19 @@ export function eldarAgilityRanks(actor) {
 
 /** Максимум полудействий (ОД) на начало хода (стр. 31, 36, 43; Арлекин; Эльдарская Ловкость). */
 export function calcMaxAP(actor) {
+  if (aet(actor,"stasis")) return 0;
+  if (aet(actor,"half")) return 1;
   const c = actor?.system?.conditions || {};
   if (c.unconscious || c.stunned || c.stupor || c.helpless) return 0;
+  const turn = globalThis.game?.combat;
+  if (turn?.started && actor?.flags?.["warhammer-dbc"]?.necron?.halfTurn === turn.id + ":" + turn.round) return 1;
   if (c.pinned) return 1;
   const sys = actor?.system || {};
   const items = actorItemsArray(actor);
   const hasAcrobatic = sys.race === "harlequin"
     || (sys.race === "ynnari" && sys.ynnariPast === "harlequin")
     || items.some(i => i?.type === "trait" && ACROBATIC_MASTERY_RE.test(String(i.name || "")));
-  return 2 + (hasAcrobatic ? 1 : 0) + eldarAgilityRanks(actor);
+  return 2 + (hasAcrobatic ? 1 : 0) + eldarAgilityRanks(actor) + Math.min(1,aet(actor,"ap"));
 }
 
 /** Максимум Реакций на Раунд: база 1, +1 Step Aside, +1 Wall of Steel, +элитные (стр. 33, 66). */

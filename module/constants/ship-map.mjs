@@ -108,7 +108,7 @@ export function normalizeSpeedKey(key) {
 export function actorWalkSpeedKmh(actor) {
   if (!actor) return 4.2;
   const sys = actor.system || {};
-  const raceRaw = `${sys.race || ""} ${sys.subrace || ""} ${sys.species || ""} ${actor.name || ""}`.toLowerCase();
+  const raceRaw = `${sys.race || ""} ${sys.subrace || ""} ${sys.species || ""} ${sys.race || sys.species ? "" : actor.name || ""}`.toLowerCase();
   const isAstartes = /(астартес|космодесант|повелител|astartes|space\s*marine|legion)/i.test(raceRaw);
   const isAeldari = /(аэльдар|эльдар|друкхар|арлекин|иннар|aeldari|eldar|drukhari|harlequin)/i.test(raceRaw);
   const isSlow = /(огрин|сервитор|ogryn|servitor)/i.test(raceRaw);
@@ -373,6 +373,8 @@ export function computeShipTransit(shipMapRaw, subgroups = [], fromSceneId, toSc
   const alert = SHIP_MAP_ALERTS[alertKey];
   const party = opts.party || resolvePartySpeedProfile(opts.tokens || [], speedKey);
 
+  const transitDisabled = Boolean(alert.disableTransit && speedKey === "transit");
+  const effParty = transitDisabled ? resolvePartySpeedProfile(opts.tokens || [], "walk") : party;
   if (na.id === nb.id) {
     const mins = Math.max(1, Math.round(2 * alert.mult));
     return {
@@ -385,19 +387,17 @@ export function computeShipTransit(shipMapRaw, subgroups = [], fromSceneId, toSc
       tierText: "внутри сектора",
       minutes: mins,
       timeText: formatTransitMinutes(mins),
-      speedKey,
-      speedLabel: party.detail || SHIP_MAP_SPEEDS[speedKey].short,
-      mixedParty: party.mixedParty,
-      slowestName: party.slowestName,
+      speedKey: transitDisabled ? "walk" : speedKey,
+      speedLabel: effParty.detail,
+      mixedParty: effParty.mixedParty,
+      slowestName: effParty.slowestName,
       alertKey,
       alertLabel: alert.label,
-      transitDisabled: false
+      transitDisabled
     };
   }
 
-  const transitDisabled = Boolean(alert.disableTransit && speedKey === "transit");
   const effPace = SHIP_MAP_SPEEDS[transitDisabled ? "walk" : speedKey];
-  const effParty = transitDisabled ? resolvePartySpeedProfile(opts.tokens || [], "walk") : party;
   const effKmh = Number(opts.kmhOverride) > 0 ? Number(opts.kmhOverride) : effParty.kmh;
   const dxKm = (Math.abs(nb.x - na.x) / 100) * sm.lengthKm * sm.corridorFactor;
   const dyKm = (Math.abs(nb.y - na.y) / 100) * sm.heightKm * 0.45;

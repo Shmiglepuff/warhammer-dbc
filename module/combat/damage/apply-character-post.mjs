@@ -71,7 +71,9 @@ export async function applyShadowFieldInterception(actor, effDamageData, {
   const dt = String(damageType || "").toLowerCase();
   const subLower = String(effDamageData.subtype || effDamageData.damageSubtype || "").toLowerCase();
   const natRoll = Number(effDamageData.naturalRoll ?? effDamageData.attackRoll ?? 0);
-  if (sf.quality === "best" && natRoll > 0 && natRoll <= 40) {
+  const {gaussRating,solarFlareRating,hyperphase,transdimensional,phaseMod} = effDamageData;
+  const special = phaseMod || gaussRating || hyperphase || transdimensional || solarFlareRating;
+  if (!special && sf.quality === "best" && natRoll > 0 && natRoll <= 40) {
     await ChatMessage.create(applyChatMode({
       speaker: { alias: "Система" },
       content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("shield", "#9d7eff")}Теневое Поле (Best.Q) → ${esc(actor.name)}</div>
@@ -80,7 +82,7 @@ export async function applyShadowFieldInterception(actor, effDamageData, {
     try { globalThis.Hooks?.callAll?.("warhammer-dbc.combatVfx", { kind: "shield", actorId: actor.id, actorUuid: actor.uuid || "", shieldKind: "warp", blocked: true }); } catch { /* ignore */ }
     return { blockedResult: { netDamage: 0, blocked: true, shadowField: true }, effDamageForCalc };
   }
-  if (dt === "energy" && (sf.quality !== "poor" || subLower === "ls")) {
+  if (!special && dt === "energy" && (sf.quality !== "poor" || subLower === "ls")) {
     await ChatMessage.create(applyChatMode({
       speaker: { alias: "Система" },
       content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("shield", "#9d7eff")}Теневое Поле → ${esc(actor.name)}</div>
@@ -90,7 +92,7 @@ export async function applyShadowFieldInterception(actor, effDamageData, {
   }
   let sfRaw = Math.max(0, Number(effDamageForCalc.rawDamage) || 0);
   let sfPen = Math.max(0, Number(effDamageForCalc.penetration) || 0);
-  if (dt === "explosive" && sf.quality !== "poor") {
+  if (!special && dt === "explosive" && sf.quality !== "poor") {
     sfRaw = Math.floor(sfRaw / 2);
     sfPen = Math.floor(sfPen / 2);
     effDamageForCalc = { ...effDamageForCalc, rawDamage: sfRaw, penetration: sfPen };
@@ -98,8 +100,9 @@ export async function applyShadowFieldInterception(actor, effDamageData, {
   }
   if (sf.quality !== "poor" && sf.ablativeCur > 0 && sfRaw > 0) {
     const sfEffAp = Math.max(0, sf.ap - sfPen);
-    const sfOverflow = Math.max(0, sfRaw - sfEffAp);
-    const sfAbsorbed = Math.min(sf.ablativeCur, sfOverflow);
+    const hit = Math.max(0, sfRaw - sfEffAp);
+    const sfOverflow = gaussRating && !phaseMod && !hyperphase && !transdimensional ? Math.ceil(hit/2) : hit;
+    const sfAbsorbed = Math.min(sf.ablativeCur, sfOverflow + 10*(Number(solarFlareRating)||0));
     const nextAbl = Math.max(0, sf.ablativeCur - sfAbsorbed);
     const sfSpill = Math.max(0, sfOverflow - sf.ablativeCur);
     const sfItem = actorItemsArray(actor).find(i => (i.id ?? i._id) === sf.itemId);

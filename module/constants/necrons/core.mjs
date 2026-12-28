@@ -82,8 +82,7 @@ export const NECRON_CORE_FEATURES = [
 export const NECRON_CORE_TRAITS_LIBRARY = NECRON_CORE_FEATURES.map((f) => ({
   name: f.name,
   type: "trait",
-  source: NECRON_SRC,
-  description: f.desc,
+  system: { book: NECRON_BOOK, source: NECRON_SRC, description: f.desc, benefit: f.desc },
 }));
 
 /** Таблица Haywire для Некронов (Гл. I, стр. 13). */
@@ -921,6 +920,8 @@ export function actorSuperArmour(actor) {
     if (/энегическ[а-яё]+\s+связка|enaegic\s+dermal/i.test(nm) && it.system?.equipped !== false) sa += 1;
     if (/штурмовой\s+бронекаркас|assault\s+armour-frame/i.test(nm) && it.system?.equipped !== false) sa += 1;
   }
+  if (nf.reflexCarapace) return sa ? Math.min(8,sa+2) : 5;
+  if (actor.items?.some?.(i=>i.type==="techPower" && i.system?.sustained && /Неразрушимый Панцирь/i.test(i.name))) sa=Math.max(5,sa+1);
   return Math.min(7, sa);
 }
 

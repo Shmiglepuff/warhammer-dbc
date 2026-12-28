@@ -16,143 +16,7 @@ import {
   _batchCreate, _batchUpdate
 } from "./common.mjs";
 
-function parseRof(rof) {
-  const parts = String(rof || "S/—/—").split("/").map(p => {
-    const s = String(p || "").trim();
-    if (/^[sс]$/i.test(s)) return 1;
-    const n = Number(s.replace(/[^0-9]/g, ""));
-    return Number.isFinite(n) ? n : 0;
-  });
-  return { single: parts[0] || 0, semi: parts[1] || 0, full: parts[2] || 0 };
-}
-
-function parseDmg(dmg) {
-  const raw = String(dmg || "1d10 E").trim();
-  const subMatch = raw.match(/\b[EIRX]\s*\(([^)]+)\)/i);
-  const typeMatch = raw.match(/\b(E|I|R|X)\b/i);
-  const map = { E: "energy", I: "impact", R: "rending", X: "blast" };
-  const cleanFormula = raw
-    .replace(/\s*\([^)]+\)/g, "")
-    .replace(/\s*\b(?:E|I|R|X)(?:\s*\/\s*(?:E|I|R|X))*\b/gi, "")
-    .trim();
-  return {
-    damage: cleanFormula || "1d10",
-    damageType: map[(typeMatch?.[1] || "E").toUpperCase()] || "energy",
-    damageSubtype: subMatch?.[1]?.trim() || ""
-  };
-}
-
-function parseRarity(raw, fallback = 3) {
-  const m = String(raw || "").match(/R\s*(-?\d+)/i);
-  if (m) return Number(m[1]);
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function buildPropResolver(WEAPON_PROPERTIES) {
-  const byName = new Map();
-  for (const [key, def] of Object.entries(WEAPON_PROPERTIES || {})) {
-    byName.set(key.toLowerCase(), key);
-    for (const field of [def?.en, def?.label, def?.name]) {
-      const base = String(field || "").replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
-      if (base) byName.set(base, key);
-    }
-  }
-  const aliases = {
-    "anti-armour": "antiArmour",
-    "power field": "powerField",
-    "very reliable": "veryReliable",
-    "razor sharp": "razorSharp",
-    "twin-linked": "twinLinked",
-    "quantum lock": "quantumLock",
-    "solar flare": "solarFlare",
-    "void-sever": "voidSever"
-  };
-  for (const [a, k] of Object.entries(aliases)) {
-    if (WEAPON_PROPERTIES?.[k]) byName.set(a, k);
-  }
-  return (str) => {
-    const out = [];
-    const seen = new Set();
-    for (const rawTok of String(str || "").split(",")) {
-      const tok = rawTok.trim();
-      if (!tok) continue;
-      const m = tok.match(/^([^(]+?)(?:\s*\(([^)]+)\))?$/);
-      if (!m) continue;
-      const name = m[1].trim().toLowerCase();
-      const key = byName.get(name);
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      const inner = (m[2] || "").trim();
-      const nums = inner.match(/-?\d+/g);
-      const entry = { key, rating: nums?.[0] != null ? Number(nums[0]) : 0, rating2: nums?.[1] != null ? Number(nums[1]) : 0 };
-      out.push(entry);
-    }
-    return out;
-  };
-}
-
-function toWeaponDoc(w, parseProps) {
-  const { damage, damageType, damageSubtype } = parseDmg(w.damage);
-  const isMelee = w.category === "melee" || /melee|ближн/i.test(String(w.weaponClass || ""));
-  const rof = isMelee ? { single: 0, semi: 0, full: 0 } : parseRof(w.rof);
-  const rNum = parseRarity(w.rarity, 3);
-  const rawClip = String(w.clip ?? "").trim();
-  const isInfClip = rawClip === "∞";
-  const clipNum = isInfClip ? 0 : (Number(rawClip.replace(/[^0-9]/g, "")) || 0);
-  const propsStr = Array.isArray(w.properties) ? w.properties.join(", ") : String(w.properties || "");
-  const weaponProps = parseProps(propsStr);
-  const rangeVal = isMelee
-    ? (Number(String(w.reach || "1").match(/\d+(?:\.\d+)?/)?.[0]) || 1)
-    : (Number(String(w.range || "0").match(/\d+/)?.[0]) || 0);
-  const clsRaw = String(w.weaponClass || "");
-  const weaponClass = isMelee
-    ? "melee"
-    : (/heavy|тяж/i.test(clsRaw) ? "heavy"
-      : (/pistol|пистол/i.test(clsRaw) ? "pistol"
-        : (/thrown|гран|метат/i.test(clsRaw) ? "thrown" : "basic")));
-  const folder = isMelee ? "Некроны · Ближний бой" : "Некроны · Стрелковое";
-  const metaBits = [
-    isMelee && w.grip ? `Хват ${w.grip}` : "",
-    isMelee && w.reach ? `Досяг. ${w.reach}` : "",
-    isInfClip ? "Боезапас ∞" : "",
-    propsStr
-  ].filter(Boolean).join(" · ");
-
-  return {
-    name: w.name,
-    type: "weapon",
-    img: isMelee ? "systems/warhammer-dbc/assets/necron-icons/ic-enmitic.webp" : "systems/warhammer-dbc/assets/necron-icons/ic-tesla.webp",
-    folder,
-    system: {
-      book: "necrons",
-      source: w.source || "Liber Aeternum · Гл. V",
-      weaponClass,
-      weaponType: "exotic",
-      range: rangeVal,
-      reach: isMelee ? rangeVal : 0,
-      balance: isMelee ? (Number(w.balance) || 0) : 0,
-      grips: isMelee ? String(w.grip || "") : "",
-      rof_single: rof.single,
-      rof_semi: rof.semi,
-      rof_full: rof.full,
-      damage,
-      damageType,
-      damageSubtype,
-      penetration: Number(w.pen) || 0,
-      magazineCur: clipNum,
-      magazineMax: clipNum,
-      reload: isMelee ? "—" : String(w.reload || "½"),
-      availability: rNum,
-      quality: "common",
-      special: metaBits,
-      weaponProps,
-      rangeBands: [],
-      description: String(w.description || w.desc || "")
-    }
-  };
-}
-
+import { parseDmg, parseRarity, buildPropResolver, toWeaponDoc } from "../../constants/necrons/weapon-docs.mjs";
 function toGrenadeDoc(g, parseProps) {
   const desc = String(g.desc || g.description || "");
   const dmgMatch = desc.match(/(\d+d\d+(?:\s*\+\s*\d+)?\s*(?:E|I|R|X)(?:\([^)]+\))?)/i);
@@ -260,8 +124,8 @@ function toTechPowerDoc(p) {
       branch: p.branch || "",
       action: p.action || "Полудействие",
       range: p.range || "—",
-      cost: Number(p.cost) || 1,
-      cognitionCost: Number(p.cost) || 1,
+      cost: Number(p.cost ?? 1),
+      cognitionCost: Number(p.cost ?? 1),
       process: Number(p.process) || 0,
       cryptekCR: Number(p.cr) || 1,
       cryptekTag: p.tag || "theorem",
@@ -337,10 +201,10 @@ function toShipComponentDoc(c) {
       description: desc,
       notes: "",
       essential: ["drive", "voidShield", "bridge", "quarters", "augur"].includes(kind),
-      external: false,
+      external: /External/.test(desc),
       damaged: false,
-      lcBonus: firstInt(desc, /\bLC\s*\(\s*(\d+)/i, 0),
-      pcBonus: 0,
+      lcBonus: firstInt(desc, /\bLC\s*\(\s*\+?(\d+)/i, 0),
+      pcBonus: firstInt(desc, /\bPC\s*\(\s*(\d+)/i, 0),
       modChar: kind === "augur" ? "detection" : "",
       modValue: dt,
       augurRange: kind === "augur" ? wRng : 0,
@@ -413,12 +277,71 @@ function toVoidshipHullDoc(v) {
   };
 }
 
+// Идемпотентное обновление поставляемых компендиумов. Мировые предметы и копии игроков не затрагиваются.
+export function patch920(doc,want,original,core=false) {
+  const f=doc.flags?.["warhammer-dbc"];
+  if (f?.lockSync || f?.manualFields || doc.name!==want.name || (want.type && doc.type!==want.type)) return {};
+  const old=doc.toObject?.().system || doc.system || {};
+  const s=want.system, patch={};
+  if (!s || s.book!=="necrons") return patch;
+  const eq=(v,b)=>JSON.stringify(v)===JSON.stringify(b);
+  const set=(k,v)=>{ if (v!==undefined && !eq(old[k],v)) patch["system."+k]=v; };
+  if (old.book!=="necrons") {
+    const elite=((s.source || "").startsWith("Элитный архетип") && old.source===s.source) ||
+      ((s.specialization||"").startsWith("Элитный архетип") && old.specialization===s.specialization && !old.book);
+    const aug=doc.type==="implant" && old.category==="necrodermal" && old.book==="noctis";
+    const blank=core && !old.source && !old.description && !old.benefit && !old.book;
+    if (!elite && !aug && !blank) return patch;
+    set("book","necrons");
+    if (blank) for (const k of ["description","benefit","source"]) set(k,s[k]);
+    if (!aug) return patch;
+    if (!old.source) set("source",s.source);
+    // В ранних компендиумах 15 узлов сохранили текст Liber Noctis.
+    // Сверяем каждое поле с исходной версией, как при повторном входе.
+  }
+  if (original) for (const [k,v] of Object.entries(original)) if (eq(old[k],v)) set(k,s[k]);
+  if (doc.type==="weapon" && Array.isArray(old.weaponProps) && s.weaponProps?.some(p=>p.key==="arc" && p.rating2Text)) {
+    const next=old.weaponProps.map(p=>{
+      const arc=s.weaponProps.find(v=>v.key==="arc" && v.rating===p.rating && v.rating2===p.rating2);
+      if (p.key!=="arc" || p.rating2Text || !arc?.rating2Text || !String(old.special||"").includes(arc.rating2Text)) return p;
+      return {...p,rating2Text:arc.rating2Text};
+    });
+    set("weaponProps",next);
+  }
+  if (doc.type==="techPower" && s.cost===0 && old.cost===1 && old.cryptekTag===s.cryptekTag) {
+    set("cost",0);
+    if (old.cognitionCost===1) set("cognitionCost",0);
+  }
+  return patch;
+}
+
+async function repair920(libraries,core) {
+  const {ORIGINAL}=await import("../../constants/necrons/v920.mjs");
+  const names=new Set(core.map(d=>d.name));
+  for (const [key,list] of Object.entries(libraries)) {
+    const pack=game.packs.get("warhammer-dbc."+key);
+    if (!pack) continue;
+    const byName=new Map(list.map(d=>[d.name,d]));
+    const updates=[];
+    for (const doc of await pack.getDocuments()) {
+      const want=byName.get(doc.name);
+      if (!want) continue;
+      const diff=patch920(doc,want,ORIGINAL[doc.name],names.has(doc.name));
+      if (Object.keys(diff).length) updates.push({_id:doc.id,...diff});
+    }
+    if (!updates.length) continue;
+    await _unlockPack(pack);
+    await _batchUpdate(Item,updates,pack);
+    seedMode.changed+=updates.length;
+  }
+}
+
 export function registerNecronsSeeder() {
   registerSeeder("necrons", [
     "necrons/core.mjs", "necrons/chargen.mjs", "necrons/talents.mjs",
     "necrons/elites.mjs", "necrons/elites-necrosmith.mjs", "necrons/arsenal.mjs",
     "necrons/arcana.mjs", "necrons/arcana-powers.mjs", "necrons/augments.mjs",
-    "necrons/bestiary.mjs", "necrons/ships.mjs", "elite-archetypes.mjs",
+    "necrons/weapon-docs.mjs", "necrons/v920.mjs", "necrons/bestiary.mjs", "necrons/ships.mjs", "elite-archetypes.mjs",
     ...CATALOG_WATCH_FILES
   ], async () => {
     if (!game.user.isGM) return;
@@ -463,6 +386,13 @@ export function registerNecronsSeeder() {
       ...SHIPS.NECRON_SHIP_COMPONENTS.map(toShipComponentDoc)
     ];
 
+    const {NECRO_IMPLANTS}=await import("../../constants/necro-implants.mjs");
+    await repair920({
+      traits:[...ELITE_TRAITS_LIBRARY.filter(t=>necEliteNames.has(t.folder)),...CORE.NECRON_CORE_TRAITS_LIBRARY],
+      talents:[...ELITE_TALENTS_LIBRARY.filter(t=>necEliteNames.has(t.folder)),...TAL.NECRON_TALENT_ITEMS],
+      implants:NECRO_IMPLANTS,weapons:weaponDocs,"tech-powers":powerDocs,"ship-components":shipDocs,
+      shields:ARS.NECRON_SHIELDS.map(t=>({name:t.name,type:"forcefield",system:{book:"necrons",ratingMax:t.rating}}))
+    },CORE.NECRON_CORE_TRAITS_LIBRARY);
     const failures = [];
     for (const [packId, list, syncKeys, defType] of [
       ["warhammer-dbc.weapons", weaponDocs, WEAPON_SYNC_KEYS, "weapon"],

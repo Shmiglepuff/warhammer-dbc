@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../../constants/necrons/runtime.mjs";
 // module/data/derived/character/context.mjs
 // Stage 1: нормализация коллекций, индексация предметов за один проход,
 // расовые замки, бонусы Безумия/Порчи, активные препараты, предварительный
@@ -158,7 +159,7 @@ export function buildCharacterContext(actor, system = actor.system) {
   // Сохранённое значение повысится только от покупок Psy Rating. Не
   // записываем бонус черты в источник и не накапливаем его при пересчёте.
   const psy = system.psyker;
-  if (psy && (elitePR || psy.eliteBonus)) {
+  if (psy && (elitePR || psy.eliteBonus || aet(actor,"pr") || aet(actor,"mute") || psy.beforeElite!=null)) {
     const source = actor?._source?.system?.psyker;
     const raw = source && source !== psy ? source.rating
       : (psy.rating === psy.eliteTotal ? psy.beforeElite : psy.rating);
@@ -166,7 +167,8 @@ export function buildCharacterContext(actor, system = actor.system) {
     psy.eliteBonus = elitePR;
     psy.rating = psy.eliteTotal = psy.beforeElite + elitePR;
   }
-  const psyBasePR = Number(psy?.rating) || 0;
+  const psyBasePR = aet(actor,"mute") ? 0 : Math.max(0,(Number(psy?.rating)||0) + Math.max(-6,aet(actor,"pr")));
+  if (psy && (aet(actor,"mute") || aet(actor,"pr"))) psy.rating=psy.eliteTotal=psyBasePR;
   let psySustainedCost = 0;
   for (const it of buckets.psychicPower) {
     if (it.system?.isSustained && !it.system?.cycleFree) {

@@ -1,3 +1,10 @@
+import { redirect } from "../../necrons/reactions.mjs";
+import { corrodedHit,canoptekHit,shieldEcho } from "../../necrons/passives.mjs";
+import { applyIncoming,physicalHit,modifier as aet } from "../../constants/necrons/runtime.mjs";
+import { remove as clearEffect } from "../../necrons/effects.mjs";
+import { isShard, shardFor } from "../../necrons/shard.mjs";
+import { combatKey } from "../../necrons/reconstruction.mjs";
+import { gauss, extraDice, afterHit, scar } from "../../necrons/hit.mjs";
 import { interceptChaosShield } from "../../elite/chaos-shield.mjs";
 import { arenaAttacker, pendingArena, settleArena, arenaNote } from "../../elite/wych-arena.mjs";
 // module/combat/damage/apply-character.mjs
@@ -15,7 +22,7 @@ import { chatMode, applyChatMode, actorItemsArray } from "../../helpers/utils.mj
 import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { isHelmetOffEffective, resolveActorPowerArmour } from "../../constants/power-armour-history.mjs";
-import { rollActiveShield } from "./shield-roll.mjs";
+import { rollActiveShield, rollQuantumShell } from "./shield-roll.mjs";
 import { LOCATION_TO_ARMOR, SIDE_RU, vehicleSideFrom, calculateDamageAbsorption } from "./absorption.mjs";
 import { applyDamageToHorde, resolveDamageAttacker } from "./apply-horde.mjs";
 import {
@@ -47,6 +54,22 @@ const pendingDamage = new WeakMap();
 
 /** Применить урон к актору (маршрутизирует технику и Орду в профильные обработчики). */
 export async function applyDamageToActor(actor, damageData = {}) {
+  if((aet(actor,"solarWall")||aet(actor,"fusion"))&&physicalHit(damageData)){
+    if(aet(actor,"solarWall")&&!damageData.isMelee&&!damageData.blast&&!damageData.blastRating)return {netDamage:0,blocked:true};
+    const ib=aet(actor,"fusion");
+    if(ib&&actor.isOwner&&actor.system.wounds?.value>0){
+      const {restore}=await import("../../necrons/effects.mjs");
+      await restore(actor,2);
+      damageData={...damageData,rawDamage:Math.max(0,Number(damageData.rawDamage)-ib)};
+    }
+  }
+  if(!damageData.reflected && (aet(actor,"mirror")||aet(actor,"evade"))) {
+    const outcome=await redirect(actor,damageData,resolveDamageAttacker(damageData));
+    if(outcome) {
+      if(outcome.dest)await applyDamageToActor(outcome.dest,outcome.data);
+      return {netDamage:0,blocked:true,redirected:outcome.dest?.uuid};
+    }
+  }
   if (actor.type === "vehicle") {
     const VEH_PARTS = ["Ходовая", "Корпус", "Орудие", "Башня"];
     let side = damageData.side, autoSide = "";
@@ -75,6 +98,24 @@ export async function applyDamageToActor(actor, damageData = {}) {
 }
 
 async function applyCharacterHit(actor, damageData) {
+  const sourceActor=resolveDamageAttacker(damageData);
+  if (sourceActor)damageData=corrodedHit(sourceActor,actor,damageData);
+  const warpAttack=damageData.fromPsy || damageData.warpWeapon || damageData.force || damageData.daemonic;
+  if (!damageData.unsoakable && (aet(actor,"invulnerable") || (aet(actor,"avatar") && !warpAttack && !damageData.hasDistortion && !damageData.antiCtan))) return {netDamage:0,blocked:true};
+  if (!damageData.unsoakable && (aet(actor,"avatar") || warpAttack && aet(actor,"antiWarp"))) damageData={...damageData,rawDamage:Math.ceil(damageData.rawDamage/2)};
+  if (warpAttack && aet(actor,"warpSoak")) damageData={...damageData,rawDamage:Math.max(0,damageData.rawDamage-aet(actor,"warpSoak"))};
+  if (aet(actor,"damp")) {
+    const next=applyIncoming(actor,damageData);
+    if (next.rawDamage!==damageData.rawDamage) await clearEffect(actor,e=>e.mods?.damp);
+    damageData=next;
+  } else damageData=applyIncoming(actor,damageData);
+  const nc=actor.flags?.["warhammer-dbc"]?.necron || {};
+  if (isShard(actor)) damageData={...damageData,corrosive:false,corrosiveRating:0,corrosiveFormula:"",toxicRating:0};
+  if (actor.system?.race==="ctan" && (actor.flags?.["warhammer-dbc"]?.shard?.sealed || actor.flags?.["warhammer-dbc"]?.shard?.collapse)) return {netDamage:0,blocked:true};
+  if (nc.shellId==="throne") damageData={...damageData,corrosive:false,corrosiveRating:0,corrosiveFormula:"",entropicRating:0};
+  damageData = await extraDice(actor,damageData);
+  const hull = await rollQuantumShell(actor,damageData);
+  if (hull) damageData = hull.damage;
   let { damageType = "impact", unsoakable = false } = damageData;
   const {
     penetration = 0,
@@ -97,7 +138,7 @@ async function applyCharacterHit(actor, damageData) {
   const system     = actor.system || {};
   const absorption = system.absorption || {};
   let effectiveHitLocation = hitLocation;
-  const preRedirectNotes = [];
+  const preRedirectNotes = hull ? [hull.note] : [];
   const armorKeyInit = LOCATION_TO_ARMOR[effectiveHitLocation] || "body";
   const isJointInit  = effectiveHitLocation === "Сочленение / Шея";
   const isEyeInit    = effectiveHitLocation === "Глаз (Голова)";
@@ -134,7 +175,7 @@ async function applyCharacterHit(actor, damageData) {
   const isEyePre   = effectiveHitLocation === "Глаз (Голова)";
 
   let rearAttack = effDamageData.rearAttack;
-  if (!unsoakable && !warpSoak && !effDamageData.ignoreArmor && absorption.rear && !isJointPre && !isEyePre && rearAttack === undefined) {
+  if (!unsoakable && !warpSoak && !effDamageData.ignoreArmor && (absorption.rear || nc.flowingMode==="bastion") && !isJointPre && !isEyePre && rearAttack === undefined) {
     const DialogV2 = getDialogV2();
     if (DialogV2?.confirm) {
       rearAttack = await DialogV2.confirm({
@@ -167,27 +208,17 @@ async function applyCharacterHit(actor, damageData) {
   // но не меняем Раны, штрафы и экстремальный урон до разрешения защиты.
   const estimateBase = boost ? { ...effDamageForCalc, rawDamage: effDamageForCalc.rawDamage + boost.spent,
     extreme: effDamageForCalc.extreme || boost.extreme } : effDamageForCalc;
-  let estimate = estimateBase;
-  // Гаусс (X) + Экстремальный урон при полном поглощении: 1d5+X E урона вместо 1 (Liber Aeternum).
-  if ((Number(estimate.gaussRating) || 0) > 0 && estimate.extreme && estimate.gaussExtremeRoll === undefined) {
-    let gRoll;
-    if (typeof globalThis.Roll === "function") {
-      const r = await new Roll("1d5").evaluate();
-      gRoll = r.total;
-    } else {
-      gRoll = Math.floor(Math.random() * 5) + 1;
-    }
-    estimate = { ...estimate, gaussExtremeRoll: gRoll };
-  }
+  const estimate = estimateBase;
   const calcOpts = { rearAttack: Boolean(rearAttack) };
   let calc = calculateDamageAbsorption(actor, estimate, calcOpts);
   const { distRating, hasDistortion, armorKey, isRearAttack } = calc;
   let extremeLevel = initialExtremeLevel;
 
   // ── Бросок силового щита ПОСЛЕ Поглощения (стр. 240: только если прошёл непоглощённый урон) ──
-  const skipAllShields = ignoreShield && !hasDistortion;
+  const skipAllShields = ignoreShield && !hasDistortion && actor.system.race!=="ctan";
   const shieldResult = (!skipAllShields && calc.netDamage > 0)
     ? await rollActiveShield(actor, {
+        necHit: damageData,
         skipWarp: sanctified,
         warpWeapon: warpSoak,
         ignoreDome,
@@ -201,8 +232,9 @@ async function applyCharacterHit(actor, damageData) {
     : null;
   const paid = boost && await settleArena(wych, damageData, actor, boost, !!shieldResult?.blocked);
   if (shieldResult?.blocked) {
+    if(shieldResult.chrono)await shieldEcho(actor,sourceActor);
     try { globalThis.Hooks?.callAll?.("warhammer-dbc.combatVfx", { kind: "shield", actorId: actor.id, actorUuid: actor.uuid || "", shieldKind: shieldResult.nature === "warp" ? "warp" : "deflector", blocked: true }); } catch { /* ignore */ }
-    return { netDamage: 0, blocked: true };
+    return { netDamage: 0, blocked: true, overloaded: !!shieldResult.overloaded };
   }
   if (boost && !paid) calc = calculateDamageAbsorption(actor, effDamageForCalc, calcOpts);
   if (paid) {
@@ -222,6 +254,19 @@ async function applyCharacterHit(actor, damageData) {
     armorNotes, extreme: calcExtreme
   } = calc;
   let netDamage = calc.netDamage;
+  if (isShard(actor) && combatKey()) {
+    const s=shardFor(actor);
+    const toxicity=hasDistortion || damageData.antiCtan || penetration>=99;
+    if (s.spheres?.every(v=>!v) && (toxicity || damageData.force || warpSoak || damageData.destroyer)) s.blocked=true;
+    else if (toxicity) {
+      s.pauseEnd=Math.max(s.pauseId===game.combat.id ? s.pauseEnd : 0,game.combat.round+(damageData.antiCtan?2:1));
+      s.pauseId=game.combat.id;
+    }
+    if (toxicity || s.blocked) await actor.setFlag("warhammer-dbc","shard",s);
+  }
+  await scar(actor,damageData,armorKey,armorNotes);
+  if (netDamage > 0 && calcExtreme && rawDamage > totalAbsorption) extremeLevel += gauss(damageData).min;
+  netDamage += await afterHit(actor,damageData,netDamage,armorNotes);
 
   // Аблативная модификация брони/щита (+5 AP, −1 за каждое попадание по прикрытой зоне; приоритет щиту).
   const priorCoating = await degradeAblativeArmorMod(actor, {
@@ -289,6 +334,9 @@ async function applyCharacterHit(actor, damageData) {
   let gotCritical = false;
 
   const actorUpdate = {};
+  if (nc.activeProtocol?.id==="undying_guardian" && nc.activeProtocol.dir==="dir2" && combatKey() && !hasDistortion && penetration<99)
+    actorUpdate["flags.warhammer-dbc.necron.guardRound"]=combatKey();
+  if (nc.reflexCarapace) actorUpdate["flags.warhammer-dbc.necron.reflexCarapace"]=false;
 
   // Аблативные Раны брони (сверхброня, стр. 235) тратятся РАНЬШЕ настоящих и проверки ухода в минус.
   let ablativeLine = "";
@@ -348,7 +396,7 @@ async function applyCharacterHit(actor, damageData) {
   }
 
   // Таланты и силовая броня атакующего/цели при уходе Ран в минус — после Аблативных Ран.
-  const attackerActor = resolveDamageAttacker(damageData);
+  const attackerActor = sourceActor;
   const defTalentIn = talentDamageIn(actor);
   const w3t = resolveWave3TalentDerived(actor);
   if (defTalentIn.oneAgainstAHundred && attackerActor?.type === "horde" && netDamage > 10) {
@@ -357,7 +405,7 @@ async function applyCharacterHit(actor, damageData) {
   }
   const paAttackerCrit = attackerActor ? (resolveActorPowerArmour(attackerActor).critDamageBonus || 0) : 0;
   const hasExplicitCritBonus = damageData.critBonus !== undefined && damageData.critBonus !== null && damageData.critBonus !== "";
-  const effCritBonus = hasExplicitCritBonus ? (Number(critBonus) || 0) : paAttackerCrit;
+  const effCritBonus = (hasExplicitCritBonus ? (Number(critBonus) || 0) : paAttackerCrit) + aet(actor,"critMark");
   if (netDamage > 0 && netDamage > currentWounds) {
     if (effCritBonus) {
       netDamage = Math.max(0, netDamage + effCritBonus);
@@ -438,7 +486,8 @@ async function applyCharacterHit(actor, damageData) {
     const isHeadHit = armorKey === "head";
     const isBodyHit = armorKey === "body";
     const legCritMod = (isLegHit && !damageData.calledShot) ? (Number(absorption.critLegMod) || 0) : 0;
-    const frenzyCritReduce = Math.max(0, Number(absorption.frenzyCritReduce) || 0);
+    const shellCrit=nc.shellId==="throne" ? 3 : nc.shellId==="guard" ? 1 : 0;
+    const frenzyCritReduce = Math.max(0, Number(absorption.frenzyCritReduce) || 0)+shellCrit+(nc.reflexCarapace?5:0);
     const hollowCritMod = (sub === "cr") ? (Number(absorption.hollowBonesCritMod) || 0) : 0;
     const implantZoneCritMod = (isHeadHit ? (Number(absorption.critHeadMod) || 0) : 0)
       + (isBodyHit ? (Number(absorption.critBodyMod) || 0) : 0)
@@ -522,9 +571,14 @@ async function applyCharacterHit(actor, damageData) {
 
     // Антиреген Живого Металла (Liber Aeternum): Melta / Corrosive / Distortion / Крит 5+ блокируют Живой Металл на следующий ход.
     if (actor.system?.race === "necron" && netDamage > 0) {
+      if (newWounds <= 0) {
+        if (currentWounds>0) actorUpdate["flags.warhammer-dbc.necron.beforeFatal"]={value:currentWounds,critical:currentCritical};
+        if (currentWounds<=0 || newCritical>=9 || hasDistortion) actorUpdate["flags.warhammer-dbc.necron.phasePending"]=true;
+        if (hasDistortion || newCritical>=9) actorUpdate["flags.warhammer-dbc.necron.destroyed"]=true;
+      }
       const wpList = String(damageData.weaponProps || "").toLowerCase();
       const blocksLivingMetal = Boolean(
-        damageData.melta || damageData.corrosive || hasDistortion
+        damageData.melta || damageData.corrosive || damageData.corrosiveRating>0 || damageData.haywireStrength>=5 || hasDistortion
         || /\b(melta|corrosive|entropic|distortion)\b/.test(wpList)
         || (gotCritical && newCritical >= 5)
       );
@@ -567,7 +621,7 @@ async function applyCharacterHit(actor, damageData) {
     armorNotes.push(`Адская Живучесть: можно потратить 1 ОБ → +${w3t.hellishResilienceSoak} (Cor.b) к поглощению от этого удара и до конца след. Хода`);
   }
 
-  await applyDrukhariPainOnHit(actor, attackerActor, { pierced, damageData, armorNotes });
+  if (!damageData.enmiticRating) await applyDrukhariPainOnHit(actor, attackerActor, { pierced, damageData, armorNotes });
 
   // Каскад яда осколочного оружия Друкхари (drukhari-splinter.mjs): повторное попадание по отравленной цели.
   let splinterCascadeInfo = null;
@@ -644,6 +698,7 @@ async function applyCharacterHit(actor, damageData) {
     }
   }
 
+  if(netDamage>0 && sourceActor)await canoptekHit(sourceActor,actor,armorAP);
   return postCharacterDamageCardAndFinalize({
     actor, system, damageData, attackerActor, attackerName, weaponName,
     damageType, hitLocation, effectiveHitLocation, penetration, primitive,

@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../constants/necrons/runtime.mjs";
 // module/combat/attack/damage-roll.mjs
 // Этап 3 конвейера атаки: расчёт пробития, модификаторов формулы и броски урона по каждому попаданию.
 
@@ -111,11 +112,15 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   // Психосиловое (стр. 167): +бPR (БАЗОВЫЙ Пси-Рейтинг, не текущий) к урону и Pen, макс +10.
   // Истощающий/Беспощадный Ведьмин Клинок и Empyreal Lance: +бPR только к урону (noForcePen).
   const pr         = actor.system.psyker?.rating ?? 0;
-  const forceBonus = (wp.forcePR && isPsyker) ? Math.min(pr, 10) : 0;
+  const forceBonus = (wp.forcePR && isPsyker && !aet(actor,"warpOff")) ? Math.min(pr, 10) : 0;
   const forcePen   = (tfx.noForcePen || profile.noForcePen) ? 0 : forceBonus;
 
   const condPen = Number(profile.condPen ?? opts.ammoCondPen) || 0;
-  let pen = Math.max(0, effPen0 + (isMelee ? 0 : ammoPenMod) + (modFx?.penMod || 0) + condPen + offPenMod + (qAuto.penMod || 0));
+  let pen = Math.max(0, aet(actor,"pen")+effPen0 + (isMelee ? 0 : ammoPenMod) + (modFx?.penMod || 0) + condPen + offPenMod + (qAuto.penMod || 0));
+  const directive = actor.flags?.["warhammer-dbc"]?.necron?.activeProtocol;
+  const hungry = isMelee && directive?.id === "hungry_void" && directive.dir==="dir2";
+  const stars = !isMelee && directive?.id==="vengeful_stars" && directive.dir==="dir2";
+  if (hungry) pen += 2;
   if ((Number(tfx.penMult) || 1) > 1) pen = Math.round(pen * Number(tfx.penMult));
   const condPenMult = Number(profile.condPenMult);
   if (Number.isFinite(condPenMult) && condPenMult > 0 && condPenMult !== 1) {
@@ -187,20 +192,22 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   const modeDmgMod  = Number(profile.modeDmgMod) || 0;
   const singleShotDmgBonus = (rofMode === "single") ? (Number(profile.singleShotDmgBonus) || 0) : 0;
   const bandDmg     = Number(band?.dmg) || 0;
-  const addSb       = isMelee || (isThrown && !isGrenade);
+  const addSb       = !item?.flags?.["warhammer-dbc"]?.fixedStrength && (isMelee || (isThrown && !isGrenade));
   // Для метательного оружия с явным "+S.b" в формуле не прибавляем sbEff дважды — корректируем лишь дельту (напр. Техника Эльданеша).
   const formulaHasSb = /\bS\.b\b/i.test(String(effDamage || ""));
   const sbFlatAdd    = !addSb ? 0 : (formulaHasSb ? (sbEff - sbRaw) : sbEff);
   const vehSiegeDmg = (actor?.type === "vehicle" && (isMelee || targetIsVehicle))
     ? (Number(actor.system?.derived?.crewTalents?.siegeBonusDmg) || 0)
     : 0;
-  const flatBonus   = tfx.dmg + sbFlatAdd + drawSbAdjust + taintedAdd + bftbgBonus + vehSiegeDmg
+  const flatBonus   = (item?.system?.damageType==="energy"?aet(actor,"energy"):0)+aet(actor,"damage")+tfx.dmg + sbFlatAdd + drawSbAdjust + taintedAdd + bftbgBonus + vehSiegeDmg
     + (isMelee ? 0 : ammoDmgMod) + condDmg + modeDmgMod + singleShotDmgBonus + forceBonus + bandDmg + offDmgMod
     + (modFx?.damageMod || 0) + (qAuto.damageMod || 0);
 
   // Защита: убираем тип урона, если он по ошибке попал в формулу ("1d10+4 R",
   // "1d10+3 E(Ls)", "1d10 C" → "1d10+4" / "1d10+3" / "1d10"), иначе new Roll() падает.
   let rawDmg = String(effDamage || "").replace(/\s+[REIXCРЕИ](?:\([^)]*\))?\s*$/i, "").trim();
+  if(aet(actor,"d5")) rawDmg+="+1d5";
+  if(aet(actor,"d10") && /energy/i.test(item?.system?.damageType||"")) rawDmg+="+1d10";
   // Unarmed Warrior / Master: безоружные атаки 1d5 → 1d10.
   if (tfx.unarmedD10 && /\b1d5\b/i.test(rawDmg)) {
     rawDmg = rawDmg.replace(/\b1d5\b/i, "1d10");
@@ -301,7 +308,8 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
 
   if (!noDamage && hit && hitsCount > 0 && (effDamage || isMelee)) {
     for (let i = 0; i < hitsCount; i++) {
-      const hitFormula = i === 0 && firstHitFormula ? firstHitFormula : dmgFormula;
+      const baseFormula = i === 0 && firstHitFormula ? firstHitFormula : dmgFormula;
+      const hitFormula = hungry ? baseFormula.replace(/(\d+d\d+)\b/gi,"$1r<=2") : baseFormula;
       let dmgRoll = await new Roll(hitFormula).evaluate();
       allRolls.push(dmgRoll);
 
@@ -355,7 +363,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
               if (effRes > r.result) dieAddBonus += (effRes - r.result);
               if (effRes >= thr) hasExtreme = true;
               if (r.result >= 7) deflagrateHit = true;
-              if (wp.arcRating > 0 && r.result >= wp.arcRating) arcTriggers += 1;
+              if (wp.arcRating > 0 && r.result >= (stars ? Math.max(5,wp.arcRating-1) : wp.arcRating)) arcTriggers += 1;
               if (effRes < lowestDie) lowestDie = effRes;
             }
           }
@@ -364,7 +372,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
 
       // Доп. кубы Меткого — только к первому попаданию.
       // Эльдарское Меткое: на 5 СУ 1-й доп. куб может дать Экстремальный урон, на 6+ СУ — оба.
-      let total     = dmgRoll.total + dieAddBonus + hitTalentFormulaDmg;
+      let total     = (hungry ? 3 : 0) + dmgRoll.total + dieAddBonus + hitTalentFormulaDmg;
       let bonusNote = 0;
       if (i === 0 && accurateDice > 0) {
         const bRoll = await new Roll(`${accurateDice}d${accDieFaces}`).evaluate();
@@ -399,7 +407,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       let arcNote = 0;
       let arcFormulaUsed = "";
       if (wp.arcRating > 0 && arcTriggers > 0) {
-        const specArc = String(item.system?.special || "").match(/Arc\s*\(2\)\s*:\s*(\d+d\d+(?:\s*[+-]\s*\d+)?)/i)?.[1];
+        const specArc = String(item.system?.special || "").match(/Arc\s*\(\s*\d+\s*(?:\/|\)\s*:)\s*(\d+d\d+(?:\s*[+-]\s*\d+)?)/i)?.[1];
         const rawArcF = (typeof wp.arcDamage === "string" && wp.arcDamage.trim())
           ? wp.arcDamage.trim()
           : (specArc || (Number(wp.arcDamage) > 0 ? `${Number(wp.arcDamage)}d10` : "2d10"));
@@ -446,7 +454,10 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       // Замена 1 куба урона на число Успехов (стр. 34): подсказываем возможную прибавку.
       const dosSwapGain = (Number.isFinite(lowestDie) && deg > lowestDie) ? (deg - lowestDie) : 0;
       const arena = arenaDice && arenaRoll(actor, item, arenaDice, total, Number(profile.extraExtremeLevel) || 0);
+      const faces = (dmgRoll.dice || dmgRoll.terms || []).filter(t => t.faces).flatMap(t =>
+        (t.results || []).filter(r => r.active !== false && !r.discarded).map(r => Number(r.result)));
       damageRolls.push({
+        diceCount: faces.length, maxDie: Math.max(0,...faces),
         ...(arena ? { arena } : {}),
         total, extremeLevel, hasExtreme, critEffect, bonusNote, executionerShot, deflagrateNote,
         arcNote, arcTriggers, arcFormulaUsed, nightMaskApplied, nightMaskBonus,

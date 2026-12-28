@@ -1,3 +1,4 @@
+import { nextModifier,skillRoll } from "../necrons/reactions.mjs";
 import { bloodDancer } from "../elite/wych.mjs";
 import { talentTestMods } from "../constants/talent-mechanics.mjs";
 import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
@@ -7,7 +8,7 @@ import { MELEE_STANCES, BALANCE_PARRY_MOD, weaponEffectiveBalance } from "../con
 import { qualityEffects } from "../constants/quality.mjs";
 import { handWeaponIds }  from "./hand-shield.mjs";
 import { _degWord }       from "../helpers/utils.mjs";
-import { evalTest, rollTest, testOpts, testNotes } from "../helpers/test.mjs";
+import { evalTest, testOpts, testNotes } from "../helpers/test.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "./weapon-properties.mjs";
 import { getModEffects, mergeWeaponPropEntries }  from "./weapon-mods.mjs";
 import { rollIcon }       from "../constants/roll-icons.mjs";
@@ -155,9 +156,9 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1, gro
   const holoBonus  = isWalker ? 0 : (roller.system.holoField?.dodgeBonus ?? 0);
   const fieldNimbleBonus = isWalker ? 0 : (Number(roller.system.fieldNimble) || 0);
   const sit        = _evadeSituational(roller, "ag", "dodge");
-  const threshold  = agTotal + rankBonus + skillMisc + stBonus + armorAgiMod + walkerPen + extraMod + cloneBonus + holoBonus + fieldNimbleBonus + sit.mod;
+  const threshold  = agTotal + rankBonus + skillMisc + stBonus + armorAgiMod + walkerPen + extraMod + cloneBonus + holoBonus + fieldNimbleBonus + sit.mod + await nextModifier(roller);
 
-  const test     = await rollTest(threshold, { ...testOpts(roller, "ag"), mode: sit.mode });
+  const test     = await skillRoll(roller,threshold, { ...testOpts(roller, "ag"), mode: sit.mode },true);
   if (test.success && sit.bonusDeg) test.deg += sit.bonusDeg;
   if (test.success && sit.degX2) test.deg *= 2;
   const rv       = test.roll.total;
@@ -538,9 +539,9 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, {
   const modParryBonus = parryWeapon ? (Number(modFx.parryMod) || 0) : 0;
   const crossblockBonus  = dualParry.crossblockActive ? dualParry.crossblockBonus : 0;
   const maineGaucheBonus = dualParry.maineGaucheActive ? dualParry.maineGaucheBonus : 0;
-  const threshold = parryCharTotal + rankBonus + skillMisc + (balanceMod ?? 0) + qTestMod + stBonus + defBonus + modAtkBonus + modParryBonus + crossblockBonus + maineGaucheBonus + walkerPen + extraMod + armsMod + sit.mod;
+  const threshold = parryCharTotal + rankBonus + skillMisc + (balanceMod ?? 0) + qTestMod + stBonus + defBonus + modAtkBonus + modParryBonus + crossblockBonus + maineGaucheBonus + walkerPen + extraMod + armsMod + sit.mod + await nextModifier(roller);
 
-  const test     = await rollTest(threshold, { ...testOpts(roller, parryCharKey), mode: sit.mode });
+  const test     = await skillRoll(roller,threshold, { ...testOpts(roller, parryCharKey), mode: sit.mode },true);
   if (test.success && sit.bonusDeg) test.deg += sit.bonusDeg;
   if (test.success && sit.degX2) test.deg *= 2;
   const rv       = test.roll.total;

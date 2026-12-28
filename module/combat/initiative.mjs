@@ -1,3 +1,4 @@
+import { modifier as fleetModifier } from "../constants/necrons/runtime.mjs";
 import { xenoOwned } from "../elite/xenos-passives.mjs";
 // module/combat/initiative.mjs
 // ─────────────────────────────────────────────────────────────────────────────
@@ -228,7 +229,7 @@ export function initiativePlan(actor) {
   // Пустотный корабль (Книга Пустоты v.2): 1d10 + бонус Обнаружения (DT).
   if (actor.type === "ship") {
     const dt = Number(actor.system?.derived?.dt ?? actor.system?.derived?.chars?.detection ?? actor.system?.detection) || 0;
-    const dtBonus = Math.floor(Math.max(0, dt) / 10);
+    const dtBonus = Math.floor(Math.max(0, dt) / 10)+fleetModifier(actor,"initiative");
     return { dice: "1d10", bonus: dtBonus, tie: Math.min(999, Math.max(0, dt)) / 1000, tieLabel: "DT", parts: [`DT ${dt} (бонус +${dtBonus})`] };
   }
   if (actor.type === "vehicle") {

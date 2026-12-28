@@ -1,3 +1,5 @@
+import { modifier as aet,defectCount } from "../constants/necrons/runtime.mjs";
+import { release } from "./effects.mjs";
 // module/necrons/cryptek-tab.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  Вкладка «КРИПТЕК» (Liber Aeternum, Гл. IV & VII) — заменяет «ТЕХ» для Некронов-Криптеков.
@@ -35,6 +37,13 @@ const post = (actor, title, body, rolls = []) => ChatMessage.create(applyChatMod
 
 const DISC_BY_ID = Object.fromEntries(Object.values(CRYPTEK_DISCIPLINES).map(d => [d.id, d]));
 
+function actualCost(item) {
+  const s=item?.system || {};
+  if (s.book==="necrons" && Number(s.cost)===1 && !item.flags?.[SYS]?.lockSync && !item.flags?.[SYS]?.manualFields &&
+    [...ALL_CRYPTEK_POWERS,...CRYPTEK_ANTITHETICS].some(p=>p.cost===0 && (p.fullName||p.name)===item.name)) return 0;
+  return Math.max(0,Number(s.cost ?? s.cognitionCost ?? 1));
+}
+
 export function cryptekState(actor) {
   const f = actor?.getFlag?.(SYS, "cryptek") || {};
   const nf = actor?.getFlag?.(SYS, "necron") || {};
@@ -44,7 +53,7 @@ export function cryptekState(actor) {
   const pulsesMax = computeMaxCalculationPulses(actor, cr);
   const rawFocus = String(f.focus || "comm");
   const focus = ({ standard: "comm", good: "comm", master: "best" }[rawFocus]) || rawFocus;
-  const focusObj = CRYPTEK_FOCUS_LEVELS.find(x => x.id === focus) || CRYPTEK_FOCUS_LEVELS[1];
+  const focusObj = aet(actor,"focusOff") ? {name:"Сбой фокуса",mod:0} : CRYPTEK_FOCUS_LEVELS.find(x => x.id === focus) || CRYPTEK_FOCUS_LEVELS[1];
 
   const powers = (actor?.items ? [...actor.items] : [])
     .filter(i => i.type === "techPower" && (i.system?.cryptekCR || i.system?.cryptekTag || DISC_BY_ID[i.system?.discipline] || i.system?.discipline === "antithetic" || i.system?.source === NECRON_SRC || i.getFlag?.(SYS, "cryptekPower")))
@@ -61,8 +70,11 @@ export function cryptekState(actor) {
         discName: disc === "antithetic" ? "Антитетика (Запретные)" : (discObj?.name || disc),
         branch: String(s.branch || ""),
         cr: Math.max(1, Number(s.cryptekCR) || 1),
-        cost: Math.max(0, Number(s.cost ?? s.cognitionCost) || 1),
-        process: proc,
+        cost: actualCost(i),
+        passive: s.cryptekTag === "axiom" || s.test === "—",
+        xp: Number(s.xp) || 0, prereq: s.prereq || "",
+        process: proc+Number(sustained && !!i.flags?.[SYS]?.excess),
+        canSwitch:!!(sustained && i.flags?.[SYS]?.aeternumCast?.switchable),
         sustained,
         isAntithetic: disc === "antithetic" || s.cryptekTag === "antithetic",
         action: String(s.action || "Полудействие"),
@@ -73,25 +85,28 @@ export function cryptekState(actor) {
     });
 
   const activeProcesses = powers.filter(p => p.sustained).map(p => ({ id: p.id, name: p.name, cost: p.process }));
-  const procUsed = activeProcesses.reduce((acc, p) => acc + p.cost, 0);
+  const reserved = activeProcesses.reduce((acc, p) => acc + p.cost, 0);
+  const procUsed = activeProcesses.length;
   const nodalSpent = Math.max(0, Math.min(nodalMax, Number(f.nodalSpent) || 0));
-  const nodalAvail = Math.max(0, nodalMax - procUsed - nodalSpent);
+  const nodalAvail = Math.max(0, nodalMax - reserved - nodalSpent);
   const pulsesSpent = Math.max(0, Math.min(pulsesMax, Number(f.pulsesSpent) || 0));
   const pulsesAvail = Math.max(0, pulsesMax - pulsesSpent);
   const szeras = Array.isArray(f.szeras) ? f.szeras : [];
   const workshopRank = Math.max(1, Math.min(4, Number(f.workshopRank) || 1));
 
   return {
+    brokenFocus:!!aet(actor,"focusOff"),alternative:!!f.alternative, manualArea:!!f.manualArea, bonusCR:aet(actor,"cr"),
     cr,
     nodalMax, nodalSpent, nodalAvail,
-    procMax, procUsed, activeProcesses,
+    procMax, procUsed, reserved, activeProcesses,
     pulsesMax, pulsesSpent, pulsesAvail,
     focus, focusObj,
     chair: String(f.chair || "none"),
     oversight: Math.max(0, Math.min(3, Number(nf.triarchOversight ?? f.oversight) || 0)),
     inTomb: Boolean(f.inTomb),
-    forcing: Boolean(f.forcing),
-    conclaveSync: Boolean(f.conclaveSync),
+    forcing: Boolean(f.forcing), forceTwo: Boolean(f.forceTwo),
+    conclaveSync: Boolean(f.conclaveSync), twoAssistants: Boolean(f.twoAssistants),
+    atNode: Boolean(f.atNode), swapSkill: Boolean(f.swapSkill),
     pariahTitle: Boolean(f.pariahTitle),
     hierotekRelay: Boolean(f.hierotekRelay),
     livingMetal: Math.max(0, Number(nf.livingMetal ?? f.livingMetal) || 0),
@@ -101,29 +116,47 @@ export function cryptekState(actor) {
   };
 }
 
-function cryptekSkill(actor) {
-  const tu = Number(actor?.system?.skills?.techUse?.total) || 0;
+function cryptekSkill(actor, test = "", swap = false) {
+  const skill = actor?.system?.skills || {};
   const g = actor?.system?.groupSkills || {};
-  const ca = [...(g.trade || []), ...(g.scholasticLore || []), ...(g.forbiddenLore || [])]
-    .find(s => /криптек|cryptek/i.test(String(s?.specialty || s?.name || "")));
-  const caTotal = Number(ca?.total) || 0;
-  if (caTotal > tu) return { total: caTotal, label: "Искусства Криптеков" };
-  return { total: tu, label: "Tech-Use (I)" };
+  const lore = [...(g.scholasticLore || []), ...(g.forbiddenLore || []), ...(g.trade || [])];
+  const find = re => Number(lore.find(s => re.test(String(s.specialty || s.name || "")))?.total || 0);
+  const tu = { total: Number(skill.techUse?.total || 0), label: "Tech-Use (I)" };
+  const ca = { total: find(/криптек|cryptek/i), label: "Искусства Криптеков" };
+  const best = (a,b) => a.total >= b.total ? a : b;
+  if (!test) return best(tu, ca);
+  if (/Astromancy/i.test(test)) return best(tu,{total:find(/астромант|astromancy/i),label:"Astromancy"});
+  if (/\/ Logic/i.test(test)) return best(tu,{total:Number(skill.logic?.total || 0),label:"Logic"});
+  if (/Medicae \//i.test(test)) return best(ca,{total:Number(skill.medicae?.total || 0),label:"Medicae"});
+  if (/^FL /i.test(test)) return {total:find(/к.?тан|c.?tan/i),label:"Forbidden Lore (C'tan)"};
+  if (/Tech.Use.*\/.*Cryptek Arts/i.test(test)) return best(tu,ca);
+  const usesCa = /^Cryptek Arts/i.test(test);
+  const chosen = usesCa !== swap ? ca : tu;
+  return swap ? {total:chosen.total - 10,label:chosen.label + " (замена −10)"} : chosen;
+}
+
+// Liber Aeternum 104–105, 144. Базовый CR отвечает за доступ, эффективный — за тест.
+export function cryptekModifiers(st) {
+  const forcing = st.forcing ? (st.forceTwo ? 2 : 1) : 0;
+  const assistants = st.conclaveSync ? (st.twoAssistants ? 2 : 1) : 0;
+  const steps = Math.min(2, forcing + Number(st.inTomb) + Number(assistants === 2) + (st.bonusCR||0));
+  const rank = Math.min(6, st.cr + steps);
+  const mod = 10 * (Number(st.inTomb) + assistants) + Math.max(0, st.cr + steps - 6) * 5;
+  return { rank, mod, forcing };
 }
 
 export function buildCryptekTabContext(actor) {
   const st = cryptekState(actor);
-  const ib = Math.max(1, ch(actor, "int", "bonus"));
   const sk = cryptekSkill(actor);
-  const crBonus = st.cr * 3;
-  const condMod = (st.forcing ? 10 : 0) + (st.conclaveSync ? 10 : 0);
+  const { rank, mod: condMod } = cryptekModifiers(st);
+  const crBonus = rank * 3;
   const castThreshold = sk.total + crBonus + st.focusObj.mod + condMod;
   const stepObj = CRYPTEK_ASCENSION_STEPS.find(s => s.cr === st.cr) || CRYPTEK_ASCENSION_STEPS[0];
 
   const nodalPips = [];
   for (let i = 0; i < st.nodalMax; i++) {
     if (i < st.nodalAvail) nodalPips.push({ state: "avail", tip: "Свободный Нодальный Заряд" });
-    else if (i < st.nodalAvail + st.procUsed) nodalPips.push({ state: "reserved", tip: "Зарезервирован активным Процессом" });
+    else if (i < st.nodalAvail + st.reserved) nodalPips.push({ state: "reserved", tip: "Зарезервирован активным Процессом" });
     else nodalPips.push({ state: "spent", tip: "Потраченный Нодальный Заряд" });
   }
   const pulsePips = Array.from({ length: st.pulsesMax }, (_, i) => ({
@@ -150,7 +183,7 @@ export function buildCryptekTabContext(actor) {
     skillLabel: sk.label,
     castThreshold,
     focusModStr: st.focusObj.mod ? `${st.focusObj.mod > 0 ? "+" : ""}${st.focusObj.mod}` : "",
-    nodalRegen: st.inTomb ? st.nodalMax : ib,
+    nodalRegen: st.atNode ? st.nodalMax : st.cr * 2,
     nodalPips,
     pulsePips,
     activeChair,
@@ -174,51 +207,75 @@ const setFlag = (actor, patch) => {
 
 async function rollOverload(actor, colOverride = null) {
   const st = cryptekState(actor);
-  const col = colOverride || (st.forcing ? "severe" : (st.cr >= 4 ? "paradox" : "minor"));
+  const { rank } = cryptekModifiers(st);
+  const col = colOverride || (rank >= 6 ? "paradox" : (st.forcing || rank >= 4 ? "high" : "minor"));
   const r = await new Roll("1d10").evaluate();
   const entry = lookupMatrixOverload(r.total, col);
-  const colLabel = col === "paradox" ? "Парадокс Реальности (Крупн.)" : (col === "severe" ? "Перегрузка Матрицы (Средн.)" : "Локальный Сбой (Мал.)");
+  const colLabel = col === "paradox" ? "Парадокс Реальности (Крупн.)" : (col === "high" ? "Перегрузка Матрицы (Средн.)" : "Локальный Сбой (Мал.)");
   await post(actor, `Перегрузка Матрицы · ${colLabel}`,
     `<div class="roll-threshold">1d10: <b>${r.total}</b> · Колонка: <b>${esc(colLabel)}</b></div>
      <div class="roll-outcome"><span class="roll-failure">${esc(entry?.title || entry?.name || "Сбой")}:</span> ${esc(entry?.effect || entry?.text || "")}</div>`, [r]);
+  if(entry&&actor.isOwner&&await DialogV2().confirm({window:{title:entry.name},content:"Применить последствия к персонажу и целям в радиусе?",rejectClose:false})){
+    const lines=await (await import("./matrix-events.mjs")).overflow(actor,entry,rank);
+    await post(actor,entry.name,"Последствия применены. "+esc(lines.join(" · ")));
+  }
 }
 
-async function castCryptekPower(actor, itemId) {
+const casting = new WeakSet();
+export async function castCryptekPower(actor, itemId) {
+  if (casting.has(actor)) return;
+  casting.add(actor);
+  try { return await resolveCryptekPower(actor, itemId); }
+  finally { casting.delete(actor); }
+}
+
+async function resolveCryptekPower(actor, itemId) {
   const item = actor.items.get(itemId);
   if (!item) return;
   const st = cryptekState(actor);
   const s = item.system || {};
-  const rawCost = Math.max(0, Number(s.cost ?? s.cognitionCost) || 1);
-  const effCost = st.inTomb && rawCost > 1 ? rawCost - 1 : rawCost;
-  const proc = Math.max(0, Number(s.process) || 0);
-
-  if (st.nodalAvail < effCost) {
-    return ui.notifications.warn(`Недостаточно Нодальных Зарядов (есть ${st.nodalAvail}, нужно ${effCost}).`);
+  if (Number(s.cryptekCR || 1) > st.cr) return ui.notifications.warn("Недостаточен базовый ранг CR.");
+  if (s.cryptekTag === "axiom" || s.test === "—") return ui.notifications.info("Пассивная аксиома не требует активации.");
+  const combined=s.cryptekTag==="antithetic" && / [＋+] [A-Za-z]/.test(s.test || "");
+  const h=actor.flags?.[SYS]?.necron?.haywire || 0;
+  if(aet(actor,"matrixLock"))return ui.notifications.warn("Перегрев Контура блокирует применение.");
+  if (h>=7) return ui.notifications.warn("Криптекология заблокирована полем Haywire.");
+  const { rank, mod, forcing } = cryptekModifiers(st);
+  const rawCost = actualCost(item);
+  const free = globalThis.game?.ready && await (await import("./passives.mjs")).freeStep(actor,item);
+  const effCost = free ? 0 : Math.max(rawCost > 0 ? 1 : 0, rawCost + forcing + defectCount(actor,2) + Number(h>=5) - Number(st.inTomb && rawCost > 0));
+  const carapace=/Неразрушимый Панцирь/i.test(item.name);
+  const reflex=carapace && await DialogV2().confirm({window:{title:"Неразрушимый Панцирь"},content:"Активировать Рефлекс-Всплеск на следующее попадание по выбранной цели? Для поддержания Теоремы Бастиона выберите «Нет».",rejectClose:false});
+  const focus=reflex ? [...(game.user.targets||[])][0]?.actor || actor : actor;
+  if (reflex && !focus.isOwner) return ui.notifications.warn("Применить Рефлекс к этой цели может её владелец или ведущий.");
+  const proc = reflex ? 0 : Math.max(0, Number(s.process) || 0);
+  if (proc && s.sustained) return ui.notifications.warn("Процесс уже активен.");
+  if (st.nodalAvail < effCost + proc) return ui.notifications.warn("Недостаточно зарядов на применение и резерв.");
+  if (proc && st.procUsed >= st.procMax) return ui.notifications.warn("Достигнут лимит процессов.");
+  let prepared,engine;
+  if (!reflex && globalThis.game?.ready && actor.uuid) {
+    engine=await import("./power-engine.mjs");
+    try { prepared=await engine.preparePower(actor,item,rank); }
+    catch (e) {return ui.notifications.warn(e.message);}
   }
-  if (proc > 0 && !s.sustained && st.procUsed + proc > st.procMax) {
-    return ui.notifications.warn(`Буфер Процессов переполнен (${st.procUsed}/${st.procMax}, нужно +${proc}). Закройте один из активных Процессов.`);
+  const sk = cryptekSkill(actor, s.test || "Tech-Use +0", st.swapSkill);
+  if(combined) {
+    const trade=actor.system.groupSkills?.trade?.find(v=>/техномат|technomat|некродерм/i.test(v.specialty||""));
+    const steps=String(s.test).split(/ [＋+] /).map(key=>/Medicae/i.test(key)?Number(actor.system.skills?.medicae?.total||0):/Trade/i.test(key)?Number(trade?.total||0):cryptekSkill(actor,key).total);
+    if(steps.some(v=>!v))return ui.notifications.warn("Для связки необходимы все навыки из карточки.");
+    sk.total=Math.min(...steps);sk.label=s.test;
   }
-
-  const sk = cryptekSkill(actor);
-  const testModMatch = String(s.test || "").match(/([+-]\s*\d+)/);
-  const powerMod = testModMatch ? Number(testModMatch[1].replace(/\s+/g, "")) : 0;
+  const m = String(s.test || "").replace(/[−–‐]/g,"-").match(/([+-]\s*\d+)/);
+  const powerMod = m ? Number(m[1].replace(/\s+/g,"")) : 0;
   const fatPen = evaluateFatiguePenalty(actor, "int").penalty;
-  const thr = sk.total + st.cr * 3 + st.focusObj.mod + powerMod + (st.forcing ? 10 : 0) + (st.conclaveSync ? 10 : 0) + fatPen;
+  const thr = sk.total + rank * 3 + st.focusObj.mod + powerMod + mod + fatPen - (h>=3 ? 10 : 0);
   const opts = testOpts(actor, "int");
   const r = await new Roll("1d100").evaluate();
+  if(/ vs /i.test(s.test||""))opts.unnatural=Math.min(4,Number(opts.unnatural)||0);
   const t = evalTest(r.total, thr, opts);
-  const overloadCol = isMatrixOverloadRoll(r.total, { forcing: st.forcing, cr: st.cr, isAntithetic: s.discipline === "antithetic" });
-
-  // Списываем Заряды (если Процесс — резервируем через sustained; иначе добавляем к nodalSpent)
-  if (proc > 0 && t.success && !s.sustained) {
-    await item.update({ "system.sustained": true });
-    const extraInstant = Math.max(0, effCost - proc);
-    if (extraInstant > 0) await setFlag(actor, { nodalSpent: Math.min(st.nodalMax, st.nodalSpent + extraInstant) });
-  } else {
-    const spent = t.success ? effCost : Math.ceil(effCost / 2);
-    await setFlag(actor, { nodalSpent: Math.min(st.nodalMax, st.nodalSpent + spent) });
-  }
-
+  const overloadCol = isMatrixOverloadRoll(r.total, { defect:5*defectCount(actor,4), forcing: !!forcing, cr: rank, isAntithetic: s.discipline === "antithetic" });
+  let event;
+  let fizzled = false;
   let overloadHtml = "";
   const rolls = [r];
   if (overloadCol) {
@@ -226,16 +283,38 @@ async function castCryptekPower(actor, itemId) {
     rolls.push(ovRoll);
     const colKey = typeof overloadCol === "string" ? overloadCol : (st.forcing ? "severe" : "minor");
     const entry = lookupMatrixOverload(ovRoll.total, colKey);
+    event=entry;
+    fizzled = !!entry?.fizzle;
     overloadHtml = `<div class="roll-outcome"><span class="roll-failure">⚡ ПЕРЕГРУЗКА МАТРИЦЫ (1d10 = ${ovRoll.total}): ${esc(entry?.title || entry?.name || "Сбой")}</span> — ${esc(entry?.effect || entry?.text || "")}</div>`;
   }
+  if (proc && t.success && !fizzled) {
+    const info=prepared?{c:rank,deg:t.deg,alt:prepared.alt,center:prepared.center?.id||null,targets:prepared.eligible.map(a=>a.uuid),
+      switchable:["general_1","general_9","technomancy_3","chronomancy_1","chronomancy_13","psychomancy_1","noctilith_1"].includes(prepared.p.id)}:null;
+    await item.update({"system.sustained":true,...(info?{["flags."+SYS+".aeternumCast"]:info}:{})});
+  }
+  try {
+    await setFlag(actor, { nodalSpent: st.nodalSpent + effCost, forcing: false,...(!st.nodalSpent&&effCost&&globalThis.game?.time?{regenSince:game.time.worldTime}:{}) });
+    if(free)await (await import("./effects.mjs")).add(actor,"freeStep","Бесплатный Фазовый Шаг",{});
+  } catch (error) {
+    if (proc && t.success && !fizzled) await item.update({ "system.sustained": false });
+    throw error;
+  }
 
+  if (reflex && t.success && !fizzled) await focus.update({"flags.warhammer-dbc.necron.reflexCarapace":true});
+  let result=[];
+  if(event&&globalThis.game?.ready&&actor.isOwner)result.push(...await (await import("./matrix-events.mjs")).overflow(actor,event,rank,prepared,item));
+  if (prepared && t.success && !fizzled && (prepared.eligible.length||prepared.allowEmpty) && (!proc||item.system.sustained)) {
+    try {result.push(...await engine.executePower(actor,item,prepared,t.deg));}
+    catch(e){console.error("Liber Aeternum",e);result=["Активация оплачена. Ошибка эффекта · "+e.message];}
+  }
   await post(actor, `Техночара: ${esc(item.name)}`,
-    `<div class="roll-threshold">${esc(sk.label)} (+${st.cr * 3} CR, ${st.focusObj.mod >= 0 ? "+" : ""}${st.focusObj.mod} Фокус${powerMod ? `, ${powerMod > 0 ? "+" : ""}${powerMod} сила` : ""}${st.forcing ? ", +10 Форс." : ""}${st.conclaveSync ? ", +10 Синхр." : ""}): порог <b>${thr}</b>, бросок <b>${r.total}</b></div>
+    `<div class="roll-threshold">${esc(sk.label)} (CR ${rank} · +${rank * 3}, фокус ${st.focusObj.mod}, сила ${powerMod}, условия ${mod + fatPen}): порог <b>${thr}</b>, бросок <b>${r.total}</b></div>
      <div class="roll-damage-meta">${esc(s.action || "")} · ${esc(s.range || "")} · ◈ ${effCost}${proc ? ` · Проц. ${proc}` : ""}${st.hierotekRelay ? " · Иеротек-реле (+30 м)" : ""}</div>
-     <div class="roll-outcome">${t.success
+     <div class="roll-outcome">${t.success && !fizzled
       ? `<span class="roll-success">Техночара проявлена (${t.deg} ст.)!</span><div>${esc(s.description || s.effect || "")}</div>`
-      : `<span class="roll-failure">Провал активации (${t.deg} ст.). Потрачена половина Зарядов (${Math.ceil(effCost / 2)}◈).</span>`}</div>${overloadHtml}`,
+      : `<span class="roll-failure">Провал активации (${t.deg} ст.). Потрачено ${effCost}◈.</span>`}</div>${overloadHtml}<div>${result.map(line=>esc(String(line))).join("<br>")}</div>`,
     rolls);
+  return true;
 }
 
 async function openCryptekPowerPicker(actor) {
@@ -298,6 +377,7 @@ async function openCryptekPowerPicker(actor) {
     listEl.querySelectorAll("[data-pick-id]").forEach(btn => btn.addEventListener("click", async () => {
       const p = all.find(x => x.id === btn.dataset.pickId);
       if (!p) return;
+      if (p.cr > computeCryptekCR(actor)) return ui.notifications.warn("Недостаточен базовый ранг CR.");
       btn.disabled = true;
       btn.textContent = "Добавлено ✓";
       owned.add(p.fullName.toLowerCase());
@@ -307,13 +387,13 @@ async function openCryptekPowerPicker(actor) {
         img: "systems/warhammer-dbc/assets/necron-icons/ic-arcana.webp",
         flags: { [SYS]: { cryptekPower: p.id } },
         system: {
-          source: NECRON_SRC,
+          book: "necrons", source: NECRON_SRC,
           discipline: p.discipline,
           branch: p.branch,
           action: p.action,
           range: p.range,
-          cost: Number(p.cost) || 1,
-          cognitionCost: Number(p.cost) || 1,
+          cost: Number(p.cost ?? 1),
+          cognitionCost: Number(p.cost ?? 1),
           process: Number(p.process) || 0,
           cryptekCR: p.cr,
           cryptekTag: p.tag,
@@ -364,7 +444,7 @@ export function bindCryptekTabListeners(sheet, html) {
     if (!item) return;
     const s = item.system || {};
     await post(actor, `Техночара: ${esc(item.name)}`,
-      `<div class="roll-damage-meta">CR ${s.cryptekCR || 1} · ◈ ${s.cost || 1}${s.process ? ` · Проц. ${s.process}` : ""} · ${esc(s.action || "")} · ${esc(s.range || "")}</div>
+      `<div class="roll-damage-meta">CR ${s.cryptekCR || 1} · ◈ ${s.cost ?? 1}${s.process ? ` · Проц. ${s.process}` : ""} · ${esc(s.action || "")} · ${esc(s.range || "")}</div>
        <div>${esc(s.description || s.effect || "")}</div>`);
   }));
 
@@ -386,17 +466,16 @@ export function bindCryptekTabListeners(sheet, html) {
   on('[data-crp="nodal-delta"]', async d => {
     const st = cryptekState(actor);
     const delta = Number(d.d) || 0;
-    const nextSpent = Math.max(0, Math.min(st.nodalMax - st.procUsed, st.nodalSpent - delta));
+    const nextSpent = Math.max(0, Math.min(st.nodalMax - st.reserved, st.nodalSpent - delta));
     await setFlag(actor, { nodalSpent: nextSpent });
   });
 
   on('[data-crp="nodal-regen"]', async () => {
     const st = cryptekState(actor);
-    const ib = Math.max(1, ch(actor, "int", "bonus"));
-    const gain = st.inTomb ? st.nodalMax : ib;
+    const gain = st.atNode ? st.nodalMax : 2 * st.cr;
     const nextSpent = Math.max(0, st.nodalSpent - gain);
     await setFlag(actor, { nodalSpent: nextSpent });
-    ui.notifications.info(`${actor.name}: Нодальные Заряды восстановлены (${st.nodalMax - st.procUsed - nextSpent}/${st.nodalMax}).`);
+    ui.notifications.info(`${actor.name}: Нодальные Заряды восстановлены (${st.nodalMax - st.reserved - nextSpent}/${st.nodalMax}).`);
   });
 
   on('[data-crp="pulse-delta"]', async d => {
@@ -407,21 +486,18 @@ export function bindCryptekTabListeners(sheet, html) {
 
   on('[data-crp="pulse-reset"]', () => setFlag(actor, { pulsesSpent: 0 }));
 
+  on('[data-crp="calibrate"]', async()=> (await import("./matrix-events.mjs")).calibrate(actor));
+  on('[data-crp="switch"]', async d=> (await import("./matrix-events.mjs")).changeMode(actor,actor.items.get(d.itemId)));
   on('[data-crp="proc-stop"]', async d => {
     const item = actor.items.get(d.itemId);
-    if (item) await item.update({ "system.sustained": false });
+    if (item) {await item.update({ "system.sustained": false });await release(item);}
   });
 
   on('[data-crp="proc-toggle"]', async d => {
     const item = actor.items.get(d.itemId);
     if (!item) return;
-    const st = cryptekState(actor);
-    const next = !item.system?.sustained;
-    const need = Math.max(0, Number(item.system?.process) || 0);
-    if (next && st.procUsed + need > st.procMax) {
-      return ui.notifications.warn(`Буфер Процессов переполнен (${st.procUsed}/${st.procMax}).`);
-    }
-    await item.update({ "system.sustained": next });
+    if (!item.system?.sustained) return castCryptekPower(actor, d.itemId);
+    await item.update({ "system.sustained": false });await release(item);
   });
 
   on('[data-crp="power-cast"]', d => castCryptekPower(actor, d.itemId));

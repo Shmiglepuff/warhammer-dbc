@@ -1,3 +1,4 @@
+import { readNecronHit } from "../../../necrons/hit.mjs";
 // module/automation/combat/chat-actions/card-parser.mjs
 // Разбор чат-карточек warhammer-dbc (пороги, провалы, тип карточки, корреляция урона)
 // и общие хелперы оценки бросков d100 для модулей чат-действий.
@@ -191,5 +192,6 @@ export function parseDamageButtonDataset(ds = {}) {
     unsoakable:          d.unsoakable === "1"
   };
   if (basePenetration !== undefined) out.basePenetration = basePenetration;
+  Object.assign(out,readNecronHit(d));
   return out;
 }

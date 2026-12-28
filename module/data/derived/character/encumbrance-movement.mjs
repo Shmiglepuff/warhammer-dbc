@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../../constants/necrons/runtime.mjs";
 // module/data/derived/character/encumbrance-movement.mjs
 // Stage 9: вес и грузоподъёмность, пассив Мириады Масок Арлекина,
 // итоговый размер (sizeTotal), скорости движения, полёт (flyer) и Инициатива.
@@ -33,7 +34,7 @@ export function prepareEncumbranceAndMovement(ctx) {
   const rigFx = computeRigEncumbranceAndMove(actor, items);
   let totalWeight = 0;
   for (const item of items) {
-    if (rigFx.exemptItemIds.has(item.id)) continue;
+    if (rigFx.exemptItemIds.has(item.id)||item.flags?.["warhammer-dbc"]?.stowed) continue;
     const s = item.system || {};
     let w = parseFloat(s.weight) || 0;
     if (s.qualityVariant) {
@@ -145,6 +146,10 @@ export function prepareEncumbranceAndMovement(ctx) {
   let { spd } = calcMovement(agBonus, sizeForSpd);
 
   if (traitSpeedMod) spd = Math.max(0.5, spd + traitSpeedMod);
+  if (system.race === "necron") {
+    const f=actor.flags?.["warhammer-dbc"]?.necron;
+    spd = Math.max(0.5, spd + (f?.activeProtocol?.id==="sudden_storm" ? 3 : 0) - Number(f?.flowingMode==="bastion") - Number(f?.haywire>=3 && f?.haywire<=4));
+  }
   if (armorSpeedMod) spd = Math.max(0.5, spd + armorSpeedMod);
   if (lightMaskBonus) spd = Math.max(0.5, spd + lightMaskBonus);
   if (items.some(i => itemHasMech(i, "quadruped"))) spd *= 2;
@@ -160,6 +165,10 @@ export function prepareEncumbranceAndMovement(ctx) {
   const isProne = !!system.conditions?.prone;
   if (isProne) spd = Math.max(0.5, spd / 2);
   // Неподвижные организмы (например, защитное щупальце, Книга Пустоты, с. 219).
+  const delta=aet(actor,"speed");
+  if (delta && spd) spd=Math.max(0,spd+delta);
+  if (aet(actor,"slow")) spd/=2;
+  if (aet(actor,"immobile")) spd=0;
   if (buckets.trait.some(i => i.system?.effects?.stationary)) spd = 0;
 
   // Арлекин — Acrobatic Mastery (Ответвления #2783, #2787)
@@ -209,6 +218,7 @@ export function prepareEncumbranceAndMovement(ctx) {
     run      = 0;
   }
 
+  if (aet(actor,"noRush")) { charge=0; run=0; }
   system.armorNoRun  = servitor?.noRun ? true : armorNoRun;
   system.armorNoMove = armorNoMove;
   system.movement.spd = spd;
@@ -244,7 +254,7 @@ export function prepareEncumbranceAndMovement(ctx) {
   }
 
   const scaledAgFlyer = itemFlyerAgMult > 0 ? Math.max(1, agBonus * itemFlyerAgMult) : 0;
-  const effItemFlyer = Math.max(itemFlyerRating, scaledAgFlyer, armorModFlyer, wingsFlyer);
+  const effItemFlyer = Math.max(itemFlyerRating, scaledAgFlyer, armorModFlyer, wingsFlyer,aet(actor,"flyer"));
   system.itemFlyerRating = effItemFlyer;
   const effFlyer = Math.max(psyFlyerRating || 0, techFlyerRating || 0, effItemFlyer);
   if (effFlyer > 0) {
@@ -262,7 +272,7 @@ export function prepareEncumbranceAndMovement(ctx) {
   // ── Парящий (Hoverer X): скорость парения X м, игнорирует Трудный Ландшафт ─
   const combatTraits = resolveCombatTraits(actor, { chars });
   system.combatTraits = combatTraits;
-  const hovererRating = Number(combatTraits.hovererRating) || 0;
+  const hovererRating = Math.max(Number(combatTraits.hovererRating)||0,aet(actor,"hover"));
   system.hovererRating = hovererRating;
   if (hovererRating > 0) {
     system.movement.hover = {
@@ -280,5 +290,5 @@ export function prepareEncumbranceAndMovement(ctx) {
   }
 
   // ── Инициатива ────────────────────────────────────────────────────────
-  system.initiative = agBonus + (traitInitMod || 0) + (hrAstartes.init || 0) + lightMaskBonus;
+  system.initiative = agBonus + (traitInitMod || 0) + (hrAstartes.init || 0) + lightMaskBonus + aet(actor,"initiative");
 }

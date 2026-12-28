@@ -1,3 +1,4 @@
+import { lockPenalty } from "../../combat/target-modifiers.mjs";
 import { hasSanguineSight } from "../../elite/night-support.mjs";
 // module/sheets/character/attack-dialog-wire.mjs
 // Интерактивная привязка диалога атаки: пересчёт порога, зоны дистанции и голо-поля цели.
@@ -188,7 +189,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
 
     let modsSit = 0;
     qAll(".atk-mod-cb:not([data-autofail]):checked").forEach(cb => {
-      modsSit += parseInt(cb.dataset.value, 10) || 0;
+      modsSit += lockPenalty(wp, vehDef.blockAim && !pbOn ? "none" : aimingVal, cb.dataset);
     });
     if (thrownMeleeNow) {
       qAll(".atk-mod-cb[data-autofail='true']:checked").forEach(() => { modsSit -= 30; });

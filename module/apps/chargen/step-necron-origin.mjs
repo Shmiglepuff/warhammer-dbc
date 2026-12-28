@@ -57,7 +57,7 @@ export class CharGenNecronOriginMixin {
       </div>
     </div>`;
 
-    let tabBody = "";
+    let tabBody;
     if (activeTab === "dynasty") {
       const q = String(S.aelOriginQuery || "").trim().toLocaleLowerCase("ru");
       let visible = 0;

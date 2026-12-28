@@ -723,7 +723,8 @@ export function computeNecronOriginBundle(state = {}, opts = {}) {
 
   // Стартовые Протоколы (1 базовый +1 Царский Страж +1 Саутех; любимый протокол династии)
   const protocolCount = 1 + (arch.extraProtocols || 0) + (dynasty.id === "sautekh" ? 1 : 0);
-  const protocols = [...new Set([dynasty.favoriteProtocol, state.protocolId || state.necronProtocol].filter(Boolean))];
+  const protocols = [...new Set([state.protocolId || state.necronProtocol, dynasty.favoriteProtocol]
+    .filter(id=>NECRON_COMMAND_PROTOCOLS.some(p=>p.id===id)))].slice(0,protocolCount);
   for (const p of NECRON_COMMAND_PROTOCOLS) {
     if (protocols.length >= protocolCount) break;
     if (!protocols.includes(p.id)) protocols.push(p.id);

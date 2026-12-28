@@ -1,4 +1,5 @@
 // Книга Пустоты (22.12.2026), с. 111, 116–122, 127–128.
+import { modifier as aet } from "../constants/necrons/runtime.mjs";
 import { flagReplacementValue } from "../helpers/utils.mjs";
 import { isShipNodeDown } from "../constants/ship.mjs";
 import { inStoreQueue, plasmaCost, storesFor, voyagePlan } from "../helpers/void-stores.mjs";
@@ -14,7 +15,7 @@ export const FACE_NAMES = { prow: "Нос", side: "Борта", stern: "Корм
 export function targetDefence(actor, face = "side") {
   const s = actor?.system || {}, d = s.derived || {}, ops = s.voidStores || {};
   const arc = face === "side" ? "port" : face;
-  const armour = d.armourByArc?.[arc] ?? d.chars?.armour ?? 0;
+  const armour = Number(d.armourByArc?.[arc] ?? d.chars?.armour ?? 0)+aet(actor,"arc."+face);
   const facingAway = ops.shieldFace && ops.shieldFace !== face;
   const value = Number(d.chars?.voidShields) || 0;
   const derTemp = Math.max(0, Math.floor(Number(d.voidPsychic?.tempVS) || 0));

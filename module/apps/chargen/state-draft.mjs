@@ -38,7 +38,7 @@ export class CharGenStateDraftMixin {
 
   /** Единый расчёт 4 слоёв Некрона (Liber Aeternum). */
   _necronBundle() {
-    return isNecronRace(this.S.raceKey) ? computeNecronOriginBundle(this.S, { arch: this.arch }) : null;
+    return isNecronRace(this.S.raceKey) ? computeNecronOriginBundle({ ...this.S, startingXp: this.S.xpStart, pointBuyMode: this.S.charMode === "pointbuy" }, { arch: this.arch }) : null;
   }
 
   /** Заголовок этапа: динамический заголовок и иконка этапа II для всех 5 ветвей Аэльдари. */

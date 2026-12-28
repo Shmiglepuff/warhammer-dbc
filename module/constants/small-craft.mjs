@@ -9,7 +9,7 @@ const KIND_LABEL = { fighter: "Истребитель", bomber: "Бомбард�
 // C(name, faction, kind, {cr, crAlt, spd, size, props})
 const C = (name, faction, kind, o) => {
   const book = o.book || (faction === "Аэльдари" ? "aeldari" : "void");
-  const bookLabel = book === "aeldari" ? "Книга Аэльдари" : "Книга Пустоты, с. 118–119";
+  const bookLabel = book === "necrons" ? "Liber Aeternum, с. 230" : book === "aeldari" ? "Книга Аэльдари" : "Книга Пустоты, с. 118–119";
   const cr = o.cr ?? 0, crAlt = o.crAlt ?? 0, spd = o.spd ?? 0, size = o.size ?? 0, r = o.r ?? 2;
   const props = o.props || "";
   const crStr = crAlt ? `${cr} / альт. ${crAlt}` : String(cr);
@@ -26,6 +26,10 @@ const C = (name, faction, kind, o) => {
 };
 
 const _SMALL_CRAFT = [
+  C("Перехватчик «Роковая Коса»", "Некроны", "fighter", {book:"necrons", cr:15, spd:12, size:12, props:"Excellent Pilots, Robust Craft. При победе истребителей на 3+ успеха уничтожает ещё одну вражескую эскадрилью бомбардировщиков в 1 ПЕ."}),
+  C("Бомбардировщик «Ночной Покров»", "Некроны", "bomber", {book:"necrons",cr:8,spd:10,size:8,props:"Robust Craft. Игнорирует 5 ARM. Крит вызывает пожар или термоперегрузку."}),
+  C("Десантная «Ночная Коса»", "Некроны", "assaultBoat", {book:"necrons",cr:10,spd:12,size:10,props:"Robust Craft. Портал даёт +10 к налёту и при 4+ успехах обходит один оставшийся пустотный щит."}),
+  C("Штурмовой Рой Скарабеев", "Некроны", "multipurpose", {book:"necrons",cr:5,crAlt:4,spd:10,size:20,props:"Multipurpose Craft. Успешный налёт вместо урона HI может снизить ARM стороны на 2 до ремонта или отключить внешний узел."}),
   // ── Имперские ──
   C("Перехватчик «Фурия»",          "Имперские", "fighter",     { cr: 10, spd: 10, size: 20, props: "Robust Craft" }),
   C("Бомбардировщик «Звёздный Ястреб»", "Имперские", "bomber",  { cr: 0,  spd: 6,  size: 10, props: "Robust Craft" }),

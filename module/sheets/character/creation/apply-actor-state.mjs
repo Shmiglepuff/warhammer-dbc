@@ -153,6 +153,7 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["flags.warhammer-dbc.necron"] = {
       ...prevNec,
       isNecron: true,
+      protocols: necronBundle.protocols,
       dynasty: necronBundle.dynasty.id,
       subraceId: necronBundle.subrace.id,
       destroyerChassis: necronBundle.subraceChassis?.id || "",
@@ -236,7 +237,7 @@ export async function applyCreationActorState(sheet, ctx) {
   const prevRaceXp = Number(getFlagSafe(actor, "warhammer-dbc", "raceXpCost")) || 0;
   const nextRaceXp = Math.max(0, Number(race?.cost) || 0);
   const prevSubXp = Number(getFlagSafe(actor, "warhammer-dbc", "subraceXpCost")) || 0;
-  const nextSubXp = (aelBundle?.waiveTruebornXp && subraceKey === "truebornDrukhari") ? 0 : Math.max(0, Number(sub?.cost) || 0);
+  const nextSubXp = necronBundle ? necronBundle.subraceXpCost : (aelBundle?.waiveTruebornXp && subraceKey === "truebornDrukhari") ? 0 : Math.max(0, Number(sub?.cost) || 0);
   if (nextRaceXp !== prevRaceXp || nextSubXp !== prevSubXp) {
     const curOther = Number(actor._source?.system?.experience?.spentOther ?? actor.system.experience?.spentOther) || 0;
     updates["system.experience.spentOther"] = Math.max(0, curOther - prevRaceXp + nextRaceXp - prevSubXp + nextSubXp);
@@ -246,7 +247,7 @@ export async function applyCreationActorState(sheet, ctx) {
     }
     if (nextSubXp !== prevSubXp) {
       updates["flags.warhammer-dbc.subraceXpCost"] = nextSubXp;
-      updates["flags.warhammer-dbc.subraceXpLabel"] = nextSubXp > 0 ? (sub?.label || subraceKey || "") : "";
+      updates["flags.warhammer-dbc.subraceXpLabel"] = nextSubXp > 0 ? (necronBundle?.subrace?.name || sub?.label || subraceKey || "") : "";
     }
   }
   // subraceCharMods записываем ниже ТОЛЬКО для тех характеристик, чья база реально выставляется в этом коммите.
@@ -419,7 +420,7 @@ export async function applyCreationActorState(sheet, ctx) {
     }
   }
 
-  const w0 = await sheet._rollWoundsFormula(arch?.wounds);
+  const w0 = await sheet._rollWoundsFormula(necronBundle?.woundsFormula ?? arch?.wounds);
   const allWBonusTraits = [...(race?.traits || []), ...(past?.traits || []), ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || []), ...(hwFx?.traits || [])];
   const traitWBonus = allWBonusTraits.reduce((s, t) => s + (Number(t?.effects?.woundsBonus) || 0), 0);
   const hrAstartes = getAstartesHouseruleMods({ type: actor.type || "character", system: { race: raceKey } });
@@ -493,7 +494,7 @@ export async function applyCreationActorState(sheet, ctx) {
   if (infValue != null && (chars.inf?.base || 0) === 0) {
     updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, Number(infValue) || 0);
   } else if (arch?.infBase != null && (chars.inf?.base || 0) === 0) {
-    const infTotal = Math.max(0, Number(arch.infBase) + (Number(necronBundle?.infMod) || 0) + (Number(hwFx?.infBonus) || 0) + (Number(aspFx?.inf) || 0));
+    const infTotal = necronBundle ? (Number(infValue) || necronBundle.startInf) : Math.max(0, Number(arch.infBase) + (Number(necronBundle?.infMod) || 0) + (Number(hwFx?.infBonus) || 0) + (Number(aspFx?.inf) || 0));
     updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, infTotal);
   } else if (arch?.infRoll && (chars.inf?.base || 0) === 0) {
     const bestOf = Math.max(1, Number(sub?.infBestOf) || 1);

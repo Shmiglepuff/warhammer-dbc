@@ -1,7 +1,10 @@
+import { automationHTML,wireAuto } from "./controls.mjs";
+import { campaignSections, campaignHTML, wireCampaign } from "./campaign.mjs";
 // module/necrons/guide.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  «Кодекс Liber Aeternum» — полный интерактивный справочник Некронов (ApplicationV2).
 // ════════════════════════════════════════════════════════════════════════
+import { ensureActorTabStyle } from "../helpers/lazy-css.mjs";
 import { esc } from "../helpers/html.mjs";
 import {
   NECRON_CORE_FEATURES, NECRON_DYNASTIES, NECRON_COMMAND_PROTOCOLS,
@@ -39,13 +42,16 @@ export class NecronCodex extends ApplicationV2 {
   };
 
   constructor(opts = {}) {
-    super(opts);
+    const viewport=globalThis.innerWidth || 1200;
+    const width=Math.min(920,Math.max(480,viewport-24));
+    super({...opts,position:{width,left:Math.max(8,Math.round((viewport-width)/2)),...opts.position}});
     this.section = opts.section || "overview";
     this.actor = opts.actor || null;
   }
 
   async _renderHTML() {
-    const nav = SECTIONS.map(([k, i, l]) =>
+    await ensureActorTabStyle("necron");
+    const nav = [...SECTIONS,...campaignSections()].map(([k, i, l]) =>
       `<a class="ncrg-nav-i ${k === this.section ? "on" : ""}" data-sec="${k}"><i class="fa-solid ${i}"></i><span>${l}</span></a>`
     ).join("");
     return `<div class="ncrg-root">
@@ -71,7 +77,13 @@ export class NecronCodex extends ApplicationV2 {
   }
 
   _onRender() {
-    this.element.querySelectorAll("[data-sec]").forEach(a => a.addEventListener("click", () => {
+    const rect=this.element.getBoundingClientRect?.();
+    if(rect?.width && (rect.left<0 || rect.right>globalThis.innerWidth)) {
+      this.setPosition({left:Math.max(8,Math.floor((globalThis.innerWidth-rect.width)/2))});
+    }
+    wireAuto(this);
+    wireCampaign(this);
+    this.element.querySelectorAll(".ncrg-nav [data-sec]").forEach(a => a.addEventListener("click", () => {
       this.section = a.dataset.sec;
       this.render();
     }));
@@ -79,6 +91,12 @@ export class NecronCodex extends ApplicationV2 {
 
   _section() {
     const S = this.section;
+    if (!SECTIONS.some(r=>r[0]===S)) {
+      if(S==="tomb")return campaignHTML(S,this.shardId);
+      const live='<div data-auto-panel class="ncrg-card">'+automationHTML(this,S)+'</div>';
+      if(S==="operations")return "<h2>Операции на листе</h2>"+live;
+      return live+'<details class="ncrg-deck" open><summary>Справочник и планирование без изменения листа</summary>'+campaignHTML(S,this.shardId)+'</details>';
+    }
     if (S === "overview") {
       return `<h2>Базовые Механики Liber Aeternum</h2>
         <p class="ncrg-lead">Живой Металл (кап +4), Сверхброня (потолок 7), Протоколы Реанимации, 5 Градаций Текучей Оболочки и 11 оружейных свойств.</p>
@@ -139,7 +157,7 @@ export class NecronCodex extends ApplicationV2 {
     if (S === "artifacts") {
       return `<h2>Неперегружаемые Щиты (${NECRON_SHIELDS.length}), Аркана и Реликвии (${NECRON_ARTIFACTS.length})</h2>
         <div class="ncrg-cards">
-          ${NECRON_SHIELDS.map(s => `<div class="ncrg-card"><h4>${esc(s.name)} <small>Щит 1–${s.rating ?? s.system?.ratingMax ?? "—"}${s.overload ? ` / ПГ ${s.overload}` : " (без ПГ)"}</small></h4><p>${esc(s.desc || s.system?.description || "")}</p></div>`).join("")}
+          ${NECRON_SHIELDS.map(s => `<div class="ncrg-card"><h4>${esc(s.name)} <small>${s.rating === 0 ? "Оптический пояс" : "Щит 1–" + s.rating}${s.overload ? ` / ПГ ${s.overload}` : " (без ПГ)"}</small></h4><p>${esc(s.desc || s.system?.description || "")}</p></div>`).join("")}
           ${NECRON_ARTIFACTS.map(a => `<div class="ncrg-card"><h4>${esc(a.name)} <small>${esc(a.rarity || "")}</small></h4><p>${esc(a.desc || a.description || a.system?.description || "")}</p></div>`).join("")}
         </div>`;
     }

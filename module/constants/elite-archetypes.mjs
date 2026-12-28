@@ -1772,7 +1772,7 @@ ELITE_ARCHETYPES.push(...LOYALIST_ELITES);
 // «Liber Noctis»: элита Повелителей Ночи (Атраментар … Отряд Ужаса).
 ELITE_ARCHETYPES.push(...NL_ELITES);
 // «Liber Aeternum»: 24 Элитных Архетипа (23 Некронских + Некрокузнец).
-ELITE_ARCHETYPES.push(...NECRON_ELITES);
+ELITE_ARCHETYPES.push(...NECRON_ELITES.map(a => ({...a, book:"necrons"})));
 // Элитные архетипы Аэльдари / Иннари / Арлекинов / Экзодитов — отдельным файлом.
 ELITE_ARCHETYPES.push(...AELDARI_ELITES);
 // Элитки «Жабьей Книги Псайкеров» (автор — Жаба): Орден Сигиллитов, Шаман Зверолюдей.

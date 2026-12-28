@@ -25,8 +25,8 @@ export const DRAIZEN_CANONICAL_ID = "hnDWKsHufYhBkyCV";
 export const DRAIZEN_SKIP_ID = "88hm6HBIpSAEnvQ5";
 
 const LEGACY_NECROSMITH_TRAIT_RE = [
-  /^фрейм[:\s]+расхитителя гробниц/i,
-  /^пустая оболочка/i,
+  /^фрейм[:\s]+расхитителя гробниц$/i,
+  /^пустая оболочка(?: \(изъян\))?$/i,
   /^(?:broken protocol\s*\/\s*)?взломанный протокол$/i,
   /^(?:sealed core\s*\/\s*)?запечатанное ядро$/i,
   /^(?:necrodermis symbiosis\s*\/\s*)?симбиоз с некродермисом$/i,
@@ -43,9 +43,15 @@ function actorItemsArray(actor) {
   return Array.isArray(actor.items) ? actor.items : [...actor.items];
 }
 
+function legacyItem(i) {
+  const f = i.flags?.[SYS];
+  return i.type === "trait" && !f?.liberAeternum && !f?.lockSync && !f?.manualFields
+    && i.system?.book !== NECRON_BOOK && isLegacyNecrosmithTraitName(i.name);
+}
+
 function hasNecrosmithFootprint(actor) {
-  const items = actorItemsArray(actor);
-  if (items.some(i => i.type === "trait" && isLegacyNecrosmithTraitName(i.name))) return true;
+  const old = actorItemsArray(actor).filter(legacyItem);
+  if (old.some(i => i.system?.book === "noctis" || i.flags?.[SYS]?.nlNecro != null) || new Set(old.map(i => i.name)).size >= 2) return true;
   const sys = actor?.system || {};
   const elites = Array.isArray(sys.eliteArchetypes) ? sys.eliteArchetypes : [];
   if (elites.some(e => /некрокузнец|necrosmith/i.test(String(e?.name || e || "")))) return true;
@@ -54,16 +60,9 @@ function hasNecrosmithFootprint(actor) {
 }
 
 export function isEligibleForDraizenMigration(actor) {
-  if (!actor || actor.type !== "character") return false;
+  if (!actor || actor.type !== "character" || actor.id===DRAIZEN_SKIP_ID) return false;
   if (actor.getFlag?.(SYS, DRAIZEN_MIGRATION_FLAG)) return false;
-  // Явно пропускаем «Драйзен 2.0» и любых двойников без следов Некрокузнеца.
-  if (actor.id === DRAIZEN_SKIP_ID || /^драйзен\s*2/i.test(String(actor.name || "").trim())) {
-    return hasNecrosmithFootprint(actor);
-  }
-  if (actor.id === DRAIZEN_CANONICAL_ID || /^драйзен$/i.test(String(actor.name || "").trim())) {
-    return true;
-  }
-  return hasNecrosmithFootprint(actor);
+  return !actor.flags?.[SYS]?.lockSync && !actor.flags?.[SYS]?.manualFields && hasNecrosmithFootprint(actor);
 }
 
 function detectStage(actor, items) {
@@ -94,13 +93,8 @@ export async function migrateDraizenActor(actor) {
   const carrier = /astartes|csm|space\s*marine|астартес|космодесант/i.test(race) ? "astartes" : "human";
   const stage = detectStage(actor, items);
 
-  // 1. Удаляем только устаревшие / задублированные трейты старого Некрокузнеца
-  const obsolete = items.filter(i => i.type === "trait" && isLegacyNecrosmithTraitName(i.name));
+  const obsolete = items.filter(legacyItem);
   const deleteIds = obsolete.map(i => i.id).filter(Boolean);
-  if (deleteIds.length) {
-    await actor.deleteEmbeddedDocuments("Item", deleteIds);
-  }
-
   const keptNames = new Set(
     items.filter(i => !deleteIds.includes(i.id)).map(i => String(i.name || "").trim().toLowerCase())
   );
@@ -196,7 +190,15 @@ export async function migrateDraizenActor(actor) {
   }
 
   if (toCreate.length) {
-    await actor.createEmbeddedDocuments("Item", toCreate);
+    const created = await actor.createEmbeddedDocuments("Item", toCreate);
+    if (created?.length !== toCreate.length) throw Error("Неполная замена черт. Старые предметы сохранены.");
+  }
+  if (deleteIds.length) {
+    // Снимок на случай восстановления индивидуального текста после миграции.
+    if (!actor.flags?.[SYS]?.necrosmithLegacyBackup) await actor.update({
+      ["flags."+SYS+".necrosmithLegacyBackup"]:obsolete.map(i=>i.toObject?.() || {name:i.name,type:i.type,system:i.system||{}})
+    });
+    await actor.deleteEmbeddedDocuments("Item", deleteIds);
   }
 
   // 3. Регистрируем элитный архетип «Некрокузнец» в system.eliteArchetypes и ставим флаги миграции
@@ -232,7 +234,7 @@ export async function migrateDraizenActor(actor) {
 
 /** Проходит по всем персонажам мира (только ГМ на Hooks.once("ready")) и актуализирует Некрокузнецов. */
 export async function runDraizenWorldMigration() {
-  if (!globalThis.game?.user?.isGM) return [];
+  if (!globalThis.game?.user?.isGM || (game.users?.activeGM && game.users.activeGM.id !== game.user.id)) return [];
   const actors = [...(globalThis.game?.actors || [])];
   const results = [];
   for (const actor of actors) {

@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../../constants/necrons/runtime.mjs";
 // module/data/derived/character/psyker-pass2.mjs
 // Stage 5: проход 2 поддерживаемых психосил и техночудес на финальных бонусах характеристик
 // + расчёт финальных psyker.sustain / currentRating (без повторного обхода items).
@@ -170,6 +171,15 @@ export function evaluatePsykerPass2(ctx) {
 
   system.techFlyerRating = techFlyerRating;
   system.techExtraReactions = techExtraReactions;
+  const timeField = aet(actor,"shield");
+  if (timeField>techForceFieldRating) {
+    techForceFieldRating=timeField;
+    techForceFieldLabel="Хронометрический щит";
+    techForceFieldNature="technological";
+    techForceFieldType="dome";
+    techForceFieldOverload=0;
+    techForceFieldSourceId="";
+  }
   const techFF = techForceFieldRating > 0
     ? {
         rating: techForceFieldRating,

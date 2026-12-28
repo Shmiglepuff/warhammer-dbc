@@ -95,7 +95,7 @@ export const MATRIX_OVERLOAD_TABLE = [
 export function isMatrixOverloadRoll(d100, effCRorOpts = 1, forced = false) {
   const r = Number(d100 || 0);
   if (r <= 0) return false;
-  let cr = 1;
+  let cr;
   let isForced = Boolean(forced);
   let isAntithetic = false;
   if (effCRorOpts && typeof effCRorOpts === "object") {
@@ -105,7 +105,7 @@ export function isMatrixOverloadRoll(d100, effCRorOpts = 1, forced = false) {
   } else {
     cr = Number(effCRorOpts || 1);
   }
-  let triggered = false;
+  let triggered;
   if (isForced) {
     triggered = r >= 91 || r === 100 || (r >= 11 && r <= 99 && r % 11 === 0);
   } else if (cr >= 6) {
@@ -115,6 +115,7 @@ export function isMatrixOverloadRoll(d100, effCRorOpts = 1, forced = false) {
   } else {
     triggered = r >= 96;
   }
+  if (!triggered && effCRorOpts?.defect)triggered=r+effCRorOpts.defect>=(isForced||cr>=6?91:cr>=4?94:96);
   if (!triggered) return false;
   if (isAntithetic || cr >= 6) return "paradox";
   if (isForced || cr >= 4) return "high";

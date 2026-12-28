@@ -217,14 +217,14 @@ export function aggregateAuto(props) {
     if (au.gauss)            a.gaussRating = Math.max(a.gaussRating, r);
     if (au.hyperphase)       a.hyperphase = true;
     if (au.enmitic)          a.enmiticRating = Math.max(a.enmiticRating, r);
-    if (au.synaptic)         a.synaptic = true;
-    if (au.transdimensional) { a.transdimensional = true; a.ignoreShield = true; }
+    if (au.synaptic)        { a.synaptic = true; a.synapticRating = Math.max(a.synapticRating || 1, r); }
+    if (au.transdimensional) a.transdimensional = true;
     if (au.noctilith)        a.noctilithRating = Math.max(a.noctilithRating, r);
     if (au.entropic)         a.entropicRating = Math.max(a.entropicRating, r);
     if (au.antiArmour)       a.antiArmourRating = Math.max(a.antiArmourRating, r);
-    if (au.quantumLock)      a.quantumLock = true;
-    if (au.solarFlare)       a.solarFlare = true;
-    if (au.voidSever)        { a.voidSever = true; a.ignoreShield = true; }
+    if (au.quantumLock)      { a.quantumLock = true; a.quantumLockRating = Math.max(a.quantumLockRating || 1, r); }
+    if (au.solarFlare)       { a.solarFlare = true; a.solarFlareRating = Math.max(a.solarFlareRating || 1, r); }
+    if (au.voidSever)        a.voidSever = true;
     if (au.eternity)         { a.eternity = true; a.ignoreShield = true; }
   }
   // Hefty/Ogrynized снимают Primitive независимо от порядка перечисления свойств.

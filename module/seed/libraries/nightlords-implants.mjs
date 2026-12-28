@@ -174,7 +174,8 @@ export function registerNightlordsAndImplantSeeders() {
         const explicit = normalizeBookKey(d.system?.book);
         if (explicit) return explicit;
         if (d.system?.drukhari || d.system?.category === "bioimplant") return "aeldari-branches";
-        if (d.system?.category === "necrodermal" || /Liber Noctis/i.test(String(d.system?.source || ""))) return "noctis";
+        if (d.system?.category === "necrodermal") return "necrons";
+        if (/Liber Noctis/i.test(String(d.system?.source || ""))) return "noctis";
         if (/Книг[аиуе] Трона/i.test(String(d.system?.source || ""))) return "throne";
         return "core";
       };
@@ -238,6 +239,7 @@ export function registerNightlordsAndImplantSeeders() {
         }
         const wantSys = _withSlug(entry, "implant");
         _diffSystemFields(d.system, wantSys, IMPLANT_SYNC_KEYS, upd, "implant");
+        if (wantSys.book === "necrons" && d.system.book !== "necrons") upd["system.book"] = "necrons";
         if (!("system.effects" in upd)) {
           _applyEffectsPatch(d.system?.effects, wantSys.effects, upd, "implant");
         }

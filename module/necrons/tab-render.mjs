@@ -209,7 +209,10 @@ function renderTombCoreCards(actor) {
         <button type="button" class="ncr-btn" data-ncr="living-metal" data-tooltip="Начало хода: Живой Металл (${esc(sh.livingMetal)}, кап +4)">${gi("heart-plus")}Живой Металл (${esc(sh.livingMetal)})</button>
         <button type="button" class="ncr-btn ${f.antiRegenLocked ? "is-danger is-active" : ""}" data-ncr="anti-regen-toggle" data-tooltip="Отметить блокировку Живого Металла (Melta / Corrosive / Distortion / Крит 5+ / Haywire 5+)">${f.antiRegenLocked ? "⛔ Антиреген (БЛОК)" : "Антиреген: нет"}</button>
         <button type="button" class="ncr-btn" data-ncr="reanimate" data-tooltip="Протоколы Реанимации (T +10, штраф −10 за повтор)">${gi("spark")}Реанимация${f.reanimFails ? ` (−${f.reanimFails * 10})` : ""}</button>
-        <button type="button" class="ncr-btn" data-ncr="phase-evac" data-tooltip="Аварийное Фазирование (1–99) или Спасение от Смерти (1 ОВ)">${gi("portal")}Фазирование</button>
+        <button type="button" class="ncr-btn" data-ncr="haywire">ЭМИ ${actor.flags?.["warhammer-dbc"]?.necron?.haywire || ""}</button>
+        <button type="button" class="ncr-btn" data-ncr="phase-evac" data-tooltip="Аварийное фазирование и спасение через потерю Inf">${gi("portal")}Фазирование</button>
+        ${f.evacuated?'<button type="button" class="ncr-btn" data-ncr="rebuild">Завершить сборку</button>':""}
+        ${actor.flags?.["warhammer-dbc"]?.necronScars?'<button type="button" class="ncr-btn" data-ncr="repair">Ремонт AP</button>':""}
         <button type="button" class="ncr-btn" data-ncr="eternity-spend" data-tooltip="Потратить Очки Вечности (11 действий по порогам Inf)">${gi("ankh")}Очки Вечности (${curEp})</button>
       </div>
     </article>
@@ -257,7 +260,7 @@ function renderCommandProtocolsCard(actor) {
   const f = necronFlags(actor);
   const dyn = getDynasty(f.dynasty);
   const active = f.activeProtocol;
-  const rows = NECRON_COMMAND_PROTOCOLS.map(p => {
+  const rows = NECRON_COMMAND_PROTOCOLS.filter(p => !f.protocols.length || f.protocols.includes(p.id)).map(p => {
     const isFav = dyn?.favoriteProtocol === p.id;
     const isAct = active?.id === p.id;
     return `<div class="ncr-proto-row ${isFav ? "is-fav" : ""} ${isAct ? "is-act" : ""}">
@@ -272,11 +275,12 @@ function renderCommandProtocolsCard(actor) {
   return `
     <article class="ncr-card ncr-card-protocols">
       <header class="ncr-card-head">
-        <h3>${gi("crown")} 6 Командных Протоколов (5 Раундов)</h3>
+        <h3>${gi("crown")} Известные протоколы</h3>
+        <button type="button" class="ncr-mini-btn" data-ncr="protocols-list">Изменить список</button>
         <div>
           ${active
             ? `<span class="ncr-meta is-on">Активен: ${esc(active.name)} (${active.dir === "dir2" ? "Дир. II" : "Дир. I"})</span> <button type="button" class="ncr-mini-btn" data-ncr="proto-clear" data-tooltip="Завершить Протокол"><i class="fa-solid fa-xmark"></i></button>`
-            : `<span class="ncr-meta">Command / Logic +0 (Дир. II: −10 без любимой династии)</span>`}
+            : `<span class="ncr-meta">Command +0 · Дир. II при 2+ успехах, за ОВ или по династии</span>`}
         </div>
       </header>
       <div class="ncr-proto-list">${rows}</div>

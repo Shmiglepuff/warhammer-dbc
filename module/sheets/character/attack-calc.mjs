@@ -13,7 +13,8 @@ import { GRIPS, MELEE_STANCES, checkMeleeTechnique, gripEffects, resolveWeaponGr
 import { VEHICLE_AIM_TARGETS } from "../../constants/vehicle.mjs";
 import { qualityEffects, applyDamageFormulaMod } from "../../constants/quality.mjs";
 import { getCommandModifiers } from "../../combat/command.mjs";
-import { computeAimBonus, computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
+import { unitToMetersFactor } from "../../combat/tactical-geometry.mjs";
+import { computeAimBonus, computeTargetAttackModifiers, activePrism } from "../../combat/target-modifiers.mjs";
 import { vehicleTargetAttackMods } from "../../combat/vehicle-defense.mjs";
 import { matchesAspectPath, missingAspectArmors } from "../../constants/aspect-path.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -136,16 +137,20 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}, attackTa
   const stanceBonus = isMelee ? meleeStanceBonus : 0;
 
   const ammoAtkMod = ammoSys?.attackMod ?? 0;
-  const extraAimMod = (modFx.aimMod || 0) + (!isMelee ? (Number(ammoSys?.aimMod) || 0) : 0);
-  const currentAiming = actor.system.aiming || "none";
-  const sightsActive = currentAiming !== "none" || Boolean(modFx.sightsWithoutAim);
-  const aimingBonus = (currentAiming === "none" && modFx.sightsWithoutAim && (Number(modFx.aimMod) || 0) > 0)
-    ? Number(modFx.aimMod)
-    : computeAimBonus(currentAiming, wp, isMelee ? "melee" : "single", { extraAimMod });
-
   const targets = [...(attackTargets ?? game.user?.targets ?? [])];
   const targetTok = targets[0] || null;
   const tgtActor = targetTok?.actor ?? null;
+  const prism = !isMelee && activePrism(tgtActor);
+  const origin = prism && (actor.token?.object || actor.getActiveTokens?.()[0]);
+  const prismRange = origin?.center && targetTok?.center && globalThis.canvas?.grid?.measurePath
+    ? canvas.grid.measurePath([origin.center, targetTok.center]).distance * unitToMetersFactor(canvas.scene?.grid?.units) : null;
+  const extraAimMod = (prism ? 0 : (modFx.aimMod || 0)) + (!isMelee ? (Number(ammoSys?.aimMod) || 0) : 0);
+  const currentAiming = actor.system.aiming || "none";
+  const sightsActive = !prism && (currentAiming !== "none" || Boolean(modFx.sightsWithoutAim));
+  const aimingBonus = (!prism && currentAiming === "none" && modFx.sightsWithoutAim && (Number(modFx.aimMod) || 0) > 0)
+    ? Number(modFx.aimMod)
+    : computeAimBonus(currentAiming, wp, isMelee ? "melee" : "single", { extraAimMod });
+
   const tgtIsVehicle = tgtActor?.type === "vehicle";
   const tgtDeathWorld = deathWorldNoSurprise(tgtActor);
   const tgtJointAimMod = tgtActor?.system?.armorQualityMods?.jointAimMod ?? 0;
@@ -223,7 +228,13 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}, attackTa
         { value: "joint", label: "Сочленение/Шея",  penalty: -40 + tgtJointAimMod, precise: true },
         { value: "eye",   label: "Глаз",            penalty: -50 + tgtJointAimMod, precise: true }
       ];
-  if (wp.noCalledShot || techniqueOpts.noCalledShot || vehDef.blockCalledShot) {
+  if (wp.synaptic && !isMelee && !tgtIsVehicle) for (const t of aimTargets) {
+    if (["head","joint"].includes(t.value)) {
+      t.penalty += 10;
+      t.label = (t.value === "head" ? "Голова" : "Сочленение/Шея") + " (" + t.penalty + ")";
+    }
+  }
+  if (prismRange > 10 || wp.noCalledShot || techniqueOpts.noCalledShot || vehDef.blockCalledShot) {
     aimTargets = [aimTargets[0]];
   } else if (techniqueOpts.forceHead) {
     aimTargets = [{ value: "head", label: "Голова (в приёме)", penalty: 0 }];

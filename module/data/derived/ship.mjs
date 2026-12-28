@@ -1,3 +1,4 @@
+import {modifier as aet} from "../../constants/necrons/runtime.mjs";
 // module/data/derived/ship.mjs
 import { PROFILE_CREW, componentPower, distributePower, runningOnFumes, shipArmourByArc, shipHeadway, starvedNode } from "./void-profile.mjs";
 import { shipQualityMods, clampQuality } from "../../constants/ship-quality.mjs";
@@ -420,10 +421,10 @@ export function prepareShipData(actor, system = actor.system) {
   const cmManPen = hiMax > 0 ? (cmNow <= 10 ? -20 : cmNow <= 40 ? -10 : 0) : 0;
   const moraleCollapse = hiMax > 0 && cmNow <= 10;
   const mode = distributePower(stores, powerGen, powerUsed, cv("voidShields"), onFumes);
-  const normalSpeed = Math.max(0, cv("speed") + mode.speed);
+  const normalSpeed = Math.max(0, aet(actor,"speed")+cv("speed") + mode.speed);
   const effSpeed = onFumes ? 1 : Math.floor(normalSpeed / (crippled ? 2 : 1) / (moraleCollapse ? 2 : 1));
-  const effMan = cv("manoeuvrability") + (crippled ? -10 : 0) + cpManPen + cmManPen + mode.mn + bridgeEffects.mnBonus;
-  const effDet = cv("detection") + (crippled ? -10 : 0) + (moraleCollapse ? -10 : 0) + bridgeEffects.dtBonus + (warpCombatActive ? -10 : 0);
+  const effMan = aet(actor,"manoeuvre")+cv("manoeuvrability") + (crippled ? -10 : 0) + cpManPen + cmManPen + mode.mn + bridgeEffects.mnBonus;
+  const effDet = aet(actor,"detect")+cv("detection") + (crippled ? -10 : 0) + (moraleCollapse ? -10 : 0) + bridgeEffects.dtBonus + (warpCombatActive ? -10 : 0);
   const { headway, headwayLoaded } = shipHeadway({ hull: hb, baseSpeed: baseHullSpeed,
     speed: effSpeed, thrust, hullThrust, cargo: lcUsed, capacity: lcMax, onFumes });
   const shieldCapacity = stores.halfShields ? Math.ceil(mode.vs / 2) : mode.vs;
@@ -450,7 +451,7 @@ export function prepareShipData(actor, system = actor.system) {
       armour: cv("armour"), turretRating: cv("turretRating")
     },
     dt: effDet,
-    penalties: { bs: bsPenalty, command: cmdPenalty, speedTest: 0, crippled, everyOtherTurn: cpNow <= 20 && hiMax > 0 && Number(system.hullIntegrity?.value) <= 0, strengthHalved: crippled },
+    penalties: { bs: bsPenalty + aet(actor,"guns"), command: cmdPenalty, speedTest: 0, crippled, everyOtherTurn: cpNow <= 20 && hiMax > 0 && Number(system.hullIntegrity?.value) <= 0, strengthHalved: crippled },
     voidShieldsBase: mode.vs,
     voidShieldsDown: !!system.voidShieldsDown,
     hullIntegrityMax: hiMax,

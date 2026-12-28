@@ -113,13 +113,13 @@ async function runSingleHandAttack(actor, weapon, handPenalty, extraMod, handLab
     const vehDef = tgtActor?.type === "vehicle"
       ? vehicleTargetAttackMods(tgtActor, { isMelee, isPointBlank: pointBlank, isLaser })
       : null;
-    const tgtMods = computeTargetAttackModifiers(tgtActor, { isMelee, pointBlank, wp, vehDef });
+    const tgtMods = computeTargetAttackModifiers(tgtActor, { isMelee, pointBlank, wp, vehDef, aiming:actor?.system?.aiming });
     targetMod = Number(tgtMods?.totalMod) || 0;
     helpless = Boolean(tgtMods?.helpless);
     const curAim = actor?.system?.aiming || "none";
     const aimBlocked = Boolean(wp.noAim || (vehDef?.blockAim && !pointBlank));
     if (curAim !== "none" && !aimBlocked) {
-      const aimExtra = (Number(modFx?.aimMod) || 0) + (Number(loadedAmmo?.system?.aimMod) || 0);
+      const aimExtra = (tgtMods.prism ? 0 : (Number(modFx?.aimMod) || 0)) + (Number(loadedAmmo?.system?.aimMod) || 0);
       aimBonus = computeAimBonus(curAim, wp, rofMode, { blocked: false, extraAimMod: aimExtra });
       aimed = true;
       if (typeof actor.update === "function") await actor.update({ "system.aiming": "none" });

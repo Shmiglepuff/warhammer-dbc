@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../constants/necrons/runtime.mjs";
 // module/sheets/character/psy-execute.mjs
 // Выполнение психотеста, поддержание, Псинаука и тесты W+PR×5.
 // Феномены/Прорывы вынесены в psy-execute-phenomena.mjs, сборка урона/карточки — в psy-execute-card.mjs.
@@ -21,6 +22,7 @@ import { buildPsyDamageAndEffectsSections, renderPsyCastCardHtml } from "./psy-e
 
 export async function executePsychotest(sheet, item, opts) {
   const actor = sheet.actor;
+  if(aet(actor,"mute") || aet(actor,"noPush") && opts.mode==="push" || aet(actor,"noFettered") && opts.mode==="safe")return ui.notifications.warn("Ноктилит блокирует выбранный режим психосилы.");
   const sys = item.system;
   const psy = actor.system.psyker || {};
   const nature = opts.eldar ? "ancientMastery" : (psy.class || "bound");
@@ -215,7 +217,7 @@ export async function executePsychotest(sheet, item, opts) {
   if (splitOn && (effSplit || effPushPart)) {
     toadNotes.push(`эPR ${fullEPR}: ${effSplit} в тест (+${10 * effSplit})${effPushPart ? `, Усиление ${effPushPart} (+${5 * effPushPart})` : ""}, ${ePR} в эффект`);
   }
-  const threshold = (nullEprDelta ? (plan.threshold - plan.eprTest + eprTest) : plan.threshold) + focusMod + shadowCh.test;
+  const threshold = (nullEprDelta ? (plan.threshold - plan.eprTest + eprTest) : plan.threshold) + focusMod + shadowCh.test + aet(actor,"psy");
 
   const clampPR = (v) => (v > 0 ? Math.max(1, Math.min(ePR, v)) : ePR);
   const damagePR = clampPR(opts.damagePR || 0);
@@ -292,6 +294,7 @@ export async function executePsychotest(sheet, item, opts) {
     success = true;
     deg = Math.max(1, Math.ceil(mPR / 2));
   }
+  if(!success && actor.flags?.["warhammer-dbc"]?.aeternumEffects?.some(e=>e.zoneNoctilith))await (await import("../../necrons/passives.mjs")).failedPsy(actor);
   if (!success && takenLoyalCharge?.sigilliteRuneStrike && loyalEngMod?.refundSigilliteRuneStrike) {
     const ref = await loyalEngMod.refundSigilliteRuneStrike(actor, takenLoyalCharge);
     if (ref) {
@@ -332,7 +335,7 @@ export async function executePsychotest(sheet, item, opts) {
   // Поддержание силы
   const eldarPushCycle = (opts.eldar && effMode === "push") ? Math.max(1, basePR) : 0;
   let sustainLine = "";
-  if (success && sys.sustainable) {
+  if (success && sys.sustainable && !aet(actor,"breakSustain")) {
     if (!sys.isSustained) {
       const minor = /Малые/i.test(sys.subtype || "");
       const baseCyc = Number(sys.cycle) || 0;

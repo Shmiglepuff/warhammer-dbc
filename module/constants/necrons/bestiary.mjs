@@ -46,27 +46,36 @@ const WP_CLS_MAP = {
   "реликвия": "pistol",
   "метательное": "thrown",
 };
+import { WEAPON_PROPERTIES } from "../weapon-properties.mjs";
+import { buildPropResolver, toWeaponDoc } from "./weapon-docs.mjs";
+import { NECRON_WEAPONS } from "./arsenal.mjs";
+const parseProps = buildPropResolver(WEAPON_PROPERTIES);
 const wp = (name, cls, rng, rof, dmg, pen, props, desc = "") => {
   const normCls = WP_CLS_MAP[String(cls || "").trim().toLowerCase()] || cls || "basic";
-  return {
-    inline: {
-      name, type: "weapon", img: "icons/svg/sword.svg",
-      system: {
-        book: NECRON_BOOK, source: NECRON_SRC,
-        weaponClass: normCls,
-        weaponType: normCls === "melee" ? "power" : "exotic",
-        range: Number(rng) || 0, rof: String(rof), damage: dmg,
-        penetration: Number(pen) || 0, pen: Number(pen) || 0,
-        clip: { value: 30, max: 30 }, reload: "½", properties: props,
-        description: desc || props, equipped: true
-      },
-    },
-  };
+  const source = NECRON_WEAPONS.find(w => w.name.toLowerCase() === name.toLowerCase());
+  const melee = normCls === "melee";
+  const mainProps = props.split(/\s+\((?:или|Импульс:)/i)[0].replace(/^Или ближний.+/i,"");
+  const inline = toWeaponDoc({
+    name, weaponClass:normCls, range:rng, reach:rng, rof, damage:dmg.replace(/\+S\.b$/i,""), pen,
+    properties:mainProps, description: [desc,props].filter(Boolean).join(" · "),
+    clip:melee ? 0 : (source?.clip ?? (props.includes("1*") ? 1 : 30)), balance:source?.balance, grip:source?.grip
+  },parseProps);
+  if (source) {
+    const inherited=toWeaponDoc(source,parseProps).system;
+    for (const prop of inherited.weaponProps) {
+      if (!inline.system.weaponProps.some(p=>p.key===prop.key)) inline.system.weaponProps.push(prop);
+    }
+    inline.system.profiles=inherited.profiles;
+  }
+  delete inline.folder;
+  inline.system.equipped = true;
+  inline.flags = {"warhammer-dbc":{fixedStrength:melee && !/\+\s*S\.b/i.test(dmg)}};
+  return { inline };
 };
 const sh = (name, rating, desc = "") => ({
   inline: {
-    name, type: "forceField", img: "icons/svg/shield.svg",
-    system: { book: NECRON_BOOK, source: NECRON_SRC, protection: rating, overload: 0, description: desc || `Неперегружаемое поле 1–${rating}.`, equipped: true },
+    name, type: "forcefield", img: "icons/svg/shield.svg",
+    system: { book: NECRON_BOOK, source: NECRON_SRC, ratingMin: 1, ratingMax: rating, currentRating: rating, status: "active", overloadThreshold: 0, description: desc || `Неперегружаемое поле 1–${rating}.`, equipped: true },
   },
 });
 

@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../constants/necrons/runtime.mjs";
 // module/combat/attack/card-builder.mjs
 // Этап 4 конвейера атаки: сборка HTML-карточки атаки, флагов и публикация сообщения в чат.
 
@@ -396,6 +397,8 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   // Кнопка применения урона (только если было попадание и есть урон)
   const applyDmgButtons = (hit && damageRolls.length > 0) ? damageRolls.map((d, i) => {
     const loc = locForHit(i);
+    const directive = actor.flags?.["warhammer-dbc"]?.necron?.activeProtocol;
+    const stars = wp.gaussRating && directive?.id === "vengeful_stars" && directive.dir === "dir2";
     return `<button class="wh-apply-dmg-btn" type="button"
       data-damage="${d.total}"${d.arena ? ` data-arena-hit="${esc(d.arena.id)}"` : ""}
       data-penetration="${pen}"
@@ -405,7 +408,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-weapon-name="${esc(item.name)}"
       data-attacker="${esc(actor.name)}"
       data-attacker-token="${esc(attackerTokenUuid)}"
-      data-felling="${wp.fellingRating}"
+      data-felling="${(Number(wp.fellingRating)||0)+aet(actor,'felling')}"
       data-primitive="${wp.primitive ? 1 : 0}"
       data-ignore-shield="${wp.ignoreShield ? 1 : 0}"
       data-ignore-incorporeal="${(tfx?.ignoreIncorporeal || (!isMelee && ammoSys?.ignoreIncorporeal)) ? 1 : 0}"
@@ -418,7 +421,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-ignore-melta-immunity="${profile.ignoreMeltaImmunity ? 1 : 0}"
       data-shield-overload-bonus="${Math.max(0, Number(profile.shieldOverloadBonus) || 0)}"
       data-ignore-hand-shield="${wp.ignoreHandShield ? 1 : 0}"
-      data-warp-soak="${wp.warpSoak ? 1 : 0}"
+      data-warp-soak="${wp.warpSoak && !aet(actor,'warpOff') ? 1 : 0}"
       data-lance="${wp.lance ? 1 : 0}"
       data-power-field="${wp.powerField ? 1 : 0}"
       data-melta="${wp.meltaShort ? 1 : 0}"
@@ -426,7 +429,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-base-penetration="${basePenetration}"
       data-called-shot="${aimTarget?.value ? 1 : 0}"
       data-sanctified="${wp.sanctified ? 1 : 0}"
-      data-force="${forceBonus > 0 ? 1 : 0}"
+      data-force="${forceBonus > 0 && !aet(actor,'warpOff') ? 1 : 0}"
       data-extreme="${d.hasExtreme ? 1 : 0}"
       data-extreme-level="${d.extremeLevel || 0}"
       data-ignore-deflector="${(wp.sanctified || forceBonus > 0 || wp.warpSoak) ? 1 : 0}"
@@ -439,13 +442,23 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-blast="${wProps.some(p => p.key === "blast") ? 1 : 0}"
       data-helpless="${helplessAuto ? 1 : 0}"
       data-crit-bonus="${totalCritBonus}"
-      data-shield-rating-penalty="${shieldRatingPenalty}"
+      data-shield-rating-penalty="${(shieldRatingPenalty||0)+(aet(actor,'pierce')?20:0)}"
       data-stun-only="${techOpts.stunOnly ? 1 : 0}"
       data-change-rating="${wp.changeRating || 0}"
       data-bane-rating="${wp.baneRating || 0}"
       data-distortion="${wp.distortionRating || 0}"
-      data-gauss="${wp.gaussRating || 0}"
+      data-haywire="${Number(wProps.find(p=>p.key==="haywire")?.rating)||0}"
+      data-gauss="${wp.gaussRating ? wp.gaussRating+Number(!!stars)+aet(actor,'gauss') : 0}" data-stars="${stars ? 1 : 0}"
       data-anti-armour="${wp.antiArmourRating || 0}"
+      data-dice-count="${d.diceCount || 0}" data-max-die="${d.maxDie || 0}" data-attack-successes="${Number(deg) || 0}"
+      data-weapon-class="${esc(item.system?.weaponClass || "")}" data-spray="${wp.spray?1:0}"
+      data-gauss-heavy="${actor.type === "vehicle" || /heavy|тяж/i.test(item.system?.class || item.system?.weaponClass || "") || Number(String(item.system?.rarity ?? item.system?.availability).replace(/\D/g,"")) >= 4 ? 1 : 0}"
+      data-hyperphase="${wp.hyperphase ? 1 : 0}" data-transdimensional="${wp.transdimensional ? 1 : 0}"
+      data-phase-mod="${wp.phaseMod || wp.gaussRating && /фазов[а-яё]+ модулятор/i.test(item.system?.special || "") ? 1 : 0}"
+      data-hyper-master="${wp.hyperphase && actor.items?.some?.(i => /гиперфазное рассечение/i.test(i.name)) ? 1 : 0}"
+      data-void-sever="${wp.voidSever ? 1 : 0}" data-synaptic="${wp.synapticRating || 0}" data-entropic="${wp.entropicRating || 0}"
+      data-enmitic="${wp.enmiticRating || 0}" data-noctilith="${wp.noctilithRating || 0}"
+      data-solar-flare="${wp.solarFlareRating || 0}" data-quantum-lock="${["single","semi"].includes(rofMode) ? wp.quantumLockRating || 0 : 0}"
       data-noctilith="${wp.noctilithRating || 0}"
       data-weapon-props="${esc(wProps.map(p => p.key).join(","))}"
       data-tainted="${wp.taintedCorB ? 1 : 0}"

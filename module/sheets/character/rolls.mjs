@@ -1,3 +1,4 @@
+import { nextModifier,skillRoll } from "../../necrons/reactions.mjs";
 import { bloodPenalty } from "../../helpers/elite-blood.mjs";
 // module/sheets/character/rolls.mjs — методы листа персонажа (рефакторинг 2026-10-26)
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
@@ -5,7 +6,7 @@ import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { talentTestMods, talentMentions, talentRerolls } from "../../constants/talent-mechanics.mjs";
 import { getCommandModifiers } from "../../combat/command.mjs";
 import { collectItemSkillBonuses } from "../../combat/armor-mods.mjs";
-import { rollTest, testNotes, testOpts } from "../../helpers/test.mjs";
+import { testNotes, testOpts } from "../../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { Dialog } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -381,12 +382,12 @@ export class RollMixin {
 
     // Мод препаратов уже входит в target (через char.total → итог навыка)
     const assist   = result.assistants || 0;
-    const eff      = target + effMod + fatiguePenalty + haemPenalty + armorAgMod + 10 * assist;
+    const eff      = target + effMod + fatiguePenalty + haemPenalty + armorAgMod + 10 * assist + await nextModifier(this.actor);
     const charAbbr = CHARACTERISTICS[charKey]?.abbr ?? charKey;
     const rollMode = chatMode();
     // Стр. 25-26: 1–5/96+ — крит., Предел ≤0 — провал, Unnatural +½X Успеха,
     // Преимущество/Помеха, ассистенты.
-    const test     = await rollTest(eff, { ...testOpts(this.actor, charKey), mode: result.mode, assistants: assist });
+    const test     = await skillRoll(this.actor,eff, { ...testOpts(this.actor, charKey), mode: result.mode, assistants: assist });
     const roll     = test.roll;
     const rv       = roll.total;
     const deg      = this._applyTalentDeg(test, result.tal);
@@ -457,10 +458,10 @@ export class RollMixin {
 
     // Мод препаратов уже входит в target (через char.total)
     const assist   = result.assistants || 0;
-    const eff      = target + effMod + fatiguePenalty + haemPenalty + armorAgMod + 10 * assist;
+    const eff      = target + effMod + fatiguePenalty + haemPenalty + armorAgMod + 10 * assist + await nextModifier(this.actor);
     const effAbbr  = CHARACTERISTICS[key]?.abbr ?? abbr;
     const rollMode = chatMode();
-    const test     = await rollTest(eff, { ...testOpts(this.actor, key), mode: result.mode, assistants: assist });
+    const test     = await skillRoll(this.actor,eff, { ...testOpts(this.actor, key), mode: result.mode, assistants: assist });
     const roll     = test.roll;
     const rv       = roll.total;
     const deg      = this._applyTalentDeg(test, result.tal);

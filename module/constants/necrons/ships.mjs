@@ -40,7 +40,7 @@ export const NECRON_SHIP_COMPONENTS = [
   { cat: "bridge", name: "Криптографический Мостик", sp: "1 / 4", rarity: "R1 / R4", origin: "D", desc: "P 2/3, SPC 1/2, Aimer +5, Control +5/Cmd, RD 3." },
   { cat: "bridge", name: "Помост Астромантии Криптеков", sp: "2 / —", rarity: "R2 / —", origin: "E", desc: "P 3/4, SPC 2, Sensitive +10, Control +10/TU & Scrutiny, −1 Заряд пуст. действий, 1/бой беспл. Arc Augury." },
   { cat: "bridge", name: "Командный Помост Фаэрона", sp: "3 / —", rarity: "R3 / —", origin: "E", desc: "Крейсеры+: P 4, SPC 3, Control +10/Cmd, Int Def +10, Enduring Spirit +2, строй 6 VU, +5 Иниц. эскадры." },
-  { cat: "crypt", name: "Легионные Стазис-Крипты", sp: "0 / —", rarity: "R1 / —", origin: "E", desc: "P 2/3/4, SPC 2/3/4, Tempered Flesh +1, Enduring Spirit +1." },
+  { cat: "crypt", name: "Легионные Стазис-Крипты", sp: "0 / —", rarity: "R0 / —", origin: "E", desc: "P 2/3/4, SPC 2/3/4, Tempered Flesh +1, Enduring Spirit +1." },
   { cat: "crypt", name: "Саркофаги Быстрой Реанимации", sp: "2 / —", rarity: "R2 / —", origin: "E", desc: "P 3/4/5, SPC 3/4/5, Tempered Flesh +2, Int Def +5, авто +1d10 CP после боя." },
   { cat: "augur", name: "Тахионная Паутина Ауспексов", sp: "2 / 5", rarity: "R2 / R5", origin: "D", desc: "DT +20, RNG 30, P 5, Control +10 Focused Augury/Vuln Scan, игнор туманностей и астероидов." },
   { cat: "augur", name: "Солярный Хронометрический Массив", sp: "3 / —", rarity: "R3 / —", origin: "E", desc: "ЛК+: DT +20, RNG 25, P 6, Aimer +5, 1/бой заставляет 1 врага в 15 VU объявить манёвр раньше вас." },
@@ -59,7 +59,19 @@ export const NECRON_SHIP_COMPONENTS = [
   { cat: "supp", name: "Ноктилитовая Нуль-Матрица", sp: "2 / 5", rarity: "R2 / R5", origin: "D", desc: "P 5/SPC 2, Sacred (5/0): 8 VU −20 вражеским Астропатам/Навигаторам/псайкерам, +15 к Штилю Сектора." },
   { cat: "supp", name: "Каноптековая Ремонтная Сеть", sp: "2 / 5", rarity: "R2 / R5", origin: "D", desc: "P 3/SPC 2, Easy to Repair (5): +1 HI/СХ Живого Металла (работает даже на не-некронском корабле!), −1 СХ Аварийного ремонта." },
   { cat: "supp", name: "Ядро Тессерактового Хранилища", sp: "4 / —", rarity: "R4 / —", origin: "E", desc: "Кр+: P 6/SPC 4, вмещает Темницу Хранителя (Ранг III–IV), открывает постоянный Звёздный Сифон К'Тан." },
-  { cat: "supp", name: "Десантная Крипта Монолитов", sp: "2 / —", rarity: "R3 / —", origin: "E", desc: "P 4/SPC 5, LC (25; техника/легионы): 4 Монолита/Обелиска/Сераптека + 20 лёгкой техники, +15 высадка сквозь ПВО." },
+  { cat: "supp", name: "Десантная Крипта Монолитов", sp: "2 / —", rarity: "R2 / —", origin: "E", desc: "P 4/SPC 5, LC (25; техника/легионы): 4 Монолита/Обелиска/Сераптека + 20 лёгкой техники, +15 высадка сквозь ПВО." },
+  // Liber Aeternum, с. 228, 231–232. Первая цена для династий, вторая для ксено-интеграции.
+  { cat:"bridge", name:"Автономный Нейро-Узел", sp:"1 / —", rarity:"R1 / —", origin:"E", desc:"P 2, SPC 1. Транспорты, рейдеры и фрегаты. Proficiency (+5), Robust Design (4, мостик). При критическом результате 8 штраф за обезглавление −10." },
+  { cat:"crypt", name:"Залы Свежевателей / Уничтожителей", sp:"2 / —", rarity:"R2 / —", origin:"E", desc:"P 2/3, SPC 2/3. Control Features (+15 Command для абордажа и налёта), High Spirit (−10). После победы в абордаже цель теряет ещё 1d5 CM." },
+  { cat:"crypt", name:"Призматическая Стазис-Галерея", sp:"2 / —", rarity:"R2 / —", origin:"E", desc:"P 3, SPC 4. Транспорты и Л.Кр+. LC (+15), PC (10), экспонаты в стазисе без штрафа CM. Robust Design (6, грузы), нет порчи грузов." },
+  { cat:"augur", name:"Сенсоры Гробниц", sp:"0 / 4", rarity:"R0 / R4", origin:"D", desc:"P 3, SPC 0. DT +15, RNG 20. External, Rad-Shielded. Тахионная связь в пределах сектора." },
+  { cat:"supp", name:"Целеуказательная Матрица", sp:"1 / 3", rarity:"R1 / R4", origin:"D", desc:"P 2, SPC 1. Aimer (+5). Связывает батареи в общую сеть наведения." },
+  { cat:"supp", name:"Стражевые Протоколы", sp:"1 / 3", rarity:"R1 / R4", origin:"D", desc:"P 2, SPC 1. Internal Defense (+10), Tempered Flesh (+1)." },
+  { cat:"supp", name:"Корабельный Ключ Дольмена", sp:"3 / —", rarity:"R3 / —", origin:"E", desc:"P 6, SPC 3. Л.Кр+. Переход через Врата для отряда до четырёх судов без Геоманта. Раз за арку можно открыть временный проход с риском обвала и засады." },
+  { cat:"supp", name:"Фазовый Маскировщик «Сумрак»", sp:"2 / 5", rarity:"R2 / R5", origin:"D", desc:"P 4, SPC 0. Рейдеры, фрегаты и лёгкие крейсеры. External, Void Shadow (+20/+25). На тихом ходу безопасный проход мин и астероидов. Стрельба снимает маскировку до следующего СХ." },
+  { cat:"supp", name:"Звёздный Жнец-Коллектор", sp:"2 / 4", rarity:"R2 / R4", origin:"D", desc:"P 4, SPC 0. Транспорты и Кр+. External, Extractor. Неделя на низкой орбите звезды восполняет живой металл и до 15 HI." },
+  { cat:"supp", name:"Хронометрический Стабилизатор", sp:"3 / —", rarity:"R3 / —", origin:"E", desc:"P 4, SPC 1. Integral (мостик). Раз за бой бесплатно перебросьте неудачный манёвр или Robust Design для одного пропущенного крита." },
+  { cat:"supp", name:"Матрица Ноосферного Перехвата", sp:"2 / 5", rarity:"R2 / R5", origin:"D", desc:"P 3, SPC 1. +20 для подавления связи в 10 ПЕ. При победе на 2+ успеха цель теряет захват и получает −10 BS на один СХ." },
 ];
 
 /** Пустотные действия на мостике (6 Криптека + 3 Владыки + Звёздный Сифон К'Тан, стр. 234–235). */

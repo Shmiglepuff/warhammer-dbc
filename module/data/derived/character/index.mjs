@@ -1,3 +1,4 @@
+import { statusOverlay } from "../../../constants/necrons/runtime.mjs";
 import { chaosBeforeStats, applyChaosDerived } from "../../../elite/chaos-passives.mjs";
 import { applyXenosTraits, applyXenosDerived, applyXenosSkills } from "../../../elite/xenos-passives.mjs";
 import { applyLoyalCharacteristics, applyLoyalDerived } from "../../../elite/loyal-passives.mjs";
@@ -35,6 +36,7 @@ export function registerDerivedActorProvider(id, fn) {
 
 /** Расчёт всех производных полей персонажа, демона, демон-принца и NPC. */
 export function prepareCharacterData(actor, system = actor.system) {
+  statusOverlay(actor,system);
   const ctx = buildCharacterContext(actor, system);     // Stage 1
   collectCharacterModifiers(ctx);                       // Stage 2
   prepareArmorStats(ctx);                               // Stage 3

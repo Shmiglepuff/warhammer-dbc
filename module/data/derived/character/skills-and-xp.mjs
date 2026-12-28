@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../../constants/necrons/runtime.mjs";
 import { xpCost } from "../../../helpers/xp-cost.mjs";
 // module/data/derived/character/skills-and-xp.mjs
 // Stage 8: навыки (с обязательным сбросом sk.miscBonus = 0 перед Ооазепоксом),
@@ -34,6 +35,7 @@ export function prepareSkillsAndXp(ctx) {
       misc -= 10;
     }
     if (task) misc += taskSkillModifier(task, key);
+    misc += aet(actor,"skill."+key);
     sk.miscBonus  = misc;
     sk.total      = charVal + (SKILL_RANKS[sk.rank]?.bonus ?? -20) + misc;
   }
@@ -48,7 +50,7 @@ export function prepareSkillsAndXp(ctx) {
       const charVal   = entryChar ? (chars[entryChar]?.total ?? 0) : 0;
       // Лист, быстрые броски и хотбар передают entry.total как готовый порог.
       entry.total = charVal + (SKILL_RANKS[entry.rank]?.bonus ?? -20)
-        + taskSkillModifier(task, groupKey, entry.specialty);
+        + taskSkillModifier(task, groupKey, entry.specialty) + aet(actor,"skill."+groupKey);
     }
   }
 

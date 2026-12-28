@@ -96,13 +96,13 @@ export const NECRON_TALENTS_LIBRARY = [
     "Крипт-копия: при Аварийном Фазировании получает лишь 1 Деградации (вместо 1d5) и НЕ теряет Inf; 1/арку игнорирует Фазовый Якорь при Аварийном Фазировании; для Архивариуса-Собирателя снижает цену пересборки суррогатного тела до 5 ЖМ / R1."),
 
   // ── 7.5 Уникальные Пустотные Таланты Некронов (Гл. IX, стр. 235) ────────────
-  t("Безынерционный Рулевой / Inertialess Helmsman", 1, ["Agility", "Tech"], "Operate (Voidship) +10",
+  t("Безынерционный Рулевой / Inertialess Helmsman", 1, ["Intelligence", "Finesse"], "Operate (Voidship) +10, I 40",
     "+10 на манёвры Over Deck / Under Keel / Come About, снимает штраф −10 MN и вдвое уменьшает штраф BS при Come About (до −10)."),
-  t("Ноосферная Связь Флота / Noospheric Fleet-Link", 2, ["Intelligence", "Tech"], "Tech-Use +10, Корабль-Гробница",
+  t("Ноосферная Связь Флота / Noospheric Fleet-Link", 2, ["Intelligence", "Tech"], "Tech-Use +10, Command",
     "1/Стратегический Ход выполняет Lock On, Aid Machine Matrix или Vulnerability Scan одновременно для 2 кораблей эскадры."),
-  t("Тактик Гробничных Порталов / Tomb-Portal Tactician", 2, ["Fellowship", "Offence"], "Command +10, Портальный Массив или Ночная Коса",
+  t("Тактик Гробничных Порталов / Tomb-Portal Tactician", 2, ["Fellowship", "Offence"], "Command +10, Common Lore (War) или Scholastic Lore (Tactica Necrontyr)",
     "При портальном или десантном Hit & Run бросает 3d5 и выбирает 1 нужный Крит; 0 потерь CP при отступлении."),
-  t("Бич Звёздных Путей / Scourge of the Star-Lanes", 3, ["Ballistic Skill", "Tech"], "BS 50, Корабль-Гробница",
+  t("Бич Звёздных Путей / Scourge of the Star-Lanes", 3, ["Ballistic Skill", "Knowledge"], "BS 50, Logic +20, Operate (Voidship) +10",
     "1/Стратегический Ход одно некронское орудие корабля получает Overreach (или Long Range (+3)) и Terminal Penetration (3)."),
 ];
 

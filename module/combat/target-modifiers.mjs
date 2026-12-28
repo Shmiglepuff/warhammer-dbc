@@ -1,3 +1,4 @@
+import { modifier as aet } from "../constants/necrons/runtime.mjs";
 // module/combat/target-modifiers.mjs
 // Единый источник правды для модификаторов попадания по цели (DoomBC Core, стр. 30, 34, 38, 43, 54, 109, 233):
 //   • Размер цели (стр. 30): абсолютный ±10 за каждый уровень Размера ЦЕЛИ (Орда — по Магнитуде, техника — свой Размер).
@@ -20,6 +21,7 @@ const sgn = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "±0");
 export function computeAimBonus(aimingMode, wp = {}, rofMode = "single", { blocked = false, extraAimMod = 0 } = {}) {
   if (blocked || wp?.noAim || !aimingMode || aimingMode === "none") return 0;
   const extra = Number(extraAimMod) || 0;
+  if (wp.quantumLock && ["half","full"].includes(aimingMode)) return (aimingMode === "half" ? 20 : 30) + extra;
   if (wp?.eldarAccurate) {
     if (aimingMode === "half") return 20 + extra;
     if (aimingMode === "full") return 40 + extra;
@@ -75,6 +77,20 @@ export function resolveTargetNimble(targetActor) {
   };
 }
 
+// Liber Aeternum, с. 149, 163. Прицел оружия и действие Прицеливание независимы.
+export function activePrism(target) {
+  return !!target?.items?.some?.(i => i.type === "forcefield" && i.system?.equipped
+    && i.system.status === "active" && /Призматический (Рефрактор|Преломлятель)|Prismatic Refractor/i.test(i.name));
+}
+export function lockPenalty(wp, aiming, {value, label="", vehKey=""}) {
+  const mod = Number(value) || 0;
+  if (mod >= 0 || !wp?.quantumLock || wp.noAim || aiming !== "full") return mod;
+  if (/Nimble|Flyer|Skimmer|Цель бежит/i.test(label)) return 0;
+  if (vehKey === "veh_holo" || /Holo-Field|Клонирующее Поле/i.test(label))
+    return Math.min(0, mod + 10 * (Number(wp.quantumLockRating) || 1));
+  return mod;
+}
+
 /**
  * Сводка всех модификаторов атаки, зависящих от цели.
  * Единая точка правды для диалога атаки, быстрой атаки ⚡, безоружных ударов, Орды и Техники.
@@ -84,7 +100,7 @@ export function computeTargetAttackModifiers(targetActor, {
   pointBlank = false,
   wp = {},
   vehDef = null,
-  distanceM = null
+  aiming = "none", distanceM = null
 } = {}) {
   const empty = {
     tgtSize: 0,
@@ -125,23 +141,28 @@ export function computeTargetAttackModifiers(targetActor, {
   const vehSizeDeltaMod = (isVehicle && sizeDelta !== 0 && !pointBlank)
     ? (postHoloEffSize - effTgtSize) * 10
     : 0;
+  const adjust = (value, label, vehKey) => lockPenalty(wp, isMelee || (vehDef?.blockAim && !pointBlank) ? "none" : aiming, {value, label, vehKey});
   const vehHitMod = (isVehicle && Array.isArray(vehDef?.hitMods))
     ? vehDef.hitMods
         .filter(m => m?.auto && !(pointBlank && m.key === "veh_holo"))
-        .reduce((sum, m) => sum + (Number(m.mod) || 0), 0)
+        .reduce((sum, m) => sum + adjust(m.mod, m.label, m.key), 0)
     : 0;
 
   const nimble = resolveTargetNimble(targetActor);
-  const nimbleMod = nimble.value > 0 ? -nimble.value : 0;
+  const nimbleMod = nimble.value > 0 ? adjust(-nimble.value, 'Nimble') : 0;
 
-  const holoMod = (!isMelee && !isVehicle && sys.holoField) ? -20 : 0;
+  const holoMod = (!isMelee && !isVehicle && sys.holoField) ? adjust(-20, 'Holo-Field') : 0;
   const cloneBonus = isVehicle ? 0 : (Number(sys.cloneField?.bonus) || 0);
-  const cloneMod = cloneBonus > 0 ? -cloneBonus : 0;
+  const cloneMod = cloneBonus > 0 ? adjust(-cloneBonus, 'Клонирующее Поле') : 0;
   const ctRanged = (!isMelee && !isVehicle)
     ? combatTraitRangedTargetMods(targetActor, { distanceM })
     : { totalMod: 0, entries: [] };
-  const ctRangedMod = ctRanged.totalMod || 0;
-  const ctRangedEntries = ctRanged.entries || [];
+  const prism = !isMelee && activePrism(targetActor);
+  const ctRangedEntries = [...(ctRanged.entries || [])];
+  if (prism) ctRangedEntries.push({label:"Призматический Преломлятель",mod:-20,auto:true,note:"Прицелы отключены. Избирательная атака до 10 м."});
+  const targetBonus = aet(targetActor,"mark") + (isMelee?0:aet(targetActor,"ranged"));
+  if (targetBonus) ctRangedEntries.push({label:"Эффект Некросферы",mod:targetBonus,auto:true});
+  const ctRangedMod = (ctRanged.totalMod || 0) - (prism ? 20 : 0) + targetBonus;
 
   const tgtStance = !isVehicle ? MELEE_STANCES[sys.meleeStance || "standard"] : null;
   const stanceMod = (isMelee && tgtStance?.meleeAttackedMod) ? Number(tgtStance.meleeAttackedMod) : 0;
@@ -171,6 +192,7 @@ export function computeTargetAttackModifiers(targetActor, {
   if (helplessRangedMod) parts.push(`Беспомощна (${sgn(helplessRangedMod)})`);
 
   return {
+    prism,
     tgtSize,
     effTgtSize,
     sizeMod,

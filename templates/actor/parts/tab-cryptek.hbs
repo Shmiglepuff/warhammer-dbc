@@ -30,10 +30,10 @@
         <div class="ncr-stage-ctrls">
           <button type="button" class="ncr-mini-btn" data-crp="nodal-delta" data-d="-1" data-tooltip="Потратить 1 Заряд"><i class="fa-solid fa-minus"></i></button>
           <button type="button" class="ncr-mini-btn" data-crp="nodal-delta" data-d="1" data-tooltip="Восстановить 1 Заряд"><i class="fa-solid fa-plus"></i></button>
-          <button type="button" class="ncr-btn ncr-btn-sm" data-crp="nodal-regen" data-tooltip="Регенерация Зарядов (+{{cryptek.nodalRegen}} / в Гробнице — полностью)">↻ +{{cryptek.nodalRegen}}</button>
+          <button type="button" class="ncr-btn ncr-btn-sm" data-crp="nodal-regen" data-tooltip="Регенерация Зарядов (+{{cryptek.nodalRegen}} / у Узла — полностью)">↻ +{{cryptek.nodalRegen}}</button>
         </div>
       </div>
-      <div class="crp-g-num">{{cryptek.nodalAvail}} / {{cryptek.nodalMax}} <small>(резерв Проц.: {{cryptek.procUsed}}, расход: {{cryptek.nodalSpent}})</small></div>
+      <div class="crp-g-num">{{cryptek.nodalAvail}} / {{cryptek.nodalMax}} <small>(резерв Проц.: {{cryptek.reserved}}, расход: {{cryptek.nodalSpent}})</small></div>
       <div class="crp-pips">
         {{#each cryptek.nodalPips as |p|}}<i class="crp-pip is-{{p.state}}" data-tooltip="{{p.tip}}"></i>{{/each}}
       </div>
@@ -88,9 +88,16 @@
         {{#each cryptek.oversightOptions as |o|}}<option value="{{o.level}}" {{#if o.selected}}selected{{/if}}>{{o.level}} · {{o.name}}</option>{{/each}}
       </select>
     </span>
-    <span class="crp-ctrl"><label data-tooltip="Мир-Гробница / Монолит: мгновенный реген Зарядов и стабильная сеть"><input type="checkbox" data-crp-chk="inTomb" {{#if cryptek.inTomb}}checked{{/if}}/> В Гробнице</label></span>
-    <span class="crp-ctrl"><label data-tooltip="Форсирование: +10 к активации, но любой дубль (или 91–00) запускает Перегрузку Матрицы"><input type="checkbox" data-crp-chk="forcing" {{#if cryptek.forcing}}checked{{/if}}/> Форсирование (+10)</label></span>
-    <span class="crp-ctrl"><label data-tooltip="Синхронизация Конклава (2+ Криптека в 15 м): +10 к активации"><input type="checkbox" data-crp-chk="conclaveSync" {{#if cryptek.conclaveSync}}checked{{/if}}/> Синхр. (+10)</label></span>
+    <span class="crp-ctrl"><label><input type="checkbox" data-crp-chk="inTomb" {{#if cryptek.inTomb}}checked{{/if}}/> Гробница / Монолит (+1 CR, +10, −1 заряд)</label></span>
+    <span class="crp-ctrl"><label><input type="checkbox" data-crp-chk="atNode" {{#if cryptek.atNode}}checked{{/if}}/> У Узла</label></span>
+    <span class="crp-ctrl"><label><input type="checkbox" data-crp-chk="forcing" {{#if cryptek.forcing}}checked{{/if}}/> Форсирование (+1 CR за заряд)</label>
+    <label><input type="checkbox" data-crp-chk="forceTwo" {{#if cryptek.forceTwo}}checked{{/if}}/> 2 шага</label></span>
+    <span class="crp-ctrl"><label><input type="checkbox" data-crp-chk="conclaveSync" {{#if cryptek.conclaveSync}}checked{{/if}}/> Синхр. (30 м)</label>
+    <label><input type="checkbox" data-crp-chk="twoAssistants" {{#if cryptek.twoAssistants}}checked{{/if}}/> Два помощника</label></span>
+    <span class="crp-ctrl"><label><input type="checkbox" data-crp-chk="swapSkill" {{#if cryptek.swapSkill}}checked{{/if}}/> Замена навыка (−10)</label></span>
+    {{#if cryptek.brokenFocus}}<button type="button" class="ncr-btn" data-crp="calibrate">Калибровать фокус</button>{{/if}}
+    <span class="crp-ctrl"><label><input type="checkbox" data-crp-chk="alternative" {{#if cryptek.alternative}}checked{{/if}}/> Второй режим теоремы</label></span>
+    <span class="crp-ctrl"><label><input type="checkbox" data-crp-chk="manualArea" {{#if cryptek.manualArea}}checked{{/if}}/> Ограничить область отмеченными целями</label></span>
     <span class="crp-ctrl"><label data-tooltip="Титул Инженера / Архи-Архитектора Парий (+10 с Ноктилитом, доступ к Пилонам)"><input type="checkbox" data-crp-chk="pariahTitle" {{#if cryptek.pariahTitle}}checked{{/if}}/> Титул Парии</label></span>
     <button type="button" class="ncr-btn ncr-btn-sm" data-crp="overload-roll" data-tooltip="Бросить 1d10 по 3-колоночной таблице Перегрузки Матрицы / Парадокса Реальности"><i class="fa-solid fa-radiation"></i> Перегрузка (1d10)</button>
   </section>
@@ -130,15 +137,16 @@
             {{#if p.isAntithetic}}<span class="crp-badge is-anti">Антитетика</span>{{/if}}
           </div>
           <div class="crp-power-acts">
+            {{#if p.canSwitch}}<button type="button" class="ncr-btn ncr-btn-sm" data-crp="switch" data-item-id="{{p.id}}">Сменить режим</button>{{/if}}
             {{#if p.process}}
             <button type="button" class="ncr-btn ncr-btn-sm {{#if p.sustained}}is-active{{/if}}" data-crp="proc-toggle" data-item-id="{{p.id}}" data-tooltip="Поддерживать Процесс (резервирует {{p.process}} Нод. Заряд.)"><i class="fa-solid fa-infinity"></i></button>
             {{/if}}
             <button type="button" class="ncr-mini-btn fb-tool abx-open" data-item-id="{{p.id}}" data-tooltip="Редактировать"><i class="fa-solid fa-pen-to-square"></i></button>
             <button type="button" class="ncr-mini-btn" data-crp="power-chat" data-item-id="{{p.id}}" data-tooltip="В чат"><i class="fa-solid fa-comment-dots"></i></button>
-            <button type="button" class="ncr-btn ncr-btn-sm" data-crp="power-cast" data-item-id="{{p.id}}"><i class="fa-solid fa-bolt"></i> Активировать</button>
+            {{#if p.passive}}Аксиома{{else}}<button type="button" class="ncr-btn ncr-btn-sm" data-crp="power-cast" data-item-id="{{p.id}}"><i class="fa-solid fa-bolt"></i> Активировать</button>{{/if}}
           </div>
         </div>
-        <div class="crp-power-meta">{{p.discName}}{{#if p.branch}} · {{p.branch}}{{/if}} · {{p.action}} · {{p.range}} · {{p.test}}</div>
+        <div class="crp-power-meta">{{p.discName}}{{#if p.branch}} · {{p.branch}}{{/if}} · {{p.action}} · {{p.range}} · {{p.test}} · {{p.xp}} XP · {{p.prereq}}</div>
         <p class="crp-power-desc">{{p.description}}</p>
       </div>
       {{/each}}

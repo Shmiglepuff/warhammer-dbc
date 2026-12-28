@@ -1,3 +1,4 @@
+import { modifier as aet } from "../../../constants/necrons/runtime.mjs";
 import { xenosReactions } from "../../../elite/xenos-passives.mjs";
 import { loyalReactions } from "../../../elite/loyal-passives.mjs";
 // module/automation/combat/reactions/capacity.mjs
@@ -120,7 +121,7 @@ export function readExtraReactionBonuses(actor) {
 
 /** Рассчитать детальный пул Реакций актора на Раунд по правилам DoomBC. */
 export function calcDetailedReactions(actor) {
-  if (!actor || isReactionBlockedByCondition(actor)) {
+  if (!actor || aet(actor,"noReactions") || isReactionBlockedByCondition(actor)) {
     return { base: 0, evadeOnly: 0, dodgeOnly: 0, parryOnly: 0, painOnly: 0, total: 0, notes: [] };
   }
 
@@ -194,7 +195,7 @@ export function calcDetailedReactions(actor) {
   notes.push(...(loyal.notes || []));
   if (vehParryReact > 0) notes.push(`Адамантиевое Парирование (экипаж): +${vehParryReact} Реакция (только Парирование)`);
   if (vehCrewBaseReact > 0) notes.push(`Таланты пилота: +${vehCrewBaseReact} базовая Реакция`);
-  const base = (xenos.base ?? (1 + racialReact)) + extra.base + hrReact + (loyal.base || 0) + vehCrewBaseReact;
+  const base = Math.max(0, aet(actor,"reactions") + (xenos.base ?? (1 + racialReact)) + extra.base + hrReact + (loyal.base || 0) + vehCrewBaseReact);
   let evadeOnly = stepAsideBonus + defStanceReact + danceOfDeathReact + extra.evadeOnly + (loyal.evadeOnly || 0);
   let dodgeOnly = (loyal.dodgeOnly || 0) + extra.dodgeOnly + vehSwerveReact + (hasCognitionOfDance ? 1 : 0);
   let parryOnly = extra.parryOnly + (loyal.parryOnly || 0) + xenos.parryOnly + vehParryReact;

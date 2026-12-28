@@ -1,3 +1,4 @@
+import { gauss } from "../../necrons/hit.mjs";
 // module/combat/damage/apply-horde.mjs
 // Применение урона и залпов по Орде (урон в Магнитуду, стр. 54).
 
@@ -11,8 +12,10 @@ import { finishArenaHit, arenaNote } from "../../elite/wych-arena.mjs";
 export function resolveDamageAttacker(damageData) {
   if (damageData?.attackerActor) return damageData.attackerActor;
   if (damageData?.attackerTokenUuid) {
-    return safeUuidSync(damageData.attackerTokenUuid)?.actor || null;
+    const actor=safeUuidSync(damageData.attackerTokenUuid)?.actor;
+    if(actor) return actor;
   }
+  if (damageData?.attackerUuid?.startsWith?.("Actor.")) return safeUuidSync(damageData.attackerUuid) || null;
   return null;
 }
 
@@ -37,7 +40,7 @@ export function hordeHit(actor, d = {}) {
   const absorb = Number(sys.absorption) || 0; // «Броня + T.b» с листа Орды
   let ap      = Math.max(0, absorb - (sys.characteristics?.t?.bonus ?? 0));
   if (d.primitive && ap > 0) ap += Math.min(ap, 6);
-  const effPen = Math.max(0, Number(d.penetration) || 0);
+  const effPen = Math.max(0, Number(d.penetration) || 0) + gauss(d).pen;
   let soak;
   if (d.unsoakable) {
     soak = 0;
@@ -50,11 +53,11 @@ export function hordeHit(actor, d = {}) {
     soak = effAP + tb;
   }
   const raw = Math.max(0, Number(d.rawDamage) || 0) * (d.helpless ? 2 : 1);
-  const gaussPierce = (Number(d.gaussRating) || 0) > 0 && raw > 0;
+  const gaussPierce = gauss(d).min > 0 && raw > 0;
   const pierced = d.unsoakable ? (raw > 0 || !!d.extreme) : (raw > soak || !!d.extreme || gaussPierce);
   const bigVsSmall = Number.isFinite(Number(d.meleeSize)) && Number(d.meleeSize) >= 1 && (Number(sys.sizeMod) || 0) <= 0;
   const hits  = 1 + Math.max(0, Number(d.hordeHits) || 0) + (bigVsSmall ? 1 : 0);
-  return { raw, soak, pierced, hits, bigVsSmall, magLoss: pierced ? hits + Math.max(0, Number(d.devastating) || 0) : 0 };
+  return { raw, soak, pierced, hits, bigVsSmall, magLoss: pierced ? hits + 3*(Number(d.enmiticRating)||0) + Math.max(0, Number(d.devastating) || 0) : 0 };
 }
 
 async function _finalizeHordeDefeat(actor, start, next, broken) {
