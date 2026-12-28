@@ -99,8 +99,9 @@ function playVeilAudio(kind = "breach") {
     } catch { /* fallback */ }
     if (vol <= 0.01) return;
 
-    const gainScale = kind === "whisper" ? 0.34 : (kind === "screamer" ? 0.52 : 0.62);
-    const volume = Math.min(0.85, Math.max(0.05, vol * gainScale));
+    const gainScale = kind === "whisper" ? 0.14 : (kind === "screamer" ? 0.20 : 0.24);
+    const cap = kind === "whisper" ? 0.18 : (kind === "screamer" ? 0.24 : 0.28);
+    const volume = Math.min(cap, Math.max(0.02, vol * gainScale));
     const src = `${VEIL_ASSET_BASE}${rel}`;
 
     const AudioHelperCls = globalThis.foundry?.audio?.AudioHelper || globalThis.AudioHelper;
