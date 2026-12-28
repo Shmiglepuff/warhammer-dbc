@@ -176,7 +176,7 @@ export function prepareDrawingView(drw, user = null) {
     };
   }
   if (drw.type === "rect") {
-    const labelW = drw.label ? Math.min(720, Math.max(120, Math.round(drw.label.length * 11.2 + 34))) : 0;
+    const labelW = drw.label ? Math.min(1180, Math.max(180, Math.round(drw.label.length * 19.5 + 48))) : 0;
     return {
       id: drw.id,
       isRect: true,
@@ -187,8 +187,8 @@ export function prepareDrawingView(drw, user = null) {
       w: drw.w,
       h: drw.h,
       label: drw.label,
-      labelX: _round1(drw.x + 16),
-      labelY: _round1(drw.y - 17),
+      labelX: _round1(drw.x + 22),
+      labelY: _round1(drw.y - 26),
       labelW,
       dashed: Boolean(drw.dashed),
       canDelete

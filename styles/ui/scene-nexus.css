@@ -978,16 +978,17 @@
 }
 
 .wh-sm-g-num {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 2;
   display: grid;
   place-items: center;
-  font: 800 12.5px/1 var(--nx-f-num, var(--f-num));
+  font: 800 13px/1 var(--nx-f-num, var(--f-num));
   color: #fff6df;
   text-shadow:
     0 1px 2px #000000,
-    0 0 6px rgba(0, 0, 0, 0.95),
-    0 0 8px color-mix(in srgb, var(--nd-c, #e2c278) 55%, transparent);
+    0 0 6px rgba(0, 0, 0, 0.98),
+    0 0 8px color-mix(in srgb, var(--nd-c, #e2c278) 65%, transparent);
   pointer-events: none;
 }
 
