@@ -1,7 +1,7 @@
 // module/apps/chargen/step-aptitudes.mjs
 // Этап VIII мастера создания: Склонности (подбор под архетип, синергия, предпросмотр навыков, рендер).
 
-import { CHARACTERISTICS, APTITUDES } from "../../constants/characteristics.mjs";
+import { CHARACTERISTICS, APTITUDES, aptitudeKey } from "../../constants/characteristics.mjs";
 import { CHAR_APTITUDES, CHAR_COST, SKILL_COST, aptitudeCat, virtueXpModeEnabled } from "../../constants/advancement.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF, groupSkillKeyOf } from "../../constants/skills.mjs";
 import { isNecronRace } from "../../constants/necrons/chargen.mjs";
@@ -105,8 +105,8 @@ export class CharGenAptitudesMixin {
 
     if (isNec) {
       const necBundle = this._necronBundle?.();
-      for (const a of (arch?.recommendedAptitudes || [])) bump(a, 120);
-      for (const a of (necBundle?.aptitudes || [])) bump(String(a).toLowerCase(), 110);
+      for (const a of (arch?.recommendedAptitudes || [])) bump(aptitudeKey(a) || a, 120);
+      for (const a of (necBundle?.aptitudes || [])) bump(aptitudeKey(a) || String(a).toLowerCase(), 110);
     }
 
     if (isPsyker) { bump("psyker", 50); bump("wp", 28); }

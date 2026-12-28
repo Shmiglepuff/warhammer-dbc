@@ -124,32 +124,51 @@ export function splitTopLevelList(raw) {
 function splitAlternatives(entry) {
   const s = String(entry || "").replace(/[.;]+$/g, "").trim();
   if (!s) return [];
-  // Сначала проверяем « или » / « or » вне скобок
-  const parts = [];
-  let depth = 0;
-  let start = 0;
+  // Если было двуязычное «EN / RU» или «RU / EN» одного и того же таланта, не делим по «/»
+  const byOr = [];
+  let od = 0, oStart = 0;
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
-    if (ch === "(" || ch === "[") depth++;
-    else if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
-    if (depth === 0) {
-      const rest = s.slice(i);
-      const m = rest.match(/^(?:\s+(?:или|or)\s+|\s+\/\s+)/i);
+    if (ch === "(" || ch === "[") od++;
+    else if (ch === ")" || ch === "]") od = Math.max(0, od - 1);
+    if (od === 0) {
+      const m = s.slice(i).match(/^\s+(?:или|or)\s+/i);
       if (m) {
-        const piece = s.slice(start, i).trim();
-        if (piece) parts.push(piece);
+        const piece = s.slice(oStart, i).trim();
+        if (piece) byOr.push(piece);
         i += m[0].length - 1;
-        start = i + 1;
+        oStart = i + 1;
       }
     }
   }
-  const tail = s.slice(start).trim();
-  if (tail) parts.push(tail);
-  // Если было «EN / RU» одного и того же таланта (2 части: латиница / кириллица), не делим
-  if (parts.length === 2 && !/[а-яё]/i.test(parts[0]) && /[а-яё]/i.test(parts[1])) {
-    return [s];
+  const oTail = s.slice(oStart).trim();
+  if (oTail) byOr.push(oTail);
+
+  const out = [];
+  for (const seg of byOr) {
+    const slashParts = [];
+    let sd = 0, sStart = 0;
+    for (let i = 0; i < seg.length; i++) {
+      const ch = seg[i];
+      if (ch === "(" || ch === "[") sd++;
+      else if (ch === ")" || ch === "]") sd = Math.max(0, sd - 1);
+      if (sd === 0 && seg.slice(i).match(/^\s+\/\s+/)) {
+        const m = seg.slice(i).match(/^\s+\/\s+/);
+        slashParts.push(seg.slice(sStart, i).trim());
+        i += m[0].length - 1;
+        sStart = i + 1;
+      }
+    }
+    slashParts.push(seg.slice(sStart).trim());
+    const cleanSlash = slashParts.filter(Boolean);
+    const isBilingual = cleanSlash.length === 2 && (
+      (!/[а-яё]/i.test(cleanSlash[0]) && /[a-z]/i.test(cleanSlash[0]) && /[а-яё]/i.test(cleanSlash[1])) ||
+      (/[а-яё]/i.test(cleanSlash[0]) && !/[а-яё]/i.test(cleanSlash[1]) && /[a-z]/i.test(cleanSlash[1]))
+    );
+    if (isBilingual || cleanSlash.length <= 1) out.push(seg);
+    else out.push(...cleanSlash);
   }
-  return parts.length ? parts : [s];
+  return out.length ? out : [s];
 }
 
 /** Формирует компактную информативную подсказку для таланта (название, уровень, требования, эффект). */

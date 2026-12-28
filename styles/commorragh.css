@@ -47,7 +47,7 @@
 #wh-sector .is-commorragh .cc-top .cc-btn {white-space:nowrap}
 #wh-sector .is-commorragh .cc-top :is(.cc-btn[data-wwact="cc-close"],.cc-btn[data-wwact="cc-w-close"]) {color:var(--sx-ink-dim)}
 #wh-sector .is-commorragh .cc-btn:disabled{opacity:.42;pointer-events:none}
-#wh-sector .is-commorragh .cc-btn span{overflow-wrap:anywhere;min-width:0}
+#wh-sector .is-commorragh .cc-btn span{overflow-wrap:break-word;word-break:normal;min-width:0}
 #wh-sector .is-commorragh .cc-btn:is(.lit,.primary) {color:var(--sx-on-fg);border-color:var(--sx-acc);background:var(--sx-on-bg)}
 #wh-sector .is-commorragh .cc-btn:is(.lit,.primary) i {color:var(--sx-acc-hi)}
 #wh-sector .is-commorragh .cc-btn.red {color:var(--ww-warn);border-color:var(--sx-danger)}
@@ -222,7 +222,7 @@
 #wh-sector .cc-workshop .wk-piece button:first-child:is(:hover,:focus-visible),
 #wh-sector .cc-workshop .wk-piece.chosen button:first-child{border-color:var(--sx-acc);color:var(--sx-acc-hi);box-shadow:inset 0 0 16px var(--sx-acc-dim)}
 #wh-sector .cc-workshop .wk-piece button:first-child b{
- display:block;min-height:33px;white-space:normal;overflow-wrap:anywhere;letter-spacing:.25px;
+ display:block;min-height:33px;white-space:normal;overflow-wrap:break-word;word-break:normal;letter-spacing:.25px;
  font:500 var(--ww-ui)/1.2 var(--f-label);padding:0 4px 5px;
 }
 #wh-sector .cc-workshop .wk-thumbnail,#wh-sector .cc-workshop .wk-glb{

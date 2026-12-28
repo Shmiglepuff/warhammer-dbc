@@ -51,7 +51,7 @@ export const APTITUDES = {
 // («Рукопашная», «Товарщ.», «Воль», «Общ»). Порядок важен: «Сила Воли» → wp
 // раньше, чем «Сила» → s; «Общит…» → fel раньше, чем «Общ…» → general.
 const APT_STEMS = [
-  ["wp", /вол|^w$|^wp$|willpower/], ["ws", /^ws$|рукоп|ближн|оружейн/], ["bs", /^bs$|стрел|баллист/],
+  ["wp", /вол|^w$|^wp$|willpower/], ["ws", /^ws$|weapon\s*skill|рукоп|ближн|оружейн/], ["bs", /^bs$|ballistic\s*skill|стрел|баллист/],
   ["s", /^(s|сила|силы|strength)$/], ["t", /^t$|стойк|вынос|toughness/], ["ag", /^(ag|a)$|ловк|agility/],
   ["int", /^(int|i)$|^инт|intell/], ["per", /^(per|p)$|^восп|внимат|percep/],
   ["fel", /^(fel|f)$|товар|общит|обаян|fellow/],

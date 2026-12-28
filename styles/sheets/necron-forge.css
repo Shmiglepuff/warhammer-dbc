@@ -184,8 +184,10 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
-  font-size: 11.5px;
+  min-height: var(--wh-btn-h-xs, 24px);
+  padding: 2px 8px;
+  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
   background: rgba(16, 30, 24, 0.9);
   border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 42%, transparent);
   color: #e5eadc;
@@ -205,10 +207,14 @@
 .ncr-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 6px 11px;
-  font-size: 11.5px;
-  font-weight: 600;
+  min-height: var(--wh-btn-h-sm, 28px);
+  padding: 4px 10px;
+  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  font-weight: 700;
+  line-height: 1.2;
   letter-spacing: 0.04em;
   color: #e8e2d0;
   background: linear-gradient(180deg, #162820 0%, #0d1914 100%);
@@ -229,7 +235,7 @@
 .ncr-btn.is-danger { border-color: rgba(240, 110, 90, 0.5); color: #f3b5a7; }
 .ncr-btn.is-danger:hover:not(:disabled) { border-color: #f06e5a; color: #ffcfc4; box-shadow: 0 0 10px rgba(240, 110, 90, 0.25); }
 .ncr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.ncr-btn-sm { padding: 4px 9px; font-size: 11px; }
+.ncr-btn-sm { min-height: var(--wh-btn-h-xs, 24px); padding: 2px 8px; font-size: calc(11px + var(--wfz, 0px)); }
 
 .ncr-mini-btn {
   width: 24px;

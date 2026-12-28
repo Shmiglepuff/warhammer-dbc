@@ -284,7 +284,7 @@ html body :is(.app.window-app.window-app, .application.application):is(.dialog, 
   flex: 1 1 120px;
   min-width: 0;
   height: auto !important;
-  min-height: 36px !important;
+  min-height: var(--wh-btn-h-md, 34px) !important;
   margin: 0 !important;
   padding: 4px 11px !important;
   display: inline-flex !important;

@@ -75,6 +75,8 @@ export const SKILL_SPECIALTY_RU = {
   "orthos": "Ортос",
   "fian": "Фиан",
   "ynnari": "Иннари",
+  "necron dynasties": "Династии Некронов",
+  "triarch code": "Кодекс Триархии",
   // Запретные знания (Forbidden Lore)
   "astartes": "Астартес",
   "adeptus astartes": "Астартес",
@@ -135,6 +137,9 @@ export const SKILL_SPECIALTY_RU = {
   "xenos (all)": "Ксеносы (Все)",
   "necron": "Некроны",
   "necrons": "Некроны",
+  "c'tan": "К'Тан",
+  "c’tan": "К'Тан",
+  "ctan": "К'Тан",
   "tyranid": "Тираниды",
   "tyranids": "Тираниды",
   "ork": "Орки",
@@ -178,6 +183,9 @@ export const SKILL_SPECIALTY_RU = {
   "philosophy": "Философия",
   "tactica": "Тактика",
   "tactica imperialis": "Тактика Империалис",
+  "cryptek arts": "Искусства Криптеков",
+  "tactica necrontyr": "Тактика Некронтир",
+  "noctilith engineering": "Инженерия Ноктилита",
   // Лингвистика (Linguistics)
   "low gothic": "Низкий Готик",
   "high gothic": "Высокий Готик",
@@ -226,6 +234,7 @@ export const SKILL_SPECIALTY_RU = {
   "lameldannar (harlequins)": "ЛамЭлданнар (Арлекины)",
   "lambruith": "Ламбруитх",
   "rillietann": "Риллиетанн",
+  "sslyth language": "Язык Сслитов",
   // Навигация и Управление (Navigation / Operate)
   "surface": "Поверхность",
   "stellar": "Звёздная",
@@ -265,7 +274,8 @@ export const SKILL_SPECIALTY_RU = {
   "tailor": "Портной",
   "technomat": "Техномат",
   "voidfarer": "Космоход",
-  "weaponsmith": "Оружейник"
+  "weaponsmith": "Оружейник",
+  "necrodermis": "Некродермис"
 };
 
 const _normSpec = s => String(s || "").toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
@@ -285,6 +295,13 @@ export function ruSpecialty(raw) {
   if (!s) return "";
   const k = _normSpec(s);
   if (SKILL_SPECIALTY_RU[k]) return SKILL_SPECIALTY_RU[k];
+  // Запись вида «Xenos: 1 раса на выбор» → «Ксеносы: 1 раса на выбор»
+  const xenosColon = s.match(/^Xenos\s*:\s*(.+)$/i);
+  if (xenosColon) return `Ксеносы: ${ruSpecialty(xenosColon[1])}`;
+  // Составные записи через « + »: «High Gothic + 2 чужих языка» → «Высокий Готик + 2 чужих языка»
+  if (/\s+\+\s+/.test(s)) {
+    return s.split(/\s+\+\s+/).map(p => ruSpecialty(p)).join(" + ");
+  }
   // Подзаголовок через длинное/короткое тире: «Underworld — тёмные палубы» → «Преступный мир — тёмные палубы»
   const dashM = s.match(/^(.+?)\s+([—–-])\s+(.+)$/);
   if (dashM) {
@@ -433,6 +450,14 @@ export const GROUP_SKILL_CATALOG = {
         { name: "Риллиетанн",               en: "Rillietann",               hint: "Книга Аэльдари: труппы Арлекинов, мистерии и служение Смеющемуся Богу." },
         { name: "Саи'лантреш",              en: "Sai'lanthresh",            hint: "Книга Аэльдари: память о Грехопадении и природе Та-Что-Жаждет." }
       ]
+    },
+    {
+      section: "Некроны (Liber Aeternum)",
+      items: [
+        { name: "Некроны",                  en: "Necrons",                  hint: "Liber Aeternum: повседневность, некродермис и гробницы Бесконечной Империи." },
+        { name: "Династии Некронов",        en: "Necron Dynasties",         hint: "Liber Aeternum: история Бесконечной Империи, геральдика, этикет и политика дворов." },
+        { name: "Кодекс Триархии",          en: "Triarch Code",             hint: "Liber Aeternum: Кодекс Благородной Войны, законы Триархии и дуэльные ритуалы." }
+      ]
     }
   ],
 
@@ -490,7 +515,8 @@ export const GROUP_SKILL_CATALOG = {
         { name: "СеркамБелах",              en: "SercamBelach",             hint: "Книга Аэльдари: строение Паутины, врата, тайные тропы и стратегическая навигация." },
         { name: "Риллиетанн",               en: "Rillietann",               hint: "Книга Аэльдари: Чёрная Библиотека и сокровенные тайны Арлекинов." },
         { name: "Эльдарский Оккультизм",    en: "Eldar Occult",             hint: "Книга Трона / Легионы: рунная магия, камни душ и ритуалы аэльдари." },
-        { name: "Генетика",                 en: "Genetics",                 hint: "Апотекарион / Гомункулы: глубинная биоинженерия, клоны и химерные спайки." }
+        { name: "Генетика",                 en: "Genetics",                 hint: "Апотекарион / Гомункулы: глубинная биоинженерия, клоны и химерные спайки." },
+        { name: "К'Тан",                    en: "C'tan",                    hint: "Liber Aeternum: природа Звёздных Богов, Тессеракты и силы Осколков К'Тан." }
       ]
     },
     {
@@ -539,6 +565,14 @@ export const GROUP_SKILL_CATALOG = {
         { name: "Эльдарский Оккультизм",    en: "Eldar Occult",             hint: "Книга Аэльдари: руническая традиция, психокость и мистические ритуалы." },
         { name: "Ксенобиология",            en: "Xenobiology",              hint: "Книга Трона: академическое изучение ксено-организмов в ордосах и магосатах." },
         { name: "Тактика",                  en: "Tactica",                  hint: "Книга Аэльдари: военные доктрины, манёвры и командное искусство." }
+      ]
+    },
+    {
+      section: "Некроны (Liber Aeternum)",
+      items: [
+        { name: "Искусства Криптеков",      en: "Cryptek Arts",             hint: "Liber Aeternum: гипернаука Конклавов, Некросфера и 7 дисциплин Криптекологии." },
+        { name: "Тактика Некронтир",        en: "Tactica Necrontyr",        hint: "Liber Aeternum: военная доктрина Войны в Небесах, фаланги и Командные Протоколы." },
+        { name: "Инженерия Ноктилита",      en: "Noctilith Engineering",    hint: "Liber Aeternum: свойства Чёрного Камня, полярность полей, Пилоны и матрицы Парии." }
       ]
     }
   ],
@@ -667,6 +701,12 @@ export const GROUP_SKILL_CATALOG = {
         { name: "Прорицатель",              en: "Soothsayer",  char: "fel", hint: "Гадания и выразительная подача пророчеств (истинных или мнимых) (Fel)." },
         { name: "Стилист",                  en: "Stylist",     char: "fel", hint: "Подбор образа, одежды, грима и аксессуаров для высшего света (Fel)." },
         { name: "Фермер",                   en: "Farmer",      char: "int", hint: "Агрокультура, животноводство, сбор урожая и содержание хозяйств (Int / T / Per)." }
+      ]
+    },
+    {
+      section: "Некроны (Liber Aeternum)",
+      items: [
+        { name: "Некродермис",              en: "Necrodermis", char: "int", hint: "Liber Aeternum: ковка, разборка, перековка оболочек и ремонт живого металла (Int)." }
       ]
     }
   ]

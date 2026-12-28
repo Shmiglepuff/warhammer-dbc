@@ -49,7 +49,7 @@ function renderNecrosmithCards(actor) {
   const slaveChips = st.slaves.map((s, i) => `
     <span class="ncr-chip ${s.tapped ? "is-tapped" : ""}">
       ${gi(s.tapped ? "lightning-helix" : "crossed-chains")}<span>${esc(s.name)}</span>${s.tapped ? `<small>⚡питание</small>` : ""}
-      <button type="button" class="ncr-chip-act" data-ncr="slave-tap" data-i="${i}" data-tooltip="${s.tapped ? "Отключить питание" : "Питание от конструкта (Tech-Use−20)"}"><i class="fa-solid fa-bolt"></i></button>
+      <button type="button" class="ncr-chip-act" data-ncr="slave-tap" data-i="${i}" data-tooltip="${s.tapped ? "Отключить питание" : "Питание от конструкта (Техпользование −20)"}"><i class="fa-solid fa-bolt"></i></button>
       <button type="button" class="ncr-chip-act" data-ncr="slave-del" data-i="${i}" data-tooltip="Освободить / уничтожен"><i class="fa-solid fa-xmark"></i></button>
     </span>`).join("");
 
@@ -64,7 +64,7 @@ function renderNecrosmithCards(actor) {
     btns.push(`<button type="button" class="ncr-btn" data-ncr="necro-overclock" ${st.slaves.length ? "" : "disabled"} data-tooltip="Форсаж (1/бой, Своб., 1 ОБ/ОС): +20 WS/BS/S/A → 2d10 и Оглушение 1d5">${gi("lightning-storm")}Форсаж (+20)</button>`);
   }
   if (stg >= 3) {
-    btns.push(`<button type="button" class="ncr-btn" data-ncr="necro-recon" data-tooltip="Импульс Реконструкции (Полное, 1${resTag}): Tech-Use+0 → +1d5+${ib} Ран или снять 1 Крит">${gi("heart-plus")}Реконструкция (1${resTag})</button>`);
+    btns.push(`<button type="button" class="ncr-btn" data-ncr="necro-recon" data-tooltip="Импульс Реконструкции (Полное, 1${resTag}): Техпользование +0 → +1d5+${ib} Ран или снять 1 Крит">${gi("heart-plus")}Реконструкция (1${resTag})</button>`);
   }
   if (stg >= 4) {
     const half = Math.ceil(ib / 2);
@@ -74,7 +74,7 @@ function renderNecrosmithCards(actor) {
     btns.push(`<button type="button" class="ncr-btn" data-ncr="pretense-cast" data-tooltip="Притворство (Стадия 4+): эмуляция Телекинеза/Техномантии без Варпа">${gi("eye-shield")}Притворство</button>`);
   }
   if (isS5) {
-    btns.push(`<button type="button" class="ncr-btn" data-ncr="necro-sovereign" data-tooltip="Узурпация Командования (Полное, 2◈): TU−20 vs I+CR×3 / Command+10">${gi("crown")}Узурпация (2◈)</button>`);
+    btns.push(`<button type="button" class="ncr-btn" data-ncr="necro-sovereign" data-tooltip="Узурпация Командования (Полное, 2◈): Техпользование −20 против I+CR×3 / Командование +10">${gi("crown")}Узурпация (2◈)</button>`);
   }
 
   let s5ReactorBar = "";
@@ -280,7 +280,7 @@ function renderCommandProtocolsCard(actor) {
         <div>
           ${active
             ? `<span class="ncr-meta is-on">Активен: ${esc(active.name)} (${active.dir === "dir2" ? "Дир. II" : "Дир. I"})</span> <button type="button" class="ncr-mini-btn" data-ncr="proto-clear" data-tooltip="Завершить Протокол"><i class="fa-solid fa-xmark"></i></button>`
-            : `<span class="ncr-meta">Command +0 · Дир. II при 2+ успехах, за ОВ или по династии</span>`}
+            : `<span class="ncr-meta">Командование +0 · Дир. II при 2+ успехах, за ОВ или по династии</span>`}
         </div>
       </header>
       <div class="ncr-proto-list">${rows}</div>

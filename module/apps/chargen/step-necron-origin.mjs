@@ -7,20 +7,30 @@
 //   • 5 Принципов Триархии + 20 Доброкачественных Причуд;
 //   • Встроенный выбор 7 Дисциплин Криптекологии на этапе Архетипа.
 // ════════════════════════════════════════════════════════════════════════
-import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { CHARACTERISTICS, APTITUDES, aptitudeKey } from "../../constants/characteristics.mjs";
 import { NECRON_DYNASTIES } from "../../constants/necrons/core.mjs";
 import {
   NECRON_SUBRACES, NECRON_ECHOES_OF_FLESH, NECRON_TRIARCH_PRINCIPLES,
   NECRON_CRYPTEK_DISCIPLINES, NECRON_BENIGN_QUIRKS
 } from "../../constants/necrons/chargen.mjs";
+import { ruTalentString, ruTraitEntry } from "../../sheets/character/shared.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { fmtSigned, shortSnippet } from "./step-origin.mjs";
 
 const GROUP_LABEL = {
   great: "Великая Династия",
   special: "Особая Династия",
-  nondynastic: "Вне Династий"
+  nondynastic: "Вне Династий",
+  outsider: "Вне Династий"
 };
+
+function ruAptLabel(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^any$/i.test(s)) return "Любая";
+  const k = aptitudeKey(s);
+  return k && APTITUDES[k] ? APTITUDES[k] : s;
+}
 
 const DYNASTY_CREST_IDS = new Set([
   "sautekh", "szarekhan", "mephrit", "nihilakh", "nephrekh", "novokh",
@@ -75,7 +85,7 @@ export class CharGenNecronOriginMixin {
               <b>${esc(d.name)}</b>
               <span class="cg-tag">${esc(GROUP_LABEL[d.group] || d.group)}</span>
             </span>
-            <span class="cg-ael-chars">${esc([statTxt, (d.aptitudes || []).join(" + ")].filter(Boolean).join(" · "))}</span>
+            <span class="cg-ael-chars">${esc([statTxt, (d.aptitudes || []).map(ruAptLabel).join(" + ")].filter(Boolean).join(" · "))}</span>
             <small>${esc(shortSnippet(`${d.codeName}: ${d.code}`, 115))}</small>
           </span>
         </a>`;
@@ -114,7 +124,7 @@ export class CharGenNecronOriginMixin {
           <h4><i class="fa-solid fa-gears"></i>Шасси Культиста-Уничтожителя <small>выберите боевой корпус</small></h4>
           <div class="cg-subs">${nb.subrace.chassisChoices.map(c => `<a class="cg-sub ${c.id === curCh ? "on" : ""}" data-nec-chassis="${esc(c.id)}">
             <span class="cg-subhead"><b>${esc(c.name)}</b>${c.id === curCh ? "<em>Выбрано</em>" : ""}</span>
-            <small>${esc(Object.entries(c.stats || {}).map(([k, v]) => `${CHARACTERISTICS[k]?.abbr || k} ${fmtSigned(v)}`).join(", "))} · ${esc((c.traits || []).join(", "))}</small>
+            <small>${esc(Object.entries(c.stats || {}).map(([k, v]) => `${CHARACTERISTICS[k]?.abbr || k} ${fmtSigned(v)}`).join(", "))} · ${esc((c.traits || []).map(ruTraitEntry).join(", "))}</small>
           </a>`).join("")}</div>
         </section>`;
       }
@@ -133,7 +143,7 @@ export class CharGenNecronOriginMixin {
             <b>${esc(label)}</b>
             ${e.degradation ? `<span class="cg-tag warn">+${e.degradation} Дегр.</span>` : ""}
           </span>
-          <span class="cg-ael-chars">${esc([mods, ...(e.skills || [])].filter(Boolean).join(" · ") || "Без изменений")}</span>
+          <span class="cg-ael-chars">${esc([mods, ...(e.skills || []).map(sk => this.sheet._ruSkills(sk))].filter(Boolean).join(" · ") || "Без изменений")}</span>
           <small>${esc(note)}</small>
         </a>`;
       }).join("");
@@ -185,10 +195,10 @@ export class CharGenNecronOriginMixin {
         <dt>Аномалия</dt><dd>${esc(nb.subrace.name)}${nb.subraceChassis ? ` (${esc(nb.subraceChassis.name)})` : ""}</dd>
         <dt>Отголосок</dt><dd>${esc(nb.echo.name)}</dd>
         ${nb.quirk ? `<dt>Причуда</dt><dd>${esc(nb.quirk.name)}</dd>` : ""}
-        <dt>Склонности</dt><dd>${esc((d.aptitudes || []).join(", ") || "—")}</dd>
+        <dt>Склонности</dt><dd>${esc((d.aptitudes || []).map(ruAptLabel).join(", ") || "—")}</dd>
         ${modEntries.length ? `<dt>Бонусы хар-к</dt><dd>${esc(modEntries.map(([k, v]) => `${CHARACTERISTICS[k]?.abbr || k} ${fmtSigned(v)}`).join(", "))}</dd>` : ""}
-        ${nb.originSkills.length ? `<dt>Навыки</dt><dd>${esc(nb.originSkills.join(", "))}</dd>` : ""}
-        ${nb.originTalents.length ? `<dt>Таланты</dt><dd>${esc(nb.originTalents.join(", "))}</dd>` : ""}
+        ${nb.originSkills.length ? `<dt>Навыки</dt><dd>${esc(this.sheet._ruSkills(nb.originSkills.join(", ")))}</dd>` : ""}
+        ${nb.originTalents.length ? `<dt>Таланты</dt><dd>${esc(ruTalentString(nb.originTalents.join(", ")))}</dd>` : ""}
         ${d.startingBonus ? `<dt>Стартовый дар</dt><dd>${esc(d.startingBonus)}</dd>` : ""}
         ${curseNotes.length ? `<dt>Проклятия</dt><dd>${esc(curseNotes.join(" · "))}</dd>` : ""}
       </dl>
@@ -212,7 +222,7 @@ export class CharGenNecronOriginMixin {
     if (!this.arch?.isCryptek) return "";
     const cur = this.S.necronDiscipline || "technomancy";
     const cards = NECRON_CRYPTEK_DISCIPLINES.map(disc => `<a class="cg-sub ${cur === disc.id ? "on" : ""}" data-nec-disc="${esc(disc.id)}" data-tooltip="${esc(disc.desc)}">
-      <span class="cg-subhead"><b>${esc(disc.name)}</b><em>${esc(disc.en)}</em></span>
+      <span class="cg-subhead"><b>${esc(disc.name)}</b>${cur === disc.id ? "<em>Выбрано</em>" : ""}</span>
       <small>${esc(disc.desc)}</small>
     </a>`).join("");
     return `<div class="cg-orig-pick cg-ael-picks">

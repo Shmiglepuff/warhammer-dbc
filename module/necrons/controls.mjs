@@ -58,7 +58,7 @@ export function automationHTML(app,section) {
     return title("Эффекты и расходники")+
       note("Получатель · "+(targets().map(t=>t.name).join(", ")||a.name)+". Для применения отметьте цель на сцене.")+
       block(cbo("dose","Вещь",doses(a).map(i=>[i.id,i.name+" ×"+i.system.quantity])),check("cool","Охладить оружие"),b("dose","Использовать"))+
-      block(b("unjam","Расклин · Tech-Use"),b("end","Завершить сцену"),b("operationEnd","Новая операция"),b("refresh","Обновить"))+
+      block(b("unjam","Расклин · Техпользование"),b("end","Завершить сцену"),b("operationEnd","Новая операция"),b("refresh","Обновить"))+
       effectsOf(a).map((e,i)=>block('<strong>'+esc(e.label)+'</strong>',esc(e.permanent?"постоянно":e.until?"до раунда "+e.until:e.process?"процесс":e.seconds?"до "+e.seconds+" с":"до конца сцены"),
         e.ray?b("ray"+i,"Удержать луч"):"",e.order?b("order","Приказ"):"",b("stop"+i,"Снять"))).join("")+
       (pocket.slots?title("Карманный тессеракт-склад")+note(pocket.used+" / "+pocket.max+" кг · "+pocket.count+" / "+pocket.slots+" ячеек")+

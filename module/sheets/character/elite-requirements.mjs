@@ -53,7 +53,9 @@ const SPEC_RU = {
   xenobiology: "ксенобиолог", "imperial guard": "гвард", ecclesiarchy: "экклезиарх", administratum: "администрат",
   underworld: "преступн", cryptology: "криптолог", astromancy: "астромант", tech: "тех", imperialis: "империал",
   merchant: "торгов", intrigue: "интриг", nobility: "знат", bureaucracy: "бюрократ", heraldry: "геральд",
-  mechanicum: "механикус"
+  mechanicum: "механикус", "necron dynasties": "династии некрон", "triarch code": "кодекс триарх",
+  "c'tan": "к'тан", "cryptek arts": "искусства криптек", "tactica necrontyr": "тактика некронтир",
+  "noctilith engineering": "инженерия ноктилит", necrodermis: "некродермис", "sslyth language": "язык сслит"
 };
 const RANK_BONUS = { knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 };
 const rankOk = (rank, need) => Boolean(rank && rank !== "untrained" && (RANK_BONUS[rank] ?? -1) >= need);

@@ -4,6 +4,7 @@
 import { esc } from "../../helpers/html.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { cleanNorm } from "../../helpers/utils.mjs";
+import { getTalentEnMap } from "../../constants/talent-trait-index.mjs";
 import { Dialog, TALENT_ALIAS, ruSpec, ruTalentEntry } from "./shared.mjs";
 import { describeTalentEntry } from "./talent-describe.mjs";
 
@@ -81,7 +82,19 @@ export function stripEditorialTalentParens(raw) {
   return { text: s.replace(/[.;]+$/g, "").trim(), extras };
 }
 
-/** Разделяет альтернативы «или» / «/» ТОЛЬКО на верхнем уровне (не внутри скобок и не двуязычные «EN / RU»). */
+function splitBilingualTalentPair(str) {
+  const bySlash = splitTopLevelDelim(str, (s, idx) => (s[idx] === "/" ? 1 : 0));
+  if (bySlash.length !== 2) return null;
+  const a = bySlash[0].trim(), b = bySlash[1].trim();
+  if (!a || !b) return null;
+  const aRu = /[а-яё]/i.test(a), bRu = /[а-яё]/i.test(b);
+  const aEn = /[a-z]/i.test(a), bEn = /[a-z]/i.test(b);
+  if (!aRu && aEn && bRu) return { en: a, ru: b };
+  if (aRu && !bRu && bEn) return { en: b, ru: a };
+  return null;
+}
+
+/** Разделяет альтернативы «или» / «/» ТОЛЬКО на верхнем уровне (не внутри скобок и не двуязычные «EN / RU» или «RU / EN»). */
 export function splitTopLevelTalentOr(entry) {
   const s = String(entry || "").trim();
   if (!s) return [];
@@ -92,11 +105,13 @@ export function splitTopLevelTalentOr(entry) {
   });
   const out = [];
   for (const part of byOr) {
-    // Режем по «/» на верхнем уровне, только если это не двуязычное имя «English / Русский».
-    const bySlash = splitTopLevelDelim(part, (str, idx) => (str[idx] === "/" ? 1 : 0));
-    if (bySlash.length === 2 && !/[а-яё]/i.test(bySlash[0]) && /[а-яё]/i.test(bySlash[1])) {
+    // Режем по «/» на верхнем уровне, только если это не двуязычное имя «English / Русский» или «Русский / English».
+    if (splitBilingualTalentPair(part)) {
       out.push(part.trim());
-    } else if (bySlash.length > 1) {
+      continue;
+    }
+    const bySlash = splitTopLevelDelim(part, (str, idx) => (str[idx] === "/" ? 1 : 0));
+    if (bySlash.length > 1) {
       for (const p of bySlash) out.push(p.trim());
     } else {
       out.push(part.trim());
@@ -109,16 +124,18 @@ export function splitTopLevelTalentOr(entry) {
 export function parseTalentEntry(raw) {
   const { text } = stripEditorialTalentParens(raw);
   if (!text) return null;
-  // Двуязычная запись «Bastion of Iron Will / Оплот Железной Воли» → берём английскую часть.
+  // Двуязычная запись «Bastion of Iron Will / Оплот Железной Воли» или «Резервуар Узлов / Nodal Reservoir» → берём английскую часть.
   let work = text;
-  const slashParts = splitTopLevelDelim(work, (str, idx) => (str[idx] === "/" ? 1 : 0));
-  if (slashParts.length === 2 && !/[а-яё]/i.test(slashParts[0]) && /[а-яё]/i.test(slashParts[1])) {
-    work = slashParts[0].trim();
-  }
+  const biPair = splitBilingualTalentPair(work);
+  if (biPair) work = biPair.en;
   const m = work.match(/^([^(]+?)\s*(?:\((.*)\))?\s*$/);
   const rawBase = (m ? m[1] : work).replace(/[.;]+$/g, "").trim();
   let spec = (m && m[2]) ? m[2].trim() : "";
-  const canonical = TALENT_ALIAS[cleanNorm(rawBase)] || cleanNorm(rawBase);
+  const normBase = cleanNorm(rawBase);
+  const ruMappedEn = /[а-яё]/i.test(rawBase)
+    ? getTalentEnMap().get(normBase.replace(/ё/g, "е"))
+    : "";
+  const canonical = TALENT_ALIAS[ruMappedEn || normBase] || ruMappedEn || normBase;
   const stackable = STACKABLE_TALENTS.has(canonical);
   let count = 1;
   if (stackable) {
@@ -220,7 +237,8 @@ export function splitTopLevel(str) {
 export async function createTalentsFromList(actor, list, source = "", { stackOnExisting = false, idempotentStackable = false, dedupGlobal = false } = {}) {
   if (!Array.isArray(list) || !list.length) return 0;
   const canonOfItem = (name) => {
-    const en = String(name || "").split("/")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();
+    const pair = splitBilingualTalentPair(name);
+    const en = (pair ? pair.en : String(name || "").split("/")[0]).replace(/\s*\([^)]*\)\s*$/, "").trim();
     const n = cleanNorm(en);
     return TALENT_ALIAS[n] || n;
   };
@@ -265,8 +283,8 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
   const byEng = new Map();
   const addToByEng = (arr) => {
     for (const d of arr || []) {
-      const k = cleanNorm(String(d.name || "").split("/")[0]);
-      if (k && !byEng.has(k)) byEng.set(k, d);
+      const parts = String(d.name || "").split("/").map(p => cleanNorm(p.replace(/\s*\([^)]*\)\s*$/, ""))).filter(Boolean);
+      for (const k of parts) if (!byEng.has(k)) byEng.set(k, d);
     }
   };
   addToByEng(lib);
@@ -369,11 +387,12 @@ function isValidTalentAtom(raw) {
   if (!text) return false;
   if (PURE_XP_RE.test(text)) return true;
   let head = text.split("(")[0].trim();
-  const slashParts = splitTopLevelDelim(head, (str, idx) => (str[idx] === "/" ? 1 : 0));
-  if (slashParts.length === 2 && !/[а-яё]/i.test(slashParts[0]) && /[а-яё]/i.test(slashParts[1])) {
-    head = slashParts[0].trim();
-  }
-  return /^[A-Za-z]/.test(head) && !/[а-яё]/i.test(head);
+  const pair = splitBilingualTalentPair(head);
+  if (pair) head = pair.en;
+  if (/^[A-Za-z]/.test(head) && !/[а-яё]/i.test(head)) return true;
+  // Известные русскоязычные таланты (напр. Некронов «Квантовый Кузнец», «Ритуал Самоконтроля»)
+  const ruKey = cleanNorm(head).replace(/ё/g, "е");
+  return Boolean(ruKey && getTalentEnMap().has(ruKey));
 }
 
 function parseWildCount(text) {
@@ -440,13 +459,13 @@ export async function buildStartingTalentPlan(rawList) {
       continue;
     }
     const { text, extras } = stripEditorialTalentParens(tok);
-    if (!text || !/^[A-Za-z]/.test(text)) {
+    if (!text) {
       special.push(tok);
       continue;
     }
     // Союз «и» между двумя талантами: «Weapon Training (Bolt) и Weapon Training (Power)».
     const conjParts = splitTopLevelDelim(text, (str, idx) => {
-      const m = str.slice(idx).match(/^\s+и\s+(?=[A-Z])/);
+      const m = str.slice(idx).match(/^\s+и\s+(?=[A-ZА-ЯЁ])/);
       return m ? m[0].length : 0;
     });
     const validParts = [];
@@ -470,7 +489,10 @@ export async function buildStartingTalentPlan(rawList) {
     if (p) lib = await packDocs(p.collection);
   } catch (e) {}
   const byEng = new Map();
-  for (const d of lib) byEng.set(cleanNorm(String(d.name || "").split("/")[0]), d);
+  for (const d of lib) {
+    const parts = String(d.name || "").split("/").map(p => cleanNorm(p.replace(/\s*\([^)]*\)\s*$/, ""))).filter(Boolean);
+    for (const k of parts) if (!byEng.has(k)) byEng.set(k, d);
+  }
   const find = base => byEng.get(cleanNorm(base)) || byEng.get(TALENT_ALIAS[cleanNorm(base)] || "\0");
   const optsOf = base => {
     const s = find(base)?.system?.specialization || "";

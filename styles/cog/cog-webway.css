@@ -2424,7 +2424,7 @@
 #wh-sector .sx-webway .ww-guide h4 span {color:var(--sx-ink);font:var(--ww-small) var(--f-data)}
 #wh-sector .sx-webway .ww-guide .ww-way-row {
   display:grid;align-items:center;grid-template-columns:28px minmax(0,1fr) 10px;gap:9px;justify-content:start;
-  width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:46px;
+  width:100%;text-align:left;white-space:normal;overflow-wrap:break-word;word-break:normal;min-height:46px;
   padding:5px 8px;margin:0 0 4px;border:1px solid color-mix(in srgb,var(--sx-edge-soft) 64%,transparent);
   color:var(--sx-ink-hi);font:700 calc(15px + var(--wfz,0px))/1.13 var(--f-engrave);text-transform:none;letter-spacing:0
 }
@@ -2452,7 +2452,7 @@
 #wh-sector .sx-webway .ww-way-ends {display:flex;align-items:center;gap:6px}
 #wh-sector .sx-webway .ww-way-ends > div {flex:1;min-width:0}
 #wh-sector .sx-webway .ww-way-ends > div button {
-  width:100%;display:block;text-align:left;margin:4px 0;white-space:normal;overflow-wrap:anywhere;text-transform:none
+  width:100%;display:block;text-align:left;margin:4px 0;white-space:normal;overflow-wrap:break-word;word-break:normal;text-transform:none
 }
 #wh-sector .sx-webway .ww-way-ends button small {margin:0 0 3px}
 #wh-sector .sx-webway .ww-way-ends > div button span {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 calc(16px + var(--wfz,0px))/1.1 var(--f-engrave)}
@@ -2507,7 +2507,7 @@
 #wh-sector .sx-webway:is(.ww-atlas,.is-commorragh) .ww-rail > * {flex-shrink:0}
 #wh-sector .sx-webway.ww-atlas .ww-sec .ww-tile {min-height:33px;height:auto;padding:6px;white-space:normal;font-size:var(--ww-ui)}
 #wh-sector .sx-webway.ww-atlas .ww-tool-lead {padding:8px;line-height:1.5;color:var(--sx-ink-dim)}
-#wh-sector .sx-webway.ww-atlas :is(.ww-ico-btn,.ww-chip,.ww-btn) {white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+#wh-sector .sx-webway.ww-atlas :is(.ww-ico-btn,.ww-chip,.ww-btn) {white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.25}
 #wh-sector .sx-webway.ww-atlas .ww-card .ww-card-title small {font-size:var(--ww-small);letter-spacing:.03em}
 #wh-sector .sx-webway.ww-atlas .ww-card .ww-card-title b {font:700 var(--ww-title)/1.08 var(--f-engrave);color:var(--sx-ink-hi)}
 #wh-sector .sx-webway.ww-atlas .ww-empty-card {padding:20px;background:var(--sx-head-1);border:1px solid var(--sx-edge)}

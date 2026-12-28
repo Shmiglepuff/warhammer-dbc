@@ -36,7 +36,18 @@ export const TALENT_ALIAS = {
 // они по-прежнему используются для поиска и выдачи предметов.
 export function displayName(raw) {
   const parts = String(raw || "").split("/").map(x => x.trim()).filter(Boolean);
-  if (parts.length > 1) return parts.find(p => /[а-яё]/i.test(p)) || parts.at(-1);
+  if (parts.length > 1) {
+    const ruParts = parts.filter(p => /[а-яё]/i.test(p));
+    if (ruParts.length === 1) return ruParts[0];
+    if (ruParts.length > 1) {
+      return ruParts.reduce((best, cur) => {
+        const bestLat = (best.match(/[a-z]/gi) || []).length;
+        const curLat = (cur.match(/[a-z]/gi) || []).length;
+        return curLat < bestLat ? cur : best;
+      });
+    }
+    return parts.at(-1);
+  }
   return parts[0] || "";
 }
 
@@ -79,7 +90,11 @@ export function ruTalentEntry(raw) {
   const ruMap = getTalentRuMap();
   const extraMap = getExtraTalentRuMap();
   const ru = ruMap.get(key) || ruMap.get(TALENT_ALIAS[key]) || extraMap.get(key) || extraMap.get(TALENT_ALIAS[key]);
-  return ru ? `${ru}${spec}` : (match?.[2] ? `${base}${spec}` : clean);
+  if (ru) return `${ru}${spec}`;
+  // Если в списке талантов указана параметризованная черта (напр. «Fear (1) против органики»)
+  const trt = ruTraitEntry(clean);
+  if (trt !== clean) return trt;
+  return match?.[2] ? `${base}${spec}` : clean;
 }
 
 export function ruTalentString(raw) {
@@ -100,8 +115,25 @@ export function ruTalentString(raw) {
 
 export function ruTraitEntry(raw) {
   const clean = String(raw || "").trim();
+  if (!clean) return "";
   if (clean.includes("/") && clean.split("/").some(p => /[а-яё]/i.test(p))) return displayName(clean);
-  return getTraitRuMap().get(_norm(clean.replace(/[.;]+$/g, ""))) || clean;
+  const trtMap = getTraitRuMap();
+  const direct = trtMap.get(_norm(clean.replace(/[.;]+$/g, "")));
+  if (direct) return direct;
+  // Параметризованная черта вида «Machine (6)», «Unnatural Strength (+1)», «Fear (1) против органики»
+  const m = clean.match(/^([A-Za-z][A-Za-z0-9'’\- ]+?)\s*\(([^)]+)\)(?:\s+(.*))?$/);
+  if (m) {
+    const baseRu = trtMap.get(_norm(m[1]));
+    if (baseRu) {
+      const param = m[2].trim();
+      const tail = m[3] ? ` ${m[3].trim()}` : "";
+      const withParam = /\([XХ]\)/i.test(baseRu)
+        ? baseRu.replace(/\([XХ]\)/i, `(${param})`)
+        : `${baseRu} (${param})`;
+      return `${withParam}${tail}`;
+    }
+  }
+  return clean;
 }
 
 export function ruGearString(raw) {
@@ -193,30 +225,66 @@ export function ruSkillEntry(str) {
     const lbl = gk ? GROUP_SKILLS_DEF[gk]?.label : (sk ? SKILLS_DEF[sk]?.label : gm[1].trim());
     return `${lbl} (${_ruInsideSpecs(inside)})${suf}`;
   }
+  // Свободный выбор группового навыка в русской фразе («1 Scholastic Lore на выбор», «2 любых Lore»)
+  const freeM = s.match(/^(\d+\s+(?:любых\s+)?)(Common Lore|Forbidden Lore|Scholastic Lore|Linguistics|Navigation|Operate|Trade|Lore)(\s+на\s+выбор)?$/i);
+  if (freeM) {
+    const gKey = _EN_GROUP[_norm(freeM[2])];
+    const lbl = gKey ? GROUP_SKILLS_DEF[gKey]?.label : (/^lore$/i.test(freeM[2]) ? "Знания" : freeM[2]);
+    return `${freeM[1]}${lbl}${freeM[3] || ""}${suf}`;
+  }
   const group = _EN_GROUP[_norm(s)];
   if (group) return `${GROUP_SKILLS_DEF[group]?.label || s}${suf}`;
   const sk = _EN_SKILL[_norm(s)];
   return (sk ? SKILLS_DEF[sk]?.label : s) + suf;
 }
+function _isBilingualPair(a, b) {
+  const aTrim = String(a || "").trim(), bTrim = String(b || "").trim();
+  if (!aTrim || !bTrim) return false;
+  const aRu = /[а-яё]/i.test(aTrim), bRu = /[а-яё]/i.test(bTrim);
+  const aEn = /[a-z]/i.test(aTrim), bEn = /[a-z]/i.test(bTrim);
+  return (!aRu && aEn && bRu) || (aRu && !bRu && bEn);
+}
 // Разбиение по « или » и «/» только на верхнем уровне (вне скобок), чтобы
-// «Scholastic Lore (Chymistry или Numerology)» не рвалось пополам, а «Security/Stealth/Logic» переводилось целиком.
+// «Scholastic Lore (Chymistry или Numerology)» и двуязычные «EN / RU» и «RU / EN» не рвались пополам,
+// а «Security/Stealth/Logic» переводилось целиком.
 function _splitTopLevelOr(str) {
-  const out = []; let d = 0, cur = "", i = 0;
   const s = String(str || "");
+  // Шаг 1: разбить по « или » на нулевой глубине скобок
+  const byOr = [];
+  let d = 0, cur = "", i = 0;
   while (i < s.length) {
     const ch = s[i];
     if (ch === "(") d++;
     else if (ch === ")") d = Math.max(0, d - 1);
     if (d === 0) {
       const m = s.slice(i).match(/^\s+или\s+/i);
-      if (m) { out.push(cur); cur = ""; i += m[0].length; continue; }
-      if (ch === "/" && !(s.slice(0, i).trim() && !/[а-яё]/i.test(s.slice(0, i)) && /[а-яё]/i.test(s.slice(i + 1)))) {
-        out.push(cur); cur = ""; i++; continue;
-      }
+      if (m) { if (cur.trim()) byOr.push(cur.trim()); cur = ""; i += m[0].length; continue; }
     }
     cur += ch; i++;
   }
-  if (cur.trim()) out.push(cur);
+  if (cur.trim()) byOr.push(cur.trim());
+  // Шаг 2: внутри каждого сегмента режем по «/» только если это НЕ двуязычная пара «EN / RU» или «RU / EN»
+  const out = [];
+  for (const seg of byOr) {
+    const slashParts = [];
+    let sd = 0, scur = "";
+    for (let j = 0; j < seg.length; j++) {
+      const ch = seg[j];
+      if (ch === "(") sd++;
+      else if (ch === ")") sd = Math.max(0, sd - 1);
+      if (sd === 0 && ch === "/") {
+        slashParts.push(scur); scur = "";
+      } else scur += ch;
+    }
+    slashParts.push(scur);
+    if (slashParts.length === 2 && _isBilingualPair(slashParts[0], slashParts[1])) {
+      out.push(seg);
+    } else if (slashParts.length > 1) {
+      for (const p of slashParts) if (p.trim()) out.push(p.trim());
+    } else if (seg.trim()) {
+      out.push(seg.trim());
+    }
+  }
   return out;
 }
 // Полная строка навыков (через запятую, с учётом «или»/скобок) → русский.

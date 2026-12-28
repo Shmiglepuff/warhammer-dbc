@@ -182,7 +182,7 @@ export async function activateCommandProtocol(actor, protocolId) {
   const choice = await DialogV2().wait({
     window:{title:proto.name},classes:["warhammer-dbc"],rejectClose:false,
     content:"<p>I. "+esc(proto.dir1)+"</p><p>II. "+esc(proto.dir2)+"</p><p>Усиление при двух успехах, за 1 ОВ или при совпадении династии. Радиус 20 м. Для передачи выберите союзные токены.</p>",
-    buttons:[{action:"start",label:"Начало боя"},{action:"dir1",label:"Command +0",default:true},
+    buttons:[{action:"start",label:"Начало боя"},{action:"dir1",label:"Командование +0",default:true},
       ...(!fav ? [{action:"spend",label:"Усилить за 1 ОВ"}] : [])]
   });
   if (!choice) return;
@@ -213,7 +213,7 @@ export async function activateCommandProtocol(actor, protocolId) {
       if (grid?.measurePath?.([token.center,target.center])?.distance <= range) await setNecronFlags(ally,{activeProtocol});
     }
   }
-  const body = r ? "Command +0, порог <b>"+thr+"</b>, бросок "+r.total+". " : "Начало боя. ";
+  const body = r ? "Командование +0, порог <b>"+thr+"</b>, бросок "+r.total+". " : "Начало боя. ";
   return post(actor,esc(proto.name),body+(t.success ? "<div>"+esc(proto.dir1)+(enhanced ? "<br>"+esc(proto.dir2):"")+"</div>":"Провал трансляции."),r?[r]:[]);
 }
 

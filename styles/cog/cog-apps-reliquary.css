@@ -797,7 +797,7 @@ html .application.wh-environment :is(.ex-chip, .ex-target button, .ex-step, .ex-
   background: transparent !important;
   color: var(--cs-ink) !important;
   height: auto !important;
-  min-height: 26px !important;
+  min-height: var(--wh-btn-h-sm, 28px) !important;
   transition: filter 0.14s ease, color 0.14s ease;
 }
 html .application.wh-environment :is(.ex-tile, .ex-radlv button) {
@@ -889,6 +889,8 @@ html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) :where
   border-image-repeat: stretch !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
+  min-height: var(--wh-btn-h-sm, 28px) !important;
+  height: auto !important;
   font-family: var(--cs-f-ui) !important;
   font-weight: 700 !important;
 }

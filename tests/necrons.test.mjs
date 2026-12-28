@@ -419,4 +419,62 @@ describe("Инварианты шаблонов и ассетов", () => {
     }
     assert.deepEqual(missing, [], "Не должно быть битых путей к ассетам");
   });
+
+  it("локализация Liber Aeternum: специализации, двуязычные таланты (RU/EN), параметрические черты и склонности", async () => {
+    const { ruSkillString, ruTalentString, ruTraitEntry } = await import("../module/sheets/character/shared.mjs");
+    const { buildStartingTalentPlan } = await import("../module/sheets/character/grant-lists.mjs");
+    const { renderTalentChipsHtml } = await import("../module/apps/chargen/tooltips.mjs");
+    const { getTalentRuMap } = await import("../module/constants/talent-trait-index.mjs");
+    const { aptitudeKey } = await import("../module/constants/characteristics.mjs");
+    const { NECRON_ARCHETYPES } = await import("../module/constants/necrons/chargen.mjs");
+
+    // 1. Все 8 специализаций Liber Aeternum + Sslyth + составные фразы
+    assert.equal(ruSkillString("Trade (Necrodermis) +10"), "Ремесло (Некродермис) +10");
+    assert.equal(ruSkillString("Common Lore (Necron Dynasties) +0"), "Общие знания (Династии Некронов) +0");
+    assert.equal(ruSkillString("Common Lore (Triarch Code) +10"), "Общие знания (Кодекс Триархии) +10");
+    assert.equal(ruSkillString("Forbidden Lore (C'tan) +0"), "Запретные знания (К'Тан) +0");
+    assert.equal(ruSkillString("Scholastic Lore (Cryptek Arts) +10"), "Ученые знания (Искусства Криптеков) +10");
+    assert.equal(ruSkillString("Scholastic Lore (Tactica Necrontyr) +10"), "Ученые знания (Тактика Некронтир) +10");
+    assert.equal(ruSkillString("Scholastic Lore (Noctilith Engineering) +10"), "Ученые знания (Инженерия Ноктилита) +10");
+    assert.equal(ruSkillString("Linguistics (Sslyth Language)"), "Лингвистика (Язык Сслитов)");
+    assert.equal(ruSkillString("Forbidden Lore (Xenos: 1 раса на выбор) +10"), "Запретные знания (Ксеносы: 1 раса на выбор) +10");
+    assert.equal(ruSkillString("Linguistics (High Gothic + 2 чужих языка) +0"), "Лингвистика (Высокий Готик + 2 чужих языка) +0");
+    assert.equal(ruSkillString("1 Scholastic Lore на выбор"), "1 Ученые знания на выбор");
+
+    // 2. Двуязычные таланты Некронов «Русское / English» не инвертируются и не рвутся по «/»
+    const ruMap = getTalentRuMap();
+    assert.equal(ruMap.get("nodal reservoir"), "Резервуар Узлов");
+    assert.equal(ruMap.get("quantum forger"), "Квантовый Кузнец");
+    assert.equal(ruMap.get("hunger dampener"), "Подавитель Голода");
+    assert.equal(ruMap.get("ritual of restraint"), "Ритуал Самоконтроля");
+    assert.equal(ruTalentString("Подавитель Голода / Hunger Dampener"), "Подавитель Голода");
+    assert.equal(
+      ruTalentString("Архитектор Глифов / Glyph Architect или Квантовый Кузнец / Quantum Forger"),
+      "Архитектор Глифов или Квантовый Кузнец"
+    );
+    const chipsHtml = renderTalentChipsHtml("Подавитель Голода / Hunger Dampener");
+    assert.ok(chipsHtml.includes("Подавитель Голода") && !chipsHtml.includes("Hunger Dampener"), chipsHtml);
+
+    // 3. buildStartingTalentPlan корректно разбирает все 8 не-конструкторных архетипов Некронов
+    for (const a of NECRON_ARCHETYPES.filter(x => x.id !== "nomarch")) {
+      const plan = await buildStartingTalentPlan([a.talents]);
+      assert.equal(plan.special.length, 0, `Архетип ${a.id} не должен сбрасывать таланты в special: ${plan.special}`);
+    }
+
+    // 4. Параметризованные и двуязычные черты
+    assert.equal(ruTraitEntry("Machine (6)"), "Машина (6)");
+    assert.equal(ruTraitEntry("Hoverer (8)"), "Парящий (8)");
+    assert.equal(ruTraitEntry("Unnatural Strength (+1)"), "Сверхъестественная Сила (+1)");
+    assert.equal(ruTraitEntry("Fear (1) против органики"), "Страх (1) против органики");
+    assert.equal(ruTraitEntry("Unnatural S или T или A или P (2) / Сверхъест. (выбор) (2)"), "Сверхъест. (выбор) (2)");
+
+    // 5. Склонности всех 15 Династий распознаются в aptitudeKey
+    assert.equal(aptitudeKey("Ballistic Skill"), "bs");
+    assert.equal(aptitudeKey("Weapon Skill"), "ws");
+    for (const d of NECRON_DYNASTIES) {
+      for (const ap of (d.aptitudes || [])) {
+        assert.ok(aptitudeKey(ap) || /^any$/i.test(ap), `Склонность ${ap} династии ${d.id} должна распознаваться`);
+      }
+    }
+  });
 });

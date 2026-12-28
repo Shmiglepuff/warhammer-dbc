@@ -70,7 +70,7 @@ export function project(a,o) {
   const skill=a.system.skills||{};
   const linked=kind==="arcana"?[num(skill.techUse?.total),ca+10,(group(a,"forbiddenLore",/Archeotech|археотех|К.?Тан|C.?tan/i)||-10)+10]:
     [trade,num(skill.techUse?.total)+(trade?10:0),...(kind==="synth"?(index===1?[num(skill.medicae?.total)?num(skill.medicae.total)+10:0]:[]):[lore+(trade?20:10)])];
-  requireRule(Math.min(...linked)>0&& (kind==="synth"||lore>0),"Проверьте Trade, Tech-Use и требуемые знания на листе.");
+  requireRule(Math.min(...linked)>0&& (kind==="synth"||lore>0),"Проверьте Ремесло, Техпользование и требуемые знания на листе.");
   const forgeKey=[kind,index,q,batch,...upgrades].join("-");
   const key=product?[fix?"repair":"improve",product.id,forgeKey].join("."):forgeKey;
   if(product)requireRule(!st.jobs.some(j=>j.product===product.id&&j.key!==key),"Закончите первую работу над предметом.");

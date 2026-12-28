@@ -113,8 +113,18 @@ test("talent-trait-index stays 100% in sync with TALENT_LIBRARY and TRAIT_LIBRAR
   assert.deepEqual([...getTalentFolderMap().entries()], [...expectedFolders.entries()]);
 
   const toRuMap = lib => new Map(lib.map(entry => {
-    const parts = String(entry?.name || "").split("/").map(x => x.trim());
-    return parts.length > 1 ? [parts[0].toLowerCase().replace(/\s+/g, " ").trim(), parts.at(-1)] : null;
+    const parts = String(entry?.name || "").split("/").map(x => x.trim()).filter(Boolean);
+    if (parts.length < 2) return null;
+    const a = parts[0], b = parts.at(-1);
+    const aRu = /[а-яё]/i.test(a), bRu = /[а-яё]/i.test(b);
+    let en = a, ru = b;
+    if (aRu && !bRu) { en = b; ru = a; }
+    else if (aRu && bRu) {
+      const aLat = (a.match(/[a-z]/gi) || []).length;
+      const bLat = (b.match(/[a-z]/gi) || []).length;
+      if (aLat < bLat) { en = b; ru = a; }
+    }
+    return [en.toLowerCase().replace(/\s+/g, " ").trim(), ru];
   }).filter(Boolean));
   assert.deepEqual([...getTalentRuMap().entries()], [...toRuMap(TALENT_LIBRARY).entries()]);
   assert.deepEqual([...getTraitRuMap().entries()], [...toRuMap(TRAIT_LIBRARY).entries()]);
