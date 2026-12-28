@@ -179,11 +179,10 @@ export function isBurstTriggerDelta(prevTotal, nextTotal) {
  */
 export function pickWhisperZone(rng = Math.random) {
   const zones = [
-    { xMin: 16, xMax: 34, yMin: 14, yMax: 24, align: "left" },   // верх-лево (правее HUD сцены/левого меню)
-    { xMin: 56, xMax: 78, yMin: 12, yMax: 22, align: "right" },  // верх-право (левее правого сайдбара)
-    { xMin: 12, xMax: 26, yMin: 72, yMax: 84, align: "left" },   // низ-лево (выше списка игроков)
-    { xMin: 58, xMax: 79, yMin: 76, yMax: 86, align: "right" },  // низ-право
-    { xMin: 72, xMax: 82, yMin: 38, yMax: 60, align: "right" }   // правая периферия (левее сайдбара)
+    { xMin: 58, xMax: 74, yMin: 13, yMax: 23, align: "right" },  // верх-право (левее развёрнутого сайдбара)
+    { xMin: 44, xMax: 62, yMin: 13, yMax: 21, align: "left" },   // верхний свод правее дока сцены
+    { xMin: 10, xMax: 21, yMin: 34, yMax: 66, align: "left" },   // левая периферия (ниже дока сцены, выше списка игроков)
+    { xMin: 66, xMax: 75, yMin: 32, yMax: 66, align: "right" }   // правая периферия (левее сайдбара)
   ];
   const z = zones[Math.floor(rng() * zones.length) % zones.length];
   return {

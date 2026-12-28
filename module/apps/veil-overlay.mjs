@@ -83,13 +83,13 @@ function makeBranchingCrack(w, h, style, burst = false) {
 }
 
 function makeGlimpse(w, h, kind) {
-  const corners = [
-    { x: w * (0.14 + Math.random() * 0.12), y: h * (0.18 + Math.random() * 0.1) },
-    { x: w * (0.72 + Math.random() * 0.1),  y: h * (0.18 + Math.random() * 0.12) },
-    { x: w * (0.14 + Math.random() * 0.12), y: h * (0.72 + Math.random() * 0.1) },
-    { x: w * (0.70 + Math.random() * 0.12), y: h * (0.70 + Math.random() * 0.12) }
+  // Избегаем левого верхнего дока сцены и нижнего HUD токена
+  const spots = [
+    { x: w * (0.64 + Math.random() * 0.14), y: h * (0.14 + Math.random() * 0.14) },
+    { x: w * (0.64 + Math.random() * 0.14), y: h * (0.58 + Math.random() * 0.14) },
+    { x: w * (0.11 + Math.random() * 0.09), y: h * (0.38 + Math.random() * 0.24) }
   ];
-  const pt = rand(corners);
+  const pt = rand(spots);
   return {
     kind,
     x: pt.x,
@@ -572,40 +572,62 @@ class VeilOverlay {
 
   _drawCrackNode(ctx, node, alpha, width, pri, sec, style) {
     const pts = node.pts;
-    if (pts.length < 2) return;
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-
-    // Внешнее эфирное свечение
+    const totalSegs = pts.length - 1;
+    if (totalSegs < 1) return;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = rgba(pri, alpha * 0.42);
-    ctx.lineWidth = width * 4.5;
-    ctx.stroke();
 
-    // Для Тзинча — призматический сдвиг второго цвета
-    if (style === "prism") {
-      ctx.save();
-      ctx.translate(2.2, -1.2);
-      ctx.strokeStyle = rgba(sec, alpha * 0.55);
-      ctx.lineWidth = width * 1.1;
+    // Сегментная отрисовка с сужением от края экрана к острию разлома
+    for (let i = 0; i < totalSegs; i++) {
+      const p0 = pts[i], p1 = pts[i + 1];
+      const taper = Math.max(0.18, 1 - (i / totalSegs) * 0.82);
+      const segW = Math.max(0.55, width * taper);
+      const segA = alpha * (0.45 + 0.55 * taper);
+
+      // 1. Мягкий эфирный ореол
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.strokeStyle = rgba(pri, segA * 0.34);
+      ctx.lineWidth = segW * 4.4;
       ctx.stroke();
-      ctx.restore();
+
+      // 2. Призматический хроматический сдвиг (Тзинч)
+      if (style === "prism") {
+        ctx.beginPath();
+        ctx.moveTo(p0.x + 2.2, p0.y - 1.2);
+        ctx.lineTo(p1.x + 2.2, p1.y - 1.2);
+        ctx.strokeStyle = rgba(sec, segA * 0.48);
+        ctx.lineWidth = segW * 1.05;
+        ctx.stroke();
+      }
+
+      // 3. Тёмная бездна самого разлома реальности (физическая трещина, а не плоская неоновая линия)
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.strokeStyle = `rgba(5, 2, 10, ${(segA * 0.92).toFixed(3)})`;
+      ctx.lineWidth = segW * 1.6;
+      ctx.stroke();
+
+      // 4. Кромка энергии Варпа + острый блик
+      ctx.beginPath();
+      ctx.moveTo(p0.x + 0.55, p0.y - 0.35);
+      ctx.lineTo(p1.x + 0.55, p1.y - 0.35);
+      ctx.strokeStyle = rgba(style === "scar" ? pri : sec, segA * 0.88);
+      ctx.lineWidth = Math.max(0.45, segW * 0.62);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(p0.x + 0.4, p0.y - 0.25);
+      ctx.lineTo(p1.x + 0.4, p1.y - 0.25);
+      ctx.strokeStyle = `rgba(255, 244, 250, ${(segA * 0.54).toFixed(3)})`;
+      ctx.lineWidth = Math.max(0.35, segW * 0.26);
+      ctx.stroke();
     }
 
-    // Основная линия разлома
-    ctx.strokeStyle = rgba(style === "scar" ? pri : sec, alpha * 0.85);
-    ctx.lineWidth = width;
-    ctx.stroke();
-
-    // Раскалённая / стеклянная сердцевина
-    ctx.strokeStyle = `rgba(255,244,250,${(alpha * 0.62).toFixed(3)})`;
-    ctx.lineWidth = Math.max(0.55, width * 0.38);
-    ctx.stroke();
-
     for (const ch of node.children) {
-      this._drawCrackNode(ctx, ch, alpha * 0.78, Math.max(0.65, width * 0.65), pri, sec, style);
+      this._drawCrackNode(ctx, ch, alpha * 0.74, Math.max(0.55, width * 0.58), pri, sec, style);
     }
   }
 
@@ -647,10 +669,14 @@ class VeilOverlay {
       ctx.quadraticCurveTo(0, -eh * 1.8, ew, 0);
       ctx.quadraticCurveTo(0, eh * 1.8, -ew, 0);
       ctx.stroke();
-      // Зрачок
-      ctx.fillStyle = rgba(sec, a * 1.7);
+      // Тёмный вертикальный зрачок-щель в радужке
+      ctx.fillStyle = rgba(sec, a * 1.15);
       ctx.beginPath();
-      ctx.ellipse(0, 0, ew * 0.14, eh * 0.75, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, ew * 0.16, eh * 0.78, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(6, 2, 12, ${(a * 2.4).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, ew * 0.075, eh * 0.72, 0, 0, Math.PI * 2);
       ctx.fill();
     } else if (g.kind === "flies" && g.flies) {
       ctx.fillStyle = `rgba(12,18,6,${(a * 2.4).toFixed(3)})`;
