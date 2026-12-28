@@ -477,4 +477,37 @@ describe("Инварианты шаблонов и ассетов", () => {
       }
     }
   });
+
+  it("вкладки ГРОБНИЦА и КРИПТЕК стоят рядом, иконки gi() валидны, Некронам скрыты броня/химия и чужое оружие", async () => {
+    const { gpKindsForRace } = await import("../module/apps/chargen/constants.mjs");
+    const { creationGearDocAllowed } = await import("../module/sheets/character/creation/gear-rules.mjs");
+
+    const sheetHbs = fs.readFileSync(path.join(process.cwd(), "templates/actor/character-sheet.hbs"), "utf8");
+    const idxTomb = sheetHbs.indexOf('data-tab="necron"');
+    const idxCryptek = sheetHbs.indexOf('data-tab="cryptek"');
+    const idxAbil = sheetHbs.indexOf('data-tab="abilities"');
+    assert.ok(idxTomb > 0 && idxCryptek > idxTomb && idxCryptek < idxAbil, "КРИПТЕК обязан стоять сразу после ГРОБНИЦЫ до СПОСОБНОСТЕЙ");
+
+    const tabRenderSrc = fs.readFileSync(path.join(process.cwd(), "module/necrons/tab-render.mjs"), "utf8");
+    assert.equal(tabRenderSrc.includes('gi("ankh")'), false, "невалидный gi('ankh') удалён");
+    assert.equal(tabRenderSrc.includes('gi("spark")'), false, "невалидный gi('spark') удалён");
+    assert.equal(tabRenderSrc.includes('gi("eye-shield")'), false, "невалидный gi('eye-shield') удалён");
+
+    const necKinds = gpKindsForRace("necron", "necCryptekApprentice").map(([k]) => k);
+    assert.equal(necKinds.includes("armor"), false, "Некрону не нужна вкладка Броня");
+    assert.equal(necKinds.includes("armor-mods"), false, "Некрону не нужны Мод. брони");
+    assert.equal(necKinds.includes("armour-systems"), false, "Некрону не нужны Системы брони");
+    assert.equal(necKinds.includes("chemistry"), false, "Некрону не нужна Химия");
+    assert.ok(necKinds.includes("weapons") && necKinds.includes("shields") && necKinds.includes("implants"));
+
+    const necCtx = { raceKey: "necron", archKey: "necCryptekApprentice" };
+    const shotgun = { type: "weapon", name: "Vanaheim Shotgun / Дробовик Ванахейм", system: { availability: 0, book: "mechanicum" } };
+    const needles = { type: "weapon", name: "Mortis Needles / Иглы Смерти", system: { availability: 0, book: "death-cult" } };
+    const carapace = { type: "armor", name: "Панцирная броня", system: { availability: 1, book: "core" } };
+    const gauss = { type: "weapon", name: "Гаусс-жнец", system: { availability: 1, book: "necrons" } };
+    assert.equal(creationGearDocAllowed(shotgun, { kind: "gear", rarity: 4 }, necCtx, ["Механикум и Сервиторы"]), false);
+    assert.equal(creationGearDocAllowed(needles, { kind: "gear", rarity: 4 }, necCtx, ["Ассасин и Культ Смерти"]), false);
+    assert.equal(creationGearDocAllowed(carapace, { kind: "armor", rarity: 4 }, necCtx, ["Корбук DoomBC"]), false);
+    assert.equal(creationGearDocAllowed(gauss, { kind: "gear", rarity: 4 }, necCtx, ["Liber Aeternum"]), true);
+  });
 });

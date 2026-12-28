@@ -16,7 +16,7 @@ import { esc } from "../../helpers/html.mjs";
 import { isStockSystemIcon, resolveSheetItemIcon, resolveUniqueWeaponSlot } from "../../helpers/hud-icons.mjs";
 import { resolveActorItemSkin, resolveAutoItemSkin, resolveFolderHintSkin } from "../../constants/item-skins.mjs";
 import {
-  GP_KINDS, GP_QUALITY, gearPointCost, walksPaths,
+  GP_KINDS, gpKindsForRace, GP_QUALITY, gearPointCost, walksPaths,
   truebornBonusGp, truebornUpgradeSlots, WRACK_UPGRADE_GP_COST, WRACK_TRAIT_UPGRADES,
   SEER_PATH_KEYS, SEER_RECORD_TIERS
 } from "./constants.mjs";
@@ -302,6 +302,11 @@ export class CharGenGearDossierMixin {
     await this._ensureInf();
     this._gpCache ||= new Map();
     const ctx = this._creationGearCtx();
+    const allowedKinds = gpKindsForRace(this.S.raceKey, this.S.archKey);
+    if (!allowedKinds.some(([k]) => k === this.S.gpKind)) {
+      this.S.gpKind = allowedKinds[0]?.[0] || "weapons";
+      this.S.gpAll = false;
+    }
     const kind = this.S.gpKind, sig = `${kind}|${this._gearSignature()}`;
     if (!this._gpCache.has(sig)) {
       this._gpCache.set(sig, await this._queryPackOptions(kind, { maxRarity: 4 }, ctx));
@@ -624,7 +629,8 @@ export class CharGenGearDossierMixin {
       aspGp ? `Стремления ${aspGp > 0 ? "+" : "−"}${Math.abs(aspGp)}` : ""
     ].filter(Boolean);
     const gpModNote = gpParts.length ? ` (вкл. ${esc(gpParts.join(", "))} ОС)` : "";
-    const tabs = GP_KINDS.map(([k, l, i]) => `<button type="button" class="cg-gp-tab ${k === S.gpKind ? "on" : ""}" data-gp-kind="${k}"><i class="fa-solid ${i}"></i>${l}</button>`).join("");
+    const gpKinds = gpKindsForRace(S.raceKey, S.archKey);
+    const tabs = gpKinds.map(([k, l, i]) => `<button type="button" class="cg-gp-tab ${k === S.gpKind ? "on" : ""}" data-gp-kind="${k}"><i class="fa-solid ${i}"></i>${l}</button>`).join("");
     const q = S.gpSearch.trim().toLocaleLowerCase("ru");
     // Без поиска — первые 120 (847 кнопок оружия тормозили этап); поиск идёт по всему списку.
     const CAP = 120, all = (this._gpOptions || []).filter(o => !q || o.search.includes(q));
@@ -639,9 +645,17 @@ export class CharGenGearDossierMixin {
     }).join("");
     const cart = S.gp.map((c, i) => {
       const isAmmo = String(c?.ref || "").startsWith("ammunition|");
-      return `<li><img src="${esc(this._cartItemImg(c))}" alt=""/><span><b>${esc(c.name)}</b><small>R ${c.rarity}</small></span>
-        ${isAmmo ? "<span></span>" : `<select data-gp-q="${i}">${Object.entries(GP_QUALITY).map(([k, l]) => `<option value="${k}" ${c.quality === k ? "selected" : ""}>${l}</option>`).join("")}</select>`}
-        <button type="button" class="cg-raw cg-gp-del" data-gp-del="${i}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button></li>`;
+      return `<li class="cg-gp-ci">
+        <div class="cg-gp-ci-top">
+          <img src="${esc(this._cartItemImg(c))}" alt=""/>
+          <b title="${esc(c.name)}">${esc(c.name)}</b>
+          <button type="button" class="cg-raw cg-gp-del" data-gp-del="${i}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="cg-gp-ci-sub">
+          <em class="r${Math.max(0, c.rarity)}">R ${c.rarity}</em>
+          ${isAmmo ? `<span class="cg-gp-noq">Боеприпас</span>` : `<select data-gp-q="${i}">${Object.entries(GP_QUALITY).map(([k, l]) => `<option value="${k}" ${c.quality === k ? "selected" : ""}>${l}</option>`).join("")}</select>`}
+        </div>
+      </li>`;
     }).join("");
     return `<section class="cg-sec cg-gp ${over ? "over" : ""}"><h4><i class="fa-solid fa-coins"></i>Очки Снаряжения <small>корбук, стр. 23 · Бонус Влияния (Inf.b)</small>
         <span class="cg-gp-meter"><b>${spent}</b> / ${budget}</span></h4>

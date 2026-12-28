@@ -197,10 +197,10 @@ html body .application.wh-library-browser-dialog .lb-shell .lb-search {
   line-height: 1.2 !important;
 }
 html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) :is(.pick-top, .lb-toolbar) select {
-  flex: 0 1 184px !important;
+  flex: 0 1 205px !important;
   width: auto !important;
-  min-width: 132px !important;
-  max-width: 215px !important;
+  min-width: 140px !important;
+  max-width: 245px !important;
   height: auto !important;
   min-height: 30px !important;
   padding: 3px 26px 3px 9px !important;
@@ -809,6 +809,20 @@ html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) .l
   color: var(--cs-rim-hi) !important;
   border-color: color-mix(in srgb, var(--cs-rim) 40%, transparent) !important;
   background: var(--cs-well, var(--cs-bg-0)) !important;
+}
+.wh-item-picker-dialog .pick-almost {
+  flex: none;
+  padding: 1px 6px;
+  font-size: calc(10px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f6d48a;
+  background: rgba(232, 180, 74, 0.14);
+  border: 1px solid rgba(232, 180, 74, 0.46);
+  white-space: nowrap;
+}
+.wh-item-picker-dialog .pick-row.pick-row-almost {
+  border-left: 2px solid rgba(232, 180, 74, 0.55);
 }
 .wh-item-picker-dialog:not(.wh-library-browser-dialog) :is(footer.form-footer, .dialog-buttons) {
   flex: none;

@@ -383,7 +383,16 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const itemNightLords = rawBookFolder === "liber noctis" || sys.book === "noctis"
     || /повелител[а-яё]*\s+ночи|нострам/i.test(pathJoined);
   const itemGreyKnights = path.includes("арсенал серых рыцарей") || /эгида|немезис/.test(itemName);
-  const itemNecron = sys.book === "necrons" || rawBookFolder === "liber aeternum" || rawBookFolder === "книга некронтир" || /гробнич|некрокузнец|некрон/.test(pathJoined) || cat === "necrodermal";
+  const itemNecron = sys.book === "necrons" || rawBookFolder === "liber aeternum" || rawBookFolder === "книга некронтир"
+    || /liber\s+aeternum/i.test(String(sys.source || ""))
+    || /гробнич|некрокузнец|некрон|криптек|каноптек/.test(pathJoined)
+    || cat === "necrodermal";
+  const itemDeathCult = rawBookFolder === "ассасин и культ смерти" || sys.book === "death-cult"
+    || /культ\s+смерти|death\s+cult/i.test(pathJoined);
+  const itemMechanicumBook = rawBookFolder === "механикум и сервиторы" || sys.book === "mechanicum";
+  const itemThroneBook = rawBookFolder === "книга трона" || sys.book === "throne";
+  const itemArmourSystem = doc?.type === "armorMod"
+    && (cat === "armourSystem" || cat === "system" || /систем[а-яё]*\s+брони/i.test(pathJoined));
   const itemCustodes = !!sys.auramite || /адептус кустодес|кустодес|аурамит/.test(`${pathJoined} ${itemName}`);
   const itemLegionP = isLegionPrimarisWeapon(doc);
   const itemAstartes = itemLegionP || root === "астартес" || /астартес|\(легион\)|\bl\.\s|легиона(?![а-яё])/.test(`${pathJoined} ${itemName}`);
@@ -452,7 +461,7 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   return {
     base, rarity: Math.max(-2, base + shift), shift, foreign: shift > 0, reason,
     actor: { custodes, astartes, primaris, drukhari, harlequin, aeldari, anyEldar, necron: isNecron, chaos, heretic, renegade, humanCore, imperial, nightLords, greyKnight, mechanicus, skitarii, necrosmith, psyker, has },
-    item: { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemExodite, itemAeldari, itemAnyEldar, itemNightLords, itemGreyKnights, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos }
+    item: { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemExodite, itemAeldari, itemAnyEldar, itemNightLords, itemGreyKnights, itemNecron, itemDeathCult, itemMechanicumBook, itemThroneBook, itemArmourSystem, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos }
   };
 }
 
@@ -467,7 +476,7 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (req.kind === "melee" && sys.weaponClass !== "melee") return false;
   if (req.kind === "ranged" && sys.weaponClass === "melee") return false;
   const { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, necron, chaos, heretic, humanCore, nightLords, greyKnight, mechanicus, skitarii, necrosmith, psyker, has } = eff.actor;
-  const { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemAnyEldar, itemNightLords, itemGreyKnights, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
+  const { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemAnyEldar, itemNightLords, itemGreyKnights, itemNecron, itemDeathCult, itemMechanicumBook, itemThroneBook, itemArmourSystem, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
 
   if (req.primitiveOnly) {
     const isPrim = sys.weaponType === "primitive" || sys.weaponType === "lowtech"
@@ -530,8 +539,25 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (itemAeldari && !aeldari && !allowDrukhariEldar) return false;
   if (itemChaos && !chaos) return false;
 
-  if (doc?.type === "ammo" && anyEldar && !humanCore && !itemAnyEldar && !req?.allowHuman && !isImperialScoped) {
-    return false;
+  // Логические расовые ограничения:
+  // 1) Некроны — тела из Живого Металла (Оболочки Machine), им недоступны обычные доспехи, моды/системы брони и смертная химия;
+  //    обычным Некронам (кроме Изгнанника Гробницы) доступен строго некронский арсенал Liber Aeternum.
+  if (necron && !isImperialScoped && !req?.allowHuman) {
+    if (doc?.type === "armor" || doc?.type === "armorMod" || doc?.type === "drug" || req?.kind === "armor" || req?.kind === "armorMod" || req?.kind === "system" || itemArmourSystem) {
+      return false;
+    }
+    if (!humanCore && !itemNecron) return false;
+  }
+
+  // 2) Чистые Аэльдари / Друкхари / Арлекины / Экзодиты / Иннари (не Полуэльдары):
+  //    без имперских Систем Силовой Брони и чужих книг (Механикум, Культ Смерти, Книга Трона),
+  //    а в боевых арсеналах (оружие, броня, щиты, боеприпасы, моды) — только арсенал ветвей Аэльдари (кроме primitiveOnly).
+  if (anyEldar && !humanCore && !isImperialScoped && !req?.allowHuman) {
+    if (itemArmourSystem || req?.kind === "system" || itemDeathCult || itemMechanicumBook || itemThroneBook) return false;
+    if (doc?.type === "drug" && !drukhari && !reqAllowDrukhari) return false;
+    const isCombatArsenal = doc?.type === "weapon" || doc?.type === "armor" || doc?.type === "forcefield"
+      || doc?.type === "weaponMod" || doc?.type === "armorMod" || doc?.type === "ammo";
+    if (isCombatArsenal && !itemAnyEldar && !req?.primitiveOnly) return false;
   }
 
   if (root === "имперское") {

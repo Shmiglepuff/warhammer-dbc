@@ -169,6 +169,35 @@ export const GP_KINDS = [
   ["armour-systems", "Системы брони", "fa-gears"]
 ];
 
+/**
+ * Категории Очков Снаряжения, логически доступные выбранной расе/архетипу:
+ *  • Некроны не носят доспехи, не колют химию и не ставят имперские системы брони (только арсенал Гробницы);
+ *  • чистые Аэльдари не используют имперские Системы Силовой Брони (а не-Друкхари — боевую химию).
+ */
+export function gpKindsForRace(raceKey, archKey = "") {
+  const rk = String(raceKey || "").toLowerCase();
+  if (rk === "necron") {
+    const base = [
+      ["weapons", "Оружие Гробницы", "fa-gun"],
+      ["shields", "Фазовые щиты", "fa-atom"],
+      ["implants", "Модули Гл. VI", "fa-microchip"],
+      ["gear", "Аркана и Снаряжение", "fa-toolbox"],
+      ["weapon-mods", "Мод. оружия", "fa-crosshairs"]
+    ];
+    if (String(archKey || "") === "necExile") {
+      base.push(["tools", "Инструменты", "fa-screwdriver-wrench"], ["ammunition", "Боеприпасы", "fa-box"]);
+    }
+    return base;
+  }
+  if (rk === "azuriane" || rk === "exodite" || rk === "harlequin") {
+    return GP_KINDS.filter(([k]) => k !== "armour-systems" && k !== "chemistry");
+  }
+  if (rk === "drukhari" || rk === "ynnari") {
+    return GP_KINDS.filter(([k]) => k !== "armour-systems");
+  }
+  return GP_KINDS;
+}
+
 export const GP_QUALITY = { common: "Обычное", good: "Хорошее", best: "Высшее" };
 
 /** Стоимость корзины в Очках Снаряжения (таблица корбука, стр. 23). */
