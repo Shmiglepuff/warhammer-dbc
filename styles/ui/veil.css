@@ -587,53 +587,6 @@ body.wh-veil-shake #board {
   100% { transform: scaleX(-1) scale(1.06) translate3d(0.4%, -0.4%, 0); }
 }
 
-/* Отдельные анимированные когтистые руки (RGBA WebP с живым разжатием/сжатием пальцев) */
-.wh-veil-hand {
-  position: absolute;
-  width: min(36vh, 330px);
-  height: min(36vh, 330px);
-  transform-origin: 50% 96%;
-  opacity: 0;
-  will-change: opacity, transform, filter;
-  animation: vfxHandReach 3.4s cubic-bezier(0.22, 0.88, 0.3, 1) forwards;
-}
-.wh-veil-hand.is-breach-hand {
-  width: min(44vh, 410px);
-  height: min(44vh, 410px);
-  animation-name: vfxHandBreach;
-}
-.wh-veil-hand img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: contain;
-  border: none;
-  filter: contrast(1.18) brightness(0.86) drop-shadow(0 8px 24px rgba(0, 0, 0, 0.95));
-}
-.wh-veil-hand.is-breach-hand img {
-  filter: contrast(1.32) brightness(0.95) drop-shadow(4px 0 0 var(--vf-pri)) drop-shadow(-3px 0 0 var(--vf-sec));
-}
-.wh-veil-hand.is-retract {
-  animation: vfxHandRetract 0.32s ease-in forwards !important;
-}
-@keyframes vfxHandReach {
-  0%   { opacity: 0;    transform: translate(-50%, -62%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.85)) translateY(38%); }
-  18%  { opacity: 0.78; transform: translate(-50%, -94%) rotate(calc(var(--vh-rot, 0deg) + 3deg)) scaleX(var(--vh-flip, 1)) scale(var(--vh-sc, 1)) translateY(0%); }
-  58%  { opacity: 0.74; transform: translate(-50%, -96%) rotate(calc(var(--vh-rot, 0deg) - 4deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 1.04)) translateY(-4%); }
-  84%  { opacity: 0.56; transform: translate(-50%, -86%) rotate(calc(var(--vh-rot, 0deg) + 2deg)) scaleX(var(--vh-flip, 1)) scale(var(--vh-sc, 1)) translateY(8%); }
-  100% { opacity: 0;    transform: translate(-50%, -60%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.9)) translateY(36%); }
-}
-@keyframes vfxHandBreach {
-  0%   { opacity: 0;    transform: translate(-50%, -58%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.82)) translateY(42%); }
-  16%  { opacity: 0.90; transform: translate(-50%, -98%) rotate(calc(var(--vh-rot, 0deg) + 5deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 1.08)) translateY(-6%); }
-  62%  { opacity: 0.78; transform: translate(-50%, -92%) rotate(calc(var(--vh-rot, 0deg) - 4deg)) scaleX(var(--vh-flip, 1)) scale(var(--vh-sc, 1)) translateY(4%); }
-  100% { opacity: 0;    transform: translate(-50%, -56%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.86)) translateY(40%); }
-}
-@keyframes vfxHandRetract {
-  0%   { opacity: 0.78; transform: translate(-50%, -94%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(var(--vh-sc, 1)) translateY(0%); }
-  100% { opacity: 0;    transform: translate(-50%, -52%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.8)) translateY(48%); }
-}
-
 /* Просадка корабельных люмен-ламп (сбой Поля Геллера — короткие реалистичные блэкауты) */
 .wh-veil-lumen {
   position: absolute;

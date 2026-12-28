@@ -50,12 +50,12 @@ describe("Хоррор-движок Завесы (голоса с шифром �
       const prof = VEIL_PROFILES[key];
       assert.ok(prof.cipherGlyphs.length >= 8, `шифр Энунции для ${key}`);
       assert.ok(prof.screamers.length >= 2 && prof.breachScreamer, `скримеры для ${key}`);
-      assert.ok(VEIL_WHISPERS[key]?.length >= 10, `шёпоты для ${key}`);
-      assert.ok(VEIL_DIALOGUES[key]?.length >= 3, `диалоги голосов для ${key}`);
-      assert.ok(VEIL_PERSONAL_TEMPLATES[key]?.length >= 3, `личные обращения для ${key}`);
-      assert.ok(VEIL_SCRAWLS[key]?.length >= 2, `царапины безумия для ${key}`);
-      assert.ok(VEIL_BREACH_IMPERATIVES[key]?.length >= 4, `императивы прорыва для ${key}`);
-      assert.ok(COGITATOR_GLITCHES[key]?.length >= 3, `сбои Когитатора для ${key}`);
+      assert.ok(VEIL_WHISPERS[key]?.length >= 25, `шёпоты для ${key} (>= 25)`);
+      assert.ok(VEIL_DIALOGUES[key]?.length >= 6, `диалоги голосов для ${key} (>= 6)`);
+      assert.ok(VEIL_PERSONAL_TEMPLATES[key]?.length >= 7, `личные обращения для ${key} (>= 7)`);
+      assert.ok(VEIL_SCRAWLS[key]?.length >= 4, `царапины безумия для ${key} (>= 4)`);
+      assert.ok(VEIL_BREACH_IMPERATIVES[key]?.length >= 7, `императивы прорыва для ${key} (>= 7)`);
+      assert.ok(COGITATOR_GLITCHES[key]?.length >= 5, `сбои Когитатора для ${key} (>= 5)`);
     }
   });
 

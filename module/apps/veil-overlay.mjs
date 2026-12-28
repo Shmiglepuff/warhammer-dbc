@@ -20,7 +20,7 @@ import { veilTotal } from "../constants/veil.mjs";
 import { readVeilForScene } from "../constants/scene-nexus.mjs";
 import { ensureStyles } from "../helpers/lazy-css.mjs";
 import {
-  VEIL_ASSET_BASE, VEIL_PROFILES, VEIL_WHISPERS, VEIL_DIALOGUES,
+  VEIL_ASSET_BASE, VEIL_SFX_PATHS, VEIL_PROFILES, VEIL_WHISPERS, VEIL_DIALOGUES,
   VEIL_PERSONAL_TEMPLATES, VEIL_SCRAWLS, VEIL_BREACH_IMPERATIVES,
   COGITATOR_GLITCHES, scrambleEnuncia,
   computeVeilFxTier, veilFxProfile, isBurstTriggerDelta, pickWhisperZone
@@ -76,12 +76,22 @@ function makeAshSprite(rgb) {
   return c;
 }
 
-/** Процедурный суб-бас гул прорыва Поля Геллера + резкий скрежет скримера (Web Audio API). */
-let _audioCtx = null;
-function playVeilAudio(kind = "breach", god = "undivided") {
+/**
+ * Воспроизведение мастеринговых кинематографичных стерео-хоррор эффектов (.ogg):
+ *  - breach:   вакуумный вдох + IMAX саб-удар + готический рог корпуса + соборная реверберация
+ *  - screamer: острый смычковый ватерфон (25-й кадр)
+ *  - whisper:  тихий бинауральный шёпот слева направо за спиной
+ */
+let _lastWhisperSfxAt = 0;
+function playVeilAudio(kind = "breach") {
   try {
-    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!AC) return;
+    const rel = VEIL_SFX_PATHS[kind];
+    if (!rel) return;
+    if (kind === "whisper") {
+      const now = Date.now();
+      if (now - _lastWhisperSfxAt < 22000) return;
+      _lastWhisperSfxAt = now;
+    }
     let vol = 0.5;
     try {
       const fv = globalThis.game?.settings?.get?.("core", "globalInterfaceVolume");
@@ -89,72 +99,20 @@ function playVeilAudio(kind = "breach", god = "undivided") {
     } catch { /* fallback */ }
     if (vol <= 0.01) return;
 
-    if (!_audioCtx) _audioCtx = new AC();
-    if (_audioCtx.state === "suspended") _audioCtx.resume?.().catch(() => {});
-    if (_audioCtx.state !== "running") return;
+    const gainScale = kind === "whisper" ? 0.34 : (kind === "screamer" ? 0.52 : 0.62);
+    const volume = Math.min(0.85, Math.max(0.05, vol * gainScale));
+    const src = `${VEIL_ASSET_BASE}${rel}`;
 
-    const now = _audioCtx.currentTime;
-    const master = _audioCtx.createGain();
-    const isSting = kind === "screamer";
-    const dur = isSting ? 0.58 : 2.35;
-    const peak = Math.min(isSting ? 0.22 : 0.28, Math.max(0.05, vol * (isSting ? 0.26 : 0.34)));
-
-    master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(peak, now + (isSting ? 0.018 : 0.08));
-    if (!isSting) master.gain.exponentialRampToValueAtTime(peak * 0.52, now + 0.9);
-    master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    master.connect(_audioCtx.destination);
-
-    // 1. Суб-бас провал Поля Геллера
-    const sub = _audioCtx.createOscillator();
-    const subFlt = _audioCtx.createBiquadFilter();
-    sub.type = "sawtooth";
-    const startHz = god === "khorne" ? 64 : (god === "tzeentch" ? 72 : 54);
-    sub.frequency.setValueAtTime(isSting ? startHz * 1.6 : startHz, now);
-    sub.frequency.exponentialRampToValueAtTime(isSting ? 34 : 24, now + dur * 0.9);
-    subFlt.type = "lowpass";
-    subFlt.Q.value = isSting ? 6.0 : 4.2;
-    subFlt.frequency.setValueAtTime(isSting ? 520 : 280, now);
-    subFlt.frequency.exponentialRampToValueAtTime(70, now + dur * 0.88);
-    sub.connect(subFlt);
-    subFlt.connect(master);
-    sub.start(now);
-    sub.stop(now + dur + 0.05);
-
-    // 2. Диссонансный скрежет / варп-тритон
-    const drone = _audioCtx.createOscillator();
-    const droneGain = _audioCtx.createGain();
-    drone.type = isSting ? "sawtooth" : "triangle";
-    drone.frequency.setValueAtTime(isSting ? 310 : startHz * 1.414, now);
-    drone.frequency.exponentialRampToValueAtTime(isSting ? 128 : startHz * 1.06, now + dur * 0.82);
-    droneGain.gain.setValueAtTime(isSting ? 0.22 : 0.16, now);
-    droneGain.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.85);
-    drone.connect(droneGain);
-    droneGain.connect(master);
-    drone.start(now);
-    drone.stop(now + dur);
-
-    // 3. Фильтрованный шёпот статики / резкий вдох тьмы
-    const nDur = isSting ? 0.42 : 1.55;
-    const bufLen = Math.floor(_audioCtx.sampleRate * nDur);
-    const buf = _audioCtx.createBuffer(1, bufLen, _audioCtx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * 0.72;
-    const noise = _audioCtx.createBufferSource();
-    noise.buffer = buf;
-    const bp = _audioCtx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.Q.value = isSting ? 3.2 : 2.2;
-    bp.frequency.setValueAtTime(isSting ? 1450 : 880, now);
-    bp.frequency.exponentialRampToValueAtTime(210, now + nDur * 0.92);
-    const nGain = _audioCtx.createGain();
-    nGain.gain.setValueAtTime(isSting ? 0.34 : 0.22, now);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + nDur);
-    noise.connect(bp);
-    bp.connect(nGain);
-    nGain.connect(master);
-    noise.start(now);
-    noise.stop(now + nDur + 0.02);
+    const AudioHelperCls = globalThis.foundry?.audio?.AudioHelper || globalThis.AudioHelper;
+    if (AudioHelperCls?.play) {
+      AudioHelperCls.play({ src, volume, autoplay: true, loop: false }, false);
+      return;
+    }
+    if (typeof Audio !== "undefined") {
+      const a = new Audio(src);
+      a.volume = volume;
+      a.play?.().catch(() => {});
+    }
   } catch { /* audio disabled or blocked */ }
 }
 
@@ -188,7 +146,7 @@ class VeilOverlay {
     this._particles = [];
     this._dust = [];
     this._activeVoices = new Set();
-    this._activeHands = new Set();
+    this._bags = new Map();
     this._cogActive = false;
     this._timers = new Set();
     this._intervals = new Set();
@@ -196,7 +154,6 @@ class VeilOverlay {
     this._voiceCooldown = 3.2;
     this._cogCooldown = 14;
     this._screamerCooldown = 24;
-    this._handCooldown = 19;
     this._lumenCooldown = 14;
     this._rippleCooldown = 12;
     this._mouseX = -9999;
@@ -370,12 +327,27 @@ class VeilOverlay {
     this.lumenEl = null;
     this._particles = []; this._dust = [];
     this._activeVoices.clear();
-    this._activeHands.clear();
     this._cogActive = false;
     this.level = 0; this.tier = "stable";
   }
 
   stop() { this._teardown(); }
+
+  /** Выбирает элемент из пула по принципу перемешанной колоды (без повторов, пока пул не пройдёт круг). */
+  _pickFresh(bagKey, pool) {
+    if (!pool?.length) return null;
+    if (pool.length === 1) return pool[0];
+    let bag = this._bags.get(bagKey);
+    if (!bag || !bag.length) {
+      bag = pool.map((_, i) => i);
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      this._bags.set(bagKey, bag);
+    }
+    return pool[bag.pop()];
+  }
 
   _startWarpWave(peak = 14, life = 1.0) {
     if (document.body?.classList?.contains("wh-anim-off")) return;
@@ -415,9 +387,9 @@ class VeilOverlay {
     const artPath = fromBreach && prof.breachScreamer ? prof.breachScreamer : rand(pool);
     const flashMs = fromBreach ? 310 : (190 + Math.floor(Math.random() * 90));
 
-    // Короткий пред-удар света за 60мс + скрежет
+    // Короткий пред-удар света за 60мс + острый смычковый ватерфон
     this._triggerLumenFlicker(fromBreach);
-    if (!fromBreach) playVeilAudio("screamer", godKey);
+    if (!fromBreach) playVeilAudio("screamer");
 
     this._timeout(() => {
       if (!this.layer || !this.el) return;
@@ -437,68 +409,9 @@ class VeilOverlay {
       wrap.appendChild(img);
       this.layer.appendChild(wrap);
 
-      // Независимые анимированные когтистые руки с разных краёв экрана при прорыве
-      if (fromBreach) this._spawnAnimatedHands(3, true);
-
       // Жёсткое обрезание — мгновенно исчезает, оставляя мозг в вопросе «ЧТО ЭТО БЫЛО?!»
       this._timeout(() => wrap.remove(), flashMs + 30);
     }, fromBreach ? 75 : 55);
-  }
-
-  /**
-   * Спавнит 1–3 независимые анимированные когтистые руки (анимированный RGBA WebP),
-   * которые выползают с разных краёв экрана, реально разжимают/сжимают пальцы и
-   * отдёргиваются в темноту при приближении курсора.
-   */
-  _spawnAnimatedHands(count = 1, fromBreach = false) {
-    if (!this.layer || this.mode !== "full" || document.body?.classList?.contains("wh-anim-off")) return;
-    if (!fromBreach && this._activeHands.size >= 1) return;
-    const spots = [
-      { x: 14, y: 102, rot: 14,  flip: 1,  scale: 0.92 }, // низ-лево тянется вправо-вверх
-      { x: 86, y: 102, rot: -16, flip: -1, scale: 0.96 }, // низ-право тянется влево-вверх
-      { x: -1, y: 62,  rot: 74,  flip: 1,  scale: 0.84 }, // левый край тянется из темноты
-      { x: 101, y: 58, rot: -76, flip: -1, scale: 0.86 }  // правый край тянется из темноты
-    ];
-    // Перемешиваем без повторов
-    const picked = [...spots].sort(() => Math.random() - 0.5).slice(0, Math.min(count, spots.length));
-    const durMs = fromBreach ? 1550 : 3400;
-
-    picked.forEach((sp, idx) => {
-      this._timeout(() => {
-        if (!this.layer) return;
-        const wrap = document.createElement("div");
-        wrap.className = `wh-veil-hand${fromBreach ? " is-breach-hand" : ""}`;
-        const jitterX = (Math.random() - 0.5) * 6;
-        const x = sp.x === -1 || sp.x === 101 ? sp.x : (sp.x + jitterX);
-        wrap.style.left = `${x.toFixed(1)}vw`;
-        wrap.style.top = `${sp.y.toFixed(1)}vh`;
-        wrap.style.setProperty("--vh-rot", `${(sp.rot + (Math.random() - 0.5) * 10).toFixed(1)}deg`);
-        wrap.style.setProperty("--vh-flip", String(sp.flip));
-        wrap.style.setProperty("--vh-sc", (sp.scale * (0.92 + Math.random() * 0.16)).toFixed(2));
-        wrap.style.animationDuration = `${durMs}ms`;
-
-        const img = document.createElement("img");
-        // Cache-bust query по индексу запускает цикл анимации WebP заново для каждой руки
-        img.src = `${VEIL_ASSET_BASE}assets/veil/hand-claw-anim.webp?t=${Date.now() + idx}`;
-        img.alt = "";
-        wrap.appendChild(img);
-        this.layer.appendChild(wrap);
-
-        const rec = {
-          el: wrap,
-          px: (Math.max(5, Math.min(95, x)) / 100) * (this._w || 1280),
-          py: (Math.min(86, sp.y - 12) / 100) * (this._h || 720),
-          retracted: false
-        };
-        this._activeHands.add(rec);
-        this._timeout(() => {
-          if (!rec.retracted) {
-            wrap.remove();
-            this._activeHands.delete(rec);
-          }
-        }, durMs + 120);
-      }, idx * 115);
-    });
   }
 
   _syncParticleBudget() {
@@ -587,9 +500,7 @@ class VeilOverlay {
 
     if (mode === "atmosphere") {
       this._clearVoices();
-      this._activeHands.forEach(h => h.el.remove());
-      this._activeHands.clear();
-      this.layer?.querySelectorAll(".wh-veil-cog, .wh-veil-screamer, .wh-veil-hand").forEach(n => n.remove());
+      this.layer?.querySelectorAll(".wh-veil-cog, .wh-veil-screamer").forEach(n => n.remove());
       this._cogActive = false;
     }
 
@@ -635,15 +546,15 @@ class VeilOverlay {
     this._timeout(() => this.el?.classList.remove("is-breach"), 1950);
 
     if (mode === "full") {
-      // 2. Звук прорыва Поля Геллера + резкий 25-й кадр активного Бога
-      playVeilAudio("breach", effGod);
+      // 2. Киношный звук прорыва Поля Геллера + резкий 25-й кадр активного Бога (без лишней кучи рук!)
+      playVeilAudio("breach");
       this._triggerScreamer(effGod, true);
 
-      // 3. Какофония Голосов в Голове (крупный императив + 5-6 лавинных шёпотов + личное имя)
+      // 3. Какофония Голосов в Голове (крупный императив + 5 лавинных шёпотов + личное имя)
       const impPool = VEIL_BREACH_IMPERATIVES[effGod] || VEIL_BREACH_IMPERATIVES.undivided;
       this._timeout(() => {
         this._spawnVoiceLine({
-          text: rand(impPool),
+          text: this._pickFresh(`imp:${effGod}`, impPool),
           godKey: effGod,
           variant: "imperative",
           x: 50,
@@ -666,8 +577,8 @@ class VeilOverlay {
       slots.forEach((slot, idx) => {
         this._timeout(() => {
           const line = (idx === 1 && charName)
-            ? rand(personalPool).replaceAll("{NAME}", charName)
-            : rand(whispers);
+            ? this._pickFresh(`per:${effGod}`, personalPool).replaceAll("{NAME}", charName)
+            : this._pickFresh(`wh:${effGod}`, whispers);
           this._spawnVoiceLine({
             text: line,
             godKey: effGod,
@@ -700,7 +611,7 @@ class VeilOverlay {
     this._mouseX = ev.clientX;
     this._mouseY = ev.clientY;
     const now = performance.now();
-    if (now - this._lastMouseCheck < 65) return;
+    if (now - this._lastMouseCheck < 65 || !this._activeVoices.size) return;
     this._lastMouseCheck = now;
 
     for (const item of [...this._activeVoices]) {
@@ -708,17 +619,6 @@ class VeilOverlay {
       const dx = this._mouseX - item.px;
       const dy = this._mouseY - item.py;
       if (dx * dx + dy * dy < 140 * 140) this._shatterVoice(item);
-    }
-    // Если подвести курсор к вылезающей анимированной руке — она резко отдёргивается в темноту!
-    for (const hand of [...this._activeHands]) {
-      if (hand.retracted) continue;
-      const dx = this._mouseX - hand.px;
-      const dy = this._mouseY - hand.py;
-      if (dx * dx + dy * dy < 165 * 165) {
-        hand.retracted = true;
-        hand.el.classList.add("is-retract");
-        this._timeout(() => { hand.el.remove(); this._activeHands.delete(hand); }, 340);
-      }
     }
   }
 
@@ -863,7 +763,7 @@ class VeilOverlay {
     if (this.tier === "sacred" || this.tier === "dense") {
       const z = pickWhisperZone();
       this._spawnVoiceLine({
-        text: rand(VEIL_WHISPERS.sacred),
+        text: this._pickFresh("wh:sacred", VEIL_WHISPERS.sacred),
         godKey: "sacred",
         variant: "sacred",
         x: z.x,
@@ -878,11 +778,12 @@ class VeilOverlay {
     const godKey = this.god || rand(GOD_BAG);
     const roll = Math.random();
 
-    // 1. Личное обращение по имени персонажа (~20% на +3..+5+)
+    // 1. Личное обращение по имени персонажа (~22% на +3..+5+) + редкий бинауральный шёпот за спиной
     const charName = resolvePlayerCharacterName();
     if (charName && this.level >= 3 && roll < 0.22) {
-      const tpl = rand(VEIL_PERSONAL_TEMPLATES[godKey] || VEIL_PERSONAL_TEMPLATES.undivided);
+      const tpl = this._pickFresh(`per:${godKey}`, VEIL_PERSONAL_TEMPLATES[godKey] || VEIL_PERSONAL_TEMPLATES.undivided);
       const z = pickWhisperZone();
+      if (this.level >= 4) playVeilAudio("whisper");
       this._spawnVoiceLine({
         text: tpl.replaceAll("{NAME}", charName),
         godKey,
@@ -898,7 +799,8 @@ class VeilOverlay {
 
     // 2. Перекличка / спор 2–3 голосов с противоположных сторон экрана (~32% на +3..+5+)
     if (this.level >= 3 && roll < 0.54) {
-      const seq = rand(VEIL_DIALOGUES[godKey] || VEIL_DIALOGUES.undivided);
+      const seq = this._pickFresh(`dlg:${godKey}`, VEIL_DIALOGUES[godKey] || VEIL_DIALOGUES.undivided);
+      if (this.level >= 4) playVeilAudio("whisper");
       const startSide = Math.random() < 0.5 ? "left" : "right";
       seq.forEach((line, idx) => {
         const side = idx % 2 === 0 ? startSide : (startSide === "left" ? "right" : "left");
@@ -922,7 +824,7 @@ class VeilOverlay {
 
     // 3. Навязчивые «царапины на стене» каскадом (~22% на +4/+5+)
     if (this.level >= 4 && roll < 0.76) {
-      const seq = rand(VEIL_SCRAWLS[godKey] || VEIL_SCRAWLS.undivided);
+      const seq = this._pickFresh(`scr:${godKey}`, VEIL_SCRAWLS[godKey] || VEIL_SCRAWLS.undivided);
       const side = Math.random() < 0.5 ? "left" : "right";
       const baseX = side === "left" ? (10 + Math.random() * 6) : (73 + Math.random() * 3);
       const baseY = 34 + Math.random() * 14;
@@ -945,10 +847,10 @@ class VeilOverlay {
       return;
     }
 
-    // 4. Одиночный периферийный шёпот
+    // 4. Одиночный периферийный шёпот (из перемешанной колоды без повторов)
     const z = pickWhisperZone();
     this._spawnVoiceLine({
-      text: rand(VEIL_WHISPERS[godKey] || VEIL_WHISPERS.undivided),
+      text: this._pickFresh(`wh:${godKey}`, VEIL_WHISPERS[godKey] || VEIL_WHISPERS.undivided),
       godKey,
       variant: "whisper",
       x: z.x,
@@ -963,7 +865,7 @@ class VeilOverlay {
     const godKey = godOverride || this.god || rand(GOD_BAG);
     const prof = VEIL_PROFILES[godKey] || VEIL_PROFILES.undivided;
     const pool = COGITATOR_GLITCHES[godKey] || COGITATOR_GLITCHES.undivided;
-    const item = rand(pool);
+    const item = this._pickFresh(`cog:${godKey}`, pool);
     const corruptLine = overrideCorrupt || item.corrupt;
     this._cogActive = true;
 
@@ -1079,12 +981,6 @@ class VeilOverlay {
       if (this._screamerCooldown <= 0) {
         this._triggerScreamer("", false);
         this._screamerCooldown = 24 + Math.random() * 18;
-      }
-      // Одиночная живая анимированная рука, тянущаяся из тёмного края экрана (отдёргивается от курсора)
-      this._handCooldown -= dt;
-      if (this._handCooldown <= 0) {
-        this._spawnAnimatedHands(1, false);
-        this._handCooldown = 22 + Math.random() * 16;
       }
     }
 
