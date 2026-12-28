@@ -1,715 +1,741 @@
 /* styles/sheets/necron-forge.css
-   Вкладки «КРИПТЕК», «ГРОБНИЦА», «НЕКРОКУЗНЯ» и окно «Кодекс Liber Aeternum»
-   Эстетика гробничных миров: ноктилитовый обсидиан, патинированная бронза и гаусс-изумруд. */
+   Вкладки «КРИПТЕК», «ГРОБНИЦА», «НЕКРОКУЗНЯ», «Архив Криптекологии» и «Кодекс Liber Aeternum»
+   Единый 9-slice Реликварий на уровне вкладок «ПСИ» и «ТЕХ» с аурой Миров-Гробниц. */
 
 .ncr-tab { padding: 0; }
 .ncr-root { min-height: 100%; }
 
 .ncr-wrap,
 .crp-tab {
+  --nc: var(--cs-acc, #2ce67a);
+  --nc-hi: var(--cs-acc-hi, #8effbe);
+  --nc-gold: var(--cs-rim-hi, #e8ca82);
+  --nc-cyan: #56e3ff;
+  --nc-red: #ff645a;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 14px 20px;
-  color: #e5eadc;
+  gap: 8px;
+  padding: 6px 8px 14px;
+  color: var(--cs-ink, #e5eadc);
 }
 
-.ncr-hero,
-.crp-hero {
+/* ── Бегущая строка глифов Некронтир (как .tech-binary в «ТЕХ») ── */
+.ncr-ticker {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
-  background:
-    radial-gradient(ellipse 60% 120% at 8% 50%, rgba(44, 230, 122, 0.14), transparent 65%),
-    linear-gradient(125deg, #07110d 0%, #0e2018 55%, #050b08 100%);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 52%, transparent);
-  box-shadow: inset 0 1px 0 rgba(120, 245, 171, 0.22), inset 0 -1px 0 rgba(230, 198, 136, 0.14), 0 6px 18px rgba(0, 0, 0, 0.48);
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  overflow: hidden;
+  white-space: nowrap;
+  height: 15px;
+  opacity: 0.36;
+  color: var(--nc);
+  font-family: var(--cs-f-num, var(--wf-data, monospace));
+  font-size: calc(10px + var(--wfz, 0px));
+  letter-spacing: 2px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+          mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
+.ncr-ticker span { display: inline-block; }
 
-.ncr-hero-crest,
-.crp-crest {
-  width: 54px;
-  height: 54px;
-  flex: 0 0 54px;
+/* ── Панорамные Реликвийные шапки (КРИПТЕК · ГРОБНИЦА · НЕКРОКУЗНЯ) ── */
+.crp-hero,
+.ncr-hero {
   display: grid;
-  place-items: center;
-  background: radial-gradient(circle, rgba(44, 230, 122, 0.14) 0%, rgba(4, 10, 7, 0.85) 75%);
-  border: 1px solid rgba(44, 230, 122, 0.34);
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
-}
-
-.ncr-hero-crest img,
-.crp-crest img {
-  width: 44px;
-  height: 44px;
-  object-fit: contain;
-  border: 0 !important;
-  filter: drop-shadow(0 0 9px rgba(44, 230, 122, 0.45));
-}
-
-.ncr-hero-text,
-.crp-hero-text { flex: 1; min-width: 0; }
-.ncr-hero-text h2,
-.crp-hero-text h2 {
-  margin: 0;
-  font-family: var(--font-head, "Cinzel", Georgia, serif);
-  font-size: 16px;
-  letter-spacing: 0.11em;
-  color: #e6c688;
-  text-shadow: 0 1px 10px rgba(44, 230, 122, 0.25);
-  border: 0;
-}
-.ncr-hero-text p,
-.crp-hero-text p { margin: 3px 0 0; font-size: 11.5px; color: #9db8a8; }
-
-.ncr-hero-acts,
-.crp-hero-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-
-.ncr-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: 102px minmax(0, 1fr) minmax(0, 1fr) 132px;
+  gap: 10px;
   align-items: stretch;
+  padding: 10px;
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image: var(--cs-panel-url, url("../../assets/rogue-trader/sheet/cs-panel-necron.webp")) 76 fill / 9px stretch !important;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.45) 55%, rgba(0, 0, 0, 0.35)),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-necron.webp")) center / 100% 100% no-repeat !important;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.68) !important;
+}
+@container (max-width: 780px) {
+  .crp-hero, .ncr-hero { grid-template-columns: 94px minmax(0, 1fr) minmax(0, 1fr); }
+  .crp-kpi { grid-column: 1 / -1; flex-direction: row !important; justify-content: space-between; padding: 6px 12px !important; }
 }
 @media (max-width: 780px) {
-  .ncr-grid { grid-template-columns: minmax(0, 1fr); }
+  .crp-hero, .ncr-hero { grid-template-columns: 94px minmax(0, 1fr) minmax(0, 1fr); }
+  .crp-kpi { grid-column: 1 / -1; flex-direction: row !important; justify-content: space-between; padding: 6px 12px !important; }
 }
 
-.ncr-tomb-kpis {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.ncr-head-cnt {
-  padding: 1px 6px;
-  font-family: var(--cs-f-num, "WH Jura", sans-serif);
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #e6c688;
-  background: rgba(230, 198, 136, 0.12);
-  border: 1px solid rgba(230, 198, 136, 0.34);
-}
-
-.ncr-sublbl {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: #7ea892;
-  padding-top: 2px;
-  border-top: 1px dashed rgba(54, 122, 84, 0.28);
-}
-
-/* ── Соединённая шкала 5 Стадий Некрокузнеца ── */
-.ncr-rail-wrap { position: relative; padding-top: 2px; }
-.ncr-rail-track {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  top: 20px;
-  height: 2px;
-  background: rgba(54, 122, 84, 0.28);
-  z-index: 0;
-}
-.ncr-rail-track i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #e6c688, #2ce67a);
-  box-shadow: 0 0 8px rgba(44, 230, 122, 0.55);
-  transition: width 0.25s ease;
-}
-.ncr-rail {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.ncr-step {
+/* Хроно-медальон (без уродливого квадрата вокруг глифа — как сигил Механикус и орб Псайкера!) */
+.crp-dial-col {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 4px;
-  background: rgba(4, 10, 8, 0.92);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 26%, transparent);
-  color: #7d9688;
-  font-size: 10px;
-  text-align: center;
-  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
-}
-.ncr-step-num {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  font-family: var(--cs-f-num, "WH Jura", sans-serif);
-  font-size: 12px;
-  font-weight: 800;
-  color: #9bb8a7;
-  background: rgba(12, 24, 18, 0.95);
-  border: 1px solid rgba(54, 122, 84, 0.42);
-}
-.ncr-step-lbl { font-size: 10.5px; color: #b5cbbd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.ncr-step-xp { font-size: 9.5px; color: #759685; }
-.ncr-step.done { border-color: rgba(230, 198, 136, 0.52); background: rgba(230, 198, 136, 0.08); }
-.ncr-step.done .ncr-step-num { background: rgba(230, 198, 136, 0.2); border-color: #e6c688; color: #f6ddb0; }
-.ncr-step.done .ncr-step-lbl { color: #e6c688; }
-.ncr-step.cur { border-color: #2ce67a; background: rgba(44, 230, 122, 0.14); box-shadow: 0 0 12px rgba(44, 230, 122, 0.26); }
-.ncr-step.cur .ncr-step-num { background: #2ce67a; border-color: #a8ffca; color: #041109; }
-.ncr-step.cur .ncr-step-lbl { color: #ffffff; }
-.ncr-step.locked { opacity: 0.65; }
-
-.ncr-stage-callout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 8px;
-}
-.ncr-stage-now,
-.ncr-stage-next {
-  padding: 8px 10px;
-  background: rgba(5, 11, 8, 0.8);
-  border: 1px solid rgba(54, 122, 84, 0.28);
-  border-left: 3px solid #2ce67a;
-}
-.ncr-stage-next { border-left-color: #d4b06a; }
-.ncr-stage-next.is-max { border-left-color: #2ce67a; background: rgba(44, 230, 122, 0.08); }
-.ncr-stage-kicker { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; color: #7ea892; text-transform: uppercase; }
-.ncr-stage-now b,
-.ncr-stage-next b { display: block; margin: 2px 0 3px; font-size: 12.5px; color: #f0dfb6; }
-.ncr-stage-now p,
-.ncr-stage-next p { margin: 0; font-size: 11.2px; line-height: 1.4; color: #cad8cf; }
-
-/* ── Тактические плитки действий (Некрокузня & Гробница) ── */
-.ncr-tile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 6px;
-}
-.ncr-act-tile {
-  display: flex !important;
-  align-items: center;
-  justify-content: flex-start !important;
-  gap: 8px;
-  padding: 7px 9px !important;
-  height: auto !important;
-  min-height: 44px !important;
-  line-height: 1.2 !important;
-  white-space: normal !important;
-  text-align: left !important;
-  background: linear-gradient(180deg, #13251d 0%, #0a1510 100%) !important;
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 44%, transparent) !important;
-  color: #e8e2d0 !important;
-  cursor: pointer;
-  transition: border-color 0.14s, box-shadow 0.14s, background 0.14s;
-}
-.ncr-act-tile:hover:not(:disabled) {
-  border-color: #2ce67a;
-  background: linear-gradient(180deg, #193528 0%, #0d1d16 100%);
-  box-shadow: 0 0 11px rgba(44, 230, 122, 0.24);
-}
-.ncr-act-tile.is-primary { border-color: rgba(44, 230, 122, 0.56); background: linear-gradient(180deg, rgba(28, 72, 48, 0.72), rgba(10, 26, 18, 0.92)); }
-.ncr-act-tile.is-gold { border-color: rgba(230, 198, 136, 0.52); }
-.ncr-act-tile.is-gold:hover:not(:disabled) { border-color: #f3d796; box-shadow: 0 0 11px rgba(230, 198, 136, 0.26); }
-.ncr-act-tile.is-active { border-color: #2ce67a; background: rgba(44, 230, 122, 0.18); }
-.ncr-act-tile.is-danger { border-color: rgba(240, 110, 90, 0.55); background: rgba(88, 22, 18, 0.35); }
-.ncr-act-tile.is-danger:hover:not(:disabled) { border-color: #ff7c68; }
-.ncr-act-tile:disabled { opacity: 0.42; cursor: not-allowed; }
-.ncr-tile-ico {
-  flex: 0 0 26px;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-  color: #78f5ab;
-  background: rgba(4, 11, 8, 0.78);
-  border: 1px solid rgba(44, 230, 122, 0.3);
-}
-.ncr-act-tile.is-gold .ncr-tile-ico { color: #f0d28b; border-color: rgba(230, 198, 136, 0.38); }
-.ncr-act-tile.is-danger .ncr-tile-ico { color: #ff8a78; border-color: rgba(240, 110, 90, 0.45); }
-.ncr-tile-tx { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
-.ncr-tile-tx b { font-size: 11.8px; line-height: 1.15; color: #f0f4ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ncr-tile-tx small { font-size: 10px; line-height: 1.2; color: #8cb29e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* ── Горнило Живого Металла и Нодальный Реактор ── */
-.ncr-lm-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  background: radial-gradient(circle at 12% 50%, rgba(44, 230, 122, 0.16), transparent 60%), rgba(5, 13, 10, 0.9);
-  border: 1px solid rgba(44, 230, 122, 0.36);
-}
-.ncr-lm-readout { display: flex; align-items: center; gap: 10px; }
-.ncr-lm-icon { width: 34px; height: 34px; object-fit: contain; border: 0 !important; filter: drop-shadow(0 0 6px rgba(44, 230, 122, 0.45)); }
-.ncr-lm-readout small { display: block; font-size: 9.5px; letter-spacing: 0.08em; color: #8cb29e; }
-.ncr-lm-big { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-size: 24px; line-height: 1; color: #2ce67a; text-shadow: 0 0 12px rgba(44, 230, 122, 0.45); }
-.ncr-cost-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-.ncr-cost-pills span {
-  padding: 4px 6px;
-  text-align: center;
-  font-size: 10.5px;
-  color: #b7cac0;
-  background: rgba(5, 11, 8, 0.8);
-  border: 1px solid rgba(54, 122, 84, 0.28);
-}
-.ncr-cost-pills b { color: #e6c688; margin-right: 3px; }
-.ncr-roster-box { padding: 8px 10px; background: rgba(4, 10, 7, 0.72); border: 1px solid rgba(54, 122, 84, 0.24); }
-.ncr-chip-state { font-style: normal; font-size: 9.5px; padding: 0 4px; color: #9db8a8; background: rgba(255, 255, 255, 0.06); }
-.ncr-chip-state.is-pwr { color: #2ce67a; background: rgba(44, 230, 122, 0.16); }
-.ncr-reactor-box { padding: 8px 10px; background: rgba(6, 16, 12, 0.88); border: 1px solid rgba(44, 230, 122, 0.36); display: flex; flex-direction: column; gap: 6px; }
-.ncr-reactor-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.ncr-reactor-num { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-size: 14px; color: #2ce67a; }
-.ncr-meter { height: 7px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.ncr-meter.is-gauss i { display: block; height: 100%; background: linear-gradient(90deg, #158f4b, #2ce67a); box-shadow: 0 0 8px rgba(44, 230, 122, 0.5); }
-
-.ncr-arc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 8px; }
-.ncr-arc-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  background: rgba(5, 11, 8, 0.84);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 28%, transparent);
-}
-.ncr-arc-card.is-locked { opacity: 0.62; }
-.ncr-arc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ncr-arc-title { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
-.ncr-arc-title b { font-size: 12px; color: #f0e8d2; }
-.ncr-arc-desc { margin: 0; font-size: 11px; line-height: 1.38; color: #bfd0c6; }
-
-/* ── Гробница: Герб династии, селекты, Проклятия, Протоколы ── */
-.ncr-dyn-info.is-with-crest { display: flex; align-items: flex-start; gap: 10px; }
-.ncr-dyn-crest { width: 42px; height: 42px; flex: 0 0 42px; object-fit: contain; border: 0 !important; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ncr-dyn, #2ce67a) 55%, transparent)); }
-.ncr-dyn-info p { margin: 0; color: #cad8cf; }
-.ncr-select-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ncr-fld { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ncr-fld > span { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8cb29e; }
-.ncr-fld .ncr-select { max-width: none; width: 100%; }
-.ncr-stat-strip.is-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.ncr-stat-box.is-gold { border-color: rgba(230, 198, 136, 0.42); background: rgba(230, 198, 136, 0.07); }
-.ncr-dysph-note { padding: 7px 10px; font-size: 11.2px; line-height: 1.38; color: #b7cac0; background: rgba(4, 10, 8, 0.72); border-left: 2px solid #78f5ab; }
-.ncr-curse-stage { font-style: normal; font-size: 10.5px; color: #d8be85; margin-left: 4px; }
-.ncr-curse-num { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-size: 12px; color: #f0dfb6; margin-right: 2px; }
-.ncr-curse-fx { font-size: 10.6px; line-height: 1.35; color: #95b2a2; }
-.ncr-quirk-list { margin: 2px 0 0; padding-left: 16px; font-size: 11px; color: #cfdcd4; line-height: 1.4; }
-.ncr-proto-head-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ncr-tag-act { padding: 0 5px; font-size: 9.5px; font-weight: 800; color: #051109; background: #2ce67a; }
-
-.ncr-card,
-.crp-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  background: linear-gradient(180deg, rgba(11, 21, 17, 0.94) 0%, rgba(6, 12, 9, 0.96) 100%);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 36%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 232, 178, 0.08), 0 4px 14px rgba(0, 0, 0, 0.38);
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
-}
-
-.ncr-card-wide,
-.ncr-card-arcana,
-.ncr-card-protocols { grid-column: 1 / -1; }
-
-.ncr-card-head,
-.crp-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 26%, transparent);
-}
-
-.ncr-card-head h3,
-.crp-card-head h3 {
-  margin: 0;
-  font-family: var(--font-head, "Cinzel", Georgia, serif);
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--cs-rim-hi, #78f5ab);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ncr-meta { font-size: 11px; color: #9db8a8; }
-.ncr-meta.is-on { color: #2ce67a; font-weight: 600; }
-.ncr-meta.is-warn { color: #f0866e; font-weight: 600; }
-
-.ncr-stage-ctrls { display: flex; align-items: center; gap: 6px; }
-.ncr-stage-pill {
-  padding: 2px 9px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #2ce67a;
-  background: rgba(44, 230, 122, 0.1);
-  border: 1px solid rgba(44, 230, 122, 0.35);
-}
-.ncr-carrier-badge {
-  padding: 2px 8px;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #e6c688;
-  background: rgba(230, 198, 136, 0.1);
-  border: 1px solid rgba(230, 198, 136, 0.35);
-}
-
-.ncr-rail {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 5px;
-}
-
-.ncr-step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 5px 4px;
-  background: rgba(4, 9, 7, 0.72);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 22%, transparent);
-  color: #7d9688;
-  font-size: 10px;
-  text-align: center;
-}
-.ncr-step b { font-size: 13px; color: #b5cbbd; }
-.ncr-step.done { border-color: color-mix(in srgb, var(--cs-rim, #367a54) 55%, transparent); background: color-mix(in srgb, var(--cs-rim, #367a54) 12%, transparent); color: #e2c58a; }
-.ncr-step.done b { color: #e2c58a; }
-.ncr-step.cur { border-color: #2ce67a; background: rgba(44, 230, 122, 0.15); color: #e5eadc; box-shadow: 0 0 10px rgba(44, 230, 122, 0.22); }
-.ncr-step.cur b { color: #2ce67a; }
-
-.ncr-stage-desc { font-size: 12px; line-height: 1.45; color: #d5dfd8; }
-.ncr-next { margin-top: 5px; font-size: 11px; color: #a7bdae; }
-
-.ncr-frame-box {
-  border-top: 1px dashed color-mix(in srgb, var(--cs-rim, #367a54) 24%, transparent);
-  padding-top: 6px;
-  font-size: 11.5px;
-  color: #b7cac0;
-}
-.ncr-frame-box summary { cursor: pointer; color: #d4b472; font-weight: 600; }
-
-.ncr-lm-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 7px 10px;
-  background: rgba(44, 230, 122, 0.06);
-  border: 1px solid rgba(44, 230, 122, 0.28);
-}
-.ncr-lm-val { font-size: 12px; color: #e5eadc; }
-.ncr-lm-val b { color: #2ce67a; font-size: 14px; }
-.ncr-lm-val small { color: #9db8a8; margin-left: 4px; }
-.ncr-lm-acts { display: flex; align-items: center; gap: 5px; }
-
-.ncr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.ncr-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: var(--wh-btn-h-xs, 24px);
-  padding: 2px 8px;
-  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif);
-  font-size: calc(11.5px + var(--wfz, 0px));
-  background: rgba(16, 30, 24, 0.9);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 42%, transparent);
-  color: #e5eadc;
-}
-.ncr-chip.is-hacking { border-color: rgba(44, 230, 122, 0.5); }
-.ncr-chip.is-tapped { border-color: #2ce67a; background: rgba(44, 230, 122, 0.14); }
-.ncr-chip-act {
-  border: 0;
-  background: transparent;
-  color: #d4b472;
-  cursor: pointer;
-  padding: 1px 3px;
-}
-.ncr-chip-act:hover { color: #2ce67a; }
-
-.ncr-btn-grid { display: flex; flex-wrap: wrap; gap: 6px; }
-.ncr-btn {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: var(--wh-btn-h-sm, 28px);
-  padding: 4px 10px;
-  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif);
-  font-size: calc(11.5px + var(--wfz, 0px));
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.04em;
-  color: #e8e2d0;
-  background: linear-gradient(180deg, #162820 0%, #0d1914 100%);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 48%, transparent);
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s, color 0.15s;
-}
-.ncr-btn:hover:not(:disabled) {
-  border-color: #2ce67a;
-  color: #2ce67a;
-  box-shadow: 0 0 10px rgba(44, 230, 122, 0.25);
-}
-.ncr-btn.is-active {
-  border-color: #2ce67a;
-  background: rgba(44, 230, 122, 0.18);
-  color: #2ce67a;
-}
-.ncr-btn.is-danger { border-color: rgba(240, 110, 90, 0.5); color: #f3b5a7; }
-.ncr-btn.is-danger:hover:not(:disabled) { border-color: #f06e5a; color: #ffcfc4; box-shadow: 0 0 10px rgba(240, 110, 90, 0.25); }
-.ncr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.ncr-btn-sm { min-height: var(--wh-btn-h-xs, 24px); height: auto !important; padding: 3px 8px; font-size: calc(11px + var(--wfz, 0px)); white-space: nowrap !important; }
-
-.ncr-mini-btn {
-  width: 24px;
-  height: 24px;
-  display: inline-grid;
-  place-items: center;
-  background: #0d1813;
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 42%, transparent);
-  color: var(--cs-rim-hi, #78f5ab);
-  cursor: pointer;
-}
-.ncr-mini-btn:hover:not(:disabled) { border-color: #2ce67a; color: #2ce67a; }
-.ncr-mini-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.ncr-select,
-.ncr-dynasty-select {
-  background: #0b1410;
-  color: #e5eadc;
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 45%, transparent);
-  padding: 4px 8px;
-  font-size: 11.5px;
-  max-width: 240px;
-}
-
-.ncr-dyn-info {
-  padding: 8px 10px;
-  background: rgba(4, 10, 7, 0.7);
-  border-left: 3px solid var(--ncr-dyn, #2ce67a);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.ncr-dyn-title { font-weight: 700; color: #e6c688; margin-bottom: 4px; }
-
-.ncr-stat-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 6px;
-}
-.ncr-stat-box {
-  padding: 6px 8px;
-  background: rgba(5, 11, 8, 0.78);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 24%, transparent);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.ncr-stat-box small { font-size: 10px; color: #8cb29e; text-transform: uppercase; letter-spacing: 0.05em; }
-.ncr-stat-box b { font-size: 13px; color: #e6c688; }
-
-.ncr-proto-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 7px;
-}
-.ncr-proto-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 10px;
-  background: rgba(6, 12, 9, 0.82);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 24%, transparent);
-}
-.ncr-proto-row.is-fav { border-color: rgba(230, 198, 136, 0.65); background: rgba(230, 198, 136, 0.07); }
-.ncr-proto-row.is-act { border-color: #2ce67a; background: rgba(44, 230, 122, 0.13); }
-.ncr-proto-main { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
-.ncr-proto-main b { font-size: 12px; color: #e5eadc; }
-.ncr-proto-main small { font-size: 10.5px; color: #9db8a8; line-height: 1.35; }
-.ncr-tag-dyn {
-  padding: 0 5px;
-  font-size: 10px;
-  background: rgba(44, 230, 122, 0.2);
-  color: #2ce67a;
-  border: 1px solid rgba(44, 230, 122, 0.45);
-}
-
-/* ── Шкалы Проклятий (Флейеры / Уничтожители / Деградация) ── */
-.ncr-curse-row {
-  display: flex;
-  flex-direction: column;
   gap: 4px;
-  padding: 7px 9px;
-  background: rgba(5, 11, 8, 0.78);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 24%, transparent);
 }
-.ncr-curse-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; }
-.ncr-curse-bar { position: relative; height: 7px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.ncr-curse-bar i { display: block; height: 100%; background: linear-gradient(90deg, #9b5a24, #e0523c); transition: width 0.2s; }
-.ncr-curse-bar.is-dest i { background: linear-gradient(90deg, #8b3b6b, #e84855); }
-.ncr-ctick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0, 0, 0, 0.65); pointer-events: none; }
-
-/* ── Пулы Криптека (Заряды Узла / Процессы / Импульсы) ── */
-.crp-gauges {
+.crp-dial {
+  width: 88px;
+  height: 88px;
+  flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  place-items: center;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial-necron.webp")) center / contain no-repeat !important;
+  border: none !important;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.90)) drop-shadow(0 0 11px color-mix(in srgb, var(--ncr-dyn, var(--nc)) 46%, transparent));
 }
-@media (max-width: 720px) {
-  .crp-gauges { grid-template-columns: minmax(0, 1fr); }
+.crp-dial img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border: 0 !important;
+  background: transparent !important;
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--ncr-dyn, var(--nc)) 65%, transparent));
 }
+.crp-dial.is-dynasty img { width: 52px; height: 52px; }
+.crp-cr-step { display: inline-flex; align-items: center; gap: 4px; }
+.crp-cr-val,
+.ncr-dial-tag {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nc-gold);
+  text-shadow: 0 1px 4px #000;
+  max-width: 98px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ауспекс-ниши шапки (идентично Когниции / Катушке Потенции в «ТЕХ») */
 .crp-gauge {
-  padding: 10px 12px;
-  background: linear-gradient(180deg, rgba(10, 20, 15, 0.92), rgba(5, 11, 8, 0.94));
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 36%, transparent);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 10px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well-necron.webp")) !important;
+  border-image-slice: var(--rt-auspex-well-slice, 38 44 38 44) fill !important;
+  border-image-width: 6px 9px !important;
+  border-image-repeat: stretch !important;
+  background:
+    radial-gradient(ellipse at 26% 40%, color-mix(in srgb, var(--nc) 13%, transparent), transparent 72%),
+    color-mix(in srgb, var(--cs-bg-0, #050a08) 84%, transparent) !important;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.78) !important;
+}
+.crp-gauge.crp-g-proc {
+  background:
+    radial-gradient(ellipse at 26% 40%, rgba(86, 227, 255, 0.12), transparent 72%),
+    color-mix(in srgb, var(--cs-bg-0, #050a08) 84%, transparent) !important;
 }
 .crp-g-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 11px;
+  gap: 4px 6px;
+  font-family: var(--cs-f-ui, "WH Cuprum", sans-serif);
+  font-size: calc(10.5px + var(--wfz, 0px));
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--cs-rim-hi, #78f5ab);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nc-gold);
 }
-.crp-g-num { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-size: 16px; font-weight: 700; color: #e6c688; }
-.crp-g-num small { font-family: var(--cs-f-ui, sans-serif); font-size: 10.5px; font-weight: 400; color: #9db8a8; margin-left: 4px; }
+.crp-g-head > span { display: inline-flex; align-items: center; gap: 5px; }
+.crp-g-head i { color: var(--nc); }
 
-/* Ровная полоса сегментов на всю ширину пула — никогда не переносит 1 сиротский кубик на 2-ю строку */
-.crp-pips { display: flex; flex-wrap: nowrap; gap: 3px; min-height: 12px; align-items: stretch; }
+.crp-g-read {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.crp-slot-num,
+.crp-slot-max {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid transparent !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot-necron.webp")) 26 32 26 32 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--cs-ink-hi, #ffffff);
+  text-shadow: 0 1px 4px #000, 0 0 9px color-mix(in srgb, var(--nc) 55%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.crp-slot-num.is-gold { color: #ffe39e; text-shadow: 0 1px 4px #000, 0 0 9px rgba(232, 202, 130, 0.55); }
+.crp-slot-max {
+  min-width: 38px;
+  height: 26px;
+  font-size: 15px;
+  color: var(--cs-muted, #9db8a8);
+  text-shadow: none;
+}
+.crp-slash { font-family: var(--cs-f-num, monospace); font-size: 15px; color: var(--cs-muted, #8ea89a); opacity: 0.72; }
+.crp-read-meta {
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  color: var(--cs-muted, #9db8a8);
+  margin-left: 2px;
+}
+
+.crp-dual-read {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.crp-mini-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot-necron.webp")) 26 32 26 32 fill / 4px 6px stretch;
+}
+.crp-mini-stat small {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cs-muted, #8cb29e);
+}
+.crp-mini-stat b {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--nc-hi);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--nc) 45%, transparent);
+}
+.crp-mini-stat.is-cyan b { color: var(--nc-cyan); text-shadow: 0 0 8px rgba(86, 227, 255, 0.45); }
+.crp-mini-stat b span { font-size: 12px; font-weight: 600; color: var(--cs-muted, #9db8a8); text-shadow: none; }
+
+.crp-pips { display: flex; flex-wrap: nowrap; gap: 3px; min-height: 13px; align-items: center; }
 .crp-pip {
   flex: 1 1 0;
-  min-width: 4px;
-  max-width: 18px;
-  height: 11px;
-  border: 1px solid rgba(44, 230, 122, 0.32);
-  background: rgba(255, 255, 255, 0.05);
-  clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%);
+  min-width: 5px;
+  max-width: 17px;
+  height: 12px;
+  border: 1px solid color-mix(in srgb, var(--nc) 48%, transparent);
+  background: rgba(0, 0, 0, 0.52);
+  border-radius: 1px;
 }
-.crp-pip.is-avail { background: #2ce67a; border-color: #78f5ab; box-shadow: 0 0 6px rgba(44, 230, 122, 0.48); }
-.crp-pip.is-reserved { background: #d4a64a; border-color: #f1d082; box-shadow: 0 0 5px rgba(212, 166, 74, 0.45); }
-.crp-pip.is-pulse { background: #5be0e5; border-color: #9bf3f7; box-shadow: 0 0 6px rgba(91, 224, 229, 0.45); }
-.crp-pip.is-spent { opacity: 0.24; }
+.crp-pip.is-avail {
+  background: linear-gradient(180deg, #9effc4, #2ce67a 52%, #14994d);
+  border-color: #9effc4;
+  box-shadow: 0 0 7px rgba(44, 230, 122, 0.65);
+}
+.crp-pip.is-reserved {
+  background: linear-gradient(180deg, #fff1aa, #ffd24d 45%, #d69324);
+  border-color: #ffe89e;
+  box-shadow: 0 0 7px rgba(255, 210, 77, 0.6);
+}
+.crp-pip.is-pulse {
+  background: linear-gradient(180deg, #c2f8ff, #56e3ff 52%, #1995b8);
+  border-color: #aef4ff;
+  box-shadow: 0 0 7px rgba(86, 227, 255, 0.65);
+}
+.crp-pip.is-spent { opacity: 0.25; }
+.crp-dim { font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, #8cb29e); font-style: italic; }
 
-/* ── Структурированная матрица настроек и чипов плетения Криптека ── */
+.ncr-hero-subpills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: calc(10px + var(--wfz, 0px));
+  color: var(--cs-muted, #9db8a8);
+}
+.ncr-hero-subpills > span {
+  padding: 1px 6px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 30%, transparent);
+}
+.ncr-hero-subpills > span b { color: var(--nc-gold); font-family: var(--cs-f-num, monospace); }
+.ncr-hero-subpills > span.is-bad { color: #ffaba2; border-color: rgba(255, 100, 90, 0.55); background: rgba(120, 20, 16, 0.36); font-weight: 700; }
+
+/* Правый пьедестал KPI (как блок TECH-USE 110 в «ТЕХ») */
+.crp-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 10px !important;
+  text-align: center;
+  border: 7px solid transparent !important;
+  border-image: var(--cs-codex-kpi-url, url("../../assets/rogue-trader/sheet/cs-codex-kpi-necron.webp")) 54 60 54 60 fill / 7px 8px stretch !important;
+  background: transparent !important;
+}
+.crp-kpi > small {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: calc(9px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--nc-gold);
+}
+.crp-kpi > b {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--cs-ink-hi, #ffffff);
+  text-shadow: 0 2px 6px #000, 0 0 11px color-mix(in srgb, var(--nc) 65%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.crp-kpi > b small { font-size: 14px; font-weight: 700; margin-left: 1px; color: var(--nc-gold); }
+.crp-kpi > b.ncr-kpi-sm { font-size: 20px; }
+.crp-kpi > em {
+  font-style: normal;
+  font-size: calc(9.5px + var(--wfz, 0px));
+  color: var(--cs-muted, #9db8a8);
+  max-width: 108px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Крупные 9-slice Реликвийные панели и кованые заголовки секций ── */
+.ncr-panel,
 .crp-matrix {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  background: rgba(7, 15, 11, 0.9);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 32%, transparent);
+  gap: 9px;
+  padding: 8px 10px 10px !important;
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image: var(--cs-panel-url, url("../../assets/rogue-trader/sheet/cs-panel-necron.webp")) 76 fill / 9px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.64) !important;
 }
+
+.ncr-sec-bar {
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 34px !important;
+  margin: 0 0 2px 0 !important;
+  padding: 2px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 14px !important;
+  border-right-width: 14px !important;
+  border-radius: 0 !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar-necron.webp")) 15 62 15 62 fill / 4px 14px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: var(--cs-sec-flt, none) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8));
+}
+.ncr-sec-bar h3 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--cs-f-title, "WH Spectral SC", Georgia, serif) !important;
+  font-size: calc(12px + var(--wfz2, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.11em !important;
+  text-transform: uppercase;
+  color: var(--cs-ink-hi, #f0f4ea) !important;
+  text-shadow: 0 1px 4px #000 !important;
+}
+.ncr-sec-bar h3 i { color: var(--nc-gold); }
+
+/* Внутренние ниши (rt-chat-well) */
+.ncr-well-card {
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well-necron.webp")) 40 50 40 50 fill / 6px 8px stretch !important;
+  background: transparent !important;
+  padding: 7px 9px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* ── Единая полоса управления Конклавом + LED-тумблеры (как .tcx-switch) ── */
 .crp-matrix-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   gap: 8px;
   align-items: end;
 }
+@container (max-width: 700px) {
+  .crp-matrix-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .crp-matrix-acts { display: flex; align-items: center; gap: 6px; }
 .crp-tog-groups {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
-  padding-top: 7px;
-  border-top: 1px dashed rgba(54, 122, 84, 0.28);
+  gap: 6px 14px;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--cs-rim, #367a54) 32%, transparent);
 }
-.crp-tog-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.crp-tog-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .crp-tog-lbl {
-  font-size: 9.5px;
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: calc(10px + var(--wfz, 0px));
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #7ea892;
-  margin-right: 2px;
+  color: var(--nc-gold);
+  margin-right: 3px;
 }
-.crp-tog {
-  display: inline-flex;
+.crp-switch {
+  position: relative;
+  display: inline-flex !important;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  font-size: 11px;
+  gap: 6px;
+  min-height: 25px !important;
+  height: auto !important;
+  padding: 2px 9px !important;
+  border: 3px solid transparent !important;
+  border-left-width: 5px !important;
+  border-right-width: 5px !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate-necron.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink, #c4d8cc) !important;
+  font-family: var(--cs-f-ui, "WH Cuprum", sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
   font-weight: 600;
-  color: #a9c2b4;
-  background: rgba(5, 11, 8, 0.86);
-  border: 1px solid rgba(54, 122, 84, 0.34);
+  line-height: 1.2;
   cursor: pointer;
   user-select: none;
-  transition: border-color 0.14s, background 0.14s, color 0.14s;
 }
-.crp-tog input[type="checkbox"] {
-  width: 12px;
-  height: 12px;
-  margin: 0;
-  accent-color: #2ce67a;
-  cursor: pointer;
+.crp-switch input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+.crp-led {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #142a1e;
+  box-shadow: inset 0 0 2px #000;
 }
-.crp-tog:hover { border-color: rgba(44, 230, 122, 0.6); color: #e8f5ec; }
-.crp-tog.is-on,
-.crp-tog:has(input:checked) {
-  border-color: #2ce67a;
-  background: rgba(44, 230, 122, 0.16);
-  color: #93ffb8;
-  box-shadow: inset 0 0 8px rgba(44, 230, 122, 0.16);
+.crp-switch:hover { filter: brightness(1.16); color: #ffffff !important; }
+.crp-switch.is-on,
+.crp-switch:has(input:checked) {
+  border-image: var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active-necron.webp")) 26 fill / 4px stretch !important;
+  color: #ffffff !important;
+}
+.crp-switch.is-on .crp-led,
+.crp-switch:has(input:checked) .crp-led {
+  background: var(--nc);
+  box-shadow: 0 0 7px var(--nc);
 }
 
-/* ── Иеротек-Круг / Война Кодов и Доктрины Сераса ── */
-.crp-woc-grid {
+/* ── Панель техночар + секции .pgx-cryptek (1-в-1 с «ТЕХ» и «ПСИ») ── */
+.crp-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 4px 5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--nc) 38%, var(--cs-line, transparent));
+}
+.crp-bar-t {
+  font-family: var(--cs-f-title, "WH Spectral SC", Georgia, serif);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: calc(12.5px + var(--wfz2, 0px));
+  color: var(--nc-gold);
+}
+.crp-bar-t i { color: var(--nc); margin-right: 4px; }
+.crp-bar-t b { font: 700 calc(11px + var(--wfz, 0px)) var(--cs-f-num, monospace); color: var(--nc-hi); margin-left: 3px; }
+.crp-disc-tabs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; min-width: 0; }
+.crp-disc-btn {
+  --dc: var(--nc);
+  height: 23px !important;
+  min-height: 0 !important;
+  padding: 0 9px !important;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--dc) 52%, var(--cs-line, transparent)) !important;
+  background: var(--cs-well, rgba(0, 0, 0, 0.45)) !important;
+  color: var(--dc) !important;
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  font-weight: 700;
+  cursor: pointer;
+}
+.crp-disc-btn b { font-family: var(--cs-f-num, monospace); opacity: 0.8; margin-left: 2px; }
+.crp-disc-btn.active,
+.crp-disc-btn:hover { background: var(--dc) !important; color: #051109 !important; }
+.crp-bar > .ncr-btn { margin-left: auto; }
+
+.wh-cog .pgx-cryptek .pgx-main.pgx-crp-main {
+  grid-template-columns: 32px minmax(150px, 1fr) auto minmax(56px, auto) auto auto auto;
+}
+.wh-cog .pgx-cryptek .pgx-cost i.cr {
+  color: var(--nc-gold);
+  border-color: color-mix(in srgb, var(--nc-gold) 48%, transparent);
+}
+.wh-cog .pgx-cryptek .pgx-row.is-anti {
+  box-shadow: inset 3px 0 0 #ff6464, 0 3px 10px rgba(0, 0, 0, 0.72) !important;
+}
+.wh-cog .pgx-cryptek .pgx-xp b {
+  font-family: var(--cs-f-num, monospace);
+  color: var(--cs-ink-hi, #f0f4ea);
+}
+
+/* Пустой банк техночар (идентично .tcx-empty / .pcx-empty) */
+.crp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 22px 16px;
+  text-align: center;
+  border: 9px solid transparent !important;
+  border-image: var(--cs-panel-url, url("../../assets/rogue-trader/sheet/cs-panel-necron.webp")) 76 fill / 9px stretch !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--nc) 14%, transparent), transparent 62%),
+    color-mix(in srgb, var(--cs-bg-0, #050a08) 90%, transparent) !important;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.62) !important;
+}
+.crp-empty-sigil {
+  width: 36px;
+  height: 36px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--cs-codex-crest-url, url("../../assets/rogue-trader/sheet/cs-codex-crest-necron.webp")) center / contain no-repeat;
+  font-size: 16px;
+  color: var(--nc-hi);
+  text-shadow: 0 0 8px var(--nc);
+}
+.crp-empty-title {
+  font-family: var(--cs-f-title, "WH Spectral SC", Georgia, serif);
+  font-size: calc(13px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cs-ink-hi, #f0f4ea);
+}
+.crp-empty-hint {
+  max-width: 440px;
+  font-size: calc(11px + var(--wfz, 0px));
+  line-height: 1.4;
+  color: var(--cs-muted, #9db8a8);
+}
+.crp-empty-acts { margin-top: 6px; }
+
+/* ── Сетки вкладок ── */
+.ncr-grid,
+.crp-subgrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 10px;
+  align-items: stretch;
 }
+@media (max-width: 760px) {
+  .ncr-grid, .crp-subgrid { grid-template-columns: minmax(0, 1fr); }
+}
+.ncr-card-wide,
+.ncr-card-protocols { grid-column: 1 / -1; }
+
+.ncr-head-cnt {
+  padding: 1px 7px;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--nc-gold);
+  border: 2px solid transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate-necron.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 2px 4px stretch;
+}
+.ncr-sublbl {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--nc-gold);
+  padding-top: 3px;
+  border-top: 1px dashed color-mix(in srgb, var(--cs-rim, #367a54) 30%, transparent);
+}
+.ncr-sublbl b { color: var(--nc-hi); font-family: var(--cs-f-num, monospace); }
+
+/* ── 5 Стадий Некрокузнеца ── */
+.ncr-rail-wrap { position: relative; padding-top: 2px; }
+.ncr-rail-track {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 22px;
+  height: 3px;
+  background: rgba(54, 122, 84, 0.3);
+  z-index: 0;
+}
+.ncr-rail-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--nc-gold), var(--nc));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--nc) 60%, transparent);
+  transition: width 0.25s ease;
+}
+.ncr-rail { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.ncr-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border: 4px solid transparent !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate-necron.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
+  background: transparent !important;
+  color: var(--cs-muted, #8ea89a);
+  font-size: 10px;
+  text-align: center;
+}
+.ncr-step-num {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss-necron.webp")) center / contain no-repeat;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--cs-ink, #c4d8cc);
+}
+.ncr-step-lbl { font-size: 10.5px; color: var(--cs-ink, #c4d8cc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ncr-step-xp { font-size: 9.5px; color: var(--cs-muted, #82a090); }
+.ncr-step.done .ncr-step-lbl,
+.ncr-step.done .ncr-step-num { color: var(--nc-gold); }
+.ncr-step.cur {
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active-necron.webp")) 18 76 18 84 fill / 5px 8px stretch !important;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--nc) 45%, transparent));
+}
+.ncr-step.cur .ncr-step-num { color: var(--nc-hi); text-shadow: 0 0 8px var(--nc); }
+.ncr-step.cur .ncr-step-lbl { color: #ffffff; }
+.ncr-step.locked { opacity: 0.62; }
+
+.ncr-stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ncr-stat-box {
+  padding: 6px 8px;
+  border: 5px solid transparent;
+  border-image: var(--cs-codex-kpi-url, url("../../assets/rogue-trader/sheet/cs-codex-kpi-necron.webp")) 54 60 54 60 fill / 5px 7px stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ncr-stat-box small { font-size: 9.5px; color: var(--cs-muted, #8cb29e); text-transform: uppercase; letter-spacing: 0.06em; }
+.ncr-stat-box b { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-size: 13px; color: var(--nc-gold); }
+
+.ncr-stage-callout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px; }
+.ncr-stage-now { box-shadow: inset 3px 0 0 var(--nc), 0 2px 8px rgba(0, 0, 0, 0.65) !important; }
+.ncr-stage-next { box-shadow: inset 3px 0 0 var(--nc-gold), 0 2px 8px rgba(0, 0, 0, 0.65) !important; }
+.ncr-stage-kicker { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.09em; color: var(--nc-gold); text-transform: uppercase; }
+.ncr-stage-now b,
+.ncr-stage-next b { display: block; margin: 2px 0 3px; font-size: 12.5px; color: var(--cs-ink-hi, #f0dfb6); }
+.ncr-stage-now p,
+.ncr-stage-next p { margin: 0; font-size: 11.2px; line-height: 1.42; color: var(--cs-ink, #cad8cf); }
+
+/* ── Тактические плитки и кнопки (Реликварий) ── */
+.ncr-tile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 6px; }
+.ncr-act-tile,
 .crp-woc-tile {
   display: flex !important;
-  flex-direction: column !important;
-  align-items: flex-start !important;
-  justify-content: center !important;
-  gap: 3px;
-  padding: 8px 10px !important;
+  align-items: center;
+  justify-content: flex-start !important;
+  gap: 8px;
+  padding: 7px 10px !important;
   height: auto !important;
-  min-height: 48px !important;
+  min-height: 46px !important;
   line-height: 1.22 !important;
   white-space: normal !important;
   text-align: left !important;
-  background: linear-gradient(180deg, #13251d 0%, #0a1510 100%) !important;
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 40%, transparent) !important;
-  color: #e8e2d0 !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well-necron.webp")) 40 50 40 50 fill / 6px 8px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi, #e8e2d0) !important;
   cursor: pointer;
-  transition: border-color 0.14s, box-shadow 0.14s;
+  transition: filter 0.14s ease, box-shadow 0.14s ease;
 }
-.crp-woc-tile:hover { border-color: #2ce67a !important; box-shadow: 0 0 10px rgba(44, 230, 122, 0.24); }
-.crp-woc-tile b { font-size: 11.5px; line-height: 1.2; color: #f0f4ea; display: flex; align-items: center; gap: 5px; }
-.crp-woc-tile b i { color: #78f5ab; font-size: 10.5px; flex: none; }
-.crp-woc-tile small { font-size: 10px; line-height: 1.25; color: #8cb29e; }
+.crp-woc-tile { flex-direction: column !important; align-items: flex-start !important; justify-content: center !important; gap: 3px; }
+.ncr-act-tile:hover:not(:disabled),
+.crp-woc-tile:hover:not(:disabled) {
+  filter: brightness(1.18) drop-shadow(0 0 8px color-mix(in srgb, var(--nc) 45%, transparent));
+  color: #ffffff !important;
+}
+.ncr-act-tile.is-primary { box-shadow: inset 3px 0 0 var(--nc), 0 2px 8px rgba(0, 0, 0, 0.7) !important; }
+.ncr-act-tile.is-gold { box-shadow: inset 3px 0 0 var(--nc-gold), 0 2px 8px rgba(0, 0, 0, 0.7) !important; }
+.ncr-act-tile.is-active {
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active-necron.webp")) 18 76 18 84 fill / 5px 8px stretch !important;
+}
+.ncr-act-tile.is-danger { box-shadow: inset 3px 0 0 var(--nc-red), 0 2px 8px rgba(0, 0, 0, 0.7) !important; }
+.ncr-act-tile:disabled { opacity: 0.42; cursor: not-allowed; }
 
-.crp-szeras-grid {
+.ncr-tile-ico {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-  gap: 5px;
+  place-items: center;
+  font-size: 13px;
+  color: var(--nc-hi);
+  background: var(--cs-codex-crest-url, url("../../assets/rogue-trader/sheet/cs-codex-crest-necron.webp")) center / contain no-repeat;
 }
+.ncr-act-tile.is-gold .ncr-tile-ico { color: var(--nc-gold); }
+.ncr-act-tile.is-danger .ncr-tile-ico { color: #ff8e84; }
+.ncr-tile-tx { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.ncr-tile-tx b,
+.crp-woc-tile b { font-size: 11.8px; line-height: 1.2; color: var(--cs-ink-hi, #f0f4ea); display: flex; align-items: center; gap: 5px; }
+.crp-woc-tile b i { color: var(--nc); font-size: 10.5px; flex: none; }
+.ncr-tile-tx small,
+.crp-woc-tile small { font-size: 10px; line-height: 1.25; color: var(--cs-muted, #8cb29e); }
+
+/* ── Горнило ЖМ, Мастерская и Доктрины Сераса ── */
+.ncr-lm-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 6px solid transparent;
+  border-image: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well-necron.webp")) var(--rt-auspex-well-slice, 38 44 38 44) fill / 6px 9px stretch;
+  background: radial-gradient(circle at 12% 50%, color-mix(in srgb, var(--nc) 16%, transparent), transparent 62%), rgba(4, 10, 7, 0.8);
+}
+.ncr-lm-readout { display: flex; align-items: center; gap: 10px; }
+.ncr-lm-icon { width: 34px; height: 34px; object-fit: contain; border: 0 !important; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--nc) 55%, transparent)); }
+.ncr-lm-readout small { display: block; font-size: 9.5px; letter-spacing: 0.08em; color: var(--cs-muted, #8cb29e); }
+.ncr-lm-big { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-size: 24px; line-height: 1; color: var(--nc-hi); text-shadow: 0 0 10px var(--nc); }
+.ncr-cost-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.ncr-cost-pills span {
+  padding: 3px 6px;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--cs-ink, #b7cac0);
+  border: 3px solid transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate-necron.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch;
+}
+.ncr-cost-pills b { color: var(--nc-gold); margin-right: 3px; }
+
+.crp-ws-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.crp-ws-top .ncr-select { flex: 1 1 170px; max-width: none; }
+.ncr-lm-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 3px solid transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate-necron.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch;
+  font-size: 11px;
+  color: var(--cs-muted, #9db8a8);
+}
+.ncr-lm-inline b { font-family: var(--cs-f-num, monospace); font-size: 15px; color: var(--nc-hi); text-shadow: 0 0 6px var(--nc); }
+
+.crp-woc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.crp-szeras-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 5px; }
 .crp-sz-btn {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  padding: 6px 8px !important;
+  padding: 5px 8px !important;
   height: auto !important;
   min-height: 32px !important;
   font-size: 10.8px !important;
@@ -717,152 +743,271 @@
   line-height: 1.22 !important;
   white-space: normal !important;
   text-align: center !important;
-  color: #b7cac0 !important;
-  background: rgba(6, 13, 10, 0.88) !important;
-  border: 1px solid rgba(54, 122, 84, 0.34) !important;
-  cursor: pointer;
-  transition: border-color 0.14s, background 0.14s, color 0.14s;
-}
-.crp-sz-btn:hover { border-color: #2ce67a !important; color: #e8f5ec !important; }
-.crp-sz-btn.is-active { border-color: #2ce67a !important; background: rgba(44, 230, 122, 0.18) !important; color: #93ffb8 !important; box-shadow: inset 0 0 8px rgba(44, 230, 122, 0.18); }
-
-.crp-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 11px;
-  background: rgba(7, 14, 11, 0.85);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 26%, transparent);
-}
-.crp-ctrl { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #b7cac0; }
-.crp-ctrl label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-.crp-ctrl input[type="checkbox"] { accent-color: #2ce67a; }
-
-.crp-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.crp-disc-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.crp-disc-btn {
-  padding: 3px 8px;
-  font-size: 11px;
-  background: rgba(9, 17, 13, 0.85);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 30%, transparent);
-  color: #b7cac0;
+  color: var(--cs-ink, #b7cac0) !important;
+  border: 4px solid transparent !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate-necron.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
+  background: transparent !important;
   cursor: pointer;
 }
-.crp-disc-btn.is-active,
-.crp-disc-btn:hover { border-color: #2ce67a; color: #2ce67a; background: rgba(44, 230, 122, 0.12); }
+.crp-sz-btn:hover { filter: brightness(1.18); color: #ffffff !important; }
+.crp-sz-btn.is-active {
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active-necron.webp")) 18 76 18 84 fill / 5px 8px stretch !important;
+  color: #ffffff !important;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--nc) 45%, transparent));
+}
 
-.crp-power-list { display: flex; flex-direction: column; gap: 6px; }
-.crp-power-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  background: rgba(6, 12, 9, 0.86);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 24%, transparent);
+/* ── Гробница: Династия, селекты, Проклятия, Протоколы ── */
+.ncr-select-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ncr-select-grid.is-3 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.ncr-fld { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ncr-fld > span { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nc-gold); }
+.ncr-fld .ncr-select { max-width: none; width: 100%; }
+
+.ncr-dyn-info {
+  font-size: 11.8px;
+  line-height: 1.44;
+  border-left: 3px solid var(--ncr-dyn, var(--nc));
 }
-.crp-power-row.is-sustained { border-color: #d4a64a; background: rgba(212, 166, 74, 0.09); }
-.crp-power-row.is-antithetic { border-color: rgba(235, 92, 92, 0.48); }
-.crp-power-top {
-  display: flex;
+.ncr-dyn-info.is-with-crest { display: flex; align-items: flex-start; gap: 10px; }
+.ncr-dyn-crest {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  object-fit: contain;
+  border: 0 !important;
+  background: transparent !important;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ncr-dyn, var(--nc)) 55%, transparent));
+}
+.ncr-dyn-title { font-weight: 700; color: var(--nc-gold); margin-bottom: 3px; }
+.ncr-dyn-info p { margin: 0; color: var(--cs-ink, #cad8cf); }
+
+.ncr-dysph-note {
+  padding: 6px 9px;
+  font-size: 11.2px;
+  line-height: 1.38;
+  color: var(--cs-ink, #b7cac0);
+  background: rgba(4, 10, 8, 0.65);
+  border-left: 2px solid var(--nc);
+}
+.ncr-curse-row { display: flex; flex-direction: column; gap: 5px; }
+.ncr-curse-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+.ncr-curse-stage { font-style: normal; font-size: 10.5px; color: var(--nc-gold); margin-left: 4px; }
+.ncr-curse-num { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-size: 12.5px; color: var(--cs-ink-hi, #f0dfb6); margin-right: 2px; }
+.ncr-curse-bar,
+.ncr-meter {
+  position: relative;
+  height: 10px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-image: var(--cs-bar-track-url, url("../../assets/rogue-trader/sheet/cs-bar-track-necron.webp")) 12 20 12 20 fill / 2px 5px stretch;
+  overflow: hidden;
+}
+.ncr-curse-bar i { display: block; height: 100%; background: linear-gradient(90deg, #9b5a24, #e84c3d); transition: width 0.2s; }
+.ncr-curse-bar.is-dest i { background: linear-gradient(90deg, #8b3b6b, #ff4b66); }
+.ncr-meter.is-gauss i { display: block; height: 100%; background: linear-gradient(90deg, #158f4b, var(--nc)); box-shadow: 0 0 8px color-mix(in srgb, var(--nc) 60%, transparent); }
+.ncr-ctick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 224, 160, 0.35); pointer-events: none; }
+.ncr-curse-fx { font-size: 10.6px; line-height: 1.35; color: var(--cs-muted, #95b2a2); }
+.ncr-quirk-list { margin: 2px 0 0; padding-left: 16px; font-size: 11px; color: var(--cs-ink, #cfdcd4); line-height: 1.4; }
+
+.ncr-proto-head-acts { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.ncr-proto-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 7px; }
+.ncr-proto-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ncr-proto-row.is-fav { box-shadow: inset 3px 0 0 var(--nc-gold), 0 2px 8px rgba(0, 0, 0, 0.7) !important; }
+.ncr-proto-row.is-act { box-shadow: inset 3px 0 0 var(--nc), 0 0 12px color-mix(in srgb, var(--nc) 28%, transparent) !important; }
+.ncr-proto-main { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.ncr-proto-main b { font-size: 12px; color: var(--cs-ink-hi, #e5eadc); }
+.ncr-proto-main small { font-size: 10.5px; color: var(--cs-muted, #9db8a8); line-height: 1.35; }
+.ncr-tag-dyn { padding: 0 5px; font-size: 9.5px; background: rgba(44, 230, 122, 0.18); color: var(--nc-hi); border: 1px solid color-mix(in srgb, var(--nc) 50%, transparent); }
+.ncr-tag-act { padding: 0 5px; font-size: 9.5px; font-weight: 800; color: #051109; background: var(--nc); }
+
+/* ── Реликвийные кнопки, мини-кнопки, селекты и бейджи ── */
+.ncr-meta { font-size: 11px; color: var(--cs-muted, #9db8a8); }
+.ncr-meta.is-on { color: var(--nc-hi); font-weight: 600; }
+.ncr-stage-ctrls,
+.ncr-lm-acts { display: inline-flex; align-items: center; gap: 4px; }
+
+.ncr-btn {
+  display: inline-flex !important;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--wh-btn-h-xs, 26px);
+  height: auto !important;
+  padding: 3px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn-necron.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi, #f0f4ea) !important;
+  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif) !important;
+  font-size: calc(11px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.04em;
+  white-space: nowrap !important;
+  cursor: pointer;
 }
-.crp-power-title { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.crp-power-title b { font-size: 12.5px; color: #e5eadc; }
+.ncr-btn:hover:not(:disabled) { filter: brightness(1.22) drop-shadow(0 0 6px var(--cs-glow, rgba(44, 230, 122, 0.45))); color: #ffffff !important; }
+.ncr-btn.is-active { filter: brightness(1.12) drop-shadow(0 0 6px color-mix(in srgb, var(--nc) 45%, transparent)); color: var(--nc-hi) !important; }
+.ncr-btn.is-danger { color: #ffb4aa !important; filter: hue-rotate(-95deg) saturate(1.2); }
+.ncr-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.ncr-btn-sm { padding: 2px 8px !important; font-size: calc(10.5px + var(--wfz, 0px)) !important; }
+
+.ncr-mini-btn {
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  border: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn-necron.webp")) center / 100% 100% no-repeat !important;
+  color: var(--cs-ink-hi, #e5eadc) !important;
+  font-size: 10.5px !important;
+  cursor: pointer;
+}
+.ncr-mini-btn:hover:not(:disabled) { filter: brightness(1.25); color: #ffffff !important; }
+.ncr-mini-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+
+.ncr-select,
+.ncr-dynasty-select {
+  height: auto !important;
+  min-height: 28px !important;
+  padding: 3px 24px 3px 8px !important;
+  border: 1px solid transparent !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot-necron.webp")) 26 32 26 32 fill / 4px 6px stretch !important;
+  background-color: var(--cs-well, #060e0a) !important;
+  color: var(--cs-ink-hi, #e5eadc) !important;
+  font-family: var(--cs-f-ui, "WH Cuprum", sans-serif) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+}
+
+.ncr-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.ncr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: calc(11px + var(--wfz, 0px));
+  border: 3px solid transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate-necron.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch;
+  color: var(--cs-ink-hi, #e5eadc);
+}
+.ncr-chip.is-tapped { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--nc) 40%, transparent)); }
+.ncr-chip-state { font-style: normal; font-size: 9.5px; padding: 0 4px; color: var(--cs-muted, #9db8a8); background: rgba(255, 255, 255, 0.06); }
+.ncr-chip-state.is-pwr { color: var(--nc-hi); background: rgba(44, 230, 122, 0.16); }
+.ncr-chip-act { border: 0; background: transparent; color: var(--nc-gold); cursor: pointer; padding: 1px 3px; }
+.ncr-chip-act:hover { color: var(--nc-hi); }
+
+.ncr-frame-box {
+  border-top: 1px dashed color-mix(in srgb, var(--cs-rim, #367a54) 28%, transparent);
+  padding-top: 6px;
+  font-size: 11.2px;
+  color: var(--cs-ink, #b7cac0);
+}
+.ncr-frame-box summary { cursor: pointer; color: var(--nc-gold); font-weight: 700; }
+.ncr-reactor-box { padding: 8px 10px; border: 6px solid transparent; border-image: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well-necron.webp")) var(--rt-auspex-well-slice, 38 44 38 44) fill / 6px 9px stretch; display: flex; flex-direction: column; gap: 6px; }
+.ncr-reactor-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ncr-reactor-num { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-size: 14px; color: var(--nc-hi); }
+.ncr-arc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 7px; }
+.ncr-arc-card { display: flex; flex-direction: column; gap: 4px; }
+.ncr-arc-card.is-locked { opacity: 0.58; }
+.ncr-arc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ncr-arc-title { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.ncr-arc-title b { font-size: 12px; color: var(--cs-ink-hi, #f0e8d2); }
+.ncr-arc-meta { font-size: 10.5px; color: var(--cs-muted, #8cb29e); }
+.ncr-arc-desc { margin: 0; font-size: 11px; line-height: 1.4; color: var(--cs-ink, #bfd0c6); }
+
 .crp-badge {
   padding: 1px 6px;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
   font-size: 10px;
   font-weight: 700;
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 45%, transparent);
-  color: #78f5ab;
-  background: rgba(44, 230, 122, 0.1);
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 48%, transparent);
+  color: #8effbe;
+  background: rgba(44, 230, 122, 0.12);
+  white-space: nowrap;
 }
-.crp-badge.is-proc { color: #f1d082; border-color: rgba(212, 166, 74, 0.5); background: rgba(212, 166, 74, 0.12); }
-.crp-badge.is-anti { color: #f79d9d; border-color: rgba(235, 92, 92, 0.55); background: rgba(235, 92, 92, 0.14); }
-.crp-power-meta { font-size: 10.8px; color: #8cb29e; }
-.crp-power-desc { margin: 0; font-size: 11.5px; color: #c7d5cc; line-height: 1.42; }
-.crp-power-acts { display: flex; align-items: center; gap: 5px; }
+.crp-badge.is-proc { color: #f6dc96; border-color: rgba(232, 202, 130, 0.52); background: rgba(212, 166, 74, 0.14); }
+.crp-badge.is-owned { color: #9effc4; border-color: rgba(44, 230, 122, 0.6); background: rgba(22, 92, 54, 0.35); }
+.crp-badge.is-tag-mod { color: #d8c2ff; border-color: rgba(180, 140, 255, 0.5); background: rgba(74, 38, 122, 0.25); }
+.crp-badge.is-tag-def { color: #a8f0ff; border-color: rgba(86, 227, 255, 0.5); background: rgba(18, 76, 108, 0.25); }
+.crp-badge.is-tag-dmg { color: #ffc2a3; border-color: rgba(255, 138, 92, 0.5); background: rgba(140, 38, 18, 0.25); }
+.crp-badge.is-tag-buff { color: #f6e2ae; border-color: rgba(232, 202, 130, 0.5); background: rgba(112, 84, 24, 0.24); }
+.crp-badge.is-tag-warp { color: #e8c4ff; border-color: rgba(192, 111, 255, 0.55); background: rgba(88, 24, 120, 0.28); }
+.crp-badge.is-tag-ctrl { color: #ffb4be; border-color: rgba(255, 100, 100, 0.55); background: rgba(128, 20, 38, 0.28); }
 
-.crp-subgrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 10px;
-}
-
-.ncr-pools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ncr-pool {
-  padding: 8px 10px;
-  background: rgba(5, 11, 8, 0.82);
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 25%, transparent);
-}
-.ncr-pool-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 6px; }
-.ncr-bar { height: 7px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.ncr-bar i { display: block; height: 100%; transition: width 0.2s; }
-.ncr-pool.is-energy .ncr-bar i { background: linear-gradient(90deg, #169a50, #2ce67a); box-shadow: 0 0 8px rgba(44, 230, 122, 0.5); }
-.ncr-pool.is-data .ncr-bar i { background: linear-gradient(90deg, #9b7434, var(--cs-rim-hi, #78f5ab)); }
-.ncr-pool-acts { display: flex; gap: 6px; flex-wrap: wrap; }
-
-.ncr-arc-list { display: flex; flex-direction: column; gap: 8px; }
-.ncr-arc-group { border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 22%, transparent); background: rgba(6, 12, 9, 0.6); }
-.ncr-arc-group summary {
-  padding: 6px 10px;
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 12px;
-  color: var(--cs-rim-hi, #78f5ab);
-  background: rgba(16, 28, 22, 0.7);
-}
-.ncr-arc-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px;
-  border-top: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 14%, transparent);
-}
-.ncr-arc-info { flex: 1; min-width: 0; }
-.ncr-arc-info b { font-size: 12px; color: #e5eadc; }
-.ncr-arc-meta { font-size: 10.5px; color: #8cb29e; margin: 2px 0 4px; }
-.ncr-arc-info p { margin: 0; font-size: 11.5px; color: #c7d5cc; line-height: 1.4; }
-.ncr-arc-act { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.ncr-cost-e { color: #2ce67a; font-weight: 700; font-size: 12px; }
-.ncr-cost-d { color: #e2c27e; font-weight: 700; font-size: 12px; }
-
-.ncr-hint { margin: 0; font-size: 11.5px; color: #90aa9c; }
+.ncr-hint { margin: 0; font-size: 11.5px; color: var(--cs-muted, #90aa9c); }
 .ncr-warn { color: #f0866e; font-weight: 600; }
 .ncr-badge-ok { padding: 1px 6px; background: rgba(44, 230, 122, 0.16); color: #2ce67a; border: 1px solid rgba(44, 230, 122, 0.45); font-size: 11px; }
 .ncr-dir-opt { padding: 6px 8px; margin: 6px 0; background: rgba(10, 20, 15, 0.7); border-left: 2px solid var(--cs-rim, #367a54); font-size: 12px; }
 .ncr-row { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .ncr-chk { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 12px; }
 
-/* ── Диалог выбора Техночар Криптека ── */
-.crp-picker-tools { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-.crp-picker-tools input,
-.crp-picker-tools select {
-  background: #0b1410;
-  color: #e5eadc;
-  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 45%, transparent);
-  padding: 5px 8px;
-  font-size: 12px;
+/* ── Архив Криптекологии (2-колоночный Реликварий с сортировкой и досье) ── */
+.crp-archive-dialog .window-content { padding: 0 !important; display: flex !important; flex-direction: column !important; overflow: hidden !important; }
+.crp-archive-dialog .dialog-content,
+.crp-archive-dialog .standard-form { display: flex !important; flex-direction: column !important; flex: 1 1 auto !important; min-height: 0 !important; overflow: hidden !important; }
+.crp-archive-dialog .crp-pk-shell { flex: 1 1 auto !important; min-height: 0 !important; height: 100% !important; }
+.crp-archive-dialog .crp-pk-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(170px, 1.35fr) minmax(135px, 1fr) minmax(120px, 0.85fr) minmax(145px, 1fr) !important;
+  gap: 6px !important;
+  align-items: center !important;
 }
-.crp-picker-tools input { flex: 1; min-width: 180px; }
-.crp-picker-list {
-  max-height: 430px;
-  overflow-y: auto;
+.crp-archive-dialog .crp-pk-toolbar select { min-width: 0 !important; max-width: none !important; width: 100% !important; }
+.crp-archive-dialog .crp-pk-substrip { flex-wrap: wrap; gap: 6px; }
+.crp-pk-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.crp-pk-chip {
+  height: 22px !important;
+  min-height: 0 !important;
+  padding: 0 8px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 45%, transparent) !important;
+  border-radius: 2px !important;
+  background: rgba(5, 11, 8, 0.78) !important;
+  color: var(--cs-ink, #bfd2c6) !important;
+  font-family: var(--cs-f-ui, sans-serif) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+.crp-pk-chip:hover { border-color: var(--cs-acc, #2ce67a) !important; color: #ffffff !important; }
+.crp-pk-chip.is-on {
+  border-color: var(--cs-acc, #2ce67a) !important;
+  background: rgba(44, 230, 122, 0.2) !important;
+  color: #9effc4 !important;
+}
+.crp-pk-count { margin-left: auto; font-size: calc(11px + var(--wfz, 0px)); white-space: nowrap; }
+.crp-pk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 6px currentColor; }
+.crp-pk-branch {
+  margin: 5px 6px 2px;
+  padding-bottom: 1px;
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: calc(10px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi, #e8ca82);
+  border-bottom: 1px dashed color-mix(in srgb, var(--cs-rim, #367a54) 36%, transparent);
+}
+.crp-pk-row { cursor: pointer; }
+.crp-pk-row.is-locked { opacity: 0.68; }
+.crp-pk-row.is-owned .pick-name { color: #9effc4; }
+.crp-pk-meta-strip {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-right: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 6px 8px;
+  font-size: calc(11px + var(--wfz, 0px));
+  color: var(--cs-ink, #d2e0d7);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 32%, transparent);
 }
+.crp-pk-meta-strip b { color: var(--cs-rim-hi, #e8ca82); }
+.crp-archive-dialog .pick-group-body.pick-hidden { display: none !important; }
 
 /* ── Окно «Кодекс Liber Aeternum» ─────────────────────────────────────────── */
 .wh-necron-codex .window-content { padding: 0; background: #070d0a; }
@@ -894,26 +1039,26 @@
 }
 .ncrg-nav-i:hover { color: #e5eadc; background: rgba(44, 230, 122, 0.07); }
 .ncrg-nav-i.on { color: #2ce67a; background: rgba(44, 230, 122, 0.12); border-color: rgba(44, 230, 122, 0.4); }
-.ncrg-body [data-auto-panel] {display:block;max-width:100%;min-width:0;}
-.ncrg-body [data-auto-panel] select {max-width:min(100%, 370px);min-width:0; text-overflow:ellipsis;}
-.ncrg-body [data-auto-panel] label {max-width:100%;min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal;flex-wrap:wrap;}
-.ncrg-body [data-auto-panel] label:has(select) {display:grid;grid-template-columns:max-content minmax(0,1fr);}
-.ncrg-body [data-auto-panel] label select {width:auto;min-width:0;max-width:min(100%, 340px);}
-.ncrg-body [data-auto-panel] .ncrg-tools {align-items:center;row-gap:7px;column-gap:12px;}
-.ncrg-body [data-auto-panel] output:not(:empty) {display:block;padding:8px;color:#95ffbb;}
+.ncrg-body [data-auto-panel] { display: block; max-width: 100%; min-width: 0; }
+.ncrg-body [data-auto-panel] select { max-width: min(100%, 370px); min-width: 0; text-overflow: ellipsis; }
+.ncrg-body [data-auto-panel] label { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: normal; word-break: normal; flex-wrap: wrap; }
+.ncrg-body [data-auto-panel] label:has(select) { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
+.ncrg-body [data-auto-panel] label select { width: auto; min-width: 0; max-width: min(100%, 340px); }
+.ncrg-body [data-auto-panel] .ncrg-tools { align-items: center; row-gap: 7px; column-gap: 12px; }
+.ncrg-body [data-auto-panel] output:not(:empty) { display: block; padding: 8px; color: #95ffbb; }
 .ncrg-body { padding: 16px 20px; overflow-y: auto; overflow-wrap: anywhere; min-height: 0; min-width: 0; }
 .ncrg-deck { padding: 9px 0; border-top: 1px solid #295a43; }
-.ncrg-deck summary { cursor:pointer; color:#95eacc; font-weight:600; }
+.ncrg-deck summary { cursor: pointer; color: #95eacc; font-weight: 600; }
 .ncrg-body .ncrg-card { margin-block: 6px; }
-.ncrg-body .ncrg-tools { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin-block:10px; }
-.ncrg-body .ncrg-tools > * { flex:0 1 auto; min-width:0; }
-.ncrg-body .ncrg-tools input[type=number] { width:68px; }
-.ncrg-body :is(select,input[type=number]) { background-color:#101e19; color:#e4eedf; max-width:100%; }
-.ncrg-body .ncr-btn { color:#b5edcd; background:#102f25; border:1px solid #42785e; width:auto; padding:4px 9px; white-space:normal; height:auto; line-height:1.35; }
-.ncrg-body .ncr-btn:hover { background:#235d47; }
-.ncrg-body progress { width:100%; accent-color:#2ce67a; }
-.ncrg-mods { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:4px; padding-block:8px; }
-.ncrg-body label { display:flex; align-items:center; gap:5px; }
+.ncrg-body .ncrg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-block: 10px; }
+.ncrg-body .ncrg-tools > * { flex: 0 1 auto; min-width: 0; }
+.ncrg-body .ncrg-tools input[type=number] { width: 68px; }
+.ncrg-body :is(select, input[type=number]) { background-color: #101e19; color: #e4eedf; max-width: 100%; }
+.ncrg-body .ncr-btn { color: #b5edcd; background: #102f25; border: 1px solid #42785e; width: auto; padding: 4px 9px; white-space: normal; height: auto; line-height: 1.35; }
+.ncrg-body .ncr-btn:hover { background: #235d47; }
+.ncrg-body progress { width: 100%; accent-color: #2ce67a; }
+.ncrg-mods { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px; padding-block: 8px; }
+.ncrg-body label { display: flex; align-items: center; gap: 5px; }
 .ncrg-body h2 { margin: 0 0 6px; font-family: var(--font-head, "Cinzel", Georgia, serif); color: #e6c688; border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #367a54) 35%, transparent); padding-bottom: 6px; }
 .ncrg-body h3 { margin: 16px 0 8px; color: #2ce67a; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.06em; }
 .ncrg-lead { color: #a7bdb1; font-size: 12.5px; margin: 0 0 12px; }

@@ -22,6 +22,7 @@ import {
   WAR_OF_CODES_ACTIONS, CRYPTEK_WORKSHOP_RANKS, SZERAS_COUNTERMEASURES,
   isMatrixOverloadRoll, lookupMatrixOverload
 } from "../constants/necrons/arcana.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { necronCard } from "./console.mjs";
 
 const SYS = "warhammer-dbc";
@@ -36,6 +37,72 @@ const post = (actor, title, body, rolls = []) => ChatMessage.create(applyChatMod
 }));
 
 const DISC_BY_ID = Object.fromEntries(Object.values(CRYPTEK_DISCIPLINES).map(d => [d.id, d]));
+const DISC_ORDER = Object.fromEntries(CRYPTEK_DISCIPLINES.map((d, i) => [d.id, i]));
+const DISC_LOOK = Object.freeze({
+  general:     { color: "#5bf0a8", icon: "fa-compass-drafting", short: "Общая",       img: "systems/warhammer-dbc/assets/necron-icons/ic-arcana.webp" },
+  technomancy: { color: "#2ce67a", icon: "fa-gears",            short: "Техномантия", img: "systems/warhammer-dbc/assets/necron-icons/ic-canoptek.webp" },
+  chronomancy: { color: "#56e3ff", icon: "fa-hourglass-half",   short: "Хрономантия", img: "systems/warhammer-dbc/assets/necron-icons/ic-chrono.webp" },
+  plasmancy:   { color: "#ffb84d", icon: "fa-bolt",             short: "Плазмантия",  img: "systems/warhammer-dbc/assets/necron-icons/ic-tesla.webp" },
+  psychomancy: { color: "#c584ff", icon: "fa-eye",              short: "Психомантия", img: "systems/warhammer-dbc/assets/necron-icons/ic-veil.webp" },
+  geomancy:    { color: "#e0a658", icon: "fa-mountain",         short: "Геомантия",   img: "systems/warhammer-dbc/assets/necron-icons/ic-monolith.webp" },
+  noctilith:   { color: "#5eead4", icon: "fa-monument",         short: "Ноктилит",    img: "systems/warhammer-dbc/assets/necron-icons/ic-obfuscatron.webp" },
+  antithetic:  { color: "#ff6464", icon: "fa-skull-crossbones", short: "Антитетика",  img: "systems/warhammer-dbc/assets/necron-icons/ic-transubjector.webp" }
+});
+const TAG_META = Object.freeze({
+  axiom:      { text: "Аксиома",            kind: "buff" },
+  theorem:    { text: "Теорема",            kind: "mod" },
+  reflex:     { text: "Рефлекс",            kind: "def" },
+  cascade:    { text: "Каскад",             kind: "dmg" },
+  great:      { text: "Великое Уравнение",  kind: "warp" },
+  antithetic: { text: "Запретный Протокол", kind: "ctrl" }
+});
+const ARCHIVE_SORT_MODES = Object.freeze([
+  ["disc-cr", "По дисциплине и CR"],
+  ["cr-asc",  "Сначала низкий CR (1 → 6)"],
+  ["cr-desc", "Сначала высокий CR (6 → 1)"],
+  ["xp-asc",  "По цене XP (дешевле → дороже)"],
+  ["cost-asc","По затратам Зарядов ◈ ↑"],
+  ["name-asc","По алфавиту (А → Я)"]
+]);
+
+/** Сортирует массив техночар Архива Криптекологии по выбранному режиму. */
+export function sortCryptekArchivePowers(list, sortMode = "disc-cr") {
+  const arr = [...(list || [])];
+  const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ru");
+  const byDisc = (a, b) => (DISC_ORDER[a.discipline] ?? 99) - (DISC_ORDER[b.discipline] ?? 99);
+  if (sortMode === "cr-asc") {
+    return arr.sort((a, b) => (a.cr - b.cr) || (a.xp - b.xp) || (a.cost - b.cost) || byName(a, b));
+  }
+  if (sortMode === "cr-desc") {
+    return arr.sort((a, b) => (b.cr - a.cr) || (b.xp - a.xp) || byName(a, b));
+  }
+  if (sortMode === "xp-asc") {
+    return arr.sort((a, b) => (a.xp - b.xp) || (a.cr - b.cr) || byName(a, b));
+  }
+  if (sortMode === "cost-asc") {
+    return arr.sort((a, b) => (a.cost - b.cost) || (a.process - b.process) || (a.cr - b.cr) || byName(a, b));
+  }
+  if (sortMode === "name-asc") {
+    return arr.sort((a, b) => byName(a, b) || (a.cr - b.cr));
+  }
+  return arr.sort((a, b) => byDisc(a, b) || (a.cr - b.cr) || (a.xp - b.xp) || byName(a, b));
+}
+
+function splitPowerName(raw) {
+  const s = String(raw || "");
+  const idx = s.indexOf(" / ");
+  if (idx < 0) return { nameRu: s, nameEn: "" };
+  return { nameRu: s.slice(0, idx).trim(), nameEn: s.slice(idx + 3).trim() };
+}
+
+function localizeCryptekTest(test = "") {
+  return String(test || "—")
+    .replace(/\bTech-Use\b/gi, "Технопользование")
+    .replace(/\bCryptek Arts\b/gi, "Искусства Криптеков")
+    .replace(/\bMedicae\b/gi, "Медика")
+    .replace(/\bLogic\b/gi, "Логика")
+    .replace(/\bAstromancy\b/gi, "Астромантия");
+}
 
 function actualCost(item) {
   const s=item?.system || {};
@@ -61,25 +128,35 @@ export function cryptekState(actor) {
       const s = i.system || {};
       const disc = String(s.discipline || "general");
       const discObj = DISC_BY_ID[disc];
+      const look = DISC_LOOK[disc] || DISC_LOOK.general;
       const proc = Math.max(0, Number(s.process) || 0);
       const sustained = Boolean(s.sustained && proc > 0);
+      const { nameRu, nameEn } = splitPowerName(i.name);
+      const isAntithetic = disc === "antithetic" || s.cryptekTag === "antithetic";
+      const tagKey = isAntithetic ? "antithetic" : String(s.cryptekTag || "");
       return {
         id: i.id,
         name: i.name,
+        nameRu,
+        nameEn,
         discipline: disc,
         discName: disc === "antithetic" ? "Антитетика (Запретные)" : (discObj?.name || disc),
+        discColor: look.color,
+        discIcon: look.icon,
         branch: String(s.branch || ""),
         cr: Math.max(1, Number(s.cryptekCR) || 1),
         cost: actualCost(i),
         passive: s.cryptekTag === "axiom" || s.test === "—",
-        xp: Number(s.xp) || 0, prereq: s.prereq || "",
+        xp: Number(s.xp) || 0, prereq: (s.prereq && s.prereq !== "—") ? s.prereq : "",
         process: proc+Number(sustained && !!i.flags?.[SYS]?.excess),
         canSwitch:!!(sustained && i.flags?.[SYS]?.aeternumCast?.switchable),
         sustained,
-        isAntithetic: disc === "antithetic" || s.cryptekTag === "antithetic",
+        isAntithetic,
+        tagBadge: TAG_META[tagKey] || null,
         action: String(s.action || "Полудействие"),
         range: String(s.range || "—"),
         test: String(s.test || "Tech-Use +0"),
+        testRu: localizeCryptekTest(s.test || "Tech-Use +0"),
         description: String(s.description || s.effect || "")
       };
     });
@@ -164,12 +241,52 @@ export function buildCryptekTabContext(actor) {
   }));
 
   const discCounts = new Map();
-  for (const p of st.powers) discCounts.set(p.discipline, (discCounts.get(p.discipline) || 0) + 1);
-  const discFilters = [...discCounts.entries()].map(([id, count]) => ({
-    id,
-    short: id === "antithetic" ? "Антитетика" : (DISC_BY_ID[id]?.name?.split(" ")[0] || id),
-    count
-  }));
+  const byDisc = new Map();
+  const fatPen = evaluateFatiguePenalty(actor, "int").penalty;
+  const hay = Number(actor?.flags?.[SYS]?.necron?.haywire) || 0;
+
+  for (const rawP of st.powers) {
+    const pSk = cryptekSkill(actor, rawP.test || "Tech-Use +0", st.swapSkill);
+    const mMod = String(rawP.test || "").replace(/[−–‐]/g, "-").match(/([+-]\s*\d+)/);
+    const pMod = mMod ? Number(mMod[1].replace(/\s+/g, "")) : 0;
+    const pThr = rawP.passive ? null : (pSk.total + crBonus + st.focusObj.mod + pMod + condMod + fatPen - (hay >= 3 ? 10 : 0));
+    const p = { ...rawP, threshold: pThr, skillTip: pSk.label };
+    discCounts.set(p.discipline, (discCounts.get(p.discipline) || 0) + 1);
+    if (!byDisc.has(p.discipline)) byDisc.set(p.discipline, []);
+    byDisc.get(p.discipline).push(p);
+  }
+
+  const discFilters = [...discCounts.entries()]
+    .sort((a, b) => (DISC_ORDER[a[0]] ?? 99) - (DISC_ORDER[b[0]] ?? 99))
+    .map(([id, count]) => ({
+      id,
+      short: DISC_LOOK[id]?.short || DISC_BY_ID[id]?.name?.split(" ")[0] || id,
+      color: DISC_LOOK[id]?.color || "#2ce67a",
+      count
+    }));
+
+  const discGroups = [...byDisc.entries()]
+    .sort((a, b) => (DISC_ORDER[a[0]] ?? 99) - (DISC_ORDER[b[0]] ?? 99))
+    .map(([id, list]) => {
+      const dObj = DISC_BY_ID[id];
+      const look = DISC_LOOK[id] || DISC_LOOK.general;
+      const subMap = new Map();
+      const sorted = list.slice().sort((a, b) => (a.cr - b.cr) || (a.xp - b.xp) || a.nameRu.localeCompare(b.nameRu, "ru"));
+      for (const p of sorted) {
+        const bKey = p.branch || "";
+        if (!subMap.has(bKey)) subMap.set(bKey, []);
+        subMap.get(bKey).push(p);
+      }
+      return {
+        key: id,
+        code: dObj?.code || "•",
+        label: id === "antithetic" ? "Антитетические Протоколы" : (dObj?.name || id),
+        color: look.color,
+        icon: look.icon,
+        count: list.length,
+        subs: [...subMap.entries()].map(([label, items]) => ({ label, items }))
+      };
+    });
 
   const activeChair = st.cr >= 2 && st.chair !== "none"
     ? CRYPTEK_CHAIRS.find(c => c.id === st.chair) || null
@@ -178,6 +295,7 @@ export function buildCryptekTabContext(actor) {
 
   return {
     ...st,
+    effectiveCR: rank,
     crTitle: stepObj?.title || `CR ${st.cr}`,
     crBonus,
     skillLabel: sk.label,
@@ -191,6 +309,8 @@ export function buildCryptekTabContext(actor) {
     chairOptions: CRYPTEK_CHAIRS.map(c => ({ ...c, selected: c.id === st.chair })),
     oversightOptions: NECRON_TRIARCH_OVERSIGHT.map(o => ({ ...o, selected: o.level === st.oversight })),
     discFilters,
+    multiDisc: discFilters.length > 1,
+    discGroups,
     warOfCodes: WAR_OF_CODES_ACTIONS,
     workshopRanks: CRYPTEK_WORKSHOP_RANKS.map(r => ({ ...r, selected: r.rank === st.workshopRank })),
     szerasCount: st.szeras.length,
@@ -318,50 +438,191 @@ async function resolveCryptekPower(actor, itemId) {
 }
 
 async function openCryptekPowerPicker(actor) {
+  await ensureStyle("libraries");
   const all = [...ALL_CRYPTEK_POWERS, ...CRYPTEK_ANTITHETICS];
   const st = cryptekState(actor);
-  const owned = new Set(st.powers.map(p => p.name.toLowerCase()));
+  const owned = new Set(st.powers.flatMap(p => [p.name.toLowerCase(), p.nameRu.toLowerCase()]));
+  const isOwned = (p) => owned.has(p.fullName.toLowerCase()) || owned.has(p.name.toLowerCase());
+  const byId = new Map(all.map(p => [p.id, p]));
+
   const discOpts = [
     `<option value="all">Все дисциплины (${all.length})</option>`,
-    ...Object.values(CRYPTEK_DISCIPLINES).filter(d => d.id !== "antithetic").map(d => `<option value="${d.id}">${esc(d.code)}. ${esc(d.name)} (${d.count})</option>`),
-    `<option value="antithetic">Запретные: Антитетические Протоколы (${CRYPTEK_ANTITHETICS.length})</option>`
+    ...Object.values(CRYPTEK_DISCIPLINES).filter(d => d.id !== "antithetic")
+      .map(d => `<option value="${d.id}">${esc(d.code)}. ${esc(d.name)} (${d.count})</option>`),
+    `<option value="antithetic">✕. Антитетические Протоколы (${CRYPTEK_ANTITHETICS.length})</option>`
   ].join("");
 
-  const renderRows = (q, disc, maxCr) => all
-    .filter(p => (disc === "all" || p.discipline === disc) && p.cr <= maxCr && (!q || `${p.name} ${p.en} ${p.branch} ${p.description}`.toLowerCase().includes(q)))
-    .slice(0, 60)
-    .map(p => {
-      const has = owned.has(p.fullName.toLowerCase()) || owned.has(p.name.toLowerCase());
-      return `<div class="crp-power-row ${p.discipline === "antithetic" ? "is-antithetic" : ""}">
-        <div class="crp-power-top">
-          <div class="crp-power-title">
-            <b>${esc(p.name)}</b>
-            <span class="crp-badge">CR ${p.cr}</span>
-            <span class="crp-badge">◈ ${p.cost}</span>
-            ${p.process ? `<span class="crp-badge is-proc">Проц. ${p.process}</span>` : ""}
-            <span class="ncr-meta">${p.xp} XP</span>
-          </div>
-          <button type="button" class="ncr-btn ncr-btn-sm" data-pick-id="${p.id}" ${has ? "disabled" : ""}>${has ? "Изучено ✓" : "+ Добавить"}</button>
+  const crOpts = [
+    `<option value="my" selected>До моего CR (${st.cr})</option>`,
+    `<option value="all">Все ранги CR (1–6)</option>`,
+    ...[1, 2, 3, 4, 5, 6].map(n => `<option value="eq:${n}">Только CR ${n}</option>`)
+  ].join("");
+
+  const sortOpts = ARCHIVE_SORT_MODES.map(([val, lbl]) =>
+    `<option value="${val}">${esc(lbl)}</option>`
+  ).join("");
+
+  const state = {
+    q: "", disc: "all", cr: "my", sort: "disc-cr",
+    onlyNew: false, tagFilter: "all", selectedId: ""
+  };
+
+  const norm = s => String(s || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+
+  const getFiltered = () => {
+    const qNorm = norm(state.q).trim();
+    const words = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+    const filtered = all.filter(p => {
+      if (state.disc !== "all" && p.discipline !== state.disc) return false;
+      if (state.cr === "my" && p.cr > st.cr) return false;
+      if (state.cr.startsWith("eq:") && p.cr !== Number(state.cr.slice(3))) return false;
+      if (state.onlyNew && isOwned(p)) return false;
+      if (state.tagFilter === "proc" && !p.process) return false;
+      else if (state.tagFilter === "antithetic" && p.discipline !== "antithetic") return false;
+      else if (state.tagFilter !== "all" && state.tagFilter !== "proc" && state.tagFilter !== "antithetic" && p.tag !== state.tagFilter) return false;
+      if (words.length) {
+        const hay = norm(`${p.name} ${p.en} ${p.branch} ${DISC_BY_ID[p.discipline]?.name || ""} ${p.test} ${p.action} ${p.prereq} ${p.description}`);
+        if (!words.every(w => hay.includes(w))) return false;
+      }
+      return true;
+    });
+    return sortCryptekArchivePowers(filtered, state.sort);
+  };
+
+  const renderRow = (p) => {
+    const look = DISC_LOOK[p.discipline] || DISC_LOOK.general;
+    const has = isOwned(p);
+    const locked = p.cr > st.cr;
+    const sel = p.id === state.selectedId;
+    const tag = TAG_META[p.discipline === "antithetic" ? "antithetic" : p.tag];
+    return `<article class="pick-row crp-pk-row${sel ? " is-sel" : ""}${has ? " is-owned" : ""}${locked ? " is-locked" : ""}" data-pk-sel="${p.id}" style="--dc:${look.color}">
+      <div class="pick-head">
+        <span class="crp-pk-dot" style="background:${look.color}" data-tooltip="${esc(DISC_BY_ID[p.discipline]?.name || p.discipline)}"></span>
+        <span class="pick-name">${esc(p.name)}</span>
+        ${has ? `<span class="crp-badge is-owned">✓ Изучено</span>` : ""}
+        ${tag ? `<span class="crp-badge is-tag-${tag.kind}">${esc(tag.text)}</span>` : ""}
+        <span class="crp-badge">CR ${p.cr}</span>
+        <span class="crp-badge">◈ ${p.cost}</span>
+        ${p.process ? `<span class="crp-badge is-proc">Пр.${p.process}</span>` : ""}
+        <span class="pick-req">${p.xp} XP</span>
+        <button type="button" class="pick-add" data-pick-id="${p.id}" ${has || locked ? "disabled" : ""} data-tooltip="${has ? "Уже изучено" : (locked ? `Требуется базовый CR ${p.cr}` : `Добавить: ${p.name}`)}"><i class="fa-solid ${has ? "fa-check" : (locked ? "fa-lock" : "fa-plus")}"></i></button>
+      </div>
+    </article>`;
+  };
+
+  const renderListHtml = (items) => {
+    if (!items.length) {
+      return `<div class="lb-empty"><i class="fa-solid fa-atom"></i><b>Ничего не найдено</b><small>Сбросьте фильтры или выберите «Все ранги CR (1–6)».</small></div>`;
+    }
+    if (state.sort === "disc-cr") {
+      const grouped = new Map();
+      for (const p of items) {
+        if (!grouped.has(p.discipline)) grouped.set(p.discipline, []);
+        grouped.get(p.discipline).push(p);
+      }
+      return [...grouped.entries()].map(([discId, arr]) => {
+        const dObj = DISC_BY_ID[discId];
+        const look = DISC_LOOK[discId] || DISC_LOOK.general;
+        let lastBranch = null;
+        const rows = arr.map(p => {
+          const br = p.branch && p.branch !== lastBranch ? `<div class="crp-pk-branch">${esc(p.branch)}</div>` : "";
+          lastBranch = p.branch;
+          return br + renderRow(p);
+        }).join("");
+        const title = discId === "antithetic" ? "✕ · Антитетические Протоколы" : `${dObj?.code || "•"} · ${dObj?.name || discId}`;
+        return `<section class="pick-group" style="--dc:${look.color}">
+          <button type="button" class="pick-group-head" data-pk-fold aria-expanded="true"><i class="fa-solid ${look.icon}"></i><span>${esc(title)}</span><span class="pick-count">${arr.length}</span></button>
+          <div class="pick-group-body">${rows}</div>
+        </section>`;
+      }).join("");
+    }
+    if (state.sort === "cr-asc" || state.sort === "cr-desc") {
+      const grouped = new Map();
+      for (const p of items) {
+        if (!grouped.has(p.cr)) grouped.set(p.cr, []);
+        grouped.get(p.cr).push(p);
+      }
+      return [...grouped.entries()].map(([crVal, arr]) => `
+        <section class="pick-group">
+          <button type="button" class="pick-group-head" data-pk-fold aria-expanded="true"><i class="fa-solid fa-layer-group"></i><span>Ранг CR ${crVal}</span><span class="pick-count">${arr.length}</span></button>
+          <div class="pick-group-body">${arr.map(renderRow).join("")}</div>
+        </section>`).join("");
+    }
+    return `<div class="pick-group"><div class="pick-group-body">${items.map(renderRow).join("")}</div></div>`;
+  };
+
+  const renderDossierHtml = (p) => {
+    if (!p) {
+      return `<div class="lb-detail-empty"><i class="fa-solid fa-atom"></i><b>Выберите техночару</b><small>Здесь отображается полное уравнение, требования, стоимость и кнопка добавления в Конклав.</small></div>`;
+    }
+    const look = DISC_LOOK[p.discipline] || DISC_LOOK.general;
+    const dObj = DISC_BY_ID[p.discipline];
+    const has = isOwned(p);
+    const locked = p.cr > st.cr;
+    const tag = TAG_META[p.discipline === "antithetic" ? "antithetic" : p.tag];
+    const stats = [
+      ["Ранг", `CR ${p.cr}`],
+      ["Заряды", `◈ ${p.cost}`],
+      ["Процесс", p.process ? `Резерв ${p.process}` : "Мгновенно"],
+      ["Цена", `${p.xp} XP`],
+      ["Действие", p.action],
+      ["Дальность", p.range]
+    ];
+    return `<div class="lb-dos crp-pk-dos" style="--dc:${look.color}">
+      <header class="lb-dos-head">
+        <div class="lb-dos-ico"><img src="${esc(look.img)}" alt=""/></div>
+        <div class="lb-dos-title">
+          <div class="lb-dos-crumb">${esc(dObj?.name || p.discipline)}${p.branch ? ` · ${esc(p.branch)}` : ""}</div>
+          <h3>${esc(p.name)}</h3>
+          ${p.en ? `<div class="lb-dos-sub">${esc(p.en)}</div>` : ""}
         </div>
-        <div class="crp-power-meta">${esc(p.branch || "")} · ${esc(p.action)} · ${esc(p.range)} · ${esc(p.test)}</div>
-        <p class="crp-power-desc">${esc(p.description)}</p>
-      </div>`;
-    }).join("") || `<p class="ncr-hint">Ничего не найдено по фильтру.</p>`;
+      </header>
+      <div class="lb-dos-stats">${stats.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
+      <div class="crp-pk-meta-strip">
+        <span><b>Тест:</b> ${esc(localizeCryptekTest(p.test))}</span>
+        ${p.prereq && p.prereq !== "—" ? `<span><b>Требования:</b> ${esc(p.prereq)}</span>` : ""}
+        ${tag ? `<span class="crp-badge is-tag-${tag.kind}">${esc(tag.text)}</span>` : ""}
+      </div>
+      <div class="lb-dos-body">${esc(p.description)}</div>
+      <footer class="lb-dos-foot">
+        <button type="button" class="lb-dos-cta" data-pick-id="${p.id}" ${has || locked ? "disabled" : ""}>
+          <i class="fa-solid ${has ? "fa-check" : (locked ? "fa-lock" : "fa-plus")}"></i>
+          ${has ? "Уже в Конклаве" : (locked ? `Требуется CR ${p.cr} (у вас CR ${st.cr})` : "Добавить в Конклав")}
+        </button>
+      </footer>
+    </div>`;
+  };
+
+  const initItems = getFiltered();
+  state.selectedId = initItems[0]?.id || "";
 
   const dlg = new (DialogV2())({
     window: { title: `Архив Криптекологии · Liber Aeternum (CR ${st.cr})`, icon: "fa-solid fa-atom" },
-    classes: ["warhammer-dbc"],
-    position: { width: 760 },
-    content: `<div class="crp-picker">
-      <div class="crp-picker-tools">
-        <input type="text" data-pk-q placeholder="Поиск техночары по названию или эффекту..."/>
-        <select data-pk-disc>${discOpts}</select>
-        <select data-pk-cr>
-          <option value="6">До CR 6 (все)</option>
-          <option value="${st.cr}" selected>До моего CR (${st.cr})</option>
-        </select>
-      </div>
-      <div class="crp-picker-list">${renderRows("", "all", st.cr)}</div>
+    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-item-picker-dialog", "wh-library-browser-dialog", "crp-archive-dialog"],
+    position: { width: 960, height: 680 },
+    content: `<div class="wh-item-picker wh-library-browser lb-shell lb-two-col crp-pk-shell">
+      <section class="lb-center">
+        <div class="pick-top lb-toolbar crp-pk-toolbar">
+          <div class="lb-search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input type="search" class="pick-search lb-search" data-pk-q placeholder="Поиск техночары, ветки, эффекта…" autocomplete="off"/></div>
+          <select class="pick-grp" data-pk-disc aria-label="Дисциплина">${discOpts}</select>
+          <select class="pick-grp" data-pk-cr aria-label="Ранг CR">${crOpts}</select>
+          <select class="pick-grp" data-pk-sort aria-label="Сортировка">${sortOpts}</select>
+        </div>
+        <div class="lb-substrip crp-pk-substrip">
+          <div class="crp-pk-chips">
+            <button type="button" class="crp-pk-chip" data-pk-only-new>Неизученные</button>
+            <button type="button" class="crp-pk-chip is-on" data-pk-tag="all">Все типы</button>
+            <button type="button" class="crp-pk-chip" data-pk-tag="proc">Процессы</button>
+            <button type="button" class="crp-pk-chip" data-pk-tag="reflex">Рефлексы</button>
+            <button type="button" class="crp-pk-chip" data-pk-tag="theorem">Теоремы</button>
+            <button type="button" class="crp-pk-chip" data-pk-tag="axiom">Аксиомы</button>
+            <button type="button" class="crp-pk-chip" data-pk-tag="antithetic">Антитетика</button>
+          </div>
+          <span class="crp-pk-count">Показано <b data-pk-cnt>${initItems.length}</b> из ${all.length}</span>
+        </div>
+        <div class="pick-list lb-list" data-pk-list>${renderListHtml(initItems)}</div>
+      </section>
+      <aside class="lb-detail" data-pk-detail aria-label="Досье техночары">${renderDossierHtml(byId.get(state.selectedId))}</aside>
     </div>`,
     buttons: [{ action: "close", label: "Закрыть" }]
   });
@@ -371,51 +632,92 @@ async function openCryptekPowerPicker(actor) {
   const qEl = el.querySelector("[data-pk-q]");
   const dEl = el.querySelector("[data-pk-disc]");
   const cEl = el.querySelector("[data-pk-cr]");
-  const listEl = el.querySelector(".crp-picker-list");
+  const sEl = el.querySelector("[data-pk-sort]");
+  const cntEl = el.querySelector("[data-pk-cnt]");
+  const listEl = el.querySelector("[data-pk-list]");
+  const detailEl = el.querySelector("[data-pk-detail]");
 
-  const bindBtns = () => {
-    listEl.querySelectorAll("[data-pick-id]").forEach(btn => btn.addEventListener("click", async () => {
-      const p = all.find(x => x.id === btn.dataset.pickId);
-      if (!p) return;
-      if (p.cr > computeCryptekCR(actor)) return ui.notifications.warn("Недостаточен базовый ранг CR.");
-      btn.disabled = true;
-      btn.textContent = "Добавлено ✓";
-      owned.add(p.fullName.toLowerCase());
-      await actor.createEmbeddedDocuments("Item", [{
-        name: p.fullName,
-        type: "techPower",
-        img: "systems/warhammer-dbc/assets/necron-icons/ic-arcana.webp",
-        flags: { [SYS]: { cryptekPower: p.id } },
-        system: {
-          book: "necrons", source: NECRON_SRC,
-          discipline: p.discipline,
-          branch: p.branch,
-          action: p.action,
-          range: p.range,
-          cost: Number(p.cost ?? 1),
-          cognitionCost: Number(p.cost ?? 1),
-          process: Number(p.process) || 0,
-          cryptekCR: p.cr,
-          cryptekTag: p.tag,
-          test: p.test,
-          xp: p.xp,
-          prereq: p.prereq,
-          description: p.description,
-          effect: p.description
-        }
-      }]);
-      ui.notifications.info(`Техночара «${p.name}» добавлена в Конклав.`);
-    }));
+  const addPower = async (id) => {
+    const p = byId.get(id);
+    if (!p || isOwned(p)) return;
+    if (p.cr > computeCryptekCR(actor)) return ui.notifications.warn(`Недостаточен базовый ранг CR (требуется CR ${p.cr}).`);
+    owned.add(p.fullName.toLowerCase());
+    owned.add(p.name.toLowerCase());
+    await actor.createEmbeddedDocuments("Item", [{
+      name: p.fullName,
+      type: "techPower",
+      img: (DISC_LOOK[p.discipline] || DISC_LOOK.general).img,
+      flags: { [SYS]: { cryptekPower: p.id } },
+      system: {
+        book: "necrons", source: NECRON_SRC,
+        discipline: p.discipline,
+        branch: p.branch,
+        action: p.action,
+        range: p.range,
+        cost: Number(p.cost ?? 1),
+        cognitionCost: Number(p.cost ?? 1),
+        process: Number(p.process) || 0,
+        cryptekCR: p.cr,
+        cryptekTag: p.tag,
+        test: p.test,
+        xp: p.xp,
+        prereq: p.prereq,
+        description: p.description,
+        effect: p.description
+      }
+    }]);
+    ui.notifications.info(`Техночара «${p.name}» добавлена в Конклав.`);
+    refresh();
   };
 
   const refresh = () => {
-    listEl.innerHTML = renderRows((qEl.value || "").trim().toLowerCase(), dEl.value, Number(cEl.value) || 6);
-    bindBtns();
+    const items = getFiltered();
+    if (!items.some(x => x.id === state.selectedId)) state.selectedId = items[0]?.id || "";
+    if (cntEl) cntEl.textContent = String(items.length);
+    if (listEl) listEl.innerHTML = renderListHtml(items);
+    if (detailEl) detailEl.innerHTML = renderDossierHtml(byId.get(state.selectedId));
   };
-  qEl?.addEventListener("input", refresh);
-  dEl?.addEventListener("change", refresh);
-  cEl?.addEventListener("change", refresh);
-  bindBtns();
+
+  el.addEventListener("click", async (ev) => {
+    const addBtn = ev.target.closest("[data-pick-id]");
+    if (addBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      return addPower(addBtn.dataset.pickId);
+    }
+    const foldBtn = ev.target.closest("[data-pk-fold]");
+    if (foldBtn) {
+      const body = foldBtn.nextElementSibling;
+      const hidden = body?.classList.toggle("pick-hidden");
+      foldBtn.setAttribute("aria-expanded", String(!hidden));
+      return;
+    }
+    const rowEl = ev.target.closest("[data-pk-sel]");
+    if (rowEl) {
+      state.selectedId = rowEl.dataset.pkSel;
+      listEl?.querySelectorAll(".crp-pk-row.is-sel").forEach(r => r.classList.remove("is-sel"));
+      rowEl.classList.add("is-sel");
+      if (detailEl) detailEl.innerHTML = renderDossierHtml(byId.get(state.selectedId));
+      return;
+    }
+    const onlyBtn = ev.target.closest("[data-pk-only-new]");
+    if (onlyBtn) {
+      state.onlyNew = !state.onlyNew;
+      onlyBtn.classList.toggle("is-on", state.onlyNew);
+      return refresh();
+    }
+    const tagBtn = ev.target.closest("[data-pk-tag]");
+    if (tagBtn) {
+      state.tagFilter = tagBtn.dataset.pkTag;
+      el.querySelectorAll("[data-pk-tag]").forEach(b => b.classList.toggle("is-on", b === tagBtn));
+      return refresh();
+    }
+  });
+
+  qEl?.addEventListener("input", () => { state.q = qEl.value || ""; refresh(); });
+  dEl?.addEventListener("change", () => { state.disc = dEl.value || "all"; refresh(); });
+  cEl?.addEventListener("change", () => { state.cr = cEl.value || "my"; refresh(); });
+  sEl?.addEventListener("change", () => { state.sort = sEl.value || "disc-cr"; refresh(); });
 }
 
 export function bindCryptekTabListeners(sheet, html) {
@@ -426,13 +728,22 @@ export function bindCryptekTabListeners(sheet, html) {
   const actor = sheet.actor;
   const editable = Boolean(sheet.isEditable);
 
-  // Фильтр дисциплин (доступен и наблюдателям)
+  // Фильтр дисциплин, сворачивание секций и раскрытие строк техночар (как в ПСИ/ТЕХ)
   tab.querySelectorAll("[data-crp-disc]").forEach(btn => btn.addEventListener("click", () => {
     const pick = btn.dataset.crpDisc;
-    tab.querySelectorAll("[data-crp-disc]").forEach(b => b.classList.toggle("is-active", b === btn));
-    tab.querySelectorAll("[data-crp-disc-item]").forEach(row => {
-      row.style.display = (pick === "all" || row.dataset.crpDiscItem === pick) ? "" : "none";
+    tab.querySelectorAll("[data-crp-disc]").forEach(b => b.classList.toggle("active", b === btn));
+    tab.querySelectorAll(".pgx-sec[data-disc]").forEach(sec => {
+      sec.style.display = (pick === "all" || sec.dataset.disc === pick) ? "" : "none";
     });
+  }));
+
+  tab.querySelectorAll(".pgx-sec-h[data-crp-fold]").forEach(h => h.addEventListener("click", () => {
+    h.closest(".pgx-sec")?.classList.toggle("is-folded");
+  }));
+
+  tab.querySelectorAll(".pgx-cryptek .pgx-row").forEach(row => row.addEventListener("click", (ev) => {
+    if (ev.target.closest("button, a, input, select, label")) return;
+    row.classList.toggle("is-open");
   }));
 
   tab.querySelector('[data-crp="open-codex"]')?.addEventListener("click", () => {

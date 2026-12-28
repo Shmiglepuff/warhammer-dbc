@@ -1,52 +1,86 @@
 {{!-- ══════════════════════════════════════════════════════════════════════
      ПОДВКЛАДКА «СВИТА И МИНЬОНЫ» (внутри вкладки «Свита и Командование»)
-     Понятное управление привязанными миньонами, кибермастифами и зверями
-     прямо из листа персонажа: Drag-and-Drop, выбор из Актёров, синхронизация боя и Командования.
+     Панорамный Реликварий управления миньонами, кибермастифами, зверями и сервиторами:
+     Drag-and-Drop, выбор из Актёров, синхронизация боя и Командования.
      ══════════════════════════════════════════════════════════════════════ --}}
 <div class="mnx-wrap" data-minion-drop="1">
 
-  <header class="mnx-bar">
-    <div class="mnx-bar-title">
-      <i class="fa-solid fa-paw"></i>
-      <span>СВИТА И МИНЬОНЫ</span>
-      <b class="mnx-cnt">{{minions.count}}</b>
-      {{#if minions.hasLinks}}
-      <small class="mnx-substat">на сцене: {{minions.onSceneCount}} · иниц.: {{minions.syncedCount}}</small>
-      {{/if}}
+  <div class="mnx-ticker" aria-hidden="true"><span>◈ TACTICA-RETINUE // SQUAD-LINK // INITIATIVE-SYNC −0.01 // COMMAND-NET // AUSPICIA ◈ TACTICA-RETINUE // SQUAD-LINK // INITIATIVE-SYNC</span></div>
+
+  {{!-- ── Панорамная Реликвийная шапка Свиты (на уровне «ТЕХ» и «ПСИ») ── --}}
+  <header class="mnx-hero">
+    <div class="mnx-dial-col">
+      <div class="mnx-dial" data-tooltip="Личная Свита и подчинённые бойцы">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+      </div>
+      <span class="mnx-dial-tag">СВИТА · {{minions.count}}</span>
     </div>
-    <div class="mnx-bar-acts">
-      {{#if minions.canEdit}}
-      {{#if canCreateServitor}}
-      <button type="button" class="mnx-btn cg-raw" data-sv-retinue data-tooltip="Создать сервитора и включить в свиту">
-        <i class="fa-solid fa-microchip"></i> Сервитор
-      </button>
-      {{/if}}
-      <button type="button" class="mnx-btn mnx-btn-pri mnx-pick-actor cg-raw" data-tooltip="Выбрать миньона из списка Актёров мира">
-        <i class="fa-solid fa-user-plus"></i> Из Актёров
-      </button>
-      <button type="button" class="mnx-btn mnx-link-selected cg-raw" data-tooltip="Привязать выделенные сейчас токены на сцене">
-        <i class="fa-solid fa-crosshairs"></i> Выделенный токен
-      </button>
-      <button type="button" class="mnx-btn mnx-btn-tac mnx-sync-combat cg-raw" {{#unless minions.hasLinks}}disabled{{/unless}} data-tooltip="Добавить токены свиты в текущий бой и выставить инициативу сразу после хозяина (−0.01)">
-        <i class="fa-solid fa-bolt"></i> В бой / Иниц.
-      </button>
-      <button type="button" class="mnx-btn mnx-btn-cmd cg-raw" data-rtx-sync-cmd {{#unless minions.hasLinks}}disabled{{/unless}} data-tooltip="Синхронизировать миньонов Свиты в Командный отряд этого персонажа и открыть Приказы">
-        <i class="fa-solid fa-bullhorn"></i> В Командование
-      </button>
-      {{/if}}
-      <button type="button" class="mnx-btn mnx-btn-ghost mnx-open-window cg-raw" data-tooltip="Открыть расширенное отдельное окно Менеджера Миньонов">
-        <i class="fa-solid fa-up-right-from-square"></i> Окно
+
+    <div class="mnx-gauge mnx-g-roster">
+      <div class="mnx-g-head">
+        <span><i class="fa-solid fa-users"></i> СОСТАВ ОТРЯДА</span>
+        <span class="mnx-status-tag {{#if minions.hasLinks}}is-on{{/if}}">{{#if minions.hasLinks}}В строю{{else}}Резерв пуст{{/if}}</span>
+      </div>
+      <div class="mnx-trio">
+        <div class="mnx-kpi-cell" data-tooltip="Всего привязанных бойцов и конструктов в Свите">
+          <small>В СВИТЕ</small>
+          <b>{{minions.count}}</b>
+        </div>
+        <div class="mnx-kpi-cell is-acc" data-tooltip="Токены Свиты, размещённые на текущей сцене">
+          <small>НА СЦЕНЕ</small>
+          <b>{{minions.onSceneCount}}</b>
+        </div>
+        <div class="mnx-kpi-cell is-gold" data-tooltip="Ходят единым блоком за хозяином (−0.01 инициативы)">
+          <small>СИНХР. ИНИЦ.</small>
+          <b>{{minions.syncedCount}}</b>
+        </div>
+      </div>
+    </div>
+
+    <div class="mnx-gauge mnx-g-ops">
+      <div class="mnx-g-head">
+        <span><i class="fa-solid fa-crosshairs"></i> РАЗВЁРТЫВАНИЕ И БОЙ</span>
+      </div>
+      <div class="mnx-ops-grid">
+        {{#if minions.canEdit}}
+        <button type="button" class="mnx-btn mnx-btn-pri mnx-pick-actor cg-raw" data-tooltip="Выбрать миньона из списка Актёров мира">
+          <i class="fa-solid fa-user-plus"></i> Из Актёров
+        </button>
+        <button type="button" class="mnx-btn mnx-link-selected cg-raw" data-tooltip="Привязать выделенные сейчас токены на сцене">
+          <i class="fa-solid fa-crosshairs"></i> Выдел. токен
+        </button>
+        {{#if canCreateServitor}}
+        <button type="button" class="mnx-btn cg-raw" data-sv-retinue data-tooltip="Создать сервитора и включить в свиту">
+          <i class="fa-solid fa-microchip"></i> Сервитор
+        </button>
+        {{/if}}
+        <button type="button" class="mnx-btn mnx-btn-tac mnx-sync-combat cg-raw" {{#unless minions.hasLinks}}disabled{{/unless}} data-tooltip="Добавить токены свиты в текущий бой и выставить инициативу сразу после хозяина (−0.01)">
+          <i class="fa-solid fa-bolt"></i> В бой / Иниц.
+        </button>
+        <button type="button" class="mnx-btn mnx-btn-cmd cg-raw" data-rtx-sync-cmd {{#unless minions.hasLinks}}disabled{{/unless}} data-tooltip="Синхронизировать миньонов Свиты в Командный отряд этого персонажа и открыть Приказы">
+          <i class="fa-solid fa-bullhorn"></i> В Командование
+        </button>
+        {{/if}}
+      </div>
+    </div>
+
+    <div class="mnx-kpi" data-tooltip="Открыть расширенное отдельное окно Менеджера Миньонов">
+      <small>ОТРЯД</small>
+      <b>{{minions.onSceneCount}}<span>/{{minions.count}}</span></b>
+      <em>на сцене</em>
+      <button type="button" class="mnx-btn mnx-btn-ghost mnx-open-window cg-raw" data-tooltip="Открыть отдельное окно Менеджера Миньонов">
+        <i class="fa-solid fa-sliders"></i> Менеджер
       </button>
     </div>
   </header>
 
-  {{!-- Короткая понятная памятка (раскрыта, пока свита пуста, и свёрнута, когда миньоны уже есть) --}}
-  <details class="mnx-guide" {{#unless minions.hasLinks}}open{{/unless}}>
-    <summary class="mnx-guide-toggle"><i class="fa-solid fa-circle-question"></i> Как работает Свита — 3 шага</summary>
+  {{!-- Компактная сворачиваемая памятка (свёрнута по умолчанию, чтобы не захламлять экран) --}}
+  <details class="mnx-guide">
+    <summary class="mnx-guide-toggle"><i class="fa-solid fa-book-open"></i> Правила и управление Свитой — 3 шага</summary>
     <ol class="mnx-steps">
-      <li><b>Привяжите миньона:</b> перетащите любого Актёра прямо сюда, нажмите <em>«Из Актёров»</em> или выделите токен на сцене и нажмите <em>«Выделенный токен»</em>.</li>
+      <li><b>Привяжите миньона:</b> перетащите любого Актёра прямо на эту вкладку, нажмите <em>«Из Актёров»</em> или выделите токен на сцене и нажмите <em>«Выдел. токен»</em>.</li>
       <li><b>Настройте роль и ход:</b> выберите роль (Кибермастиф, Зверь, Телохранитель и т.д.) и оставьте галочку <em>«Иниц.»</em>, чтобы миньон ходил единым блоком за хозяином (<code>−0.01</code>).</li>
-      <li><b>Управляйте в бою:</b> кнопка <em>«В бой / Иниц.»</em> добавит токены свиты со сцены в трекер боя и синхронизирует их инициативу. На карточке: <em>Атака</em> (экипированное оружие / Бдительность), <em>Токен</em> (камера · Shift — цель), <em>Лист</em>.</li>
+      <li><b>Управляйте в бою:</b> кнопка <em>«В бой / Иниц.»</em> добавит токены свиты со сцены в трекер боя и синхронизирует их инициативу. На карточке: <em>Бросок</em> (экипированное оружие / Бдительность), <em>Токен</em> (камера · Shift — цель), <em>Лист</em>.</li>
     </ol>
   </details>
 
@@ -78,16 +112,22 @@
   </div>
   {{/if}}
 
-  {{!-- Зона перетаскивания --}}
+  {{!-- Зона перетаскивания / Сборный плацдарм (при пустой свите — выразительный пустой экран с быстрыми действиями) --}}
   {{#if minions.canEdit}}
-  <div class="mnx-drop {{#if minions.hasLinks}}is-slim{{/if}}" data-minion-drop="1">
-    <i class="fa-solid fa-hand-holding-hand"></i>
+  <div class="mnx-drop {{#if minions.hasLinks}}is-slim{{else}}is-empty-altar{{/if}}" data-minion-drop="1">
     {{#if minions.hasLinks}}
-    <span>Перетащите Актёра сюда, чтобы добавить ещё одного члена свиты</span>
+    <i class="fa-solid fa-hand-holding-hand"></i>
+    <span>Перетащите карточку Актёра сюда, чтобы добавить ещё одного члена свиты</span>
     {{else}}
-    <div>
-      <b>Свита пока пуста</b>
-      <small>Перетащите карточку Актёра из боковой панели сюда или нажмите «Из Актёров» выше</small>
+    <span class="mnx-altar-crest" aria-hidden="true"><i class="fa-solid fa-chess-rook"></i></span>
+    <b class="mnx-altar-title">Свита не сформирована</b>
+    <small class="mnx-altar-hint">Перетащите карточку Актёра из боковой панели прямо сюда или соберите отряд кнопками ниже</small>
+    <div class="mnx-altar-acts">
+      <button type="button" class="mnx-btn mnx-btn-pri mnx-pick-actor cg-raw"><i class="fa-solid fa-user-plus"></i> Выбрать из Актёров</button>
+      <button type="button" class="mnx-btn mnx-link-selected cg-raw"><i class="fa-solid fa-crosshairs"></i> Привязать выделенный токен</button>
+      {{#if canCreateServitor}}
+      <button type="button" class="mnx-btn cg-raw" data-sv-retinue><i class="fa-solid fa-microchip"></i> Собрать Сервитора</button>
+      {{/if}}
     </div>
     {{/if}}
   </div>

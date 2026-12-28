@@ -603,6 +603,7 @@ const ARCH_KEY_BY_ID = Object.freeze({
   praetorian: "necPraetorian",
   canoptek_overseer: "necCanoptekOverseer",
   envoy: "necExile",
+  court_envoy: "necExile",
   nomarch: "necFlayedNoble",
 });
 
@@ -612,6 +613,7 @@ export const NECRON_ARCHETYPES_MAP = Object.freeze(
       const key = ARCH_KEY_BY_ID[a.id] || `nec_${a.id}`;
       const charBonus = {};
       for (const [ck, cv] of Object.entries(a.stats || {})) charBonus[ck] = cv;
+      const traitText = [a.traitTier1, a.traitTier2].filter(Boolean).join("\n");
       return [key, {
         id: a.id,
         key,
@@ -632,11 +634,11 @@ export const NECRON_ARCHETYPES_MAP = Object.freeze(
         skills: (a.skills || []).join(", "),
         talents: (a.talents || []).join(", "),
         gear: (a.gear || []).join(", "),
-        trait: a.traitName ? `${a.traitName}: ${a.traitTier1 || ""}` : "",
+        trait: a.traitName ? { name: a.traitName, benefit: traitText, description: traitText } : null,
         extraTraits: a.extraTraits || [],
         casteStep: a.casteStep || null,
         img: a.img,
-        desc: `${a.role || ""}. ${a.traitName ? `${a.traitName}: ${a.traitTier1 || ""}` : ""}`.trim(),
+        desc: String(a.role || "").trim(),
         source: NECRON_SRC,
         book: "necrons",
       }];

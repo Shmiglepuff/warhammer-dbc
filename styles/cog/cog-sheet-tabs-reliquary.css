@@ -2493,3 +2493,283 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-g-h
   gap: 4px !important;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   ВКЛАДКА «СВИТА И МИНЬОНЫ» — ПАНОРАМНЫЙ КОМАНДНЫЙ РЕЛИКВАРИЙ (как ТЕХ/ПСИ)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-ticker {
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
+  height: 15px;
+  opacity: 0.34;
+  color: var(--cs-acc, #5bf0a8);
+  font-family: var(--cs-f-num, var(--wf-data, monospace));
+  font-size: calc(10px + var(--wfz, 0px));
+  letter-spacing: 2px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+          mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-hero {
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr) minmax(0, 1.35fr) 124px;
+  gap: 10px;
+  align-items: stretch;
+  padding: 10px;
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image: var(--cs-panel-url) 76 fill / 9px stretch !important;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.45) 55%, rgba(0, 0, 0, 0.35)),
+    var(--cs-header-url) center / 100% 100% no-repeat !important;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.68) !important;
+}
+@container (max-width: 780px) {
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-hero {
+    grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi {
+    grid-column: 1 / -1;
+    flex-direction: row !important;
+    justify-content: space-between;
+    padding: 6px 12px !important;
+  }
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-dial-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-dial {
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / contain no-repeat !important;
+  border: none !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.90)) drop-shadow(0 0 10px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-dial i {
+  font-size: 32px;
+  color: var(--cs-rim-hi, #e8ca82);
+  text-shadow: 0 2px 8px #000, 0 0 12px var(--cs-glow);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-dial-tag {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: calc(10px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cs-rim-hi);
+  text-shadow: 0 1px 4px #000;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-gauge {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 10px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) !important;
+  border-image-slice: var(--rt-auspex-well-slice, 38 44 38 44) fill !important;
+  border-image-width: 6px 9px !important;
+  border-image-repeat: stretch !important;
+  background:
+    radial-gradient(ellipse at 30% 42%, color-mix(in srgb, var(--cs-acc) 12%, transparent), transparent 72%),
+    color-mix(in srgb, var(--cs-bg-0) 84%, transparent) !important;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.78) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-g-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--cs-f-ui, "WH Cuprum", sans-serif);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-g-head i { color: var(--cs-acc); margin-right: 3px; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-status-tag {
+  padding: 1px 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--cs-muted);
+  border: 2px solid transparent;
+  border-image: var(--cs-mini-plate-url) var(--cs-mini-plate-slice, 38 46 38 46) fill / 2px 4px stretch;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-status-tag.is-on { color: var(--cs-acc-hi); }
+
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 4px;
+  border: 1px solid transparent;
+  border-image: var(--cs-well-slot-url) 26 32 26 32 fill / 4px 6px stretch;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi-cell small {
+  font-size: 8.8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--cs-muted);
+  text-align: center;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi-cell b {
+  font-family: var(--cs-f-num);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--cs-ink-hi);
+  text-shadow: 0 1px 4px #000;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi-cell.is-acc b { color: var(--cs-acc-hi); text-shadow: 0 0 8px var(--cs-glow); }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi-cell.is-gold b { color: var(--cs-rim-hi); }
+
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-ops-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-btn {
+  height: auto !important;
+  min-height: 26px !important;
+  padding: 3px 9px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-radius: 0 !important;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(11px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-btn:hover:not(:disabled) {
+  filter: brightness(1.2) drop-shadow(0 0 6px var(--cs-glow));
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-btn-pri {
+  color: var(--cs-acc-hi) !important;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--cs-acc) 35%, transparent));
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-btn-tac,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-btn-cmd {
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 10px !important;
+  border: 7px solid transparent !important;
+  border-image: var(--cs-codex-kpi-url) 54 60 54 60 fill / 7px 8px stretch !important;
+  background: transparent !important;
+  text-align: center;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi > small {
+  font-family: var(--cs-f-num);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--cs-rim-hi);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi > b {
+  font-family: var(--cs-f-num);
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--cs-ink-hi);
+  text-shadow: 0 2px 6px #000, 0 0 10px var(--cs-glow);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi > b span {
+  font-size: 14px;
+  color: var(--cs-muted);
+  text-shadow: none;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-kpi > em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--cs-muted);
+}
+
+/* Выразительный Реликвийный плацдарм, когда Свита пуста (как .tcx-empty / .pcx-empty) */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-drop.is-empty-altar {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 6px !important;
+  padding: 26px 18px !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--cs-acc) 14%, transparent), transparent 64%),
+    color-mix(in srgb, var(--cs-bg-0) 88%, transparent) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-altar-crest {
+  width: 48px;
+  height: 48px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / contain no-repeat;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 8px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-altar-crest i {
+  font-size: 19px;
+  color: var(--cs-rim-hi);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-altar-title {
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(14px + var(--wfz2, 0px)) !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-altar-hint {
+  max-width: 440px;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-altar-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-hp-bar {
+  height: 9px !important;
+  padding: 2px !important;
+  border: 2px solid transparent !important;
+  border-image: var(--cs-bar-track-url) 12 20 12 20 fill / 2px 5px stretch !important;
+  background: transparent !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-act {
+  height: auto !important;
+  min-height: 25px !important;
+  padding: 2px 8px !important;
+  border: 3px solid transparent !important;
+  border-left-width: 5px !important;
+  border-right-width: 5px !important;
+  border-image: var(--rt-chat-btn-url) var(--rt-chat-btn-slice, 30 44 30 44) fill / 3px 5px stretch !important;
+  background: transparent !important;
+}
+
+

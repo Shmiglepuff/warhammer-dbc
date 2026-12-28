@@ -509,5 +509,27 @@ describe("Инварианты шаблонов и ассетов", () => {
     assert.equal(creationGearDocAllowed(needles, { kind: "gear", rarity: 4 }, necCtx, ["Ассасин и Культ Смерти"]), false);
     assert.equal(creationGearDocAllowed(carapace, { kind: "armor", rarity: 4 }, necCtx, ["Корбук DoomBC"]), false);
     assert.equal(creationGearDocAllowed(gauss, { kind: "gear", rarity: 4 }, necCtx, ["Liber Aeternum"]), true);
+
+    // Все архетипы Некронов имеют объектную черту { name, benefit, description } (нет пустой звёздочки в CharGen)
+    const { NECRON_ARCHETYPES_MAP } = await import("../module/constants/necrons/chargen.mjs");
+    assert.ok(NECRON_ARCHETYPES_MAP.necExile, "Придворный Эмиссар (court_envoy) мапится на necExile");
+    for (const [k, a] of Object.entries(NECRON_ARCHETYPES_MAP)) {
+      assert.equal(typeof a.trait, "object", `Архетип ${k} должен иметь объектный trait`);
+      assert.ok(a.trait?.name && a.trait?.description && a.trait?.benefit, `Архетип ${k} должен иметь непустые name/benefit/description`);
+    }
+
+    // Сортировка Архива Криптекологии работает по всем 6 режимам
+    const { sortCryptekArchivePowers } = await import("../module/necrons/cryptek-tab.mjs");
+    const sample = [
+      { id: "a", discipline: "plasmancy", name: "Яркий Луч", cr: 3, xp: 400, cost: 2, process: 0 },
+      { id: "b", discipline: "general",   name: "Альфа-Скан", cr: 1, xp: 100, cost: 1, process: 1 },
+      { id: "c", discipline: "general",   name: "Бета-Импульс", cr: 2, xp: 250, cost: 0, process: 0 }
+    ];
+    assert.deepEqual(sortCryptekArchivePowers(sample, "disc-cr").map(x => x.id), ["b", "c", "a"]);
+    assert.deepEqual(sortCryptekArchivePowers(sample, "cr-asc").map(x => x.id), ["b", "c", "a"]);
+    assert.deepEqual(sortCryptekArchivePowers(sample, "cr-desc").map(x => x.id), ["a", "c", "b"]);
+    assert.deepEqual(sortCryptekArchivePowers(sample, "xp-asc").map(x => x.id), ["b", "c", "a"]);
+    assert.deepEqual(sortCryptekArchivePowers(sample, "cost-asc").map(x => x.id), ["c", "b", "a"]);
+    assert.deepEqual(sortCryptekArchivePowers(sample, "name-asc").map(x => x.id), ["b", "c", "a"]);
   });
 });

@@ -1,7 +1,7 @@
 // module/necrons/tab-render.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  HTML-рендер выделенной вкладки «ГРОБНИЦА» (Некроны) и «НЕКРОКУЗНЯ» (Некрокузнец).
-//  Полностью соответствует «Liber Aeternum».
+//  Единая реликвийная архитектура на уровне вкладок «ПСИ» и «ТЕХ» · «Liber Aeternum».
 // ════════════════════════════════════════════════════════════════════════
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
@@ -22,11 +22,154 @@ const DYNASTY_CREST_IDS = new Set([
   "ithakas", "maynarkh", "mephrit", "nephrekh", "nihilakh", "novokh",
   "ogdobekh", "oruscar", "outsider", "sautekh", "szarekhan", "thokt"
 ]);
+const STAGE_SHORT = ["Расхититель", "Секреты", "Энграмма", "Реконструкция", "Фазирование", "Вечность"];
 
 function dynastyCrestUrl(dyn) {
   const id = String(dyn?.id || "").toLowerCase();
   if (DYNASTY_CREST_IDS.has(id)) return `systems/warhammer-dbc/assets/necrons/dynasties/${id}.webp`;
   return `${NICO}/ic-dynasty.webp`;
+}
+
+function renderNecrosmithHero(actor) {
+  const stg = necroStage(actor);
+  const carrier = necrosmithCarrier(actor);
+  const st = hackState(actor);
+  const maxSlaves = slaveLimit(actor);
+  const ib = Math.max(1, ch(actor, "int", "bonus"));
+  const isS5 = stg >= 5;
+  const slotsMax = isS5 ? 6 : (stg >= 1 ? 4 : 0);
+  const carrierShort = carrier === "astartes" ? "Панцирный Контур" : "Фрейм Гробниц";
+  const stagePips = NECRO_STAGES.map(s => {
+    const cls = s.stage < stg ? "is-reserved" : s.stage === stg ? "is-avail" : "is-spent";
+    return `<i class="crp-pip ${cls}" data-tooltip="Стадия ${s.stage}: ${esc(s.name)}"></i>`;
+  }).join("");
+
+  return `
+    <div class="ncr-ticker" aria-hidden="true"><span>◈ TOMBSPLICE // NECRODERMIS-FORGE // STAGE-0${stg} // ${esc(carrierShort.toUpperCase())} // RANGE ${ib * 3}M // LIBER AETERNUM ◈ TOMBSPLICE // NECRODERMIS-FORGE // STAGE-0${stg} // RANGE ${ib * 3}M</span></div>
+    <header class="ncr-hero is-smith-hero">
+      <div class="crp-dial-col">
+        <div class="crp-dial" data-tooltip="Некрокузнец · Расхититель Гробниц (${esc(carrierShort)})">
+          <img src="${NICO}/ic-canoptek.webp" alt="" decoding="async" onerror="this.src='systems/warhammer-dbc/assets/elite-icons/elite-necron.webp'"/>
+        </div>
+        <span class="ncr-dial-tag">${esc(carrierShort)}</span>
+      </div>
+
+      <div class="crp-gauge crp-g-nodal">
+        <div class="crp-g-head">
+          <span>${gi("circuitry")} СТАДИЯ ПУТИ</span>
+          <div class="ncr-stage-ctrls">
+            <button type="button" class="ncr-mini-btn" data-ncr="stage-dn" ${stg <= 0 ? "disabled" : ""} data-tooltip="Откатить Стадию"><i class="fa-solid fa-minus"></i></button>
+            <button type="button" class="ncr-mini-btn" data-ncr="stage-up" ${stg >= 5 ? "disabled" : ""} data-tooltip="Пройти следующую Стадию (+1d5 Безумия, автовыдача черт Liber Aeternum)"><i class="fa-solid fa-plus"></i></button>
+          </div>
+        </div>
+        <div class="crp-g-read">
+          <strong class="crp-slot-num">${stg}</strong>
+          <span class="crp-slash">/</span>
+          <strong class="crp-slot-max">5</strong>
+          <small class="crp-read-meta">${esc(STAGE_SHORT[stg] || "")}</small>
+        </div>
+        <div class="crp-pips">${stagePips}</div>
+      </div>
+
+      <div class="crp-gauge crp-g-proc">
+        <div class="crp-g-head">
+          <span>${gi("metal-bar")} ЖИВОЙ МЕТАЛЛ И СЕТЬ</span>
+          <div class="ncr-stage-ctrls">
+            <button type="button" class="ncr-mini-btn" data-ncr="lm-delta" data-d="-1" ${stg < 1 ? "disabled" : ""} data-tooltip="Списать 1 ЖМ"><i class="fa-solid fa-minus"></i></button>
+            <button type="button" class="ncr-mini-btn" data-ncr="lm-delta" data-d="1" ${stg < 1 ? "disabled" : ""} data-tooltip="Добавить 1 ЖМ"><i class="fa-solid fa-plus"></i></button>
+          </div>
+        </div>
+        <div class="crp-dual-read">
+          <div class="crp-mini-stat" data-tooltip="Запас Живого Металла (открывается на Стадии 1)">
+            <small>ЖИВОЙ МЕТАЛЛ</small>
+            <b>${st.livingMetal} <span>ЖМ</span></b>
+          </div>
+          <div class="crp-mini-stat is-cyan" data-tooltip="Порабощённые конструкты некронов">
+            <small>КОНСТРУКТЫ</small>
+            <b>${st.slaves.length} <span>/ ${maxSlaves}</span></b>
+          </div>
+        </div>
+        <div class="ncr-hero-subpills">
+          <span>R1: <b>2</b></span><span>R2: <b>4</b></span><span>R3: <b>8</b></span><span>R4: <b>14</b></span>
+        </div>
+      </div>
+
+      <div class="crp-kpi" data-tooltip="Дальность Взломанного Протокола (I.b × 3 м) · Слоты Гл. VI: ${slotsMax}">
+        <small>ВЗЛОМ · СЛОТЫ ${slotsMax}</small>
+        <b>${ib * 3}<small>м</small></b>
+        <em>AP 14 · Unn 4</em>
+        <button type="button" class="ncr-btn ncr-btn-sm" data-ncr="open-codex" data-sec="necrosmith">${gi("book-cover")}Кодекс</button>
+      </div>
+    </header>`;
+}
+
+function renderTombHero(actor) {
+  const f = necronFlags(actor);
+  const dyn = getDynasty(f.dynasty);
+  const sh = getShellGrade(f.shellId);
+  const mach = actorMachineRating(actor);
+  const superAp = actorSuperArmour(actor);
+  const maxEp = computeMaxEternityPoints(actor);
+  const curEp = Number(actor.system?.fate?.value) || 0;
+  const haywire = Number(actor.flags?.["warhammer-dbc"]?.necron?.haywire) || 0;
+  const heroCrest = dyn ? dynastyCrestUrl(dyn) : "systems/warhammer-dbc/assets/elite-icons/elite-necron.webp";
+
+  const epPips = Array.from({ length: Math.max(1, maxEp) }, (_, i) =>
+    `<i class="crp-pip ${i < curEp ? "is-reserved" : "is-spent"}" data-tooltip="Очко Вечности"></i>`
+  ).join("");
+
+  return `
+    <div class="ncr-ticker" aria-hidden="true"><span>◈ LIBER AETERNUM // ${esc((dyn?.name || "БЕЗ ДИНАСТИИ").toUpperCase())} // MACHINE ${mach} // LIVING-METAL ${esc(sh.livingMetal)} // ETERNITY ${curEp}/${maxEp} ◈ LIBER AETERNUM // NECRODERMIS-CORE // MACHINE ${mach}</span></div>
+    <header class="ncr-hero is-tomb-hero" style="--ncr-dyn:${esc(dyn?.accent || "#2ce67a")}">
+      <div class="crp-dial-col">
+        <div class="crp-dial is-dynasty" data-tooltip="${esc(dyn ? `${dyn.name} · ${dyn.codeName || ""}` : "Выберите Династию ниже")}">
+          <img src="${heroCrest}" alt="" decoding="async" onerror="this.src='systems/warhammer-dbc/assets/elite-icons/elite-necron.webp'"/>
+        </div>
+        <span class="ncr-dial-tag">${esc(dyn ? dyn.name.replace(/^Династия\s+/i, "") : "Некрон")}</span>
+      </div>
+
+      <div class="crp-gauge crp-g-nodal">
+        <div class="crp-g-head">
+          <span>${gi("crowned-skull")} ОБОЛОЧКА И РЕГЕН</span>
+          <button type="button" class="ncr-btn ncr-btn-sm" data-ncr="living-metal" data-tooltip="Бросить регенерацию Живого Металла (${esc(sh.livingMetal)})">↻ ${esc(sh.livingMetal)}</button>
+        </div>
+        <div class="crp-dual-read">
+          <div class="crp-mini-stat" data-tooltip="Броня Machine (и Сверхброня, если есть)">
+            <small>MACHINE / AP</small>
+            <b>${mach}${superAp ? ` <span>СБ ${superAp}</span>` : ""}</b>
+          </div>
+          <div class="crp-mini-stat is-cyan" data-tooltip="Слоты модулей Гл. VI">
+            <small>СЛОТЫ ГЛ. VI</small>
+            <b>${sh.slots}${sh.quantumHull ? ` <span>КЩ</span>` : ""}</b>
+          </div>
+        </div>
+        <div class="ncr-hero-subpills">
+          <span class="${f.antiRegenLocked ? "is-bad" : ""}">${f.antiRegenLocked ? "АНТИРЕГЕН БЛОК" : "Реген активен"}</span>
+          <span class="${haywire ? "is-bad" : ""}">ЭМИ: <b>${haywire}</b></span>
+        </div>
+      </div>
+
+      <div class="crp-gauge crp-g-proc">
+        <div class="crp-g-head">
+          <span>${gi("atom")} ОЧКИ ВЕЧНОСТИ</span>
+          <button type="button" class="ncr-btn ncr-btn-sm" data-ncr="eternity-spend" data-tooltip="Потратить Очки Вечности (11 действий по порогам Inf)">Потратить</button>
+        </div>
+        <div class="crp-g-read">
+          <strong class="crp-slot-num is-gold">${curEp}</strong>
+          <span class="crp-slash">/</span>
+          <strong class="crp-slot-max">${maxEp}</strong>
+          <small class="crp-read-meta">не сжигаются · Inf.b</small>
+        </div>
+        <div class="crp-pips">${epPips}</div>
+      </div>
+
+      <div class="crp-kpi" data-tooltip="${esc(actor.system?.archetype || "Некрон")} · ${esc(sh.name)}">
+        <small>ГРОБНИЦА</small>
+        <b class="ncr-kpi-sm">${esc(sh.livingMetal)}</b>
+        <em>${esc(actor.system?.archetype || "Некрон")}</em>
+        <button type="button" class="ncr-btn ncr-btn-sm" data-ncr="open-codex" data-sec="overview">${gi("book-cover")}Кодекс</button>
+      </div>
+    </header>`;
 }
 
 function renderNecrosmithCards(actor) {
@@ -40,13 +183,11 @@ function renderNecrosmithCards(actor) {
   const isS5 = stg >= 5;
   const resTag = isS5 ? "◈" : "⚙";
   const carrierTitle = carrier === "astartes" ? "Панцирный Контур (Астартес · не Фрейм)" : "Фрейм Расхитителя Гробниц (Человек)";
-  const carrierShort = carrier === "astartes" ? "Панцирный Контур" : "Фрейм Гробниц";
   const carrierText = carrier === "astartes" ? NECRO_CARAPACE_TEXT : NECRO_FRAME_TEXT;
   const slotsMax = isS5 ? 6 : (stg >= 1 ? 4 : 0);
-  const clawsStr = stg >= 5 ? "2d10+10 E · Pen 10 · PF 1–90" : stg >= 3 ? "2d10+6 E · Pen 7 · PF" : stg >= 1 ? "1d10+5 E · Pen 5 · RS" : "Не пробуждены";
+  const clawsStr = stg >= 5 ? "2d10+10 E · Pen 10 · PF" : stg >= 3 ? "2d10+6 E · Pen 7 · PF" : stg >= 1 ? "1d10+5 E · Pen 5 · RS" : "Не пробуждены";
   const progressPct = Math.round((stg / 5) * 100);
 
-  const STAGE_SHORT = ["Расхититель", "Секреты", "Энграмма", "Реконструкция", "Фазирование", "Вечность"];
   const rail = NECRO_STAGES.map(s => {
     const cls = s.stage < stg ? "done" : s.stage === stg ? "cur" : "locked";
     const shortName = STAGE_SHORT[s.stage] || s.name.split(" ").pop();
@@ -71,7 +212,6 @@ function renderNecrosmithCards(actor) {
       <button type="button" class="ncr-chip-act" data-ncr="slave-del" data-i="${i}" data-tooltip="Освободить / уничтожен"><i class="fa-solid fa-xmark"></i></button>
     </span>`).join("");
 
-  // Разбиваем действия Некрокузнеца на две осмысленные тактические группы вместо плоской кучи кнопок
   const hijackBtns = [
     `<button type="button" class="ncr-act-tile is-primary" data-ncr="necro-protocol" data-tooltip="Двурежимный Взломанный Протокол (Боевой Троян 3 режима / Порабощение в ${ib * 3} м)">
       <span class="ncr-tile-ico">${gi("circuitry")}</span>
@@ -143,7 +283,7 @@ function renderNecrosmithCards(actor) {
   if (stg >= 4) {
     const ritesHtml = NECROSMITH_RITES.map(r => {
       const locked = stg === 4 && r.cr > 2;
-      return `<div class="ncr-arc-card ${locked ? "is-locked" : ""}">
+      return `<article class="ncr-well-card ncr-arc-card ${locked ? "is-locked" : ""}">
         <div class="ncr-arc-top">
           <div class="ncr-arc-title">
             <b>${esc(r.name)}</b>
@@ -154,12 +294,12 @@ function renderNecrosmithCards(actor) {
         </div>
         <div class="ncr-arc-meta">${esc(r.action)} · ${esc(r.range)} · ${esc(isS5 ? r.testS5 : r.testS4)}</div>
         <p class="ncr-arc-desc">${esc(r.desc)}</p>
-      </div>`;
+      </article>`;
     }).join("");
-    ritesCard = `<article class="ncr-card ncr-card-wide">
-      <header class="ncr-card-head">
+    ritesCard = `<article class="ncr-panel ncr-card-wide">
+      <header class="ncr-sec-bar">
         <h3>${gi("lightning-helix")} Похищенные Таинства <span class="ncr-head-cnt">${NECROSMITH_RITES.length}</span></h3>
-        <span class="ncr-meta">${isS5 ? "CR 3 Реактор" : "CR 2 Гибрид ⚙/⚡"} · Доступ к 7 Дисциплинам Гл. IV: CR 1–${isS5 ? "3" : "2"} (×2 XP)</span>
+        <span class="ncr-meta">${isS5 ? "CR 3 Реактор" : "CR 2 Гибрид ⚙/⚡"} · Гл. IV: CR 1–${isS5 ? "3" : "2"} (×2 XP)</span>
       </header>
       ${s5ReactorBar}
       <div class="ncr-arc-grid">${ritesHtml}</div>
@@ -167,15 +307,10 @@ function renderNecrosmithCards(actor) {
   }
 
   return `
-    <article class="ncr-card ncr-card-wide ncr-card-stages">
-      <header class="ncr-card-head">
+    <article class="ncr-panel ncr-card-wide ncr-card-stages">
+      <header class="ncr-sec-bar">
         <h3>${gi("circuitry")} Пять Стадий Расхитителя Гробниц</h3>
-        <div class="ncr-stage-ctrls">
-          <span class="ncr-carrier-badge" data-tooltip="${esc(carrierTitle)}">${esc(carrierShort)}</span>
-          <button type="button" class="ncr-mini-btn" data-ncr="stage-dn" ${stg <= 0 ? "disabled" : ""} data-tooltip="Откатить Стадию"><i class="fa-solid fa-minus"></i></button>
-          <span class="ncr-stage-pill">Стадия ${stg}/5</span>
-          <button type="button" class="ncr-mini-btn" data-ncr="stage-up" ${stg >= 5 ? "disabled" : ""} data-tooltip="Пройти следующую Стадию (+1d5 Безумия, автовыдача черт Liber Aeternum)"><i class="fa-solid fa-plus"></i></button>
-        </div>
+        <span class="ncr-head-cnt">Стадия ${stg}/5</span>
       </header>
       <div class="ncr-rail-wrap">
         <div class="ncr-rail-track"><i style="width:${progressPct}%"></i></div>
@@ -188,24 +323,24 @@ function renderNecrosmithCards(actor) {
         <div class="ncr-stat-box"><small>Дальность взлома</small><b>${ib * 3} м</b></div>
       </div>
       <div class="ncr-stage-callout">
-        <div class="ncr-stage-now">
+        <div class="ncr-well-card ncr-stage-now">
           <span class="ncr-stage-kicker">ТЕКУЩАЯ СТАДИЯ ${stg}</span>
           <b>${esc(curStage.name)}</b>
           <p>${esc(curStage.gain)}</p>
         </div>
         ${nextStage
-          ? `<div class="ncr-stage-next"><span class="ncr-stage-kicker">СЛЕДУЮЩАЯ · ${nextStage.xp} XP</span><b>${esc(nextStage.name)}</b><p>${esc(nextStage.req)}</p></div>`
-          : `<div class="ncr-stage-next is-max"><span class="ncr-stage-kicker">ВЕРШИНА ПУТИ</span><b>Идеал Вечности</b><p>Полный Механический Статус Некрона и Нодальный Реактор CR 3.</p></div>`}
+          ? `<div class="ncr-well-card ncr-stage-next"><span class="ncr-stage-kicker">СЛЕДУЮЩАЯ · ${nextStage.xp} XP</span><b>${esc(nextStage.name)}</b><p>${esc(nextStage.req)}</p></div>`
+          : `<div class="ncr-well-card ncr-stage-next is-max"><span class="ncr-stage-kicker">ВЕРШИНА ПУТИ</span><b>Идеал Вечности</b><p>Полный Механический Статус Некрона и Нодальный Реактор CR 3.</p></div>`}
       </div>
       <details class="ncr-frame-box"><summary>${esc(carrierTitle)} — правила и ограничения</summary><p>${esc(carrierText)}</p><p><b>Капы и правила:</b> ${esc(NECRO_RULES.caps)} ${esc(NECRO_RULES.cyber)}</p></details>
     </article>
 
-    <article class="ncr-card ncr-card-console">
-      <header class="ncr-card-head">
+    <article class="ncr-panel ncr-card-console">
+      <header class="ncr-sec-bar">
         <h3>${gi("crossed-chains")} Консоль Порабощения</h3>
-        <span class="ncr-meta ${st.slaves.length ? "is-on" : ""}">Конструкты: <b>${st.slaves.length}/${maxSlaves}</b>${st.masked ? " · Маскировка" : ""}</span>
+        <span class="ncr-head-cnt">${st.slaves.length}/${maxSlaves}</span>
       </header>
-      <div class="ncr-roster-box">
+      <div class="ncr-well-card ncr-roster-box">
         ${hackingChips ? `<div class="ncr-chips">${hackingChips}</div>` : ""}
         ${slaveChips ? `<div class="ncr-chips">${slaveChips}</div>` : (!hackingChips ? `<p class="ncr-hint">Отметьте конструкт некронов целью (T, дистанция ${ib * 3} м) и запустите «Взломанный Протокол».</p>` : "")}
       </div>
@@ -214,10 +349,10 @@ function renderNecrosmithCards(actor) {
       ${phaseBtns.length ? `<div class="ncr-sublbl">Фазовые манёвры и реконструкция</div><div class="ncr-tile-grid">${phaseBtns.join("")}</div>` : ""}
     </article>
 
-    <article class="ncr-card ncr-card-forge">
-      <header class="ncr-card-head">
+    <article class="ncr-panel ncr-card-forge">
+      <header class="ncr-sec-bar">
         <h3>${gi("metal-bar")} Горнило Живого Металла</h3>
-        <span class="ncr-meta">${stg >= 1 ? "Активно · Ковка Некродермиса" : "Откроется на Стадии 1"}</span>
+        <span class="ncr-meta">${stg >= 1 ? "Ковка Некродермиса" : "Стадия 1+"}</span>
       </header>
       <div class="ncr-lm-hero">
         <div class="ncr-lm-readout">
@@ -257,8 +392,6 @@ function renderTombCoreCards(actor) {
   const f = necronFlags(actor);
   const dyn = getDynasty(f.dynasty);
   const sh = getShellGrade(f.shellId);
-  const mach = actorMachineRating(actor);
-  const superAp = actorSuperArmour(actor);
   const maxEp = computeMaxEternityPoints(actor);
   const curEp = Number(actor.system?.fate?.value) || 0;
   const haywire = Number(actor.flags?.["warhammer-dbc"]?.necron?.haywire) || 0;
@@ -279,34 +412,29 @@ function renderTombCoreCards(actor) {
   const dsStage = currentCurseStage(NECRON_DESTROYER_STAGES, f.destroyer);
 
   return `
-    <section class="ncr-tomb-kpis">
-      <div class="ncr-stat-box"><small>Machine / Броня</small><b>${mach}${superAp ? ` · СБ ${superAp}` : ""}</b></div>
-      <div class="ncr-stat-box"><small>Живой Металл</small><b>${esc(sh.livingMetal)} / ход</b></div>
-      <div class="ncr-stat-box"><small>Слоты Гл. VI</small><b>${sh.slots}${sh.quantumHull ? " · Кв. Щит" : ""}</b></div>
-      <div class="ncr-stat-box is-gold"><small>Очки Вечности</small><b>${curEp} / ${maxEp}</b></div>
-    </section>
-
-    <article class="ncr-card">
-      <header class="ncr-card-head">
+    <article class="ncr-panel">
+      <header class="ncr-sec-bar">
         <h3>${gi("crowned-skull")} Династия, Оболочка и Реанимация</h3>
-        <select class="ncr-dynasty-select">
-          <option value="">— Выберите Династию / Путь (15) —</option>
-          ${groupOpts("great", "6 Великих Династий")}
-          ${groupOpts("special", "5 Особых Династий")}
-          ${groupOpts("nondynastic", "4 Пути Вне Династий")}
-        </select>
       </header>
-      ${dyn ? `<div class="ncr-dyn-info is-with-crest" style="--ncr-dyn:${esc(dyn.accent || "#2ce67a")}">
+      <div class="ncr-select-grid is-3">
+        <label class="ncr-fld"><span>Династия / Путь</span>
+          <select class="ncr-select ncr-dynasty-select">
+            <option value="">— Выберите (15) —</option>
+            ${groupOpts("great", "6 Великих Династий")}
+            ${groupOpts("special", "5 Особых Династий")}
+            ${groupOpts("nondynastic", "4 Пути Вне Династий")}
+          </select>
+        </label>
+        <label class="ncr-fld"><span>Оболочка некродермиса</span><select class="ncr-select ncr-shell-select">${shellOpts}</select></label>
+        <label class="ncr-fld"><span>Текучесть формы</span><select class="ncr-select ncr-flowing-select">${flowOpts}</select></label>
+      </div>
+      ${dyn ? `<div class="ncr-well-card ncr-dyn-info is-with-crest" style="--ncr-dyn:${esc(dyn.accent || "#2ce67a")}">
         <img class="ncr-dyn-crest" src="${dynastyCrestUrl(dyn)}" alt="" decoding="async"/>
         <div>
           <div class="ncr-dyn-title">${esc(dyn.name)} · <small>${esc(dyn.codeName || "")}</small></div>
           <p>${esc(dyn.code || "")}</p>
         </div>
       </div>` : `<p class="ncr-hint">Выберите одну из 15 Династий / Путей Liber Aeternum для Кодекса Династии и любимого Командного Протокола.</p>`}
-      <div class="ncr-select-grid">
-        <label class="ncr-fld"><span>Оболочка некродермиса</span><select class="ncr-select ncr-shell-select">${shellOpts}</select></label>
-        <label class="ncr-fld"><span>Текучесть формы</span><select class="ncr-select ncr-flowing-select">${flowOpts}</select></label>
-      </div>
       <div class="ncr-sublbl">Протоколы Живого Металла и выживания</div>
       <div class="ncr-tile-grid is-compact">
         <button type="button" class="ncr-act-tile is-primary" data-ncr="living-metal" data-tooltip="Начало хода: Живой Металл (${esc(sh.livingMetal)}, кап +4)">
@@ -338,15 +466,15 @@ function renderTombCoreCards(actor) {
       </div>
     </article>
 
-    <article class="ncr-card">
-      <header class="ncr-card-head">
+    <article class="ncr-panel">
+      <header class="ncr-sec-bar">
         <h3>${gi("skull-crossed-bones")} Четыре Проклятия Биопереноса</h3>
         <button type="button" class="ncr-btn ncr-btn-sm" data-ncr="dysphorakh" data-tooltip="Тест Дисфорака (I +0; при провале игрок выбирает реакцию)">${gi("third-eye")}Дисфорак (I +0)</button>
       </header>
       <div class="ncr-dysph-note">
         <span><b>Дисфорак:</b> фантомная память о плоти и дыхании. При триггере — тест <b>I +0</b>; провал даёт выбор реакции без потери воли.</span>
       </div>
-      <div class="ncr-curse-row">
+      <div class="ncr-well-card ncr-curse-row">
         <div class="ncr-curse-top">
           <span><b>Вирус Свежевателя</b> <em class="ncr-curse-stage">${esc(flStage?.name || "Чист")}</em></span>
           <div class="ncr-lm-acts">
@@ -358,7 +486,7 @@ function renderTombCoreCards(actor) {
         <div class="ncr-curse-bar"><i style="width:${f.flayer}%"></i><span class="ncr-ctick" style="left:25%"></span><span class="ncr-ctick" style="left:50%"></span><span class="ncr-ctick" style="left:75%"></span></div>
         ${flStage?.effect ? `<small class="ncr-curse-fx">${esc(flStage.effect)}</small>` : ""}
       </div>
-      <div class="ncr-curse-row">
+      <div class="ncr-well-card ncr-curse-row">
         <div class="ncr-curse-top">
           <span><b>Помрачение Уничтожителя</b> <em class="ncr-curse-stage">${esc(dsStage?.name || "Чист")}</em></span>
           <div class="ncr-lm-acts">
@@ -370,7 +498,7 @@ function renderTombCoreCards(actor) {
         <div class="ncr-curse-bar is-dest"><i style="width:${f.destroyer}%"></i><span class="ncr-ctick" style="left:25%"></span><span class="ncr-ctick" style="left:50%"></span><span class="ncr-ctick" style="left:75%"></span></div>
         ${dsStage?.effect ? `<small class="ncr-curse-fx">${esc(dsStage.effect)}</small>` : ""}
       </div>
-      <div class="ncr-curse-row">
+      <div class="ncr-well-card ncr-curse-row">
         <div class="ncr-curse-top">
           <span><b>Деградация Энграмм</b> <em class="ncr-curse-stage">Причуд: ${f.quirks.length}</em></span>
           <div class="ncr-lm-acts">
@@ -394,23 +522,23 @@ function renderCommandProtocolsCard(actor) {
   const rows = NECRON_COMMAND_PROTOCOLS.filter(p => !f.protocols.length || f.protocols.includes(p.id)).map(p => {
     const isFav = dyn?.favoriteProtocol === p.id;
     const isAct = active?.id === p.id;
-    return `<div class="ncr-proto-row ${isFav ? "is-fav" : ""} ${isAct ? "is-act" : ""}">
+    return `<article class="ncr-well-card ncr-proto-row ${isFav ? "is-fav" : ""} ${isAct ? "is-act" : ""}">
       <div class="ncr-proto-main">
         <b>${esc(p.name)}${isFav ? ` <span class="ncr-tag-dyn">Дир. II авто</span>` : ""}${isAct ? ` <span class="ncr-tag-act">АКТИВЕН</span>` : ""}</b>
         <small><b>I:</b> ${esc(p.dir1)}<br/><b>II:</b> ${esc(p.dir2)}</small>
       </div>
       <button type="button" class="ncr-btn ncr-btn-sm" data-ncr="proto-cast" data-id="${p.id}">Активировать</button>
-    </div>`;
+    </article>`;
   }).join("");
 
   return `
-    <article class="ncr-card ncr-card-protocols">
-      <header class="ncr-card-head">
+    <article class="ncr-panel ncr-card-protocols">
+      <header class="ncr-sec-bar">
         <h3>${gi("crown")} Командные Протоколы</h3>
         <div class="ncr-proto-head-acts">
           ${active
             ? `<span class="ncr-meta is-on">Активен: ${esc(active.name)} (${active.dir === "dir2" ? "Дир. II" : "Дир. I"})</span> <button type="button" class="ncr-mini-btn" data-ncr="proto-clear" data-tooltip="Завершить Протокол"><i class="fa-solid fa-xmark"></i></button>`
-            : `<span class="ncr-meta">Командование +0 · Дир. II при 2+ СУ, за ОВ или по династии</span>`}
+            : `<span class="ncr-meta">Командование +0 · Дир. II: 2+ СУ / ОВ / династия</span>`}
           <button type="button" class="ncr-btn ncr-btn-sm" data-ncr="protocols-list" data-tooltip="Выбрать доступные персонажу Командные Протоколы"><i class="fa-solid fa-sliders"></i><span>Изменить список</span></button>
         </div>
       </header>
@@ -423,34 +551,11 @@ export function renderNecronTabHTML(actor) {
   const smith = isNecrosmith(actor);
   const necron = isNecronActor(actor);
   const commander = isNecronCommander(actor);
-  const stg = necroStage(actor);
-  const carrier = necrosmithCarrier(actor);
-  const f = necronFlags(actor);
-  const dyn = necron ? getDynasty(f.dynasty) : null;
-  const title = smith && !necron ? "НЕКРОКУЗНЯ · РАСХИТИТЕЛЬ ГРОБНИЦ" : "ГРОБНИЦА · LIBER AETERNUM";
-  const sub = smith && !necron
-    ? `Стадия ${stg}/5 · Liber Aeternum (стр. 96–102) · ${carrier === "astartes" ? "Панцирный Контур Астартес" : "Фрейм Расхитителя Гробниц"}`
-    : `${esc(actor.system?.archetype || "Некрон")}${dyn ? ` · ${esc(dyn.name)}` : ""} · Liber Aeternum`;
-  const heroCrest = smith && !necron
-    ? `${NICO}/ic-canoptek.webp`
-    : (dyn ? dynastyCrestUrl(dyn) : "systems/warhammer-dbc/assets/elite-icons/elite-necron.webp");
+  const heroHtml = smith && !necron ? renderNecrosmithHero(actor) : renderTombHero(actor);
 
   return `
     <div class="ncr-wrap ${smith && !necron ? "is-necrosmith" : "is-tomb"}">
-      <header class="ncr-hero">
-        <div class="ncr-hero-crest">
-          <img src="${heroCrest}" alt="" onerror="this.src='systems/warhammer-dbc/assets/elite-icons/elite-necron.webp'"/>
-        </div>
-        <div class="ncr-hero-text">
-          <h2>${title}</h2>
-          <p>${sub}</p>
-        </div>
-        <div class="ncr-hero-acts">
-          <button type="button" class="ncr-btn" data-ncr="open-codex" data-sec="${smith && !necron ? "necrosmith" : "overview"}">
-            ${gi("book-cover")}Кодекс Liber Aeternum
-          </button>
-        </div>
-      </header>
+      ${heroHtml}
       <div class="ncr-grid">
         ${smith ? renderNecrosmithCards(actor) : ""}
         ${necron ? renderTombCoreCards(actor) : ""}
