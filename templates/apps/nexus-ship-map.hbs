@@ -57,13 +57,13 @@
   {{!-- ── Полноширинный холст 90° профиля корабля + всплывающее вертикальное окно отсека ── --}}
   <div class="wh-sm-viewport {{#if shipMapCtx.showGrid}}has-grid{{/if}} {{#if shipMapCtx.showLabels}}labels-always{{/if}}" data-sm-viewport>
 
-    {{!-- Левый верхний угол: быстрая кнопка «Все отсеки» + ненавязчивая подсказка --}}
+    {{!-- Левый верхний угол: быстрая кнопка «Все отсеки / Все локации» + ненавязчивая подсказка --}}
     <div class="wh-sm-corner-left">
-      <button type="button" class="wh-sm-ovbtn wh-sm-ovlist {{#if shipMapCtx.isDrawerAll}}on{{/if}}" data-sm-open-list data-tooltip="Открыть вертикальный список всех отсеков корабля">
-        <i class="fa-solid fa-list-ul"></i><span>Все отсеки ({{shipMapCtx.placedSceneCount}})</span>
+      <button type="button" class="wh-sm-ovbtn wh-sm-ovlist {{#if shipMapCtx.isDrawerAll}}on{{/if}}" data-sm-open-list data-tooltip="Открыть вертикальный список всех локаций">
+        <i class="fa-solid fa-list-ul"></i><span>{{shipMapCtx.allBtnLabel}} ({{shipMapCtx.placedSceneCount}})</span>
       </button>
       {{#unless shipMapCtx.drawerOpen}}
-      <span class="wh-sm-hint-pill">Нажмите на маяк на корабле, чтобы открыть отсек</span>
+      <span class="wh-sm-hint-pill">{{shipMapCtx.hintText}}</span>
       {{/unless}}
     </div>
 
@@ -126,10 +126,10 @@
       <svg class="wh-sm-route-svg" data-sm-route-svg viewBox="0 0 1000 562.5" preserveAspectRatio="none"></svg>
       <div class="wh-sm-route-pill hidden" data-sm-route-pill></div>
 
-      {{!-- Кованые готические маяки Секторов --}}
+      {{!-- Кованые диегетические медальоны-маяки Секторов --}}
       <div class="wh-sm-nodes" data-sm-nodes>
         {{#each shipMapCtx.nodes as |nd|}}
-        <div class="wh-sm-node {{#if nd.isCurrent}}is-current{{/if}} {{#if nd.isOrigin}}is-origin{{/if}} {{#if nd.isSelected}}selected{{/if}} {{#if nd.dimmed}}dimmed{{/if}} {{#if nd.allClosed}}closed-gm{{/if}}"
+        <div class="wh-sm-node {{#if nd.isHub}}is-hub{{else}}is-single{{/if}} {{#if nd.isCurrent}}is-current{{/if}} {{#if nd.isOrigin}}is-origin{{/if}} {{#if nd.isSelected}}selected{{/if}} {{#if nd.dimmed}}dimmed{{/if}} {{#if nd.allClosed}}closed-gm{{/if}}"
              data-sm-node="{{nd.id}}"
              data-sm-x="{{nd.x}}"
              data-sm-y="{{nd.y}}"
@@ -140,26 +140,20 @@
              style="left:{{nd.x}}%;top:{{nd.y}}%;--nd-c:{{nd.color}};">
           <div class="wh-sm-node-hit">
             {{#if nd.isCurrent}}
-            <svg class="wh-sm-reticle" viewBox="0 0 40 40" aria-hidden="true">
-              <path d="M4,12 L4,4 L12,4 M28,4 L36,4 L36,12 M36,28 L36,36 L28,36 M12,36 L4,36 L4,28" fill="none" stroke="currentColor" stroke-width="1.8"/>
-            </svg>
+            <img class="wh-sm-reticle-img {{#if nd.isHub}}is-hub{{/if}}" src="systems/warhammer-dbc/assets/ships/pins/pin-current.webp" alt="" draggable="false" aria-hidden="true"/>
             {{/if}}
 
             {{#if nd.isHub}}
-            <svg class="wh-sm-glyph is-hub" viewBox="0 0 32 32" aria-hidden="true">
-              <polygon points="16,2 30,16 16,30 2,16" class="wh-sm-g-outer"/>
-              <polygon points="16,5.5 26.5,16 16,26.5 5.5,16" class="wh-sm-g-inner"/>
-              <circle cx="16" cy="2" r="1.4" class="wh-sm-g-rivet"/>
-              <circle cx="30" cy="16" r="1.4" class="wh-sm-g-rivet"/>
-              <circle cx="16" cy="30" r="1.4" class="wh-sm-g-rivet"/>
-              <circle cx="2" cy="16" r="1.4" class="wh-sm-g-rivet"/>
-            </svg>
-            <span class="wh-sm-g-num">{{nd.count}}</span>
+            <span class="wh-sm-pin-wrap is-hub">
+              <img class="wh-sm-pin-img is-hub" src="systems/warhammer-dbc/assets/ships/pins/pin-hub.webp" alt="" draggable="false" aria-hidden="true"/>
+              <span class="wh-sm-pin-aura" aria-hidden="true"></span>
+              <span class="wh-sm-g-num">{{nd.count}}</span>
+            </span>
             {{else}}
-            <svg class="wh-sm-glyph is-single" viewBox="0 0 26 26" aria-hidden="true">
-              <polygon points="8,2 18,2 24,8 24,18 18,24 8,24 2,18 2,8" class="wh-sm-g-outer"/>
-              <polygon points="13,7 19,13 13,19 7,13" class="wh-sm-g-gem"/>
-            </svg>
+            <span class="wh-sm-pin-wrap is-single">
+              <img class="wh-sm-pin-img is-single" src="systems/warhammer-dbc/assets/ships/pins/pin-single.webp" alt="" draggable="false" aria-hidden="true"/>
+              <span class="wh-sm-pin-gem" aria-hidden="true"></span>
+            </span>
             {{/if}}
 
             {{#if nd.players.length}}
@@ -167,7 +161,7 @@
               {{#each nd.players as |pl|}}<span class="wh-sm-pdot" style="--pc:{{pl.color}}" data-tooltip="{{pl.name}}">{{pl.initials}}</span>{{/each}}
             </span>
             {{/if}}
-            {{#if nd.allClosed}}<span class="wh-sm-nlock" data-tooltip="Все отсеки сектора скрыты от игроков"><i class="fa-solid fa-lock"></i></span>{{/if}}
+            {{#if nd.allClosed}}<img class="wh-sm-lock-img" src="systems/warhammer-dbc/assets/ships/pins/pin-locked.webp" alt="" draggable="false" data-tooltip="Все отсеки сектора скрыты от игроков"/>{{/if}}
             <span class="wh-sm-ntag {{#if nd.labelAbove}}above{{/if}}">{{nd.tagLabel}}</span>
           </div>
         </div>
@@ -176,11 +170,11 @@
     </div>
 
     <div class="wh-sm-ruler" data-sm-ruler>
-      <span>0.0 км (Нос)</span>
+      <span>{{shipMapCtx.rulerStartLabel}}</span>
       <span>{{shipMapCtx.rulerQ1}} км</span>
-      <span>{{shipMapCtx.rulerMid}} км (Мидель)</span>
+      <span>{{shipMapCtx.rulerMidLabel}}</span>
       <span>{{shipMapCtx.rulerQ3}} км</span>
-      <span>{{shipMapCtx.lengthKm}} км (Корма)</span>
+      <span>{{shipMapCtx.rulerEndLabel}}</span>
     </div>
 
     {{#unless shipMapCtx.nodes.length}}

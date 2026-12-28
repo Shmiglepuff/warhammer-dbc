@@ -315,8 +315,8 @@
 .wh-nx-sub .wh-nx-grid { padding: 10px; }
 
 /* ── Сетка и карточки сцен (container-aware) ── */
-.wh-nx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 10px; }
-.wh-nx.compact .wh-nx-grid { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 8px; }
+.wh-nx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(316px, 1fr)); gap: 12px; }
+.wh-nx.compact .wh-nx-grid { grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); gap: 9px; }
 
 .wh-nx-card {
   position: relative;
@@ -708,10 +708,10 @@
 }
 .wh-sm-chip-btn i.fa-xmark { opacity: 0.78; font-size: 10px; }
 
-/* Полноширинный холст 90° корпуса — строго 16:9 без скролла окна Нексуса */
+/* Полноширинный холст 90° корпуса / разреза — строго 16:9 без скролла окна Нексуса */
 .wh-sm-viewport {
   position: relative;
-  width: min(100%, calc((100dvh - 265px) * 1.7778));
+  width: min(100%, calc((100dvh - 208px) * 1.7778));
   aspect-ratio: 16 / 9;
   margin: 0 auto;
   overflow: hidden;
@@ -896,7 +896,7 @@
   white-space: nowrap;
 }
 
-/* Кованые готические SVG-маяки Секторов (без дешёвых неоновых кружков) */
+/* Кованые диегетические медальоны-маяки Секторов (ручной металл .webp вместо плоских HTML/SVG) */
 .wh-sm-nodes { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
 .wh-sm-node {
   position: absolute;
@@ -908,83 +908,131 @@
 }
 .wh-sm-node:hover, .wh-sm-node.selected, .wh-sm-node.hover-link { z-index: 34; }
 .wh-sm-node.dimmed { opacity: 0.15; pointer-events: none; }
-.wh-sm-node.closed-gm { opacity: 0.62; }
+.wh-sm-node.closed-gm { opacity: 0.68; }
 .wh-sm-node.dragging { z-index: 45; cursor: grabbing; }
-.wh-sm-node.merge-target .wh-sm-glyph {
-  transform: scale(1.32);
-  filter: drop-shadow(0 0 12px #f0b354) brightness(1.3);
+.wh-sm-node.merge-target .wh-sm-pin-wrap {
+  transform: scale(1.26);
+  filter: drop-shadow(0 0 12px #f0b354) brightness(1.28);
 }
 
 .wh-sm-node-hit {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.wh-sm-glyph {
-  display: block;
-  transition: transform 0.14s ease, filter 0.14s ease;
-  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.92));
+.wh-sm-node.is-single .wh-sm-node-hit {
+  width: 36px;
+  height: 36px;
 }
-.wh-sm-glyph.is-single { width: 22px; height: 22px; }
-.wh-sm-glyph.is-hub { width: 30px; height: 30px; }
-.wh-sm-g-outer {
-  fill: rgba(7, 10, 15, 0.92);
-  stroke: var(--nx-rim-hi, #dfbe74);
-  stroke-width: 1.5;
-}
-.wh-sm-g-inner {
-  fill: color-mix(in srgb, var(--nd-c, #c9a45c) 20%, rgba(7, 10, 15, 0.95));
-  stroke: var(--nd-c, #c9a45c);
-  stroke-width: 1.1;
-}
-.wh-sm-g-gem {
-  fill: var(--nd-c, #c9a45c);
-  stroke: rgba(0, 0, 0, 0.78);
-  stroke-width: 0.9;
-}
-.wh-sm-g-rivet { fill: var(--nx-rim-hi, #f0d48a); }
-.wh-sm-g-num {
-  position: absolute;
-  inset: 0;
+
+.wh-sm-pin-wrap {
+  position: relative;
   display: grid;
   place-items: center;
-  font: 700 11px/1 var(--nx-f-num, var(--f-num));
-  color: var(--nx-title, #f6edd6);
-  text-shadow: 0 1px 3px #000000;
+  transition: transform 0.15s cubic-bezier(0.2, 0.85, 0.3, 1), filter 0.15s ease;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.94));
+}
+.wh-sm-pin-wrap.is-single { width: 30px; height: 30px; }
+.wh-sm-pin-wrap.is-hub { width: 42px; height: 42px; }
+
+.wh-sm-pin-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: none !important;
+  background: transparent !important;
   pointer-events: none;
+  user-select: none;
 }
 
-.wh-sm-node:hover .wh-sm-glyph,
-.wh-sm-node.selected .wh-sm-glyph,
-.wh-sm-node.hover-link .wh-sm-glyph {
-  transform: scale(1.18);
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--nd-c, #e2c278) 78%, transparent)) brightness(1.16);
-}
-.wh-sm-node.selected .wh-sm-g-outer {
-  stroke: var(--nx-acc, #5ee39a);
-  stroke-width: 1.9;
-}
-.wh-sm-node.is-origin:not(.is-current) .wh-sm-g-outer {
-  stroke: #f0b354;
-  stroke-dasharray: 4 2;
-}
-
-/* Угловые тактические скобки для текущей локации («Вы здесь») */
-.wh-sm-reticle {
+/* Цветной самоцвет-индикатор яруса в обсидиановой лунке одиночного маяка */
+.wh-sm-pin-gem {
   position: absolute;
-  width: 40px;
-  height: 40px;
-  color: var(--nx-acc, #5ee39a);
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--nd-c, #c9a45c) 38%, color-mix(in srgb, var(--nd-c, #c9a45c) 48%, #040608) 100%);
+  border: 1px solid rgba(0, 0, 0, 0.82);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    0 0 7px color-mix(in srgb, var(--nd-c, #c9a45c) 72%, transparent);
   pointer-events: none;
-  filter: drop-shadow(0 0 6px var(--nx-glow, rgba(94, 227, 154, 0.5)));
+}
+
+/* Тонкое глубинное свечение яруса внутри обсидианового ромба хаб-медальона */
+.wh-sm-pin-aura {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  transform: rotate(45deg);
+  background: radial-gradient(circle, color-mix(in srgb, var(--nd-c, #c9a45c) 42%, transparent) 0%, transparent 74%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nd-c, #c9a45c) 58%, transparent);
+  pointer-events: none;
+}
+
+.wh-sm-g-num {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  font: 800 12.5px/1 var(--nx-f-num, var(--f-num));
+  color: #fff6df;
+  text-shadow:
+    0 1px 2px #000000,
+    0 0 6px rgba(0, 0, 0, 0.95),
+    0 0 8px color-mix(in srgb, var(--nd-c, #e2c278) 55%, transparent);
+  pointer-events: none;
+}
+
+.wh-sm-node:hover .wh-sm-pin-wrap,
+.wh-sm-node.selected .wh-sm-pin-wrap,
+.wh-sm-node.hover-link .wh-sm-pin-wrap {
+  transform: scale(1.16);
+  filter:
+    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 0 9px color-mix(in srgb, var(--nd-c, #e2c278) 85%, transparent))
+    brightness(1.15);
+}
+.wh-sm-node.selected .wh-sm-pin-wrap {
+  filter:
+    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 0 11px var(--nx-acc, #5ee39a))
+    brightness(1.22);
+}
+.wh-sm-node.is-origin:not(.is-current) .wh-sm-pin-wrap {
+  filter:
+    drop-shadow(0 3px 8px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 0 9px rgba(240, 179, 84, 0.88))
+    brightness(1.14);
+}
+
+/* Кованая латунно-изумрудная прицельная рамка для текущей локации («Вы здесь») */
+.wh-sm-reticle-img {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border: none !important;
+  background: transparent !important;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 7px rgba(68, 224, 152, 0.45));
   animation: whSmReticle 2.4s ease-in-out infinite;
 }
+.wh-sm-reticle-img.is-hub {
+  width: 58px;
+  height: 58px;
+}
 @keyframes whSmReticle {
-  0%, 100% { transform: scale(0.95); opacity: 0.95; }
-  50% { transform: scale(1.07); opacity: 0.65; }
+  0%, 100% { transform: scale(0.96); opacity: 0.96; }
+  50% { transform: scale(1.06); opacity: 0.78; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wh-sm-reticle-img { animation: none; }
 }
 
 /* Гравированная именная табличка маяка */
@@ -1031,19 +1079,18 @@
   text-align: center;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
-.wh-sm-nlock {
+.wh-sm-lock-img {
   position: absolute;
-  bottom: -2px;
+  bottom: -4px;
   right: -5px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #0c1016;
-  border: 1px solid var(--nx-rim, #c49c4e);
-  color: var(--nx-rim-hi, #f0d48a);
-  display: grid;
-  place-items: center;
-  font-size: 8px;
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+  border: none !important;
+  background: transparent !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.95));
+  pointer-events: auto;
+  z-index: 4;
 }
 
 .wh-sm-ruler {
@@ -1094,8 +1141,8 @@
   top: 38px;
   bottom: 8px;
   z-index: 38;
-  width: min(360px, 50%);
-  min-width: 280px;
+  width: min(392px, 50%);
+  min-width: 290px;
   container-type: inline-size;
   box-sizing: border-box;
   display: flex;
@@ -1512,7 +1559,7 @@
 .wh-sm-dc-thumb {
   position: relative;
   width: 100%;
-  height: 82px;
+  height: 104px;
   background-color: #05080d;
   background-size: cover;
   background-position: center;

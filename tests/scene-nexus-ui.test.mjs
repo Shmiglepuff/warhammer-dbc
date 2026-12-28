@@ -13,9 +13,9 @@ test("SceneNexus defaults to spacious responsive dimensions and exposes labeled 
   const cardSrc = fs.readFileSync(path.join(root, "templates/apps/nexus-card.hbs"), "utf8");
   const cssSrc = fs.readFileSync(path.join(root, "styles/ui/scene-nexus.css"), "utf8");
 
-  // Default size increased well above old 880x720
-  assert.match(appSrc, /Math\.min\(1220/, "default width should target 1220px");
-  assert.match(appSrc, /Math\.min\(840/, "default height should target 840px");
+  // Default size increased well above old 1220x840 for spacious cutaway maps & larger cards
+  assert.match(appSrc, /Math\.min\(1580/, "default width should target 1580px");
+  assert.match(appSrc, /Math\.min\(960/, "default height should target 960px");
 
   // Navigation sidebar + visibility filter + edit mode wired in context and template
   assert.match(ctxSrc, /navGroups/);

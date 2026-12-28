@@ -61,6 +61,15 @@ export const SHIP_MAP_HULLS = Object.freeze([
     img: `${PROFILES_BASE}/aeldari-drukhari.webp`
   }),
   Object.freeze({
+    id: "twilight-hook-station",
+    label: "Станция «Сумеречный Крюк» (разрез 90°)",
+    cls: "Станция",
+    kind: "station",
+    lengthKm: 3.4,
+    heightKm: 2.2,
+    img: `${PROFILES_BASE}/twilight-hook-station.webp`
+  }),
+  Object.freeze({
     id: "schematic",
     label: "Тактический ауспекс-срез (векторный)",
     cls: "Схема",
@@ -82,6 +91,11 @@ const HULL_MAP = new Map(SHIP_MAP_HULLS.map(h => [h.id, h]));
 
 export function getShipMapHull(id) {
   return HULL_MAP.get(id) || HULL_MAP.get("tyrant-nl");
+}
+
+export function isStationHull(shipMapOrPreset) {
+  const preset = typeof shipMapOrPreset === "string" ? shipMapOrPreset : shipMapOrPreset?.hullPreset;
+  return getShipMapHull(preset)?.kind === "station";
 }
 
 /** Режимы темпа перемещения по кораблю (работают для любой расы и смешанных отрядов). */
@@ -215,13 +229,17 @@ export function deckColorForTier(tier = 1) {
   return SHIP_MAP_DECK_COLORS[idx];
 }
 
-/** Определяет ярус палубы (0 = верхние, 1 = средние, 2 = нижние) по названию подгруппы. */
+/** Определяет ярус палубы / станции (0 = верхний, 1 = средний, 2 = нижний, 3 = техно-ярус / киль). */
 export function inferDeckTier(name = "", fallbackIndex = 1) {
   const s = String(name || "").toLowerCase();
+  if (/(причал|торгов.*ярус|док-ярус|верх.*ярус|швартов)/i.test(s)) return 0;
+  if (/(владен.*клейм|цитадел.*клейм|средн.*ярус|тр[её]х\s+клейм)/i.test(s)) return 1;
+  if (/(служб|услуг|подворотн|жилой.*ярус)/i.test(s)) return 2;
+  if (/(техно-ярус|запретн.*мастерск|реакторн.*ярус|свалк.*ярус)/i.test(s)) return 3;
   if (/(верх|шпил|мостик|надстро|команд|капитан|upper|spire|bridge)/i.test(s)) return 0;
   if (/(средн|мидел|основн|боев|mid|main)/i.test(s)) return 1;
   if (/(нижн|трюм|кил|подпалуб|брюх|lower|bilge|keel)/i.test(s)) return 2;
-  return Math.max(0, Math.min(3, Number(fallbackIndex) || 0));
+  return Math.max(0, Math.min(4, Number(fallbackIndex) || 0));
 }
 
 function clamp(v, lo, hi, fallback) {
@@ -470,6 +488,27 @@ const AUTO_BUCKETS = Object.freeze([
   { key: "shrine",  re: /(храм|святилищ|часовн|алтар|духа\s+ночи|shrine|chapel|temple)/i, name: "Храм Духа Ночи", x: 74.2, y: 76.5, tier: 2 }
 ]);
 
+// Умные сектора для 4-ярусного разреза космической станции (например, «Сумеречный Крюк»)
+const STATION_AUTO_BUCKETS = Object.freeze([
+  { key: "st_docks",   re: /(док-ангар|причал|алой\s+бритв|швартов|входн.*шлюз)/i, name: "Причальные ангары", x: 24.5, y: 23.0, tier: 0 },
+  { key: "st_market",  re: /(рынок|базар|арка|ржав.*арк|торгов)/i, name: "Чёрный рынок «Ржавая Арка»", x: 43.5, y: 22.0, tier: 0 },
+  { key: "st_vox",     re: /(вокс-шпил|астропат|маяк|сигнал|связ)/i, name: "Вокс-Шпиль и Маяк", x: 56.5, y: 12.5, tier: 0 },
+  { key: "st_curio",   re: /(галере|диковин|лаз.*салон|аукцион|брокер)/i, name: "Галерея Диковин", x: 69.5, y: 24.5, tier: 0 },
+  { key: "st_council", re: /(совет|перемир|судь|трибунал|зал\s+совет)/i, name: "Зал Совета Перемирия", x: 50.0, y: 40.5, tier: 1 },
+  { key: "st_hunters", re: /(охотник|пустот|векс|бастион|шпил.*клейм)/i, name: "Цитадель «Охотников Пустоты»", x: 25.5, y: 42.5, tier: 1 },
+  { key: "st_ash",     re: /(пепельн|завет|капелл|катакомб|марта|кор-малек)/i, name: "Катакомбы «Пепельного Завета»", x: 64.5, y: 41.5, tier: 1 },
+  { key: "st_iron",    re: /(железн.*сеч|казарм|торг|кровав.*борт|яма|арен|бойцов)/i, name: "Яма и Казармы «Железной Сечи»", x: 77.5, y: 43.0, tier: 1 },
+  { key: "st_armory",  re: /(кузн|оружейн|хельг|наковальн)/i, name: "Оружейная Кузня Хельги", x: 23.5, y: 60.5, tier: 2 },
+  { key: "st_tavern",  re: /(таверн|варп-прыж|гордон|бар|притон|игорн|виол)/i, name: "Таверна и Игорный Притон", x: 40.0, y: 60.5, tier: 2 },
+  { key: "st_shaft",   re: /(ствол|шахт|лифт|подъёмник)/i, name: "Главный Плазменный Ствол", x: 50.0, y: 58.0, tier: 2 },
+  { key: "st_truce",   re: /(пост\s+страж|темниц|карцер|тюрьм|медик|клиник|скальпел|кейн)/i, name: "Пост Стражи и Клиника", x: 62.5, y: 60.5, tier: 2 },
+  { key: "st_vault",   re: /(склад|тайник|контрабанд|провидиц|эсмер|трущоб|подворотн)/i, name: "Тайники и Подворотни", x: 75.5, y: 60.5, tier: 2 },
+  { key: "st_copper",  re: /(медн.*жил|сервитор|когитатор|ноосфер|склеп)/i, name: "Когитаторный Склеп и Медные Жилы", x: 28.5, y: 76.5, tier: 3 },
+  { key: "st_reactor", re: /(реактор|тарквин|горнил|энергоядр)/i, name: "Реакторные галереи Тарквина", x: 50.0, y: 76.0, tier: 3 },
+  { key: "st_drydock", re: /(стапел|док\s*№?\s*4|изольд|сухой\s+док|ремонт)/i, name: "Стапель Дока № 4 (Изольда)", x: 71.5, y: 77.0, tier: 3 },
+  { key: "st_scrap",   re: /(кладбищ|свалк|бирж.*лом|вивар|орфеон)/i, name: "Железное Кладбище и Виварий", x: 42.0, y: 88.5, tier: 3 }
+]);
+
 /**
  * Автоматически раскладывает все ещё не размещённые сцены группы на карте корабля,
  * группируя смежные комнаты (мостик, каюты, медблок, трюмы) в Сектора-хабы без наложений.
@@ -499,8 +538,10 @@ export function autoPlaceShipNodes(group, sceneLookup, idGen = () => `n_${Math.r
   if (!unplaced.length) return { nodes, placedCount: 0 };
 
   // Индекс существующих узлов по имени (для долива в уже созданные сектора)
+  const stationMode = isStationHull(sm);
+  const buckets = stationMode ? STATION_AUTO_BUCKETS : AUTO_BUCKETS;
   const byBucket = new Map();
-  const findBucket = (name) => AUTO_BUCKETS.find(b => b.re.test(name) && (!b.excludeRe || !b.excludeRe.test(name))) || null;
+  const findBucket = (name) => buckets.find(b => b.re.test(name) && (!b.excludeRe || !b.excludeRe.test(name))) || null;
 
   const fallbackQueue = [];
   let placedCount = 0;
@@ -547,8 +588,10 @@ export function autoPlaceShipNodes(group, sceneLookup, idGen = () => `n_${Math.r
     }
   }
 
-  // Раскладываем оставшиеся нераспознанные сцены ровными рядами по их палубе без наложения на существующие узлы.
-  const yForTier = (t) => (t === 0 ? 31.5 : t === 2 ? 62.0 : 49.0);
+  // Раскладываем оставшиеся нераспознанные сцены ровными рядами по их палубе/ярусу без наложения на существующие узлы.
+  const yForTier = stationMode
+    ? (t) => ([22.0, 41.5, 61.0, 79.0][t] ?? 50.0)
+    : (t) => (t === 0 ? 31.5 : t === 2 ? 62.0 : 49.0);
   for (const item of fallbackQueue) {
     const tier = item.subInfo?.tier ?? 1;
     const baseY = yForTier(tier);

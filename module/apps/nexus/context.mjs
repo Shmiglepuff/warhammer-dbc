@@ -9,7 +9,7 @@ import {
 import {
   SHIP_MAP_SPEEDS, SHIP_MAP_SPEED_ORDER,
   SHIP_MAP_ALERTS, SHIP_MAP_ALERT_ORDER,
-  normalizeShipMap, normalizeSpeedKey, resolveShipMapImage,
+  normalizeShipMap, normalizeSpeedKey, resolveShipMapImage, isStationHull,
   inferDeckTier, deckColorForTier, computeShipTransit, resolvePartySpeedProfile,
   formatTransitMinutes, formatTierDelta
 } from "../../constants/ship-map.mjs";
@@ -58,6 +58,7 @@ function buildShipTelemetry(actorId) {
 
 function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, activeId, presence, matchesFilter }) {
   const sm = normalizeShipMap(g.shipMap);
+  const isStation = isStationHull(sm);
   const subs = Array.isArray(g.subgroups) ? g.subgroups : [];
   const activeDeck = String(st.deckSubId || "");
   const activeSpeed = normalizeSpeedKey(st.speed || sm.defaultSpeed);
@@ -217,10 +218,10 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
           : computeShipTransit(sm, subs, originSceneId, sampleId, { speed: "transit", alert: alertMode })
       );
       drawerRoute = {
-        distLine: tr.sameSector ? "соседний отсек" : `${tr.distText} · ${formatTierDelta(tr.tierDelta)}`,
+        distLine: tr.sameSector ? (isStation ? "соседний зал" : "соседний отсек") : `${tr.distText} · ${formatTierDelta(tr.tierDelta)}`,
         primaryLabel: tr.speedLabel,
         primaryTime: tr.timeText,
-        altLabel: trAlt ? (activeSpeed === "transit" ? "Пешком" : "Маглев") : "",
+        altLabel: trAlt ? (activeSpeed === "transit" ? "Пешком" : (isStation ? "Груз. лифт" : "Маглев")) : "",
         altTime: trAlt ? (trAlt.transitDisabled ? "откл." : formatTransitMinutes(trAlt.minutes)) : ""
       };
     }
@@ -249,15 +250,24 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
     };
   }).filter(Boolean) : [];
 
-  const guideTops = [21, 41, 59];
-  const deckGuides = decks.slice(0, 3).map((dk, i) => ({
+  const guidePresets = {
+    1: [24],
+    2: [22, 56],
+    3: [21, 41, 59],
+    4: [18, 43, 57, 73],
+    5: [12, 30, 48, 66, 83]
+  };
+  const shownDecks = decks.slice(0, 5);
+  const guideTops = guidePresets[shownDecks.length] || guidePresets[4];
+  const deckGuides = shownDecks.map((dk, i) => ({
     name: dk.name,
     color: dk.color,
-    top: guideTops[i] ?? (21 + i * 19)
+    top: guideTops[i] ?? (14 + i * 20)
   }));
 
   const len = sm.lengthKm;
   return {
+    isStation,
     hullImg: resolveShipMapImage(sm),
     lengthKm: len.toFixed(1),
     heightKm: sm.heightKm,
@@ -265,6 +275,11 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
     rulerQ1: (len * 0.25).toFixed(1),
     rulerMid: (len * 0.5).toFixed(1),
     rulerQ3: (len * 0.75).toFixed(1),
+    rulerStartLabel: isStation ? "0.0 км (Запад)" : "0.0 км (Нос)",
+    rulerMidLabel: isStation ? `${(len * 0.5).toFixed(1)} км (Центр)` : `${(len * 0.5).toFixed(1)} км (Мидель)`,
+    rulerEndLabel: isStation ? `${len.toFixed(1)} км (Восток)` : `${len.toFixed(1)} км (Корма)`,
+    allBtnLabel: isStation ? "Все локации" : "Все отсеки",
+    hintText: isStation ? "Нажмите на маяк на разрезе станции, чтобы открыть сектор" : "Нажмите на маяк на корабле, чтобы открыть отсек",
     activeSpeed,
     party,
     showPaceBadge,
@@ -298,7 +313,13 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
     isTabAll: panelTab === "all",
     inspQuery,
     shipTelemetry: buildShipTelemetry(sm.shipActorId),
-    speeds: SHIP_MAP_SPEED_ORDER.map(k => ({ ...SHIP_MAP_SPEEDS[k], active: k === activeSpeed })),
+    speeds: SHIP_MAP_SPEED_ORDER.map(k => {
+      const sp = SHIP_MAP_SPEEDS[k];
+      if (isStation && k === "transit") {
+        return { ...sp, label: "Грузовой лифт / шахта", short: "Лифт", icon: "fa-elevator", active: k === activeSpeed };
+      }
+      return { ...sp, active: k === activeSpeed };
+    }),
     alerts: SHIP_MAP_ALERT_ORDER.map(k => ({ ...SHIP_MAP_ALERTS[k], active: k === alertMode }))
   };
 }

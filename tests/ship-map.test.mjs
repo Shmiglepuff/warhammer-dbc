@@ -7,6 +7,7 @@ import {
   defaultShipMap,
   normalizeShipMap,
   resolveShipMapImage,
+  isStationHull,
   inferDeckTier,
   computeShipTransit,
   resolvePartySpeedProfile,
@@ -37,13 +38,19 @@ test("normalizeShipMap preserves defaults, clamps coordinates, and deduplicates 
 
 test("resolveShipMapImage supports presets, schematic, and custom path; every preset asset exists on disk", () => {
   assert.match(resolveShipMapImage({ hullPreset: "tyrant-nl" }), /tyrant-nl\.webp$/);
+  assert.match(resolveShipMapImage({ hullPreset: "twilight-hook-station" }), /twilight-hook-station\.webp$/);
+  assert.equal(isStationHull("twilight-hook-station"), true);
+  assert.equal(isStationHull("tyrant-nl"), false);
   assert.equal(resolveShipMapImage({ hullPreset: "schematic" }), "");
   assert.equal(resolveShipMapImage({ hullPreset: "custom", customImg: "ships/my.png" }), "ships/my.png");
-  assert.ok(SHIP_MAP_HULLS.length >= 8);
+  assert.ok(SHIP_MAP_HULLS.length >= 9);
   for (const h of SHIP_MAP_HULLS) {
     if (!h.img) continue;
     const rel = h.img.replace(/^systems\/warhammer-dbc\//, "");
     assert.ok(fs.existsSync(path.resolve(process.cwd(), rel)), `Missing hull asset on disk: ${rel}`);
+  }
+  for (const pin of ["pin-single.webp", "pin-hub.webp", "pin-current.webp", "pin-locked.webp"]) {
+    assert.ok(fs.existsSync(path.resolve(process.cwd(), "assets/ships/pins", pin)), `Missing pin asset on disk: ${pin}`);
   }
 });
 
@@ -146,6 +153,10 @@ test("inferDeckTier, inferShipLengthFromActor, and formatters behave consistentl
   assert.equal(inferDeckTier("Верхние Палубы", 2), 0);
   assert.equal(inferDeckTier("Средние Палубы", 0), 1);
   assert.equal(inferDeckTier("Нижние Палубы", 0), 2);
+  assert.equal(inferDeckTier("Причалы и Торговый Ярус", 3), 0);
+  assert.equal(inferDeckTier("Владения Трёх Клейм", 0), 1);
+  assert.equal(inferDeckTier("Службы, Услуги и Подворотни", 0), 2);
+  assert.equal(inferDeckTier("Техно-Ярус и Запретные Мастерские", 0), 3);
   assert.equal(formatTransitMinutes(14), "~14 мин");
   assert.equal(formatTransitMinutes(75), "~1 ч 15 мин");
   assert.equal(formatTierDelta(0), "та же палуба");

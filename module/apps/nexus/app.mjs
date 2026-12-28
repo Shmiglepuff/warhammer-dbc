@@ -22,11 +22,11 @@ import { bindShipMapListeners } from "./ship-map.mjs";
 const _dialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
 
 function _defaultWindowSize() {
-  const vw = Number(globalThis.window?.innerWidth) || 1440;
-  const vh = Number(globalThis.window?.innerHeight) || 960;
+  const vw = Number(globalThis.window?.innerWidth) || 1600;
+  const vh = Number(globalThis.window?.innerHeight) || 1000;
   return {
-    width: Math.min(1220, Math.max(520, vw - 48)),
-    height: Math.min(840, Math.max(400, vh - 48))
+    width: Math.min(1580, Math.max(620, vw - 36)),
+    height: Math.min(960, Math.max(460, vh - 36))
   };
 }
 

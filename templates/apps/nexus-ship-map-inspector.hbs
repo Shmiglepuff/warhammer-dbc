@@ -11,7 +11,7 @@
           {{/if}}
         {{/if}}
       {{else}}
-        <b class="wh-sm-dr-title">{{#if shipMapCtx.activeDeckName}}{{shipMapCtx.activeDeckName}}{{else}}Все отсеки корабля{{/if}}</b>
+        <b class="wh-sm-dr-title">{{#if shipMapCtx.activeDeckName}}{{shipMapCtx.activeDeckName}}{{else}}{{shipMapCtx.allBtnLabel}}{{/if}}</b>
         <span class="wh-nx-subcount">{{shipMapCtx.visibleCardsCount}}</span>
       {{/if}}
     </div>
