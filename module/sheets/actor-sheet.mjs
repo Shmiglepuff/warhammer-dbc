@@ -49,7 +49,7 @@ function bindRelationsUI(html) {
     btn.dataset.whBound = "1";
     btn.addEventListener("click", ev => {
       ev.preventDefault();
-      import("../apps/relations-graph.mjs").then(m => m.openRelationsGraph({ focusActorId: this.actor.id }));
+      import("../apps/relations-graph.mjs").then(m => m.openRelationsGraph({ focusActorId: this.actor.id, onlyFocusCircle: true }));
     });
   });
   if (relRoot?.querySelector?.(".rel-tab, .rel-flt, .rel-card-open, [data-rel-act='graph-edge']")) {

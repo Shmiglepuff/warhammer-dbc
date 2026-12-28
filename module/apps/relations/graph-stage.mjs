@@ -121,7 +121,7 @@ export function fitToViewport(app, root) {
   const padX = 120, padY = 110;
   const spanX = Math.max(260, (maxX - minX) + padX * 2);
   const spanY = Math.max(220, (maxY - minY) + padY * 2);
-  app.zoom = Math.max(0.22, Math.min(1.15, Math.min(w / spanX, h / spanY)));
+  app.zoom = Math.max(0.15, Math.min(1.15, Math.min(w / spanX, h / spanY)));
   const midX = (minX + maxX) / 2;
   const midY = (minY + maxY) / 2;
   app.panX = Math.round(w / 2 - midX * app.zoom);
@@ -177,7 +177,7 @@ export function zoomAtCenter(app, root, factor) {
   const vpEl = root?.querySelector?.(".rg-viewport");
   const cx = (vpEl?.clientWidth || 760) / 2;
   const cy = (vpEl?.clientHeight || 540) / 2;
-  const nextZoom = Math.max(0.20, Math.min(2.5, Number((app.zoom * factor).toFixed(3))));
+  const nextZoom = Math.max(0.15, Math.min(2.5, Number((app.zoom * factor).toFixed(3))));
   const worldX = (cx - app.panX) / app.zoom;
   const worldY = (cy - app.panY) / app.zoom;
   app.zoom = nextZoom;
@@ -203,7 +203,7 @@ export function wireWheelZoom(app, root, vp, { signal } = {}) {
     const mx = ev.clientX - wheelRect.left;
     const my = ev.clientY - wheelRect.top;
     const factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
-    const nextZoom = Math.max(0.20, Math.min(2.5, app.zoom * factor));
+    const nextZoom = Math.max(0.15, Math.min(2.5, app.zoom * factor));
     const worldX = (mx - app.panX) / app.zoom;
     const worldY = (my - app.panY) / app.zoom;
     app.zoom = nextZoom;

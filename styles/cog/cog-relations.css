@@ -1238,10 +1238,15 @@ html .application.wh-rel-graph > .window-content {
   pointer-events: none;
   transition: opacity 0.14s ease;
 }
+/* При наведении на линию или выборе конкретной линии её подпись всегда видна */
 .rg-viewport.labels-smart .rg-edge.is-sel .rg-elbl-g,
-.rg-viewport.labels-smart .rg-edge:hover .rg-elbl-g,
-.rg-viewport.labels-smart .rg-edge.is-hover-edge .rg-elbl-g,
-.rg-viewport.labels-smart.has-sel .rg-edge:not(.is-dim):not(.is-mdim) .rg-elbl-g {
+.rg-viewport.labels-smart .rg-edge:hover .rg-elbl-g {
+  opacity: 1 !important;
+  pointer-events: all !important;
+}
+/* Подписи связей узла на среднем/ближнем зуме (на дальнем <54% не забиваем экран пачкой из 13 плашек — они в досье справа и по наведению на линию) */
+.rg-viewport.labels-smart:not(.is-z-far) .rg-edge.is-hover-edge .rg-elbl-g,
+.rg-viewport.labels-smart:not(.is-z-far).has-sel .rg-edge:not(.is-dim):not(.is-mdim) .rg-elbl-g {
   opacity: 1 !important;
   pointer-events: all !important;
 }
@@ -1489,12 +1494,22 @@ html .application.wh-rel-graph > .window-content {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* При общем обзоре скрываем мелкий подзаголовок, чтобы карточки не налезали на соседей */
+/* При общем обзоре скрываем мелкий подзаголовок и сжимаем табличку, чтобы карточки никогда не налезали друг на друга */
 .rg-viewport.is-z-far .rg-node:not(.is-sel):not(.is-hover-focus) .rg-node-plate small {
   display: none;
 }
 .rg-viewport.is-z-far .rg-node:not(.is-sel):not(.is-hover-focus) .rg-node-plate {
-  max-width: 118px;
+  max-width: 84px;
+  padding: 1.5px 4px;
+}
+.rg-viewport.is-z-far .rg-node:not(.is-sel):not(.is-hover-focus) .rg-node-plate b {
+  font-size: 8.8px;
+}
+.rg-viewport.is-z-far .rg-node.is-hover-focus .rg-node-plate,
+.rg-viewport.is-z-far .rg-node.is-sel .rg-node-plate {
+  max-width: 220px;
+  padding: 3px 8px;
+  z-index: 20;
 }
 
 .rg-zoom-hud {
