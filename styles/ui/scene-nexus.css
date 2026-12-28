@@ -335,9 +335,22 @@
 .wh-nx-card.locked .wh-nx-thumb { filter: grayscale(.68) brightness(.65); }
 .wh-nx-card.locked:hover .wh-nx-thumb { filter: grayscale(.3) brightness(.85); }
 
-.wh-nx-thumb { position: relative; aspect-ratio: 16 / 9; background: var(--c-060504) center / cover no-repeat; overflow: hidden; }
+.wh-nx-thumb { position: relative; aspect-ratio: 16 / 9; background: var(--c-060504); overflow: hidden; }
+.wh-nx-thumb-img, .wh-sm-thumb-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  border: none !important;
+  margin: 0 !important;
+  pointer-events: none;
+  z-index: 0;
+}
 .wh-nx-thumb::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.52), transparent 36%, transparent 68%, rgba(0, 0, 0, 0.62));
 }
 .wh-nx-noimg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; color: var(--brass-lo); }
@@ -1457,6 +1470,7 @@
   position: absolute;
   top: 3px;
   left: 3px;
+  z-index: 2;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -1468,6 +1482,7 @@
   position: absolute;
   right: 2px;
   bottom: 2px;
+  z-index: 2;
   min-width: 14px;
   height: 14px;
   padding: 0 3px;
@@ -1611,19 +1626,27 @@
 .wh-sm-dc-thumb {
   position: relative;
   width: 100%;
-  height: 104px;
+  aspect-ratio: 16 / 9;
+  min-height: 148px;
   background-color: #05080d;
-  background-size: cover;
-  background-position: center;
   border-bottom: 1px solid color-mix(in srgb, var(--nx-rim, var(--c-a8843f)) 30%, transparent);
   cursor: pointer;
   overflow: hidden;
   transition: filter 0.14s ease;
 }
+.wh-sm-dc-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.44) 0%, transparent 34%, transparent 68%, rgba(0, 0, 0, 0.54) 100%);
+}
 .wh-sm-dc-thumb:hover { filter: brightness(1.12); }
 .wh-sm-dc-noimg {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
   font-size: 24px;
@@ -1634,6 +1657,7 @@
   position: absolute;
   top: 5px;
   left: 5px;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -1665,6 +1689,7 @@
   position: absolute;
   left: 5px;
   bottom: 5px;
+  z-index: 2;
   padding: 2px 7px;
   font: 700 10.5px/1.15 var(--nx-f-num, var(--f-num));
   color: var(--nx-rim-hi, #f0d48a);
@@ -1677,6 +1702,7 @@
   position: absolute;
   right: 5px;
   bottom: 5px;
+  z-index: 2;
   display: flex;
   gap: 2px;
   pointer-events: none;

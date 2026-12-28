@@ -89,8 +89,8 @@
                data-sm-room="{{rm.id}}"
                data-sm-room-node="{{rm.shipNodeId}}"
                data-sm-q="{{rm.lower}}">
-        <div class="wh-sm-dr-thumb" style="{{#if rm.thumb}}background-image:url('{{rm.thumb}}'){{/if}}" data-sm-enter="{{rm.id}}" data-tooltip="{{rm.name}}">
-          {{#unless rm.thumb}}<i class="fa-solid fa-image"></i>{{/unless}}
+        <div class="wh-sm-dr-thumb" data-sm-enter="{{rm.id}}" data-tooltip="{{rm.name}}">
+          {{#if rm.thumb}}<img class="wh-sm-thumb-img" src="{{rm.thumb}}" alt="" loading="lazy" decoding="async" draggable="false"/>{{else}}<i class="fa-solid fa-image"></i>{{/if}}
           {{#if rm.isCurrent}}<span class="wh-sm-dr-here-dot" data-tooltip="Вы здесь"></span>{{/if}}
           {{#if rm.hasPlayers}}
           <span class="wh-sm-dr-plcnt">{{rm.players.length}}</span>
@@ -147,8 +147,8 @@
                data-sm-room="{{rm.id}}"
                data-sm-room-node="{{rm.shipNodeId}}"
                data-sm-q="{{rm.lower}}">
-        <div class="wh-sm-dc-thumb" style="{{#if rm.thumb}}background-image:url('{{rm.thumb}}'){{/if}}" data-sm-enter="{{rm.id}}">
-          {{#unless rm.thumb}}<span class="wh-sm-dc-noimg"><i class="fa-solid fa-image"></i></span>{{/unless}}
+        <div class="wh-sm-dc-thumb" data-sm-enter="{{rm.id}}">
+          {{#if rm.thumb}}<img class="wh-sm-thumb-img" src="{{rm.thumb}}" alt="" loading="lazy" decoding="async" draggable="false"/>{{else}}<span class="wh-sm-dc-noimg"><i class="fa-solid fa-image"></i></span>{{/if}}
           <div class="wh-sm-dc-badges">
             {{#if rm.isCurrent}}<span class="wh-sm-dcb cur"><i class="fa-solid fa-location-dot"></i> Вы здесь</span>{{/if}}
             {{#if @root.isGM}}

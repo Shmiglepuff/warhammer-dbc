@@ -17,6 +17,20 @@ import { resolveTeleportTokens } from "./teleport.mjs";
 import { esc } from "../../helpers/html.mjs";
 
 const NIGHT_LIGHT_SHORT = { bright: "Яркий", normal: "Свет", dim: "Полутьма", dark: "Тьма" };
+const VIDEO_SRC_RE = /\.(?:webm|mp4|m4v|ogv)(?:[?#].*)?$/i;
+
+/**
+ * Возвращает чёткое превью сцены: предпочитает исходный 2K/HD-фон (`background.src`)
+ * вместо крошечной размытой миниатюры Foundry (`sc.thumb` 300×100), оставляя `sc.thumb`
+ * только для видео-фонов (.webm/.mp4) или сцен без изображения.
+ */
+function sceneCardThumb(sc) {
+  if (!sc) return "";
+  const lvlBg = sc.levels?.get?.(sc.initialLevel)?.background?.src || sc.levels?.contents?.[0]?.background?.src;
+  const bg = String(lvlBg || sc.background?.src || "").trim();
+  if (bg && !VIDEO_SRC_RE.test(bg)) return bg;
+  return sc.thumb || bg || "";
+}
 
 function buildNightSummary(raw) {
   const n = normalizeNightTerror(raw);
@@ -129,7 +143,7 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
       shipNodeId: nodeId,
       shipTransit: tr ? (tr.sameSector ? `рядом · ${tr.timeText}` : `${tr.distText} · ${tr.timeText}`) : "",
       shipTimeShort: tr ? tr.timeText : "",
-      thumb: sc.thumb || sc.background?.src || "",
+      thumb: sceneCardThumb(sc),
       isCurrent: sc.id === curId,
       isActive: sc.id === activeId,
       isOrigin: sc.id === originSceneId && hasCustomOrigin,
@@ -381,7 +395,7 @@ export function buildNexusContext({
     const label = nx.label || sc.name;
     return {
       id: sc.id, name: label, lower: String(label).toLowerCase(), groupId, subId: subId || "",
-      thumb: sc.thumb || sc.background?.src || "",
+      thumb: sceneCardThumb(sc),
       isCurrent: sc.id === curId, isActive: sc.id === activeId,
       open: nx.open, hasEntry: !!nx.entry,
       players: here, hasPlayers: here.length > 0

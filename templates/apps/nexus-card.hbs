@@ -1,8 +1,8 @@
 {{!-- Карточка сцены Нексуса. Контекст = объект карточки (id, name, thumb, open,
      isCurrent, isActive, hasEntry, hasPlayers, players, groupId, subId). --}}
 <article class="wh-nx-card {{#if isCurrent}}here{{/if}} {{#if isActive}}active{{/if}} {{#unless open}}locked{{/unless}}" data-jump="{{id}}" data-q="{{lower}}">
-  <div class="wh-nx-thumb" style="background-image:url('{{thumb}}')">
-    {{#unless thumb}}<span class="wh-nx-noimg"><i class="fa-solid fa-image"></i></span>{{/unless}}
+  <div class="wh-nx-thumb">
+    {{#if thumb}}<img class="wh-nx-thumb-img" src="{{thumb}}" alt="" loading="lazy" decoding="async" draggable="false"/>{{else}}<span class="wh-nx-noimg"><i class="fa-solid fa-image"></i></span>{{/if}}
     <div class="wh-nx-badges">
       {{#if isCurrent}}<span class="wh-nx-b cur" data-tooltip="Вы сейчас смотрите эту сцену"><i class="fa-solid fa-location-dot"></i>вы здесь</span>{{/if}}
       {{#if isActive}}<span class="wh-nx-b act" data-tooltip="Активная сцена для всех игроков"><i class="fa-solid fa-bolt"></i>активна</span>{{/if}}
