@@ -587,37 +587,51 @@ body.wh-veil-shake #board {
   100% { transform: scaleX(-1) scale(1.06) translate3d(0.4%, -0.4%, 0); }
 }
 
-/* Призрачные когтистые руки, выползающие из нижнего тумана (+5 и при прорывах) */
-.wh-veil-hands {
+/* Отдельные анимированные когтистые руки (RGBA WebP с живым разжатием/сжатием пальцев) */
+.wh-veil-hand {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 58vh;
-  background-size: 100% 100%;
-  background-position: bottom center;
-  background-repeat: no-repeat;
+  width: min(36vh, 330px);
+  height: min(36vh, 330px);
+  transform-origin: 50% 96%;
   opacity: 0;
-  transform: translateY(18%);
   will-change: opacity, transform, filter;
+  animation: vfxHandReach 3.4s cubic-bezier(0.22, 0.88, 0.3, 1) forwards;
 }
-.wh-veil-hands.is-creep-hands {
-  animation: vfxHandsCreep 7s ease-in-out forwards;
+.wh-veil-hand.is-breach-hand {
+  width: min(44vh, 410px);
+  height: min(44vh, 410px);
+  animation-name: vfxHandBreach;
 }
-.wh-veil-hands.is-breach-hands {
-  animation: vfxHandsBreach 2.5s cubic-bezier(0.18, 0.9, 0.24, 1) forwards;
+.wh-veil-hand img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  border: none;
+  filter: contrast(1.18) brightness(0.86) drop-shadow(0 8px 24px rgba(0, 0, 0, 0.95));
 }
-@keyframes vfxHandsCreep {
-  0%   { opacity: 0; transform: translateY(18%); filter: blur(4px); }
-  22%  { opacity: 0.56; transform: translateY(4%); filter: blur(0.4px); }
-  72%  { opacity: 0.48; transform: translateY(1%); filter: blur(0.8px); }
-  100% { opacity: 0; transform: translateY(16%); filter: blur(6px); }
+.wh-veil-hand.is-breach-hand img {
+  filter: contrast(1.32) brightness(0.95) drop-shadow(4px 0 0 var(--vf-pri)) drop-shadow(-3px 0 0 var(--vf-sec));
 }
-@keyframes vfxHandsBreach {
-  0%   { opacity: 0; transform: translateY(22%); filter: blur(5px); }
-  16%  { opacity: 0.78; transform: translateY(0%); filter: blur(0) contrast(1.18); }
-  58%  { opacity: 0.58; transform: translateY(3%); filter: blur(0.8px); }
-  100% { opacity: 0; transform: translateY(20%); filter: blur(8px); }
+.wh-veil-hand.is-retract {
+  animation: vfxHandRetract 0.32s ease-in forwards !important;
+}
+@keyframes vfxHandReach {
+  0%   { opacity: 0;    transform: translate(-50%, -62%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.85)) translateY(38%); }
+  18%  { opacity: 0.78; transform: translate(-50%, -94%) rotate(calc(var(--vh-rot, 0deg) + 3deg)) scaleX(var(--vh-flip, 1)) scale(var(--vh-sc, 1)) translateY(0%); }
+  58%  { opacity: 0.74; transform: translate(-50%, -96%) rotate(calc(var(--vh-rot, 0deg) - 4deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 1.04)) translateY(-4%); }
+  84%  { opacity: 0.56; transform: translate(-50%, -86%) rotate(calc(var(--vh-rot, 0deg) + 2deg)) scaleX(var(--vh-flip, 1)) scale(var(--vh-sc, 1)) translateY(8%); }
+  100% { opacity: 0;    transform: translate(-50%, -60%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.9)) translateY(36%); }
+}
+@keyframes vfxHandBreach {
+  0%   { opacity: 0;    transform: translate(-50%, -58%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.82)) translateY(42%); }
+  16%  { opacity: 0.90; transform: translate(-50%, -98%) rotate(calc(var(--vh-rot, 0deg) + 5deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 1.08)) translateY(-6%); }
+  62%  { opacity: 0.78; transform: translate(-50%, -92%) rotate(calc(var(--vh-rot, 0deg) - 4deg)) scaleX(var(--vh-flip, 1)) scale(var(--vh-sc, 1)) translateY(4%); }
+  100% { opacity: 0;    transform: translate(-50%, -56%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.86)) translateY(40%); }
+}
+@keyframes vfxHandRetract {
+  0%   { opacity: 0.78; transform: translate(-50%, -94%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(var(--vh-sc, 1)) translateY(0%); }
+  100% { opacity: 0;    transform: translate(-50%, -52%) rotate(var(--vh-rot, 0deg)) scaleX(var(--vh-flip, 1)) scale(calc(var(--vh-sc, 1) * 0.8)) translateY(48%); }
 }
 
 /* Просадка корабельных люмен-ламп (сбой Поля Геллера — короткие реалистичные блэкауты) */
@@ -628,25 +642,25 @@ body.wh-veil-shake #board {
   opacity: 0;
 }
 .wh-veil-fx.is-lumen-dip .wh-veil-lumen {
-  animation: vfxLumenDip 0.26s steps(4) forwards;
+  animation: vfxLumenDip 0.24s steps(4) forwards;
 }
 .wh-veil-fx.is-lumen-heavy .wh-veil-lumen {
-  animation: vfxLumenHeavy 0.48s linear forwards;
+  animation: vfxLumenHeavy 0.44s linear forwards;
 }
 @keyframes vfxLumenDip {
   0%   { opacity: 0; }
-  25%  { opacity: 0.44; }
+  25%  { opacity: 0.46; }
   55%  { opacity: 0.08; }
   80%  { opacity: 0.30; }
   100% { opacity: 0; }
 }
 @keyframes vfxLumenHeavy {
   0%   { opacity: 0; }
-  10%  { opacity: 0.78; }
-  22%  { opacity: 0.12; }
-  36%  { opacity: 0.68; }
-  52%  { opacity: 0.18; }
-  70%  { opacity: 0.38; }
+  10%  { opacity: 0.80; }
+  22%  { opacity: 0.10; }
+  36%  { opacity: 0.72; }
+  54%  { opacity: 0.16; }
+  74%  { opacity: 0.36; }
   100% { opacity: 0; }
 }
 
@@ -667,16 +681,16 @@ body.wh-veil-shake #board {
   background: radial-gradient(ellipse 74% 72% at 50% 50%, transparent 62%, rgba(212, 178, 98, 0.1) 98%);
 }
 .wh-veil-fx.tier-thin .wh-veil-vignette { opacity: 0.34; }
-.wh-veil-fx.tier-torn .wh-veil-vignette { opacity: 0.60; animation: vfxBreathe 9s ease-in-out infinite; }
-.wh-veil-fx.tier-infernal .wh-veil-vignette { opacity: 0.82; animation: vfxBreathe 6.2s ease-in-out infinite; }
+.wh-veil-fx.tier-torn .wh-veil-vignette { opacity: 0.58; animation: vfxBreathe 9s ease-in-out infinite; }
+.wh-veil-fx.tier-infernal .wh-veil-vignette { opacity: 0.80; animation: vfxBreathe 6.2s ease-in-out infinite; }
 .wh-veil-fx.has-heartbeat .wh-veil-vignette { animation: vfxHeartbeat 3.2s ease-in-out infinite; }
 .wh-veil-fx.is-breach .wh-veil-vignette {
   box-shadow: inset 10px 0 42px var(--vf-pri), inset -10px 0 42px var(--vf-sec);
 }
 
 @keyframes vfxBreathe {
-  0%, 100% { transform: scale(1); opacity: 0.56; }
-  50%      { transform: scale(1.03); opacity: 0.86; }
+  0%, 100% { transform: scale(1); opacity: 0.54; }
+  50%      { transform: scale(1.03); opacity: 0.84; }
 }
 @keyframes vfxHeartbeat {
   0%, 100% { transform: scale(1); opacity: 0.48; }
@@ -686,99 +700,210 @@ body.wh-veil-shake #board {
   54%      { transform: scale(1); opacity: 0.48; }
 }
 
-/* Крупные живописные видения Богов (настоящий RGBA WebP, 3 режима: дрейф, 25-й кадр, Прорыв) */
-.wh-veil-apparition {
+/* ДОРАБОТАННЫЙ СКРИМЕР 25-ГО КАДРА (190–310мс: резкий выпад, жёсткий контраст, RGB-разрыв, джиттер, обрезка) */
+.wh-veil-screamer {
   position: absolute;
+  width: min(74vh, 660px);
+  height: min(74vh, 660px);
   transform: translate(-50%, -50%);
   opacity: 0;
   will-change: opacity, transform, filter;
+  animation: vfxScreamerCut 0.24s steps(4) forwards;
 }
-.wh-veil-apparition img {
+.wh-veil-screamer.is-breach-screamer {
+  width: min(84vh, 760px);
+  height: min(84vh, 760px);
+  animation-name: vfxScreamerBreach;
+}
+.wh-veil-screamer img {
   width: 100%;
   height: 100%;
   display: block;
   object-fit: contain;
   border: none;
-  filter: var(--va-filter, none) drop-shadow(0 8px 28px rgba(0, 0, 0, 0.85));
+  filter: contrast(1.55) brightness(1.08)
+    drop-shadow(7px 0 0 var(--vf-pri))
+    drop-shadow(-7px 0 0 var(--vf-sec))
+    drop-shadow(0 0 36px rgba(0, 0, 0, 0.95));
 }
-.wh-veil-apparition.is-ambient-vision {
-  animation: vfxVisionAmbient 7.5s ease-in-out forwards;
+@keyframes vfxScreamerCut {
+  0%   { opacity: 0;    transform: translate(-50%, -50%) scale(0.88) rotate(-2deg); }
+  18%  { opacity: 0.88; transform: translate(-49%, -51%) scale(1.02) rotate(1.5deg); }
+  52%  { opacity: 0.95; transform: translate(-51%, -49%) scale(1.08) rotate(-1.5deg); }
+  82%  { opacity: 0.78; transform: translate(-50%, -50%) scale(1.13) rotate(1deg); }
+  100% { opacity: 0;    transform: translate(-50%, -50%) scale(1.16); }
 }
-.wh-veil-apparition.is-subliminal {
-  width: min(56vh, 520px);
-  height: min(56vh, 520px);
-  animation: vfxVisionSubliminal 0.42s ease-out forwards;
-}
-.wh-veil-apparition.is-breach-vision {
-  width: min(64vh, 580px);
-  height: min(64vh, 580px);
-  animation: vfxVisionBreach 2.6s cubic-bezier(0.16, 0.9, 0.28, 1) forwards;
-}
-.wh-veil-apparition.is-shatter {
-  animation: vfxVisionShatter 0.44s ease-out forwards !important;
-}
-
-@keyframes vfxVisionAmbient {
-  0%   { opacity: 0; filter: blur(10px); transform: translate(-50%, -47%) scale(0.88); }
-  20%  { opacity: 0.68; filter: blur(0.4px); transform: translate(-50%, -50%) scale(0.99); }
-  74%  { opacity: 0.58; filter: blur(0.8px); transform: translate(-50%, -52%) scale(1.05); }
-  100% { opacity: 0; filter: blur(12px); transform: translate(-50%, -56%) scale(1.12); }
-}
-@keyframes vfxVisionSubliminal {
-  0%   { opacity: 0; filter: blur(4px) contrast(1.4); transform: translate(-50%, -50%) scale(0.96); }
-  28%  { opacity: 0.58; filter: blur(0) contrast(1.35); transform: translate(-50%, -50%) scale(1.03); }
-  100% { opacity: 0; filter: blur(9px); transform: translate(-50%, -50%) scale(1.10); }
-}
-@keyframes vfxVisionBreach {
-  0%   { opacity: 0; filter: blur(8px) contrast(1.3); transform: translate(-50%, -50%) scale(0.76); }
-  14%  { opacity: 0.78; filter: blur(0) contrast(1.22) drop-shadow(4px 0 0 var(--vf-pri)) drop-shadow(-4px 0 0 var(--vf-sec)); transform: translate(-50%, -50%) scale(1.02); }
-  58%  { opacity: 0.56; filter: blur(1px) contrast(1.12); transform: translate(-50%, -52%) scale(1.08); }
-  100% { opacity: 0; filter: blur(14px); transform: translate(-50%, -56%) scale(1.18); }
-}
-@keyframes vfxVisionShatter {
-  0%   { opacity: 0.65; filter: blur(0); transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0; filter: blur(16px); transform: translate(-50%, -58%) scale(1.24); }
+@keyframes vfxScreamerBreach {
+  0%   { opacity: 0;    transform: translate(-50%, -50%) scale(0.82) rotate(-3deg); }
+  15%  { opacity: 0.96; transform: translate(-48.5%, -51.5%) scale(1.04) rotate(2deg); }
+  45%  { opacity: 0.92; transform: translate(-51.5%, -48.5%) scale(1.10) rotate(-2deg); }
+  78%  { opacity: 0.86; transform: translate(-49.5%, -50.5%) scale(1.16) rotate(1.2deg); }
+  100% { opacity: 0;    transform: translate(-50%, -50%) scale(1.22); }
 }
 
-/* Выцветший выгравированный шёпот у края зрения (рассыпается при приближении курсора) */
+/* ═══════════════════════════════════════════════════════
+   ГОЛОСА ВАРПА В ГОЛОВЕ — ТИПОГРАФИЧЕСКИЙ ХОРРОР
+   5 индивидуальных кириллических шрифтов Богов + шифр Энунции
+═══════════════════════════════════════════════════════ */
 .wh-veil-whisper {
   position: absolute;
-  max-width: min(320px, 28vw);
-  font-family: var(--cs-f-title, "WH Spectral SC", "WH Cormorant SC", Georgia, serif);
-  font-style: italic;
-  font-size: calc(13.5px + var(--wfz, 0px));
+  max-width: min(370px, 32vw);
+  font-family: "WH Cormorant Garamond", Georgia, serif;
+  font-size: calc(17px + var(--wfz, 0px));
   font-weight: 600;
-  letter-spacing: 0.08em;
-  line-height: 1.3;
-  color: var(--vw-col, rgba(226, 204, 248, 0.84));
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98), 0 0 3px rgba(0, 0, 0, 0.95), 0 0 14px var(--vw-glow, rgba(160, 96, 220, 0.45));
+  letter-spacing: 0.06em;
+  line-height: 1.24;
+  color: var(--vw-col, rgba(214, 178, 255, 0.90));
+  text-shadow:
+    0 2px 12px rgba(0, 0, 0, 0.98),
+    0 0 4px rgba(0, 0, 0, 0.98),
+    0 0 18px var(--vw-glow, rgba(176, 114, 245, 0.52));
   opacity: 0;
-  will-change: opacity, transform, filter;
-  animation: vfxWhisperEtch 6s ease-in-out forwards;
+  will-change: opacity, transform, filter, letter-spacing;
+  animation: vfxVoiceLeft 6.2s ease-in-out forwards;
 }
-.wh-veil-whisper.align-right { text-align: right; transform: translateX(-100%); }
-.wh-veil-whisper.align-left  { text-align: left; }
+.wh-veil-whisper.align-left   { text-align: left; }
+.wh-veil-whisper.align-right  { text-align: right; animation-name: vfxVoiceRight; }
+.wh-veil-whisper.align-center { text-align: center; max-width: min(620px, 68vw); animation-name: vfxVoiceCenter; }
 
-@keyframes vfxWhisperEtch {
-  0%   { opacity: 0; filter: blur(5px); letter-spacing: 0.16em; }
-  18%  { opacity: 0.84; filter: blur(0.15px); letter-spacing: 0.08em; }
-  74%  { opacity: 0.74; filter: blur(0.35px); }
-  100% { opacity: 0; filter: blur(4px); transform: translateY(-10px); }
+/* ── Почерки Богов Хаоса и Освящённой земли ── */
+/* Неделимый / Безумие: царапины узника на стене камеры */
+.wh-veil-whisper.vs-scrawl {
+  font-family: "WH Amatic SC", "WH Cormorant Garamond", serif;
+  font-size: calc(27px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 1),
+    0 0 4px rgba(0, 0, 0, 1),
+    1.5px 0 0 rgba(216, 62, 104, 0.55),
+    0 0 20px var(--vw-glow);
 }
-.wh-veil-whisper.align-right { animation-name: vfxWhisperEtchRight; }
-@keyframes vfxWhisperEtchRight {
-  0%   { opacity: 0; filter: blur(5px); letter-spacing: 0.16em; transform: translateX(-100%); }
-  18%  { opacity: 0.84; filter: blur(0.15px); letter-spacing: 0.08em; transform: translateX(-100%); }
-  74%  { opacity: 0.74; filter: blur(0.35px); transform: translateX(-100%); }
-  100% { opacity: 0; filter: blur(4px); transform: translate(-100%, -10px); }
+/* Кхорн: обожжённый, рубленный, с багрово-медной окалиной */
+.wh-veil-whisper.vs-burned {
+  font-family: "WH Rubik Burned", "WH Oswald", sans-serif;
+  font-size: calc(20px + var(--wfz, 0px));
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ff6256;
+  text-shadow:
+    0 2px 12px rgba(0, 0, 0, 1),
+    0 0 6px rgba(120, 8, 8, 0.95),
+    0 0 22px rgba(242, 68, 56, 0.65);
+}
+/* Нургл: подтекающая гнилая краска */
+.wh-veil-whisper.vs-rot {
+  font-family: "WH Rubik Wet Paint", "WH Vollkorn SC", serif;
+  font-size: calc(20px + var(--wfz, 0px));
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  color: #b4d85e;
+  text-shadow:
+    0 4px 14px rgba(8, 16, 2, 1),
+    0 0 5px rgba(0, 0, 0, 0.98),
+    0 0 18px rgba(140, 184, 52, 0.52);
+}
+/* Тзинч: глитч-разрыв с хроматическим двоением */
+.wh-veil-whisper.vs-glitch {
+  font-family: "WH Rubik Glitch", "WH Jura", monospace;
+  font-size: calc(19px + var(--wfz, 0px));
+  font-weight: 400;
+  letter-spacing: 0.07em;
+  color: #7cd8ff;
+  text-shadow:
+    2.5px 0 0 rgba(204, 96, 255, 0.78),
+    -2px 0 0 rgba(48, 224, 255, 0.72),
+    0 2px 12px rgba(0, 0, 0, 1);
+}
+/* Слаанеш: лихорадочная рукописная скоропись на ухо */
+.wh-veil-whisper.vs-script {
+  font-family: "WH Marck Script", "WH Cormorant Garamond", cursive;
+  font-size: calc(26px + var(--wfz, 0px));
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: #f6a4e8;
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 1),
+    0 0 4px rgba(0, 0, 0, 0.98),
+    0 0 22px rgba(242, 114, 218, 0.62);
+}
+/* Освящённая земля: спокойная золотая Высокая Готика */
+.wh-veil-whisper.vs-sacred {
+  font-family: "WH Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: calc(18px + var(--wfz, 0px));
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: rgba(244, 218, 148, 0.86);
+  text-shadow:
+    0 2px 12px rgba(0, 0, 0, 0.98),
+    0 0 18px rgba(232, 198, 116, 0.42);
+}
+
+/* ── Варианты режиссуры голосов ── */
+/* Ответный голос в диалоге — более интимный курсив/контраст */
+.wh-veil-whisper.vv-reply {
+  font-family: "WH Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: calc(20px + var(--wfz, 0px));
+  color: var(--vw-sec, #ff8aa8);
+}
+/* Личное обращение по имени персонажа — пробирающе чёткое */
+.wh-veil-whisper.vv-personal {
+  filter: drop-shadow(0 0 10px var(--vw-glow));
+}
+/* Финальный выкрик в диалоге / царапинах */
+.wh-veil-whisper.vv-retort {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff0f4;
+  text-shadow:
+    2px 0 0 var(--vw-col),
+    -2px 0 0 var(--vw-sec),
+    0 3px 16px rgba(0, 0, 0, 1);
+}
+/* Крупный выжженный императив при «Волне прорыва» */
+.wh-veil-whisper.vv-imperative {
+  font-size: calc(36px + var(--wfz, 0px));
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #fff2f6;
+  text-shadow:
+    3px 0 0 var(--vw-col),
+    -3px 0 0 var(--vw-sec),
+    0 4px 24px rgba(0, 0, 0, 1),
+    0 0 34px var(--vw-glow);
+}
+.wh-veil-whisper.vs-scrawl.vv-imperative { font-size: calc(48px + var(--wfz, 0px)); }
+.wh-veil-whisper.vs-script.vv-imperative { font-size: calc(42px + var(--wfz, 0px)); text-transform: none; }
+
+/* Появление / дыхание / распад голосов */
+@keyframes vfxVoiceLeft {
+  0%   { opacity: 0; filter: blur(6px); transform: rotate(var(--vw-rot, 0deg)) scale(calc(var(--vw-scale, 1) * 0.92)); }
+  12%  { opacity: 0.92; filter: blur(0.2px); transform: rotate(var(--vw-rot, 0deg)) scale(var(--vw-scale, 1)); }
+  78%  { opacity: 0.84; filter: blur(0.3px); transform: translateY(-4px) rotate(var(--vw-rot, 0deg)) scale(calc(var(--vw-scale, 1) * 1.02)); }
+  100% { opacity: 0; filter: blur(6px); transform: translateY(-14px) rotate(var(--vw-rot, 0deg)) scale(calc(var(--vw-scale, 1) * 1.06)); }
+}
+@keyframes vfxVoiceRight {
+  0%   { opacity: 0; filter: blur(6px); transform: translateX(-100%) rotate(var(--vw-rot, 0deg)) scale(calc(var(--vw-scale, 1) * 0.92)); }
+  12%  { opacity: 0.92; filter: blur(0.2px); transform: translateX(-100%) rotate(var(--vw-rot, 0deg)) scale(var(--vw-scale, 1)); }
+  78%  { opacity: 0.84; filter: blur(0.3px); transform: translate(-100%, -4px) rotate(var(--vw-rot, 0deg)) scale(calc(var(--vw-scale, 1) * 1.02)); }
+  100% { opacity: 0; filter: blur(6px); transform: translate(-100%, -14px) rotate(var(--vw-rot, 0deg)) scale(calc(var(--vw-scale, 1) * 1.06)); }
+}
+@keyframes vfxVoiceCenter {
+  0%   { opacity: 0; filter: blur(8px); transform: translateX(-50%) scale(0.84); letter-spacing: 0.34em; }
+  14%  { opacity: 0.98; filter: blur(0); transform: translateX(-50%) scale(1.03); letter-spacing: 0.16em; }
+  72%  { opacity: 0.90; filter: blur(0.3px); transform: translateX(-50%) scale(1.0); letter-spacing: 0.20em; }
+  100% { opacity: 0; filter: blur(10px); transform: translate(-50%, -10px) scale(1.1); letter-spacing: 0.38em; }
 }
 .wh-veil-whisper.is-shatter {
-  animation: vfxWhisperShatter 0.34s ease-out forwards !important;
+  animation: vfxVoiceShatter 0.36s ease-out forwards !important;
 }
-@keyframes vfxWhisperShatter {
-  0%   { opacity: 0.8; filter: blur(0); letter-spacing: 0.08em; }
-  45%  { opacity: 0.45; filter: blur(2px); letter-spacing: 0.24em; }
-  100% { opacity: 0; filter: blur(8px); letter-spacing: 0.42em; }
+@keyframes vfxVoiceShatter {
+  0%   { opacity: 0.92; filter: blur(0); letter-spacing: 0.10em; }
+  45%  { opacity: 0.55; filter: blur(2px); letter-spacing: 0.28em; }
+  100% { opacity: 0; filter: blur(10px); letter-spacing: 0.48em; }
 }
 
 /* Сбой телеметрии Когитатора / Ауспекса (+4 / +5 и при прорывах)

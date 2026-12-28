@@ -1,19 +1,20 @@
 // tests/veil-overlay.test.mjs
-// Проверка профилей, живописных WebP-ассетов, периферийных зон и триггеров ударной волны Завесы.
+// Проверка шрифтов, шифра Энунции, профилей голосов, диалогов, скримеров и HUD-безопасных зон Завесы.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  VEIL_ASSET_PATHS, VEIL_PROFILES, VEIL_WHISPERS, COGITATOR_GLITCHES,
-  computeVeilFxTier, veilFxProfile, isBurstTriggerDelta,
-  pickWhisperZone, pickApparitionZone
+  VEIL_FONT_PATHS, VEIL_ASSET_PATHS, VEIL_PROFILES, VEIL_WHISPERS,
+  VEIL_DIALOGUES, VEIL_PERSONAL_TEMPLATES, VEIL_SCRAWLS, VEIL_BREACH_IMPERATIVES,
+  COGITATOR_GLITCHES, scrambleEnuncia,
+  computeVeilFxTier, veilFxProfile, isBurstTriggerDelta, pickWhisperZone
 } from "../module/apps/veil-fx-data.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-describe("Атмосферный движок Завесы (veil-fx-data)", () => {
+describe("Хоррор-движок Завесы (голоса с шифром Энунции + скримеры 25-го кадра)", () => {
   it("корректно классифицирует все 6 ярусов Завесы (от Освящённой -3 до Инфернальной +5)", () => {
     assert.equal(computeVeilFxTier(-4), "sacred");
     assert.equal(computeVeilFxTier(-3), "sacred");
@@ -27,43 +28,58 @@ describe("Атмосферный движок Завесы (veil-fx-data)", () =
     assert.equal(computeVeilFxTier(8), "infernal");
   });
 
-  it("выбирает уникальные профили материи Богов и проверяет наличие всех живописных WebP-полотен", () => {
-    assert.equal(veilFxProfile(-2, "khorne").key, "sacred");
-    assert.equal(veilFxProfile(4, "khorne").particleKind, "embers");
-    assert.equal(veilFxProfile(4, "khorne").heartbeat, true);
-    assert.equal(veilFxProfile(4, "nurgle").particleKind, "spores");
-    assert.equal(veilFxProfile(4, "tzeentch").riftArt, "assets/veil/rift-tzeentch.webp");
-    assert.equal(veilFxProfile(4, "slaanesh").riftArt, "assets/veil/rift-slaanesh.webp");
-    assert.equal(veilFxProfile(4, "").key, "undivided");
-
+  it("подключает все 5 локальных кириллических шрифтов Богов и проверяет ассеты", () => {
+    for (const rel of VEIL_FONT_PATHS) {
+      const full = path.join(ROOT, rel);
+      assert.ok(fs.existsSync(full), `Отсутствует локальный шрифт Завесы: ${rel}`);
+      assert.ok(fs.statSync(full).size > 5000, `Повреждённый шрифт: ${rel}`);
+    }
     for (const rel of VEIL_ASSET_PATHS) {
       const full = path.join(ROOT, rel);
-      assert.ok(fs.existsSync(full), `Отсутствует живописный слой Завесы: ${rel}`);
-      assert.ok(fs.statSync(full).size > 8000, `Слишком маленький файл слоя: ${rel}`);
+      assert.ok(fs.existsSync(full), `Отсутствует ассет Завесы: ${rel}`);
     }
+
+    assert.equal(veilFxProfile(-2, "khorne").key, "sacred");
+    assert.equal(veilFxProfile(4, "khorne").voiceStyle, "burned");
+    assert.equal(veilFxProfile(4, "nurgle").voiceStyle, "rot");
+    assert.equal(veilFxProfile(4, "tzeentch").voiceStyle, "glitch");
+    assert.equal(veilFxProfile(4, "slaanesh").voiceStyle, "script");
+    assert.equal(veilFxProfile(4, "").voiceStyle, "scrawl");
 
     for (const key of ["undivided", "khorne", "nurgle", "tzeentch", "slaanesh"]) {
       const prof = VEIL_PROFILES[key];
-      assert.ok(prof?.riftArt && fs.existsSync(path.join(ROOT, prof.riftArt)), `riftArt для ${key}`);
-      assert.ok(prof.apparitions?.length >= 2, `apparitions для ${key} (>= 2)`);
-      assert.ok(prof.breachApparition && fs.existsSync(path.join(ROOT, prof.breachApparition)), `breachApparition для ${key}`);
-      assert.ok(prof.boardTorn && prof.boardInfernal && prof.fogFilter, `цветокор и туман для ${key}`);
-      assert.ok(VEIL_WHISPERS[key]?.length >= 8, `Шёпоты ${key} заполнены`);
-      assert.ok(COGITATOR_GLITCHES[key]?.length >= 3, `Сбои Когитатора ${key} заполнены`);
+      assert.ok(prof.cipherGlyphs.length >= 8, `шифр Энунции для ${key}`);
+      assert.ok(prof.screamers.length >= 2 && prof.breachScreamer, `скримеры для ${key}`);
+      assert.ok(VEIL_WHISPERS[key]?.length >= 10, `шёпоты для ${key}`);
+      assert.ok(VEIL_DIALOGUES[key]?.length >= 3, `диалоги голосов для ${key}`);
+      assert.ok(VEIL_PERSONAL_TEMPLATES[key]?.length >= 3, `личные обращения для ${key}`);
+      assert.ok(VEIL_SCRAWLS[key]?.length >= 2, `царапины безумия для ${key}`);
+      assert.ok(VEIL_BREACH_IMPERATIVES[key]?.length >= 4, `императивы прорыва для ${key}`);
+      assert.ok(COGITATOR_GLITCHES[key]?.length >= 3, `сбои Когитатора для ${key}`);
     }
   });
 
-  it("периферийные зоны шёпота и призраков не перекрывают док сцены и HUD", () => {
-    for (let i = 0; i < 40; i++) {
-      const z = pickWhisperZone(() => ((i * 37) % 100) / 100);
-      assert.ok(z.x >= 10 && z.x <= 75, `whisper x=${z.x} вне безопасной полосы`);
-      assert.ok(z.y >= 13 && z.y <= 66, `whisper y=${z.y} вне безопасной полосы`);
-      assert.ok(!(z.x < 40 && z.y < 28), `whisper x=${z.x}, y=${z.y} перекрывает док сцены`);
-      assert.ok(z.align === "left" || z.align === "right");
+  it("шифр Энунции корректно скремблирует буквы, сохраняя пробелы и пунктуацию", () => {
+    const src = "…не оборачивайся, Маркор…";
+    const glyphs = VEIL_PROFILES.undivided.cipherGlyphs;
+    const locked = scrambleEnuncia(src, glyphs, 0, () => 0.25);
+    assert.equal([...locked].length, [...src].length);
+    assert.notEqual(locked, src);
+    assert.ok(locked.startsWith("…") && locked.endsWith("…"));
+    assert.ok(locked.includes(" ") && locked.includes(","));
+    assert.equal(scrambleEnuncia(src, glyphs, 1), src);
+  });
 
-      const a = pickApparitionZone(() => ((i * 29) % 100) / 100);
-      assert.ok(!(a.x < 42 && a.y < 32), `apparition x=${a.x}, y=${a.y} перекрывает док сцены`);
-      assert.ok(a.y <= 70, `apparition y=${a.y} залезает на нижний HUD`);
+  it("периферийные зоны голосов (левая и правая) не перекрывают док сцены и HUD", () => {
+    for (let i = 0; i < 40; i++) {
+      const rng = () => ((i * 37) % 100) / 100;
+      for (const side of ["", "left", "right"]) {
+        const z = pickWhisperZone(rng, side);
+        assert.ok(z.x >= 9 && z.x <= 76, `x=${z.x} вне безопасной полосы`);
+        assert.ok(z.y >= 14 && z.y <= 66, `y=${z.y} вне безопасной полосы`);
+        assert.ok(!(z.x < 40 && z.y < 28), `x=${z.x}, y=${z.y} перекрывает док сцены`);
+        if (side) assert.equal(z.side, side);
+      }
     }
   });
 
