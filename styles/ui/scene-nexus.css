@@ -936,15 +936,15 @@
 
 .wh-sm-node-hit {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .wh-sm-node.is-single .wh-sm-node-hit {
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
 }
 
 .wh-sm-pin-wrap {
@@ -954,35 +954,35 @@
   transition: transform 0.15s cubic-bezier(0.2, 0.85, 0.3, 1), filter 0.15s ease;
   filter:
     drop-shadow(0 0 2px #000000)
-    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.98))
-    drop-shadow(0 0 8px color-mix(in srgb, var(--nd-c, #ffd56b) 62%, transparent));
+    drop-shadow(0 3px 8px rgba(0, 0, 0, 0.98))
+    drop-shadow(0 0 6px color-mix(in srgb, var(--nd-c, #ffd56b) 58%, transparent));
 }
 /* Глубокий обсидиановый «ров» + светлый кант яруса: мгновенно отрывает кованый медальон от бронелистов */
 .wh-sm-pin-wrap::before {
   content: "";
   position: absolute;
-  inset: -4px;
+  inset: -3px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(2, 4, 9, 0.96) 54%, rgba(2, 4, 9, 0.88) 78%, rgba(2, 4, 9, 0.4) 100%);
-  border: 1.5px solid color-mix(in srgb, var(--nd-c, #ffd56b) 70%, #fff7e0);
+  border: 1.3px solid color-mix(in srgb, var(--nd-c, #ffd56b) 70%, #fff7e0);
   box-shadow:
-    0 0 0 2.5px rgba(2, 4, 9, 0.95),
-    0 0 12px color-mix(in srgb, var(--nd-c, #ffd56b) 55%, transparent);
+    0 0 0 2px rgba(2, 4, 9, 0.95),
+    0 0 9px color-mix(in srgb, var(--nd-c, #ffd56b) 52%, transparent);
   pointer-events: none;
   z-index: 0;
 }
 .wh-sm-pin-wrap.is-hub::before {
   inset: -1px;
   border-radius: 3px;
-  transform: rotate(45deg) scale(0.76);
+  transform: rotate(45deg) scale(0.75);
   background: rgba(2, 4, 9, 0.96);
-  border: 1.5px solid color-mix(in srgb, var(--nd-c, #ffd56b) 76%, #fff7e0);
+  border: 1.4px solid color-mix(in srgb, var(--nd-c, #ffd56b) 76%, #fff7e0);
   box-shadow:
-    0 0 0 3px rgba(2, 4, 9, 0.96),
-    0 0 15px color-mix(in srgb, var(--nd-c, #ffd56b) 65%, transparent);
+    0 0 0 2.2px rgba(2, 4, 9, 0.96),
+    0 0 11px color-mix(in srgb, var(--nd-c, #ffd56b) 62%, transparent);
 }
-.wh-sm-pin-wrap.is-single { width: 34px; height: 34px; }
-.wh-sm-pin-wrap.is-hub { width: 46px; height: 46px; }
+.wh-sm-pin-wrap.is-single { width: 26px; height: 26px; }
+.wh-sm-pin-wrap.is-hub { width: 36px; height: 36px; }
 
 .wh-sm-pin-img {
   position: relative;
@@ -1002,15 +1002,15 @@
 .wh-sm-pin-gem {
   position: absolute;
   z-index: 2;
-  width: 14px;
-  height: 14px;
+  width: 11px;
+  height: 11px;
   transform: rotate(45deg);
   background: radial-gradient(circle at 30% 28%, #ffffff 0%, color-mix(in srgb, var(--nd-c, #ffd56b) 88%, #ffffff) 36%, var(--nd-c, #ffd56b) 72%, color-mix(in srgb, var(--nd-c, #ffd56b) 40%, #000000) 100%);
-  border: 1.5px solid #04060a;
+  border: 1.3px solid #04060a;
   box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.88),
-    0 0 12px var(--nd-c, #ffd56b),
-    0 0 5px #ffffff;
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.88),
+    0 0 9px var(--nd-c, #ffd56b),
+    0 0 4px #ffffff;
   pointer-events: none;
 }
 
@@ -1018,13 +1018,13 @@
 .wh-sm-pin-aura {
   position: absolute;
   z-index: 2;
-  width: 23px;
-  height: 23px;
+  width: 18px;
+  height: 18px;
   transform: rotate(45deg);
   background: radial-gradient(circle, color-mix(in srgb, var(--nd-c, #ffd56b) 52%, #070b12) 0%, rgba(3, 6, 11, 0.96) 80%);
   box-shadow:
-    inset 0 0 0 1.5px color-mix(in srgb, var(--nd-c, #ffd56b) 88%, #ffffff),
-    0 0 11px color-mix(in srgb, var(--nd-c, #ffd56b) 72%, transparent);
+    inset 0 0 0 1.3px color-mix(in srgb, var(--nd-c, #ffd56b) 88%, #ffffff),
+    0 0 8px color-mix(in srgb, var(--nd-c, #ffd56b) 70%, transparent);
   pointer-events: none;
 }
 
@@ -1034,14 +1034,14 @@
   z-index: 3;
   display: grid;
   place-items: center;
-  font: 900 15px/1 var(--nx-f-num, var(--f-num));
+  font: 900 13px/1 var(--nx-f-num, var(--f-num));
   color: #ffffff;
   text-shadow:
     0 1px 2px #000000,
     0 -1px 2px #000000,
     1px 0 2px #000000,
     -1px 0 2px #000000,
-    0 0 9px color-mix(in srgb, var(--nd-c, #ffd56b) 90%, transparent);
+    0 0 7px color-mix(in srgb, var(--nd-c, #ffd56b) 90%, transparent);
   pointer-events: none;
 }
 
@@ -1073,8 +1073,8 @@
 .wh-sm-reticle-img {
   position: absolute;
   z-index: 4;
-  width: 52px;
-  height: 52px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
   border: none !important;
   background: transparent !important;
@@ -1089,8 +1089,8 @@
   animation: whSmReticle 2.4s ease-in-out infinite;
 }
 .wh-sm-reticle-img.is-hub {
-  width: 62px;
-  height: 62px;
+  width: 48px;
+  height: 48px;
 }
 @keyframes whSmReticle {
   0%, 100% { transform: scale(0.96); opacity: 0.96; }
@@ -1148,8 +1148,8 @@
   position: absolute;
   bottom: -4px;
   right: -5px;
-  width: 19px;
-  height: 19px;
+  width: 16px;
+  height: 16px;
   object-fit: contain;
   border: none !important;
   background: transparent !important;
