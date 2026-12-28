@@ -1,13 +1,15 @@
 // module/apps/veil-overlay.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  Атмосферный движок Завесы (Warhammer 40,000):
-//   • Единый лёгкий <canvas> по периферии экрана (центр поля боя всегда чист):
-//     частицы материи Бога (угли Кхорна, споры Нургла, нити Тзинча, шёлк
-//     Слаанеш, пепел Неделимого, золотая пыльца Освящённой земли),
-//     процедурные трещины реальности в углах, мимолётные проблески из-за
-//     Завесы (+5) и ударные волны при Пси-Феноменах / Варп-Прорывах.
-//   • Редкие периферийные шёпоты, рассыпающиеся в пыль при приближении курсора.
-//   • Короткие сбои телеметрии Когитатора / Ауспекса на +4 и +5.
+//   • Живописные 2K-полотна краевых варп-разломов и дымки под каждого Бога
+//     (assets/veil/rift-*.webp, наложение screen, двойной параллакс-дрейф —
+//     ни одного грубого вектора, центр поля боя всегда идеально чист).
+//   • Призрачные живописные проблески (+4/+5+ и при прорывах): фантомный
+//     череп в дыму и око из тумана (assets/veil/apparition-*.webp),
+//     рассыпающиеся в тлеющий пепел при приближении курсора.
+//   • Мягкие боке-частицы на <canvas> (угли, споры, искры, пепел, ладан).
+//   • Редкие периферийные шёпоты-паранойя, убегающие от курсора.
+//   • Короткие сбои телеметрии Когитатора / Ауспекса по центру под компасом.
 //   • Настройка клиента: «full» / «atmosphere» / «off» + учёт wh-anim-off.
 // ════════════════════════════════════════════════════════════════════════
 
@@ -15,8 +17,9 @@ import { veilTotal } from "../constants/veil.mjs";
 import { readVeilForScene } from "../constants/scene-nexus.mjs";
 import { ensureStyles } from "../helpers/lazy-css.mjs";
 import {
-  VEIL_PROFILES, VEIL_WHISPERS, COGITATOR_GLITCHES,
-  computeVeilFxTier, veilFxProfile, isBurstTriggerDelta, pickWhisperZone
+  VEIL_ASSET_BASE, VEIL_PROFILES, VEIL_WHISPERS, COGITATOR_GLITCHES,
+  computeVeilFxTier, veilFxProfile, isBurstTriggerDelta,
+  pickWhisperZone, pickApparitionZone
 } from "./veil-fx-data.mjs";
 
 const SYS = "warhammer-dbc";
@@ -32,75 +35,22 @@ export function getVeilFxMode() {
   return "full";
 }
 
-function makeBranchingCrack(w, h, style, burst = false) {
-  // Якорь строго по углам / краям экрана — никогда по центру карты.
-  const corner = Math.floor(Math.random() * 4);
-  const edgeOffset = 0.04 + Math.random() * 0.22;
-  let sx, sy, baseAng;
-  if (corner === 0) { sx = w * edgeOffset; sy = 0; baseAng = 0.65 + Math.random() * 0.7; }
-  else if (corner === 1) { sx = w * (1 - edgeOffset); sy = 0; baseAng = Math.PI - (0.65 + Math.random() * 0.7); }
-  else if (corner === 2) { sx = w * edgeOffset; sy = h; baseAng = -(0.65 + Math.random() * 0.7); }
-  else { sx = w * (1 - edgeOffset); sy = h; baseAng = Math.PI + (0.65 + Math.random() * 0.7); }
-  // Иногда выходим из левого/правого края в верхней/нижней трети
-  if (Math.random() < 0.42) {
-    const left = Math.random() < 0.5;
-    sx = left ? 0 : w;
-    sy = Math.random() < 0.5 ? h * (0.08 + Math.random() * 0.22) : h * (0.7 + Math.random() * 0.22);
-    baseAng = left ? (Math.random() * 0.8 - 0.4) : (Math.PI + (Math.random() * 0.8 - 0.4));
-  }
-
-  const maxLen = Math.min(w, h) * (burst ? (0.24 + Math.random() * 0.14) : (0.14 + Math.random() * 0.14));
-  const segs = style === "prism" ? 7 : (style === "vein" ? 11 : 9);
-  const step = maxLen / segs;
-  const jitter = style === "prism" ? 0.48 : (style === "porcelain" ? 0.26 : (style === "vein" ? 0.34 : 0.42));
-
-  const buildPath = (x0, y0, ang, count, lenStep, depth) => {
-    const pts = [{ x: x0, y: y0 }];
-    const children = [];
-    let x = x0, y = y0, a = ang;
-    for (let i = 0; i < count; i++) {
-      a += (Math.random() - 0.5) * jitter * 2;
-      x += Math.cos(a) * lenStep * (0.78 + Math.random() * 0.44);
-      y += Math.sin(a) * lenStep * (0.78 + Math.random() * 0.44);
-      pts.push({ x, y });
-      if (depth < 2 && i >= 1 && i < count - 1 && Math.random() < (depth === 0 ? 0.45 : 0.22)) {
-        const side = Math.random() < 0.5 ? 1 : -1;
-        const forkAng = a + side * (style === "prism" ? 0.65 : (0.35 + Math.random() * 0.55));
-        children.push(buildPath(x, y, forkAng, Math.max(2, Math.floor(count * 0.52)), lenStep * 0.72, depth + 1));
-      }
-    }
-    return { pts, children };
-  };
-
-  return {
-    root: buildPath(sx, sy, baseAng, segs, step, 0),
-    style,
-    age: 0,
-    life: burst ? (1.9 + Math.random() * 0.9) : (6.5 + Math.random() * 5.5),
-    width: burst ? 2.4 : (style === "porcelain" ? 1.1 : (style === "scar" ? 2.1 : 1.5)),
-    seed: Math.random() * 10
-  };
-}
-
-function makeGlimpse(w, h, kind) {
-  // Избегаем левого верхнего дока сцены и нижнего HUD токена
-  const spots = [
-    { x: w * (0.64 + Math.random() * 0.14), y: h * (0.14 + Math.random() * 0.14) },
-    { x: w * (0.64 + Math.random() * 0.14), y: h * (0.58 + Math.random() * 0.14) },
-    { x: w * (0.11 + Math.random() * 0.09), y: h * (0.38 + Math.random() * 0.24) }
-  ];
-  const pt = rand(spots);
-  return {
-    kind,
-    x: pt.x,
-    y: pt.y,
-    size: 46 + Math.random() * 44,
-    rot: Math.random() * Math.PI * 2,
-    spin: (Math.random() - 0.5) * 0.22,
-    age: 0,
-    life: 3.6 + Math.random() * 2.6,
-    flies: kind === "flies" ? Array.from({ length: 5 }, (_, i) => ({ ang: i * 1.25, rad: 16 + Math.random() * 34, spd: 2.2 + Math.random() * 2.4 })) : null
-  };
+/** Создаёт предрендеренный 32×32 боке-спрайт с мягким свечением для частиц (вместо плоских кружков). */
+function makeGlowSprite(rgb) {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 32;
+  c.height = 32;
+  const ctx = c.getContext?.("2d");
+  if (!ctx) return null;
+  const g = ctx.createRadialGradient(16, 16, 0.5, 16, 16, 16);
+  g.addColorStop(0, `rgba(255,250,245,0.95)`);
+  g.addColorStop(0.24, rgba(rgb, 0.85));
+  g.addColorStop(0.58, rgba(rgb, 0.28));
+  g.addColorStop(1, rgba(rgb, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  return c;
 }
 
 class VeilOverlay {
@@ -108,11 +58,18 @@ class VeilOverlay {
     this.el = null;
     this.canvas = null;
     this.ctx = null;
+    this.riftA = null;
+    this.riftB = null;
+    this.shockEl = null;
+    this.layer = null;
     this.level = 0;
     this.tier = "stable";
     this.god = "";
     this.mode = "full";
     this.profile = VEIL_PROFILES.undivided;
+    this._spritePri = null;
+    this._spriteSec = null;
+    this._spriteKey = "";
     this._raf = 0;
     this._lastTs = 0;
     this._w = 0;
@@ -120,17 +77,14 @@ class VeilOverlay {
     this._dpr = 1;
     this._particles = [];
     this._dust = [];
-    this._cracks = [];
-    this._glimpses = [];
-    this._bursts = [];
     this._activeWhispers = new Set();
+    this._activeApparitions = new Set();
     this._cogActive = false;
     this._timers = new Set();
     this._whisperCooldown = 4;
     this._cogCooldown = 14;
-    this._crackCooldown = 2;
-    this._glimpseCooldown = 7;
-    this._glitchCooldown = 12;
+    this._apparitionCooldown = 9;
+    this._glitchCooldown = 14;
     this._mouseX = -9999;
     this._mouseY = -9999;
     this._lastMouseCheck = 0;
@@ -144,9 +98,19 @@ class VeilOverlay {
     const el = document.createElement("div");
     el.className = "wh-veil-fx";
     el.setAttribute("aria-hidden", "true");
-    el.innerHTML = `<div class="wh-veil-vignette"></div><canvas class="wh-veil-canvas"></canvas><div class="wh-veil-layer"></div>`;
+    el.innerHTML = [
+      `<div class="wh-veil-vignette"></div>`,
+      `<div class="wh-veil-rift wh-veil-rift-a"></div>`,
+      `<div class="wh-veil-rift wh-veil-rift-b"></div>`,
+      `<div class="wh-veil-shockwave"></div>`,
+      `<canvas class="wh-veil-canvas"></canvas>`,
+      `<div class="wh-veil-layer"></div>`
+    ].join("");
     document.body.appendChild(el);
     this.el = el;
+    this.riftA = el.querySelector(".wh-veil-rift-a");
+    this.riftB = el.querySelector(".wh-veil-rift-b");
+    this.shockEl = el.querySelector(".wh-veil-shockwave");
     this.canvas = el.querySelector(".wh-veil-canvas");
     this.layer = el.querySelector(".wh-veil-layer");
     this.ctx = this.canvas?.getContext?.("2d") || null;
@@ -154,6 +118,24 @@ class VeilOverlay {
     globalThis.addEventListener?.("resize", this._onResize, { passive: true });
     globalThis.addEventListener?.("pointermove", this._onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", this._onVisibility);
+  }
+
+  _syncSprites(prof) {
+    if (this._spriteKey === prof.key && this._spritePri) return;
+    this._spriteKey = prof.key;
+    this._spritePri = makeGlowSprite(prof.primary);
+    this._spriteSec = makeGlowSprite(prof.secondary);
+  }
+
+  _applyProfileArt(prof) {
+    if (!this.el) return;
+    this.el.style.setProperty("--vf-vig", prof.vignette);
+    this.el.style.setProperty("--vf-pri", rgba(prof.primary, 0.85));
+    this.el.style.setProperty("--vf-sec", rgba(prof.secondary, 0.85));
+    const url = prof.riftArt ? `url("${VEIL_ASSET_BASE}${prof.riftArt}")` : "none";
+    if (this.riftA) this.riftA.style.backgroundImage = url;
+    if (this.riftB) this.riftB.style.backgroundImage = url;
+    this._syncSprites(prof);
   }
 
   _resize() {
@@ -180,9 +162,10 @@ class VeilOverlay {
     document.removeEventListener("visibilitychange", this._onVisibility);
     if (this.el) { this.el.remove(); this.el = null; }
     this.canvas = null; this.layer = null; this.ctx = null;
-    this._particles = []; this._dust = []; this._cracks = [];
-    this._glimpses = []; this._bursts = [];
+    this.riftA = null; this.riftB = null; this.shockEl = null;
+    this._particles = []; this._dust = [];
     this._activeWhispers.clear();
+    this._activeApparitions.clear();
     this._cogActive = false;
     this.level = 0; this.tier = "stable";
   }
@@ -190,10 +173,10 @@ class VeilOverlay {
   stop() { this._teardown(); }
 
   _syncParticleBudget() {
-    const target = this.tier === "infernal" ? 54
-      : this.tier === "torn" ? (this.level >= 4 ? 38 : 26)
+    const target = this.tier === "infernal" ? 48
+      : this.tier === "torn" ? (this.level >= 4 ? 34 : 24)
       : this.tier === "thin" ? 16
-      : (this.tier === "sacred" ? 20 : (this.tier === "dense" ? 12 : 0));
+      : (this.tier === "sacred" ? 22 : (this.tier === "dense" ? 12 : 0));
     while (this._particles.length < target) this._particles.push(this._makeParticle(true));
     if (this._particles.length > target) this._particles.length = target;
   }
@@ -201,42 +184,41 @@ class VeilOverlay {
   _makeParticle(randomPos = false) {
     const w = this._w || 1280, h = this._h || 720;
     const kind = this.profile.particleKind;
-    // Держим частицы преимущественно по периферии (края/углы)
     let x, y;
     const edgeBand = Math.random();
     if (randomPos) {
-      if (edgeBand < 0.34) { x = Math.random() * w * 0.26; y = Math.random() * h; }
-      else if (edgeBand < 0.68) { x = w * (0.74 + Math.random() * 0.26); y = Math.random() * h; }
-      else if (edgeBand < 0.85) { x = Math.random() * w; y = Math.random() * h * 0.22; }
-      else { x = Math.random() * w; y = h * (0.76 + Math.random() * 0.24); }
+      if (edgeBand < 0.36) { x = Math.random() * w * 0.24; y = Math.random() * h; }
+      else if (edgeBand < 0.72) { x = w * (0.76 + Math.random() * 0.24); y = Math.random() * h; }
+      else if (edgeBand < 0.86) { x = Math.random() * w; y = Math.random() * h * 0.20; }
+      else { x = Math.random() * w; y = h * (0.78 + Math.random() * 0.22); }
     } else if (kind === "embers" || kind === "incense") {
-      x = Math.random() < 0.5 ? Math.random() * w * 0.35 : w * (0.65 + Math.random() * 0.35);
-      y = h + 12;
+      x = Math.random() < 0.5 ? Math.random() * w * 0.30 : w * (0.70 + Math.random() * 0.30);
+      y = h + 14;
     } else if (kind === "spores") {
       x = Math.random() * w;
-      y = h * (0.72 + Math.random() * 0.3);
+      y = h * (0.74 + Math.random() * 0.28);
     } else {
-      x = Math.random() < 0.5 ? -8 : w + 8;
+      x = Math.random() < 0.5 ? -10 : w + 10;
       y = Math.random() * h;
     }
-    const vx = kind === "embers" ? (Math.random() - 0.5) * 18
-      : kind === "spores" ? (Math.random() - 0.5) * 12
-      : kind === "incense" ? (Math.random() - 0.5) * 8
-      : (x < w * 0.5 ? 1 : -1) * (6 + Math.random() * 14);
-    const vy = kind === "embers" ? -(22 + Math.random() * 38)
-      : kind === "incense" ? -(10 + Math.random() * 16)
-      : kind === "spores" ? -(4 + Math.random() * 10)
+    const vx = kind === "embers" ? (Math.random() - 0.5) * 20
+      : kind === "spores" ? (Math.random() - 0.5) * 10
+      : kind === "incense" ? (Math.random() - 0.5) * 7
+      : (x < w * 0.5 ? 1 : -1) * (5 + Math.random() * 14);
+    const vy = kind === "embers" ? -(24 + Math.random() * 40)
+      : kind === "incense" ? -(9 + Math.random() * 16)
+      : kind === "spores" ? -(4 + Math.random() * 9)
       : (Math.random() - 0.5) * 14;
     return {
       x, y, vx, vy,
-      size: kind === "spores" ? (2.2 + Math.random() * 3.4)
-        : kind === "silk" ? (3 + Math.random() * 5)
-        : (1.2 + Math.random() * 2.4),
-      alpha: 0.22 + Math.random() * 0.52,
+      size: kind === "spores" ? (5 + Math.random() * 7)
+        : kind === "silk" ? (5.5 + Math.random() * 7)
+        : (3.2 + Math.random() * 5.2),
+      alpha: 0.25 + Math.random() * 0.55,
       phase: Math.random() * Math.PI * 2,
-      life: 4 + Math.random() * 8,
+      life: 4.5 + Math.random() * 7.5,
       age: randomPos ? Math.random() * 6 : 0,
-      alt: Math.random() < 0.35
+      alt: Math.random() < 0.36
     };
   }
 
@@ -268,9 +250,7 @@ class VeilOverlay {
       this.profile.heartbeat && (tier === "torn" || tier === "infernal") ? "has-heartbeat" : "",
       mode === "atmosphere" ? "mode-atmo" : "mode-full"
     ].filter(Boolean).join(" ");
-    this.el.style.setProperty("--vf-vig", this.profile.vignette);
-    this.el.style.setProperty("--vf-pri", rgba(this.profile.primary, 0.85));
-    this.el.style.setProperty("--vf-sec", rgba(this.profile.secondary, 0.85));
+    this._applyProfileArt(this.profile);
     this._syncParticleBudget();
 
     // Стартовый импульс при пересечении порогов вверх (+3, +4, +5)
@@ -303,33 +283,39 @@ class VeilOverlay {
       this._ensure();
       this.profile = prof;
       this.el.className = `wh-veil-fx tier-burst god-${prof.key}`;
-      this.el.style.setProperty("--vf-vig", prof.vignette);
-      this.el.style.setProperty("--vf-pri", rgba(prof.primary, 0.85));
-      this.el.style.setProperty("--vf-sec", rgba(prof.secondary, 0.85));
+      this._applyProfileArt(prof);
     }
+
     const w = this._w || 1280, h = this._h || 720;
-    const cx = Math.random() < 0.5 ? w * 0.14 : w * 0.86;
-    const cy = Math.random() < 0.5 ? h * 0.16 : h * 0.84;
-    this._bursts.push({
-      x: cx, y: cy, age: 0, life: 1.85,
-      intensity: Math.max(0.6, Math.min(1.5, Number(intensity) || 1)),
-      pri: prof.primary, sec: prof.secondary
-    });
-    // 2 мгновенные трещины разлома + выброс частиц
-    this._cracks.push(makeBranchingCrack(w, h, prof.crackStyle === "none" ? "jagged" : prof.crackStyle, true));
-    if (intensity >= 1) this._cracks.push(makeBranchingCrack(w, h, prof.crackStyle === "none" ? "jagged" : prof.crackStyle, true));
-    for (let i = 0; i < 24; i++) {
+    const cx = Math.random() < 0.5 ? w * 0.16 : w * 0.84;
+    const cy = Math.random() < 0.5 ? h * 0.22 : h * 0.72;
+    if (this.shockEl) {
+      this.shockEl.style.setProperty("--sx", `${((cx / w) * 100).toFixed(1)}%`);
+      this.shockEl.style.setProperty("--sy", `${((cy / h) * 100).toFixed(1)}%`);
+    }
+
+    // Вспышка краевых разломов + мягкая ударная волна-ореол
+    this.el.classList.remove("is-burst");
+    void this.el.offsetWidth;
+    this.el.classList.add("is-burst");
+    this._timeout(() => this.el?.classList.remove("is-burst"), 1450);
+
+    // Выброс мягких тлеющих искр из разлома
+    const count = Math.round(24 * Math.max(0.7, Math.min(1.4, Number(intensity) || 1)));
+    for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * 140;
+      const spd = 40 + Math.random() * 145;
       this._dust.push({
         x: cx, y: cy,
         vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-        size: 1.5 + Math.random() * 2.6,
-        age: 0, life: 0.9 + Math.random() * 0.9,
-        color: i % 3 === 0 ? prof.secondary : prof.primary
+        size: 4 + Math.random() * 6.5,
+        age: 0, life: 0.95 + Math.random() * 0.95,
+        alt: i % 3 === 0
       });
     }
+
     this._flashGlitch();
+    if (prof.apparitions?.length) this._spawnApparition(effGod, true);
     if (label && mode === "full") this._spawnCogitatorGlitch(label, effGod);
 
     if (!this._raf) {
@@ -338,8 +324,8 @@ class VeilOverlay {
     }
     if (ephemeral) {
       this._timeout(() => {
-        if (this.tier === "stable" && !this._bursts.length) this._teardown();
-      }, 2400);
+        if (this.tier === "stable" && !this._dust.length && !this._activeApparitions.size) this._teardown();
+      }, 4200);
     }
   }
 
@@ -355,40 +341,93 @@ class VeilOverlay {
     this._mouseX = ev.clientX;
     this._mouseY = ev.clientY;
     const now = performance.now();
-    if (now - this._lastMouseCheck < 65 || !this._activeWhispers.size) return;
+    if (now - this._lastMouseCheck < 65) return;
     this._lastMouseCheck = now;
+
     for (const item of [...this._activeWhispers]) {
       if (item.shattered) continue;
       const dx = this._mouseX - item.px;
       const dy = this._mouseY - item.py;
-      if (dx * dx + dy * dy < 145 * 145) this._shatterWhisper(item);
+      if (dx * dx + dy * dy < 145 * 145) this._shatterElement(item, this._activeWhispers, 16);
+    }
+    for (const app of [...this._activeApparitions]) {
+      if (app.shattered) continue;
+      const dx = this._mouseX - app.px;
+      const dy = this._mouseY - app.py;
+      if (dx * dx + dy * dy < 155 * 155) this._shatterElement(app, this._activeApparitions, 22);
     }
   }
 
-  _shatterWhisper(item) {
+  _shatterElement(item, poolSet, sparkCount) {
     if (item.shattered) return;
     item.shattered = true;
     item.el.classList.add("is-shatter");
     const rect = item.el.getBoundingClientRect?.();
     const cx = rect ? rect.left + rect.width * 0.5 : item.px;
     const cy = rect ? rect.top + rect.height * 0.5 : item.py;
-    const spread = rect ? Math.max(40, rect.width * 0.45) : 70;
-    for (let i = 0; i < 16; i++) {
+    const spread = rect ? Math.max(40, rect.width * 0.38) : 70;
+    for (let i = 0; i < sparkCount; i++) {
       this._dust.push({
         x: cx + (Math.random() - 0.5) * spread * 1.4,
-        y: cy + (Math.random() - 0.5) * 18,
-        vx: (Math.random() - 0.5) * 65,
-        vy: -(12 + Math.random() * 44),
-        size: 1.2 + Math.random() * 2.1,
+        y: cy + (Math.random() - 0.5) * Math.min(80, spread),
+        vx: (Math.random() - 0.5) * 68,
+        vy: -(12 + Math.random() * 48),
+        size: 3.5 + Math.random() * 5.2,
         age: 0,
-        life: 0.65 + Math.random() * 0.55,
-        color: item.colorRgb
+        life: 0.7 + Math.random() * 0.6,
+        alt: i % 3 === 0
       });
     }
     this._timeout(() => {
       item.el.remove();
-      this._activeWhispers.delete(item);
-    }, 360);
+      poolSet.delete(item);
+    }, 420);
+  }
+
+  /** Проявляет живописный призрачный образ из дымки (череп-фантом или варп-око, только WebP-арт). */
+  _spawnApparition(godOverride = "", fromBurst = false) {
+    if (!this.layer) return;
+    if (!fromBurst && this._activeApparitions.size >= 1) return;
+    if (this._activeApparitions.size >= 2) return;
+
+    const godKey = godOverride || this.god || "undivided";
+    const prof = VEIL_PROFILES[godKey] || this.profile;
+    if (!prof.apparitions?.length) return;
+
+    const artPath = rand(prof.apparitions);
+    const zone = pickApparitionZone();
+    const size = Math.round(168 + Math.random() * 72);
+    const dur = fromBurst ? 3.8 : (6.4 + Math.random() * 2.6);
+
+    const wrap = document.createElement("div");
+    wrap.className = `wh-veil-apparition${fromBurst ? " is-burst-app" : ""}`;
+    wrap.style.left = `${zone.x}vw`;
+    wrap.style.top = `${zone.y}vh`;
+    wrap.style.width = `${size}px`;
+    wrap.style.height = `${size}px`;
+    wrap.style.animationDuration = `${dur.toFixed(2)}s`;
+    if (prof.apparitionFilter) wrap.style.setProperty("--va-filter", prof.apparitionFilter);
+
+    const img = document.createElement("img");
+    img.src = `${VEIL_ASSET_BASE}${artPath}`;
+    img.alt = "";
+    img.decoding = "async";
+    wrap.appendChild(img);
+    this.layer.appendChild(wrap);
+
+    const rec = {
+      el: wrap,
+      px: (zone.x / 100) * (this._w || 1280),
+      py: (zone.y / 100) * (this._h || 720),
+      shattered: false
+    };
+    this._activeApparitions.add(rec);
+    this._timeout(() => {
+      if (!rec.shattered) {
+        wrap.remove();
+        this._activeApparitions.delete(rec);
+      }
+    }, dur * 1000 + 120);
   }
 
   _spawnWhisper() {
@@ -404,16 +443,15 @@ class VeilOverlay {
     el.textContent = rand(pool);
     el.style.left = `${zone.x}vw`;
     el.style.top = `${zone.y}vh`;
-    el.style.setProperty("--vw-col", rgba(prof.primary, 0.78));
-    el.style.setProperty("--vw-glow", rgba(prof.primary, 0.45));
-    const dur = 5.4 + Math.random() * 2.6;
+    el.style.setProperty("--vw-col", rgba(prof.primary, 0.84));
+    el.style.setProperty("--vw-glow", rgba(prof.primary, 0.48));
+    const dur = 5.6 + Math.random() * 2.6;
     el.style.animationDuration = `${dur.toFixed(2)}s`;
     this.layer.appendChild(el);
     const item = {
       el,
       px: (zone.x / 100) * (this._w || 1280),
       py: (zone.y / 100) * (this._h || 720),
-      colorRgb: prof.primary,
       shattered: false
     };
     this._activeWhispers.add(item);
@@ -471,7 +509,7 @@ class VeilOverlay {
     this._update(dt);
     this._render();
 
-    if (this.tier !== "stable" || this._bursts.length || this._cracks.length || this._dust.length) {
+    if (this.tier !== "stable" || this._dust.length || this._activeApparitions.size) {
       this._raf = requestAnimationFrame((t) => this._tick(t));
     }
   }
@@ -480,13 +518,13 @@ class VeilOverlay {
     const w = this._w || 1280, h = this._h || 720;
     const prof = this.profile;
 
-    // 1. Частицы
+    // 1. Периферийные частицы (мягкие боке-угли, споры, пепел, ладан)
     for (let i = 0; i < this._particles.length; i++) {
       const p = this._particles[i];
       p.age += dt;
-      p.phase += dt * (prof.particleKind === "silk" ? 1.8 : 1.1);
+      p.phase += dt * (prof.particleKind === "silk" ? 1.8 : 1.05);
       const sway = prof.particleKind === "spores" ? Math.sin(p.phase) * 14
-        : prof.particleKind === "silk" ? Math.sin(p.phase) * 26
+        : prof.particleKind === "silk" ? Math.sin(p.phase) * 24
         : Math.sin(p.phase) * 8;
       p.x += (p.vx + sway * 0.45) * dt;
       p.y += p.vy * dt;
@@ -495,7 +533,7 @@ class VeilOverlay {
       }
     }
 
-    // 2. Пыль от рассыпавшихся шёпотов и всплесков
+    // 2. Пыль от рассыпавшихся шёпотов, проблесков и всплесков
     for (let i = this._dust.length - 1; i >= 0; i--) {
       const d = this._dust[i];
       d.age += dt;
@@ -506,52 +544,25 @@ class VeilOverlay {
       if (d.age >= d.life) this._dust.splice(i, 1);
     }
 
-    // 3. Трещины реальности (на Прорывающейся +3/+4 и Инфернальной +5+)
-    for (let i = this._cracks.length - 1; i >= 0; i--) {
-      this._cracks[i].age += dt;
-      if (this._cracks[i].age >= this._cracks[i].life) this._cracks.splice(i, 1);
-    }
-    if (this.tier === "torn" || this.tier === "infernal") {
-      const maxCracks = this.tier === "infernal" ? 4 : (this.level >= 4 ? 2 : 1);
-      this._crackCooldown -= dt;
-      if (this._crackCooldown <= 0 && this._cracks.length < maxCracks) {
-        this._cracks.push(makeBranchingCrack(w, h, prof.crackStyle, false));
-        this._crackCooldown = this.tier === "infernal" ? (2.6 + Math.random() * 2.4) : (4.5 + Math.random() * 4.5);
+    // 3. Живописные призрачные проблески из дымки (+4 редко, +5+ активнее)
+    if ((this.tier === "infernal" || this.level >= 4) && prof.apparitions?.length) {
+      this._apparitionCooldown -= dt;
+      if (this._apparitionCooldown <= 0) {
+        this._spawnApparition("", false);
+        this._apparitionCooldown = this.tier === "infernal" ? (13 + Math.random() * 10) : (24 + Math.random() * 16);
       }
     }
 
-    // 4. Проблески из-за Завесы (глаза, астролябии, мухи, зеркальные дуги)
-    for (let i = this._glimpses.length - 1; i >= 0; i--) {
-      const g = this._glimpses[i];
-      g.age += dt;
-      g.rot += g.spin * dt;
-      if (g.age >= g.life) this._glimpses.splice(i, 1);
-    }
-    if ((this.tier === "infernal" || this.level >= 4) && prof.glimpseKind !== "none") {
-      const maxG = this.tier === "infernal" ? 2 : 1;
-      this._glimpseCooldown -= dt;
-      if (this._glimpseCooldown <= 0 && this._glimpses.length < maxG) {
-        this._glimpses.push(makeGlimpse(w, h, prof.glimpseKind));
-        this._glimpseCooldown = this.tier === "infernal" ? (5.5 + Math.random() * 5) : (12 + Math.random() * 9);
-      }
-    }
-
-    // 5. Ударные волны
-    for (let i = this._bursts.length - 1; i >= 0; i--) {
-      this._bursts[i].age += dt;
-      if (this._bursts[i].age >= this._bursts[i].life) this._bursts.splice(i, 1);
-    }
-
-    // 6. Редкий микро-глитч краёв (+3..+5)
+    // 4. Редкий микро-глитч краёв (+3..+5)
     if (this.tier === "torn" || this.tier === "infernal") {
       this._glitchCooldown -= dt;
       if (this._glitchCooldown <= 0) {
         this._flashGlitch();
-        this._glitchCooldown = this.tier === "infernal" ? (9 + Math.random() * 9) : (18 + Math.random() * 14);
+        this._glitchCooldown = this.tier === "infernal" ? (11 + Math.random() * 10) : (20 + Math.random() * 15);
       }
     }
 
-    // 7. Убегающие шёпоты (+3..+5, только в режиме «full»)
+    // 5. Убегающие шёпоты (+3..+5, только в режиме «full»)
     if (this.mode === "full" && (this.tier === "torn" || this.tier === "infernal")) {
       this._whisperCooldown -= dt;
       if (this._whisperCooldown <= 0) {
@@ -560,7 +571,7 @@ class VeilOverlay {
       }
     }
 
-    // 8. Сбой телеметрии Когитатора (+4..+5, только в режиме «full»)
+    // 6. Сбой телеметрии Когитатора (+4..+5, только в режиме «full»)
     if (this.mode === "full" && this.level >= 4) {
       this._cogCooldown -= dt;
       if (this._cogCooldown <= 0) {
@@ -570,231 +581,44 @@ class VeilOverlay {
     }
   }
 
-  _drawCrackNode(ctx, node, alpha, width, pri, sec, style) {
-    const pts = node.pts;
-    const totalSegs = pts.length - 1;
-    if (totalSegs < 1) return;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    // Сегментная отрисовка с сужением от края экрана к острию разлома
-    for (let i = 0; i < totalSegs; i++) {
-      const p0 = pts[i], p1 = pts[i + 1];
-      const taper = Math.max(0.18, 1 - (i / totalSegs) * 0.82);
-      const segW = Math.max(0.55, width * taper);
-      const segA = alpha * (0.45 + 0.55 * taper);
-
-      // 1. Мягкий эфирный ореол
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.lineTo(p1.x, p1.y);
-      ctx.strokeStyle = rgba(pri, segA * 0.34);
-      ctx.lineWidth = segW * 4.4;
-      ctx.stroke();
-
-      // 2. Призматический хроматический сдвиг (Тзинч)
-      if (style === "prism") {
-        ctx.beginPath();
-        ctx.moveTo(p0.x + 2.2, p0.y - 1.2);
-        ctx.lineTo(p1.x + 2.2, p1.y - 1.2);
-        ctx.strokeStyle = rgba(sec, segA * 0.48);
-        ctx.lineWidth = segW * 1.05;
-        ctx.stroke();
-      }
-
-      // 3. Тёмная бездна самого разлома реальности (физическая трещина, а не плоская неоновая линия)
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.lineTo(p1.x, p1.y);
-      ctx.strokeStyle = `rgba(5, 2, 10, ${(segA * 0.92).toFixed(3)})`;
-      ctx.lineWidth = segW * 1.6;
-      ctx.stroke();
-
-      // 4. Кромка энергии Варпа + острый блик
-      ctx.beginPath();
-      ctx.moveTo(p0.x + 0.55, p0.y - 0.35);
-      ctx.lineTo(p1.x + 0.55, p1.y - 0.35);
-      ctx.strokeStyle = rgba(style === "scar" ? pri : sec, segA * 0.88);
-      ctx.lineWidth = Math.max(0.45, segW * 0.62);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(p0.x + 0.4, p0.y - 0.25);
-      ctx.lineTo(p1.x + 0.4, p1.y - 0.25);
-      ctx.strokeStyle = `rgba(255, 244, 250, ${(segA * 0.54).toFixed(3)})`;
-      ctx.lineWidth = Math.max(0.35, segW * 0.26);
-      ctx.stroke();
-    }
-
-    for (const ch of node.children) {
-      this._drawCrackNode(ctx, ch, alpha * 0.74, Math.max(0.55, width * 0.58), pri, sec, style);
-    }
-  }
-
-  _drawGlimpse(ctx, g, pri, sec) {
-    const t = g.age / g.life;
-    const env = t < 0.2 ? (t / 0.2) : (t > 0.72 ? (1 - t) / 0.28 : 1);
-    const a = env * (this.tier === "infernal" ? 0.28 : 0.16);
-    if (a <= 0.005) return;
-
-    ctx.save();
-    ctx.translate(g.x, g.y);
-
-    if (g.kind === "astrolabe-eye" || g.kind === "star-eye") {
-      ctx.save();
-      ctx.rotate(g.rot);
-      ctx.strokeStyle = rgba(pri, a);
-      ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.arc(0, 0, g.size, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = rgba(sec, a * 0.8);
-      ctx.beginPath(); ctx.arc(0, 0, g.size * 0.72, 0.3, Math.PI * 1.65); ctx.stroke();
-      // 8 лучей для Неделимого или геометрические хорды для Тзинча
-      const rays = g.kind === "star-eye" ? 8 : 6;
-      for (let i = 0; i < rays; i++) {
-        const ang = (i / rays) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * g.size * 0.32, Math.sin(ang) * g.size * 0.32);
-        ctx.lineTo(Math.cos(ang) * g.size * 1.12, Math.sin(ang) * g.size * 1.12);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Узкий приоткрывающийся глаз в центре дымки
-      const blink = Math.max(0.05, Math.sin(Math.min(1, t * 1.15) * Math.PI));
-      const ew = g.size * 0.56, eh = g.size * 0.26 * blink;
-      ctx.strokeStyle = rgba(pri, a * 1.4);
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-ew, 0);
-      ctx.quadraticCurveTo(0, -eh * 1.8, ew, 0);
-      ctx.quadraticCurveTo(0, eh * 1.8, -ew, 0);
-      ctx.stroke();
-      // Тёмный вертикальный зрачок-щель в радужке
-      ctx.fillStyle = rgba(sec, a * 1.15);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, ew * 0.16, eh * 0.78, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = `rgba(6, 2, 12, ${(a * 2.4).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, ew * 0.075, eh * 0.72, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (g.kind === "flies" && g.flies) {
-      ctx.fillStyle = `rgba(12,18,6,${(a * 2.4).toFixed(3)})`;
-      for (const f of g.flies) {
-        const ang = f.ang + g.age * f.spd;
-        const fx = Math.cos(ang) * f.rad + Math.sin(g.age * 7 + f.ang) * 4;
-        const fy = Math.sin(ang * 1.3) * (f.rad * 0.65);
-        ctx.beginPath();
-        ctx.ellipse(fx, fy, 2.8, 1.5, ang, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (g.kind === "slash") {
-      ctx.rotate(g.rot * 0.3);
-      ctx.strokeStyle = rgba(pri, a * 1.4);
-      ctx.lineWidth = 1.8;
-      for (let i = -1; i <= 1; i++) {
-        ctx.beginPath();
-        ctx.arc(0, 0, g.size * (0.6 + i * 0.18), -0.9, 0.9);
-        ctx.stroke();
-      }
-    } else if (g.kind === "mirror") {
-      ctx.rotate(g.rot);
-      ctx.strokeStyle = rgba(sec, a * 1.2);
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(0, 0, g.size * 0.9, -1.1, 1.1); ctx.stroke();
-      ctx.strokeStyle = rgba(pri, a * 1.3);
-      ctx.beginPath(); ctx.arc(6, 0, g.size * 0.72, -1.0, 1.0); ctx.stroke();
-    }
-
-    ctx.restore();
-  }
-
   _render() {
     const ctx = this.ctx;
     const w = this._w, h = this._h;
     ctx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const prof = this.profile;
-    const pri = prof.primary, sec = prof.secondary;
     const cx = w * 0.5, cy = h * 0.5;
+    const spPri = this._spritePri;
+    const spSec = this._spriteSec || spPri;
+    if (!spPri) return;
 
-    // 1. Частицы (мягко затухают в центре экрана, чтобы поле боя оставалось кристально чистым)
-    const kind = prof.particleKind;
+    ctx.globalCompositeOperation = "lighter";
+
+    // 1. Периферийные боке-частицы (центр экрана мягко маскируется)
     for (const p of this._particles) {
       const lifeEnv = Math.sin(Math.min(1, p.age / p.life) * Math.PI);
       const dx = (p.x - cx) / (w * 0.5);
       const dy = (p.y - cy) / (h * 0.5);
-      const edgeMask = Math.min(1, Math.max(0.08, (dx * dx + dy * dy - 0.18) * 1.35));
+      const edgeMask = Math.min(1, Math.max(0.02, (dx * dx + dy * dy - 0.24) * 1.45));
       const a = p.alpha * lifeEnv * edgeMask;
-      if (a <= 0.01) continue;
-      const col = p.alt ? sec : pri;
-
-      if (kind === "silk") {
-        ctx.strokeStyle = rgba(col, a * 0.55);
-        ctx.lineWidth = p.size * 0.55;
-        ctx.beginPath();
-        ctx.moveTo(p.x - p.vx * 0.35, p.y - p.vy * 0.35);
-        ctx.quadraticCurveTo(p.x, p.y + Math.sin(p.phase) * 8, p.x + p.vx * 0.35, p.y + p.vy * 0.35);
-        ctx.stroke();
-      } else if (kind === "threads") {
-        ctx.fillStyle = rgba(col, a * 0.9);
-        ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
-      } else {
-        ctx.fillStyle = rgba(col, a);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      if (a <= 0.015) continue;
+      const r = p.size;
+      ctx.globalAlpha = a;
+      ctx.drawImage(p.alt ? spSec : spPri, p.x - r, p.y - r, r * 2, r * 2);
     }
 
-    // Нити судьбы Тзинча между близкими периферийными искрами
-    if (kind === "threads" && this._particles.length > 4) {
-      ctx.lineWidth = 0.7;
-      for (let i = 0; i < this._particles.length; i += 2) {
-        const a = this._particles[i];
-        const b = this._particles[(i + 1) % this._particles.length];
-        const dist = Math.hypot(a.x - b.x, a.y - b.y);
-        if (dist < 130) {
-          ctx.strokeStyle = rgba(pri, (1 - dist / 130) * 0.24);
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        }
-      }
-    }
-
-    // 2. Проблески из-за Завесы
-    for (const g of this._glimpses) this._drawGlimpse(ctx, g, pri, sec);
-
-    // 3. Процедурные трещины реальности
-    for (const c of this._cracks) {
-      const t = c.age / c.life;
-      const env = t < 0.14 ? (t / 0.14) : (t > 0.7 ? (1 - t) / 0.3 : 1);
-      const pulse = 0.8 + 0.2 * Math.sin(c.age * 4.2 + c.seed);
-      const a = env * pulse * (this.tier === "infernal" ? 0.78 : 0.56);
-      if (a > 0.01) this._drawCrackNode(ctx, c.root, a, c.width, pri, sec, c.style);
-    }
-
-    // 4. Ударные волны прорыва
-    for (const b of this._bursts) {
-      const t = b.age / b.life;
-      const rad = (0.05 + t * 0.95) * Math.max(w, h) * 0.85;
-      const a = (1 - t) * (1 - t) * 0.55 * b.intensity;
-      ctx.strokeStyle = rgba(b.pri, a);
-      ctx.lineWidth = 3 * (1 - t) + 1;
-      ctx.beginPath(); ctx.arc(b.x, b.y, rad, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = rgba(b.sec, a * 0.65);
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(4, rad - 16), 0, Math.PI * 2); ctx.stroke();
-    }
-
-    // 5. Пыль от рассыпавшихся шёпотов и вспышек
+    // 2. Тлеющая пыль от рассыпавшихся шёпотов, фантомов и всплесков
     for (const d of this._dust) {
-      const a = (1 - d.age / d.life) * 0.82;
-      ctx.fillStyle = rgba(d.color, a);
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.size * (1 - d.age / d.life * 0.4), 0, Math.PI * 2);
-      ctx.fill();
+      const t = d.age / d.life;
+      const a = (1 - t) * 0.85;
+      if (a <= 0.01) continue;
+      const r = d.size * (1 - t * 0.35);
+      ctx.globalAlpha = a;
+      ctx.drawImage(d.alt ? spSec : spPri, d.x - r, d.y - r, r * 2, r * 2);
     }
+
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
   }
 }
 
@@ -826,23 +650,18 @@ export function refreshVeilOverlay() {
     const fireBurst = burst && Number(burst.at) > _lastSeenBurstAt && (Date.now() - Number(burst.at) < 10000);
     if (fireBurst) _lastSeenBurstAt = Number(burst.at);
 
-    if ((total !== 0 || fireBurst) && getVeilFxMode() !== "off") {
-      Promise.resolve(ensureStyles(["veil", "veil-rt"]))
-        .then(() => {
-          _overlay.set(total, v?.god || "");
-          if (fireBurst) {
-            _overlay.triggerBurst({
-              intensity: Number(burst.intensity) || 1.15,
-              god: burst.god || v?.god || "",
-              label: burst.label || ""
-            });
-          }
-        })
-        .catch(() => {});
-    } else {
-      _overlay.set(total, v?.god || "");
-    }
-  } catch (e) {
-    if (globalThis.canvas?.ready) console.debug("warhammer-dbc | refreshVeilOverlay:", e);
-  }
+    if (total === 0 && !fireBurst) { _overlay.set(0); return; }
+    Promise.resolve(ensureStyles(["veil", "veil-rt"]))
+      .then(() => {
+        _overlay.set(total, v?.god || "");
+        if (fireBurst) {
+          _overlay.triggerBurst({
+            intensity: Number(burst.intensity) || 1.2,
+            god: burst.god || v?.god || "",
+            label: burst.label || ""
+          });
+        }
+      })
+      .catch(() => { _overlay.set(total, v?.god || ""); });
+  } catch { /* ignore */ }
 }

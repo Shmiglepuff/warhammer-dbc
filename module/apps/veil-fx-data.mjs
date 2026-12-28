@@ -11,72 +11,90 @@ export const VEIL_FX_MODES = Object.freeze({
   off: "Выключено"
 });
 
+export const VEIL_ASSET_BASE = "systems/warhammer-dbc/";
+
+export const VEIL_ASSET_PATHS = Object.freeze([
+  "assets/veil/rift-undivided.webp",
+  "assets/veil/rift-khorne.webp",
+  "assets/veil/rift-nurgle.webp",
+  "assets/veil/rift-tzeentch.webp",
+  "assets/veil/rift-slaanesh.webp",
+  "assets/veil/apparition-phantasm.webp",
+  "assets/veil/apparition-eye.webp"
+]);
+
 /** Визуальная сигнатура каждого Бога и защитного/освящённого поля. */
 export const VEIL_PROFILES = Object.freeze({
   sacred: {
     key: "sacred",
     label: "Освящённая Завеса",
-    primary: [228, 198, 128],
-    secondary: [120, 224, 180],
+    primary: [232, 202, 132],
+    secondary: [130, 224, 186],
     vignette: "rgba(38, 30, 12, 0.24)",
     particleKind: "incense",
-    crackStyle: "none",
-    glimpseKind: "none",
+    riftArt: "",
+    apparitions: [],
+    apparitionFilter: "",
     heartbeat: false
   },
   undivided: {
     key: "undivided",
     label: "Неделимый Варп",
     primary: [176, 114, 245],
-    secondary: [194, 46, 86],
-    vignette: "rgba(22, 4, 34, 0.56)",
+    secondary: [204, 52, 92],
+    vignette: "rgba(18, 4, 28, 0.62)",
     particleKind: "ash",
-    crackStyle: "jagged",
-    glimpseKind: "star-eye",
+    riftArt: "assets/veil/rift-undivided.webp",
+    apparitions: ["assets/veil/apparition-phantasm.webp", "assets/veil/apparition-eye.webp"],
+    apparitionFilter: "saturate(1.06)",
     heartbeat: false
   },
   khorne: {
     key: "khorne",
     label: "Кхорн",
-    primary: [224, 44, 52],
-    secondary: [232, 134, 54],
-    vignette: "rgba(44, 4, 8, 0.58)",
+    primary: [232, 54, 48],
+    secondary: [242, 148, 56],
+    vignette: "rgba(42, 4, 8, 0.64)",
     particleKind: "embers",
-    crackStyle: "scar",
-    glimpseKind: "slash",
+    riftArt: "assets/veil/rift-khorne.webp",
+    apparitions: ["assets/veil/apparition-phantasm.webp"],
+    apparitionFilter: "sepia(0.85) hue-rotate(-38deg) saturate(2.5) brightness(0.96)",
     heartbeat: true
   },
   nurgle: {
     key: "nurgle",
     label: "Нургл",
-    primary: [148, 192, 62],
-    secondary: [110, 136, 52],
-    vignette: "rgba(18, 28, 6, 0.58)",
+    primary: [152, 194, 68],
+    secondary: [116, 142, 54],
+    vignette: "rgba(16, 26, 6, 0.64)",
     particleKind: "spores",
-    crackStyle: "vein",
-    glimpseKind: "flies",
+    riftArt: "assets/veil/rift-nurgle.webp",
+    apparitions: ["assets/veil/apparition-phantasm.webp"],
+    apparitionFilter: "sepia(0.9) hue-rotate(48deg) saturate(1.85) brightness(0.86)",
     heartbeat: false
   },
   tzeentch: {
     key: "tzeentch",
     label: "Тзинч",
-    primary: [68, 184, 255],
-    secondary: [192, 92, 255],
-    vignette: "rgba(8, 18, 42, 0.56)",
-    particleKind: "threads",
-    crackStyle: "prism",
-    glimpseKind: "astrolabe-eye",
+    primary: [72, 188, 255],
+    secondary: [192, 96, 255],
+    vignette: "rgba(6, 16, 40, 0.62)",
+    particleKind: "sparks",
+    riftArt: "assets/veil/rift-tzeentch.webp",
+    apparitions: ["assets/veil/apparition-eye.webp", "assets/veil/apparition-phantasm.webp"],
+    apparitionFilter: "hue-rotate(-46deg) saturate(1.6) brightness(1.06)",
     heartbeat: false
   },
   slaanesh: {
     key: "slaanesh",
     label: "Слаанеш",
-    primary: [236, 98, 214],
-    secondary: [255, 196, 244],
-    vignette: "rgba(38, 6, 34, 0.55)",
+    primary: [232, 108, 206],
+    secondary: [255, 208, 240],
+    vignette: "rgba(34, 6, 32, 0.60)",
     particleKind: "silk",
-    crackStyle: "porcelain",
-    glimpseKind: "mirror",
+    riftArt: "assets/veil/rift-slaanesh.webp",
+    apparitions: ["assets/veil/apparition-eye.webp", "assets/veil/apparition-phantasm.webp"],
+    apparitionFilter: "hue-rotate(32deg) saturate(1.35) brightness(1.02)",
     heartbeat: false
   }
 });
@@ -189,5 +207,19 @@ export function pickWhisperZone(rng = Math.random) {
     x: +(z.xMin + rng() * (z.xMax - z.xMin)).toFixed(2),
     y: +(z.yMin + rng() * (z.yMax - z.yMin)).toFixed(2),
     align: z.align
+  };
+}
+
+/** Выбирает периферийную теневую точку для живописного призрачного проблеска (вдали от HUD и центра боя). */
+export function pickApparitionZone(rng = Math.random) {
+  const zones = [
+    { xMin: 74, xMax: 84, yMin: 18, yMax: 30 },  // верх-право
+    { xMin: 74, xMax: 84, yMin: 56, yMax: 69 },  // низ-право (выше HUD)
+    { xMin: 12, xMax: 20, yMin: 42, yMax: 60 }   // середина-лево (ниже дока сцены, выше списка игроков)
+  ];
+  const z = zones[Math.floor(rng() * zones.length) % zones.length];
+  return {
+    x: +(z.xMin + rng() * (z.xMax - z.xMin)).toFixed(2),
+    y: +(z.yMin + rng() * (z.yMax - z.yMin)).toFixed(2)
   };
 }
