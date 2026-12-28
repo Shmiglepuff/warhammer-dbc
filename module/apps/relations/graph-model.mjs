@@ -503,8 +503,8 @@ export function collectGraphModel(app) {
 
   const isPersonalCtx = app._isPersonalContext();
   const resolvedScope = app._resolveConnectScope();
-  const drawings = (vis.drawings || []).map(d => prepareDrawingView(d, user));
-  const theaterFrames = drawings
+  const allDrawings = (vis.drawings || []).map(d => prepareDrawingView(d, user));
+  const theaterFrames = allDrawings
     .filter(d => d.isRect && d.label)
     .map(d => ({
       id: d.id,
@@ -513,7 +513,13 @@ export function collectGraphModel(app) {
       color: d.color,
       x: d.x, y: d.y, w: d.w, h: d.h
     }));
-  app._lastDrawBounds = theaterFrames.map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h }));
+  // В режиме «Окружение» скрываем пустые рамки других театров и не растягиваем по ним зум
+  const drawings = app.onlyFocusCircle
+    ? allDrawings.filter(d => !d.isRect || nodes.some(n => n.x >= d.x && n.x <= d.x + d.w && n.y >= d.y && n.y <= d.y + d.h))
+    : allDrawings;
+  app._lastDrawBounds = app.onlyFocusCircle
+    ? []
+    : theaterFrames.map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h }));
   app._theaterMap = Object.fromEntries(theaterFrames.map(t => [t.id, t]));
   const hasMyDrawings = isGM ? drawings.length > 0 : drawings.some(d => d.canDelete);
   const removedCount = isGM ? (rawReg.removedNodes || []).length : 0;

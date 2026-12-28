@@ -1502,6 +1502,9 @@ html .application.wh-rel-graph > .window-content {
   max-width: 84px;
   padding: 1.5px 4px;
 }
+.rg-viewport.is-z-far .rg-node.is-faction:not(.is-sel):not(.is-hover-focus) .rg-node-plate {
+  max-width: 126px;
+}
 .rg-viewport.is-z-far .rg-node:not(.is-sel):not(.is-hover-focus) .rg-node-plate b {
   font-size: 8.8px;
 }
