@@ -478,11 +478,15 @@ export async function openItemPicker(sheet, kind) {
     return entry._descHtml;
   };
 
-  const buildFilteredBody = (qRaw, gFilter, availFilter) => {
+  const PAGE_SIZE = 80;
+  let currentMatchedGroups = [];
+  let renderedGroupIdx = 0;
+
+  const collectFilteredGroups = (qRaw, gFilter, availFilter) => {
     const q = normSearch(qRaw).trim();
     const words = q.split(/\s+/).filter(Boolean);
     let totalShown = 0;
-    const chunks = [];
+    const out = [];
     for (const grp of groupEntries) {
       const inGrp = !gFilter || (gFilter.startsWith("p:") ? grp.parent === gFilter.slice(2) : grp.label === gFilter.slice(2));
       if (!inGrp) continue;
@@ -499,9 +503,22 @@ export async function openItemPicker(sheet, kind) {
       }
       if (!matched.length) continue;
       totalShown += matched.length;
-      chunks.push(`<div class="pick-group" data-group="${esc(grp.label)}" data-parent="${esc(grp.parent)}"><div class="pick-group-head" data-tooltip="Свернуть / развернуть"><span class="pick-caret">▾</span>${esc(grp.label)} <span class="pick-count">${matched.length}</span></div><div class="pick-group-body">${matched.map(renderRowHtml).join("")}</div></div>`);
+      out.push({ label: grp.label, parent: grp.parent, matched });
     }
-    return { html: chunks.join(""), totalShown };
+    return { groups: out, totalShown };
+  };
+
+  const renderNextBatchHtml = () => {
+    let rowsAdded = 0;
+    const chunks = [];
+    while (renderedGroupIdx < currentMatchedGroups.length && (rowsAdded < PAGE_SIZE || chunks.length === 0)) {
+      const g = currentMatchedGroups[renderedGroupIdx++];
+      rowsAdded += g.matched.length;
+      chunks.push(`<div class="pick-group" data-group="${esc(g.label)}" data-parent="${esc(g.parent)}"><div class="pick-group-head" data-tooltip="Свернуть / развернуть"><span class="pick-caret">▾</span>${esc(g.label)} <span class="pick-count">${g.matched.length}</span></div><div class="pick-group-body">${g.matched.map(renderRowHtml).join("")}</div></div>`);
+    }
+    let remRows = 0;
+    for (let i = renderedGroupIdx; i < currentMatchedGroups.length; i++) remRows += currentMatchedGroups[i].matched.length;
+    return { html: chunks.join(""), remRows };
   };
 
   const parents = new Map();
@@ -520,7 +537,10 @@ export async function openItemPicker(sheet, kind) {
       </select>`
     : "";
 
-  const initial = buildFilteredBody("", "", defaultAvail);
+  const initRes = collectFilteredGroups("", "", defaultAvail);
+  currentMatchedGroups = initRes.groups;
+  renderedGroupIdx = 0;
+  const initBatch = renderNextBatchHtml();
   const content = `<div class="wh-item-picker">
     <div class="pick-top">
       <input type="search" class="pick-search" placeholder="Поиск ${kindLabel}: название, требования, группа, склонность…" autocomplete="off"/>
@@ -528,7 +548,7 @@ export async function openItemPicker(sheet, kind) {
       ${availSelect}
       <button type="button" class="pick-custom" data-tooltip="Создать свой ${kindLabel} с нуля">＋ Своё</button>
     </div>
-    <div class="pick-list"><div class="pick-list-inner">${initial.html}</div><div class="pick-empty-search" ${initial.totalShown ? "hidden" : ""}>Ничего не найдено — измените запрос или переключите фильтр (напр. «Все таланты»).</div></div>
+    <div class="pick-list"><div class="pick-list-inner">${initBatch.html}</div><button type="button" class="pick-load-more" ${initBatch.remRows ? "" : "hidden"}>Показать ещё (${initBatch.remRows})…</button><div class="pick-empty-search" ${initRes.totalShown ? "hidden" : ""}>Ничего не найдено — измените запрос или переключите фильтр (напр. «Все таланты»).</div></div>
   </div>`;
 
   new Dialog({
@@ -539,8 +559,26 @@ export async function openItemPicker(sheet, kind) {
     render: html => {
       centerPicker(html);
       const rootEl = html[0];
+      const listWrap = rootEl?.querySelector?.(".pick-list");
       const listInner = rootEl?.querySelector?.(".pick-list-inner");
+      const moreBtn = rootEl?.querySelector?.(".pick-load-more");
       const emptyEl = rootEl?.querySelector?.(".pick-empty-search");
+
+      const appendMore = () => {
+        if (!listInner || renderedGroupIdx >= currentMatchedGroups.length) return;
+        const { html: nextChunk, remRows } = renderNextBatchHtml();
+        if (nextChunk) listInner.insertAdjacentHTML("beforeend", nextChunk);
+        if (moreBtn) {
+          moreBtn.hidden = remRows <= 0;
+          moreBtn.textContent = `Показать ещё (${remRows})…`;
+        }
+      };
+
+      moreBtn?.addEventListener("click", appendMore);
+      listWrap?.addEventListener("scroll", () => {
+        if (renderedGroupIdx >= currentMatchedGroups.length) return;
+        if (listWrap.scrollTop + listWrap.clientHeight >= listWrap.scrollHeight - 240) appendMore();
+      }, { passive: true });
 
       html.find(".pick-custom").on("click", async ev => {
         ev.preventDefault();
@@ -598,9 +636,17 @@ export async function openItemPicker(sheet, kind) {
         const q = String(html.find(".pick-search").val() || "");
         const g = String(html.find(".pick-grp").val() || "");
         const avail = String(html.find(".pick-avail").val() ?? defaultAvail);
-        const { html: nextHtml, totalShown } = buildFilteredBody(q, g, avail);
-        listInner.innerHTML = nextHtml;
-        if (emptyEl) emptyEl.hidden = totalShown > 0;
+        const res = collectFilteredGroups(q, g, avail);
+        currentMatchedGroups = res.groups;
+        renderedGroupIdx = 0;
+        const batch = renderNextBatchHtml();
+        listInner.innerHTML = batch.html;
+        if (listWrap) listWrap.scrollTop = 0;
+        if (moreBtn) {
+          moreBtn.hidden = batch.remRows <= 0;
+          moreBtn.textContent = `Показать ещё (${batch.remRows})…`;
+        }
+        if (emptyEl) emptyEl.hidden = res.totalShown > 0;
       };
       html.find(".pick-search").on("input", () => {
         clearTimeout(searchTimer);

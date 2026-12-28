@@ -46,9 +46,10 @@ function renderNecrosmithCards(actor) {
   const clawsStr = stg >= 5 ? "2d10+10 E · Pen 10 · PF 1–90" : stg >= 3 ? "2d10+6 E · Pen 7 · PF" : stg >= 1 ? "1d10+5 E · Pen 5 · RS" : "Не пробуждены";
   const progressPct = Math.round((stg / 5) * 100);
 
+  const STAGE_SHORT = ["Расхититель", "Секреты", "Энграмма", "Реконструкция", "Фазирование", "Вечность"];
   const rail = NECRO_STAGES.map(s => {
     const cls = s.stage < stg ? "done" : s.stage === stg ? "cur" : "locked";
-    const shortName = s.name.split(" ")[0];
+    const shortName = STAGE_SHORT[s.stage] || s.name.split(" ").pop();
     return `<div class="ncr-step ${cls}" data-tooltip="Стадия ${s.stage}: ${esc(s.name)} (${s.xp} XP) — ${esc(s.gain)}">
       <span class="ncr-step-num">${s.stage}</span>
       <b class="ncr-step-lbl">${esc(shortName)}</b>
