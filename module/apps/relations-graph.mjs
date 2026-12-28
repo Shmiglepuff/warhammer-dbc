@@ -34,8 +34,8 @@ export class RelationsGraphApp extends BaseApp {
     id: "wh-relations-graph",
     classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-rel-graph"],
     position: {
-      width: Math.min(1200, (globalThis.innerWidth || 1280) - 60),
-      height: Math.min(780, (globalThis.innerHeight || 900) - 60)
+      width: Math.min(1560, (globalThis.innerWidth || 1600) - 44),
+      height: Math.min(940, (globalThis.innerHeight || 1000) - 44)
     },
     window: { title: "Паутина Связей — Досье кампании", resizable: true, icon: "fa-solid fa-diagram-project" }
   };
@@ -46,8 +46,8 @@ export class RelationsGraphApp extends BaseApp {
 
   constructor(options = {}) {
     const pos = {
-      width: Math.min(1200, (globalThis.innerWidth || 1280) - 60),
-      height: Math.min(780, (globalThis.innerHeight || 900) - 60)
+      width: Math.min(1560, (globalThis.innerWidth || 1600) - 44),
+      height: Math.min(940, (globalThis.innerHeight || 1000) - 44)
     };
     super(foundry.utils.mergeObject({ position: pos }, options, { inplace: false }));
     this.focusActorId = options.focusActorId || "";
@@ -59,6 +59,9 @@ export class RelationsGraphApp extends BaseApp {
     this.kindFilter = "all";
     this.searchQuery = "";
     this.showHidden = true;
+    this.labelMode = "smart"; // "smart" (наведение/выбор/приближение) | "all" (всегда все)
+    this.inspectorOpen = Boolean(options.focusActorId || options.selectedEdgeId);
+    this.filtersExpanded = false;
     this.connectMode = false;
     this.connectFromId = "";
     this.connectScope = "";
@@ -125,7 +128,10 @@ export class RelationsGraphApp extends BaseApp {
     const uniq = [...new Set((ids || []).filter(Boolean))];
     this.selectedNodeIds = new Set(uniq);
     this.selectedNodeId = uniq.length === 1 ? uniq[0] : "";
-    if (uniq.length > 0) this.selectedEdgeId = "";
+    if (uniq.length > 0) {
+      this.selectedEdgeId = "";
+      this.inspectorOpen = true;
+    }
   }
 
   async close(options) {
@@ -163,6 +169,7 @@ export class RelationsGraphApp extends BaseApp {
     if (edgeId) {
       this._setSelection([]);
       this.selectedEdgeId = edgeId;
+      this.inspectorOpen = true;
     }
     this._needsFit = true;
     if (this.rendered) this.render();
@@ -198,6 +205,8 @@ export class RelationsGraphApp extends BaseApp {
     if (this._needsFit) {
       this._needsFit = false;
       fitToViewport(this, part);
+    } else {
+      applyStageTransform(this, part, { zoomChanged: true });
     }
     const { signal } = this._renderAbort;
     wireGraphActions(this, part, { signal });

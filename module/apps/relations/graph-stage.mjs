@@ -8,9 +8,11 @@ export function edgeCurve(ax, ay, bx, by, curveOffset = 18, directed = false, ta
 }
 
 export function invEdgeScale(zoom) {
-  const z = Math.max(0.35, Number(zoom) || 1);
-  const target = Math.max(0.84, Math.min(1.42, z));
-  return Number((target / z).toFixed(4));
+  const z = Math.max(0.2, Number(zoom) || 1);
+  // Умеренная компенсация: подписи остаются читаемыми при наведении/приближении,
+  // но не раздуваются в гигантские накладывающиеся плашки при отдалении.
+  const target = Math.max(0.68, Math.min(1.18, z * 0.95 + 0.16));
+  return Number(Math.min(1.85, target / z).toFixed(4));
 }
 
 export function getStageCache(app, root) {
@@ -66,8 +68,13 @@ export function applyStageTransform(app, root, { zoomChanged = true } = {}) {
   const needZoom = zoomChanged || cache.lastZoom !== z;
   if (needZoom) {
     const inv = invEdgeScale(z);
-    const markerSz = String(Math.round(15 * inv));
-    if (cache.vp) cache.vp.style.setProperty("--rg-z", String(z));
+    const markerSz = String(Math.round(14 * inv));
+    if (cache.vp) {
+      cache.vp.style.setProperty("--rg-z", String(z));
+      cache.vp.classList.toggle("is-z-far", z < 0.54);
+      cache.vp.classList.toggle("is-z-mid", z >= 0.54 && z < 0.84);
+      cache.vp.classList.toggle("is-z-near", z >= 0.84);
+    }
     for (const m of cache.markers) {
       m.setAttribute("markerWidth", markerSz);
       m.setAttribute("markerHeight", markerSz);
@@ -96,8 +103,8 @@ export function fitToViewport(app, root) {
   const vp = root?.querySelector?.(".rg-viewport");
   const coords = Object.values(app._lastPositions || {});
   if (!vp || !coords.length) return;
-  const w = vp.clientWidth || 820;
-  const h = vp.clientHeight || 580;
+  const w = vp.clientWidth || 1040;
+  const h = vp.clientHeight || 680;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const c of coords) {
     if (c.x < minX) minX = c.x;
@@ -105,15 +112,37 @@ export function fitToViewport(app, root) {
     if (c.y < minY) minY = c.y;
     if (c.y > maxY) maxY = c.y;
   }
-  const padX = 110, padY = 100;
-  const spanX = Math.max(220, (maxX - minX) + padX * 2);
-  const spanY = Math.max(180, (maxY - minY) + padY * 2);
-  app.zoom = Math.max(0.45, Math.min(1.25, Math.min(w / spanX, h / spanY)));
+  for (const box of (app._lastDrawBounds || [])) {
+    if (box.x < minX) minX = box.x;
+    if (box.x + box.w > maxX) maxX = box.x + box.w;
+    if (box.y < minY) minY = box.y;
+    if (box.y + box.h > maxY) maxY = box.y + box.h;
+  }
+  const padX = 120, padY = 110;
+  const spanX = Math.max(260, (maxX - minX) + padX * 2);
+  const spanY = Math.max(220, (maxY - minY) + padY * 2);
+  app.zoom = Math.max(0.22, Math.min(1.15, Math.min(w / spanX, h / spanY)));
   const midX = (minX + maxX) / 2;
   const midY = (minY + maxY) / 2;
   app.panX = Math.round(w / 2 - midX * app.zoom);
   app.panY = Math.round(h / 2 - midY * app.zoom);
-  applyStageTransform(app, root);
+  applyStageTransform(app, root, { zoomChanged: true });
+}
+
+export function fitRectToViewport(app, root, rect) {
+  const vp = root?.querySelector?.(".rg-viewport");
+  if (!vp || !rect) return;
+  const w = vp.clientWidth || 1040;
+  const h = vp.clientHeight || 680;
+  const padX = 72, padY = 68;
+  const spanX = Math.max(260, Number(rect.w || 400) + padX * 2);
+  const spanY = Math.max(220, Number(rect.h || 300) + padY * 2);
+  app.zoom = Math.max(0.28, Math.min(1.12, Math.min(w / spanX, h / spanY)));
+  const midX = Number(rect.x || 0) + Number(rect.w || 0) / 2;
+  const midY = Number(rect.y || 0) + Number(rect.h || 0) / 2;
+  app.panX = Math.round(w / 2 - midX * app.zoom);
+  app.panY = Math.round(h / 2 - midY * app.zoom);
+  applyStageTransform(app, root, { zoomChanged: true });
 }
 
 export function fitEdgeLabelBoxes(app, root) {
@@ -148,7 +177,7 @@ export function zoomAtCenter(app, root, factor) {
   const vpEl = root?.querySelector?.(".rg-viewport");
   const cx = (vpEl?.clientWidth || 760) / 2;
   const cy = (vpEl?.clientHeight || 540) / 2;
-  const nextZoom = Math.max(0.35, Math.min(2.5, Number((app.zoom * factor).toFixed(3))));
+  const nextZoom = Math.max(0.20, Math.min(2.5, Number((app.zoom * factor).toFixed(3))));
   const worldX = (cx - app.panX) / app.zoom;
   const worldY = (cy - app.panY) / app.zoom;
   app.zoom = nextZoom;
@@ -174,7 +203,7 @@ export function wireWheelZoom(app, root, vp, { signal } = {}) {
     const mx = ev.clientX - wheelRect.left;
     const my = ev.clientY - wheelRect.top;
     const factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
-    const nextZoom = Math.max(0.35, Math.min(2.5, app.zoom * factor));
+    const nextZoom = Math.max(0.20, Math.min(2.5, app.zoom * factor));
     const worldX = (mx - app.panX) / app.zoom;
     const worldY = (my - app.panY) / app.zoom;
     app.zoom = nextZoom;

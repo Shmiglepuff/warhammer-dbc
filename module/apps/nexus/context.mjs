@@ -279,7 +279,7 @@ function buildShipMapContext(g, st = {}, { isGM, editMode = false, curId, active
     rulerMidLabel: isStation ? `${(len * 0.5).toFixed(1)} км (Центр)` : `${(len * 0.5).toFixed(1)} км (Мидель)`,
     rulerEndLabel: isStation ? `${len.toFixed(1)} км (Восток)` : `${len.toFixed(1)} км (Корма)`,
     allBtnLabel: isStation ? "Все локации" : "Все отсеки",
-    hintText: isStation ? "Нажмите на маяк на разрезе станции, чтобы открыть сектор" : "Нажмите на маяк на корабле, чтобы открыть отсек",
+    hintText: isStation ? "Нажмите на маяк, чтобы открыть сектор" : "Нажмите на маяк, чтобы открыть отсек",
     activeSpeed,
     party,
     showPaceBadge,

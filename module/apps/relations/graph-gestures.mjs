@@ -886,4 +886,35 @@ export function wireGraphGestures(app, root, { signal } = {}) {
 
   _wireEdgeBending(app, root, vp, edgeEntryById, clearDropHighlight, { signal });
   _wireNodeDragging(app, root, vp, nodeElMap, edgesByNode, clearDropHighlight, clearWirePreview, { signal });
+
+  // Мгновенная 60fps-подсветка связей и подписей узла при наведении (без ререндера)
+  let hoverNodeId = "";
+  const clearHoverSpotlight = () => {
+    if (!hoverNodeId) return;
+    hoverNodeId = "";
+    vp.classList.remove("has-node-hover");
+    root.querySelectorAll(".is-hover-focus, .is-hover-nbr, .is-hover-edge").forEach(el => {
+      el.classList.remove("is-hover-focus", "is-hover-nbr", "is-hover-edge");
+    });
+  };
+  for (const [nid, nEl] of nodeElMap.entries()) {
+    nEl.addEventListener("pointerenter", () => {
+      if (app.drawTool || app.selectedNodeId || app.selectedEdgeId || app.selectedNodeIds.size >= 2) return;
+      if (hoverNodeId === nid) return;
+      clearHoverSpotlight();
+      hoverNodeId = nid;
+      vp.classList.add("has-node-hover");
+      nEl.classList.add("is-hover-focus");
+      const inc = edgesByNode.get(nid) || [];
+      for (const e of inc) {
+        e.g?.classList.add("is-hover-edge");
+        const otherId = e.fid === nid ? e.tid : e.fid;
+        nodeElMap.get(otherId)?.classList.add("is-hover-nbr");
+      }
+    }, { signal });
+    nEl.addEventListener("pointerleave", () => {
+      if (hoverNodeId === nid) clearHoverSpotlight();
+    }, { signal });
+  }
+  vp.addEventListener("pointerleave", clearHoverSpotlight, { signal });
 }

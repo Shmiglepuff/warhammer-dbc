@@ -504,15 +504,32 @@ export function collectGraphModel(app) {
   const isPersonalCtx = app._isPersonalContext();
   const resolvedScope = app._resolveConnectScope();
   const drawings = (vis.drawings || []).map(d => prepareDrawingView(d, user));
+  const theaterFrames = drawings
+    .filter(d => d.isRect && d.label)
+    .map(d => ({
+      id: d.id,
+      label: d.label,
+      shortLabel: d.label.split("—")[0].replace(/[«»]/g, "").trim().slice(0, 22),
+      color: d.color,
+      x: d.x, y: d.y, w: d.w, h: d.h
+    }));
+  app._lastDrawBounds = theaterFrames.map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h }));
+  app._theaterMap = Object.fromEntries(theaterFrames.map(t => [t.id, t]));
   const hasMyDrawings = isGM ? drawings.length > 0 : drawings.some(d => d.canDelete);
   const removedCount = isGM ? (rawReg.removedNodes || []).length : 0;
   const invScale = invEdgeScale(app.zoom);
+  const hasSelection = Boolean(multiSelection || selectedNode || selectedEdge);
+  const inspectorOpen = Boolean(app.inspectorOpen || hasSelection);
+  const labelMode = app.labelMode === "all" ? "all" : "smart";
+  const filtersExpanded = Boolean(app.filtersExpanded || app.kindFilter !== "all");
 
   return {
     isGM,
     nodes,
     edges,
     drawings,
+    theaterFrames,
+    hasTheaters: theaterFrames.length > 0,
     drawCount: drawings.length,
     hasNodes: nodes.length > 0 || drawings.length > 0,
     nodeCount: nodes.length,
@@ -525,6 +542,14 @@ export function collectGraphModel(app) {
     multiSelection,
     selectedNode,
     selectedEdge,
+    hasSelection,
+    inspectorOpen,
+    labelMode,
+    isLabelsAll: labelMode === "all",
+    filtersExpanded,
+    isZoomFar: app.zoom < 0.54,
+    isZoomMid: app.zoom >= 0.54 && app.zoom < 0.84,
+    isZoomNear: app.zoom >= 0.84,
     dragTool: app.dragTool,
     isSelectTool: app.dragTool === "select",
     drawTool: app.drawTool,

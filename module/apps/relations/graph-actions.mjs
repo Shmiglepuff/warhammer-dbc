@@ -47,7 +47,7 @@ import {
   openFactionAttitudeDialog,
   openPlaceTokenDialog
 } from "./dialogs.mjs";
-import { fitToViewport, zoomAtCenter } from "./graph-stage.mjs";
+import { fitToViewport, fitRectToViewport, zoomAtCenter } from "./graph-stage.mjs";
 
 export async function createOrSelectLink(app, fromId, toId, { bondScope = "" } = {}) {
   if (!fromId || !toId || fromId === toId) return false;
@@ -186,6 +186,53 @@ const CLICK_ACTIONS = {
   "toggle-hidden": (app) => {
     app.showHidden = !app.showHidden;
     app.render();
+  },
+
+  "toggle-labels": (app) => {
+    app.labelMode = app.labelMode === "all" ? "smart" : "all";
+    app.render();
+  },
+
+  "toggle-inspector": (app) => {
+    if (app.inspectorOpen && !app.selectedNodeId && !app.selectedEdgeId && app.selectedNodeIds.size === 0) {
+      app.inspectorOpen = false;
+    } else if (app.inspectorOpen) {
+      app._setSelection([]);
+      app.selectedEdgeId = "";
+      app.inspectorOpen = false;
+    } else {
+      app.inspectorOpen = true;
+    }
+    app.render();
+  },
+
+  "close-inspector": (app) => {
+    app._setSelection([]);
+    app.selectedEdgeId = "";
+    app.inspectorOpen = false;
+    app.render();
+  },
+
+  "toggle-filters": (app) => {
+    app.filtersExpanded = !app.filtersExpanded;
+    app.render();
+  },
+
+  "jump-theater": (app, el, _ev, root) => {
+    const tid = el.dataset.theaterId || "";
+    const rect = app._theaterMap?.[tid];
+    if (!rect) return;
+    if (app.onlyFocusCircle) {
+      app.onlyFocusCircle = false;
+      app._needsFit = false;
+      app.render();
+      requestAnimationFrame(() => {
+        const part = app.element?.querySelector?.('[data-application-part="main"]') ?? app.element;
+        if (part) fitRectToViewport(app, part, rect);
+      });
+      return;
+    }
+    fitRectToViewport(app, root, rect);
   },
 
   "toggle-drag-tool": (app) => {
@@ -725,6 +772,7 @@ export function wireGraphActions(app, root, { signal } = {}) {
     if (inspRow) {
       app._setSelection([]);
       app.selectedEdgeId = inspRow.dataset.edgeId || "";
+      app.inspectorOpen = true;
       app.render();
       return;
     }
@@ -736,6 +784,7 @@ export function wireGraphActions(app, root, { signal } = {}) {
       if (Date.now() < (app._suppressEdgeClickUntil || 0)) return;
       app._setSelection([]);
       app.selectedEdgeId = edgeEl.dataset.edgeId || "";
+      app.inspectorOpen = true;
       app.render();
     }
   }, { signal });
