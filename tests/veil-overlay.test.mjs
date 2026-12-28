@@ -45,7 +45,9 @@ describe("Атмосферный движок Завесы (veil-fx-data)", () =
     for (const key of ["undivided", "khorne", "nurgle", "tzeentch", "slaanesh"]) {
       const prof = VEIL_PROFILES[key];
       assert.ok(prof?.riftArt && fs.existsSync(path.join(ROOT, prof.riftArt)), `riftArt для ${key}`);
-      assert.ok(prof.apparitions?.length >= 1, `apparitions для ${key}`);
+      assert.ok(prof.apparitions?.length >= 2, `apparitions для ${key} (>= 2)`);
+      assert.ok(prof.breachApparition && fs.existsSync(path.join(ROOT, prof.breachApparition)), `breachApparition для ${key}`);
+      assert.ok(prof.boardTorn && prof.boardInfernal && prof.fogFilter, `цветокор и туман для ${key}`);
       assert.ok(VEIL_WHISPERS[key]?.length >= 8, `Шёпоты ${key} заполнены`);
       assert.ok(COGITATOR_GLITCHES[key]?.length >= 3, `Сбои Когитатора ${key} заполнены`);
     }

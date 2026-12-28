@@ -1,39 +1,50 @@
 // module/apps/veil-fx-data.mjs
 // ════════════════════════════════════════════════════════════════════════
-//  Конфигурация атмосферного движка Завесы (Warhammer 40,000).
-//  Палитры и физика частиц/трещин для 5 Богов Хаоса + Освящённая земля /
-//  Ноктилит, периферийные шёпоты-паранойя и сбои телеметрии Когитатора.
+//  Конфигурация хоррор-движка Завесы (Warhammer 40,000 — «Отказ Поля Геллера»).
+//  Профили цветокора мира (#board), ползучего тумана, 2K-разломов, крупных
+//  видений под каждого Бога, шёпотов-паранойи и сбоев Когитатора.
 // ════════════════════════════════════════════════════════════════════════
 
 export const VEIL_FX_MODES = Object.freeze({
-  full: "Полный хоррор (разломы, частицы, шёпот, сбои когитатора)",
-  atmosphere: "Только атмосфера (разломы и частицы, без текста)",
+  full: "Полный хоррор (искажение мира, туман, видения, шёпот, звук прорыва)",
+  atmosphere: "Только атмосфера (цветокор, туман и разломы, без видений и текста)",
   off: "Выключено"
 });
 
 export const VEIL_ASSET_BASE = "systems/warhammer-dbc/";
 
 export const VEIL_ASSET_PATHS = Object.freeze([
+  "assets/veil/warp-fog-tile.webp",
   "assets/veil/rift-undivided.webp",
   "assets/veil/rift-khorne.webp",
   "assets/veil/rift-nurgle.webp",
   "assets/veil/rift-tzeentch.webp",
   "assets/veil/rift-slaanesh.webp",
+  "assets/veil/apparition-hands.webp",
+  "assets/veil/apparition-souls.webp",
   "assets/veil/apparition-phantasm.webp",
-  "assets/veil/apparition-eye.webp"
+  "assets/veil/apparition-eye.webp",
+  "assets/veil/apparition-khorne.webp",
+  "assets/veil/apparition-nurgle.webp",
+  "assets/veil/apparition-tzeentch.webp",
+  "assets/veil/apparition-slaanesh.webp"
 ]);
 
-/** Визуальная сигнатура каждого Бога и защитного/освящённого поля. */
+/** Визуальная сигнатура каждого Бога и освящённой земли. */
 export const VEIL_PROFILES = Object.freeze({
   sacred: {
     key: "sacred",
     label: "Освящённая Завеса",
     primary: [232, 202, 132],
     secondary: [130, 224, 186],
-    vignette: "rgba(38, 30, 12, 0.24)",
+    vignette: "rgba(38, 30, 12, 0.22)",
+    fogFilter: "sepia(0.85) hue-rotate(8deg) saturate(1.6) brightness(0.9)",
+    boardTorn: "brightness(1.03) contrast(1.03) sepia(0.08)",
+    boardInfernal: "brightness(1.04) contrast(1.04) sepia(0.10)",
     particleKind: "incense",
     riftArt: "",
     apparitions: [],
+    breachApparition: "",
     apparitionFilter: "",
     heartbeat: false
   },
@@ -42,11 +53,19 @@ export const VEIL_PROFILES = Object.freeze({
     label: "Неделимый Варп",
     primary: [176, 114, 245],
     secondary: [204, 52, 92],
-    vignette: "rgba(20, 4, 30, 0.40)",
+    vignette: "rgba(18, 4, 28, 0.50)",
+    fogFilter: "sepia(0.6) hue-rotate(232deg) saturate(2.1) brightness(0.68)",
+    boardTorn: "contrast(1.10) saturate(0.80) hue-rotate(-10deg)",
+    boardInfernal: "contrast(1.18) saturate(0.68) hue-rotate(-16deg) brightness(0.92)",
     particleKind: "ash",
     riftArt: "assets/veil/rift-undivided.webp",
-    apparitions: ["assets/veil/apparition-phantasm.webp", "assets/veil/apparition-eye.webp"],
-    apparitionFilter: "saturate(1.06)",
+    apparitions: [
+      "assets/veil/apparition-souls.webp",
+      "assets/veil/apparition-eye.webp",
+      "assets/veil/apparition-phantasm.webp"
+    ],
+    breachApparition: "assets/veil/apparition-souls.webp",
+    apparitionFilter: "contrast(1.08)",
     heartbeat: false
   },
   khorne: {
@@ -54,11 +73,19 @@ export const VEIL_PROFILES = Object.freeze({
     label: "Кхорн",
     primary: [232, 54, 48],
     secondary: [242, 148, 56],
-    vignette: "rgba(44, 5, 8, 0.42)",
+    vignette: "rgba(44, 4, 8, 0.54)",
+    fogFilter: "sepia(0.9) hue-rotate(-36deg) saturate(3.2) brightness(0.62)",
+    boardTorn: "contrast(1.14) saturate(1.12) sepia(0.18) hue-rotate(-20deg)",
+    boardInfernal: "contrast(1.24) saturate(1.20) sepia(0.28) hue-rotate(-28deg) brightness(0.91)",
     particleKind: "embers",
     riftArt: "assets/veil/rift-khorne.webp",
-    apparitions: ["assets/veil/apparition-phantasm.webp"],
-    apparitionFilter: "sepia(0.85) hue-rotate(-38deg) saturate(2.5) brightness(0.96)",
+    apparitions: [
+      "assets/veil/apparition-khorne.webp",
+      "assets/veil/apparition-phantasm.webp",
+      "assets/veil/apparition-souls.webp"
+    ],
+    breachApparition: "assets/veil/apparition-khorne.webp",
+    apparitionFilter: "contrast(1.12) saturate(1.15)",
     heartbeat: true
   },
   nurgle: {
@@ -66,11 +93,18 @@ export const VEIL_PROFILES = Object.freeze({
     label: "Нургл",
     primary: [152, 194, 68],
     secondary: [116, 142, 54],
-    vignette: "rgba(18, 28, 6, 0.42)",
+    vignette: "rgba(16, 26, 5, 0.54)",
+    fogFilter: "sepia(0.95) hue-rotate(42deg) saturate(2.2) brightness(0.64)",
+    boardTorn: "contrast(1.06) saturate(0.76) sepia(0.24) hue-rotate(36deg)",
+    boardInfernal: "contrast(1.13) saturate(0.66) sepia(0.36) hue-rotate(42deg) brightness(0.90)",
     particleKind: "spores",
     riftArt: "assets/veil/rift-nurgle.webp",
-    apparitions: ["assets/veil/apparition-phantasm.webp"],
-    apparitionFilter: "sepia(0.9) hue-rotate(48deg) saturate(1.85) brightness(0.86)",
+    apparitions: [
+      "assets/veil/apparition-nurgle.webp",
+      "assets/veil/apparition-souls.webp"
+    ],
+    breachApparition: "assets/veil/apparition-nurgle.webp",
+    apparitionFilter: "contrast(1.08)",
     heartbeat: false
   },
   tzeentch: {
@@ -78,11 +112,19 @@ export const VEIL_PROFILES = Object.freeze({
     label: "Тзинч",
     primary: [72, 188, 255],
     secondary: [192, 96, 255],
-    vignette: "rgba(6, 18, 42, 0.40)",
+    vignette: "rgba(6, 16, 42, 0.52)",
+    fogFilter: "sepia(0.85) hue-rotate(174deg) saturate(2.9) brightness(0.70)",
+    boardTorn: "contrast(1.12) saturate(1.08) hue-rotate(16deg)",
+    boardInfernal: "contrast(1.22) saturate(1.18) hue-rotate(24deg) brightness(0.92)",
     particleKind: "sparks",
     riftArt: "assets/veil/rift-tzeentch.webp",
-    apparitions: ["assets/veil/apparition-eye.webp", "assets/veil/apparition-phantasm.webp"],
-    apparitionFilter: "hue-rotate(-46deg) saturate(1.6) brightness(1.06)",
+    apparitions: [
+      "assets/veil/apparition-tzeentch.webp",
+      "assets/veil/apparition-eye.webp",
+      "assets/veil/apparition-souls.webp"
+    ],
+    breachApparition: "assets/veil/apparition-tzeentch.webp",
+    apparitionFilter: "contrast(1.10) saturate(1.12)",
     heartbeat: false
   },
   slaanesh: {
@@ -90,16 +132,24 @@ export const VEIL_PROFILES = Object.freeze({
     label: "Слаанеш",
     primary: [232, 108, 206],
     secondary: [255, 208, 240],
-    vignette: "rgba(36, 6, 34, 0.38)",
+    vignette: "rgba(36, 5, 32, 0.50)",
+    fogFilter: "sepia(0.75) hue-rotate(272deg) saturate(2.5) brightness(0.68)",
+    boardTorn: "contrast(1.12) saturate(1.15) hue-rotate(-24deg)",
+    boardInfernal: "contrast(1.22) saturate(1.26) hue-rotate(-32deg) brightness(0.93)",
     particleKind: "silk",
     riftArt: "assets/veil/rift-slaanesh.webp",
-    apparitions: ["assets/veil/apparition-eye.webp", "assets/veil/apparition-phantasm.webp"],
-    apparitionFilter: "hue-rotate(32deg) saturate(1.35) brightness(1.02)",
+    apparitions: [
+      "assets/veil/apparition-slaanesh.webp",
+      "assets/veil/apparition-eye.webp",
+      "assets/veil/apparition-souls.webp"
+    ],
+    breachApparition: "assets/veil/apparition-slaanesh.webp",
+    apparitionFilter: "contrast(1.08)",
     heartbeat: false
   }
 });
 
-/** Тонкие личные шёпоты-паранойя (появляются только в дымке у края экрана, разлетаются при наведении курсора). */
+/** Тонкие личные шёпоты-паранойя (появляются в периферии, рассыпаются в пепел при наведении курсора). */
 export const VEIL_WHISPERS = Object.freeze({
   undivided: [
     "…стены дышат…", "…не оборачивайся…", "…кто-то стоит за спиной…",
@@ -180,7 +230,7 @@ export function veilFxProfile(total, god = "") {
   return VEIL_PROFILES.undivided;
 }
 
-/** Определяет, должен ли сдвиг Завесы (prev → next) вызвать разовую ударную волну прорыва. */
+/** Определяет, должен ли сдвиг Завесы (prev → next) вызвать разовый Прорыв Поля Геллера. */
 export function isBurstTriggerDelta(prevTotal, nextTotal) {
   if (!Number.isFinite(prevTotal) || !Number.isFinite(nextTotal)) return false;
   if (nextTotal <= prevTotal) return false;
@@ -190,16 +240,12 @@ export function isBurstTriggerDelta(prevTotal, nextTotal) {
   return nextTotal >= 4 && nextTotal > prevTotal;
 }
 
-/**
- * Выбирает безопасную периферийную точку (в % viewport) для шёпота:
- * только вдоль тёмной периферии, вдали от правого сайдбара и центра карты,
- * никогда не обрезаясь о край экрана.
- */
+/** Безопасная периферийная зона шёпота (вдали от дока сцены, HUD и сайдбара). */
 export function pickWhisperZone(rng = Math.random) {
   const zones = [
-    { xMin: 58, xMax: 74, yMin: 13, yMax: 23, align: "right" },  // верх-право (левее развёрнутого сайдбара)
+    { xMin: 58, xMax: 74, yMin: 13, yMax: 23, align: "right" },  // верх-право
     { xMin: 44, xMax: 62, yMin: 13, yMax: 21, align: "left" },   // верхний свод правее дока сцены
-    { xMin: 10, xMax: 21, yMin: 34, yMax: 66, align: "left" },   // левая периферия (ниже дока сцены, выше списка игроков)
+    { xMin: 10, xMax: 21, yMin: 34, yMax: 66, align: "left" },   // левая периферия (ниже дока сцены)
     { xMin: 66, xMax: 75, yMin: 32, yMax: 66, align: "right" }   // правая периферия (левее сайдбара)
   ];
   const z = zones[Math.floor(rng() * zones.length) % zones.length];
@@ -210,12 +256,12 @@ export function pickWhisperZone(rng = Math.random) {
   };
 }
 
-/** Выбирает периферийную теневую точку для живописного призрачного проблеска (вдали от HUD и центра боя). */
+/** Периферийная теневая зона для крупного живописного видения (вдали от дока сцены и центрального токена). */
 export function pickApparitionZone(rng = Math.random) {
   const zones = [
-    { xMin: 74, xMax: 84, yMin: 18, yMax: 30 },  // верх-право
-    { xMin: 74, xMax: 84, yMin: 56, yMax: 69 },  // низ-право (выше HUD)
-    { xMin: 12, xMax: 20, yMin: 42, yMax: 60 }   // середина-лево (ниже дока сцены, выше списка игроков)
+    { xMin: 74, xMax: 84, yMin: 22, yMax: 34 },  // верх-право (глубокие тени свода)
+    { xMin: 73, xMax: 84, yMin: 54, yMax: 66 },  // низ-право (выше нижнего HUD)
+    { xMin: 13, xMax: 21, yMin: 44, yMax: 60 }   // середина-лево (ниже дока сцены, выше списка игроков)
   ];
   const z = zones[Math.floor(rng() * zones.length) % zones.length];
   return {
