@@ -8,8 +8,8 @@ export function registerModAndTalentSeeders() {
     const { ARMOR_MODS_LIBRARY } = await import("../../constants/armor-mods-library.mjs");
     const { WEAPON_MODS_LIBRARY } = await import("../../constants/weapon-mods-library.mjs");
     if (!game.user.isGM) return;
-    await _fillModLibrary("warhammer-dbc.armor-mods",  ARMOR_MODS_LIBRARY);
-    await _fillModLibrary("warhammer-dbc.weapon-mods", WEAPON_MODS_LIBRARY);
+    await _fillModLibrary("warhammer-dbc.armor-mods",  ARMOR_MODS_LIBRARY, { pruneDuplicates: true });
+    await _fillModLibrary("warhammer-dbc.weapon-mods", WEAPON_MODS_LIBRARY, { pruneDuplicates: true });
   });
 
   // ─── Автозаполнение библиотеки Талантов (папки = функциональные группы) ─────

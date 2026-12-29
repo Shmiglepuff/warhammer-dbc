@@ -26,6 +26,8 @@ import {
   getDynasty, getShellGrade, computeMaxEternityPoints
 } from "../constants/necrons/core.mjs";
 import { necronCard } from "./console.mjs";
+import { necronFlags } from "./state.mjs";
+export { necronFlags };
 
 const SYS = "warhammer-dbc";
 const DialogV2 = () => foundry.applications.api.DialogV2;
@@ -38,28 +40,6 @@ const post = (actor, title, body, rolls = []) => ChatMessage.create(applyChatMod
   sound: rolls.length ? CONFIG.sounds.dice : undefined,
   content: necronCard(title, body)
 }));
-
-/** Полное состояние флагов Некрона (Liber Aeternum). */
-export function necronFlags(actor) {
-  const f = actor?.getFlag?.(SYS, "necron") || {};
-  return {
-    evacuated: !!f.evacuated,
-    protocols: f.protocols || [],
-    isNecron: Boolean(f.isNecron || actor?.system?.race === "necron"),
-    dynasty: String(f.dynasty || ""),
-    shellId: String(f.shellId || "awakened"),
-    flowingMode: String(f.flowingMode || "none"),
-    antiRegenLocked: Boolean(f.antiRegenLocked),
-    reanimFails: Math.max(0, Number(f.reanimFails) || 0),
-    activeProtocol: f.activeProtocol || null,
-    flayer: Math.max(0, Math.min(100, Number(f.flayer) || 0)),
-    destroyer: Math.max(0, Math.min(100, Number(f.destroyer) || 0)),
-    degradation: Math.max(0, Number(f.degradation) || 0),
-    quirks: Array.isArray(f.quirks) ? f.quirks : [],
-    triarchOversight: Math.max(0, Math.min(3, Number(f.triarchOversight) || 0)),
-    livingMetal: Math.max(0, Number(f.livingMetal) || 0)
-  };
-}
 
 export const setNecronFlags = (actor, patch) => {
   const upd = {};

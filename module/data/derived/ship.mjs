@@ -4,7 +4,7 @@ import { PROFILE_CREW, componentPower, distributePower, runningOnFumes, shipArmo
 import { shipQualityMods, clampQuality } from "../../constants/ship-quality.mjs";
 import { parseWeaponCapacity, SHIP_WEAPON_ARCS, WC_ORDER, isShipNodeDown } from "../../constants/ship.mjs";
 import { SHIP_PROPERTIES } from "../../constants/ship-properties.mjs";
-import { resolveHullShipType } from "../../constants/ship-tokens.mjs";
+import { resolveHullShipType } from "../../constants/ship-hull-types.mjs";
 import { crossedThresholds, DAEMON_SHIP_DP, SHIP_DEFILEMENT_THRESHOLDS } from "../../constants/ship-corruption.mjs";
 import { resolveShipCrewTalents } from "../../constants/void-crew-talents.mjs";
 import { resolveActor } from "../../helpers/actor-resolve.mjs";

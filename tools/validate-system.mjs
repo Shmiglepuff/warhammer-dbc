@@ -1892,7 +1892,7 @@ export function scanV14Readiness(files) {
       }
     }
 
-    const rawDlgMatches = clean.match(/\bnew\s+Dialog\s*\(/g);
+    const rawDlgMatches = clean.match(/\b(?:new\s+Dialog|Dialog\.(?:confirm|prompt))\s*\(/g);
     const newDlgCount = rawDlgMatches ? rawDlgMatches.length : 0;
 
     if (!isDialogAdapter) {

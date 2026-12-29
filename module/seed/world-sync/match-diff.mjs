@@ -146,6 +146,18 @@ export function resolveCanonicalItem(item, catalog, { actorType = "" } = {}) {
     return fallback ? { canonical: fallback, renamed: false } : null;
   }
 
+  // Старая друкхарская запись без суффикса «(Друкхари)» должна мигрировать на друкхарскую карточку,
+  // не затрагивая имперские одноимённые аналоги из корбука (`drukhari !== true`).
+  if (rawType === "weapon" && item.system?.drukhari === true) {
+    const drukhariWeaponTarget = nk === "бласт пистолет" ? "Бласт Пистолет (Друкхари)"
+      : nk === "гекатрийский клинок" ? "Гекатрийский Клинок (Друкхари)"
+      : "";
+    if (drukhariWeaponTarget) {
+      const drHit = pickBestCandidate(item, bucket.exact.get(normSyncName(drukhariWeaponTarget)), { actorType });
+      if (drHit) return { canonical: drHit, renamed: true };
+    }
+  }
+
   const renameTarget = ITEM_RENAMES[rawType]?.[nk];
   if (renameTarget) {
     const hit = pickBestCandidate(item, bucket.exact.get(normSyncName(renameTarget)), { actorType });

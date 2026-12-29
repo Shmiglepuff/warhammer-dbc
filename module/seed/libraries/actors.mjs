@@ -4,7 +4,7 @@ import { registerSeeder, seedMode } from "../runner.mjs";
 import { BOOKS, normalizeBookKey } from "../organize.mjs";
 import {
   CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, BOOK_FOLDER_NAMES,
-  BOOK_ROOT_STRIP_BY_NAME, seedLog,
+  BOOK_ROOT_STRIP_BY_NAME, RENAMES, seedLog,
   _diffSystemFields, _diffEffects, _applyEffectsPatch, _withSlug, _matchesWantPath,
   _ensureWeaponFolder, _unlockPack, _batchCreate, _batchUpdate
 } from "./common.mjs";
@@ -301,11 +301,18 @@ export function registerActorSeeders() {
             if (newWeapons.length) await actor.createEmbeddedDocuments("Item", newWeapons);
             changed = true;
           } else if (weps.length) {
+            const vwRenames = RENAMES["warhammer-dbc.vehicle-weapons"] || {};
             const embWUpd = [];
             for (const w of weps) {
-              const libW = vwByName.get(w.name) || resolveWeapon(w.name);
+              const renamedW = vwRenames[w.name];
+              const libW = (renamedW ? vwByName.get(renamedW) : null) || vwByName.get(w.name) || resolveWeapon(w.name);
               if (!libW) continue;
               const u = { _id: w.id };
+              if (renamedW && libW.name && w.name !== libW.name) u.name = libW.name;
+              const curOpts = w.system?.vehicleMount?.options;
+              if (Array.isArray(curOpts) && curOpts.some(o => vwRenames[o])) {
+                u["system.vehicleMount.options"] = curOpts.map(o => vwRenames[o] || o);
+              }
               _diffSystemFields(w.system, _withSlug(libW, "weapon"), VEH_EMB_WEAPON_KEYS, u);
               if (Object.keys(u).length > 1) embWUpd.push(u);
             }
@@ -315,17 +322,23 @@ export function registerActorSeeders() {
             }
           }
 
+          const vtRenames = RENAMES["warhammer-dbc.vehicle-traits"] || {};
           const wantTraits = buildTraits(v);
           const curTraits = actor.items.filter(i => i.type === "vehicleTrait");
           const curTraitByName = new Map(curTraits.map(t => [t.name, t]));
+          const usedTraitIds = new Set();
           const addTraits = [], updTraits = [];
           for (const wt of wantTraits) {
             let exT = curTraitByName.get(wt.name);
+            if (!exT) {
+              exT = curTraits.find(t => !usedTraitIds.has(t.id) && vtRenames[t.name] === wt.name) || null;
+            }
             // При полной синхронизации обновляем старый документ по его ID.
             if (!exT && v.system?.book === "necrons") {
               exT = curTraitByName.get(legacyName(wt.system));
             }
             if (!exT) { addTraits.push(wt); continue; }
+            usedTraitIds.add(exT.id);
             if (locked(exT) || locked(actor)) continue;
             const u = { _id: exT.id };
             if (exT.name !== wt.name) u.name = wt.name;

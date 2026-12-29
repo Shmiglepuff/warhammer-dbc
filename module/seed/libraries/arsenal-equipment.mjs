@@ -141,7 +141,7 @@ export async function seedArsenalEquipment() {
   await run("Библиотека оружия", () => seedItemPack({
     packId: "warhammer-dbc.weapons", label: "Оружие",
     items: [...AELDARI_WEAPONS, ...MECHADENDRITE_WEAPONS, ...IMPERIAL_WEAPONS, ...DEATH_CULT_WEAPONS, ...MECHANICUM_WEAPONS],
-    syncKeys: WEAPON_SYNC_KEYS, defaultType: "weapon", applyRenames: true,
+    syncKeys: WEAPON_SYNC_KEYS, defaultType: "weapon", applyRenames: true, pruneDuplicates: true,
     getSystem: (w) => _withSlug(w, w.type || "weapon")
   }));
 
@@ -188,14 +188,14 @@ export async function seedArsenalEquipment() {
   await run("Библиотека орудий техники", () => seedItemPack({
     packId: "warhammer-dbc.vehicle-weapons", label: "Орудия техники",
     items: VEHICLE_WEAPONS, syncKeys: [...WEAPON_SYNC_KEYS, "vehicleMount"],
-    defaultType: "weapon", applyRenames: true,
+    defaultType: "weapon", applyRenames: true, pruneDuplicates: true,
     getSystem: (w) => _withSlug(w, w.type || "weapon")
   }));
 
   await run("Библиотека черт техники", () => seedItemPack({
     packId: "warhammer-dbc.vehicle-traits", label: "Черты техники",
     items: VEHICLE_TRAITS, syncKeys: VT_SYNC_KEYS, typeKey: "vehicleTrait",
-    useFolders: false, ensureEffects: true
+    useFolders: false, applyRenames: true, pruneDuplicates: true, ensureEffects: true
   }));
 
   await run("Библиотека малых судов", () => seedItemPack({

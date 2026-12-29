@@ -15,6 +15,8 @@ import { esc } from "../helpers/html.mjs";
 import { NECRON_BOOK, NECRON_SRC, computeMaxNodalCharges } from "../constants/necrons/core.mjs";
 import { NECRO_STAGES, NECRO_STAGE_GRANTS, NECRO_STAGE_TRAITS, NECRO_FRAME_TRAIT, NECRO_CARAPACE_TRAIT } from "../constants/necrons/elites-necrosmith.mjs";
 import { NECROSMITH_RITES, CRYPTEK_PRETENSE } from "../constants/necrons/arcana.mjs";
+import { necrosmithCarrier, necroStage, hackState } from "./state.mjs";
+export { necrosmithCarrier, necroStage, hackState };
 
 const SYS = "warhammer-dbc";
 const DialogV2 = () => foundry.applications.api.DialogV2;
@@ -32,37 +34,6 @@ const guard = (t) => ch(t, "int") > ch(t, "wp")
   : { k: "wp", label: "W", v: ch(t, "wp") };
 const sizeBonus = (t) => Math.max(0, Number(t?.system?.sizeTotal ?? t?.system?.size) || 0) * 10;
 const targetActor = () => [...(game.user?.targets ?? [])].map(t => t.actor).find(Boolean) || null;
-
-/** Определяет законный носитель Некрокузнеца: "astartes" (Панцирный Контур) или "human" (Фрейм). */
-export function necrosmithCarrier(actor) {
-  const explicit = actor?.getFlag?.(SYS, "necrosmithCarrier") || actor?.getFlag?.(SYS, "necron")?.carrier;
-  if (explicit === "astartes" || explicit === "human") return explicit;
-  const race = String(actor?.system?.race || "").toLowerCase();
-  if (/astartes|csm|space\s*marine|астартес|космодесант/i.test(race)) return "astartes";
-  return "human";
-}
-
-/** Текущая Стадия Некрокузнеца (0–5) с совместимостью со старыми флагами. */
-export function necroStage(actor) {
-  const direct = actor?.getFlag?.(SYS, "necrosmithStage");
-  if (direct !== undefined && direct !== null) return Math.max(0, Math.min(5, Number(direct) || 0));
-  const nFlag = actor?.getFlag?.(SYS, "necron")?.stage;
-  if (nFlag !== undefined && nFlag !== null) return Math.max(0, Math.min(5, Number(nFlag) || 0));
-  const legacy = actor?.getFlag?.(SYS, "nl")?.necroStage;
-  return Math.max(0, Math.min(5, Number(legacy) || 0));
-}
-
-export function hackState(actor) {
-  const f = actor?.getFlag?.(SYS, "nlHack") || {};
-  return {
-    hacking: Array.isArray(f.hacking) ? f.hacking : [],
-    slaves: Array.isArray(f.slaves) ? f.slaves : [],
-    livingMetal: Math.max(0, Number(f.livingMetal) || 0),
-    masked: !!f.masked,
-    overclocked: (f.overclocked && typeof f.overclocked === "object") ? f.overclocked : {},
-    nodalSpent: Math.max(0, Number(f.nodalSpent) || 0)
-  };
-}
 
 const saveHack = (actor, st) => actor.update({
   [`flags.${SYS}.nlHack`]: {

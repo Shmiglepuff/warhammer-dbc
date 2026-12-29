@@ -309,7 +309,7 @@ const _CHEMISTRY_LIBRARY = [
     }
   },
   {
-    name: "Slaught / Тиск (Slaught)", type: "drug", img: IMG,
+    name: "Slaught / Тиск", type: "drug", img: IMG,
     system: {
       description: "Боевой наркотик ускоренного восприятия, позволяющий двигаться с потрясающей скоростью.",
       drugCategory: "narcotic", deliveryMethod: "injection", availability: 0, quantity: 1, duration: "2d10",
@@ -350,9 +350,9 @@ const _CHEMISTRY_LIBRARY = [
   {
     name: "Wyrder / Виридитель", type: "drug", img: IMG,
     system: {
-      description: "Дистиллированный из плесневых грибов Культов Хаоса; обезоруживает молодых псайкеров.",
+      description: "Дистиллированный из плесневых грибов наркотик, который используют и учителя Схоластики Псайканы, и ведьмы Культов Хаоса, чтобы обезопасить молодых псайкеров во время обучения.",
       drugCategory: "narcotic", deliveryMethod: "liquid", availability: 1, quantity: 1,
-      effect: "Не псайкер: Ступор 2d5 минут. Псайкер: W.b+5 минут не может манифестировать психосилы; 2 Феномена (бросок без модификаторов, перебрасывает 75+).",
+      effect: "Не псайкер: Ступор 2d5 минут. Псайкер: W.b+5 минут не может манифестировать психосилы в усиленном режиме; вместо Прорывов — 2 Феномена (бросок без модификаторов, перебрасывает 75+).",
       hasAfterEffect: true,
       afterEffect: "Наносит 1d10 урона в W.",
       afterEffectCharDamage: { stat: "wp", formula: "1d10" }
@@ -415,7 +415,7 @@ const _CHEMISTRY_LIBRARY = [
   // ── Наркотики (боевые стимуляторы) ──────────────────────────────────────────
 
   {
-    name: "Barkweed Juice / Корольсовый Сок", type: "drug", img: IMG,
+    name: "Barkweed Juice / Сок Коровника", type: "drug", img: IMG,
     system: {
       description: "Растение демонических миров Слаанеш: даёт скорость и подвижность опытного ветерана.",
       drugCategory: "narcotic", deliveryMethod: "liquid", availability: 1, quantity: 1, duration: "T.b",
@@ -1022,113 +1022,6 @@ const _CHEMISTRY_LIBRARY = [
 
 ];
 
-const _EXTRA_CHEMISTRY = [
-  {
-    "folder": "Наркотики",
-    "img": "icons/svg/item-bag.svg",
-    "name": "Wyerder / Вирдитель",
-    "system": {
-      "activeEffect": {
-        "appliedAt": null,
-        "charDamageAmount": 0,
-        "charDamageStat": "",
-        "expiresAt": null,
-        "isActive": false,
-        "isAfterEffect": false,
-        "roundsRemaining": 0
-      },
-      "addiction": {
-        "frequency": "",
-        "hasAddiction": false,
-        "isAddicted": false,
-        "minDose": 0,
-        "penalty": "",
-        "testChar": "t",
-        "testMod": 0
-      },
-      "afterEffect": "Наносит 1d10 урона в W.",
-      "afterEffectCharDamage": {
-        "formula": "1d10",
-        "stat": "wp"
-      },
-      "afterEffectDice": "",
-      "afterEffectSpecial": {
-        "customEffect": "",
-        "grantsCondition": "",
-        "grantsConditionLevel": 1,
-        "grantsFatigue": 0,
-        "healFormula": "",
-        "removesBleedingLevels": 0,
-        "removesFatigueLevels": 0,
-        "removesHaemorrhagingLevels": 0,
-        "removesWounds": 0,
-        "woundDamage": ""
-      },
-      "afterEffectStatMods": {
-        "ag": 0,
-        "bs": 0,
-        "fel": 0,
-        "int": 0,
-        "per": 0,
-        "s": 0,
-        "t": 0,
-        "wp": 0,
-        "ws": 0
-      },
-      "availability": 2,
-      "book": "core",
-      "deliveryMethod": "liquid",
-      "description": "Как дисциплинированные учителя Схоластики Псайканы, так и ведьмы Культов Хаоса используют этот дистиллированный из плесневых грибов наркотик, чтобы обезопасить молодых псайкеров во время их обучения. Прием: Жидкость. Эффект: Если персонаж не является псайкером, он впадает в Ступор на 2d5 минут, в котором он видит причудливые и странные галлюцинации. Псайкер же в течение W.b+5 минут не может манифестировать психосилы в усиленном режиме, но вместо Прорывов вызывает 2 Феномена (бросая без модификаторов и перебрасывая 75+). Пост-Эффект: Наносит 1d10 урона в W. Зависимость: Вирдитель не вызывает зависимости.",
-      "drugCategory": "narcotic",
-      "duration": "",
-      "effect": "Не-псайкер: Ступор на 2d5 минут. Псайкер (W.b+5 минут): без усиления, вместо Прорыва — 2 Феномена (без модификаторов, переброс 75+).",
-      "hasAfterEffect": true,
-      "notes": "",
-      "poisonEffect": "",
-      "poisonTestChar": "t",
-      "poisonTestMod": 0,
-      "poisonVector": [],
-      "quality": "common",
-      "quantity": 1,
-      "source": "",
-      "specialEffects": {
-        "bonusVsPoisons": 0,
-        "counteractsDrugs": false,
-        "customEffect": "",
-        "grantsCondition": "",
-        "grantsConditionLevel": 1,
-        "grantsFatigue": 0,
-        "healFormula": "",
-        "healsWoundsPerRound": "",
-        "immuneToPoisons": false,
-        "noFatigueFromMarch": false,
-        "noSleepNeeded": false,
-        "reduceDamageOnHit": 0,
-        "removesBleedingLevels": 0,
-        "removesCondition": "",
-        "removesConditionLevel": 0,
-        "removesFatigueLevels": 0,
-        "removesHaemorrhagingLevels": 0,
-        "removesRadiation": false,
-        "removesWounds": 0,
-        "woundDamage": "",
-        "woundsToToughness": false
-      },
-      "statMods": {
-        "ag": 0,
-        "bs": 0,
-        "fel": 0,
-        "int": 0,
-        "per": 0,
-        "s": 0,
-        "t": 0,
-        "wp": 0,
-        "ws": 0
-      },
-      "weight": 0
-    },
-    "type": "drug"
-  }
-];
+const _EXTRA_CHEMISTRY = [];
 
 export const CHEMISTRY_LIBRARY = [..._CHEMISTRY_LIBRARY, ..._EXTRA_CHEMISTRY].map(item => (item.system?.book ? item : { ...item, system: { ...item.system, book: "core" } }));

@@ -1,10 +1,26 @@
 {{!-- Вкладка «Осквернение» (окно «Завеса и Мистика») --}}
 {{#with defile}}
 <div class="wv-defile vx-defile" style="--gc:{{godMeta.color}};">
+  <header class="vx-tab-banner vx-bn-defile">
+    <div class="vx-bn-left">
+      <span class="vx-bn-medallion" aria-hidden="true">
+        <img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-daemonology.webp" alt="" decoding="async"/>
+      </span>
+      <div class="vx-bn-copy">
+        <h2 class="vx-bn-title">Кузня Осквернения</h2>
+        <div class="vx-bn-sub">Заключение Нерождённого в оружие-сосуд · <em>{{godMeta.label}}</em></div>
+      </div>
+    </div>
+    <div class="vx-bn-stats">
+      <div class="vx-bn-pill accent"><small>Резонанс</small><b>{{resonanceSigned}}</b></div>
+      <div class="vx-bn-pill"><small>Свойств</small><b>{{propCount}}</b></div>
+    </div>
+  </header>
   <div class="dfl-intro">Ритуал Создания Демонического Оружия — заключение духа Нерождённого в оружие-сосуд (корбук 429-432). Перетащите оружие из вкладки СНАРЯЖЕНИЕ листа, выберите демона и ритуалиста, соберите резонанс и оскверните.</div>
 
   <div class="dfl-top">
     <div class="dfl-drop {{#if hasWeapon}}has{{/if}}" data-defiledrop>
+      <span class="dfl-drop-aura" aria-hidden="true"></span>
       {{#if hasWeapon}}
       <div class="dfl-weapon">
         <img class="dfl-wimg" src="{{weaponImg}}" alt="" loading="lazy" decoding="async"/>

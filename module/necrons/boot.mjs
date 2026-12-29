@@ -1,6 +1,3 @@
-import {installEffects} from "./effects.mjs";
-import { rememberRound,forgetCombat,finishReplay } from "./chronicle.mjs";
-import { installFields } from "./fields.mjs";
 // module/necrons/boot.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  Liber Aeternum — регистрация провайдеров тестов, атак, API Кодекса,
@@ -8,9 +5,7 @@ import { installFields } from "./fields.mjs";
 // ════════════════════════════════════════════════════════════════════════
 import { TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS } from "../constants/talent-mechanics.mjs";
 import { isNecrosmith, isNecronActor, getDynasty, necronTabFor } from "../constants/necrons/core.mjs";
-import { necroStage, hackState } from "./console.mjs";
-import { necronFlags } from "./protocols.mjs";
-import { runDraizenWorldMigration } from "./draizen-migration.mjs";
+import { necroStage, hackState, necronFlags } from "./state.mjs";
 import { bindShardHooks } from "./shard.mjs";
 bindShardHooks();
 
@@ -129,8 +124,13 @@ Hooks.on("updateCombat",(combat,delta,options) => { if (!options?.aeternumUndo &
 Hooks.on("deleteCombat",combat => { void tickAeternum(combat,true); });
 
 Hooks.once("ready", () => {
-  import("./power-engine.mjs").then(m=>m.installRequests());
-  installEffects({rememberRound,forgetCombat,finishReplay,installFields});
+  import("./power-engine.mjs").then(m => m.installRequests()).catch(e => console.warn("warhammer-dbc | necron power-engine:", e));
+  Promise.all([import("./effects.mjs"), import("./chronicle.mjs"), import("./fields.mjs")])
+    .then(([{ installEffects }, { rememberRound, forgetCombat, finishReplay }, { installFields }]) => {
+      installEffects({ rememberRound, forgetCombat, finishReplay, installFields });
+    })
+    .catch(e => console.warn("warhammer-dbc | necron effects:", e));
+  const migrateDraizen = (...args) => import("./draizen-migration.mjs").then(m => m.runDraizenWorldMigration(...args));
   game.warhammerDbc ??= {};
   game.warhammerDbc.openNecronCodex = (opts) => import("./guide.mjs").then(m => m.openNecronCodex(opts));
   game.warhammerDbc.necrons = {
@@ -146,8 +146,8 @@ Hooks.once("ready", () => {
     workshop: async ()=>import("./forge.mjs"),
     effects: async ()=>import("./effects.mjs"),
     powers: async ()=>import("./power-engine.mjs"),
-    migrateDraizen: runDraizenWorldMigration
+    migrateDraizen
   };
   // Автоматическая безопасная актуализация Драйзена (и других Некрокузнецов) под Liber Aeternum
-  runDraizenWorldMigration();
+  migrateDraizen().catch(e => console.warn("warhammer-dbc | draizen migration:", e));
 });

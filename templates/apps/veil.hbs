@@ -7,7 +7,13 @@
 
   {{!-- ═════ Рейка ═════ --}}
   <aside class="vx-rail">
+    <div class="vx-rail-crown" aria-hidden="true">
+      <i class="vx-rc-line"></i>
+      <span class="vx-rc-sigil"></span>
+      <i class="vx-rc-line"></i>
+    </div>
     <div class="vx-rail-orb" data-tab="veil" data-tooltip="Завеса: {{levelLabel}}" style="--ward:{{sWard}}; --warp:{{sWarp}};">
+      <span class="vx-orb-vortex" aria-hidden="true"></span>
       <svg class="vx-mini" viewBox="0 0 100 100">
         <circle class="mr" cx="50" cy="50" r="47"/><circle class="mr2" cx="50" cy="50" r="38"/>
         <g class="md">{{#each sMiniDots as |d|}}<circle class="{{d.cls}}" cx="{{d.x}}" cy="{{d.y}}" r="2.2"/>{{/each}}</g>

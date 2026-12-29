@@ -4,7 +4,7 @@ import { GEAR_CATEGORIES, TOOL_CATEGORIES } from "../../constants/items.mjs";
 import {
   BOOK_FOLDER_NAMES, CATALOG_WATCH_FILES, GEAR_SYNC_KEYS, seedLog,
   _diffSystemFields, _diffEffects, _canonicalEffects, _applyEffectsPatch, _withSlug, _folderChainNames,
-  _normalizeWantPath, _matchesWantPath, _applyRenames,
+  _normalizeWantPath, _matchesWantPath, _applyRenames, _rankCanonicalDocs,
   _ensureWeaponFolder, _unlockPack, _fillModLibrary, _batchCreate, _batchUpdate
 } from "./common.mjs";
 
@@ -40,6 +40,8 @@ export function registerCoreItemSeeders() {
       if (!missingItems.length && !seedMode.sync) return;
 
       await _unlockPack(pack);
+      const renamedChemIds = new Set();
+      if (seedMode.sync) await _applyRenames(pack, { renamedIds: renamedChemIds });
 
       const folderByName = {};
       for (const f of (pack.folders?.contents ?? [])) {
@@ -65,7 +67,9 @@ export function registerCoreItemSeeders() {
       const libByName = new Map(CHEMISTRY_LIBRARY.map(d => [d.name, d]));
 
       const toAdd = [];
-      for (const d of missingItems) {
+      const curIndex = seedMode.sync ? await pack.getIndex() : index;
+      const curNames = new Set(curIndex.map(e => e.name));
+      for (const d of CHEMISTRY_LIBRARY.filter(x => !curNames.has(x.name))) {
         const fp = folderPathFor(d);
         const fid = (fp.length === 1 && folderByName[fp[0]])
           ? folderByName[fp[0]]
@@ -82,12 +86,26 @@ export function registerCoreItemSeeders() {
 
       if (seedMode.sync) {
         const docs = await pack.getDocuments();
-        const updates = [];
+        const docsByName = new Map();
         for (const doc of docs) {
-          const lib = libByName.get(doc.name);
+          const arr = docsByName.get(doc.name);
+          if (arr) arr.push(doc); else docsByName.set(doc.name, [doc]);
+        }
+        const updates = [];
+        const dupIds = [];
+        for (const [name, group] of docsByName) {
+          const lib = libByName.get(name);
           if (!lib) continue;
-          const upd = { _id: doc.id };
           const wantPath = folderPathFor(lib);
+          const ranked = _rankCanonicalDocs(pack, group, wantPath, renamedChemIds);
+          const doc = ranked[0];
+          for (const extra of ranked.slice(1)) {
+            if (!extra.system?.source || extra.system.source === (lib.system?.source || "")) dupIds.push(extra.id);
+          }
+          const upd = { _id: doc.id };
+          if (lib.img && (!doc.img || String(doc.img).startsWith("icons/svg/")) && doc.img !== lib.img) {
+            upd.img = lib.img;
+          }
           if (!_matchesWantPath(pack, doc, wantPath)) {
             upd.folder = (wantPath.length === 1 && folderByName[wantPath[0]])
               ? folderByName[wantPath[0]]
@@ -100,6 +118,11 @@ export function registerCoreItemSeeders() {
           await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Библиотека химии: обновлено ${updates.length}.`);
+        }
+        if (dupIds.length) {
+          await Item.deleteDocuments(dupIds, { pack: pack.collection });
+          seedMode.changed += dupIds.length;
+          seedLog(`Warhammer DBC | Библиотека химии: удалено дубликатов ${dupIds.length}.`);
         }
       }
     } catch (e) {
@@ -132,6 +155,8 @@ export function registerCoreItemSeeders() {
       if (!missingItems.length && !seedMode.sync) return;
 
       await _unlockPack(pack);
+      const renamedGearIds = new Set();
+      if (seedMode.sync) await _applyRenames(pack, { renamedIds: renamedGearIds });
 
       const folderByName = {};
       for (const f of (pack.folders?.contents ?? [])) {
@@ -155,8 +180,10 @@ export function registerCoreItemSeeders() {
       };
 
       const libByName = new Map(GEAR_LIBRARY.map(d => [d.name, d]));
+      const curIndex = seedMode.sync ? await pack.getIndex() : index;
+      const curNames = new Set(curIndex.map(e => e.name));
       const toAdd = [];
-      for (const d of missingItems) {
+      for (const d of GEAR_LIBRARY.filter(x => !curNames.has(x.name))) {
         const folderId = await ensurePathId(wantPathFor(d));
         toAdd.push({ ...d, system: _withSlug(d, d.type || "gear"), folder: folderId });
       }
@@ -171,12 +198,26 @@ export function registerCoreItemSeeders() {
       // Синхронизация уже засеянных предметов с библиотекой (только при sync)
       if (seedMode.sync) {
         const fresh = await pack.getDocuments();
-        const updates = [];
+        const docsByName = new Map();
         for (const doc of fresh) {
-          const lib = libByName.get(doc.name);
+          const arr = docsByName.get(doc.name);
+          if (arr) arr.push(doc); else docsByName.set(doc.name, [doc]);
+        }
+        const updates = [];
+        const dupIds = [];
+        for (const [name, group] of docsByName) {
+          const lib = libByName.get(name);
           if (!lib) continue;
-          const patch = { _id: doc.id };
           const wantPath = wantPathFor(lib);
+          const ranked = _rankCanonicalDocs(pack, group, wantPath, renamedGearIds);
+          const doc = ranked[0];
+          for (const extra of ranked.slice(1)) {
+            if (!extra.system?.source || extra.system.source === (lib.system?.source || "")) dupIds.push(extra.id);
+          }
+          const patch = { _id: doc.id };
+          if (lib.img && (!doc.img || String(doc.img).startsWith("icons/svg/")) && doc.img !== lib.img) {
+            patch.img = lib.img;
+          }
           if (!_matchesWantPath(pack, doc, wantPath)) {
             patch.folder = await ensurePathId(wantPath);
           }
@@ -188,6 +229,11 @@ export function registerCoreItemSeeders() {
           await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Библиотека снаряжения: обновлено ${updates.length}.`);
+        }
+        if (dupIds.length) {
+          await Item.deleteDocuments(dupIds, { pack: pack.collection });
+          seedMode.changed += dupIds.length;
+          seedLog(`Warhammer DBC | Библиотека снаряжения: удалено дубликатов ${dupIds.length}.`);
         }
       }
     } catch (e) {
@@ -221,6 +267,7 @@ export function registerCoreItemSeeders() {
       }
 
       await _unlockPack(pack);
+      if (seedMode.sync) await _applyRenames(pack);
 
       const folderByName = {};
       for (const f of (pack.folders?.contents ?? [])) {

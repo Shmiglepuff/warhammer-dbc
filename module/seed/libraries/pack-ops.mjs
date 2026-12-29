@@ -3,7 +3,7 @@
 // сопоставление путей под книжными корнями, переименования и безопасная чистка пустых/битых папок.
 
 import { seedMode, unlockSeedPack, withUnlockedPack } from "../runner.mjs";
-import { BOOK_FOLDER_NAMES, BOOK_ROOT_STRIP_BY_NAME, RENAMES, seedLog } from "./sync-keys.mjs";
+import { BOOK_FOLDER_NAMES, BOOK_ROOT_STRIP_BY_NAME, RENAMES, CONDITIONAL_RENAMES, seedLog } from "./sync-keys.mjs";
 
 export { withUnlockedPack };
 
@@ -80,17 +80,69 @@ export async function _batchUpdate(cls, list, pack, chunkSize = 80) {
   }
 }
 
-export async function _applyRenames(pack) {
+export async function _applyRenames(pack, { renamedIds = null } = {}) {
   const map = RENAMES[pack.collection];
-  if (!map || !seedMode.sync) return 0;
+  const condMap = CONDITIONAL_RENAMES[pack.collection];
+  if ((!map && !condMap) || !seedMode.sync) return 0;
   const idx0 = await pack.getIndex();
-  const ren = idx0.filter(e => map[e.name]).map(e => ({ _id: e._id, name: map[e.name] }));
+  const ren = [];
+  if (map) {
+    for (const e of idx0) {
+      if (map[e.name]) ren.push({ _id: e._id, name: map[e.name] });
+    }
+  }
+  if (condMap) {
+    const condCands = idx0.filter(e => condMap[e.name]);
+    if (condCands.length) {
+      const docs = await pack.getDocuments();
+      const byId = new Map(docs.map(d => [d.id ?? d._id, d]));
+      for (const e of condCands) {
+        const rule = condMap[e.name];
+        const doc = byId.get(e._id);
+        if (doc && rule?.to && typeof rule.when === "function" && rule.when(doc)) {
+          ren.push({ _id: e._id, name: rule.to });
+        }
+      }
+    }
+  }
   if (!ren.length) return 0;
+  if (renamedIds instanceof Set) {
+    for (const r of ren) renamedIds.add(r._id);
+  }
   await _unlockPack(pack);
   await _batchUpdate(Item, ren, pack);
   seedMode.changed += ren.length;
   seedLog(`Warhammer DBC | ${pack.collection}: переименовано ${ren.length}.`);
   return ren.length;
+}
+
+/**
+ * Детерминированно упорядочить дубликаты одного имени от наиболее каноничного к устаревшему:
+ *  1. Запись уже имела каноничное имя до `_applyRenames` (не в `renamedIds`).
+ *  2. Находится в целевой папке (`_matchesWantPath`).
+ *  3. Имеет нормальную системную иконку, а не стандартную заглушку `icons/svg/`.
+ *  4. Самая свежая по `_stats.modifiedTime`.
+ */
+export function _rankCanonicalDocs(pack, docs, wantPath = null, renamedIds = null) {
+  if (!Array.isArray(docs) || docs.length <= 1) return Array.isArray(docs) ? [...docs] : [];
+  const hasRenamed = renamedIds instanceof Set && renamedIds.size > 0;
+  const isPlaceholderImg = (d) => !d?.img || String(d.img).startsWith("icons/svg/");
+  return [...docs].sort((a, b) => {
+    if (hasRenamed) {
+      const aRen = renamedIds.has(a.id ?? a._id) ? 1 : 0;
+      const bRen = renamedIds.has(b.id ?? b._id) ? 1 : 0;
+      if (aRen !== bRen) return aRen - bRen;
+    }
+    if (wantPath) {
+      const aPath = _matchesWantPath(pack, a, wantPath) ? 0 : 1;
+      const bPath = _matchesWantPath(pack, b, wantPath) ? 0 : 1;
+      if (aPath !== bPath) return aPath - bPath;
+    }
+    const aPh = isPlaceholderImg(a) ? 1 : 0;
+    const bPh = isPlaceholderImg(b) ? 1 : 0;
+    if (aPh !== bPh) return aPh - bPh;
+    return (b._stats?.modifiedTime || 0) - (a._stats?.modifiedTime || 0);
+  });
 }
 
 /** Идемпотентное создание вложенной иерархии папок по пути pathArr (с учётом pack.maxFolderDepth = 3). */

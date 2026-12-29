@@ -11,11 +11,11 @@ import {
 } from "./sync-keys.mjs";
 import { _valEqual, _diffSystemFields, _applyEffectsPatch } from "./diff-helpers.mjs";
 import {
-  _folderChainNames, _matchesWantPath, _unlockPack,
+  _folderChainNames, _matchesWantPath, _applyRenames, _rankCanonicalDocs, _unlockPack,
   _batchCreate, _batchUpdate, _ensureWeaponFolder
 } from "./pack-ops.mjs";
 
-export async function _fillModLibrary(packId, library) {
+export async function _fillModLibrary(packId, library, { pruneDuplicates = false } = {}) {
   const defaultType = packId === "warhammer-dbc.traits" ? "trait"
     : packId === "warhammer-dbc.talents" ? "talent"
     : packId === "warhammer-dbc.implants" ? "implant"
@@ -58,6 +58,8 @@ export async function _fillModLibrary(packId, library) {
       if (!anyMissing) return;
     }
     await _unlockPack(pack);
+    const renamedIds = new Set();
+    if (seedMode.sync) await _applyRenames(pack, { renamedIds });
     const folderCache = {};
     const ensurePathId = async (d) => {
       const p = pathOf(d);
@@ -65,6 +67,7 @@ export async function _fillModLibrary(packId, library) {
     };
 
     const matchDocs = (docs) => {
+      const orderedDocs = _rankCanonicalDocs(pack, docs, null, renamedIds);
       const groups = new Map();
       for (const d of library) { const g = groups.get(d.name); g ? g.push(d) : groups.set(d.name, [d]); }
       const byDoc = new Map(), taken = new Set();
@@ -74,10 +77,14 @@ export async function _fillModLibrary(packId, library) {
         (doc, d) => !!d.system?.source && doc.system?.source === d.system.source,
         (doc, d) => !!d.system?.god && doc.system?.god === d.system.god && _matchesWantPath(pack, doc, pathOf(d)),
         (doc, d) => _matchesWantPath(pack, doc, pathOf(d)),
-        (doc) => !docMatchesAnyLib(doc)
+        (doc) => !docMatchesAnyLib(doc),
+        // Фолбэк для переехавшего в другую папку документа: сопоставляем по имени без конфликта source/god,
+        // чтобы переместить существующую запись вместо создания дубликата.
+        (doc, d) => !(d.system?.source && doc.system?.source && d.system.source !== doc.system.source)
+          && (!d.system?.god || !doc.system?.god || d.system.god === doc.system.god)
       ];
       for (const test of passes) {
-        for (const doc of docs) {
+        for (const doc of orderedDocs) {
           if (byDoc.has(doc.id)) continue;
           const d = (groups.get(doc.name) ?? []).find(e => !taken.has(e) && test(doc, e));
           if (!d) continue;
@@ -169,6 +176,29 @@ export async function _fillModLibrary(packId, library) {
       await _batchUpdate(Item, folderMoves, pack);
       seedMode.changed += folderMoves.length;
       seedLog(`Warhammer DBC | ${packId}: перенесено ${folderMoves.length} в новые папки.`);
+    }
+
+    if (pruneDuplicates) {
+      const libSourcesByName = new Map();
+      for (const d of library) {
+        if (!libSourcesByName.has(d.name)) libSourcesByName.set(d.name, new Set());
+        libSourcesByName.get(d.name).add(d.system?.source || "");
+      }
+      const dupIds = [];
+      for (const doc of docs) {
+        if (byDoc.has(doc.id)) continue;
+        const knownSources = libSourcesByName.get(doc.name);
+        if (!knownSources) continue;
+        const docSrc = doc.system?.source || "";
+        if (docSrc && !knownSources.has(docSrc)) continue;
+        dupIds.push(doc.id);
+      }
+      if (dupIds.length) {
+        await _unlockPack(pack);
+        await Item.deleteDocuments(dupIds, { pack: pack.collection });
+        seedMode.changed += dupIds.length;
+        seedLog(`Warhammer DBC | ${packId}: удалено дубликатов ${dupIds.length}.`);
+      }
     }
 
     const parents = [...new Set(library.map(d => d.folderParent).filter(Boolean))];

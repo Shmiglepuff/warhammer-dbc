@@ -26,7 +26,8 @@ export {
   VE_SYNC_KEYS,
   VT_SYNC_KEYS,
   SC_SYNC_KEYS,
-  RENAMES
+  RENAMES,
+  CONDITIONAL_RENAMES
 } from "./sync-keys.mjs";
 
 export {
@@ -47,6 +48,7 @@ export {
   _batchCreate,
   _batchUpdate,
   _applyRenames,
+  _rankCanonicalDocs,
   _ensureWeaponFolder,
   _purgeMalformedFolders,
   _purgeEmptyFolders,

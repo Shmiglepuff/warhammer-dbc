@@ -269,7 +269,7 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Ударные поверхности укреплены пласталью/керамитом: +1 Dmg и теряет Primitive на всех профилях I(Cr) с Primitive, кроме Посоха. Щиты также +1 AP. Бонусы материалов не складываются." }),
   WM("Твёрдое Дерево", { folder: M_MAT, parent: PAR_M, cat: "melee", group: "materials", r: -1, req: "Древковое оружие", effects: { damageMod: 1, removeProps: ["primitive"] },
     desc: "Древко из редких прочных сортов дерева: +1 Dmg и теряет Primitive на профиле Посоха. Бонусы материалов не складываются." }),
-  WM("Mono", { folder: M_MAT, parent: PAR_M, cat: "melee", group: "materials", r: 0, req: "Примитивное или силовое оружие", effects: { penMod: 2, removeProps: ["primitive"] },
+  WM("Mono / Монозаточка", { folder: M_MAT, parent: PAR_M, cat: "melee", group: "materials", r: 0, req: "Примитивное или силовое оружие", effects: { penMod: 2, removeProps: ["primitive"] },
     desc: "Мономолекулярно заточенное пластальное лезвие: +2 Pen и теряет Primitive на всех профилях R с Primitive. Бонусы материалов не складываются." }),
   WM("Адамантиевая Оболочка", { folder: M_MAT, parent: PAR_M, cat: "melee", group: "materials", r: 1, req: "Любое", effects: { addProps: [{ key: "reinforced" }] },
     desc: "Напыление чистого адамантия: свойство Reinforced. Можно нанести на естественное оружие (Natural Weapons), но слой сходит через 1d10+1 месяцев (бросок при применении). Бонусы материалов не складываются." }),

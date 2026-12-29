@@ -1,6 +1,20 @@
 {{!-- Вкладка «Таро Императора» (окно «Завеса и Мистика») --}}
 {{#with tarot}}
 <div class="wv-tarot vx-tarot">
+  <header class="vx-tab-banner vx-bn-tarot">
+    <div class="vx-bn-left">
+      <span class="vx-bn-medallion" aria-hidden="true">
+        <img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-divination.webp" alt="" decoding="async"/>
+      </span>
+      <div class="vx-bn-copy">
+        <h2 class="vx-bn-title">Таро Императора</h2>
+        <div class="vx-bn-sub">Психореактивные пластины · прорицание и свод арканов</div>
+      </div>
+    </div>
+    <div class="vx-bn-stats">
+      <div class="vx-bn-pill gold"><small>Слотов</small><b>{{slots.length}}</b></div>
+    </div>
+  </header>
   <div class="tr-tabs">
     <button type="button" data-ttab="reading" class="cg-raw tr-tab {{#if isReading}}active{{/if}}">{{{veilIcon "star"}}}Гадание</button>
     <button type="button" data-ttab="guide" class="cg-raw tr-tab {{#if isGuide}}active{{/if}}"><i class="fa-solid fa-book-open"></i>Гайд по картам</button>

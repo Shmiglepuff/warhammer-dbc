@@ -4,7 +4,7 @@ import { WhActorSheetBase, claimDropEvent } from "./v2/legacy-sheet.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
 import { ensureShipTemplates } from "../helpers/template-loader.mjs";
 import { ensureStyles } from "../helpers/lazy-css.mjs";
-import { resolveHullShipType } from "../constants/ship-tokens.mjs";
+import { resolveHullShipType } from "../constants/ship-hull-types.mjs";
 import { isShipComponentInstalled } from "../constants/ship.mjs";
 
 const SHIP_NATIVE_TYPES = new Set(["component", "cargo", "torpedo", "smallCraft"]);

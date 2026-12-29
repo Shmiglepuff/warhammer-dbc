@@ -1,5 +1,23 @@
 {{!-- Вкладка «Навигация» (окно «Завеса и Мистика») --}}
 <div class="vx-navtab">
+  <header class="vx-tab-banner vx-bn-nav">
+    <div class="vx-bn-left">
+      <span class="vx-bn-medallion" aria-hidden="true">
+        <img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/>
+      </span>
+      <div class="vx-bn-copy">
+        <h2 class="vx-bn-title">Навигация в Варпе</h2>
+        <div class="vx-bn-sub">{{#if hasNav}}{{navName}}{{#if navHouse}} · Дом {{navHouse}}{{/if}}{{else}}Астропатия, Астрономикон и прокладка варп-курса{{/if}}</div>
+      </div>
+    </div>
+    <div class="vx-bn-stats">
+      {{#if hasNav}}
+      <div class="vx-bn-pill"><small>Навигация</small><b>{{#if navSkillTotal}}{{navSkillTotal}}{{else}}—{{/if}}</b></div>
+      <div class="vx-bn-pill accent"><small>Турбулентность</small><b>{{#if (gt navMod 0)}}+{{/if}}{{navMod}}</b></div>
+      {{/if}}
+      <img class="vx-bn-eye" src="systems/warhammer-dbc/assets/rogue-trader/icons/rt-navigator.webp" alt="" aria-hidden="true" decoding="async"/>
+    </div>
+  </header>
   <section class="vx-panel">
     <header>{{{veilIcon "compass"}}}<span>Навигатор в Варпе</span>{{#if navHouse}}<em>Дом {{navHouse}}</em>{{/if}}</header>
     {{#if navigators.length}}
@@ -48,7 +66,7 @@
         <label data-tooltip="Направление и выход (обычно Navigation (Warp))"><small>Навигация</small><select name="jNav">{{#each navSkills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select></label>
         <label data-tooltip="Вход в варп (обычно Operate (Voidship) рулевого)"><small>Руление</small><select name="jHelm">{{#each helmSkills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select></label>
       </div>
-      <details class="wide" style="grid-column:1/-1">
+      <details class="wide vx-details">
         <summary>Проводник, маршрут и флотилия</summary>
         <div class="vx-form">
           <label><small>Проводник</small><select data-journey="route.guide">
@@ -90,40 +108,28 @@
       </div>
     </div>
     {{#if riftHazard.hasHazard}}
-    <div class="vx-rift-telemetry" style="margin:8px 0 10px;padding:9px 11px;border:1px solid #c94898;border-left:4px solid #e0387c;background:linear-gradient(135deg, rgba(138, 24, 92, 0.24), rgba(66, 20, 108, 0.22));color:var(--cs-ink, #e7dec9);{{#if ignoreRiftHazard}}opacity:0.6;{{/if}}">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <strong style="color:#f49ad2;letter-spacing:0.04em;text-transform:uppercase;font-size:0.9em;">⟁ Влияние Варп-разломов и Штормов</strong>
+    <div class="vx-rift-telemetry {{#if ignoreRiftHazard}}is-ignored{{/if}}">
+      <div class="vx-rift-head">
+        <div class="vx-rift-head-l">
+          <strong class="vx-rift-title"><i class="fa-solid fa-burst"></i> Влияние Варп-разломов и Штормов</strong>
           {{#if riftHazard.gellarRequired}}
-          <span style="padding:1px 6px;font-size:0.78em;font-weight:700;border:1px solid #e05268;background:rgba(196, 36, 62, 0.26);color:#ff9aa8;">Поле Геллера обязательно</span>
+          <span class="vx-rift-badge">Поле Геллера обязательно</span>
           {{/if}}
         </div>
-        <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.82em;color:var(--cs-muted, #d0b8cc);cursor:pointer;">
+        <label class="vx-rift-ignore">
           <input type="checkbox" name="jIgnoreRift" {{#if ignoreRiftHazard}}checked{{/if}}/>
           <span>Игнорировать (ГМ)</span>
         </label>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:6px;margin-bottom:6px;{{#if ignoreRiftHazard}}text-decoration:line-through;{{/if}}">
-        <div style="padding:4px 6px;background:rgba(16, 6, 24, 0.55);border:1px solid rgba(201, 72, 152, 0.36);text-align:center;">
-          <small style="display:block;font-size:0.74em;color:#d6b2d0;">Завеса</small>
-          <b style="color:#ff84b8;">{{riftVeilSigned}}</b>
-        </div>
-        <div style="padding:4px 6px;background:rgba(16, 6, 24, 0.55);border:1px solid rgba(201, 72, 152, 0.36);text-align:center;">
-          <small style="display:block;font-size:0.74em;color:#d6b2d0;">Псих. феномены</small>
-          <b style="color:#d498ff;">{{riftPsySigned}}</b>
-        </div>
-        <div style="padding:4px 6px;background:rgba(16, 6, 24, 0.55);border:1px solid rgba(201, 72, 152, 0.36);text-align:center;">
-          <small style="display:block;font-size:0.74em;color:#d6b2d0;">Навигация</small>
-          <b style="color:#ff8896;">{{riftNavSigned}}</b>
-        </div>
-        <div style="padding:4px 6px;background:rgba(16, 6, 24, 0.55);border:1px solid rgba(201, 72, 152, 0.36);text-align:center;">
-          <small style="display:block;font-size:0.74em;color:#d6b2d0;">Столкновения</small>
-          <b style="color:#f4a26c;">{{riftEncSigned}}</b>
-        </div>
+      <div class="vx-rift-grid">
+        <div class="vx-rift-cell c-veil"><small>Завеса</small><b>{{riftVeilSigned}}</b></div>
+        <div class="vx-rift-cell c-psy"><small>Псих. феномены</small><b>{{riftPsySigned}}</b></div>
+        <div class="vx-rift-cell c-nav"><small>Навигация</small><b>{{riftNavSigned}}</b></div>
+        <div class="vx-rift-cell c-enc"><small>Столкновения</small><b>{{riftEncSigned}}</b></div>
       </div>
       {{#if riftHazard.sources.length}}
-      <div style="font-size:0.82em;color:#e6cde2;line-height:1.35;">
-        {{#each riftHazard.sources as |src|}}<span style="display:inline-block;margin-right:8px;">• {{src}}</span>{{/each}}
+      <div class="vx-rift-sources">
+        {{#each riftHazard.sources as |src|}}<span>• {{src}}</span>{{/each}}
       </div>
       {{/if}}
     </div>

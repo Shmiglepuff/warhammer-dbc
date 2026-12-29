@@ -146,9 +146,7 @@ export const RENAMES = {
     "Волькитовый Калибер": "Волькитовый Каливер",
     "Стаб Карабин [Скитарии]": "Стаб Карабин",
     "Дробовик Отбивная [Альт]": "Дробовик Отбивная",
-    "Дробовик Вокс-Леги [Альт]": "Дробовик Вокс-Леги",
-    "Бласт Пистолет": "Бласт Пистолет (Друкхари)",
-    "Гекатрийский Клинок": "Гекатрийский Клинок (Друкхари)"
+    "Дробовик Вокс-Леги [Альт]": "Дробовик Вокс-Леги"
   },
   "warhammer-dbc.vehicle-weapons": {
     "Wraithlord Hand / Рука Призрачного Рыцаря": "Wraithknight Hand / Рука Призрачного Рыцаря",
@@ -157,5 +155,39 @@ export const RENAMES = {
     "Twin Doomweaver / Сдвоенный Ткач Рока": "Twin Doomweaver / Сдвоенный Прядильщик Рока",
     "Voidspinner Array / Матрица Пустоткача": "Voidspinner Array / Матрица Пустотного Прядильщика",
     "\"Firestorm\" Scatter Laser / Рассеивающий Лазер \"Огнешторм\"": "\"Firestorm\" Scatter Laser / Рассеивающий Лазер \"Огненный Шторм\""
+  },
+  "warhammer-dbc.chemistry": {
+    "Wyerder / Вирдитель": "Wyrder / Виридитель",
+    "Slaught / Тиск (Slaught)": "Slaught / Тиск",
+    "Barkweed Juice / Корольсовый Сок": "Barkweed Juice / Сок Коровника"
+  },
+  "warhammer-dbc.armor-mods": {
+    "Ообтековые Ячейки": "Ублек-Ячейки"
+  },
+  "warhammer-dbc.weapon-mods": {
+    "Mono": "Mono / Монозаточка",
+    "Монозаточка / Mono": "Mono / Монозаточка"
+  },
+  "warhammer-dbc.vehicle-traits": {
+    "Атоматические Щиты / Atomantic Shielding": "Атомантические Щиты / Atomantic Shielding"
+  },
+  "warhammer-dbc.gear": {
+    "Медкит Эльдар / Eldar Medkit": "Eldar Medkit / Медкит Эльдар",
+    "Водоросли (Корм Экзодитов) / Exodite Algae Feed": "Exodite Algae Feed / Водоросли (Корм Экзодитов)",
+    "Вокс-Бусина Друкхари / Drukhari Vox-Bead": "Drukhari Vox-Bead / Вокс-Бусина Друкхари",
+    "Вокс-Бусина Эльдар / Eldar Vox-Bead": "Eldar Vox-Bead / Вокс-Бусина Эльдар",
+    "Медкит Друкхари / Drukhari Medkit": "Drukhari Medkit / Медкит Друкхари"
+  }
+};
+
+/**
+ * Условные переименования: старое имя продолжает существовать как отдельный каноничный предмет
+ * (например, имперский «Бласт Пистолет» из корбука и друкхарский «Бласт Пистолет (Друкхари)»),
+ * поэтому переименовываем только записи, прошедшие предикат `when(doc)`.
+ */
+export const CONDITIONAL_RENAMES = {
+  "warhammer-dbc.weapons": {
+    "Бласт Пистолет": { to: "Бласт Пистолет (Друкхари)", when: (d) => d?.system?.drukhari === true },
+    "Гекатрийский Клинок": { to: "Гекатрийский Клинок (Друкхари)", when: (d) => d?.system?.drukhari === true }
   }
 };

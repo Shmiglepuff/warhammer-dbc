@@ -95,7 +95,7 @@ const _ARMOR_MODS_LIBRARY = [
   AM("Дефлективная", { folder: F_REINF, group: "reinforcement", w: 2, r: 2, req: "Жёсткая броня",
     effects: { apVsRending: 2, apVsBlast: 0, apVsFr: 2 },
     desc: "Адамантиевые пластины: +2 AP против R Dmg и X(Fr) Dmg." }),
-  AM("Ообтековые Ячейки", { folder: F_REINF, group: "reinforcement", w: 2, r: 2, req: "Любая",
+  AM("Ублек-Ячейки", { folder: F_REINF, group: "reinforcement", w: 2, r: 2, req: "Любая",
     effects: { apVsImpact: 2, apVsCr: 2 },
     desc: "Бронепакеты с неньютоновой жидкостью: +2 AP против I Dmg (+4 против I(Cr) Dmg)." }),
 

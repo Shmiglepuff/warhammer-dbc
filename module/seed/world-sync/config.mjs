@@ -47,7 +47,27 @@ export const ITEM_RENAMES = Object.freeze({
   }),
   gear: Object.freeze({
     "simulacrum nullifcatus / симулякрум нуллифкатус": "Simulacrum Nullificatus / Симулякрум Нуллификатус",
-    "phase-steel / фазовое железо": "Phase-Steel Restraints / Оковы из Фазового Железа"
+    "phase-steel / фазовое железо": "Phase-Steel Restraints / Оковы из Фазового Железа",
+    "медкит эльдар / eldar medkit": "Eldar Medkit / Медкит Эльдар",
+    "водоросли (корм экзодитов) / exodite algae feed": "Exodite Algae Feed / Водоросли (Корм Экзодитов)",
+    "вокс-бусина друкхари / drukhari vox-bead": "Drukhari Vox-Bead / Вокс-Бусина Друкхари",
+    "вокс-бусина эльдар / eldar vox-bead": "Eldar Vox-Bead / Вокс-Бусина Эльдар",
+    "медкит друкхари / drukhari medkit": "Drukhari Medkit / Медкит Друкхари"
+  }),
+  drug: Object.freeze({
+    "wyerder / вирдитель": "Wyrder / Виридитель",
+    "slaught / тиск (slaught)": "Slaught / Тиск",
+    "barkweed juice / корольсовый сок": "Barkweed Juice / Сок Коровника"
+  }),
+  armorMod: Object.freeze({
+    "ообтековые ячейки": "Ублек-Ячейки"
+  }),
+  weaponMod: Object.freeze({
+    "mono": "Mono / Монозаточка",
+    "монозаточка / mono": "Mono / Монозаточка"
+  }),
+  vehicleTrait: Object.freeze({
+    "атоматические щиты / atomantic shielding": "Атомантические Щиты / Atomantic Shielding"
   }),
   ammo: Object.freeze({
     "nullbot / нульболт": "Nullbolt / Нульболт"

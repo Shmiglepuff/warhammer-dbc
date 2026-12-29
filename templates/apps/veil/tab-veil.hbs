@@ -1,8 +1,26 @@
 {{!-- Вкладка «Завеса» (окно «Завеса и Мистика») --}}
+<header class="vx-tab-banner vx-bn-veil">
+  <div class="vx-bn-left">
+    <span class="vx-bn-medallion" aria-hidden="true">
+      <img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-umbra.webp" alt="" decoding="async"/>
+    </span>
+    <div class="vx-bn-copy">
+      <h2 class="vx-bn-title">Завеса Имматериума</h2>
+      <div class="vx-bn-sub">{{sceneName}}{{#if godMeta}} · <em>Прорыв: {{godMeta.label}}</em>{{/if}}</div>
+    </div>
+  </div>
+  <div class="vx-bn-stats">
+    <div class="vx-bn-pill accent"><small>Уровень</small><b>{{totalSigned}}</b></div>
+    <div class="vx-bn-pill"><small>Факторы</small><b>{{activeFactors}}</b></div>
+  </div>
+</header>
 <div class="vx-veil">
   {{!-- Окулус --}}
   <section class="vx-hero">
     <div class="vx-sigil {{#if sStable}}stable{{/if}}" style="--ward:{{sWard}}; --warp:{{sWarp}}; --spin:{{sSpin}}s;">
+      <span class="vx-s-halo" aria-hidden="true"></span>
+      <span class="vx-s-bezel" aria-hidden="true"></span>
+      <span class="vx-s-vortex" aria-hidden="true"></span>
       <span class="vx-s-glow"></span>
       <svg class="vx-s-svg" viewBox="0 0 260 260">
         <defs>
@@ -34,7 +52,11 @@
       <span class="vx-level">{{levelLabel}}</span>
       {{#if godMeta}}<span class="vx-god-line">Прорыв: <em>{{godMeta.label}}</em></span>{{/if}}
     </div>
-    <div class="vx-poles"><span>Материум</span><i></i><span>Варп</span></div>
+    <div class="vx-poles">
+      <span>Материум</span>
+      <span class="vx-gauge-track" style="--gauge:{{gauge}}%;"><i class="vx-gauge-fill"></i><em class="vx-gauge-needle"></em></span>
+      <span>Варп</span>
+    </div>
     <div class="vx-consequence">{{consequence}}</div>
     <div class="vx-fx-bar">
       <span class="vx-fx-lbl" data-tooltip="Личный режим визуальных эффектов Завесы на вашем экране">Визуал:</span>

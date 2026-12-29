@@ -11,7 +11,7 @@ import { getModEffects } from "../../combat/weapon-mods.mjs";
 import { handWeaponIds } from "../../combat/hand-shield.mjs";
 import { fateTerm } from "../../helpers/utils.mjs";
 import { resolveHitScan } from "../../ui/cogitator-terminal.mjs";
-import { buildActorWalletVM } from "../../apps/trade/wallet-ui.mjs";
+import { buildActorWalletVM } from "../../apps/trade/wallet-vm.mjs";
 import { buildBioscan } from "../bioscan.mjs";
 import { _charLabel } from "../character/shared.mjs";
 import { needContextBlock } from "./lazy-tabs.mjs";

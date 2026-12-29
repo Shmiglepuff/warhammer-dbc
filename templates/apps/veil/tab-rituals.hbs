@@ -1,6 +1,21 @@
 {{!-- Вкладка «Ритуалы» (окно «Завеса и Мистика») --}}
 {{#with ritual}}
 <div class="vx-rit">
+  <header class="vx-tab-banner vx-bn-rituals">
+    <div class="vx-bn-left">
+      <span class="vx-bn-medallion" aria-hidden="true">
+        <img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-chaos.webp" alt="" decoding="async"/>
+      </span>
+      <div class="vx-bn-copy">
+        <h2 class="vx-bn-title">Ритуалы и Призыв</h2>
+        <div class="vx-bn-sub">{{#if name}}{{name}}{{else}}Призыв Нерождённых · Проклятья · Нумерология{{/if}}</div>
+      </div>
+    </div>
+    <div class="vx-bn-stats">
+      {{#if actors.length}}<div class="vx-bn-pill accent"><small>Порог</small><b>{{thresholdSigned}}</b></div>{{/if}}
+      <div class="vx-bn-pill"><small>Завеса</small><b>{{@root.totalSigned}}</b></div>
+    </div>
+  </header>
   {{#if actors.length}}
   <div class="vx-rit-grid">
     <div class="vx-col">
@@ -74,6 +89,8 @@
       <section class="vx-panel vx-rit-cast">
         <header>{{{veilIcon "die"}}}<span>Тест ритуала</span></header>
         <div class="vx-circle">
+          <span class="vx-circle-bezel" aria-hidden="true"></span>
+          <span class="vx-circle-vortex" aria-hidden="true"></span>
           <svg viewBox="0 0 200 200" class="vx-circle-svg">
             <circle cx="100" cy="100" r="92"/><circle cx="100" cy="100" r="74"/>
             <polygon points="100,12 176,144 24,144"/><polygon points="100,188 24,56 176,56"/>
