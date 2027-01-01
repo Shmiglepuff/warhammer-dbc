@@ -104,6 +104,7 @@
 @import url("themes/core-ui.css");
 @import url("themes/rogue-trader.css");
 @import url("themes/cogitator-hardware.css");
+@import url("cog/cog-reliquary-tokens.css");
 @import url("cog/cog-sheet-reliquary.css");
 @import url("cog/cog-sheet-tabs-reliquary.css");
 @import url("cog/cog-surgeon-reliquary.css");

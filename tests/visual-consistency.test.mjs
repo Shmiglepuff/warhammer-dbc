@@ -35,8 +35,8 @@ test("visual unification: cogitator-hardware.css scopes Imperium color modes so 
 });
 
 test("visual unification: Reliquary <select> chevrons stay visible in sheets, dialogs, apps, and cogitator studio", () => {
-  const sheetCss = read("styles/cog/cog-sheet-reliquary.css");
-  assert.match(sheetCss, /--cs-chevron-url:\s*url\("data:image\/svg\+xml,/, "cog-sheet-reliquary.css must define --cs-chevron-url");
+  const sheetCss = read("styles/cog/cog-reliquary-tokens.css") + "\n" + read("styles/cog/cog-sheet-reliquary.css");
+  assert.match(sheetCss, /--cs-chevron-url:\s*url\("data:image\/svg\+xml,/, "Reliquary tokens CSS must define --cs-chevron-url");
   assert.doesNotMatch(sheetCss, /:is\(\s*input\[type="text"\][^)]*,\s*select\s*,[^)]*textarea\s*\):not\(\.cg-name\)/, "Sheet input fill rule must not include select (specificity would override chevron)");
   assert.match(sheetCss, /html\.wh-theme-imperium\.wh-mode-amber[\s\S]{0,600}--cs-tab-act-flt:\s*sepia\(/, "Imperium amber active tab filter must stay warm amber");
 
@@ -115,7 +115,7 @@ test("visual unification: Imperium wh-mode-* never leaks into Chaos/Night Lords 
 });
 
 test("visual unification: sheet catch-alls use :where() so active toggles, medallions, textareas & chips stay intact", () => {
-  const sheetCss = read("styles/cog/cog-sheet-reliquary.css");
+  const sheetCss = read("styles/cog/cog-reliquary-tokens.css") + "\n" + read("styles/cog/cog-sheet-reliquary.css");
   assert.match(sheetCss, /\.window-content\s+:where\(\s*input\[type="text"\]/, "Character sheet input catch-all must use :where()");
   assert.match(sheetCss, /\.window-content\s+:where\(\s*button:not\(/, "Character sheet button catch-all must use :where()");
   assert.match(sheetCss, /html\.wh-theme-chaos\s*\{[^}]*--cs-chevron-url:/, "Chaos theme must define bronze --cs-chevron-url");
@@ -229,7 +229,7 @@ test("xenos & coven themes: Aeldari, Drukhari & Haemonculi are fully wired acros
   // Aeldari v2, Drukhari v2 & Haemonculi v2 visual identity guards
   const rtCss = read("styles/themes/rogue-trader.css");
   const casingCss = read("styles/themes/casing.css");
-  const sheetRelCss = read("styles/cog/cog-sheet-reliquary.css");
+  const sheetRelCss = read("styles/cog/cog-reliquary-tokens.css") + "\n" + read("styles/cog/cog-sheet-reliquary.css");
 
   assert.match(rtCss, /--rt-acc:\s*#48dce0/, "Aeldari v2 must use Infinity Circuit aquamarine #48dce0");
   assert.match(rtCss, /--ael-arch-sm:/, "Aeldari v2 must define organic petal arch radius tokens");

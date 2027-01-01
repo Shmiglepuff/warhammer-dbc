@@ -324,12 +324,16 @@
   flex-direction: column;
   container-type: inline-size;
   container-name: nx-card;
+  content-visibility: auto;
+  contain-intrinsic-size: 280px 235px;
   cursor: pointer;
   border: 1px solid rgba(var(--cr-a8843f), 0.34);
   background: var(--c-0a0806);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52);
   transition: border-color .15s, box-shadow .15s;
 }
+.wh-nx.compact .wh-nx-card { contain-intrinsic-size: 210px 185px; }
+.wh-nx-card:has(.wh-nx-more[open]) { content-visibility: visible; }
 .wh-nx-card:hover { border-color: var(--brass-hi); }
 .wh-nx-card.here { border-color: var(--brass-hi); box-shadow: 0 0 0 1px rgba(var(--cr-d9bd7a), 0.55), 0 0 16px rgba(var(--cr-d9bd7a), 0.24); }
 .wh-nx-card.locked .wh-nx-thumb { filter: grayscale(.68) brightness(.65); }
@@ -728,6 +732,7 @@
   aspect-ratio: 16 / 9;
   margin: 0 auto;
   overflow: hidden;
+  contain: layout paint style;
   background: #050911;
   border: 2px solid color-mix(in srgb, var(--nx-rim, var(--c-a8843f)) 62%, #000000);
   box-shadow:
@@ -824,6 +829,20 @@
   position: absolute;
   inset: 0;
   transform-origin: 0 0;
+  contain: layout style;
+  backface-visibility: hidden;
+}
+.wh-sm-viewport:is(.is-transforming, .can-pan) .wh-sm-world {
+  will-change: transform;
+}
+.wh-sm-viewport.is-transforming .wh-sm-nodes {
+  pointer-events: none;
+}
+.wh-sm-viewport.is-transforming :is(.wh-sm-node, .wh-sm-pin-wrap) {
+  transition: none !important;
+}
+.wh-sm-viewport.is-transforming :is(.wh-sm-route-line, .wh-sm-reticle-img) {
+  animation-play-state: paused !important;
 }
 .wh-sm-hull-img, .wh-sm-schematic {
   position: absolute;
@@ -836,16 +855,17 @@
   pointer-events: none;
   color: var(--nx-acc, var(--brass-hi));
 }
+/* Без CSS filter на 2560×1440 арте: затемнение задаёт статическая .wh-sm-vignette + opacity (0 мс на зум!) */
 .wh-sm-hull-img {
-  filter: brightness(0.78) contrast(1.06) saturate(0.90);
+  opacity: 0.90;
 }
 .wh-sm-vignette {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 96% 88% at 50% 50%, transparent 64%, rgba(4, 7, 12, 0.62) 100%),
-    linear-gradient(180deg, rgba(4, 7, 12, 0.30) 0%, transparent 14%, transparent 84%, rgba(4, 7, 12, 0.78) 100%);
+    radial-gradient(ellipse 96% 88% at 50% 50%, rgba(4, 7, 12, 0.14) 64%, rgba(4, 7, 12, 0.66) 100%),
+    linear-gradient(180deg, rgba(4, 7, 12, 0.34) 0%, rgba(4, 7, 12, 0.08) 14%, rgba(4, 7, 12, 0.08) 84%, rgba(4, 7, 12, 0.80) 100%);
 }
 .wh-sm-grid {
   position: absolute;
@@ -915,15 +935,15 @@
   white-space: nowrap;
 }
 
-/* Кованые диегетические медальоны-маяки Секторов (ручной металл .webp вместо плоских HTML/SVG) */
-.wh-sm-nodes { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+/* Кованые диегетические медальоны-маяки Секторов (ручной металл .webp без тяжёлых drop-shadow фильтров на 40 узлах) */
+.wh-sm-nodes { position: absolute; inset: 0; z-index: 20; pointer-events: none; contain: layout style; }
 .wh-sm-node {
   position: absolute;
   transform: translate(-50%, -50%) scale(var(--inv-z, 1));
   z-index: 14;
   pointer-events: auto;
   cursor: pointer;
-  transition: opacity 0.16s ease, filter 0.15s ease;
+  transition: opacity 0.16s ease;
 }
 .wh-sm-node:hover, .wh-sm-node.selected, .wh-sm-node.hover-link { z-index: 34; }
 .wh-sm-node.dimmed { opacity: 0.15; pointer-events: none; }
@@ -931,7 +951,10 @@
 .wh-sm-node.dragging { z-index: 45; cursor: grabbing; }
 .wh-sm-node.merge-target .wh-sm-pin-wrap {
   transform: scale(1.26);
-  filter: drop-shadow(0 0 12px #f0b354) brightness(1.28);
+  filter: brightness(1.24);
+}
+.wh-sm-node.merge-target .wh-sm-pin-wrap::before {
+  box-shadow: 0 0 0 2px rgba(2, 4, 9, 0.96), 0 0 14px #f0b354;
 }
 
 .wh-sm-node-hit {
@@ -951,23 +974,20 @@
   position: relative;
   display: grid;
   place-items: center;
-  transition: transform 0.15s cubic-bezier(0.2, 0.85, 0.3, 1), filter 0.15s ease;
-  filter:
-    drop-shadow(0 0 2px #000000)
-    drop-shadow(0 3px 8px rgba(0, 0, 0, 0.98))
-    drop-shadow(0 0 6px color-mix(in srgb, var(--nd-c, #ffd56b) 58%, transparent));
+  transition: transform 0.15s cubic-bezier(0.2, 0.85, 0.3, 1);
 }
-/* Глубокий обсидиановый «ров» + светлый кант яруса: мгновенно отрывает кованый медальон от бронелистов */
+/* Глубокий обсидиановый «ров» + светлый кант яруса: мгновенно отрывает кованый медальон от бронелистов без filter: drop-shadow */
 .wh-sm-pin-wrap::before {
   content: "";
   position: absolute;
   inset: -3px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(2, 4, 9, 0.96) 54%, rgba(2, 4, 9, 0.88) 78%, rgba(2, 4, 9, 0.4) 100%);
-  border: 1.3px solid color-mix(in srgb, var(--nd-c, #ffd56b) 70%, #fff7e0);
+  border: 1.4px solid color-mix(in srgb, var(--nd-c, #ffd56b) 78%, #fff7e0);
   box-shadow:
-    0 0 0 2px rgba(2, 4, 9, 0.95),
-    0 0 9px color-mix(in srgb, var(--nd-c, #ffd56b) 52%, transparent);
+    0 0 0 2px rgba(2, 4, 9, 0.96),
+    0 3px 8px rgba(0, 0, 0, 0.96),
+    0 0 10px color-mix(in srgb, var(--nd-c, #ffd56b) 58%, transparent);
   pointer-events: none;
   z-index: 0;
 }
@@ -976,10 +996,11 @@
   border-radius: 3px;
   transform: rotate(45deg) scale(0.75);
   background: rgba(2, 4, 9, 0.96);
-  border: 1.4px solid color-mix(in srgb, var(--nd-c, #ffd56b) 76%, #fff7e0);
+  border: 1.5px solid color-mix(in srgb, var(--nd-c, #ffd56b) 82%, #fff7e0);
   box-shadow:
     0 0 0 2.2px rgba(2, 4, 9, 0.96),
-    0 0 11px color-mix(in srgb, var(--nd-c, #ffd56b) 62%, transparent);
+    0 3px 9px rgba(0, 0, 0, 0.96),
+    0 0 12px color-mix(in srgb, var(--nd-c, #ffd56b) 66%, transparent);
 }
 .wh-sm-pin-wrap.is-single { width: 26px; height: 26px; }
 .wh-sm-pin-wrap.is-hub { width: 36px; height: 36px; }
@@ -995,7 +1016,6 @@
   background: transparent !important;
   pointer-events: none;
   user-select: none;
-  filter: brightness(1.42) contrast(1.22) saturate(1.18);
 }
 
 /* Яркий гранёный самоцвет-индикатор яруса в обсидиановой лунке одиночного маяка */
@@ -1049,27 +1069,33 @@
 .wh-sm-node.selected .wh-sm-pin-wrap,
 .wh-sm-node.hover-link .wh-sm-pin-wrap {
   transform: scale(1.18);
-  filter:
-    drop-shadow(0 0 3px #000000)
-    drop-shadow(0 4px 12px rgba(0, 0, 0, 0.98))
-    drop-shadow(0 0 12px color-mix(in srgb, var(--nd-c, #f6e0a0) 95%, #ffffff))
-    brightness(1.18);
+  filter: brightness(1.18);
+}
+.wh-sm-node:hover .wh-sm-pin-wrap::before,
+.wh-sm-node.hover-link .wh-sm-pin-wrap::before {
+  box-shadow:
+    0 0 0 2px rgba(2, 4, 9, 0.98),
+    0 4px 12px rgba(0, 0, 0, 0.98),
+    0 0 14px color-mix(in srgb, var(--nd-c, #f6e0a0) 92%, #ffffff);
 }
 .wh-sm-node.selected .wh-sm-pin-wrap {
-  filter:
-    drop-shadow(0 0 3px #000000)
-    drop-shadow(0 4px 12px rgba(0, 0, 0, 0.98))
-    drop-shadow(0 0 14px var(--nx-acc, #5ee39a))
-    brightness(1.24);
+  filter: brightness(1.22);
 }
-.wh-sm-node.is-origin:not(.is-current) .wh-sm-pin-wrap {
-  filter:
-    drop-shadow(0 0 3px #000000)
-    drop-shadow(0 0 12px rgba(255, 200, 96, 0.95))
-    brightness(1.18);
+.wh-sm-node.selected .wh-sm-pin-wrap::before {
+  border-color: var(--nx-acc, #5ee39a);
+  box-shadow:
+    0 0 0 2px rgba(2, 4, 9, 0.98),
+    0 4px 12px rgba(0, 0, 0, 0.98),
+    0 0 16px var(--nx-acc, #5ee39a);
+}
+.wh-sm-node.is-origin:not(.is-current) .wh-sm-pin-wrap::before {
+  border-color: #ffc860;
+  box-shadow:
+    0 0 0 2px rgba(2, 4, 9, 0.98),
+    0 0 13px rgba(255, 200, 96, 0.92);
 }
 
-/* Кованая латунно-изумрудная прицельная рамка для текущей локации («Вы здесь») */
+/* Кованая латунно-изумрудная прицельная рамка для текущей локации («Вы здесь») — чистый GPU transform/opacity */
 .wh-sm-reticle-img {
   position: absolute;
   z-index: 4;
@@ -1080,12 +1106,7 @@
   background: transparent !important;
   pointer-events: none;
   user-select: none;
-  filter:
-    brightness(1.42)
-    contrast(1.18)
-    saturate(1.35)
-    drop-shadow(0 0 3px #000000)
-    drop-shadow(0 0 10px rgba(84, 240, 168, 0.85));
+  will-change: transform, opacity;
   animation: whSmReticle 2.4s ease-in-out infinite;
 }
 .wh-sm-reticle-img.is-hub {
@@ -1152,8 +1173,9 @@
   height: 16px;
   object-fit: contain;
   border: none !important;
-  background: transparent !important;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.95));
+  border-radius: 50%;
+  background: rgba(2, 4, 9, 0.72) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.92);
   pointer-events: auto;
   z-index: 4;
 }
@@ -1434,6 +1456,8 @@
   padding: 3px 6px 3px 4px;
   min-height: 38px;
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
   background: rgba(11, 15, 22, 0.92);
   border: 1px solid color-mix(in srgb, var(--nx-rim, var(--c-a8843f)) 36%, transparent);
   border-left: 2px solid color-mix(in srgb, var(--dk, var(--nx-rim, #c49c4e)) 75%, transparent);
@@ -1608,6 +1632,8 @@
 .wh-sm-dcard {
   display: flex;
   flex-direction: column;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 235px;
   background: rgba(11, 15, 22, 0.92);
   border: 1px solid color-mix(in srgb, var(--nx-rim, var(--c-a8843f)) 42%, transparent);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.68);

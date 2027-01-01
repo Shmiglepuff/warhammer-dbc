@@ -35,6 +35,7 @@ import {
   inferShipLengthFromActor
 } from "../../constants/ship-map.mjs";
 import { resolveTeleportTokens } from "./teleport.mjs";
+import { bindShipMapPanZoom } from "./ship-map-panzoom.mjs";
 import { esc } from "../../helpers/html.mjs";
 
 const _dialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
@@ -257,6 +258,12 @@ export async function openShipMapConfigDialog(groupId, onSaved) {
 export function bindShipMapListeners(el, app) {
   const isGM = game.user.isGM;
 
+  // Сбрасываем прошлые rAF / ResizeObserver / таймеры перед перепривязкой DOM
+  if (Array.isArray(app._smCleanups)) {
+    for (const fn of app._smCleanups) { try { fn(); } catch { /* ignore */ } }
+  }
+  app._smCleanups = [];
+
   // Закрытие открытой вертикальной панели отсека по клавише Esc (без закрытия самого Нексуса)
   if (app._smEscHandler) {
     document.removeEventListener("keydown", app._smEscHandler, true);
@@ -330,6 +337,7 @@ export function bindShipMapListeners(el, app) {
 
     const vp = root.querySelector("[data-sm-viewport]");
     const world = root.querySelector("[data-sm-world]");
+    const nodesEl = root.querySelector("[data-sm-nodes]");
     const routeSvg = root.querySelector("[data-sm-route-svg]");
     const routePill = root.querySelector("[data-sm-route-pill]");
     const zValBtn = root.querySelector(".wh-sm-zval");
@@ -343,105 +351,38 @@ export function bindShipMapListeners(el, app) {
     const getSpeed = () => normalizeSpeedKey(st.speed || sm.defaultSpeed || "walk");
     const getAlert = () => sm.alertMode || "normal";
 
-    // На 100% НЕ ставим CSS transform, чтобы браузер рендерил 2.5K-арт попиксельно резко!
-    const applyTransform = () => {
-      if (!vp || !world) return;
-      const z = Math.max(1, Math.min(2.8, Number(st.zoom) || 1));
-      st.zoom = z;
-      if (z <= 1.01) {
-        st.zoom = 1; st.panX = 0; st.panY = 0;
-        world.style.transform = "";
-        world.style.setProperty("--inv-z", "1");
-        if (zValBtn) zValBtn.textContent = "100%";
-        vp.classList.remove("can-pan");
-        return;
-      }
-      const rect = vp.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        st.panX = Math.max(rect.width * (1 - z), Math.min(0, Number(st.panX) || 0));
-        st.panY = Math.max(rect.height * (1 - z), Math.min(0, Number(st.panY) || 0));
-      }
-      world.style.transform = `translate(${st.panX}px, ${st.panY}px) scale(${z})`;
-      world.style.setProperty("--inv-z", (1 / Math.sqrt(z)).toFixed(3));
-      if (zValBtn) zValBtn.textContent = `${Math.round(z * 100)}%`;
-      vp.classList.add("can-pan");
-    };
-
-    const zoomAround = (factor, clientX = null, clientY = null) => {
-      if (!vp) return;
-      const rect = vp.getBoundingClientRect();
-      const cx = clientX !== null ? (clientX - rect.left) : rect.width / 2;
-      const cy = clientY !== null ? (clientY - rect.top) : rect.height / 2;
-      const prevZ = Number(st.zoom) || 1;
-      const nextZ = Math.max(1, Math.min(2.8, Number((prevZ * factor).toFixed(2))));
-      if (nextZ === prevZ) return;
-      const wx = (cx - (Number(st.panX) || 0)) / prevZ;
-      const wy = (cy - (Number(st.panY) || 0)) / prevZ;
-      st.zoom = nextZ;
-      st.panX = cx - wx * nextZ;
-      st.panY = cy - wy * nextZ;
-      applyTransform();
-    };
-
-    applyTransform();
-
-    vp?.addEventListener("wheel", ev => {
-      if (ev.target.closest("[data-sm-drawer]")) return;
-      ev.preventDefault();
-      zoomAround(ev.deltaY < 0 ? 1.18 : 0.85, ev.clientX, ev.clientY);
-    }, { passive: false });
-
-    let panMoved = false;
-    vp?.addEventListener("pointerdown", ev => {
-      if (ev.button !== 0 || ev.target.closest("[data-sm-node]") || ev.target.closest(".wh-sm-corner-tools") || ev.target.closest(".wh-sm-corner-left") || ev.target.closest("[data-sm-drawer]")) return;
-      panMoved = false;
-      if ((Number(st.zoom) || 1) <= 1.02) return;
-      vp.classList.add("panning");
-      const sx = ev.clientX, sy = ev.clientY;
-      const ox = Number(st.panX) || 0, oy = Number(st.panY) || 0;
-      vp.setPointerCapture(ev.pointerId);
-      const onMove = me => {
-        if (Math.hypot(me.clientX - sx, me.clientY - sy) > 4) panMoved = true;
-        st.panX = ox + (me.clientX - sx);
-        st.panY = oy + (me.clientY - sy);
-        applyTransform();
-      };
-      const onUp = () => {
-        vp.classList.remove("panning");
-        vp.removeEventListener("pointermove", onMove);
-        vp.removeEventListener("pointerup", onUp);
-        vp.removeEventListener("pointercancel", onUp);
-      };
-      vp.addEventListener("pointermove", onMove);
-      vp.addEventListener("pointerup", onUp);
-      vp.addEventListener("pointercancel", onUp);
-    });
-
-    // Клик по пустому фону корабля закрывает всплывающую панель отсека
-    vp?.addEventListener("click", ev => {
-      if (panMoved) { panMoved = false; return; }
-      if (ev.target.closest("[data-sm-node]") || ev.target.closest("[data-sm-drawer]") || ev.target.closest(".wh-sm-corner-tools") || ev.target.closest(".wh-sm-corner-left") || ev.target.closest(".wh-sm-empty-overlay")) return;
-      if (st.drawerOpen) {
-        st.drawerOpen = false;
-        app.render(false);
+    const panZoom = bindShipMapPanZoom({
+      root,
+      vp,
+      world,
+      nodesEl,
+      zValBtn,
+      st,
+      onEmptyClick: () => {
+        if (st.drawerOpen) {
+          st.drawerOpen = false;
+          app.render(false);
+        }
       }
     });
+    app._smCleanups.push(panZoom.dispose);
 
-    root.querySelectorAll("[data-sm-zoom]").forEach(btn => {
-      btn.addEventListener("click", ev => {
-        ev.stopPropagation();
-        const dir = Number(btn.dataset.smZoom);
-        if (dir === 0) { st.zoom = 1; st.panX = 0; st.panY = 0; applyTransform(); }
-        else zoomAround(dir > 0 ? 1.28 : 0.78);
-      });
+    // Индекс DOM-узлов O(1) вместо повторных querySelector при наведении
+    const nodeElMap = new Map();
+    root.querySelectorAll("[data-sm-node]").forEach(n => {
+      if (n.dataset.smNode) nodeElMap.set(n.dataset.smNode, n);
     });
+    let activeHoverNodeEl = null;
 
     // ── Живой SVG-маршрут прямо на корпусе ──
     const drawRouteTo = (targetSceneId, targetNodeId = "") => {
       if (!routeSvg || !routePill) return;
       routeSvg.innerHTML = "";
       routePill.classList.add("hidden");
-      root.querySelectorAll(".wh-sm-node.hover-link").forEach(n => n.classList.remove("hover-link"));
+      if (activeHoverNodeEl) {
+        activeHoverNodeEl.classList.remove("hover-link");
+        activeHoverNodeEl = null;
+      }
 
       const originId = getOriginSceneId();
       if (!originId || !targetSceneId) return;
@@ -451,8 +392,11 @@ export function bindShipMapListeners(el, app) {
         || sm.nodes.find(n => n.sceneIds.includes(targetSceneId));
       if (!origNode || !tgtNode) return;
 
-      const nodeEl = root.querySelector(`[data-sm-node="${CSS.escape(tgtNode.id)}"]`);
-      nodeEl?.classList.add("hover-link");
+      const nodeEl = nodeElMap.get(tgtNode.id) || null;
+      if (nodeEl) {
+        nodeEl.classList.add("hover-link");
+        activeHoverNodeEl = nodeEl;
+      }
 
       const { tokens: activeTokens } = resolveTeleportTokens();
       const speed = getSpeed();
@@ -466,7 +410,7 @@ export function bindShipMapListeners(el, app) {
       st.lastRoute = { groupName: g.name, fromName: origName, toName: tgtName, transit: tr };
       if (tr.sameSector) return;
 
-      const origEl = root.querySelector(`[data-sm-node="${CSS.escape(origNode.id)}"]`);
+      const origEl = nodeElMap.get(origNode.id) || null;
       const ox = Number(origEl?.dataset.smX) || origNode.x;
       const oy = Number(origEl?.dataset.smY) || origNode.y;
       const tx = Number(nodeEl?.dataset.smX) || tgtNode.x;
@@ -748,8 +692,8 @@ export function bindShipMapListeners(el, app) {
       const firstSceneId = nodeEl.dataset.smFirstScene;
       let dragMoved = false;
 
-      nodeEl.addEventListener("mouseenter", () => drawRouteTo(firstSceneId, nodeId));
-      nodeEl.addEventListener("mouseleave", () => drawSelectedRoute());
+      nodeEl.addEventListener("mouseenter", () => { if (!panZoom.isTransforming()) drawRouteTo(firstSceneId, nodeId); });
+      nodeEl.addEventListener("mouseleave", () => { if (!panZoom.isTransforming()) drawSelectedRoute(); });
 
       if (canEditMap) {
         nodeEl.addEventListener("pointerdown", ev => {

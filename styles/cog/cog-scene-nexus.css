@@ -31,7 +31,7 @@ html :is(.app, .application).wh-scene-nexus {
 
   border: 12px solid transparent !important;
   border-radius: 3px !important;
-  border-image: var(--cs-panel-url) 76 fill / 12px stretch !important;
+  border-image: var(--cs-panel-url, url("../../assets/rogue-trader/sheet/cs-panel-imperium.webp")) 76 fill / 12px stretch !important;
   box-shadow:
     0 18px 48px rgba(0, 0, 0, 0.90),
     0 0 0 1px rgba(0, 0, 0, 0.95) !important;

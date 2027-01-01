@@ -70,7 +70,7 @@ test("extended color highlight schemes and Cogitator palette bar are wired in Se
     "styles/themes/themes.css",
     "styles/themes/rogue-trader.css",
     "styles/themes/cogitator-hardware.css",
-    "styles/cog/cog-sheet-reliquary.css",
+    "styles/cog/cog-reliquary-tokens.css",
     "styles/cog/cog-hud.css",
     "styles/cog/cog-ship-hud.css",
     "styles/cog/cog-ship-reliquary.css"

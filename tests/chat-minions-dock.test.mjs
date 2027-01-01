@@ -679,10 +679,12 @@ test("Reliquary character sheet CSS, Bioscan SVG, and all 51 painted 7-theme ass
   }
 
   const mainCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
+  assert.ok(mainCss.includes('cog/cog-reliquary-tokens.css'), "warhammer-dbc.css must import cog-reliquary-tokens.css");
   assert.ok(mainCss.includes('cog/cog-sheet-reliquary.css'), "warhammer-dbc.css must import cog-sheet-reliquary.css");
   assert.ok(mainCss.includes('cog/cog-sheet-tabs-reliquary.css'), "warhammer-dbc.css must import cog-sheet-tabs-reliquary.css");
 
-  const relCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sheet-reliquary.css"), "utf8");
+  const relTokensCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-reliquary-tokens.css"), "utf8");
+  const relCss = relTokensCss + "\n" + fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sheet-reliquary.css"), "utf8");
   const tabsCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sheet-tabs-reliquary.css"), "utf8");
   assert.ok(!relCss.includes("Consolas"), "Reliquary character sheet CSS should not use Consolas");
   assert.ok(!tabsCss.includes("Consolas"), "Reliquary tabs CSS should not use Consolas");

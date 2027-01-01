@@ -265,6 +265,43 @@ export function pruneUnusedTokens(css, usedTokens) {
 }
 
 /**
+ * Проверяет, что глобальные токены Реликвария (--cs-*), используемые в core CSS
+ * или независимых ленивых окнах (Нексус, Завеса, Настройки и т.д.), объявлены в
+ * eager warhammer-dbc.css (а не спрятаны внутри lazy-actor-sheet-rt.css),
+ * и что каждая не-дефолтная тема объявляет свой --cs-panel-url в lazy-theme-<id>.css.
+ */
+export function verifyGlobalReliquaryTokens(bundledCssByFile) {
+  const coreCss = stripCssComments(String(bundledCssByFile["warhammer-dbc.css"] || ""));
+  const coreDefined = new Set();
+  for (const m of coreCss.matchAll(/(--cs-[a-z0-9-]+)\s*:/gi)) coreDefined.add(m[1]);
+
+  const missingInCore = [];
+  const seen = new Set();
+  for (const [fileName, css] of Object.entries(bundledCssByFile)) {
+    if (fileName.startsWith("lazy-theme-") || fileName.startsWith("lazy-actor-sheet-")) continue;
+    const clean = stripCssComments(String(css || ""));
+    for (const m of clean.matchAll(/var\(\s*(--cs-[a-z0-9-]+)(?:\s*,|\s*\))/gi)) {
+      const tok = m[1];
+      if (!coreDefined.has(tok)) {
+        const key = `${fileName}:${tok}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          missingInCore.push({ file: fileName, token: tok });
+        }
+      }
+    }
+  }
+
+  const missingThemeFrames = [];
+  for (const themeId of LAZY_THEME_IDS) {
+    const key = `lazy-theme-${themeId}.css`;
+    const themeCss = stripCssComments(String(bundledCssByFile[key] || ""));
+    if (!/--cs-panel-url\s*:/i.test(themeCss)) missingThemeFrames.push(key);
+  }
+  return { coreDefinedCount: coreDefined.size, missingInCore, missingThemeFrames };
+}
+
+/**
  * Проверяет, что в собранных CSS-бандлах нет ни одной ссылки var(--c-* / --cr-*),
  * для которой отсутствует объявление в итоговом CSS.
  */
@@ -739,6 +776,21 @@ export function buildOptimizedStyles(targetOutDir = outDir) {
     const extra = tokenCheck.missing.length > 15 ? `, +${tokenCheck.missing.length - 15} more` : "";
     throw new Error(
       `CSS bundle contains ${tokenCheck.missing.length} undefined --c-*/--cr-* token(s): ${sample}${extra}`
+    );
+  }
+
+  // Self-check: all global --cs-* Reliquary tokens used outside actor sheets live in eager core + per-theme frames
+  const relCheck = verifyGlobalReliquaryTokens(bundledCssByFile);
+  if (relCheck.missingInCore.length > 0) {
+    const sample = relCheck.missingInCore.slice(0, 15).map(x => `${x.file}:${x.token}`).join(", ");
+    const extra = relCheck.missingInCore.length > 15 ? `, +${relCheck.missingInCore.length - 15} more` : "";
+    throw new Error(
+      `Global Reliquary --cs-* token(s) missing from eager core CSS: ${sample}${extra}`
+    );
+  }
+  if (relCheck.missingThemeFrames.length > 0) {
+    throw new Error(
+      `Theme bundle(s) missing --cs-panel-url frame token: ${relCheck.missingThemeFrames.join(", ")}`
     );
   }
 

@@ -92,7 +92,7 @@
 
     <div class="wh-sm-world" data-sm-world>
       {{#if shipMapCtx.hullImg}}
-        <img class="wh-sm-hull-img" src="{{shipMapCtx.hullImg}}" alt="{{name}}" draggable="false" decoding="async"/>
+        <img class="wh-sm-hull-img" src="{{shipMapCtx.hullImg}}" alt="{{name}}" draggable="false" decoding="async" data-wh-no-smooth="1"/>
       {{else}}
         <svg class="wh-sm-schematic" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <defs>

@@ -603,6 +603,10 @@ export class SceneNexus extends WhAppBase {
   }
 
   async close(options) {
+    if (Array.isArray(this._smCleanups)) {
+      for (const fn of this._smCleanups) { try { fn(); } catch { /* ignore */ } }
+      this._smCleanups = [];
+    }
     if (this._smEscHandler) {
       document.removeEventListener("keydown", this._smEscHandler, true);
       this._smEscHandler = null;
