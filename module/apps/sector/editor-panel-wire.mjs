@@ -38,6 +38,14 @@ import { wirePanelFormEvents } from "./editor-wire/panel-forms.mjs";
 
 export function wirePanelEvents(el, { installSilenceReachPreset, installImperiumGalaxyPreset } = {}) {
   el.addEventListener("click", safeAsync("click", async ev => {
+    if (D.layersOpen && !ev.target.closest(".sx-layers-wrap")) {
+      D.layersOpen = false;
+      const ovSlot = el.querySelector(".sx-overlays");
+      if (ovSlot) {
+        const { renderOverlays } = await import("./map-chrome.mjs");
+        ovSlot.innerHTML = renderOverlays();
+      }
+    }
     if (!ev.target.closest("[data-act]") && !ev.target.closest(".sx-sysview") && await svActivate(ev.target)) return;
     const pa = ev.target.closest("[data-pact]");
     if (pa) {
@@ -282,15 +290,13 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       case "holo-view":
         if (isHololithMode()) {
           holoSetCameraPreset(t.dataset.view || "overview");
-          el.querySelectorAll('.sx-mapctl [data-act="holo-view"]').forEach(btn => btn.classList.toggle("on", btn === t));
+          el.querySelectorAll('[data-act="holo-view"]').forEach(btn => btn.classList.toggle("on", btn === t));
         }
         break;
       case "holo-pause":
         if (isHololithMode()) {
-          const playing = holoTogglePause();
-          const ic = t.querySelector("i");
-          if (ic) ic.className = `fa-solid ${playing ? "fa-pause" : "fa-play"}`;
-          t.classList.toggle("on", !playing);
+          holoTogglePause();
+          CB.refresh();
         }
         break;
       case "holo-export": {
@@ -477,6 +483,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         break;
       case "insp-collapse":
         D.inspCollapsed = !D.inspCollapsed;
+        try { localStorage.setItem("wh-sector-insp", D.inspCollapsed ? "0" : "1"); } catch { /* ignore */ }
         CB.refresh();
         break;
       case "layers-toggle":

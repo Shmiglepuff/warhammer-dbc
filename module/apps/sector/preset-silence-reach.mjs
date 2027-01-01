@@ -20,12 +20,12 @@ import { loadJsonData } from "../../helpers/json-data.mjs";
 
 export const SILENCE_REACH_VISUAL = Object.freeze({
   preset: "silenceReach",
-  tilt: 48,
-  yaw: -14,
-  starDensity: 1.18,
-  nebulaGain: 0.0,
-  spiralGain: 0.74,
-  bloom: 1.02,
+  tilt: 50,
+  yaw: -12,
+  starDensity: 1.2,
+  nebulaGain: 0.14,
+  spiralGain: 0.78,
+  bloom: 1.04,
   grid: true,
   galacticOverlay: false
 });
@@ -158,6 +158,8 @@ export function buildSilenceReachBlueprint() {
   });
 
   return {
+    width: Number(_PRESET_DATA.width) || W,
+    height: Number(_PRESET_DATA.height) || H,
     sector: { id: rid(), ...clone(_PRESET_DATA.sector) },
     subsectors: (_PRESET_DATA.subsectors || []).map(s => ({ id: rid(), ...clone(s) })),
     zones: (_PRESET_DATA.zones || []).map(z => ({ id: rid(), ...clone(z) })),
@@ -492,6 +494,8 @@ async function ensureSilenceReachSectorScene(bp) {
       await scene.deleteEmbeddedDocuments("AmbientLight", staleIds);
     }
 
+    const sx = 4800 / Math.max(1, Number(bp?.width) || W);
+    const sy = 2880 / Math.max(1, Number(bp?.height) || H);
     const starLights = [];
     for (const sys of (bp?.systems || [])) {
       if (sys.discovered === false || !Array.isArray(sys.pos)) continue;
@@ -499,8 +503,8 @@ async function ensureSilenceReachSectorScene(bp) {
       const starClass = star?.system?.starClass || "yellowDwarf";
       const color = STAR_COLOR[starClass] || STAR_COLOR.yellowDwarf || "#e9c46a";
       starLights.push({
-        x: Math.round(sys.pos[0] * 2.4),
-        y: Math.round(sys.pos[1] * 2.4),
+        x: Math.round(sys.pos[0] * sx),
+        y: Math.round(sys.pos[1] * sy),
         config: {
           dim: 130,
           bright: 45,
@@ -513,15 +517,15 @@ async function ensureSilenceReachSectorScene(bp) {
     }
     const zoneCentroid = (poly) => {
       if (!Array.isArray(poly) || !poly.length) return null;
-      let sx = 0, sy = 0;
-      for (const p of poly) { sx += Number(p[0]) || 0; sy += Number(p[1]) || 0; }
-      return [sx / poly.length, sy / poly.length];
+      let sx0 = 0, sy0 = 0;
+      for (const p of poly) { sx0 += Number(p[0]) || 0; sy0 += Number(p[1]) || 0; }
+      return [sx0 / poly.length, sy0 / poly.length];
     };
     const mawSys = (bp?.systems || []).find(s => s.key === "maw_of_silence" && s.discovered !== false && Array.isArray(s.pos));
     if (mawSys) {
       starLights.push({
-        x: Math.round(mawSys.pos[0] * 2.4),
-        y: Math.round(mawSys.pos[1] * 2.4),
+        x: Math.round(mawSys.pos[0] * sx),
+        y: Math.round(mawSys.pos[1] * sy),
         config: { dim: 240, bright: 95, alpha: 0.34, color: "#9844e8", animation: { type: "pulse", speed: 2, intensity: 3 } },
         flags: { [NS]: { silenceReachStar: "zone_maw_glow" } }
       });
@@ -530,8 +534,8 @@ async function ensureSilenceReachSectorScene(bp) {
     const wsC = zoneCentroid(wsZone?.poly);
     if (wsC) {
       starLights.push({
-        x: Math.round(wsC[0] * 2.4),
-        y: Math.round(wsC[1] * 2.4),
+        x: Math.round(wsC[0] * sx),
+        y: Math.round(wsC[1] * sy),
         config: { dim: 320, bright: 110, alpha: 0.26, color: "#a844ee", animation: { type: "pulse", speed: 2, intensity: 3 } },
         flags: { [NS]: { silenceReachStar: "zone_warpstorm_glow" } }
       });
@@ -540,8 +544,8 @@ async function ensureSilenceReachSectorScene(bp) {
     const hzC = zoneCentroid(hzZone?.poly);
     if (hzC) {
       starLights.push({
-        x: Math.round(hzC[0] * 2.4),
-        y: Math.round(hzC[1] * 2.4),
+        x: Math.round(hzC[0] * sx),
+        y: Math.round(hzC[1] * sy),
         config: { dim: 260, bright: 90, alpha: 0.24, color: "#e2542e", animation: { type: "pulse", speed: 1, intensity: 2 } },
         flags: { [NS]: { silenceReachStar: "zone_quarantine_glow" } }
       });
@@ -750,23 +754,31 @@ export async function installSilenceReachSector({ confirm = true, upgradeNoneMod
   }
 
   // Целевой слот: существующий слот «Предела Безмолвия», новый независимый слот (если активный занят другим сектором) или текущий.
+  const bpW = Number(bp.width) || W;
+  const bpH = Number(bp.height) || H;
   let targetSlotId = srEntry?.id || activeAtlasId() || PRIMARY_ID;
   let targetIsPrimary = srEntry ? srEntry.primary : !hasOtherAtlas;
   if (!srEntry && hasOtherAtlas) {
     targetSlotId = await createSectorAtlas({
       name: SECTOR_NAME,
       subtitle: SECTOR_SUBTITLE,
-      width: W,
-      height: H,
+      width: bpW,
+      height: bpH,
       presetKey: "silence-reach",
       withContour: false
     });
     targetIsPrimary = false;
   }
 
-  // Размещаем корабли кампании, если они есть в мире и не заняты в другом секторе
+  // Сохраняем существующую Паутину, хронику и корабли при обновлении существующего слота
   const latestEnv = rawEnvelope();
-  const ships = {};
+  const prevPriId = latestEnv?._primaryMeta?.id || PRIMARY_ID;
+  const prevSlot = srEntry
+    ? (targetSlotId === prevPriId ? latestEnv : latestEnv?._extra?.[targetSlotId])
+    : null;
+  const ships = prevSlot?.ships && typeof prevSlot.ships === "object"
+    ? foundry.utils.deepClone(prevSlot.ships)
+    : {};
   const twilightSys = keyToActor.twilight_den;
   const twilightDock = twilightSys?.items.find(i => i.type === "celestialBody" && i.system.bodyType === "station");
   const gloomSys = keyToActor.gloomdale;
@@ -775,12 +787,11 @@ export async function installSilenceReachSector({ confirm = true, upgradeNoneMod
   const isPlacedInOtherSector = (shipId) => {
     const locId = findAtlasIdForShip(latestEnv, shipId);
     if (!locId || locId === targetSlotId) return false;
-    const priId = latestEnv?._primaryMeta?.id || PRIMARY_ID;
-    return locId === priId ? !!latestEnv?.ships?.[shipId] : !!latestEnv?._extra?.[locId]?.ships?.[shipId];
+    return locId === prevPriId ? !!latestEnv?.ships?.[shipId] : !!latestEnv?._extra?.[locId]?.ships?.[shipId];
   };
 
   for (const sh of game.actors.filter(a => a.type === "ship")) {
-    if (isPlacedInOtherSector(sh.id)) continue;
+    if (ships[sh.id] || isPlacedInOtherSector(sh.id)) continue;
     const nm = String(sh.name || "").toLowerCase();
     if (/первый полумрак/.test(nm) || sh.system?.shipRelation === "player") {
       if (twilightSys) ships[sh.id] = { sys: twilightSys.id, body: twilightDock?.id || "", hidden: false, inWarp: false, dayAcc: 0 };
@@ -792,8 +803,8 @@ export async function installSilenceReachSector({ confirm = true, upgradeNoneMod
   }
 
   const nextAtlas = {
-    width: W,
-    height: H,
+    width: bpW,
+    height: bpH,
     sectors: [bp.sector],
     subsectors: bp.subsectors,
     zones: bp.zones,
@@ -806,6 +817,8 @@ export async function installSilenceReachSector({ confirm = true, upgradeNoneMod
     visual: { ...SILENCE_REACH_VISUAL },
     eras: DEFAULT_ERAS_M41_M42.map(e => ({ ...e })),
     activeEra: "m42",
+    chronicle: Array.isArray(prevSlot?.chronicle) ? foundry.utils.deepClone(prevSlot.chronicle) : [],
+    webway: prevSlot?.webway ? foundry.utils.deepClone(prevSlot.webway) : null,
     plan: null,
     jump: null
   };

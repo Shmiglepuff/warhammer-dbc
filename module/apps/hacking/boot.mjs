@@ -820,15 +820,22 @@ export function initHackingBoot() {
     try {
       if (!user || user.id !== game.user?.id) return;
       const ch = foundry.utils.getProperty(changes, `flags.${NS}.hackChallenge`);
-      if (ch && typeof ch === "object") {
-        await game.user.unsetFlag(NS, "hackChallenge");
-        await consumeIncomingChallenge(ch);
-      }
       const liveCmd = foundry.utils.getProperty(changes, `flags.${NS}.hackLiveCmd`);
-      if (liveCmd && typeof liveCmd === "object") {
-        await game.user.unsetFlag(NS, "hackLiveCmd");
-        await consumeLiveCommand(liveCmd);
+      const hasCh = ch && typeof ch === "object";
+      const hasCmd = liveCmd && typeof liveCmd === "object";
+      if (!hasCh && !hasCmd) return;
+      if (hasCh && hasCmd && typeof game.user.update === "function") {
+        const del = globalThis.foundry?.data?.operators?.ForcedDeletion;
+        const clear = del?.create
+          ? { [`flags.${NS}.hackChallenge`]: del.create(), [`flags.${NS}.hackLiveCmd`]: del.create() }
+          : { [`flags.${NS}.-=hackChallenge`]: null, [`flags.${NS}.-=hackLiveCmd`]: null };
+        await game.user.update(clear);
+      } else {
+        if (hasCh) await game.user.unsetFlag(NS, "hackChallenge");
+        if (hasCmd) await game.user.unsetFlag(NS, "hackLiveCmd");
       }
+      if (hasCh) await consumeIncomingChallenge(ch);
+      if (hasCmd) await consumeLiveCommand(liveCmd);
     } catch (err) {
       console.warn("warhammer-dbc | hack updateUser handler:", err);
     }

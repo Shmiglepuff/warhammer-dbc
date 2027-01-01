@@ -232,10 +232,16 @@ export async function importSectorTransferIntoWorld(bundle, {
         }))
       );
     }
+    const usedCreated = new Set();
     for (let i = 0; i < createQueue.length; i++) {
       const q = createQueue[i];
-      const doc = createdDocs[i];
+      const targetNm = normNameKey(q.actorData?.name);
+      const targetReg = normNameKey(q.actorData?.system?.region);
+      const doc = createdDocs.find(d => d && !usedCreated.has(d.id) && normNameKey(d.name) === targetNm && targetReg && normNameKey(d.system?.region) === targetReg)
+        || createdDocs.find(d => d && !usedCreated.has(d.id) && normNameKey(d.name) === targetNm)
+        || (createdDocs[i] && !usedCreated.has(createdDocs[i].id) ? createdDocs[i] : null);
       if (!doc) continue;
+      usedCreated.add(doc.id);
       systemIdMap.set(q.sourceId, doc.id);
       existingSystems.push(doc);
       createdSystemsCount++;

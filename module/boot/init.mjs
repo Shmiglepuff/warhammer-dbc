@@ -2,8 +2,7 @@
 import { refreshEnvWidget, refreshEnvironment } from "../apps/environment.mjs";
 import { registerHooks } from "../hooks.mjs";
 import { refreshSectorDrawer, registerSectorSettings } from "../apps/sector/boot.mjs";
-import { refreshVeilOverlay } from "../apps/veil-overlay.mjs";
-import { refreshVeilWindow } from "../apps/veil/boot.mjs";
+import { refreshVeilWindow, refreshVeilOverlay } from "../apps/veil/boot.mjs";
 import { registerTurnEffects } from "../combat/turn-effects.mjs";
 import { registerAutoCombat } from "../combat/auto-combat.mjs";
 import { registerCommandSystem } from "../combat/command.mjs";
@@ -59,7 +58,10 @@ const _deferReady = (fn, timeout = 800) => {
   }
 };
 
-const _rerenderOpenApp = (appId) => {
+const _rerenderOpenApp = (appId, settingKey = "") => {
+  if (settingKey) {
+    try { Hooks.callAll("warhammerDbc.settingChanged", settingKey); } catch { /* ignore */ }
+  }
   try {
     const inst = foundry?.applications?.instances?.get?.(appId)
       || Object.values(ui?.windows || {}).find(w => w?.id === appId);
@@ -379,9 +381,18 @@ Hooks.once("init", () => {
   if (!game.settings.settings?.has?.("warhammer-dbc.combatTelemetryHistory")) {
     game.settings.register("warhammer-dbc", "combatTelemetryHistory", {
       name: "История боевой телеметрии",
-      hint: "Снимок текущего боя и последние 8 отчётов Разбора сражения.",
+      hint: "Последние 8 отчётов Разбора сражения.",
       scope: "world", config: false, type: Object,
       default: { active: null, history: [] },
+      onChange: () => _rerenderOpenApp("wh-combat-telemetry")
+    });
+  }
+  if (!game.settings.settings?.has?.("warhammer-dbc.combatTelemetryActive")) {
+    game.settings.register("warhammer-dbc", "combatTelemetryActive", {
+      name: "Активный бой телеметрии",
+      hint: "Компактный снимок текущего сражения (синхронизируется с debounce).",
+      scope: "world", config: false, type: Object,
+      default: null,
       onChange: () => _rerenderOpenApp("wh-combat-telemetry")
     });
   }

@@ -8495,15 +8495,15 @@ html.wh-anim-off #wh-sector :is(
     font-size: calc(9.5px + var(--wfz, 0px));
   }
 }
-@container (max-width: 960px) {
-  #wh-sector .sx-top-hud .sx-overlays .sx-ov-btn:not(.sx-engine-btn):not(.sx-ov-edit) span {
+@container (max-width: 720px) {
+  #wh-sector .sx-top-hud .sx-overlays .sx-lens-group .sx-ov-btn span {
     display: none;
   }
-  #wh-sector .sx-top-hud .sx-overlays .sx-ov-btn:not(.sx-engine-btn):not(.sx-ov-edit) {
+  #wh-sector .sx-top-hud .sx-overlays .sx-lens-group .sx-ov-btn {
     padding: 0 7px;
   }
 }
-@container (max-width: 700px) {
+@container (max-width: 560px) {
   #wh-sector .sx-top-hud .sx-overlays .sx-ov-btn span {
     display: none;
   }
@@ -8557,5 +8557,405 @@ html.wh-anim-off #wh-sector :is(
     top: 6px;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   15. АСТРОЛЯБИЯ НАВИГАТОРА — ЧИСТЫЙ MAP-FIRST HUD БЕЗ ПЕРЕГРУЗКИ КНОПКАМИ
+   Единая 7-темная палитра (--sx-*), ноль тяжёлых GPU-фильтров, ноль коллизий на 1280+.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 15.1. Упорядоченная верхняя командная строка (.sx-head) */
+#wh-sector .sx-head {
+  gap: 10px;
+  padding: 6px 14px;
+  min-height: 46px;
+}
+#wh-sector .sx-head .sx-title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+#wh-sector .sx-head .sx-sec-pick {
+  min-width: 175px;
+  max-width: 280px;
+}
+#wh-sector .sx-head .sx-tabs {
+  margin-left: 4px;
+  flex: 0 0 auto;
+}
+#wh-sector .sx-head .sx-search {
+  margin-left: auto;
+  width: clamp(148px, 14vw, 224px);
+  min-width: 132px;
+  flex: 0 1 200px;
+}
+#wh-sector .sx-head .sx-search input {
+  width: 100%;
+  min-width: 0;
+}
+#wh-sector .sx-head :is(.sx-pview-btn, .sx-editbtn, .sx-close-btn) {
+  height: 30px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* 15.2. Невесомый картографический титр сектора (без дублирующей коробки) */
+#wh-sector .sx-top-hud {
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  max-width: calc(100% - 28px);
+  align-items: flex-start;
+  gap: 8px 14px;
+}
+#wh-sector .sx-top-hud .sx-top-left {
+  gap: 5px;
+}
+#wh-sector .sx-top-hud .sx-cart-in.is-sector-minimal {
+  padding: 0 2px;
+  max-width: 420px;
+  align-items: flex-start;
+  text-align: left;
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+}
+#wh-sector .sx-top-hud .sx-cart-in.is-sector-minimal em {
+  font: 600 calc(10.5px + var(--wfz, 0px))/1.25 var(--f-label);
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sx-ink-dim);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.96), 0 0 14px rgba(0, 0, 0, 0.85);
+}
+#wh-sector .sx-top-hud .sx-era-tabs {
+  padding: 2px;
+  gap: 2px;
+  border-color: var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.84);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+}
+#wh-sector .sx-top-hud .sx-era-tab {
+  padding: 4px 10px;
+  gap: 6px;
+}
+
+/* 15.3. Спокойная сегментная шкала линз + единый поповер «Вид и слои» */
+#wh-sector .sx-top-hud .sx-overlays {
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding: 3px 4px;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.88);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.68), inset 0 1px 0 var(--sx-acc-dim);
+}
+#wh-sector .sx-lens-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+#wh-sector .sx-ov-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--sx-edge-soft);
+  flex: none;
+}
+#wh-sector .sx-top-hud .sx-ov-btn {
+  height: 26px;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: calc(10.5px + var(--wfz, 0px));
+  letter-spacing: 0.06em;
+}
+#wh-sector .sx-top-hud .sx-overlays .sx-ov-btn span {
+  display: inline;
+}
+#wh-sector .sx-top-hud .sx-ov-btn.sx-ov-icon {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+#wh-sector .sx-top-hud .sx-ov-btn.sx-ov-view {
+  border-color: var(--sx-edge-soft);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--sx-ink);
+}
+#wh-sector .sx-top-hud .sx-ov-btn.sx-ov-view em {
+  font-style: normal;
+  font: 700 9.5px/1 var(--f-data);
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: var(--sx-acc-dim);
+  color: var(--sx-acc-hi);
+}
+#wh-sector .sx-top-hud .sx-ov-btn.sx-ov-view.has-badge::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sx-acc);
+  margin-left: 1px;
+}
+
+/* Единый поповер «Вид и слои» */
+#wh-sector .sx-layers-pop {
+  width: 268px;
+  padding: 10px 11px;
+  gap: 5px;
+  border: 1px solid var(--sx-edge);
+  border-top: 2px solid var(--sx-acc);
+  border-radius: 2px;
+  background: rgba(6, 10, 18, 0.97);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.92), inset 0 1px 0 var(--sx-acc-dim);
+}
+#wh-sector .sx-lp-sec {
+  margin-top: 5px;
+  padding-top: 7px;
+  border-top: 1px solid var(--sx-edge-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#wh-sector .sx-lp-cam {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 2px;
+}
+#wh-sector .sx-lp-cam a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink-dim);
+  text-decoration: none;
+  cursor: pointer;
+  font: 700 9.5px/1 var(--f-label);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+#wh-sector .sx-lp-cam a i {
+  font-size: 12px;
+  color: var(--sx-edge-hi);
+}
+#wh-sector .sx-lp-cam a:hover {
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+}
+#wh-sector .sx-lp-cam a.on {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+}
+#wh-sector .sx-lp-cam a.on i {
+  color: var(--sx-acc-hi);
+}
+#wh-sector .sx-lp-act {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--sx-ink);
+  text-decoration: none;
+  cursor: pointer;
+  font: 600 11.5px/1.2 var(--f-label);
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+#wh-sector .sx-lp-act i {
+  width: 14px;
+  text-align: center;
+  color: var(--sx-edge-hi);
+  font-size: 11.5px;
+  flex: none;
+}
+#wh-sector .sx-lp-act span {
+  flex: 1 1 auto;
+}
+#wh-sector .sx-lp-act em {
+  font-style: normal;
+  font: 700 9.5px/1 var(--f-data);
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink-dim);
+}
+#wh-sector .sx-lp-act:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--sx-edge-soft);
+  color: #ffffff;
+}
+#wh-sector .sx-lp-act.on em {
+  border-color: var(--sx-acc);
+  background: var(--sx-acc-dim);
+  color: var(--sx-acc-hi);
+}
+
+/* 15.4. Компактная вертикальная линейка навигации (+ / − / Fit / 3D) */
+#wh-sector .sx-mapctl,
+#wh-sector .sx-mapwrap.is-hololith .sx-mapctl {
+  right: 14px;
+  bottom: 52px;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.88);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72);
+}
+#wh-sector .sx-mapctl a {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-bottom: 1px solid var(--sx-edge-soft);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#wh-sector .sx-mapctl a:last-child {
+  border-bottom: none;
+}
+#wh-sector .sx-mapctl a:hover {
+  background: var(--sx-bg-2);
+  color: #ffffff;
+}
+
+/* 15.5. Нижний край карты без столкновений: Компас + Корабль слева, Координаты + Легенда справа */
+#wh-sector .sx-compass {
+  width: 78px;
+  height: 78px;
+  left: 12px;
+  bottom: 12px;
+}
+#wh-sector .sx-mapwrap:has(.sx-helm) .sx-compass {
+  bottom: 58px;
+}
+#wh-sector .sx-helm-slot {
+  left: 12px;
+  bottom: 10px;
+  max-width: calc(100% - 260px);
+}
+#wh-sector .sx-scalebar {
+  left: 98px;
+  bottom: 16px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 9px;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.82);
+}
+#wh-sector .sx-scalebar .sb-bar {
+  position: relative;
+  display: inline-block;
+  height: 6px;
+  border-bottom: 1.5px solid var(--sx-edge-hi);
+  flex: none;
+}
+#wh-sector .sx-scalebar .sb-bar i:first-child,
+#wh-sector .sx-scalebar .sb-bar i:last-child {
+  position: absolute;
+  bottom: 0;
+  width: 1.5px;
+  height: 6px;
+  background: var(--sx-edge-hi);
+}
+#wh-sector .sx-scalebar .sb-bar i:first-child { left: 0; }
+#wh-sector .sx-scalebar .sb-bar i:last-child { right: 0; }
+#wh-sector .sx-scalebar .sb-tx {
+  font: 600 9.5px/1 var(--f-data);
+  letter-spacing: 0.08em;
+  color: var(--sx-ink-dim);
+  white-space: nowrap;
+}
+#wh-sector .sx-mapwrap:has(.sx-helm) .sx-scalebar {
+  left: 98px;
+  bottom: 62px;
+}
+#wh-sector .sx-legend {
+  right: 14px;
+  bottom: 12px;
+}
+#wh-sector .sx-coords {
+  left: auto;
+  right: 136px;
+  bottom: 13px;
+  transform: none;
+  padding: 4px 9px;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.84);
+  font-size: 10px;
+  color: var(--sx-ink-dim);
+}
+
+/* 15.6. Аккуратные боковые рельсы и незажатые вкладки досье */
+#wh-sector .sx-archive.is-open {
+  width: clamp(244px, 17vw, 276px);
+}
+#wh-sector .sx-body > .sx-insp {
+  width: clamp(348px, 24vw, 412px);
+}
+#wh-sector .ix-tabs a {
+  padding: 7px 6px 6px;
+  gap: 4px;
+  white-space: nowrap;
+}
+#wh-sector .ix-tabs a span {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+@container (max-width: 820px) {
+  #wh-sector .sx-top-hud .sx-lens-group .sx-ov-btn span {
+    display: none;
+  }
+  #wh-sector .sx-top-hud .sx-lens-group .sx-ov-btn {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 1366px) {
+  #wh-sector .sx-head {
+    gap: 7px;
+    padding: 5px 10px;
+  }
+  #wh-sector .sx-head .sx-sec-pick {
+    min-width: 145px;
+    max-width: 220px;
+  }
+  #wh-sector .sx-head .sx-search {
+    width: 148px;
+  }
+  #wh-sector .sx-body > .sx-insp {
+    width: clamp(332px, 29vw, 396px);
+  }
+  #wh-sector .sx-top-hud .sx-ov-btn {
+    padding: 0 7px;
+    font-size: calc(10px + var(--wfz, 0px));
+  }
+}
+@media (max-width: 1180px) {
+  #wh-sector .sx-head .sx-pview-btn span,
+  #wh-sector .sx-head .sx-close-btn span {
+    display: none;
+  }
+  #wh-sector .sx-coords {
+    display: none;
+  }
+}
+
 
 

@@ -11,6 +11,7 @@ import { rollTest, testOpts, testNotes } from "../../helpers/test.mjs";
 import { _degWord } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
+import { batchUpdateActors } from "../../helpers/batch-update.mjs";
 import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 import { loadCommandSquads, canManageSquad, mutateSquad, resolveCmdActor } from "./store.mjs";
 import { postCommandChat, performCommandRoll } from "./rolls.mjs";
@@ -187,12 +188,14 @@ export async function applyDetailedCommand(squadId, picks = {}) {
 
   if (picks.courage) {
     const relayRefs = [];
+    const localBatch = [];
     for (const m of sq.members || []) {
       const a = resolveCmdActor(m);
       if (!a?.system?.conditions?.pinned || hasChaosRule(a, "moritat")) continue;
-      if (game.user.isGM || a.isOwner) await a.update({ "system.conditions.pinned": false });
+      if (game.user.isGM || a.isOwner) localBatch.push({ actor: a, patch: { "system.conditions.pinned": false } });
       else relayRefs.push(m.actorUuid || m.actorId);
     }
+    if (localBatch.length) await batchUpdateActors(localBatch);
     if (relayRefs.length && game.users?.activeGM) {
       await sendGmRequest("whCommandActorOp", { op: "clearPinned", squadId, actorRefs: relayRefs, actorIds: relayRefs });
     }

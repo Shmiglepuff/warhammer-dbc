@@ -442,6 +442,7 @@ Hooks.on("updateUser", (_user, changes) => {
         const whKeys = Object.keys(whFlags);
         const relayOnly = whKeys.length > 0 && whKeys.every(k =>
           k === "gmReq" || k.startsWith("gmReq.") || k.startsWith("-=gmReq")
+          || k === "commandReq" || k === "-=commandReq"
           || k === "nexusReq" || k === "-=nexusReq"
           || k === "nexusGoto" || k === "-=nexusGoto"
           || k === "hackChallenge" || k === "-=hackChallenge"

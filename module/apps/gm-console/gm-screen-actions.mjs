@@ -2,6 +2,7 @@
 // Лаунчер окон warhammer-dbc и диалоги действий отряда/героев для Ширмы Ведущего.
 
 import { esc, signedMod, refuse } from "./util.mjs";
+import { batchUpdateActors } from "../../helpers/batch-update.mjs";
 import { postSimpleCard } from "./cards.mjs";
 import {
   getPartyActors, getSkillsList, rollSkillCheck,
@@ -260,15 +261,17 @@ export async function openBulkVitalDialog(actors) {
     rejectClose: false
   });
   if (!data) return false;
+  const fatBatch = [];
   for (const a of actors) {
     if (data.dmg > 0) await applyDamage(a, { direct: true, amount: data.dmg });
     if (data.heal > 0) await applyHealing(a, data.heal);
     if (data.fat) {
       const cur = Number(a.system?.fatigue?.value) || 0;
-      await a.update({ "system.fatigue.value": Math.max(0, cur + data.fat) });
+      fatBatch.push({ actor: a, patch: { "system.fatigue.value": Math.max(0, cur + data.fat) } });
     }
     if (data.status) await toggleCondition(a, data.status, true);
   }
+  if (fatBatch.length) await batchUpdateActors(fatBatch);
   return true;
 }
 

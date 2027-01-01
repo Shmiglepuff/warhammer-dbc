@@ -1,5 +1,6 @@
 // module/combat/command/relay.mjs
 import { hasChaosRule } from "../../elite/chaos-rules.mjs";
+import { batchUpdateActors } from "../../helpers/batch-update.mjs";
 // GM-релей Командования с авторизацией участников отряда и защитой чужих/враждебных акторов.
 
 import {
@@ -160,14 +161,16 @@ export async function _applyCommandActorOp(req, user) {
   if (req.op === "clearPinned" && Array.isArray(req.actorRefs || req.actorIds)) {
     if (hasChaosRule(resolveCmdActor(sq.commanderUuid || sq.commanderId), "moritat")) return;
     const refs = req.actorRefs || req.actorIds;
+    const updates = [];
     for (const ref of refs.slice(0, 50)) {
       if (typeof ref !== "string" || !isMemberRef(ref)) continue;
       const a = resolveCmdActor(ref);
       if (!a || !isAuthorizedSquadMemberActor(a, user)) continue;
       if (a.system?.conditions?.pinned && !hasChaosRule(a, "moritat")) {
-        await a.update({ "system.conditions.pinned": false });
+        updates.push({ actor: a, patch: { "system.conditions.pinned": false } });
       }
     }
+    if (updates.length) await batchUpdateActors(updates);
   } else if (req.op === "healHordePsych") {
     const hRef = typeof req.hordeUuid === "string" && req.hordeUuid ? req.hordeUuid : req.hordeId;
     if (typeof hRef !== "string" || !isMemberRef(hRef)) return;

@@ -7,6 +7,7 @@
 //    Отложить ход (Hold Turn), Next-Up напоминание и поддержка уровней сцены Foundry v14.
 
 import { evalTest, testOpts } from "../../helpers/test.mjs";
+import { batchUpdateActors, batchUpdateTokens } from "../../helpers/batch-update.mjs";
 import { executeQuickAttack } from "../../combat/auto-combat/quick-attack.mjs";
 import { SYS, esc, setting, signedMod, refuse } from "./util.mjs";
 import { broadcast } from "./sockets.mjs";
@@ -106,6 +107,8 @@ export async function openBatchTokensDialog() {
   });
   if (!data) return 0;
 
+  const fatBatch = [];
+  const hiddenBatch = [];
   for (const tok of tokens) {
     const a = tok.actor;
     if (a) {
@@ -114,12 +117,14 @@ export async function openBatchTokensDialog() {
       if (data.heal > 0) await applyHealing(a, data.heal);
       if (data.fat) {
         const cur = Number(a.system?.fatigue?.value) || 0;
-        await a.update({ "system.fatigue.value": Math.max(0, cur + data.fat) });
+        fatBatch.push({ actor: a, patch: { "system.fatigue.value": Math.max(0, cur + data.fat) } });
       }
       if (data.status) await toggleCondition(a, data.status, data.stMode === "add");
     }
-    if (data.toggleHidden) await tok.document.update({ hidden: !tok.document.hidden });
+    if (data.toggleHidden && tok.document) hiddenBatch.push({ tokenDoc: tok.document, patch: { hidden: !tok.document.hidden } });
   }
+  if (fatBatch.length) await batchUpdateActors(fatBatch);
+  if (hiddenBatch.length) await batchUpdateTokens(hiddenBatch);
   globalThis.ui?.notifications?.info?.(`Обработано токенов: ${tokens.length}.`);
   return tokens.length;
 }

@@ -5,7 +5,7 @@ import { STAR_CLASSES, STAR_CONFIGS } from "../../constants/star-system.mjs";
 import { planCourse } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
-  NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural,
+  NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D,
   isProtectorateEnabled, getActiveCampaignTabMeta, activeAtlasId, PROT_ZOOM_MIN, PROT_ZOOM_MAX, clampProtZoom,
   isRealGM, isGmView
 } from "./state-storage.mjs";
@@ -63,17 +63,34 @@ export function renderOverlays() {
   ].filter(Boolean);
   const isHolo = D.engine !== "classic";
   const tacOn = !!D.holoTacMode && isHolo;
+  const paused = !!D.holoPaused && isHolo;
   const lay = D.layers || {};
-  const layPop = D.layersOpen ? `<div class="sx-layers-pop">
+  const hiddenLayerCount = LAYER_OPTS.filter(([k]) => lay[k] === false).length;
+  const hasViewBadge = hiddenLayerCount > 0 || tacOn || paused || !isHolo;
+  const layPop = D.layersOpen ? `<div class="sx-layers-pop" role="dialog" aria-label="Слои и вид гололита">
     <div class="sx-lp-h"><span>СЛОИ КАРТЫ</span><a data-act="layers-reset" data-tooltip="Показать все слои">Сброс</a></div>
     ${LAYER_OPTS.map(([k, lbl, ic]) => `<label class="sx-lp-row"><input type="checkbox" data-act="layer-opt" data-layer="${k}" ${lay[k] !== false ? "checked" : ""}/><i class="fa-solid ${ic}"></i><span>${lbl}</span></label>`).join("")}
+    ${isHolo ? `<div class="sx-lp-sec">
+      <div class="sx-lp-h"><span>РАКУРС КАМЕРЫ</span></div>
+      <div class="sx-lp-cam">
+        <a data-act="holo-view" data-view="cinematic" data-tooltip="Низкий 3D-облёт (Battlefleet)"><i class="fa-solid fa-jet-fighter-up"></i><span>Облёт</span></a>
+        <a data-act="holo-view" data-view="overview" data-tooltip="3D Гололит — общий обзор"><i class="fa-solid fa-cube"></i><span>3D Обзор</span></a>
+        <a data-act="holo-view" data-view="top" data-tooltip="Вид строго сверху (2D)"><i class="fa-solid fa-border-all"></i><span>2D Сверху</span></a>
+      </div>
+    </div>` : ""}
+    <div class="sx-lp-sec">
+      <div class="sx-lp-h"><span>ПРОЕКТОР И ВЫВОД</span></div>
+      ${isHolo ? `<a class="sx-lp-act ${tacOn ? "on" : ""}" data-act="holo-tac-toggle" data-tooltip="Тактический режим проектора мостика со сканлайнами"><i class="fa-solid fa-tower-broadcast"></i><span>Режим мостика</span><em>${tacOn ? "ВКЛ" : "ВЫКЛ"}</em></a>` : ""}
+      ${isHolo ? `<a class="sx-lp-act ${paused ? "on" : ""}" data-act="holo-pause" data-tooltip="Пауза / пуск анимации гололита"><i class="fa-solid ${paused ? "fa-play" : "fa-pause"}"></i><span>Анимация</span><em>${paused ? "ПАУЗА" : "ИДЁТ"}</em></a>` : ""}
+      <a class="sx-lp-act ${audioOn ? "on" : ""}" data-act="holo-audio-toggle" data-tooltip="Атмосферный звук Когитатора мостика"><i class="fa-solid ${audioOn ? "fa-volume-high" : "fa-volume-xmark"}"></i><span>Звук мостика</span><em>${audioOn ? "ВКЛ" : "ВЫКЛ"}</em></a>
+      ${isHolo ? `<a class="sx-lp-act" data-act="holo-export" data-tooltip="Сохранить снимок карты (PNG · клавиша E)"><i class="fa-solid fa-camera"></i><span>Снимок карты (PNG)</span><em>E</em></a>` : ""}
+      <a class="sx-lp-act sx-engine-btn ${isHolo ? "on" : ""}" data-act="engine-toggle" data-tooltip="Переключить движок карты: 3D Гололит (WebGL2 + 2D) / Классическая карта (SVG). Все данные сектора сохраняются."><i class="fa-solid ${isHolo ? "fa-cube" : "fa-scroll"}"></i><span>Движок карты</span><em>${isHolo ? "3D" : "SVG"}</em></a>
+    </div>
   </div>` : "";
-  return OVS.map(o => `<a class="sx-ov-btn ${D.overlay === o.k ? "on" : ""}" data-ov="${o.k}" data-tooltip="Тактический слой: ${o.label}"><i class="fa-solid ${o.icon}"></i><span>${o.label}</span></a>`).join("")
-    + `<a class="sx-ov-btn ${D.ruler ? "on" : ""}" data-act="ruler-toggle" data-tooltip="Дальномер: выберите две системы для расчёта дистанции и перелёта"><i class="fa-solid fa-ruler"></i></a>`
-    + `<span class="sx-layers-wrap"><a class="sx-ov-btn ${D.layersOpen ? "on" : ""}" data-act="layers-toggle" data-tooltip="Видимость слоёв карты (маршруты, подписи, зоны, сетка)"><i class="fa-solid fa-layer-group"></i><span>Слои</span></a>${layPop}</span>`
-    + (isHolo ? `<a class="sx-ov-btn sx-tac-btn ${tacOn ? "on" : ""}" data-act="holo-tac-toggle" data-tooltip="Тактический режим проектора мостика (золотой/изумрудный гололит со сканлайнами)"><i class="fa-solid fa-tower-broadcast"></i><span>Мостик</span></a>` : "")
-    + audioBtn
-    + `<a class="sx-ov-btn sx-engine-btn ${isHolo ? "on" : ""}" data-act="engine-toggle" data-tooltip="Переключить движок карты: 3D Гололит (WebGL2 + 2D) / Классическая карта (SVG). Все данные сектора сохраняются."><i class="fa-solid ${isHolo ? "fa-cube" : "fa-scroll"}"></i><span>${isHolo ? "3D Гололит" : "SVG Классика"}</span></a>`;
+  return `<span class="sx-lens-group" role="tablist" aria-label="Тактические линзы карты">${OVS.map(o => `<a class="sx-ov-btn ${D.overlay === o.k ? "on" : ""}" data-ov="${o.k}" data-tooltip="Тактический слой: ${o.label}"><i class="fa-solid ${o.icon}"></i><span>${o.label}</span></a>`).join("")}</span>`
+    + `<span class="sx-ov-sep" aria-hidden="true"></span>`
+    + `<a class="sx-ov-btn sx-ov-icon ${D.ruler ? "on" : ""}" data-act="ruler-toggle" data-tooltip="Дальномер: выберите две системы для расчёта дистанции и времени перелёта"><i class="fa-solid fa-ruler"></i></a>`
+    + `<span class="sx-layers-wrap"><a class="sx-ov-btn sx-ov-view ${D.layersOpen ? "on" : ""} ${hasViewBadge ? "has-badge" : ""}" data-act="layers-toggle" data-tooltip="Слои карты, ракурс камеры, режим мостика, звук, снимок PNG и движок 3D/SVG"><i class="fa-solid fa-sliders"></i><span>Вид</span>${hiddenLayerCount ? `<em>${LAYER_OPTS.length - hiddenLayerCount}/${LAYER_OPTS.length}</em>` : ""}</a>${layPop}</span>`;
 }
 
 /** Баннер активного режима «Вид игрока» поверх карты сектора / системы. */
@@ -108,9 +125,6 @@ export function renderHead(ctx) {
   const realGM = isRealGM();
   const isGM = isGmView();
   const protOn = isProtectorateEnabled();
-  const prot = protOn ? systems.filter(s => s.prot).length : 0;
-  const hab = systems.reduce((n, s) => n + (s.habitable || 0), 0);
-  const hidden = isGM ? systems.filter(s => !s.discovered).length : 0;
   const crest = game.settings.get(NS, "dynastyCrest") || "";
   const pickerEntries = (!isGM && ctx.activeMeta?.gmOnly && !atlases.some(e => e.id === activeAtlasId))
     ? [ctx.activeMeta, ...atlases]
@@ -129,15 +143,6 @@ export function renderHead(ctx) {
       ${crest ? `<img class="sx-crest" src="${esc(crest)}" alt=""/>` : `<span class="sx-crest-ph"><img src="${esc(MAP_ART.crestSector)}" alt=""/></span>`}
       <div class="sx-title-t"><small>Картограф сектора</small>${titleSlot}</div>
     </div>
-    <div class="sx-stats">
-      <span data-tooltip="Звёздных систем"><b>${systems.length}</b><small>${plural(systems.length, "система", "системы", "систем")}</small></span>
-      <span data-tooltip="Субсекторов"><b>${A.subsectors.filter(s => isGM || !s.gmOnly).length}</b><small>субсект.</small></span>
-      <span data-tooltip="Обитаемых миров"><b>${hab}</b><small>${plural(hab, "мир", "мира", "миров")}</small></span>
-      ${prot ? `<span class="gold" data-tooltip="Систем в протекторате"><b>${prot}</b><small>протект.</small></span>` : ""}
-      ${hidden ? `<span class="dim" data-tooltip="Скрыто от игроков"><b>${hidden}</b><small>скрыто</small></span>` : ""}
-    </div>
-    <div class="sx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-f="search" placeholder="Поиск системы, объекта…" value="${esc(D.search)}" list="sx-sys-list"/>
-      <datalist id="sx-sys-list">${systems.map(s => `<option value="${esc(s.name)}">`).join("")}${collectLocalObjectEntries(systems, { isGM }).map(b => `<option value="${esc(b.name)}" label="${esc(b.roleLabel)}">`).join("")}</datalist></div>
     <nav class="sx-tabs">
       ${D.tab === "webway"
         ? '<a data-tab="map" data-tooltip="Вернуться на карту сектора"><i class="fa-solid fa-arrow-left"></i>К сектору</a>'
@@ -146,6 +151,8 @@ export function renderHead(ctx) {
       ${protOn ? (() => { const cm = getActiveCampaignTabMeta(); return `<a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot" data-tooltip="${esc(cm.label)}"><i class="fa-solid ${cm.icon}"></i>${esc(cm.tabLabel)}</a>`; })() : ""}
       <a data-act="open-downtime" data-tooltip="Хаб Межсессионки и Варп-перелёта отряда"><i class="fa-solid fa-hourglass-half"></i>Перелёт</a>
     </nav>
+    <div class="sx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-f="search" placeholder="Поиск системы…" value="${esc(D.search)}" list="sx-sys-list"/>
+      <datalist id="sx-sys-list">${systems.map(s => `<option value="${esc(s.name)}">`).join("")}${collectLocalObjectEntries(systems, { isGM }).map(b => `<option value="${esc(b.name)}" label="${esc(b.roleLabel)}">`).join("")}</datalist></div>
     ${D.tab === "prot" ? (() => {
       const pz = clampProtZoom(D.protZoom);
       return `<div class="sx-prot-zoom" role="group" aria-label="Масштаб Протектората">
@@ -155,7 +162,7 @@ export function renderHead(ctx) {
       </div>`;
     })() : ""}
     ${realGM && (D.tab === "map" || D.tab === "webway") ? `<a class="sx-pview-btn ${D.asPlayer ? "on" : ""}" data-act="toggle-player-view" data-tooltip="${D.asPlayer ? "Режим «Вид игрока» включён — нажмите, чтобы вернуться в вид Мастера" : "Посмотреть карту сектора, систем и Паутины глазами игрока (скрывает туман, gmOnly-зоны, маршруты и тайны ГМа)"}"><i class="fa-solid ${D.asPlayer ? "fa-user-check" : "fa-eye"}"></i><span>${D.asPlayer ? "Вид игрока" : "Как игрок"}</span></a>` : ""}
-    ${isGM && D.tab === "map" ? `<a class="sx-editbtn ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.layer === "system" ? (D.edit ? "Закончить правку системы" : "Открыть редактор системы справа: добавление планет, звёзд, спутников по ЛКМ") : (D.edit ? "Закончить правку карты" : "Рисовать сектора, субсекторы, зоны, маршруты; расставлять системы")}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i>${D.edit ? "Готово" : (D.layer === "system" ? "Редактор системы" : "Редактор карты")}</a>` : ""}
+    ${isGM && D.tab === "map" ? `<a class="sx-editbtn ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.layer === "system" ? (D.edit ? "Закончить правку системы" : "Открыть редактор системы справа: добавление планет, звёзд, спутников по ЛКМ") : (D.edit ? "Закончить правку карты" : "Рисовать сектора, субсекторы, зоны, маршруты; расставлять системы")}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор"}</span></a>` : ""}
     <a class="sx-close-btn" data-act="toggle" data-tooltip="Свернуть полноэкранную панель (Esc)"><i class="fa-solid fa-chevron-up"></i><span>Свернуть</span></a>
 `;
 }
@@ -311,9 +318,7 @@ export function renderCartouche(ctx) {
       </div>
       <a class="sx-back" data-act="sys-exit" data-tooltip="Esc · колесо назад"><i class="fa-solid fa-arrow-left-long"></i>К карте сектора</a>`;
   }
-  return `<div class="sx-cart-in">
-      <small>✠ Ordo Cartographica ✠</small>
-      <b>${esc(sec?.name || ctx.sectorName)}</b>
+  return `<div class="sx-cart-in is-sector-minimal">
       <em>${esc(sec?.subtitle || "Имперская картографическая проекция")}</em>
     </div>`;
 }
@@ -360,8 +365,7 @@ export function renderFleetHelm(ctx) {
     bodyHtml = `
       <span class="sx-helm-sep" aria-hidden="true"></span>
       <div class="sx-helm-acts">
-        ${!ship.inWarp && ship.sys ? `<button type="button" data-act="helm-course" class="${coursing ? "on" : "go"}" data-tooltip="Включить режим прокладки курса (или просто кликните ПКМ по любой звезде)"><i class="fa-solid fa-route"></i>${coursing ? "Выберите звезду…" : "Проложить курс"}</button>` : ""}
-        <span class="sx-helm-tip" data-tooltip="Правый клик по любой звезде мгновенно прокладывает или меняет курс корабля; перетаскивание иконки корабля перемещает его без проверки"><i class="fa-solid fa-computer-mouse"></i>ПКМ по звезде — курс</span>
+        ${!ship.inWarp && ship.sys ? `<button type="button" data-act="helm-course" class="${coursing ? "on" : "go"}" data-tooltip="Проложить курс (также доступен ПКМ по любой звезде; перетаскивание иконки корабля перемещает его без проверки)"><i class="fa-solid fa-route"></i>${coursing ? "Выберите звезду…" : "Курс"}</button>` : ""}
       </div>`;
   }
 
@@ -424,7 +428,7 @@ export function renderLegend() {
     const cls = k === "void" ? " lg-void" : (k === "hazard" ? " lg-hazard" : (k === "territory" ? " lg-territory" : ""));
     return `<span><i class="lg-zone${cls}" style="--c:${z.color}"></i>${z.label}</span>`;
   }).join("");
-  return `<a class="sx-leg-btn ${D.legend ? "on" : ""}" data-act="legend"><i class="fa-solid fa-scroll"></i>Условные обозначения<i class="fa-solid ${D.legend ? "fa-chevron-down" : "fa-chevron-up"}"></i></a>
+  return `<a class="sx-leg-btn ${D.legend ? "on" : ""}" data-act="legend" data-tooltip="Условные обозначения карты"><i class="fa-solid fa-scroll"></i>Легенда<i class="fa-solid ${D.legend ? "fa-chevron-down" : "fa-chevron-up"}"></i></a>
     ${D.legend ? `<div class="sx-leg-body">
       <div class="sx-leg-sec"><b>Светила</b>${stars}</div>
       <div class="sx-leg-sec"><b>Специализация систем</b>${roles}</div>

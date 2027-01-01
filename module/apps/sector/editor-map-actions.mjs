@@ -50,6 +50,7 @@ export function select(kind, id) {
     D.itab[tabKey] = editing() ? "edit" : "main";
   }
   D.sel = kind ? { kind, id } : null;
+  if (kind && id) D.inspCollapsed = false;
   if (editing() && ["zone", "subsector", "sector"].includes(kind) && id) {
     D.editShape = { kind, id };
   } else if (!kind || D.editShape?.id !== id) {

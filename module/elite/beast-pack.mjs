@@ -78,15 +78,38 @@ export async function recordPackAttack(actor, targets) {
 }
 
 export async function clearLostSight() {
-  const gm = globalThis.game?.users?.activeGM;
-  if (gm && gm !== game.user) return;
-  for (const first of tokens()) {
-    const old = attacks(first);
-    if (!old.length || !first.document.isOwner) continue;
-    const next = old.filter(r => {
-      const target = tokens().find(t => tokenId(t) === r.target);
-      return r.scope === scope() && target && (r.first !== tokenId(first) || sees(first,target));
-    });
-    if (next.length !== old.length) await first.document.setFlag(ns,"beastHunt",next);
+  const g = globalThis.game;
+  if (g?.users) {
+    const gm = g.users.activeGM;
+    if (gm && gm !== g.user) return;
+    if (!gm && g.user && !g.user.isGM) {
+      const online = Array.from(g.users).filter(u => u?.active).map(u => String(u.id || "")).filter(Boolean).sort();
+      if (online.length && online[0] !== g.user.id) return;
+    }
   }
+  const all = tokens();
+  const hunters = all.filter(t => attacks(t).length > 0 && t.document?.isOwner);
+  if (!hunters.length) return;
+  const byId = new Map(all.map(t => [tokenId(t), t]));
+  const batchUpdates = [];
+  const fallback = [];
+  for (const first of hunters) {
+    const old = attacks(first);
+    const fid = tokenId(first);
+    const next = old.filter(r => {
+      const target = byId.get(r.target);
+      return r.scope === scope() && target && (r.first !== fid || sees(first, target));
+    });
+    if (next.length !== old.length) {
+      if (first.document?.id && globalThis.canvas?.scene?.updateEmbeddedDocuments) {
+        batchUpdates.push({ _id: first.document.id, [`flags.${ns}.beastHunt`]: next });
+      } else {
+        fallback.push([first.document, next]);
+      }
+    }
+  }
+  if (batchUpdates.length) {
+    await globalThis.canvas.scene.updateEmbeddedDocuments("Token", batchUpdates);
+  }
+  for (const [doc, next] of fallback) await doc.setFlag(ns, "beastHunt", next);
 }

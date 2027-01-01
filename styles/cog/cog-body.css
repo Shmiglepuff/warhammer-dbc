@@ -135,7 +135,7 @@
 .wh-cog .bcx-life .bc-life-pen { font-family: var(--cog-font-data); font-size: calc(10px + var(--wfz, 0px)); color: #ff9a8f; }
 .wh-cog .bcx-life .bc-life-ctl { grid-column: -2 / -1; display: inline-flex; gap: 2px; justify-self: end; }
 .wh-cog .bcx-life .bc-life-btn {
-  width: 18px; height: 16px; min-height: 0; padding: 0; line-height: 1; font-size: calc(11px + var(--wfz, 0px));
+  width: 22px; height: 22px; min-height: 22px; padding: 0; line-height: 1; font-size: calc(11px + var(--wfz, 0px));
   border: 1px solid rgba(var(--cr-b8924a), 0.45); border-radius: 2px;
   background: var(--c-110d07); color: var(--cog-brass-3); cursor: pointer;
 }

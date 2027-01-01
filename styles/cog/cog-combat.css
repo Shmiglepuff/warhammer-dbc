@@ -166,9 +166,9 @@
 }
 .wh-cog .wpx-sw-btn {
   display: inline-flex; align-items: center; gap: 3px;
-  height: 19px; padding: 0 6px; border-radius: 2px; cursor: pointer;
+  min-height: 22px; height: auto; padding: 2px 7px; border-radius: 2px; cursor: pointer;
   border: 1px solid rgba(var(--cr-b8924a), 0.36); background: rgba(0, 0, 0, 0.38);
-  color: #d4e0ea; font: 600 calc(10px + var(--wfz, 0px))/1 var(--cog-font-label);
+  color: #d4e0ea; font: 600 calc(10px + var(--wfz, 0px))/1.15 var(--cog-font-label);
 }
 .wh-cog .wpx-sw-btn em { font-style: normal; opacity: 0.78; color: var(--cog-amber); }
 .wh-cog .wpx-sw-btn:hover { border-color: var(--cog-amber); color: #fff5df; }
@@ -276,9 +276,9 @@
 /* Вкладка «Снаряжение»: шлем, счётчик историй, приглушённые моды шлема */
 .wh-cog .gear-helmet-btn {
   display: inline-flex; align-items: center; gap: 2px;
-  height: 18px; min-height: 0; padding: 0 5px; margin-left: 4px; border-radius: 2px;
+  min-height: 22px; height: auto; padding: 2px 7px; margin-left: 4px; border-radius: 2px;
   border: 1px solid rgba(var(--cr-5fd39a), 0.35); background: rgba(0, 0, 0, 0.35);
-  color: var(--cog-phos); font-size: calc(10px + var(--wfz, 0px)); line-height: 1; cursor: pointer;
+  color: var(--cog-phos); font-size: calc(10px + var(--wfz, 0px)); line-height: 1.15; cursor: pointer;
 }
 .wh-cog .gear-helmet-btn.is-off {
   border-color: rgba(255, 107, 87, 0.72); background: rgba(135, 24, 18, 0.48); color: #ffb3a6;

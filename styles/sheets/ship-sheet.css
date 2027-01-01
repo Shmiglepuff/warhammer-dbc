@@ -604,7 +604,7 @@
 .warhammer-dbc .ship-craft-fuel { font-size: 0.9em; color: var(--wh-panel-mid); }
 .warhammer-dbc .ship-craft-fuel-low { color: var(--wh-red); font-weight: bold; }
 .warhammer-dbc .ship-craft-prepare:hover { color: #ffffff; background: var(--wh-accent); }
-.warhammer-dbc .ship-craft-launch:hover { color: #ffffff; background: var(--c-ff8a3f); }
+.warhammer-dbc .ship-craft-launch:hover { color: #160c04; background: var(--c-ff8a3f); font-weight: 700; }
 .warhammer-dbc .ship-craft-return:hover { color: #ffffff; background: var(--c-7a6fff); }
 
 

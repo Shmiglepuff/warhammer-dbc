@@ -156,12 +156,30 @@ function notifyVoidFxListeners(payload) {
 }
 
 /** Устанавливает сокет `system.warhammer-dbc` (type: "sysVoidFx") и Hook `warhammer-dbc.voidCombatFx`. */
+const _vfxRateBySender = new Map();
+const _allowVoidFxSender = (senderId) => {
+  const now = Date.now();
+  const key = String(senderId || "_anon");
+  const list = (_vfxRateBySender.get(key) || []).filter(t => now - t < 1500);
+  if (list.length >= 6) return false;
+  list.push(now);
+  _vfxRateBySender.set(key, list);
+  return true;
+};
+
 export function installVoidFxRuntime() {
   if (!_socketWired && typeof globalThis.game?.socket?.on === "function") {
     _socketWired = true;
-    globalThis.game.socket.on(SOCK, data => {
+    globalThis.game.socket.on(SOCK, (data, senderId) => {
       if (!data || data.type !== "sysVoidFx") return;
-      if (data.senderId && globalThis.game?.user?.id && data.senderId === globalThis.game.user.id) return;
+      const g = globalThis.game;
+      const authSenderId = typeof senderId === "string" && senderId ? senderId : (data.senderId || "");
+      if (authSenderId && g?.user?.id && authSenderId === g.user.id) return;
+      if (typeof g?.users?.get === "function") {
+        const sender = authSenderId ? g.users.get(authSenderId) : null;
+        if (!sender?.isGM) return;
+      }
+      if (!_allowVoidFxSender(authSenderId)) return;
       const entry = pushVoidFx(data, performance.now());
       if (entry) { playAuspexPing(); notifyVoidFxListeners({ sysId: entry.sysId, entry, reason: "socket" }); }
     });

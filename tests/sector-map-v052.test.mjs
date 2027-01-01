@@ -52,16 +52,33 @@ function withFoundryStub(fn) {
   }
 }
 
-test("v0.5.2 Sector Preset: buildSilenceReachBlueprint целостен по структуре, перечислениям и ассетам", () => {
+test("v0.5.2 Sector Preset: buildSilenceReachBlueprint целостен по структуре, органической геометрии, перечислениям и ассетам", () => {
   const bp = withFoundryStub(() => buildSilenceReachBlueprint());
   assert.equal(bp.sector.name, "Предел Безмолвия");
-  assert.equal(bp.subsectors.length, 4);
-  assert.equal(bp.zones.length, 7);
+  assert.equal(bp.width, 2400);
+  assert.equal(bp.height, 2100);
+  assert.equal(bp.subsectors.length, 6);
+  assert.equal(bp.zones.length, 10);
   assert.ok(bp.zones.some(z => z.gmOnly), "Должна быть скрытая ГМ-зона опасности");
-  assert.equal(bp.labels.length, 4);
-  assert.equal(bp.systems.length, 19);
-  assert.equal(bp.routes.length, 26);
-  assert.ok(bp.routes.filter(r => r[4]).length >= 3, "В пресете должны быть скрытые ГМ-маршруты");
+  assert.equal(bp.labels.length, 6);
+  assert.equal(bp.systems.length, 27);
+  assert.equal(bp.routes.length, 40);
+  assert.ok(bp.routes.filter(r => r[4]).length >= 6, "В пресете должны быть скрытые ГМ-маршруты");
+
+  // Все системы обязаны лежать строго внутри органического контура сектора и своего субсектора
+  const subByName = new Map(bp.subsectors.map(sb => [sb.name, sb]));
+  for (const s of bp.systems) {
+    assert.ok(inPoly(s.pos, bp.sector.poly), `Система ${s.name} должна лежать внутри контура сектора`);
+    const sb = subByName.get(s.region);
+    assert.ok(sb && inPoly(s.pos, sb.poly), `Система ${s.name} должна лежать внутри субсектора ${s.region}`);
+  }
+  for (let i = 0; i < bp.subsectors.length; i++) {
+    for (let j = i + 1; j < bp.subsectors.length; j++) {
+      const a = bp.subsectors[i].labelPos, b = bp.subsectors[j].labelPos;
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      assert.ok(d >= 320, `Подписи субсекторов ${bp.subsectors[i].name} и ${bp.subsectors[j].name} слишком близко (${d.toFixed(0)}px)`);
+    }
+  }
 
   const sysKeys = new Set(bp.systems.map(s => s.key));
   for (const r of bp.routes) {

@@ -515,15 +515,15 @@ void main() {
   float sweepAng = fract((ang - uTime * 0.18) / 6.2831853);
   float sweepWedge = smoothstep(0.84, 0.985, sweepAng) * (1.0 - smoothstep(0.985, 1.0, sweepAng)) * (1.0 - smoothstep(rOuter * 0.92, rBezel + 12.0, r));
 
-  float rings = ring0 * 0.18 + ring1 * 0.20 + ring2 * 0.22 + ring3 * 0.22 + ringOuter * 0.34 + ringBezel * 0.28;
-  float bezelGlow = bandMask * 0.045 * plateCut;
-  float alpha = (rings + bezelGlow + fineTicks * 0.24 + spokes * 0.14 + majRimBand * spokeLine * isMajTick * 0.26 + (axisX + axisZ) * 0.18 + lnMaj * 0.04 + sweepWedge * 0.085) * radFade;
+  float rings = ring0 * 0.065 + ring1 * 0.075 + ring2 * 0.085 + ring3 * 0.095 + ringOuter * 0.30 + ringBezel * 0.26;
+  float bezelGlow = bandMask * 0.038 * plateCut;
+  float alpha = (rings + bezelGlow + fineTicks * 0.22 + spokes * 0.055 + majRimBand * spokeLine * isMajTick * 0.24 + (axisX + axisZ) * 0.085 + lnMaj * 0.018 + sweepWedge * 0.065) * radFade;
   float grazing = smoothstep(0.02, 0.28, -rd.y);
   alpha *= grazing;
   if (alpha < 0.002) discard;
 
-  vec3 astroCol = mix(uGridColor, vec3(0.56, 0.78, 0.92), 0.52);
-  outColor = vec4(astroCol * alpha * 1.22, clamp(alpha, 0.0, 0.85));
+  vec3 astroCol = mix(uGridColor, vec3(0.56, 0.78, 0.92), 0.44);
+  outColor = vec4(astroCol * alpha * 1.12, clamp(alpha, 0.0, 0.80));
 }
 `;
 

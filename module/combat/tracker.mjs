@@ -646,8 +646,17 @@ export function registerTracker() {
     }
     scheduleTurnDock();
   });
-  // Раны/состояния/ОД участника боя меняются — обновить трекер.
-  Hooks.on("updateActor", (actor) => { if (inCombat(actor)) rerender(); });
+  // Раны/состояния/ОД участника боя меняются — обновить трекер (игнорируем несвязанные флаги вроде заметок/кэша).
+  const _affectsTracker = (ch) => {
+    if (!ch || typeof ch !== "object") return true;
+    if ("name" in ch || "img" in ch) return true;
+    const s = ch.system;
+    if (s && ("wounds" in s || "structure" in s || "magnitude" in s || "fatigue" in s || "conditions" in s || "aiming" in s || "defensiveStance" in s || "actionPoints" in s || "reactions" in s || "hull" in s)) return true;
+    const wf = ch.flags?.[SYS];
+    if (wf && ("turnBudget" in wf || "overwatch" in wf || "shaken" in wf || "aeternumEffects" in wf || "hiddenName" in wf)) return true;
+    return false;
+  };
+  Hooks.on("updateActor", (actor, change) => { if (inCombat(actor) && _affectsTracker(change)) rerender(); });
   Hooks.on("updateCombatant", () => rerender());
   for (const h of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) Hooks.on(h, (eff) => { if (inCombat(eff.parent)) rerender(); });
   Hooks.on("updateItem", (item) => { if ((item.type === "weapon" || item.type === "component") && inCombat(item.parent)) rerender(); });

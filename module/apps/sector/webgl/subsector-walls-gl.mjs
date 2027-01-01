@@ -40,25 +40,37 @@ uniform float uCamDist;
 out vec4 outColor;
 
 void main() {
-  float distFade = mix(0.28, 1.0, smoothstep(280.0, 900.0, uCamDist));
-  float topRail = smoothstep(0.968, 0.996, vUv.y);
-  float baseRail = (1.0 - smoothstep(0.0, 0.032, vUv.y)) * step(0.36, fract(vUv.x * 0.045));
-  float midBand = pow(max(1e-4, vUv.y), 2.2) * 0.16 + pow(max(1e-4, 1.0 - vUv.y), 3.0) * 0.10 + 0.035;
-  float scan = 0.88 + 0.12 * sin(vUv.y * 54.0 - uTime * 1.4);
-  float sweep = 0.88 + 0.12 * sin(vUv.x * 0.018 - uTime * 0.65);
-  float curtain = midBand * scan * sweep;
-  float hiGain = 1.0 + vHi * 0.44;
+  float distFade = mix(0.42, 1.0, smoothstep(260.0, 950.0, uCamDist));
+  float baseFill = 0.048 + vHi * 0.078;
+  // Плоская приземлённая заливка территории субсектора (vUv.y < -0.5)
+  if (vUv.y < -0.5) {
+    float fillA = baseFill * distFade;
+    if (fillA < 0.003) discard;
+    outColor = vec4(vColor * (0.90 + vHi * 0.30), fillA);
+    return;
+  }
 
-  vec3 glassCol = vColor * (curtain * 0.88 + baseRail * 0.52);
-  vec3 railCol = mix(vColor * 1.38, vec3(0.96, 0.98, 1.0), 0.36) * 1.32;
-  vec3 col = mix(glassCol * 1.08, railCol, topRail * 0.92) * hiGain * distFade;
-  float alpha = clamp((curtain * 0.62 + topRail * 0.88 + baseRail * 0.44) * hiGain * distFade, 0.0, 0.92);
-  if (alpha < 0.005) discard;
-  outColor = vec4(col, alpha);
+  // Бесшовный переход от baseFill на внутреннем крае (vUv.y = 0) к чёткой цветной кромке (vUv.y = 1)
+  float edgeLine = smoothstep(0.90, 0.985, vUv.y);
+  float innerRim = smoothstep(0.55, 0.92, vUv.y) * (1.0 - edgeLine * 0.45);
+  float grad = pow(clamp(vUv.y, 0.0, 1.0), 2.15) * (0.16 + vHi * 0.14);
+  float subtlePulse = 0.96 + 0.04 * sin(vUv.x * 0.010 - uTime * 0.42);
+  float hiGain = 1.0 + vHi * 0.42;
+
+  vec3 lineCol = mix(vColor * 1.18, vec3(0.96, 0.94, 0.88), 0.18);
+  vec3 col = mix(vColor * 0.92, lineCol, clamp(edgeLine + innerRim * 0.48, 0.0, 1.0));
+  float alpha = clamp((baseFill + grad + innerRim * (0.12 + vHi * 0.10) + edgeLine * (0.62 + vHi * 0.28)) * subtlePulse * distFade, 0.0, 0.92);
+  if (alpha < 0.004) discard;
+  outColor = vec4(col * hiGain, alpha);
 }
 `;
 
-/** Строит сглаженный замкнутый Catmull-Rom сплайн по вершинам многоугольника. */
+/**
+ * Сглаживает замкнутый многоугольник методом ограниченного скругления углов
+ * (квадратичная дуга Безье внутри выпуклой оболочки каждых 3 вершин).
+ * Гарантирует 0 вылетов/петель на острых и вогнутых стыках и строго сохраняет
+ * параллельность общих границ соседних субсекторов.
+ */
 export function buildSmoothClosedSpline(poly, subdiv = 7) {
   if (!Array.isArray(poly) || poly.length < 3) return [];
   const n = poly.length;
@@ -68,27 +80,136 @@ export function buildSmoothClosedSpline(poly, subdiv = 7) {
     const p0 = poly[(i - 1 + n) % n];
     const p1 = poly[i];
     const p2 = poly[(i + 1) % n];
-    const p3 = poly[(i + 2) % n];
+    const dPrev = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const dNext = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const rad = Math.min(dPrev * 0.28, dNext * 0.28, 48);
+    const ax = dPrev > 1e-4 ? p1[0] + ((p0[0] - p1[0]) / dPrev) * rad : p1[0];
+    const ay = dPrev > 1e-4 ? p1[1] + ((p0[1] - p1[1]) / dPrev) * rad : p1[1];
+    const bx = dNext > 1e-4 ? p1[0] + ((p2[0] - p1[0]) / dNext) * rad : p1[0];
+    const by = dNext > 1e-4 ? p1[1] + ((p2[1] - p1[1]) / dNext) * rad : p1[1];
+    const denom = Math.max(1, steps - 1);
     for (let s = 0; s < steps; s++) {
-      const t = s / steps;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      const x = 0.5 * (
-        (2 * p1[0])
-        + (-p0[0] + p2[0]) * t
-        + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
-        + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3
-      );
-      const y = 0.5 * (
-        (2 * p1[1])
-        + (-p0[1] + p2[1]) * t
-        + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
-        + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3
-      );
+      const t = s / denom;
+      const omt = 1 - t;
+      const x = omt * omt * ax + 2 * omt * t * p1[0] + t * t * bx;
+      const y = omt * omt * ay + 2 * omt * t * p1[1] + t * t * by;
       out.push([x, y]);
     }
   }
   return out;
+}
+
+/** Вычисляет знак обхода многоугольника (2 * signedArea в координатах атласа X→вправо, Y→вниз). */
+function signedPolyArea2(pts) {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    a += p[0] * q[1] - q[0] * p[1];
+  }
+  return a;
+}
+
+/** Смещает замкнутый контур внутрь по митер-нормалям с защитой от складок и инверсий на острых углах. */
+function offsetClosedLoopInward(pts, distPx) {
+  const n = pts.length;
+  if (n < 3) return pts;
+  const sign = signedPolyArea2(pts) >= 0 ? 1 : -1;
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i - 1 + n) % n];
+    const curr = pts[i];
+    const next = pts[(i + 1) % n];
+    let dx1 = curr[0] - prev[0], dy1 = curr[1] - prev[1];
+    let dx2 = next[0] - curr[0], dy2 = next[1] - curr[1];
+    const l1 = Math.hypot(dx1, dy1) || 1;
+    const l2 = Math.hypot(dx2, dy2) || 1;
+    dx1 /= l1; dy1 /= l1;
+    dx2 /= l2; dy2 /= l2;
+    const nx1 = -dy1 * sign, ny1 = dx1 * sign;
+    const nx2 = -dy2 * sign, ny2 = dx2 * sign;
+    let mx = nx1 + nx2, my = ny1 + ny2;
+    const ml = Math.hypot(mx, my);
+    if (ml < 1e-4) {
+      mx = nx1; my = ny1;
+    } else {
+      mx /= ml; my /= ml;
+    }
+    const cosHalf = Math.max(0.55, mx * nx1 + my * ny1);
+    const miter = Math.min(distPx * 1.32, distPx / cosHalf);
+    out[i] = [curr[0] + mx * miter, curr[1] + my * miter];
+  }
+  // Убираем возможные локальные складки на крутых дугах (если внутренний сегмент развернулся против внешнего)
+  for (let pass = 0; pass < 3; pass++) {
+    let fixed = false;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const ex = pts[j][0] - pts[i][0], ey = pts[j][1] - pts[i][1];
+      const ix = out[j][0] - out[i][0], iy = out[j][1] - out[i][1];
+      if (ex * ix + ey * iy < 0) {
+        const midX = (out[i][0] + out[j][0]) * 0.5;
+        const midY = (out[i][1] + out[j][1]) * 0.5;
+        out[i] = [midX, midY];
+        out[j] = [midX, midY];
+        fixed = true;
+      }
+    }
+    if (!fixed) break;
+  }
+  return out;
+}
+
+/** Триангуляция простого (в том числе вогнутого) 2D-полигона методом отсечения ушей. */
+function triangulateSimplePoly(rawPts) {
+  if (!Array.isArray(rawPts) || rawPts.length < 3) return [];
+  // Убираем дублирующиеся соседние точки
+  const pts = [];
+  for (let i = 0; i < rawPts.length; i++) {
+    const p = rawPts[i];
+    const prev = pts[pts.length - 1];
+    if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 0.5) pts.push(p);
+  }
+  if (pts.length >= 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) <= 0.5) {
+    pts.pop();
+  }
+  if (pts.length < 3) return [];
+  // Нормализуем обход к положительному signedPolyArea2
+  const idx = pts.map((_, i) => i);
+  if (signedPolyArea2(pts) < 0) idx.reverse();
+
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const ptInTri = (p, a, b, c) => {
+    const c1 = cross(a, b, p), c2 = cross(b, c, p), c3 = cross(c, a, p);
+    return c1 >= -1e-4 && c2 >= -1e-4 && c3 >= -1e-4;
+  };
+
+  const tris = [];
+  let guard = idx.length * idx.length + 16;
+  while (idx.length > 3 && guard-- > 0) {
+    let clipped = false;
+    const m = idx.length;
+    for (let i = 0; i < m; i++) {
+      const ia = idx[(i - 1 + m) % m];
+      const ib = idx[i];
+      const ic = idx[(i + 1) % m];
+      const a = pts[ia], b = pts[ib], c = pts[ic];
+      if (cross(a, b, c) <= 1e-4) continue;
+      let hasInside = false;
+      for (let k = 0; k < m; k++) {
+        const ik = idx[k];
+        if (ik === ia || ik === ib || ik === ic) continue;
+        if (ptInTri(pts[ik], a, b, c)) { hasInside = true; break; }
+      }
+      if (!hasInside) {
+        tris.push(a, b, c);
+        idx.splice(i, 1);
+        clipped = true;
+        break;
+      }
+    }
+    if (!clipped) break;
+  }
+  if (idx.length === 3) tris.push(pts[idx[0]], pts[idx[1]], pts[idx[2]]);
+  return tris;
 }
 
 export class SubsectorWallsGL {
@@ -156,37 +277,49 @@ export class SubsectorWallsGL {
     }
 
     const wall = [];
-    const wallScale = Math.max(1.0, Math.min(4.2, Math.sqrt(Math.max(cw, ch) / 2000) * 1.15 - 0.15));
+    const scaleF = Math.max(1.0, Math.min(3.6, Math.sqrt(Math.max(cw, ch) / 2000)));
+    const insetPx = 10.0 * scaleF;
 
     for (let si = 0; si < subs.length; si++) {
       const sb = subs[si];
-      const spline = buildSmoothClosedSpline(sb.poly, 7);
+      const spline = buildSmoothClosedSpline(sb.poly, 6);
       if (spline.length < 3) continue;
       const hi = (sb.id === selSubId || sb.id === hovSubId) ? 1.0 : 0.0;
-      const wallH = (hi > 0.5 ? 54.0 : 46.0) * wallScale;
+      const bandW = (hi > 0.5 ? 44.0 : 34.0) * scaleF;
       const [r0, g0, b0] = hexToRgb01(sb.color || "#66b2ff", [0.40, 0.70, 1.0]);
-      // Насыщаем базовый цвет голограммы субсектора
-      const r = Math.min(1.0, r0 * 1.12 + 0.06);
-      const g = Math.min(1.0, g0 * 1.12 + 0.06);
-      const b = Math.min(1.0, b0 * 1.12 + 0.06);
+      // Чистый, насыщенный цвет региона без выбеленной дымки
+      const r = Math.min(1.0, r0 * 1.08 + 0.04);
+      const g = Math.min(1.0, g0 * 1.08 + 0.04);
+      const b = Math.min(1.0, b0 * 1.08 + 0.04);
 
-      const pts = spline.map(p => [p[0] - cw * 0.5, p[1] - ch * 0.5]);
+      const outerLoop = offsetClosedLoopInward(spline, insetPx);
+      const innerLoop = offsetClosedLoopInward(outerLoop, bandW);
+      const outPts = outerLoop.map(p => [p[0] - cw * 0.5, p[1] - ch * 0.5]);
+      const inPts = innerLoop.map(p => [p[0] - cw * 0.5, p[1] - ch * 0.5]);
 
+      // 1. Плоская приземлённая (y = 0) заливка внутренней площади субсектора
+      const fillTris = triangulateSimplePoly(inPts);
+      for (let ti = 0; ti < fillTris.length; ti++) {
+        const p = fillTris[ti];
+        wall.push(p[0], 0.0, p[1], r, g, b, 0.0, -1.0, hi);
+      }
+
+      // 2. Плоская приземлённая (y = 0) лента границы субсектора с мягким свечением внутрь региона
       let cumDist = 0;
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[i];
-        const next = pts[(i + 1) % pts.length];
-        const segLen = Math.hypot(next[0] - a[0], next[1] - a[1]);
+      for (let i = 0; i < outPts.length; i++) {
+        const j = (i + 1) % outPts.length;
+        const aOut = outPts[i], bOut = outPts[j];
+        const aIn = inPts[i], bIn = inPts[j];
+        const segLen = Math.hypot(bOut[0] - aOut[0], bOut[1] - aOut[1]);
         const nextDist = cumDist + segLen;
 
-        // Вертикальная 3D голографическая завеса (без облачного дыма по площади субсектора)
         wall.push(
-          a[0], 0.0, a[1], r, g, b, cumDist, 0.0, hi,
-          next[0], 0.0, next[1], r, g, b, nextDist, 0.0, hi,
-          next[0], wallH, next[1], r, g, b, nextDist, 1.0, hi,
-          a[0], 0.0, a[1], r, g, b, cumDist, 0.0, hi,
-          next[0], wallH, next[1], r, g, b, nextDist, 1.0, hi,
-          a[0], wallH, a[1], r, g, b, cumDist, 1.0, hi
+          aIn[0], 0.0, aIn[1], r, g, b, cumDist, 0.0, hi,
+          bIn[0], 0.0, bIn[1], r, g, b, nextDist, 0.0, hi,
+          bOut[0], 0.0, bOut[1], r, g, b, nextDist, 1.0, hi,
+          aIn[0], 0.0, aIn[1], r, g, b, cumDist, 0.0, hi,
+          bOut[0], 0.0, bOut[1], r, g, b, nextDist, 1.0, hi,
+          aOut[0], 0.0, aOut[1], r, g, b, cumDist, 1.0, hi
         );
         cumDist = nextDist;
       }
@@ -207,7 +340,7 @@ export class SubsectorWallsGL {
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const pw = this.wallProg;
     gl.useProgram(pw.prog);
     gl.bindVertexArray(this.wallVao);

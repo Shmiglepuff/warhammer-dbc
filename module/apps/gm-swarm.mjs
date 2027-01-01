@@ -3,6 +3,7 @@
 // массовый урон/состояние по выделенным токенам, авто-нумерация и ±HP вариация.
 
 import { NS, esc } from "../helpers/html.mjs";
+import { batchUpdateActors } from "../helpers/batch-update.mjs";
 import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { evalTest } from "../helpers/test.mjs";
 import { chatMode, applyChatMode, _degWord, actorItemsArray } from "../helpers/utils.mjs";
@@ -355,6 +356,8 @@ export async function applyBatchDamageOrCondition({
   const condMeta = BATCH_CONDITIONS.find(c => c.key === key);
   const affectedNames = [];
 
+  const batchEntries = [];
+  const metaByActor = new Map();
   for (const tok of list) {
     const actor = tok?.actor ?? tok?.document?.actor ?? tok;
     if (!actor || typeof actor.update !== "function") continue;
@@ -366,9 +369,12 @@ export async function applyBatchDamageOrCondition({
       const current = Number(actor.system?.conditions?.[field]) || 0;
       patch[`system.conditions.${field}`] = remove ? 0 : Math.max(current, condMeta?.hasRounds ? roundsNum : 1);
     }
-    const updated = await actor.update(patch);
-    if (updated === null || (!updated && actor._source)) continue;
-    const nm = String(tok?.name || tok?.document?.name || actor.name || "Токен");
+    batchEntries.push({ actor, patch });
+    metaByActor.set(actor, String(tok?.name || tok?.document?.name || actor.name || "Токен"));
+  }
+  const updatedActors = await batchUpdateActors(batchEntries);
+  for (const actor of updatedActors) {
+    const nm = metaByActor.get(actor) || actor.name || "Токен";
     affectedNames.push(nm);
     results.push({ actorId: actor.id || "", name: nm, conditionKey: key, active: !remove });
   }
@@ -406,14 +412,14 @@ export async function applyBatchTokenVariation(tokens = null, opts = {}) {
     await scene.updateEmbeddedDocuments("Token", nameUpdates);
   }
 
-  let hpUpdatedCount = 0;
+  const hpBatch = [];
   for (let i = 0; i < list.length; i++) {
     const actor = list[i]?.actor ?? list[i]?.document?.actor ?? null;
     const item = plan[i];
     if (!actor || !item || item.isLinked || item.deltaMax === 0 || typeof actor.update !== "function") continue;
-    await actor.update({ "system.wounds.max": item.newWoundsMax, "system.wounds.value": item.newWoundsVal });
-    hpUpdatedCount += 1;
+    hpBatch.push({ actor, patch: { "system.wounds.max": item.newWoundsMax, "system.wounds.value": item.newWoundsVal } });
   }
+  const hpUpdatedCount = (await batchUpdateActors(hpBatch)).length;
 
   globalThis.ui?.notifications?.info?.(`Обновлено токенов: ${plan.length}${hpUpdatedCount ? ` (вариация HP: ${hpUpdatedCount})` : ""}.`);
   return { ok: true, updatedCount: plan.length, hpUpdatedCount, plan };

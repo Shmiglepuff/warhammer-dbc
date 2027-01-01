@@ -7,6 +7,7 @@ import {
 import { rollTest, testOpts } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
+import { batchUpdateActors } from "../../helpers/batch-update.mjs";
 import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 import {
   loadCommandSquads, canManageSquad, mutateSquad, patchMember,
@@ -250,13 +251,15 @@ export async function triggerFieldExecution(squadId, victimActorRef) {
   const vic = resolveCmdActor(victimActorRef);
   if (!cmd) return null;
   const relayRefs = [];
+  const localBatch = [];
   for (const m of sq.members || []) {
     if (memberMatchesActor(m, vic || victimActorRef)) continue;
     const a = resolveCmdActor(m);
     if (!a?.system?.conditions?.pinned) continue;
-    if (game.user.isGM || a.isOwner) await a.update({ "system.conditions.pinned": false });
+    if (game.user.isGM || a.isOwner) localBatch.push({ actor: a, patch: { "system.conditions.pinned": false } });
     else relayRefs.push(m.actorUuid || m.actorId);
   }
+  if (localBatch.length) await batchUpdateActors(localBatch);
   if (relayRefs.length && game.users?.activeGM) {
     await sendGmRequest("whCommandActorOp", { op: "clearPinned", squadId, actorRefs: relayRefs, actorIds: relayRefs });
   }

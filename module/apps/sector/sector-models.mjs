@@ -67,7 +67,16 @@ export const SILENCE_REACH_BODY_MODEL_BY_NAME = Object.freeze({
   "Костяной Причал":              "outpost-asteroid",  // bone_berth
   "Шпиль Чёрной Слезы":           "gate-webway",       // shadow_gate (masked)
   "Бастион Освежёванных":         "bastion-defense",   // shadow_gate
-  "База Меков «Громыхало»":       "outpost-asteroid"   // dusk_shard
+  "База Меков «Громыхало»":       "outpost-asteroid",  // dusk_shard
+  // V. Новые рубежи органического Предела Безмолвия
+  "Скиталец «Железный Плач»":     "cruiser-wreck",     // sorrow_ridge
+  "Орбитальная Обитель «Бдение»": "bastion-defense",   // ionas_crown
+  "Якорная «Зубная Дуга»":        "outpost-asteroid",  // corsair_reef
+  "Мерцающий Призрак Врат":       "gate-webway",       // corsair_reef
+  "Орбитальный Сифон «Прометей-IX»": "dock-void",      // ash_siphon
+  "Звёздная Крепость «Бастион Утра»": "fortress-naval", // rift_fang
+  "Форт-Таможня «Западные Врата»": "dock-tithe",       // dusk_bastion
+  "Флагман-Скиталец «Несокрушимая Вера»": "cruiser-wreck" // aegis_graveyard
 });
 
 export const SILENCE_REACH_MODEL_BY_KEY = Object.freeze({
@@ -89,7 +98,15 @@ export const SILENCE_REACH_MODEL_BY_KEY = Object.freeze({
   maw_of_silence:    null,
   bone_berth:        "outpost-asteroid",
   shadow_gate:       null,
-  dusk_shard:        null
+  dusk_shard:        null,
+  sorrow_ridge:      "cruiser-wreck",
+  ionas_crown:       null,
+  silence_obelisk:   null,
+  corsair_reef:      "outpost-asteroid",
+  ash_siphon:        "dock-void",
+  rift_fang:         "fortress-naval",
+  dusk_bastion:      null,
+  aegis_graveyard:   "cruiser-wreck"
 });
 
 export const ROLE_MODEL_FALLBACK = Object.freeze({

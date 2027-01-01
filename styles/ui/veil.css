@@ -55,8 +55,8 @@
 }
 .wh-veil-app .wv-tab:hover { color: var(--wv-text); background: rgba(var(--cr-b477ff), 0.08); }
 .wh-veil-app .wv-tab.on {
-  color: var(--c-0a0714); background: linear-gradient(180deg, var(--wv-tier), color-mix(in srgb, var(--wv-tier) 60%, #000000));
-  border-color: var(--wv-line); box-shadow: 0 0 14px -2px var(--wv-tier);
+  color: var(--c-0a0714); background: linear-gradient(180deg, var(--wv-tier), color-mix(in srgb, var(--wv-tier) 78%, #000000));
+  border-color: var(--wv-line); box-shadow: 0 0 14px -2px var(--wv-tier); font-weight: 700;
 }
 
 .wh-veil-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px; }

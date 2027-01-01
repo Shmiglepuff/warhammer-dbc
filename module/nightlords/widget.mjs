@@ -5,6 +5,7 @@
 //  игроки с Повелителем Ночи создают и тратят Ужас через сокет активного ГМа.
 // ════════════════════════════════════════════════════════════════════════
 import { evalTest, testOpts } from "../helpers/test.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { LIGHT, sceneState, terrorTier, nightOp, nlData, nlCulture, myActor, esc, hasTalent, SYS } from "./core.mjs";
@@ -77,6 +78,7 @@ function html() {
 export function refreshNightWidget() {
   let el = document.getElementById("wh-nl-widget");
   if (!visible()) { el?._endDrag?.(); el?.remove(); return; }
+  void ensureStyle("nightlords");
   const fresh = !el;
   if (!el) {
     el = document.createElement("div"); el.id = "wh-nl-widget";
@@ -294,6 +296,7 @@ export function refreshFearHud() {
     el?.remove();
     return;
   }
+  void ensureStyle("nightlords");
   const fresh = !el;
   if (!el) {
     el = document.createElement("div");

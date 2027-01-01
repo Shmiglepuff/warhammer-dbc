@@ -110,9 +110,9 @@ export const D = {
   overlay: "normal", ruler: false, rulerFrom: null, rulerTo: null, // слои карты и дальномер
   ptab: "bal", psel: null, pdynEdit: false, legend: false,    // совместимость, легенда
   engine: "hololith", holoPaused: false, holoTacMode: false, // движок карты: "hololith" | "classic", тактический режим мостика
-  archiveOpen: true, archiveMode: "all", archiveQ: "", archiveSub: "", archiveRole: "", archiveObjCat: "", // левый «Архивный индекс»
-  inspWide: false, inspCollapsed: false,                      // расширенный / свёрнутый режим досье
-  layersOpen: false, eraId: "",                               // поповер слоёв и выбранная эпоха просмотра
+  archiveOpen: false, archiveMode: "all", archiveQ: "", archiveSub: "", archiveRole: "", archiveObjCat: "", // левый «Архивный индекс» (свёрнут по умолчанию ради карты)
+  inspWide: false, inspCollapsed: true,                       // правое досье (свёрнуто на старте, раскрывается по клику на объект)
+  layersOpen: false, eraId: "",                               // поповер «Вид и слои» и выбранная эпоха просмотра
   layers: { routes: true, labels: true, subsectors: true, zones: true, grid: true, ships: true }
 };
 export const PROT_ZOOM_MIN = 0.75;
@@ -141,6 +141,8 @@ try {
   if (savedEng === "classic" || savedEng === "hololith") D.engine = savedEng;
   const savedArch = localStorage.getItem("wh-sector-archive");
   if (savedArch === "0" || savedArch === "1") D.archiveOpen = savedArch === "1";
+  const savedInsp = localStorage.getItem("wh-sector-insp");
+  if (savedInsp === "0" || savedInsp === "1") D.inspCollapsed = savedInsp === "0";
   const savedPZ = localStorage.getItem("wh-sector-prot-zoom");
   if (savedPZ != null && savedPZ !== "") D.protZoom = clampProtZoom(savedPZ);
   D.holoTacMode = localStorage.getItem("wh-holo-tac") === "1";
@@ -403,17 +405,26 @@ export function atlas() {
   return readAtlasFromEnvelope(env, id);
 }
 
-/** Сохранить атлас в конверт v3 (по умолчанию — активный сектор). */
-export async function saveAtlas(A, { atlasId = activeAtlasId(), metaPatch = null } = {}) {
-  if (!game.user?.isGM) return;
-  const raw = rawEnvelope();
-  const targetId = atlasId || raw?._primaryMeta?.id || PRIMARY_ID;
-  const next = writeAtlasIntoEnvelope(raw, targetId, A, metaPatch);
-  await game.settings.set(NS, KEY, next);
+let _atlasWriteQueue = Promise.resolve();
+function _enqueueAtlasWrite(fn) {
+  const next = _atlasWriteQueue.catch(() => {}).then(fn);
+  _atlasWriteQueue = next.catch(() => {});
+  return next;
+}
+
+/** Сохранить атлас в конверт v3 (по умолчанию — активный сектор, сериализовано очередью). */
+export function saveAtlas(A, { atlasId = activeAtlasId(), metaPatch = null } = {}) {
+  if (!game.user?.isGM) return Promise.resolve();
+  return _enqueueAtlasWrite(async () => {
+    const raw = rawEnvelope();
+    const targetId = atlasId || raw?._primaryMeta?.id || PRIMARY_ID;
+    const next = writeAtlasIntoEnvelope(raw, targetId, A, metaPatch);
+    await game.settings.set(NS, KEY, next);
+  });
 }
 
 /** Сохранить атлас в конкретный слот по id. */
-export async function saveAtlasById(id, A, metaPatch = null) {
+export function saveAtlasById(id, A, metaPatch = null) {
   return saveAtlas(A, { atlasId: id, metaPatch });
 }
 
@@ -427,9 +438,12 @@ export const rid = () => foundry.utils.randomID(10);
 /** Создать новый независимый сектор, переключиться на него и обновить UI. */
 export async function createSectorAtlas(opts = {}) {
   if (!game.user?.isGM) return null;
-  const raw = rawEnvelope();
-  const { raw: next, id } = createAtlasInEnvelope(raw, { ...opts, id: opts.id || rid() });
-  await game.settings.set(NS, KEY, next);
+  const id = await _enqueueAtlasWrite(async () => {
+    const raw = rawEnvelope();
+    const { raw: next, id: createdId } = createAtlasInEnvelope(raw, { ...opts, id: opts.id || rid() });
+    await game.settings.set(NS, KEY, next);
+    return createdId;
+  });
   setActiveAtlas(id);
   CB.refresh();
   return id;
@@ -438,58 +452,62 @@ export async function createSectorAtlas(opts = {}) {
 /** Удалить сектор из конверта (акторы систем и кораблей в мире сохраняются). */
 export async function deleteSectorAtlas(id = activeAtlasId()) {
   if (!game.user?.isGM) return false;
-  const raw = rawEnvelope();
-  const entries = listAtlasEntries(raw, { isGM: true, defaultName: defaultSectorName() });
-  if (entries.length <= 1) {
-    ui.notifications?.warn("Нельзя удалить единственный сектор в мире.");
-    return false;
-  }
-  const deletedAtlas = (id === (raw?._primaryMeta?.id || PRIMARY_ID)) ? raw : (raw?._extra?.[id] || raw?.atlases?.[id]);
-  const deletedSubNames = new Set(
-    (Array.isArray(deletedAtlas?.subsectors) ? deletedAtlas.subsectors : [])
-      .map(sb => String(sb?.name || "").trim())
-      .filter(Boolean)
-  );
-  const next = deleteAtlasFromEnvelope(raw, id);
-  await game.settings.set(NS, KEY, next);
-  if (deletedSubNames.size) {
-    const kept = new Set();
-    const scan = (a) => {
-      if (!Array.isArray(a?.subsectors)) return;
-      for (const sb of a.subsectors) {
-        const n = String(sb?.name || "").trim();
-        if (n) kept.add(n);
-      }
-    };
-    scan(next);
-    const keptExtra = next?._extra || next?.atlases;
-    if (keptExtra && typeof keptExtra === "object") {
-      for (const a of Object.values(keptExtra)) scan(a);
+  return _enqueueAtlasWrite(async () => {
+    const raw = rawEnvelope();
+    const entries = listAtlasEntries(raw, { isGM: true, defaultName: defaultSectorName() });
+    if (entries.length <= 1) {
+      ui.notifications?.warn("Нельзя удалить единственный сектор в мире.");
+      return false;
     }
-    const prevRegs = Array.isArray(game.settings.get(NS, "regions")) ? game.settings.get(NS, "regions") : [];
-    const nextRegs = [...new Set(
-      prevRegs.map(x => String(x || "").trim()).filter(x => x && (!deletedSubNames.has(x) || kept.has(x)))
-    )].sort((a, b) => a.localeCompare(b, "ru"));
-    await game.settings.set(NS, "regions", nextRegs);
-  }
-  const nextId = resolveActiveAtlasId(next, "", { isGM: true });
-  setActiveAtlas(nextId);
-  const nextPri = listAtlasEntries(next, { isGM: true, defaultName: defaultSectorName() }).find(e => e.primary);
-  if (nextPri?.name) await game.settings.set(NS, "defaultSector", nextPri.name);
-  CB.refresh();
-  return true;
+    const deletedAtlas = (id === (raw?._primaryMeta?.id || PRIMARY_ID)) ? raw : (raw?._extra?.[id] || raw?.atlases?.[id]);
+    const deletedSubNames = new Set(
+      (Array.isArray(deletedAtlas?.subsectors) ? deletedAtlas.subsectors : [])
+        .map(sb => String(sb?.name || "").trim())
+        .filter(Boolean)
+    );
+    const next = deleteAtlasFromEnvelope(raw, id);
+    await game.settings.set(NS, KEY, next);
+    if (deletedSubNames.size) {
+      const kept = new Set();
+      const scan = (a) => {
+        if (!Array.isArray(a?.subsectors)) return;
+        for (const sb of a.subsectors) {
+          const n = String(sb?.name || "").trim();
+          if (n) kept.add(n);
+        }
+      };
+      scan(next);
+      const keptExtra = next?._extra || next?.atlases;
+      if (keptExtra && typeof keptExtra === "object") {
+        for (const a of Object.values(keptExtra)) scan(a);
+      }
+      const prevRegs = Array.isArray(game.settings.get(NS, "regions")) ? game.settings.get(NS, "regions") : [];
+      const nextRegs = [...new Set(
+        prevRegs.map(x => String(x || "").trim()).filter(x => x && (!deletedSubNames.has(x) || kept.has(x)))
+      )].sort((a, b) => a.localeCompare(b, "ru"));
+      await game.settings.set(NS, "regions", nextRegs);
+    }
+    const nextId = resolveActiveAtlasId(next, "", { isGM: true });
+    setActiveAtlas(nextId);
+    const nextPri = listAtlasEntries(next, { isGM: true, defaultName: defaultSectorName() }).find(e => e.primary);
+    if (nextPri?.name) await game.settings.set(NS, "defaultSector", nextPri.name);
+    CB.refresh();
+    return true;
+  });
 }
 
 /** Назначить указанный сектор основным (top-level в конверте). */
 export async function setPrimarySectorAtlas(id = activeAtlasId()) {
   if (!game.user?.isGM) return false;
-  const raw = rawEnvelope();
-  const next = setPrimaryAtlasInEnvelope(raw, id);
-  await game.settings.set(NS, KEY, next);
-  const pri = listAtlasEntries(next, { isGM: true, defaultName: defaultSectorName() }).find(e => e.primary);
-  if (pri?.name) await game.settings.set(NS, "defaultSector", pri.name);
-  CB.refresh();
-  return true;
+  return _enqueueAtlasWrite(async () => {
+    const raw = rawEnvelope();
+    const next = setPrimaryAtlasInEnvelope(raw, id);
+    await game.settings.set(NS, KEY, next);
+    const pri = listAtlasEntries(next, { isGM: true, defaultName: defaultSectorName() }).find(e => e.primary);
+    if (pri?.name) await game.settings.set(NS, "defaultSector", pri.name);
+    CB.refresh();
+    return true;
+  });
 }
 
 /** Изменить размер холста активного сектора и подогнать камеру. */
@@ -502,16 +520,14 @@ export async function resizeActiveAtlas(w, h, mode = "center") {
   return res;
 }
 
-let _purgeQueue = Promise.resolve();
-
-/** Вычистить удалённый актёр системы/корабля изо всех секторов мира (сериализовано очередью). */
+/** Вычистить удалённый актёр системы/корабля изо всех секторов мира (сериализовано общей очередью атласа). */
 export function purgeDeletedActor(actor) {
   if (!actor || (actor.type !== "starSystem" && actor.type !== "ship")) return Promise.resolve(false);
   const isActiveGM = game.users?.activeGM ? game.user === game.users.activeGM : game.user?.isGM;
   if (!isActiveGM) return Promise.resolve(false);
   const actorId = actor.id;
   const actorType = actor.type;
-  const run = async () => {
+  return _enqueueAtlasWrite(async () => {
     try {
       const raw = rawEnvelope();
       const { changed, raw: next } = purgeActorFromEnvelope(raw, actorId, actorType);
@@ -521,31 +537,30 @@ export function purgeDeletedActor(actor) {
       console.warn("warhammer-dbc | purgeDeletedActor:", err);
       return false;
     }
-  };
-  const next = _purgeQueue.then(run, run);
-  _purgeQueue = next;
-  return next;
+  });
 }
 
 /** Поставить корабль в систему активного сектора, убрав дубликаты из других секторов (сохраняя dayAcc). */
 export async function placeShipExclusive(shipId, sysId, bodyId = "") {
   if (!game.user?.isGM || !shipId || !sysId) return null;
-  const raw = rawEnvelope();
-  const id = activeAtlasId() || raw?._primaryMeta?.id || PRIMARY_ID;
-  const { raw: deduped, dayAcc } = dedupeShipAcrossAtlases(raw, id, shipId);
-  const A = readAtlasFromEnvelope(deduped, id);
-  const prev = A.ships[shipId] || {};
-  A.ships[shipId] = {
-    ...prev,
-    sys: sysId,
-    body: bodyId || "",
-    inWarp: false,
-    dayAcc: Number(prev.dayAcc) || Number(dayAcc) || 0
-  };
-  if (A.plan?.ship === shipId) A.plan = null;
-  const next = writeAtlasIntoEnvelope(deduped, id, A);
-  await game.settings.set(NS, KEY, next);
-  return A;
+  return _enqueueAtlasWrite(async () => {
+    const raw = rawEnvelope();
+    const id = activeAtlasId() || raw?._primaryMeta?.id || PRIMARY_ID;
+    const { raw: deduped, dayAcc } = dedupeShipAcrossAtlases(raw, id, shipId);
+    const A = readAtlasFromEnvelope(deduped, id);
+    const prev = A.ships[shipId] || {};
+    A.ships[shipId] = {
+      ...prev,
+      sys: sysId,
+      body: bodyId || "",
+      inWarp: false,
+      dayAcc: Number(prev.dayAcc) || Number(dayAcc) || 0
+    };
+    if (A.plan?.ship === shipId) A.plan = null;
+    const next = writeAtlasIntoEnvelope(deduped, id, A);
+    await game.settings.set(NS, KEY, next);
+    return A;
+  });
 }
 
 export const plural = (n, a, b, c) =>

@@ -887,7 +887,7 @@ test("LOD GLBs, Silence Reach diversity (19 systems), orbital motion math, and s
     globalThis.game = { user: { isGM: true } };
 
     const bp = buildSilenceReachBlueprint();
-    assert.equal(bp.systems.length, 19);
+    assert.equal(bp.systems.length, 27);
     for (const sys of bp.systems) {
       const items = sys.actorData.items.filter(i => i.type === "celestialBody");
       const starIds = new Set(items.filter(i => i.system?.bodyType === "star").map(i => i._id));
@@ -1086,16 +1086,19 @@ test("Bridge tactical hololith upgrades: audio, pings, overlays & GLSL shaders",
   clearExpiredPings(t0 + 5000);
   assert.equal(getActiveSectorPings(t0 + 5000, "atlas-a").length, 0);
 
-  // 3. Overlay chrome exposes factions layer, tactical bridge mode, and audio toggle
+  // 3. Overlay chrome exposes factions layer, tactical bridge mode, and audio toggle (inside View popover)
   const prevLayer = D.layer;
+  const prevLayersOpen = D.layersOpen;
   const prevGameOv = globalThis.game;
   globalThis.game = { user: { isGM: true } };
   D.layer = "sector";
+  D.layersOpen = true;
   const ovHtml = renderOverlays();
   assert.ok(ovHtml.includes('data-ov="factions"'), "Factions overlay button present");
   assert.ok(ovHtml.includes('data-act="holo-tac-toggle"'), "Tactical bridge mode toggle present");
   assert.ok(ovHtml.includes('data-act="holo-audio-toggle"'), "Audio cogitator toggle present");
   D.layer = prevLayer;
+  D.layersOpen = prevLayersOpen;
   globalThis.game = prevGameOv;
 
   // 4. Shaders include tactical composite mode & night-side GLB glow

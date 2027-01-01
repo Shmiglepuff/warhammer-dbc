@@ -637,12 +637,12 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   display: none !important;
 }
 .whc-mode-btn {
-  height: 18px;
-  min-height: 0;
+  min-height: 22px;
+  height: auto;
   width: auto !important;
   flex: 0 0 auto !important;
   margin: 0;
-  padding: 0 7px;
+  padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: 1px;
   background: transparent;

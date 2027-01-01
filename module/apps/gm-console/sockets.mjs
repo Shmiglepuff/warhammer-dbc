@@ -88,15 +88,46 @@ export async function setWorldSetting(key, value) {
   return null;
 }
 
-/** Найти недавно созданное сообщение чата с коротким ожиданием репликации по сети. */
+/** Найти недавно созданное сообщение чата: мгновенный просмотр + подписка на `createChatMessage` (без слепого поллинга). */
 export async function findRecentMessage(predicate, { tries = 6, delayMs = 120 } = {}) {
-  for (let i = 0; i < tries; i++) {
+  const scan = () => {
     const msgs = globalThis.game?.messages?.contents ?? [];
     for (let j = msgs.length - 1; j >= Math.max(0, msgs.length - 40); j--) {
       const m = msgs[j];
       if (predicate(m)) return m;
     }
-    if (i + 1 < tries) await new Promise(r => setTimeout(r, delayMs));
+    return null;
+  };
+  const immediate = scan();
+  if (immediate) return immediate;
+
+  const totalWait = Math.max(80, (Number(tries) || 6) * (Number(delayMs) || 120));
+  if (typeof globalThis.Hooks?.on === "function" && typeof globalThis.Hooks?.off === "function") {
+    return new Promise((resolve) => {
+      let settled = false;
+      let hookId = null;
+      const done = (msg) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (hookId !== null) try { globalThis.Hooks.off("createChatMessage", hookId); } catch { /* ignore */ }
+        resolve(msg || null);
+      };
+      hookId = globalThis.Hooks.on("createChatMessage", (msg) => {
+        try { if (predicate(msg)) done(msg); } catch { /* ignore */ }
+      });
+      // Повторный быстрый скан после подписки на случай, если сообщение пришло в промежутке
+      const afterSub = scan();
+      if (afterSub) { done(afterSub); return; }
+      const timer = setTimeout(() => done(scan()), totalWait);
+      timer?.unref?.();
+    });
+  }
+
+  for (let i = 1; i < tries; i++) {
+    await new Promise(r => setTimeout(r, delayMs));
+    const found = scan();
+    if (found) return found;
   }
   return null;
 }

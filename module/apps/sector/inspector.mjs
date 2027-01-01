@@ -241,7 +241,7 @@ function inspOverview(ctx) {
     ${ixSec("Готовые атласы и очистка", `${ixNote("«Галактика Империума» создаётся отдельным атласом и не затрагивает ваш текущий сектор. «Очистить карту» стирает контуры и расстановку активного сектора (акторы систем сохраняются).")}
       <div class="sx-btns">
         <button type="button" data-act="preset-imperium" class="go" data-tooltip="Открыть обзорный 3D-атлас «Галактика Империума» (5 Сегментумов, 44 канонических мира, M41/M42, Око Ужаса и Цикатрикс) отдельным слотом"><i class="fa-solid fa-globe"></i>Галактика Империума (M41/M42)</button>
-        <button type="button" data-act="preset-silence-reach" data-tooltip="Развернуть готовый проработанный сектор «Предел Безмолвия» (М42, Восточный край Империума Нигилус, 4 субсектора, 19 систем)"><i class="fa-solid fa-moon"></i>Сектор «Предел Безмолвия»</button>
+        <button type="button" data-act="preset-silence-reach" data-tooltip="Развернуть готовый проработанный сектор «Предел Безмолвия» (М42, органический контур 2400×2100, 6 субсекторов, 27 систем)"><i class="fa-solid fa-moon"></i>Сектор «Предел Безмолвия»</button>
         <button type="button" data-act="clear-map" class="bad"><i class="fa-solid fa-broom"></i>Очистить карту…</button>
       </div>`)}
     ${ixSec("Не на карте", `${unplaced.length ? unplaced.map(s => `<a class="ix-row ${D.placing === s.id ? "on" : ""}" data-place="${s.id}" data-tooltip="Нажмите и кликните по карте">${starIco(s.starClass, false, s)}<span class="nm">${esc(s.name)}</span><em>${esc(s.region || "—")}</em></a>`).join("") : ixNote("Все системы сектора на карте.")}
@@ -256,7 +256,7 @@ function inspOverview(ctx) {
     key: "sector", kind: "sector", icon: `<span class="ix-seal ix-seal-art"><img src="${esc(SECTOR_CREST_ART)}" alt=""/></span>`, title: sec?.name || sectorName,
     sub: sec?.subtitle || "Имперская картографическая проекция",
     badges: [unplaced.length ? ixBadge(`Не на карте: ${unplaced.length}`, "dim", "fa-map-pin") : ""],
-    acts: [{ act: "map-fit", icon: "fa-expand", label: "Вся карта" }, protOn ? (() => { const cm = getActiveCampaignTabMeta(); return { act: "tab-prot", icon: cm.icon, label: cm.tabLabel }; })() : null].filter(Boolean),
+    acts: [],
     tabs: [
       ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
       { key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain },

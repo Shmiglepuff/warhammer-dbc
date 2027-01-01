@@ -14,7 +14,7 @@ let _coreLayer = null;
  */
 export const PRE_CORE_BUNDLES = new Set([
   "shx", "chargen", "veil", "vehicle", "bestiary", "battle-hq", "ship-hud", "vehicle-hud",
-  "action-wheel", "elite-dialogs",
+  "action-wheel", "elite-dialogs", "actor-sheet-pre", "nightlords",
   "actor-nav", "actor-tech", "actor-psy", "actor-faith", "actor-possession", "actor-haemonculus", "actor-necron"
 ]);
 
@@ -120,10 +120,20 @@ function isLazyCssActive() {
   return false;
 }
 
-function insertRelativeToCore(el, coreNode, preCore) {
+function insertRelativeToCore(el, coreNode, preCore, key = "") {
   if (coreNode?.parentNode && preCore) coreNode.parentNode.insertBefore(el, coreNode);
-  else if (coreNode?.parentNode && coreNode.nextSibling) coreNode.parentNode.insertBefore(el, coreNode.nextSibling);
-  else (document.head || document.documentElement).appendChild(el);
+  else if (coreNode?.parentNode) {
+    let anchor = coreNode.nextSibling;
+    // Не-темные post-core бандлы (actor-sheet-rt, sector, ship...) вставляем ПОСЛЕ lazy-theme-*,
+    // чтобы порядок каскада (tokens/themes -> reliquary) точно совпадал с dev-режимом.
+    if (!String(key).startsWith("theme-")) {
+      while (anchor && String(anchor.dataset?.whLazyCss || "").startsWith("theme-")) {
+        anchor = anchor.nextSibling;
+      }
+    }
+    if (anchor) coreNode.parentNode.insertBefore(el, anchor);
+    else coreNode.parentNode.appendChild(el);
+  } else (document.head || document.documentElement).appendChild(el);
 }
 
 /**
@@ -200,7 +210,7 @@ export function ensureStyle(bundleName) {
       }, { once: true });
       el.addEventListener("error", () => done(false), { once: true });
       _nodes.set(key, el);
-      insertRelativeToCore(el, core.node, preCore);
+      insertRelativeToCore(el, core.node, preCore, key);
       if (settled) return;
       queueMicrotask(checkImportReady);
       // В Chromium/Electron <style>@import ... layer(...)</style> может не стрельнуть load из кеша — опрашиваем sheet раз в 25 мс вместо ожидания 2500 мс.
@@ -219,7 +229,7 @@ export function ensureStyle(bundleName) {
       if (!settled && link.sheet) done(true);
     };
     _nodes.set(key, link);
-    insertRelativeToCore(link, core.node, preCore);
+    insertRelativeToCore(link, core.node, preCore, key);
     if (settled) return;
     queueMicrotask(checkLinkReady);
     pollTimer = setInterval(checkLinkReady, 25);

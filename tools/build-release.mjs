@@ -82,6 +82,19 @@ export const LAZY_CSS_BUNDLES = {
   "actor-possession": ["sheets/possession.css"],
   "actor-haemonculus": ["sheets/haemonculus.css"],
   "actor-necron": ["sheets/necron-forge.css"],
+  "actor-sheet-pre": [
+    "sheets/actor-header.css", "sheets/actor-stats.css", "sheets/actor-combat.css",
+    "sheets/actor-combat-cog.css", "sheets/actor-cog.css", "sheets/actor-stats-cog.css",
+    "sheets/actor-advance-cog.css", "sheets/actor-decor.css", "sheets/actor-gear.css",
+    "sheets/actor-advance.css", "sheets/actor-notes.css", "sheets/actor-effects.css",
+    "sheets/actor-psy.css", "sheets/actor-body.css", "sheets/chaos-heretic.css",
+    "cog/cog-character.css", "cog/cog-body.css", "cog/cog-bioscan.css",
+    "cog/cog-combat.css", "cog/cog-advance.css", "cog/cog-stats.css",
+    "cog/cog-abilities.css", "cog/cog-powers.css", "cog/cog-gear.css",
+    "cog/cog-xenos.css", "cog/cog-chaos.css", "cog/cog-paths.css"
+  ],
+  "actor-sheet-rt": ["cog/cog-sheet-reliquary.css", "cog/cog-sheet-tabs-reliquary.css"],
+  nightlords: ["nightlords.css"],
   downtime: ["ui/downtime-hub.css"],
   homebrew: ["ui/homebrew-studio.css"],
   "quick-ref": ["ui/quick-reference.css"],
@@ -601,9 +614,9 @@ function pruneTokensSplit(css, coreTokens, allUsedTokens) {
   return { css: out, pruned };
 }
 
-function buildOptimizedStyles() {
+export function buildOptimizedStyles(targetOutDir = outDir) {
   const stylesSrc = path.join(root, "styles");
-  const stylesDst = path.join(outDir, "styles");
+  const stylesDst = path.join(targetOutDir, "styles");
   fs.mkdirSync(stylesDst, { recursive: true });
 
   const tokensDeps = buildTokensDepsMap(root);

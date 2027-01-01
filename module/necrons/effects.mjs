@@ -1,6 +1,7 @@
 import { NS, effectsOf, modifier, timing, isDue, mergeRows } from "../constants/necrons/runtime.mjs";
 import { evalTest,testOpts } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
+import { batchUpdateActors } from "../helpers/batch-update.mjs";
 export const num = n=>Number(n)||0;
 export const dice = async formula=> (await new Roll(String(formula)).evaluate()).total;
 export const flags = a=>a?.flags?.[NS]||{};
@@ -63,12 +64,27 @@ export async function remove(a,predicate) {
 }
 export async function release(item) {
   if (!item?.uuid) return;
-  for(const a of people()) if(flags(a).summon===item.uuid && !flags(a).retired) {
-    await a.update({"flags.warhammer-dbc.retired":true});
-    if (a.combatant?.isOwner)await a.combatant.update({defeated:true});
+  const list = people();
+  const retireUpdates = [];
+  const defeatedByCombat = new Map();
+  for (const a of list) if (flags(a).summon === item.uuid && !flags(a).retired) {
+    retireUpdates.push({ actor: a, patch: { "flags.warhammer-dbc.retired": true } });
+    if (a.combatant?.isOwner && !a.combatant.defeated) {
+      const c = a.combatant.parent;
+      if (c && typeof c.updateEmbeddedDocuments === "function") {
+        if (!defeatedByCombat.has(c)) defeatedByCombat.set(c, []);
+        defeatedByCombat.get(c).push({ _id: a.combatant.id, defeated: true });
+      } else {
+        await a.combatant.update({ defeated: true });
+      }
+    }
   }
-  for(const a of people()) if(effectsOf(a).some(e=>e.process===item.uuid))
-    await remove(a,e=>e.process===item.uuid);
+  if (retireUpdates.length) await batchUpdateActors(retireUpdates);
+  for (const [c, updates] of defeatedByCombat.entries()) {
+    await c.updateEmbeddedDocuments("Combatant", updates);
+  }
+  for (const a of list) if (effectsOf(a).some(e => e.process === item.uuid))
+    await remove(a, e => e.process === item.uuid);
 }
 export async function restore(a,amount,clear=[],crit=0) {
   const k=a.type==="vehicle"?"structure":"wounds";
@@ -146,9 +162,9 @@ export async function tickEffects(c,previous,active) {
     for(const e of [...effectsOf(a)]) {
       if (end && e.save && e.lastEnd!==stamp) {
         if (e.third && (c.round-e.round+1)%3!==0 && !a.hasPlayerOwner && num(a.system.threat)<8) continue;
-        await serial(a,()=>a.update({"flags.warhammer-dbc.aeternumEffects":effectsOf(a).map(v=>v.key===e.key?{...v,lastEnd:stamp}:v)}));
         const r=await test(a,e.save[0],e.save[1]);
         if(r.success) await remove(a,row=>row.key===e.key);
+        else await serial(a,()=>a.update({"flags.warhammer-dbc.aeternumEffects":effectsOf(a).map(v=>v.key===e.key?{...v,lastEnd:stamp}:v)}));
         await story(a,e.label,[r.roll+" / "+r.threshold,r.success?"Эффект снят":"Действие продолжается"]);
       } else if(!end && e.tick && e.lastStart!==stamp) {
         await serial(a,()=>a.update({"flags.warhammer-dbc.aeternumEffects":effectsOf(a).map(v=>v.key===e.key?{...v,lastStart:stamp}:v)}));

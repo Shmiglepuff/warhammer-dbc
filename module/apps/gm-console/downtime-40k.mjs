@@ -8,6 +8,7 @@ import {
   GMC_TPL, esc, safeImg, plural, makeAppBase, decorateApp, refuse, ensureGmcTemplates
 } from "./util.mjs";
 import { shipMoraleMaximum } from "../../constants/ship.mjs";
+import { batchUpdateActors } from "../../helpers/batch-update.mjs";
 import { postSimpleCard } from "./cards.mjs";
 import { getPartyActors, applyHealing, rollSkillCheck } from "./adapter.mjs";
 import { fastLearnerPctFromActor, applyFastLearnerXp } from "../../constants/fast-learner.mjs";
@@ -75,6 +76,7 @@ export class Downtime40kApp extends BaseApp {
     if (!heroes.length) return refuse("Нет героев для межсезонья.");
 
     const lines = [];
+    const actorBatch = [];
     for (const a of heroes) {
       const act = el?.querySelector(`select[name='dtAct_${a.id}']`)?.value || "heal";
       const note = el?.querySelector(`input[name='dtNote_${a.id}']`)?.value?.trim() || "";
@@ -88,7 +90,7 @@ export class Downtime40kApp extends BaseApp {
         const baseXp = Math.min(200, Math.max(50, Math.round(days / 7) * 50));
         const flPct = fastLearnerPctFromActor(a);
         const calc = applyFastLearnerXp(baseXp, flPct);
-        await a.update({ "system.experience.total": (Number(s.experience?.total) || 0) + calc.total });
+        actorBatch.push({ actor: a, patch: { "system.experience.total": (Number(s.experience?.total) || 0) + calc.total } });
         const flStr = calc.bonus !== 0 ? ` (база ${baseXp}, Fast Learner ${flPct > 0 ? "+" : ""}${flPct}%)` : "";
         lines.push(`<b>${esc(a.name)}:</b> усердные тренировки (+${calc.total} XP${flStr}).${note ? ` <i>${esc(note)}</i>` : ""}`);
       } else if (act === "maintain") {
@@ -110,9 +112,12 @@ export class Downtime40kApp extends BaseApp {
       } else if (act === "purify") {
         const r = await rollSkillCheck(a, "char:wp", { messageMode: "gm", labelOverride: "Межсезонье: Очищение" });
         const delta = r?.result?.success ? Math.min(3, r.result.deg) : 1;
-        await a.update({
-          "system.insanity.value": Math.max(0, (Number(s.insanity?.value) || 0) - delta),
-          "system.fatigue.value": 0
+        actorBatch.push({
+          actor: a,
+          patch: {
+            "system.insanity.value": Math.max(0, (Number(s.insanity?.value) || 0) - delta),
+            "system.fatigue.value": 0
+          }
         });
         lines.push(`<b>${esc(a.name)}:</b> молитвы и покой (−${delta} Безумия, усталость снята).${note ? ` <i>${esc(note)}</i>` : ""}`);
       } else if (act === "intel") {
@@ -125,6 +130,7 @@ export class Downtime40kApp extends BaseApp {
         lines.push(`<b>${esc(a.name)}:</b> ${note ? esc(note) : "свободные дела и отдых."}`);
       }
     }
+    if (actorBatch.length) await batchUpdateActors(actorBatch);
 
     if (repairShip) {
       if (ship) {

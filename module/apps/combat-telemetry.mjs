@@ -9,8 +9,10 @@ import { decorateCogFrame } from "../sheets/v2/cog-chrome.mjs";
 import { readSessionRecap, appendRecapEntry, writeSessionRecap } from "./session-recap.mjs";
 
 export const TELEMETRY_SETTING = "combatTelemetryHistory";
+export const TELEMETRY_ACTIVE_SETTING = "combatTelemetryActive";
 export const MAX_TELEMETRY_HISTORY = 8;
 const MAX_HIGHLIGHTS = 24;
+const ACTIVE_FLUSH_DEBOUNCE_MS = 3500;
 
 const _api = globalThis.foundry?.applications?.api || {};
 const BaseApp = (_api.ApplicationV2 && _api.HandlebarsApplicationMixin)
@@ -337,11 +339,12 @@ export function buildCombatTelemetrySummary(state) {
 
 // ── Хранилище (world setting) и хуки ────────────────────────────────────────
 
-let _hooksRegistered = false;
-let _writeQueue = Promise.resolve();
-let _telemetryApp = null;
+let _hooksRegistered = false, _writeQueue = Promise.resolve(), _telemetryApp = null;
+let _liveActive = null, _activeDirty = false, _activeFlushTimer = null;
 
 const _isActiveGM = () => Boolean(globalThis.game?.user?.isGM && (!globalThis.game.users?.activeGM || globalThis.game.user === globalThis.game.users.activeGM));
+const _hasActiveSetting = () => Boolean(globalThis.game?.settings?.settings?.has?.(`${NS}.${TELEMETRY_ACTIVE_SETTING}`));
+const _clearFlushTimer = () => { if (_activeFlushTimer) { clearTimeout(_activeFlushTimer); _activeFlushTimer = null; } };
 
 function _normalizeStore(raw) {
   if (!raw || typeof raw !== "object") return { active: null, history: [] };
@@ -352,27 +355,72 @@ function _normalizeStore(raw) {
 }
 
 export function readTelemetryStore() {
-  try { return _normalizeStore(globalThis.game?.settings?.get?.(NS, TELEMETRY_SETTING)); }
-  catch { return { active: null, history: [] }; }
+  try {
+    const hist = _normalizeStore(globalThis.game?.settings?.get?.(NS, TELEMETRY_SETTING));
+    if (_liveActive && _isActiveGM()) return { active: _cloneTelemetry(_liveActive), history: hist.history };
+    const a = _hasActiveSetting() ? globalThis.game?.settings?.get?.(NS, TELEMETRY_ACTIVE_SETTING) : null;
+    return { active: (a && typeof a === "object") ? _cloneTelemetry(a) : hist.active, history: hist.history };
+  } catch { return { active: null, history: [] }; }
+}
+
+async function _persistBoth(norm) {
+  if (_hasActiveSetting()) {
+    await globalThis.game.settings.set(NS, TELEMETRY_ACTIVE_SETTING, norm.active);
+    await globalThis.game.settings.set(NS, TELEMETRY_SETTING, { active: null, history: norm.history });
+  } else {
+    await globalThis.game.settings.set(NS, TELEMETRY_SETTING, norm);
+  }
+  return norm;
 }
 
 export function writeTelemetryStore(nextStore) {
   if (!globalThis.game?.user?.isGM) return Promise.resolve(readTelemetryStore());
   const norm = _normalizeStore(nextStore);
-  const op = async () => { await globalThis.game.settings.set(NS, TELEMETRY_SETTING, norm); return norm; };
+  _liveActive = norm.active ? _cloneTelemetry(norm.active) : null;
+  _activeDirty = false; _clearFlushTimer();
+  const op = () => _persistBoth(norm);
   _writeQueue = _writeQueue.then(op, op);
   return _writeQueue;
+}
+
+export function flushLiveTelemetry() {
+  if (!_isActiveGM() || !_activeDirty) return _writeQueue;
+  _activeDirty = false; _clearFlushTimer();
+  const snap = _liveActive ? _cloneTelemetry(_liveActive) : null;
+  const op = async () => {
+    if (_hasActiveSetting()) await globalThis.game.settings.set(NS, TELEMETRY_ACTIVE_SETTING, snap);
+    else await globalThis.game.settings.set(NS, TELEMETRY_SETTING, { ..._normalizeStore(globalThis.game?.settings?.get?.(NS, TELEMETRY_SETTING)), active: snap });
+    return snap;
+  };
+  _writeQueue = _writeQueue.then(op, op);
+  return _writeQueue;
+}
+
+function _scheduleActiveFlush(immediate = false) {
+  if (!_isActiveGM()) return;
+  _activeDirty = true;
+  if (_telemetryApp?.rendered) _telemetryApp.render();
+  if (immediate) return void flushLiveTelemetry();
+  if (_activeFlushTimer) return;
+  _activeFlushTimer = setTimeout(() => { _activeFlushTimer = null; flushLiveTelemetry(); }, ACTIVE_FLUSH_DEBOUNCE_MS);
+  _activeFlushTimer?.unref?.();
+}
+
+function _hasCombatDelta(active, combat) {
+  if (!active || (combat?.id && active.combatId !== combat.id)) return true;
+  if (Number.isFinite(Number(combat?.round)) && Number(combat.round) > active.rounds) return true;
+  return [...(combat?.combatants || [])].some(cb => cb?.actor?.id && !active.actors?.[cb.actor.id]);
 }
 
 function _mutateTelemetryStore(mutator) {
   if (!_isActiveGM()) return Promise.resolve(null);
   const op = async () => {
-    const cur = readTelemetryStore();
-    const next = mutator(cur);
+    const cur = readTelemetryStore(), next = mutator(cur);
     if (!next) return cur;
     const norm = _normalizeStore(next);
-    await globalThis.game.settings.set(NS, TELEMETRY_SETTING, norm);
-    return norm;
+    _liveActive = norm.active ? _cloneTelemetry(norm.active) : null;
+    _activeDirty = false; _clearFlushTimer();
+    return _persistBoth(norm);
   };
   _writeQueue = _writeQueue.then(op, op);
   return _writeQueue;
@@ -442,11 +490,11 @@ export function registerCombatTelemetry() {
   const registerSetting = () => {
     const g = globalThis.game;
     if (!g?.settings?.register || g.settings.settings?.has?.("warhammer-dbc.combatTelemetryHistory")) return;
-    g.settings.register("warhammer-dbc", "combatTelemetryHistory", {
-      name: "История боевой телеметрии", hint: "Снимок текущего боя и последние 8 отчётов Разбора сражения.",
-      scope: "world", config: false, type: Object, default: { active: null, history: [] },
-      onChange: () => { if (_telemetryApp?.rendered) _telemetryApp.render(); }
-    });
+    const onChange = () => { if (_telemetryApp?.rendered) _telemetryApp.render(); };
+    g.settings.register("warhammer-dbc", "combatTelemetryHistory", { name: "История боевой телеметрии", hint: "Последние 8 отчётов Разбора сражения.", scope: "world", config: false, type: Object, default: { active: null, history: [] }, onChange });
+    if (!g.settings.settings?.has?.("warhammer-dbc.combatTelemetryActive")) {
+      g.settings.register("warhammer-dbc", "combatTelemetryActive", { name: "Активный бой телеметрии", hint: "Компактный снимок текущего сражения.", scope: "world", config: false, type: Object, default: null, onChange });
+    }
   };
   if (globalThis.game?.settings) registerSetting();
   if (_hooksRegistered) return;
@@ -457,17 +505,19 @@ export function registerCombatTelemetry() {
 
   H.on("updateCombat", (combat) => {
     if (!_isActiveGM() || !combat?.started) return;
-    _mutateTelemetryStore((store) => ({ ...store, active: _seedCombatantsIntoState(_ensureActiveForCombat(store, combat), combat) }));
+    const base = _liveActive || readTelemetryStore().active;
+    if (!_hasCombatDelta(base, combat)) return;
+    _liveActive = _seedCombatantsIntoState(_ensureActiveForCombat({ active: base }, combat), combat);
+    _scheduleActiveFlush(false);
   });
   H.on("createChatMessage", (message) => {
     const combat = globalThis.game?.combat;
     if (!_isActiveGM() || !combat?.started) return;
     const ev = parseChatMessageForTelemetry(message);
     if (!ev) return;
-    _mutateTelemetryStore((store) => {
-      const base = _ensureActiveForCombat(store, combat);
-      return { ...store, active: recordTelemetryEvent(base, { ...ev, round: combat.round || base.rounds }) };
-    });
+    const base = _ensureActiveForCombat({ active: _liveActive || readTelemetryStore().active }, combat);
+    _liveActive = recordTelemetryEvent(base, { ...ev, round: combat.round || base.rounds });
+    _scheduleActiveFlush(false);
   });
   H.on("deleteCombat", (combat) => {
     if (!_isActiveGM()) return;
@@ -586,6 +636,7 @@ export class CombatTelemetryApp extends BaseApp {
 
 export function openCombatTelemetry(reportId = "") {
   void ensureStyle("combat-telemetry");
+  if (_activeDirty) void flushLiveTelemetry();
   if (!_telemetryApp) _telemetryApp = new CombatTelemetryApp({ reportId });
   if (reportId) _telemetryApp._reportId = String(reportId);
   _telemetryApp.render?.({ force: true });

@@ -218,8 +218,11 @@ async function affect(a,t,ctx,s,deg,log,ix,item) {
     } else await restore(t,await dice("2d5")+i+c,[],99);
   }
   if(s.refresh && t.combatant) await t.combatant.unsetFlag(NS,"turnBudget");
-  if(s.insanity && t.system.insanity)await t.update({"system.insanity.value":num(t.system.insanity.value)+await dice("1d5")});
-  if(s.fatigue && !isMachine(t) && t.system.fatigue)await t.update({"system.fatigue.value":num(t.system.fatigue.value)+s.fatigue});
+  const tailPatch = {};
+  if(s.insanity && t.system.insanity) tailPatch["system.insanity.value"] = num(t.system.insanity.value) + await dice("1d5");
+  if(s.fatigue && !isMachine(t) && t.system.fatigue) tailPatch["system.fatigue.value"] = num(t.system.fatigue.value) + s.fatigue;
+  if(s.clearProtocol) tailPatch[f+"necron.activeProtocol"] = null;
+  if(Object.keys(tailPatch).length) await t.update(tailPatch);
   if(s.coma && !(await test(t,"T",-25)).success) await add(t,"coma","Кома",{},await dice("1d5"),{status:["unconscious"],harmful:true});
   if(s.stun)await add(t,"stun",label,{},s.stun,{status:["stunned"],harmful:true});
   if(s.knock && !knows(t,"geomancy_17") && !(await test(t,"S",s.knock)).success) {
@@ -232,7 +235,6 @@ async function affect(a,t,ctx,s,deg,log,ix,item) {
     if(list.length)await t.updateEmbeddedDocuments("Item",list.map(v=>({_id:v.id,"system.isSustained":false})));
   }
   if(s.drainPsy && daemon(t)) await harm(t,a,label,"6d10+"+i,0);
-  if(s.clearProtocol) await t.update({[f+"necron.activeProtocol"]:null});
   if(s.skill!=null) {
     const key=choices.skill||"techUse";
     if(t.system.skills?.[key])s={...s,mods:{["skill."+key]:Math.max(0,s.skill-(SKILL_RANKS[t.system.skills[key].rank]?.bonus??-20))}};

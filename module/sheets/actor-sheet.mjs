@@ -254,8 +254,8 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (!nlRoot || nlRoot.dataset.nlMounted) return;
     nlRoot.dataset.nlMounted = "1";
     this._nightTabRendered = true;
-    import("../nightlords/tab.mjs")
-      .then(m => { if (nlRoot.isConnected) return m.renderNightTab(this, nlRoot); })
+    Promise.all([ensureStyle("nightlords"), import("../nightlords/tab.mjs")])
+      .then(([, m]) => { if (nlRoot.isConnected) return m.renderNightTab(this, nlRoot); })
       .catch(e => { delete nlRoot.dataset.nlMounted; console.error("warhammer-dbc | вкладка НОЧЬ", e); });
   }
 

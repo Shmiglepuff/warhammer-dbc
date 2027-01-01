@@ -11,7 +11,17 @@
     "validate:strict": "node tools/validate-system.mjs --strict",
     "sync-indexes": "node tools/sync-indexes.mjs",
     "sync-indexes:check": "node tools/sync-indexes.mjs --check",
-    "release": "node tools/build-release.mjs"
+    "release": "node tools/build-release.mjs",
+    "link-audit": "node tools/link-audit.mjs",
+    "dbc-map": "node tools/dbc-map.mjs",
+    "ui-audit": "node tools/ui-audit.mjs",
+    "test:affected": "node tools/dev-ship.mjs test-affected",
+    "deploy": "node tools/dev-ship.mjs deploy",
+    "deploy:fast": "node tools/dev-ship.mjs deploy --fast",
+    "deploy:css": "node tools/dev-ship.mjs deploy --css-only",
+    "release:check": "node tools/dev-ship.mjs release-check",
+    "world:verify": "node tools/world-guard.mjs verify",
+    "balance": "node tools/balance-sim.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

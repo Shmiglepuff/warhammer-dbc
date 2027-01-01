@@ -37,21 +37,31 @@ export function inZone(z,t){
   const d=distance(anchor(z),t);
   return d!=null&&d<=z.r;
 }
+const _sceneFieldCache = { sceneId: "", hasFields: true, dirty: true };
+export function invalidateFieldCache() { _sceneFieldCache.dirty = true; }
+
 export async function registerField(a,z,item) {
   if(!z)return;
+  _sceneFieldCache.dirty = true;
   await add(a,"field."+z.id,item.name,{},0,{field:z,origin:a.uuid,process:item.system.sustained?item.uuid:null});
 }
 export async function stripField(key){
+  _sceneFieldCache.dirty = true;
   for(const a of people())if(effectsOf(a).some(x=>x.zone===key))await remove(a,x=>x.zone===key);
 }
 export async function refreshFields(changed=null) {
+  const sceneId = globalThis.canvas?.scene?.id || "";
+  if (!sceneId) return;
+  if (!_sceneFieldCache.dirty && _sceneFieldCache.sceneId === sceneId && !_sceneFieldCache.hasFields) return;
   const tokens=Array.from(globalThis.canvas?.tokens?.placeables||[]);
-  const sources=[...new Set([...tokens.map(t=>t.actor).filter(a=>a?.isOwner),...Array.from(game.actors||[]).filter(a=>effectsOf(a).some(x=>x.field?.scene===canvas?.scene?.id))])];
+  const sources=[...new Set([...tokens.map(t=>t.actor).filter(a=>a?.isOwner),...Array.from(game.actors||[]).filter(a=>effectsOf(a).some(x=>x.field?.scene===sceneId))])];
+  let activeFieldCount = 0;
   for(const a of sources)for(const e of effectsOf(a)) {
     const z=e.field;
-    if(!z||z.scene!==canvas?.scene?.id||a.uuid!==z.owner)continue;
+    if(!z||z.scene!==sceneId||a.uuid!==z.owner)continue;
     const item=a.items?.find(i=>i.uuid===z.item),p=findPower(item);
     if(!p||p.id!==z.id||!fieldIds.has(z.id))continue;
+    activeFieldCount++;
     const s=plan(z.id,z.c,z.i,z.deg,z.alt);
     const key=fieldKey(z);
     for(const tok of tokens){
@@ -72,6 +82,9 @@ export async function refreshFields(changed=null) {
       await add(t,key,p.name,mods,0,{zone:key,origin:a.uuid,process:e.process,tick,point:z,zoneNoctilith:z.id.startsWith("noctilith_")?z.c:0,harmful:!ally});
     }
   }
+  _sceneFieldCache.sceneId = sceneId;
+  _sceneFieldCache.hasFields = activeFieldCount > 0;
+  _sceneFieldCache.dirty = false;
 }
 export async function starAction(a,t,collapse=false){
   const origin=effectsOf(a).find(e=>e.field?.id==="plasmancy_25");
@@ -114,16 +127,30 @@ export async function atStart(a,e) {
   return false;
 }
 export function installFields(isGM,run){
+  Hooks.on("updateActor",(_a,d)=>{
+    if(d?.flags?.[NS]?.aeternumEffects!==undefined) _sceneFieldCache.dirty = true;
+  });
   Hooks.on("updateToken",(t,d,options)=>{
     if(options?.aeternumUndo)return;
     if(!isGM()||t.parent!==canvas.scene||!["x","y","elevation","disposition"].some(k=>k in d))return;
+    if(!_sceneFieldCache.dirty && _sceneFieldCache.sceneId===canvas.scene?.id && !_sceneFieldCache.hasFields) return;
     run(()=>refreshFields(t.id));
   });
-  Hooks.on("createToken",t=>{if(isGM()&&t.parent===canvas.scene)run(()=>refreshFields(t.id));});
-  Hooks.on("canvasReady",()=>{if(isGM())run(()=>refreshFields());});
+  Hooks.on("createToken",t=>{
+    if(!isGM()||t.parent!==canvas.scene) return;
+    if(effectsOf(t.actor).some(e=>e.field)) _sceneFieldCache.dirty = true;
+    if(!_sceneFieldCache.dirty && _sceneFieldCache.sceneId===canvas.scene?.id && !_sceneFieldCache.hasFields) return;
+    run(()=>refreshFields(t.id));
+  });
+  Hooks.on("canvasReady",()=>{
+    _sceneFieldCache.dirty = true;
+    if(isGM())run(()=>refreshFields());
+  });
   Hooks.on("deleteToken",t=>{
     if(!isGM()||t.parent!==canvas.scene||!t.actor?.isOwner)return;
     const a=t.actor;
+    if(!effectsOf(a).some(e=>e.zone||e.field)) return;
+    _sceneFieldCache.dirty = true;
     run(async()=>{
       if(a.getActiveTokens().some(tok=>tok.id!==t.id))return;
       if(effectsOf(a).some(e=>e.zone||e.field))await remove(a,e=>e.point?.scene===t.parent.id||e.field?.scene===t.parent.id);

@@ -94,7 +94,14 @@ export async function beastTurn(combat) {
   await beast.update({"system.conditions.stunned":false,"system.conditions.stunnedRounds":0});
 }
 
-const active = () => !game.users?.activeGM || game.users.activeGM === game.user;
+const active = () => {
+  const g = globalThis.game;
+  if (!g?.user) return false;
+  if (g.users?.activeGM) return g.users.activeGM === g.user;
+  if (g.user.isGM) return true;
+  const online = Array.from(g.users ?? []).filter(u => u?.active).map(u => String(u.id || "")).filter(Boolean).sort();
+  return !online.length || online[0] === g.user.id;
+};
 export function registerBeastMaster() {
   Hooks.on("preCreateChatMessage",stampPhysicalRoll);
   Hooks.on("updateCombat",(combat,changes) => {

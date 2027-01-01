@@ -191,6 +191,12 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
     const br = Math.max(14, (bodyRadiusById.get(s.id) || 12) + 4);
     if (pr?.visible) occ.push([pr.x - br, pr.y - br, pr.x + br, pr.y + br]);
   }
+  // Учитываем статичные плашки кораблей на якоре, чтобы подпись системы не наползала на имя флагмана
+  for (const sh of (ov.hits.ships || [])) {
+    if (Array.isArray(sh?.box) && sh.box.length === 4) {
+      occ.push([sh.box[0] - 4, sh.box[1] - 4, sh.box[2] + 4, sh.box[3] + 4]);
+    }
+  }
 
   const sysBounds = { left: leftGuard + 8, right: cam.vw - 10, top: 10, bottom: cam.vh - 10 };
   const areaBounds = { left: leftGuard + 12, right: cam.vw - 12, top: 14, bottom: cam.vh - 14 };
@@ -266,9 +272,9 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
         ? dragPrev.angle
         : (Number.isFinite(Number(sb.labelAngle)) ? Number(sb.labelAngle) : 0);
       ctx.textBaseline = "middle";
-      ctx.fillStyle = hi ? "#ffffff" : liftReadableHex(col, isCoolTheme ? 0.78 : 0.72, isCoolTheme);
-      ctx.globalAlpha = hi ? 1.0 : Math.min(1.0, lod.subsectorAlpha * 1.08);
-      drawArcedTitle(ctx, txt, lx, ly, track, rawCurve, "rgba(2, 4, 10, 0.96)", 5.2, rawAngle);
+      ctx.fillStyle = hi ? "#ffffff" : liftReadableHex(col, isCoolTheme ? 0.44 : 0.38, isCoolTheme);
+      ctx.globalAlpha = hi ? 1.0 : Math.min(0.96, lod.subsectorAlpha * 1.02);
+      drawArcedTitle(ctx, txt, lx, ly, track, rawCurve, "rgba(2, 4, 10, 0.96)", 5.6, rawAngle);
       ctx.restore();
       const placedAtlas = (dragPos || hasCustomPos) ? [ax, ay] : cam.screenToAtlas(lx, ly);
       const meta = {

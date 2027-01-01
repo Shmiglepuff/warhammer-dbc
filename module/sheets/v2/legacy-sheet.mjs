@@ -329,17 +329,20 @@ export function LegacySheetMixin(Base) {
         const tabs = new Set(["stats", this._legacyTabs?.primary || "stats", ...(this._whWarm || [])]);
         if (options?.onlyTab) tabs.add(options.onlyTab);
         await Promise.all([
+          ensureStyles(["actor-sheet-pre", "actor-sheet-rt"]),
           ensureCharacterCoreTemplates(),
           ...[...tabs].flatMap(t => [ensureActorTabTemplate(t), ensureActorTabStyle(t)])
         ]);
       } else if (doc?.type === "daemon" || doc?.type === "demonPrince") {
         await Promise.all([
-          ensureStyles(["actors-extra", "actor-psy", "actor-possession"]),
+          ensureStyles(["actor-sheet-pre", "actor-sheet-rt", "actors-extra", "actor-psy", "actor-possession"]),
           ensureCharacterCoreTemplates(),
           ensureActorTabTemplate("gear"),
           ensureActorTabTemplate("combat")
         ]);
-      } else if (doc?.type === "horde" || doc?.type === "vehicle" || doc?.type === "starSystem") {
+      } else if (doc?.type === "horde") {
+        await ensureStyles(["actor-sheet-pre", "actors-extra"]);
+      } else if (doc?.type === "vehicle" || doc?.type === "starSystem") {
         await ensureStyle("actors-extra");
       }
       const base = await super._prepareContext(options);

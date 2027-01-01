@@ -3,15 +3,46 @@
 // включая колоду Таро 74 КБ): держит живыми оверлей Завесы на канвасе и клик по картам
 // Таро в чате, а само окно VeilMystic подгружает лениво при первом открытии.
 
-import { refreshVeilOverlay, stopVeilOverlay, triggerVeilBurst } from "../veil-overlay.mjs";
 import { ensureStyles } from "../../helpers/lazy-css.mjs";
+import { veilTotal } from "../../constants/veil.mjs";
+import { readVeilForScene } from "../../constants/scene-nexus.mjs";
 
 let _mod = null;
 let _loading = null;
+let _overlayMod = null;
+let _overlayLoading = null;
 let _bootWired = false;
 
 function currentScene() {
   return globalThis.canvas?.scene ?? globalThis.game?.scenes?.current ?? null;
+}
+
+function _loadVeilOverlay() {
+  if (_overlayMod) return Promise.resolve(_overlayMod);
+  if (!_overlayLoading) {
+    _overlayLoading = import("../veil-overlay.mjs")
+      .then(m => (_overlayMod = m))
+      .catch(err => { _overlayLoading = null; throw err; });
+  }
+  return _overlayLoading;
+}
+
+/** Лениво обновляет хоррор-оверлей Завесы: не грузит чанк, пока Завеса сцены = 0 и оверлей ещё не запускался. */
+export function refreshVeilOverlay(sceneArg = null) {
+  if (_overlayMod) return _overlayMod.refreshVeilOverlay(sceneArg);
+  const sc = sceneArg || currentScene();
+  if (!sc) return;
+  const total = veilTotal(readVeilForScene(sc));
+  if (total <= 0) return;
+  _loadVeilOverlay().then(m => m.refreshVeilOverlay(sceneArg)).catch(() => {});
+}
+
+function stopVeilOverlay() {
+  _overlayMod?.stopVeilOverlay?.();
+}
+
+function triggerVeilBurst(opts) {
+  _loadVeilOverlay().then(m => m.triggerVeilBurst(opts)).catch(() => {});
 }
 
 async function _loadVeil() {

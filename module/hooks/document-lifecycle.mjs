@@ -7,6 +7,7 @@ import { applyDefilementCost } from "../constants/ship-corruption.mjs";
 
 import { DAEMON_SIGILS, daemonSigilMeta } from "../constants/demon-core.mjs";
 import { actorChangesAffectItemSkin } from "../constants/item-skins.mjs";
+import { batchUpdateActors } from "../helpers/batch-update.mjs";
 
 const DAEMON_INFAMY_RANKS = new Set(["herald", "greater", "prince", "lord"]);
 
@@ -387,6 +388,7 @@ export function registerDocumentLifecycleHooks() {
     const add = (a) => { if (a && !seen.has(a)) { seen.add(a); actors.push(a); } };
     for (const c of combat?.combatants ?? []) add(c.actor);
     for (const a of game.actors ?? []) add(a);
+    const batch = [];
     for (const a of actors) {
       const hasTorment = (Number(a.getFlag?.("warhammer-dbc", "tormentStacks")) || 0) > 0;
       const hasCond = Array.isArray(a.getFlag?.("warhammer-dbc", "painConductorTargets"))
@@ -395,7 +397,10 @@ export function registerDocumentLifecycleHooks() {
       const patch = {};
       if (hasTorment) patch["flags.warhammer-dbc.tormentStacks"] = 0;
       if (hasCond) patch["flags.warhammer-dbc.painConductorTargets"] = [];
-      try { await a.update(patch); } catch { /* ignore */ }
+      batch.push({ actor: a, patch });
+    }
+    if (batch.length) {
+      try { await batchUpdateActors(batch); } catch { /* ignore */ }
     }
   });
 }

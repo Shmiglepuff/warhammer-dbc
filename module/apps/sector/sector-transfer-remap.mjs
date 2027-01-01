@@ -391,6 +391,12 @@ export function planSectorImport(currentEnvelope, bundle, {
     if (!includeWebway && prevAtlas.webway) {
       remapped.webway = prevAtlas.webway;
     }
+    if (!Object.keys(remapped.ships || {}).length && Object.keys(prevAtlas.ships || {}).length) {
+      remapped.ships = cloneAtlasVal(prevAtlas.ships);
+    }
+    if (!(remapped.chronicle?.length) && prevAtlas.chronicle?.length) {
+      remapped.chronicle = cloneAtlasVal(prevAtlas.chronicle);
+    }
     env = writeAtlasIntoEnvelope(env, resolvedTargetId, remapped, {
       name: first.meta?.name || remapped.sectors?.[0]?.name || "Сектор",
       gmOnly: Boolean(first.meta?.gmOnly),
